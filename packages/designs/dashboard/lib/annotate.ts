@@ -45,11 +45,12 @@ export const TOOL_KEYS: Record<string, Tool> = { v: 'select', h: 'hand', p: 'pen
 /** A pen's stroke ends with a point no nearer the last than this, in the board's pixels: a stroke of a few hundred points, not thousands. */
 const PEN_STEP = 2
 
-/** A stroke of the pen with one more point, unless it is too near the last. */
-export function penTo(mark: Extract<Mark, { kind: 'pen' }>, point: Point): Extract<Mark, { kind: 'pen' }> {
+/** A stroke of the pen with one more point, unless it is too near the last; `end`, the point the pointer was let go at, which it ends at however near. */
+export function penTo(mark: Extract<Mark, { kind: 'pen' }>, point: Point, end = false): Extract<Mark, { kind: 'pen' }> {
   const last = mark.points.at(-1)
-  if (last && Math.hypot(point[0] - last[0], point[1] - last[1]) < PEN_STEP) return mark
-  return { ...mark, points: [...mark.points, [Math.round(point[0]), Math.round(point[1])]] }
+  const next: Point = [Math.round(point[0]), Math.round(point[1])]
+  if (last && (end ? last[0] === next[0] && last[1] === next[1] : Math.hypot(point[0] - last[0], point[1] - last[1]) < PEN_STEP)) return mark
+  return { ...mark, points: [...mark.points, next] }
 }
 
 /** A shape dragged from one point to another; none for a drag too short to be one. */

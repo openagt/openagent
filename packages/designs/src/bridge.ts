@@ -8,8 +8,9 @@
 // its place, a click showing it at full size. Nothing of the dashboard is in reach of it.
 //
 // For editing a board by hand, it picks as claude.ai's canvas does: a click picks the innermost
-// thing under the pointer, and a double click on words lets them be typed over, in place, at once.
-// It sets an element's own CSS, and
+// thing under the pointer, and a double click on words lets them be typed over, in place, at once:
+// words alone, or a line of words with what is set among them (a break, a word stressed, a link, an
+// icon), which stays as it is around what is typed. It sets an element's own CSS, and
 // moves it among its siblings. It names an element by its path (which child it is, from the body
 // down, as the board's file has them), and says its tag and words, so the server finds the same
 // element in the file (`hand.ts`).
@@ -21,20 +22,23 @@ export type BoardSays =
   | { designs: 'scroll'; x: number; y: number }
   | { designs: 'at'; ask: number; element: PickedElement | null; hand?: Hand; edit?: true }
   | { designs: 'place'; ask: number; to: number; line: Rect | null }
-  | { designs: 'words'; path: number[]; text?: string }
+  /** The person is done typing over an element's words. Kept: what it holds now (`html`) and held before (`was`), and, where it holds words alone, the words (`text`). Not kept: none of them. */
+  | { designs: 'words'; path: number[]; text?: string; html?: string; was?: string }
 
 /** What the canvas asks a board. */
 export type CanvasAsks =
-  /** The innermost element at a point; `edit`, a double click: its words, if it holds words alone, are to be typed over. */
+  /** The innermost element at a point; `edit`, a double click: its words, if it holds a line of words, are to be typed over. */
   | { designs: 'at'; ask: number; x: number; y: number; edit?: true }
   /** The element at a path, as it is now. */
   | { designs: 'element'; ask: number; path: number[] }
-  /** Let the words of the element at a path be typed over; the board says `words` once the person is done. */
-  | { designs: 'words'; path: number[] }
+  /** Let the words of the element at a path be typed over, from the point double-clicked if one is said; the board says `words` once the person is done. */
+  | { designs: 'words'; path: number[]; x?: number; y?: number }
   /** Set the own CSS of the element at a path; answered as `at`. */
   | { designs: 'style'; ask: number; path: number[]; css: string }
   /** Set the address of the link at a path; answered as `at`. */
   | { designs: 'link'; ask: number; path: number[]; href: string }
+  /** Set what the element at a path holds to a line of words, as it was typed over (`words`) before or after: what taking the typing back, or doing it again, puts there. Only in an element that holds a line of words. */
+  | { designs: 'line'; ask: number; path: number[]; html: string }
   /** Where the element at a path would go among its siblings, dropped at a point; answered as `place`. */
   | { designs: 'place'; ask: number; path: number[]; x: number; y: number }
   /** Move the element at a path to a place among its siblings; answered as `at`. */
@@ -54,7 +58,7 @@ export interface Hand {
   /** Which child it is of its parent, and so on from the body. */
   path: number[]
   tag: string
-  /** It holds words alone: they can be typed over. */
+  /** It holds a line of words, alone or with what is set among them (a break, a word stressed, a link, an icon): they can be typed over, and have a text style. */
   words: boolean
   /** The start of its words, spaces as one: what the server tells it by. */
   said: string
@@ -117,12 +121,25 @@ export function boardSays(data: unknown): BoardSays | undefined {
   }
   if (said['designs'] === 'place' && finite(said['ask']) && finite(said['to'])) return { designs: 'place', ask: said['ask'], to: Math.max(0, Math.round(said['to'])), line: rectOf(said['line']) }
   const path = pathOf(said['path'])
-  if (said['designs'] === 'words' && path) return { designs: 'words', path, ...(typeof said['text'] === 'string' ? { text: said['text'].slice(0, MAX_WORDS) } : {}) }
+  if (said['designs'] === 'words' && path) {
+    // What it holds now and held before go together, whole: a part of either is no HTML to write.
+    const held = (key: string) => (typeof said[key] === 'string' && said[key].length <= MAX_WORDS ? said[key] : undefined)
+    const [html, was] = [held('html'), held('was')]
+    if (html === undefined || was === undefined) return { designs: 'words', path }
+    return { designs: 'words', path, ...(typeof said['text'] === 'string' ? { text: said['text'].slice(0, MAX_WORDS) } : {}), html, was }
+  }
   return undefined
 }
 
-/** The longest words one element is given by hand. */
-const MAX_WORDS = 20_000
+/** The longest words one element is given by hand, with what is set among them. */
+export const MAX_WORDS = 20_000
+
+/**
+ * What a line of words holds beside its words: a break, a word stressed or set apart, a link, an
+ * icon. An element whose every element inside is one of these is typed over in place, they staying
+ * as they are; the board's script and the server (`hand.ts`) go by the same list.
+ */
+export const INLINE_TAGS = ['br', 'wbr', 'em', 'strong', 'b', 'i', 'u', 's', 'span', 'a', 'small', 'code', 'kbd', 'mark', 'abbr', 'sub', 'sup', 'svg'] as const
 
 const pathOf = (value: unknown): number[] | undefined => (Array.isArray(value) && value.length > 0 && value.length <= 200 && value.every(n => typeof n === 'number' && Number.isInteger(n) && n >= 0) ? (value as number[]) : undefined)
 
@@ -224,11 +241,40 @@ export function bridgeScript(state: string | undefined): string {
     return at && at !== document.body ? at : null;
   };
   var said = function (el) { return (el.textContent || '').replace(/\\s+/g, ' ').trim().slice(0, 300); };
-  // Words can be typed over where an element holds words alone.
+  // Words can be typed over where an element holds a line of words: words, and nothing among them
+  // but what a line holds (a break, a word stressed, a link, an icon). One with a handler of its
+  // own inside is a control of the board's: the agent's to change.
+  var INLINE = ${JSON.stringify(INLINE_TAGS)};
+  var tagOf = function (el) { return el.tagName.toLowerCase(); };
+  var inIcon = function (el) { var icon = el.closest ? el.closest('svg') : null; return !!icon && icon !== el; };
+  var handled = function (el) { for (var i = 0; i < el.attributes.length; i++) if (/^on/i.test(el.attributes[i].name)) return true; return false; };
+  var worded = function (el) {
+    for (var n = el.firstChild; n; n = n.nextSibling) {
+      if (n.nodeType === 3 && /\\S/.test(n.nodeValue || '')) return true;
+      if (n.nodeType === 1 && tagOf(n) !== 'svg' && worded(n)) return true;
+    }
+    return false;
+  };
   var wordy = function (el) {
     if (/^(script|style|img|input|textarea|select|svg|canvas|video|iframe|br|hr)$/i.test(el.tagName)) return false;
-    for (var i = 0; i < el.children.length; i++) if (el.children[i].tagName !== 'BR') return false;
-    return /\\S/.test(el.textContent || '');
+    var inside = el.querySelectorAll('*');
+    for (var i = 0; i < inside.length; i++) {
+      if (handled(inside[i])) return false;
+      if (!inIcon(inside[i]) && INLINE.indexOf(tagOf(inside[i])) < 0) return false;
+    }
+    return worded(el);
+  };
+  // Whether an element holds more than words and breaks: what is set among them stays as it is typed in.
+  var rich = function (el) { for (var i = 0; i < el.children.length; i++) if (el.children[i].tagName !== 'BR') return true; return false; };
+  // What typing left in an element that is no part of a line of words (a block the browser made of a new line, pasted markup) is taken out, its words staying.
+  var tidy = function (el) {
+    var inside = Array.prototype.slice.call(el.querySelectorAll('*'));
+    inside.forEach(function (c) {
+      if (!c.parentNode || inIcon(c)) return;
+      if (/^(script|style|iframe|object|embed|template)$/i.test(c.tagName)) return void c.parentNode.removeChild(c);
+      if (INLINE.indexOf(tagOf(c)) < 0) { while (c.firstChild) c.parentNode.insertBefore(c.firstChild, c); c.parentNode.removeChild(c); return; }
+      Array.prototype.slice.call(c.attributes).forEach(function (a) { if (/^on/i.test(a.name) || a.name === 'contenteditable') c.removeAttribute(a.name); });
+    });
   };
   var LOOKS = ${JSON.stringify(LOOKS)};
   // An element in a word or two, as a design tool's layers name it: what it is, and the start of its words.
@@ -275,32 +321,44 @@ export function bridgeScript(state: string | undefined): string {
   };
   // An element's words typed over, in place: Enter or a press elsewhere keeps them, Escape puts the old ones back.
   var typing = null;
-  var words = function (el) {
+  var words = function (el, x, y) {
     var path = el && pathOf(el);
     if (typing || !path || !wordy(el)) return;
-    var was = el.innerHTML, had = el.getAttribute('contenteditable');
+    var was = el.innerHTML, had = el.getAttribute('contenteditable'), marked = rich(el);
     typing = el;
-    el.setAttribute('contenteditable', 'plaintext-only');
+    // Words alone are typed as plain text. With something set among them, as rich text, so it stays around what is typed.
+    el.setAttribute('contenteditable', marked ? 'true' : 'plaintext-only');
     if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
     el.focus();
     try {
+      var selection = window.getSelection();
       var range = document.createRange();
       range.selectNodeContents(el);
-      var selection = window.getSelection();
+      // Words alone are all selected, to be typed over. Among other things, the word double-clicked is, else the caret stands at the end: typing over all of it would take them out.
+      var caret = marked && typeof x === 'number' && typeof y === 'number' && document.caretRangeFromPoint ? document.caretRangeFromPoint(x, y) : null;
+      if (marked) range.collapse(false);
       selection.removeAllRanges();
-      selection.addRange(range);
+      selection.addRange(caret && el.contains(caret.startContainer) ? caret : range);
+      if (caret && el.contains(caret.startContainer) && selection.modify) {
+        selection.modify('move', 'backward', 'word');
+        selection.modify('extend', 'forward', 'word');
+      }
     } catch (e) {}
     var done = function (keep) {
       if (typing !== el) return;
       typing = null;
       el.removeEventListener('blur', onBlur);
       el.removeEventListener('keydown', onKey);
+      el.removeEventListener('paste', onPaste);
+      el.removeEventListener('drop', onDrop);
       if (had === null) el.removeAttribute('contenteditable'); else el.setAttribute('contenteditable', had);
+      if (marked) tidy(el);
       var text = (el.innerText || el.textContent || '').replace(/\\u00a0/g, ' ').replace(/\\n+$/, '');
-      if (!keep || !/\\S/.test(text) || el.innerHTML === was) {
+      if (!keep || !worded(el) || el.innerHTML === was || el.innerHTML.length > ${MAX_WORDS} || was.length > ${MAX_WORDS}) {
         el.innerHTML = was;
         say({ designs: 'words', path: path });
-      } else say({ designs: 'words', path: path, text: text });
+      } else if (marked) say({ designs: 'words', path: path, html: el.innerHTML, was: was });
+      else say({ designs: 'words', path: path, text: text, html: el.innerHTML, was: was });
     };
     var onBlur = function () { done(true); };
     var onKey = function (event) {
@@ -308,8 +366,17 @@ export function bridgeScript(state: string | undefined): string {
       if (event.key === 'Escape') { event.preventDefault(); done(false); el.blur(); }
       else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); el.blur(); }
     };
+    // What is pasted comes as its words alone, and nothing is dropped in: no markup of another page's.
+    var onPaste = function (event) {
+      event.preventDefault();
+      var pasted = event.clipboardData ? event.clipboardData.getData('text/plain') : '';
+      if (pasted && document.execCommand) document.execCommand('insertText', false, pasted);
+    };
+    var onDrop = function (event) { event.preventDefault(); };
     el.addEventListener('blur', onBlur);
     el.addEventListener('keydown', onKey);
+    el.addEventListener('paste', onPaste);
+    el.addEventListener('drop', onDrop);
   };
   // Where an element would go among its siblings, dropped at a point: before the first one whose
   // middle is after the point, along the way they are laid; and the line to draw there.
@@ -341,13 +408,22 @@ export function bridgeScript(state: string | undefined): string {
       var picked = pick(asked);
       answer(asked.ask, picked.el, picked.edit);
     } else if (asked.designs === 'element') answer(asked.ask, byPath(asked.path));
-    else if (asked.designs === 'words') words(byPath(asked.path));
+    else if (asked.designs === 'words') words(byPath(asked.path), asked.x, asked.y);
     else if (asked.designs === 'style') {
       var styled = byPath(asked.path);
       if (styled && hand(styled)) {
         if (asked.css) styled.setAttribute('style', String(asked.css)); else styled.removeAttribute('style');
       }
       answer(asked.ask, styled);
+    } else if (asked.designs === 'line') {
+      var lined = byPath(asked.path);
+      if (lined && !typing && hand(lined) && wordy(lined)) {
+        var held = lined.innerHTML;
+        lined.innerHTML = String(asked.html);
+        tidy(lined);
+        if (!wordy(lined)) lined.innerHTML = held;
+      }
+      answer(asked.ask, lined);
     } else if (asked.designs === 'link') {
       var linked = byPath(asked.path);
       if (linked && linked.tagName === 'A' && hand(linked)) {
@@ -432,7 +508,20 @@ export function bridgeScript(state: string | undefined): string {
  * `designs.state` set: after its doctype, which must stay first, or the page is drawn in quirks mode.
  */
 export function withBridge(html: string, state: string | undefined, extra = ''): string {
-  const script = bridgeScript(state) + extra
+  return atHead(html, bridgeScript(state) + extra)
+}
+
+/**
+ * A board's HTML to keep as a file of its own, outside OpenAgent: with `designs` as its scripts
+ * know it (the view it starts in, `setState`), and nothing else of the bridge. A board with
+ * controls works opened in a browser.
+ */
+export function standalone(html: string, state: string | undefined): string {
+  return atHead(html, `<script>window.designs = { state: ${JSON.stringify(state ?? null).replace(/</g, '\\u003c')}, setState: function (state) { this.state = String(state) } }</script>`)
+}
+
+/** `script` put first in a page: at the start of its head, else after its doctype, else before it all. */
+function atHead(html: string, script: string): string {
   const head = /<head(\s[^>]*)?>/i.exec(html)
   if (head) return html.slice(0, head.index + head[0].length) + script + html.slice(head.index + head[0].length)
   const doctype = /^\s*<!doctype[^>]*>/i.exec(html)

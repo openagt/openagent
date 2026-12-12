@@ -4,11 +4,13 @@ import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { readFile } from 'node:fs/promises'
 import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
+import * as boardsOf from './boards.js'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
 import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
 import { handEdit, handEditOf, handTargetOf } from './hand.js'
+import { EXPORTS, exportDesign, type ExportAs } from './export.js'
 import { shootBoard } from './picture.js'
 import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
 import { asksOf, keptAt, marksOf, owed, stateOf, type Asked, type Comment, type Reply, type SeenComment, type Writer } from './thread.js'
@@ -67,6 +69,24 @@ export const board = read(async (host, input: { folder: string; file: string }):
 /** The widest and the tallest a page board's picture is drawn, and the narrowest. */
 const PICTURE = { least: 200, widest: 4_000, tallest: 8_000 }
 
+/**
+ * A design as one file to keep, in base64, for the page to download: a PNG of every board as on the
+ * canvas, a PDF with a page per board, or a zip of its HTML files (`exportDesign`). The boards are
+ * in the views the page shows them in (`states`, by file). Chrome of this computer draws the first two.
+ */
+export const exported = read(async (host, input: { folder: string; as: ExportAs; states?: Record<string, string> }): Promise<{ ok: true; name: string; type: string; data: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !EXPORTS.includes(input.as)) return { ok: false, error: 'No such design.' }
+  const data = await dataOf(host)
+  const design = await designIn(data, input.folder).catch(() => undefined)
+  if (!design) return { ok: false, error: 'No such design.' }
+  try {
+    const made = await exportDesign(data, input.folder, design, input.as, typeof input.states === 'object' && input.states !== null ? input.states : {})
+    return { ok: true, name: made.name, type: made.type, data: made.bytes.toString('base64') }
+  } catch (err) {
+    return { ok: false, error: `Could not make the file: ${errorMessage(err)}` }
+  }
+})
+
 /** The size a board's picture is drawn at: a fixed board's own; a page board's the width and height asked, as the page shows it, within bounds. */
 export function pictureSize(board: Board, asked: { width?: unknown; height?: unknown }): { w: number; h: number } {
   if (!board.page) return { w: board.w, h: board.h }
@@ -113,6 +133,31 @@ export const pick = act(async (host, input: { folder: string; board: string }): 
   if (!written.ok) return written
   return picked ? { ok: true, design: picked } : { ok: false, error: refused ?? `No ${DESIGN_FILE} to pick in.` }
 })
+
+/**
+ * What a person does to a design's boards from the canvas (`boards.ts`): give one another title,
+ * make a copy of one, delete one, and put a deleted one back. Anyone on the design may, as anyone
+ * may change a board by hand. Each answers the design as it is then.
+ */
+type BoardsChanged = { ok: true; design: Design } | { ok: false; error: string }
+const boardOf = (input: { folder: string; file: string }): boolean => typeof input.folder === 'string' && isDesignFolder(input.folder) && typeof input.file === 'string' && isBoardFile(input.file)
+const boards = async (host: RpcHost, input: { folder: string; file: string }, op: (data: string) => Promise<Design>): Promise<BoardsChanged> => {
+  if (!boardOf(input)) return { ok: false, error: 'No such board.' }
+  const written = await change(host, op)
+  return written.ok ? { ok: true, design: written.value } : written
+}
+export const renameBoard = act(async (host, input: { folder: string; file: string; title: string }): Promise<BoardsChanged> => (typeof input.title !== 'string' ? { ok: false, error: 'A board has a title.' } : boards(host, input, data => boardsOf.renameBoard(data, input.folder, input.file, input.title))))
+export const duplicateBoard = act(async (host, input: { folder: string; file: string }): Promise<({ ok: true; design: Design; copy: string }) | { ok: false; error: string }> => {
+  let copy = ''
+  const done = await boards(host, input, async data => {
+    const made = await boardsOf.duplicateBoard(data, input.folder, input.file)
+    copy = made.copy.file
+    return made.design
+  })
+  return done.ok ? { ...done, copy } : done
+})
+export const deleteBoard = act(async (host, input: { folder: string; file: string }): Promise<BoardsChanged> => boards(host, input, data => boardsOf.deleteBoard(data, input.folder, input.file)))
+export const restoreBoard = act(async (host, input: { folder: string; file: string }): Promise<BoardsChanged> => boards(host, input, data => boardsOf.restoreBoard(data, input.folder, input.file)))
 
 /** The longest a comment, or a reply, is. */
 const MAX_TEXT = 10_000
@@ -206,6 +251,8 @@ export interface NewComment {
   width?: number
   element?: unknown
   marks?: unknown
+  /** An ask of the whole design, not of the board its pin stands on: from the bar at the canvas's foot, nothing pointed at. */
+  whole?: boolean
 }
 
 /**
@@ -238,6 +285,7 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
     ...(board?.page && typeof input.width === 'number' && input.width > 0 ? { width: Math.round(input.width) } : {}),
     at,
     ...(board && element ? { element } : {}),
+    ...(kind === 'ask' && !element && input.whole === true ? { whole: true as const } : {}),
     marks: marksOf(input.marks),
     by: await writerOf(host),
     made: now.toISOString(),

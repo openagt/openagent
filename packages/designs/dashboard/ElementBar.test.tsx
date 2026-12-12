@@ -23,6 +23,11 @@ function bar(hand: Hand | null = HAND, panel = false) {
 }
 
 describe('the bar over an element picked', () => {
+  test('a heading that looks like none of the styles is named by its tag, never "Custom"', () => {
+    const { bar: shown } = bar({ ...HAND, looks: { ...HAND.looks, 'font-size': '76px', 'font-weight': '500' } })
+    expect(within(shown).getByRole('button', { name: 'Text style' }).textContent).toBe('Heading 1')
+  })
+
   test('its words: style and size as the board draws them, bold, italic, underline, colour and align, each set on its own CSS', async () => {
     Element.prototype.getAnimations ??= () => []
     const { bar: shown, onStyle, onPanel, onComment } = bar()
@@ -59,6 +64,45 @@ describe('the bar over an element picked', () => {
     fireEvent.change(field, { target: { value: '#menu' } })
     fireEvent.keyDown(field, { key: 'Enter' })
     expect(onLink).toHaveBeenCalledWith('#menu')
+  })
+
+  test('a box with no words of its own: its fill, its border and how round its corners are, each set on its own CSS; nothing for words', async () => {
+    Element.prototype.getAnimations ??= () => []
+    const card: Hand = { ...HAND, tag: 'section', words: false, css: 'padding: 8px', looks: { 'background-color': 'rgba(0, 0, 0, 0)', 'border-top-style': 'none', 'border-top-width': '0px', 'border-top-color': 'rgb(0, 0, 0)', 'border-radius': '6px' } }
+    const { bar: shown, onStyle } = bar(card)
+    expect(within(shown).getAllByRole('button').map(each => each.getAttribute('aria-label'))).toEqual(['Border', 'Corner radius', 'Comment', 'Properties'])
+    fireEvent.change(within(shown).getByLabelText('Fill'), { target: { value: '#fde68a' } })
+    expect(onStyle).toHaveBeenLastCalledWith('padding: 8px; background-color: #fde68a')
+    // An edge with no width yet is drawn one pixel wide. Its colour is asked once there is an edge.
+    expect(within(shown).queryByLabelText('Border colour')).toBeNull()
+    await openMenu(within(shown).getByRole('button', { name: 'Border' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Dashed' }))
+    expect(onStyle).toHaveBeenLastCalledWith('padding: 8px; border-style: dashed; border-width: 1px')
+    expect(within(shown).getByRole('button', { name: 'Corner radius' }).textContent).toBe('6')
+    await openMenu(within(shown).getByRole('button', { name: 'Corner radius' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'Full' }))
+    expect(onStyle).toHaveBeenLastCalledWith('padding: 8px; border-radius: 999px')
+  })
+
+  test('a box with words, a button: its words and its box, short: no align, and a link’s address on a link alone', async () => {
+    Element.prototype.getAnimations ??= () => []
+    const button: Hand = { ...HAND, tag: 'button', css: '', looks: { ...HAND.looks, 'background-color': 'rgb(22, 163, 74)', 'border-top-style': 'solid', 'border-top-width': '2px', 'border-top-color': 'rgb(0, 0, 255)', 'border-radius': '8px' } }
+    const { bar: shown, onStyle } = bar(button)
+    expect(within(shown).getAllByRole('button').map(each => each.getAttribute('aria-label'))).toEqual(['Text style', 'Size', 'Bold', 'Italic', 'Underline', 'Border', 'Corner radius', 'Comment', 'Properties'])
+    expect((within(shown).getByLabelText('Fill') as HTMLInputElement).value).toBe('#16a34a')
+    fireEvent.change(within(shown).getByLabelText('Border colour'), { target: { value: '#ff0000' } })
+    expect(onStyle).toHaveBeenLastCalledWith('border-color: #ff0000')
+    await openMenu(within(shown).getByRole('button', { name: 'Border' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'None' }))
+    expect(onStyle).toHaveBeenLastCalledWith('border-style: none')
+    cleanup()
+    const { bar: link } = bar({ ...button, tag: 'a', href: '#buy' })
+    expect(within(link).getByRole('button', { name: 'Link' })).toBeTruthy()
+    // Plain words, filled and edged by nothing, keep the bar of words alone.
+    cleanup()
+    const { bar: plain } = bar({ ...HAND, looks: { ...HAND.looks, 'background-color': 'rgba(0, 0, 0, 0)', 'border-top-style': 'solid', 'border-top-width': '0px' } })
+    expect(within(plain).queryByLabelText('Fill')).toBeNull()
+    expect(within(plain).getByRole('button', { name: 'Align' })).toBeTruthy()
   })
 
   test('with the panel open, or on what is not edited, it is the bubble and Properties alone', () => {

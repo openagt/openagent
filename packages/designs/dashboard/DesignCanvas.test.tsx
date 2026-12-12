@@ -122,13 +122,93 @@ describe('marking a board up', () => {
     return say
   }
 
-  test('the tools sit at the foot beside the zoom; Ask with nothing picked says what to do', async () => {
-    markUp()
+  test('the tools sit at the foot beside the zoom; Ask the agent opens a bar over them, "Describe a change": with nothing picked, Enter asks about the whole design; Escape closes it', async () => {
+    const { onSend } = markUp()
     const tools = await screen.findByRole('toolbar', { name: 'Tools' })
     for (const name of ['Select', 'Hand', 'Pen', 'Shapes', 'Sticky note: for people, it wakes nobody', 'Comment: click an element, or drag to draw', 'Ask the agent', 'Zoom out', 'Fit']) expect(within(tools).getByRole('button', { name })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
-    expect(await screen.findByText(/Draw on a board, or pick an element or a board by its title/)).toBeTruthy()
+    fireEvent.click(within(tools).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    expect(within(tools).getByRole('button', { name: 'Ask the agent' }).getAttribute('aria-pressed')).toBe('true')
+    const words = within(bar).getByRole('textbox', { name: 'Describe a change' })
+    expect(words.getAttribute('placeholder')).toBe('Describe a change')
+    expect(document.activeElement, 'typed in at once').toBe(words)
+    expect(bar.textContent).toContain('About the whole design')
+    // Escape closes it, and the keyboard is the canvas's again.
+    fireEvent.keyDown(words, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Ask the agent' })).toBeNull()
+    fireEvent.click(within(tools).getByRole('button', { name: 'Ask the agent' }))
+    const again = within(await screen.findByRole('region', { name: 'Ask the agent' })).getByRole('textbox', { name: 'Describe a change' })
+    fireEvent.change(again, { target: { value: 'Use the brand green everywhere' } })
+    fireEvent.keyDown(again, { key: 'Enter' })
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    // The pin stands on the picked board; the ask is of the design.
+    expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html', text: 'Use the brand green everywhere', whole: true, marks: [] })
+    expect((onSend.mock.calls[0]![0] as { element?: object }).element).toBeUndefined()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' }), 'sent: the bar is gone').toBeNull())
+  })
+
+  test("the bar's pointer button points at one element first: the next click on a board picks it, the bar names it, and the ask is about it", async () => {
+    const { onSend } = markUp()
+    await answering('A · Side', { selector: 'main > h1', label: 'h1 · Your cart', rect: [40, 40, 200, 32] })
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    const point = within(bar).getByRole('button', { name: 'Point at an element' })
+    fireEvent.click(point)
+    expect(point.getAttribute('aria-pressed')).toBe('true')
+    expect(bar.textContent).toContain('Click an element on a board…')
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    fireEvent.pointerDown(cover, { button: 0, pointerId: 5, clientX: 700, clientY: 200 })
+    fireEvent.pointerUp(cover, { pointerId: 5, clientX: 700, clientY: 200 })
+    fireEvent.click(cover, { clientX: 700, clientY: 200 })
+    await waitFor(() => expect(bar.querySelector('[data-ask-about]')?.textContent).toBe('h1 · Your cart'))
+    expect(point.getAttribute('aria-pressed'), 'pointed: over').toBe('false')
+    const words = within(bar).getByRole('textbox', { name: 'Describe a change' })
+    await waitFor(() => expect(document.activeElement, 'the words are typed next').toBe(words))
+    fireEvent.change(words, { target: { value: 'Bigger' } })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const sent = onSend.mock.calls[0]![0] as { kind: string; board: string; text: string; element?: { selector: string }; whole?: boolean }
+    expect([sent.kind, sent.board, sent.text, sent.element?.selector, sent.whole]).toEqual(['ask', 'a.html', 'Bigger', 'main > h1', undefined])
+  })
+
+  test('the bar lists the earlier requests of the design, each with how it was answered and its Undo', async () => {
+    const asked: Comment = { id: 'c9', kind: 'ask', board: 'a.html', at: [10, 10], marks: [], by: { name: 'Ana' }, made: '2026-12-11T10:00:00.000Z', text: 'Make the total bold', kept: 'comments/c9/0', replies: [{ by: { name: 'Agent' }, at: '2026-12-11T10:01:00.000Z', text: 'The total is bold now.', agent: true, changed: ['a.html'] }] }
+    const onUndo = vi.fn(async () => ({ ok: true as const }))
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const onFocus = vi.fn()
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[asked]} onSend={vi.fn()} onFocus={onFocus} presses={() => ({ onUndo, onRethink: vi.fn(), onResolve: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() })} />, host)
+    fireEvent.click(within(await screen.findByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    expect(within(bar).queryByRole('list', { name: 'Earlier requests' }), 'closed until asked for').toBeNull()
+    fireEvent.click(within(bar).getByRole('button', { name: /Earlier requests · 1/ }))
+    const list = within(bar).getByRole('list', { name: 'Earlier requests' })
+    expect(list.textContent).toContain('Make the total bold')
+    expect(list.textContent).toContain('The total is bold now.')
+    fireEvent.click(within(list).getByRole('button', { name: /Undo/ }))
+    await waitFor(() => expect(onUndo).toHaveBeenCalled())
+  })
+
+  test('an earlier request the agent did not answer spins only while the agent works; else it says so, and Ask again asks it in its thread', async () => {
+    const owed: Comment = { id: 'c8', kind: 'ask', board: 'a.html', at: [10, 10], marks: [], by: { name: 'Ana' }, made: '2026-12-11T10:00:00.000Z', text: 'And bigger', kept: 'comments/c8/0', replies: [] }
+    const onReply = vi.fn(async () => ({ ok: true as const, comment: owed }))
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const canvas = (work?: { name: string; stop: () => Promise<{ ok: true }> }) => (
+      <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[owed]} onSend={vi.fn()} onReply={onReply} work={work} />
+    )
+    const { rerender } = renderWithHost(canvas(), host)
+    fireEvent.click(within(await screen.findByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    fireEvent.click(within(bar).getByRole('button', { name: /Earlier requests · 1/ }))
+    const list = within(bar).getByRole('list', { name: 'Earlier requests' })
+    expect(list.textContent).toContain('Not answered')
+    expect(list.querySelector('.animate-spin'), 'nothing spins: nobody is at work on it').toBeNull()
+    fireEvent.click(within(list).getByRole('button', { name: 'Ask again' }))
+    await waitFor(() => expect(onReply).toHaveBeenCalledWith('c8', 'And bigger'))
+    rerender(canvas({ name: 'Cart session', stop: async () => ({ ok: true }) }))
+    expect(list.textContent).toContain('Working…')
+    expect(list.querySelector('.animate-spin')).not.toBeNull()
+    expect(within(list).queryByRole('button', { name: 'Ask again' })).toBeNull()
   })
 
   /** A stroke of the pen over board A, from one point to another. */
@@ -174,6 +254,36 @@ describe('marking a board up', () => {
     expect(sent.marks[0]!.points.length).toBeGreaterThanOrEqual(2)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(document.querySelector('[data-drawn]'), 'what was drawn stays: it went with the comment').toBeTruthy()
+  })
+
+  test('a stroke of the pen ends where the pointer is let go, however fast it was drawn', async () => {
+    markUp()
+    await screen.findByTitle('A · Side')
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    // The moves and the release come before the page is drawn again, as a quick drag's do.
+    act(() => {
+      fireEvent.pointerDown(cover, { button: 0, pointerId: 2, clientX: 700, clientY: 200 })
+      fireEvent.pointerMove(cover, { pointerId: 2, clientX: 740, clientY: 220 })
+      fireEvent.pointerMove(cover, { pointerId: 2, clientX: 790, clientY: 240 })
+      fireEvent.pointerUp(cover, { pointerId: 2, clientX: 850, clientY: 260 })
+    })
+    const over = document.querySelector('[data-marks-over="a.html"]')!
+    const [left, top, scale] = /translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.-]+)\)/.exec(over.getAttribute('transform')!)!.slice(1).map(Number) as [number, number, number]
+    const points = over.querySelector('[data-drawn] path')!.getAttribute('d')!.slice(1).split(' L').map(point => point.split(',').map(Number))
+    expect(points, 'where it went down, each move, and where it was let go').toHaveLength(4)
+    expect(points.at(-1)).toEqual([Math.round((850 - left) / scale), Math.round((260 - top) / scale)])
+    // Beside the boards, on the canvas, the same.
+    const canvas = screen.getByRole('application')
+    act(() => {
+      fireEvent.pointerDown(canvas, { button: 0, pointerId: 3, clientX: 20, clientY: 500 })
+      fireEvent.pointerMove(canvas, { pointerId: 3, clientX: 50, clientY: 520 })
+      fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 90, clientY: 560 })
+    })
+    const beside = document.querySelector('[data-marks-over=""]')!
+    const [x, y, zoom] = /translate\(([\d.-]+) ([\d.-]+)\) scale\(([\d.-]+)\)/.exec(beside.getAttribute('transform')!)!.slice(1).map(Number) as [number, number, number]
+    const drawn = beside.querySelector('[data-drawn] path')!.getAttribute('d')!.slice(1).split(' L').map(point => point.split(',').map(Number))
+    expect(drawn.at(-1)).toEqual([Math.round((90 - x) / zoom), Math.round((560 - y) / zoom)])
   })
 
   test("a drawing's bar: its colour, width and line, delete; ⌘Z and ⇧⌘Z undo and redo each; Escape lets it go, and Select takes it again", async () => {
@@ -370,7 +480,7 @@ describe('marking a board up', () => {
     expect(document.querySelectorAll('[data-drawn]'), 'it went with the comment: it stays').toHaveLength(1)
   })
 
-  test("the toolbar's Ask the agent opens the box on what was drawn since the last comment", async () => {
+  test("the toolbar's Ask the agent is about what was drawn since the last comment", async () => {
     const { onSend } = markUp()
     await screen.findByTitle('A · Side')
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
@@ -379,17 +489,19 @@ describe('marking a board up', () => {
     stroke(cover, 3, [700, 300], [760, 320])
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
-    const card = await screen.findByRole('dialog', { name: 'Comment' })
-    fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Both of these' } })
-    fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    expect(bar.querySelector('[data-ask-about]')?.textContent, 'the bar says what it is about').toBe('What is drawn on A · Side')
+    fireEvent.change(within(bar).getByRole('textbox'), { target: { value: 'Both of these' } })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Ask' }))
     await waitFor(() => expect(onSend).toHaveBeenCalled())
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html' })
-    expect((onSend.mock.calls[0]![0] as { marks: unknown[] }).marks).toHaveLength(2)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    // They stay, but went: the next ask is about nothing drawn.
+    expect((onSend.mock.calls[0]![0] as { marks: unknown[]; whole?: boolean }).marks).toHaveLength(2)
+    expect((onSend.mock.calls[0]![0] as { whole?: boolean }).whole).toBeUndefined()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' })).toBeNull())
+    // They stay, but went: the next ask is about nothing drawn, the whole design.
     expect(document.querySelectorAll('[data-drawn]')).toHaveLength(2)
     fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
-    expect(await screen.findByText(/Draw on a board, or pick an element or a board by its title/)).toBeTruthy()
+    expect((await screen.findByRole('region', { name: 'Ask the agent' })).querySelector('[data-ask-about]')).toBeNull()
   })
 
   test('a sticky note goes as a note, for people', async () => {
@@ -571,6 +683,36 @@ describe('a thread open', () => {
     expect(onFocus).toHaveBeenLastCalledWith(undefined)
   })
 
+  test('closed, the keyboard is on the canvas', async () => {
+    const { rerender, canvas } = opened()
+    const thread = await screen.findByRole('region', { name: /^Thread: Make it green/ })
+    const reply = within(thread).getByRole('textbox', { name: 'Reply to the agent' })
+    reply.focus()
+    expect(document.activeElement).toBe(reply)
+    rerender(canvas(undefined))
+    // Not on the page's body, from where the page's first press would take it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('application')))
+  })
+
+  test('closed, its pin shows its card to the pointer: who, when, the words, how many replies', async () => {
+    const { rerender, canvas } = opened()
+    await screen.findByRole('region', { name: /^Thread: Make it green/ })
+    // The pin was first drawn under its open thread, with no card: it has one once the thread is closed.
+    rerender(canvas(undefined))
+    const pin = document.querySelector<HTMLElement>('[data-pin="c1"]')!
+    fireEvent.pointerEnter(pin, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(pin)
+    fireEvent.mouseMove(pin)
+    const card = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>('[data-overlay="panel"]')
+      expect(shown).toBeTruthy()
+      return shown!
+    })
+    expect(card.textContent).toContain('Ana')
+    expect(card.textContent).toContain('Make it green')
+    expect(card.textContent).toContain('1 reply')
+  })
+
   test('its pin out of view, "More comments" says so, and goes to it; opened, the canvas moves to it', async () => {
     const far: Comment = { ...ASKED, at: [1270, 790] }
     const { rerender, canvas, onFocus } = opened({ ...far })
@@ -698,6 +840,62 @@ describe('one board alone, and the keys', () => {
     expect(percent()).toBe('34%')
   })
 
+  test("a board's right-click menu also copies its HTML, renames it, makes a copy of it and deletes it, each by its key too; ⌘Z takes each back", async () => {
+    const done = { ok: true as const }
+    const onBoards = { rename: vi.fn(async () => done), duplicate: vi.fn(async () => ({ ...done, copy: 'a-copy.html' })), remove: vi.fn(async () => done), restore: vi.fn(async () => done) }
+    open({ onBoards })
+    await screen.findByTitle('A · Side')
+    const writeText = vi.fn(async (_text: string) => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const menu = async () => {
+      fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
+      return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
+    }
+    expect((await menu()).slice(-4)).toEqual(['Copy as HTML', 'RenameF2', 'Duplicate⌘D', 'Delete⌫'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as HTML' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('<p>a.html</p>'))
+    expect(await screen.findByText('Copied as HTML.')).toBeTruthy()
+
+    // Rename: its title is typed over in place; Escape leaves it, Enter keeps it.
+    await menu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Rename/ }))
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'A new title for A · Side' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'A new title for A · Side' })).toBeNull()
+    expect(onBoards.rename).not.toHaveBeenCalled()
+    // By its key, the board selected by its title.
+    fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
+    fireEvent.keyDown(window, { key: 'F2' })
+    const title = await screen.findByRole('textbox', { name: 'A new title for A · Side' })
+    fireEvent.change(title, { target: { value: ' A · Summary at the side ' } })
+    fireEvent.keyDown(title, { key: 'Enter' })
+    await waitFor(() => expect(onBoards.rename).toHaveBeenCalledWith('a.html', 'A · Summary at the side'))
+    expect(onBoards.rename).toHaveBeenCalledTimes(1)
+    expect(document.activeElement, 'the keyboard is the canvas’s again').toBe(screen.getByRole('application'))
+    await act(async () => {})
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    await waitFor(() => expect(onBoards.rename).toHaveBeenLastCalledWith('a.html', 'A · Side'))
+
+    fireEvent.keyDown(window, { key: 'd', metaKey: true })
+    await waitFor(() => expect(onBoards.duplicate).toHaveBeenCalledWith('a.html'))
+    await act(async () => {})
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    await waitFor(() => expect(onBoards.remove).toHaveBeenCalledWith('a-copy.html'))
+    fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+    await waitFor(() => expect(onBoards.restore).toHaveBeenCalledWith('a-copy.html'))
+
+    fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
+    fireEvent.keyDown(window, { key: 'Backspace' })
+    await waitFor(() => expect(onBoards.remove).toHaveBeenLastCalledWith('a.html'))
+    expect(await screen.findByText('Deleted A · Side. ⌘Z puts it back.')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    await waitFor(() => expect(onBoards.restore).toHaveBeenLastCalledWith('a.html'))
+    // One the design refuses is said.
+    onBoards.remove.mockResolvedValueOnce({ ok: false, error: 'A design keeps one board at least.' } as never)
+    await menu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }))
+    expect(await screen.findByText('A design keeps one board at least.')).toBeTruthy()
+  })
+
   test("a board's right-click menu: open it alone, copy a link that opens it alone, copy its picture or download it, as the server draws it", async () => {
     const png = btoa('PNG-drawn')
     const { host } = open({}, name => (name === 'picture' ? { ok: true, png } : null))
@@ -720,7 +918,7 @@ describe('one board alone, and the keys', () => {
       fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
       return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
     }
-    expect(await menu()).toEqual(['Open alone', 'Use the board', 'Copy link to this board', 'Copy as PNG', 'Download PNG'])
+    expect(await menu()).toEqual(['Open alone', 'Use the board', 'Copy link to this board', 'Copy as PNG', 'Download PNG', 'Copy as HTML'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link to this board' }))
     await waitFor(() => expect(writeText).toHaveBeenCalled())
     const link = new URL(writeText.mock.calls[0]![0])
@@ -846,7 +1044,7 @@ describe('a board edited by hand', () => {
   // What holds it, picked by ⇧Enter.
   const HEADER = { label: 'header · Your orders', selector: 'header', rect: { x: 0, y: 0, w: 1280, h: 800 } }
   const handOf = (path: number[], more: object = {}) => ({ path, tag: 'h1', words: true, said: 'Your orders', css: 'color: red', looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px', 'font-weight': '400' }, layers: path.map((_n, at) => (at === path.length - 1 ? 'Heading “Your orders”' : at === 1 ? 'Header' : 'Box')), ...more })
-  type Asked = { designs: string; ask?: number; edit?: true; path?: number[]; css?: string; to?: number; x?: number; y?: number }
+  type Asked = { designs: string; ask?: number; edit?: true; path?: number[]; css?: string; html?: string; to?: number; x?: number; y?: number }
   // A point of board A, clear of where the panel stands at the canvas's right.
   const ON_A = { clientX: 600, clientY: 250 }
 
@@ -881,6 +1079,8 @@ describe('a board edited by hand', () => {
                 : at(handOf(message.path!, { said: words, looks: { color: 'rgb(255, 0, 0)', 'font-size': '32px', 'font-weight': '700' } }))
               : message.designs === 'style'
                 ? at(handOf(message.path!, { css: message.css }))
+                : message.designs === 'line'
+                  ? ((words = String(message.html)), at(handOf(message.path!, { said: words })))
                 : message.designs === 'place'
                   ? { designs: 'place', ask: message.ask, to: place, line: { x: 0, y: 400, w: 1280, h: 3 } }
                   : message.designs === 'move'
@@ -902,7 +1102,7 @@ describe('a board edited by hand', () => {
       return screen.findByRole('complementary', { name: 'h1 · Your orders: its look' })
     }
     const of = (kind: string) => asked.filter(each => each.designs === kind)
-    const say2 = (data: { designs: string; text?: string; path?: number[] }) => {
+    const say2 = (data: { designs: string; text?: string; html?: string; was?: string; path?: number[] }) => {
       if (data.designs === 'words' && data.text !== undefined) words = data.text
       say(data)
     }
@@ -959,7 +1159,8 @@ describe('a board edited by hand', () => {
   test("a double click on words has them typed over in the board at once, its cover lifted; kept, they are written into the board's file; not kept, nothing is", async () => {
     const { onHand, of, say, cover } = await edited()
     fireEvent.doubleClick(cover(), ON_A)
-    await waitFor(() => expect(of('words')).toEqual([{ designs: 'words', path: [0, 0, 1] }]))
+    // From the point double-clicked, in the board's own window.
+    await waitFor(() => expect(of('words')).toEqual([{ designs: 'words', path: [0, 0, 1], x: expect.any(Number), y: expect.any(Number) }]))
     expect(of('at').at(-1)).toMatchObject({ edit: true })
     expect(screen.getByText('· Typing: Enter keeps it, Esc does not')).toBeTruthy()
     expect(cover().className).toContain('pointer-events-none')
@@ -977,13 +1178,18 @@ describe('a board edited by hand', () => {
     // Enter types over the words of the element picked, too.
     fireEvent.keyDown(window, { key: 'Enter' })
     await waitFor(() => expect(of('words')).toHaveLength(2))
-    say({ designs: 'words', path: [0, 0, 1], text: 'All orders' })
+    say({ designs: 'words', path: [0, 0, 1], text: 'All orders', html: 'All orders', was: 'Your orders' })
     // Told to the server as the element was before the words changed, so it is found in the file.
     await waitFor(() => expect(onHand).toHaveBeenCalledWith('a.html', { path: [0, 0, 1], tag: 'h1', said: 'Your orders' }, { kind: 'words', text: 'All orders' }))
     // Words of another element than the one picked are no edit of this page's.
-    say({ designs: 'words', path: [0, 5], text: 'Not mine' })
+    say({ designs: 'words', path: [0, 5], text: 'Not mine', html: 'Not mine', was: 'x' })
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(onHand).toHaveBeenCalledTimes(1)
+    // A line with a word stressed among its words is written as the line it is now.
+    fireEvent.keyDown(window, { key: 'Enter' })
+    await waitFor(() => expect(of('words')).toHaveLength(3))
+    say({ designs: 'words', path: [0, 0, 1], html: 'All <em>orders</em>', was: 'All orders' })
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', expect.objectContaining({ path: [0, 0, 1] }), { kind: 'words', html: 'All <em>orders</em>' }))
   })
 
   test("the panel's Properties set the element's CSS on the board at once, and it is written once the person rests; its Code tab sets all of it", async () => {
@@ -1046,11 +1252,61 @@ describe('a board edited by hand', () => {
     await waitFor(() => expect(asked).toEqual([expect.objectContaining({ designs: 'at' })]))
   })
 
+  test('⌘Z takes back the last thing done, a drawing or an edit by hand, in the order done, on the board and in its file; ⇧⌘Z does it again', async () => {
+    const canvas = await edited()
+    const { onHand, of, click, cover } = canvas
+    const z = (shiftKey = false) => fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey })
+    // Words typed over, then a look set, then a line drawn.
+    await typeOver(canvas)
+    await waitFor(() => expect(onHand).toHaveBeenCalledTimes(1))
+    const panel = await click()
+    const size = within(panel).getByRole('textbox', { name: 'Size' })
+    fireEvent.change(size, { target: { value: '20px' } })
+    fireEvent.keyDown(size, { key: 'Enter' })
+    await waitFor(() => expect(onHand).toHaveBeenCalledTimes(2), { timeout: 2000 })
+    fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
+    HTMLElement.prototype.setPointerCapture = () => {}
+    fireEvent.pointerDown(cover(), { button: 0, pointerId: 2, clientX: 600, clientY: 200 })
+    fireEvent.pointerMove(cover(), { pointerId: 2, clientX: 680, clientY: 260 })
+    fireEvent.pointerUp(cover(), { pointerId: 2, clientX: 680, clientY: 260 })
+    expect(document.querySelector('[data-drawn]')).toBeTruthy()
+
+    z()
+    expect(document.querySelector('[data-drawn]'), 'the line, drawn last, goes first').toBeNull()
+    expect(onHand).toHaveBeenCalledTimes(2)
+    z()
+    // The look as it was before, set on the board and written into the file.
+    await waitFor(() => expect(of('style').at(-1)).toMatchObject({ path: [0, 0, 1], css: 'color: red' }))
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', expect.objectContaining({ path: [0, 0, 1] }), { kind: 'style', css: 'color: red' }))
+    z()
+    // The words as they were: the board is given them back, and the file, found by the words it has now.
+    await waitFor(() => expect(of('line')).toEqual([expect.objectContaining({ path: [0, 0, 1], html: 'Your orders' })]))
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', { path: [0, 0, 1], tag: 'h1', said: 'All orders' }, { kind: 'words', html: 'Your orders' }))
+    z()
+    expect(onHand, 'nothing left to take back').toHaveBeenCalledTimes(4)
+
+    z(true)
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', { path: [0, 0, 1], tag: 'h1', said: 'Your orders' }, { kind: 'words', text: 'All orders' }))
+    z(true)
+    await waitFor(() => expect(onHand).toHaveBeenLastCalledWith('a.html', expect.objectContaining({ path: [0, 0, 1] }), { kind: 'style', css: 'color: red; font-size: 20px' }))
+    z(true)
+    await waitFor(() => expect(document.querySelector('[data-drawn]'), 'the line again, last').toBeTruthy())
+    // A new thing done, there is nothing to do again.
+    z()
+    fireEvent.click(screen.getByRole('button', { name: 'Select' }))
+    await typeOver(canvas)
+    await waitFor(() => expect(onHand).toHaveBeenCalledTimes(7))
+    z(true)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(document.querySelector('[data-drawn]')).toBeNull()
+    expect(onHand).toHaveBeenCalledTimes(7)
+  })
+
   /** Type over the words of an element, as a person does, and keep them. */
   const typeOver = async ({ say, cover }: Awaited<ReturnType<typeof edited>>) => {
     fireEvent.doubleClick(cover(), ON_A)
     await screen.findByText(/Typing:/)
-    say({ designs: 'words', path: [0, 0, 1], text: 'All orders' })
+    say({ designs: 'words', path: [0, 0, 1], text: 'All orders', html: 'All orders', was: 'Your orders' })
   }
 
   test("the board is not drawn again for this page's own edits, whichever of them the page reads, and is for anyone else's", async () => {

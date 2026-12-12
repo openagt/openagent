@@ -1,6 +1,6 @@
 import { Check, Loader2, X } from 'lucide-react'
 import { Button, cn, formatRelative } from '@openagt/ui/module'
-import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
+import { AnswerActions, Quiet, type AnswerPresses } from './AnswerActions.js'
 import { askWords, canRethink, firstLine, type DesignAsk } from './lib/asks.js'
 
 // The agent's answers on a design, at a corner of its canvas, opened from the clock in the page's
@@ -8,17 +8,35 @@ import { askWords, canRethink, firstLine, type DesignAsk } from './lib/asks.js'
 // and the last of its thread with "Rethink this": an Undo takes that answer's change out of the
 // boards, and leaves every other.
 
-function AskLine({ ask, onOpen, presses }: { ask: DesignAsk; onOpen: () => void; presses: (id: string) => AnswerPresses }) {
+/**
+ * One ask: its words, when, how the agent answered it, and what is done with the answer (its Undo);
+ * without `presses`, it is read only. One not answered spins only while the agent is at work
+ * (`working`): else it is said not answered, and `onAgain` asks it again.
+ */
+export function AskLine({ ask, working, onOpen, onAgain, presses }: { ask: DesignAsk; working: boolean; onOpen: () => void; onAgain?: (() => void) | undefined; presses: ((id: string) => AnswerPresses) | undefined }) {
   const answer = ask.answer?.reply
   return (
     <li data-ask={`${ask.comment.id}:${ask.word}`} className="space-y-1 px-3 py-2">
       <button type="button" onClick={onOpen} className="focus-ring flex w-full min-w-0 items-center gap-1.5 rounded-sm text-left text-sm">
-        {answer ? <Check aria-hidden className={cn('size-3.5 shrink-0', answer.undone ? 'text-muted-foreground' : 'text-success')} /> : <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-warning" />}
+        {answer ? (
+          <Check aria-hidden className={cn('size-3.5 shrink-0', answer.undone ? 'text-muted-foreground' : 'text-success')} />
+        ) : working ? (
+          <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+        ) : (
+          <span aria-hidden className="flex size-3.5 shrink-0 items-center justify-center">
+            <span className="size-2 rounded-full bg-warning" />
+          </span>
+        )}
         <span className="min-w-0 flex-1 truncate font-medium">{ask.rethink ? askWords(ask) : `“${firstLine(ask.text)}”`}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(answer?.at ?? ask.at)}</span>
       </button>
-      <p className={cn('truncate pl-5 text-xs text-muted-foreground', answer?.undone && 'line-through decoration-muted-foreground/50')}>{answer ? firstLine(answer.text) : 'The agent has not answered yet'}</p>
-      {answer && (
+      <p className={cn('truncate pl-5 text-xs text-muted-foreground', answer?.undone && 'line-through decoration-muted-foreground/50')}>{answer ? firstLine(answer.text) : working ? 'Working…' : 'Not answered'}</p>
+      {!answer && !working && onAgain && (
+        <span className="block pl-5">
+          <Quiet label="Ask again" onClick={onAgain} />
+        </span>
+      )}
+      {answer && presses && (
         <span className="block pl-4">
           <AnswerActions ask={ask} rethink={canRethink(ask)} presses={presses(ask.comment.id)} />
         </span>
@@ -29,12 +47,18 @@ function AskLine({ ask, onOpen, presses }: { ask: DesignAsk; onOpen: () => void;
 
 export function AsksCard({
   asks,
+  working,
+  onAgain,
   onOpen,
   onClose,
   presses,
 }: {
   /** The design's asks, the newest first. */
   asks: readonly DesignAsk[]
+  /** The agent is at work on the design's asks now. */
+  working: boolean
+  /** Ask a comment's words again, in its thread. */
+  onAgain: (id: string, text: string) => void
   /** Open an ask's comment, its thread beside its pin. */
   onOpen: (id: string) => void
   onClose: () => void
@@ -54,7 +78,7 @@ export function AsksCard({
       ) : (
         <ul className="min-h-0 divide-y divide-border overflow-y-auto">
           {asks.map(ask => (
-            <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} onOpen={() => onOpen(ask.comment.id)} presses={presses} />
+            <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} working={working} onOpen={() => onOpen(ask.comment.id)} onAgain={() => onAgain(ask.comment.id, ask.text)} presses={presses} />
           ))}
         </ul>
       )}

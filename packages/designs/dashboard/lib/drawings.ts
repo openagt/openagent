@@ -63,7 +63,7 @@ export interface Drawings {
 }
 
 /** The drawings of `doc` (a live room's; none yet, a page's own until it comes), drawn as `by`. */
-export function useDrawings(doc: Y.Doc | undefined, by: string | undefined): Drawings {
+export function useDrawings(doc: Y.Doc | undefined, by: string | undefined, onStep?: () => void): Drawings {
   const own = useMemo(() => new Y.Doc(), [])
   const shared = doc ?? own
   const [all, setAll] = useState<readonly Drawing[]>([])
@@ -73,12 +73,19 @@ export function useDrawings(doc: Y.Doc | undefined, by: string | undefined): Dra
   const made = useRef(0)
   const byNow = useRef(by)
   byNow.current = by
+  // Told of each new step of undo: the page keeps one history of all it did, the drawings' steps among the rest.
+  const onStepNow = useRef(onStep)
+  onStepNow.current = onStep
 
   useEffect(() => {
     const map = shared.getMap<unknown>(DRAWINGS)
     // A step of undo is one change, or one drag: each change starts a step unless it goes on.
     const manager = new Y.UndoManager(map, { trackedOrigins: new Set([mine]), captureTimeout: Number.MAX_SAFE_INTEGER })
     undoing.current = manager
+    // A step done, not one done again: a redo puts its step back on the same stack.
+    manager.on('stack-item-added', ({ type }: { type: 'undo' | 'redo' }) => {
+      if (type === 'undo' && !manager.redoing) onStepNow.current?.()
+    })
     const read = () => {
       const found: Drawing[] = []
       map.forEach((value, id) => {

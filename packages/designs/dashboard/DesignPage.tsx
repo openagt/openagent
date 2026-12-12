@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from 'react'
-import { Check, ChevronLeft, History, Link2 } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Loader2, Share2 } from 'lucide-react'
 import {
   Badge,
   Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   MenuTick,
   SidebarCorner,
@@ -21,7 +23,9 @@ import {
 import { boardShort, choicesOf, statusWords, type DesignRead } from '../src/design.js'
 import { AsksCard } from './AsksCard.js'
 import { DesignCanvas } from './DesignCanvas.js'
+import { boardActs } from './lib/boards.js'
 import { designsClient } from './lib/client.js'
+import { EXPORTS, downloadDesign } from './lib/export.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
 import { useComments } from './lib/comments.js'
@@ -40,7 +44,7 @@ const READ_EVERY_MS = 3_000
 /**
  * A design open: its boards on the canvas, under a bar with the way back to Designs, its title and
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
- * options, and Copy link. Comments' menu shows all the comments in a list over the canvas (which
+ * options, and Share: Copy link, and the design as a PNG, a PDF or its HTML files. Comments' menu shows all the comments in a list over the canvas (which
  * says which it lists, and the canvas pins), hides their pins, or resolves them all; a comment opens
  * as its thread beside its pin. An answer of the agent's that comes while the page is open is said at
  * the canvas's foot, with Undo; the clock in the bar opens every ask so far, each with its Undo. A
@@ -63,7 +67,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   const working = agent?.status === 'running'
   const back = () => host.backToPage('designs')
   const thread = useComments(host, projectId, folder)
-  const { reach } = useReach(host, projectId, made, thread.comments)
+  const { reach, work } = useReach(host, projectId, made, thread.comments)
   const people = usePeople(host, projectId, thread.comments, maker)
   const room = useDesignRoom(host, projectId, folder)
   const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
@@ -93,6 +97,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   // Every ask so far, listed from the clock in the bar.
   const asks = designAsks(thread.comments)
   const [asksShown, setAsksShown] = useState(false)
+  const boards = useMemo(() => boardActs(host, projectId, folder, reload), [host, projectId, folder, reload])
   const undo = (id: string, reply: number, undone: boolean) => thread.undo(id, reply, undone).then(done => (void reload(), done))
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => undo(id, reply, undone), onRethink: () => thread.rethink(id) })
 
@@ -140,7 +145,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             )}
             <PeopleHere others={room.others} />
             {made && <PickMenu design={read} projectId={projectId} onPicked={reload} />}
-            <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${linkQuery(boardView, states)}`} />
+            <ShareMenu href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${linkQuery(boardView, states)}`} at={made ? { projectId, folder } : undefined} states={shownStates} />
           </div>
         </>
       }
@@ -166,13 +171,15 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onState={onState}
             onSend={thread.send}
             onHand={(file, element, edit) => thread.hand(file, element, edit).then(done => (void reload(), done))}
+            onBoards={boards}
+            work={work}
             reach={reach}
             room={room}
             start={boardView}
             onView={onView}
             className="flex-1"
           />
-          {asksShown && <AsksCard asks={asks} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
+          {asksShown && <AsksCard asks={asks} working={work !== undefined} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
           {listed && (
             <CommentsList
               comments={thread.comments}
@@ -274,18 +281,66 @@ function PickMenu({ design, projectId, onPicked }: { design: DesignRead; project
   )
 }
 
-/** Copy link: the design's address, for a teammate to open. */
-function CopyLink({ href }: { href: string }) {
+const EXPORT_ICONS = { png: FileImage, pdf: FileText, html: FileCode } as const
+
+/**
+ * Share: Copy link first, the design's address, for a teammate to open; then the design as a file
+ * to keep or to hand to somebody without OpenAgent: a PNG, one picture of every board as on the
+ * canvas; a PDF, a page per board; HTML, a zip of the design's files. Each has the boards in the
+ * views the page shows them in. The server makes the file, which takes a moment: the button says so.
+ */
+function ShareMenu({ href, at, states }: { href: string; /** The design to download; none while it is not read, or broken: the link alone. */ at: { projectId: string; folder: string } | undefined; states: Readonly<Record<string, string>> }) {
+  const host = useModuleHost()
   const [copied, setCopied] = useState(false)
+  const { busy, error, run } = useAction()
   const copy = () =>
     void navigator.clipboard?.writeText(href).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1500)
     })
   return (
-    <Button variant="outline" size="sm" onClick={copy}>
-      {copied ? <Check aria-hidden className="size-3.5 text-success" /> : <Link2 aria-hidden className="size-3.5" />}
-      <span className="max-sm:sr-only">{copied ? 'Copied' : 'Copy link'}</span>
-    </Button>
+    <>
+      {error && (
+        <span role="alert" className="truncate text-xs text-danger max-md:hidden">
+          {error}
+        </span>
+      )}
+      <DropdownMenu>
+        <DropdownMenuTrigger disabled={busy} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'data-[popup-open]:bg-accent')}>
+          {busy ? <Loader2 aria-hidden className="size-3.5 animate-spin" /> : copied ? <Check aria-hidden className="size-3.5 text-success" /> : <Share2 aria-hidden className="size-3.5" />}
+          <span className="max-sm:sr-only">{busy ? 'Making the file…' : copied ? 'Link copied' : 'Share'}</span>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-56">
+          <DropdownMenuItem onClick={copy}>
+            <Link2 aria-hidden className="size-4" />
+            Copy link
+          </DropdownMenuItem>
+          {at && <DropdownMenuSeparator />}
+          {at &&
+            EXPORTS.map(each => {
+              const Icon = EXPORT_ICONS[each.as]
+              return (
+                <DropdownMenuItem
+                  key={each.as}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        downloadDesign(host, at, each.as, states).then(
+                          () => ({ ok: true as const }),
+                          (err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }),
+                        ),
+                      'Could not make the file',
+                    )
+                  }
+                >
+                  <Icon aria-hidden className="size-4" />
+                  <span className="flex-1">{each.label}</span>
+                  <span className="text-xs text-muted-foreground">{each.gives}</span>
+                </DropdownMenuItem>
+              )
+            })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   )
 }

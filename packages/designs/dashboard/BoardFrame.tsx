@@ -26,14 +26,16 @@ export interface OwnEdits {
 export interface BoardLink {
   /** The innermost element at a point of the board's window, in its pixels; null where there is none, or the board does not answer. */
   elementAt(x: number, y: number): Promise<PickedElement | null>
-  /** The innermost element at a point, with what editing it by hand needs; `edit`, a double click: its words, if it holds words alone, are to be typed over. */
+  /** The innermost element at a point, with what editing it by hand needs; `edit`, a double click: its words, if it holds a line of words, are to be typed over. */
   pickAt(x: number, y: number, edit?: boolean): Promise<Answered | null>
   /** The element at a path, as it is now. */
   element(path: number[]): Promise<Answered | null>
-  /** Let the words of the element at a path be typed over, in place: the board says `words` once the person is done. */
-  typeWords(path: number[]): void
+  /** Let the words of the element at a path be typed over, in place, from a point of the board's window if one is said (the word double-clicked): the board says `words` once the person is done. */
+  typeWords(path: number[], at?: readonly [number, number]): void
   /** Set the own CSS of the element at a path, and answer it as it is then. */
   style(path: number[], css: string): Promise<Answered | null>
+  /** Set what the element at a path holds to a line of words, as it was typed over before or after: the element as it is then. */
+  line(path: number[], html: string): Promise<Answered | null>
   /** Set the address of the link at a path, and answer it as it is then. */
   link(path: number[], href: string): Promise<Answered | null>
   /** Where the element at a path would go among its siblings, dropped at a point: its place, and the line to draw there. */
@@ -122,12 +124,13 @@ export function BoardFrame({
       elementAt: (x, y) => ask(id => ({ designs: 'at', ask: id, x, y })).then(says => answered(says)?.element ?? null),
       pickAt: (x, y, edit) => ask(id => ({ designs: 'at', ask: id, x, y, ...(edit ? { edit: true as const } : {}) })).then(answered),
       element: path => ask(id => ({ designs: 'element', ask: id, path })).then(answered),
-      typeWords: path => {
+      typeWords: (path, at) => {
         // The keys go to the board: a frame is not let take them by itself.
         frame.current?.focus()
-        post({ designs: 'words', path })
+        post({ designs: 'words', path, ...(at ? { x: at[0], y: at[1] } : {}) })
       },
       style: (path, css) => ask(id => ({ designs: 'style', ask: id, path, css })).then(answered),
+      line: (path, html) => ask(id => ({ designs: 'line', ask: id, path, html })).then(answered),
       link: (path, href) => ask(id => ({ designs: 'link', ask: id, path, href })).then(answered),
       place: (path, x, y) => ask(id => ({ designs: 'place', ask: id, path, x, y })).then(says => (says?.designs === 'place' ? { to: says.to, line: says.line } : null)),
       move: (path, to) => ask(id => ({ designs: 'move', ask: id, path, to })).then(answered),

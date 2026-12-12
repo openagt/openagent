@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Segmented, Textarea, buttonVariants, cn } from '@openagt/ui/module'
 import type { Hand } from '../src/bridge.js'
 import { ALIGNS, alignOf } from './ElementBar.js'
-import { cssLines, cssOf, declarationsOf, hexOf, inTextStyle, TEXT_STYLES, textStyleOf, withProperties, withProperty } from './lib/css.js'
+import { BORDERS, cssLines, cssOf, declarationsOf, hexOf, inTextStyle, TEXT_STYLES, textStyleName, withBorder, withProperty } from './lib/css.js'
 
 // The panel of an element picked on a board, for changing it by hand, as claude.ai's canvas has
 // it, opened from the bar over the element: at its top the layers that hold the element, each a
@@ -24,13 +24,6 @@ const WEIGHTS = [
   { value: '700', label: 'Bold' },
   { value: '800', label: 'Extra bold' },
   { value: '900', label: 'Black' },
-] as const
-
-const BORDERS = [
-  { value: 'none', label: 'None' },
-  { value: 'solid', label: 'Solid' },
-  { value: 'dashed', label: 'Dashed' },
-  { value: 'dotted', label: 'Dotted' },
 ] as const
 
 /** A value as a person reads it: a font by its first family, a length to a tenth of a pixel. */
@@ -160,11 +153,10 @@ export function HandPanel({
   const looks = hand.looks
   const set = (property: string) => (value: string) => onStyle(withProperty(hand.css, property, value))
   const typed = (label: string, property: string) => <Typed label={label} value={shown(property, looks[property] ?? '')} drawn={hand} onSet={set(property)} />
-  const textStyle = textStyleOf(looks)
+  const textStyle = textStyleName(hand.tag, looks)
   const opacity = Math.round(Number(looks['opacity'] ?? '1') * 100)
   const border = looks['border-top-style'] ?? 'none'
-  const setBorder = (style: string) =>
-    onStyle(style === 'none' ? withProperty(hand.css, 'border-style', 'none') : withProperties(hand.css, { 'border-style': style, ...(Number.parseFloat(looks['border-top-width'] ?? '0') > 0 ? {} : { 'border-width': '1px' }) }))
+  const setBorder = (style: string) => onStyle(withBorder(hand.css, looks, style))
   return (
     <aside
       data-canvas-tools
@@ -214,7 +206,7 @@ export function HandPanel({
           {hand.words && (
             <Part title="Text">
               <Row label="Style">
-                <Pick label="Text style" value={textStyle?.name ?? ''} options={TEXT_STYLES.map(each => ({ value: each.name, label: each.name }))} onPick={name => onStyle(inTextStyle(hand.css, TEXT_STYLES.find(each => each.name === name)!))} />
+                <Pick label="Text style" value={textStyle} options={TEXT_STYLES.map(each => ({ value: each.name, label: each.name }))} onPick={name => onStyle(inTextStyle(hand.css, TEXT_STYLES.find(each => each.name === name)!))} />
               </Row>
               <Row label="Font">{typed('Font', 'font-family')}</Row>
               <Row label="Weight">

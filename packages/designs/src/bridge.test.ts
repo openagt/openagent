@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boardSays, handOf, MAX_STATE, pickedElement, withBridge } from './bridge.js'
+import { boardSays, handOf, MAX_STATE, MAX_WORDS, pickedElement, withBridge } from './bridge.js'
 
 test('the bridge goes first in the head, after the doctype, so the page keeps its mode and its scripts find designs.state', () => {
   const page = '<!doctype html><html><head><title>x</title></head><body></body></html>'
@@ -40,8 +40,12 @@ test("what a board says of an element for editing it by hand is checked too: its
   // Where a dragged element would go, and the words typed over in one.
   assert.deepEqual(boardSays({ designs: 'place', ask: 2, to: 1.4, line: { x: 0, y: 10, w: 100, h: 3 } }), { designs: 'place', ask: 2, to: 1, line: { x: 0, y: 10, w: 100, h: 3 } })
   assert.deepEqual(boardSays({ designs: 'place', ask: 2, to: -3, line: { x: 'a' } }), { designs: 'place', ask: 2, to: 0, line: null })
-  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], text: 'New words' }), { designs: 'words', path: [0, 1], text: 'New words' })
+  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], text: 'New words', html: 'New words', was: 'Old' }), { designs: 'words', path: [0, 1], text: 'New words', html: 'New words', was: 'Old' })
+  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], html: 'New <em>words</em>', was: 'Old <em>words</em>' }), { designs: 'words', path: [0, 1], html: 'New <em>words</em>', was: 'Old <em>words</em>' })
+  // Not kept, or said by halves: nothing to write. A line too long is never cut, a cut one being no HTML.
   assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], text: 5 }), { designs: 'words', path: [0, 1] })
+  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], text: 'New words' }), { designs: 'words', path: [0, 1] })
+  assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], html: '<b>'.repeat(MAX_WORDS), was: 'Old' }), { designs: 'words', path: [0, 1] })
   assert.equal(boardSays({ designs: 'words', path: 'body', text: 'x' }), undefined)
   assert.equal(boardSays({ designs: 'place', ask: 2 }), undefined)
 })

@@ -5,7 +5,8 @@ import { marksSvg, type Comment } from './thread.js'
 // What an ask sends the agent: a picture of the board as the person saw it, the element they
 // picked ringed and what they drew over it, and the words, saying where the comment is and how the
 // agent answers in its thread. And the same read back from what was sent (`sentAsk`), for the
-// session's Log, which shows it as one short row.
+// session's Log, which shows it as one short row with the person's words and the answer; and
+// whether the agent did answer in the thread (`answeredIn`), so the Log does not say the answer twice.
 
 /** The tallest a picture of a page board is drawn, in its pixels. */
 const MAX_PICTURE_H = 4_000
@@ -31,6 +32,8 @@ export function askSize(board: Board, comment: Pick<Comment, 'width' | 'element'
 /** Where a comment is, in words: its board, the view it was in, the element. */
 function where(design: Design, comment: Comment): string[] {
   const board = design.boards.find(each => each.file === comment.board)
+  // Typed in the bar at the canvas's foot, nothing pointed at: about the design, not the board its pin stands on.
+  if (comment.whole) return [`About: the whole design, every board it means (its pin stands on ${board?.title ?? comment.board}, ${comment.board}, where the picture is of)`]
   return [
     `Board: ${board?.title ?? comment.board} (${comment.board})${comment.state !== undefined ? `, in the view "${comment.state}" (designs.state)` : ''}`,
     ...(comment.element ? [`Element: ${comment.element.label} (${comment.element.selector})`] : ['Element: the whole board']),
@@ -114,6 +117,16 @@ const SENT: readonly { kind: SentAsk['kind']; first: RegExp }[] = [
   { kind: 'ask', first: /^(?<by>.+?) commented on the design "(?<title>.*)" \((?<folder>[^()\s]+)\):$/ },
   { kind: 'reply', first: /^(?<by>.+?) replied in the thread of comment \S+ on the design "(?<title>.*)" \((?<folder>[^()\s]+)\):$/ },
 ]
+
+/**
+ * Whether one of the command lines an agent ran answered a comment in its thread: a
+ * `designs answer <folder> <id>` that did not fail, however the line feeds it its words.
+ */
+export function answeredIn(calls: readonly { command: string; failed?: true }[], folder: string, id: string): boolean {
+  const word = (said: string) => `['"]?${said.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/?['"]?`
+  const answers = new RegExp(`(?:^|[\\n;&|(\`\\s])designs\\s+answer\\s+${word(folder)}\\s+${word(id)}(?=[\\s;&|)<]|$)`)
+  return calls.some(call => call.failed !== true && answers.test(call.command))
+}
 
 /** What a message of a session is, when this module sent it ({@link askText}, {@link replyText}, {@link rethinkText}); none for any other message. */
 export function sentAsk(text: string): SentAsk | undefined {

@@ -34,6 +34,7 @@ export function Toolbar({
   lastShape,
   onTool,
   onAsk,
+  asking,
   compact,
   pageView,
   zoom,
@@ -43,6 +44,8 @@ export function Toolbar({
   lastShape: ShapeKind
   onTool: (tool: Tool) => void
   onAsk: () => void
+  /** The bar it opens is open: it is pressed, and closes it. */
+  asking: boolean
   /** Narrow, as in the session tab: Ask the agent is its mark alone. */
   compact: boolean
   /** A page board fills the view: the hand uses the page. */
@@ -98,13 +101,13 @@ export function Toolbar({
       <span aria-hidden className="mx-1 h-5 w-px bg-hairline" />
       {compact ? (
         <Tooltip>
-          <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask the agent" onClick={onAsk} />}>
+          <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask the agent" aria-pressed={asking} onClick={onAsk} />}>
             <Sparkles aria-hidden className="size-4" />
           </TooltipTrigger>
-          <TooltipContent>Ask the agent: about what is selected, with what is drawn</TooltipContent>
+          <TooltipContent>Ask the agent: describe a change, about what is selected or the whole design</TooltipContent>
         </Tooltip>
       ) : (
-        <Button size="sm" onClick={onAsk}>
+        <Button size="sm" aria-pressed={asking} onClick={onAsk}>
           <Sparkles aria-hidden className="size-3.5" />
           Ask the agent
         </Button>

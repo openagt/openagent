@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import {
   Badge,
@@ -26,6 +26,7 @@ import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { useReach } from './lib/reach.js'
 import { DesignCanvas } from './DesignCanvas.js'
+import { boardActs } from './lib/boards.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
 import { useWorking } from './lib/session.js'
@@ -54,7 +55,7 @@ export function DesignsPane({ projectId, agentId, activity }: UiPaneProps) {
 function SessionDesigns({ projectId, agentId, activity }: { projectId: string; agentId: string; activity: number | undefined }) {
   const host = useModuleHost()
   const working = useWorking(host, projectId, agentId)
-  const { value: designs, state } = usePolled<DesignRead[]>(
+  const { value: designs, state, reload } = usePolled<DesignRead[]>(
     () => designsClient(host).session(projectId, { agentId }),
     [],
     working ? READ_EVERY_MS : 15_000,
@@ -86,16 +87,17 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
           <ArrowUpRight aria-hidden className="size-3.5" />
         </a>
       </PaneActions>
-      {made ? <PaneCanvas key={shown.folder} projectId={projectId} read={shown} design={made} working={working} /> : <PaneNote>{shown.error}</PaneNote>}
+      {made ? <PaneCanvas key={shown.folder} projectId={projectId} read={shown} design={made} working={working} reload={reload} /> : <PaneNote>{shown.error}</PaneNote>}
     </div>
   )
 }
 
 /** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread beside it. */
-function PaneCanvas({ projectId, read, design, working }: { projectId: string; read: DesignRead; design: Design; working: boolean }) {
+function PaneCanvas({ projectId, read, design, working, reload }: { projectId: string; read: DesignRead; design: Design; working: boolean; reload: () => unknown }) {
   const host = useModuleHost()
+  const boards = useMemo(() => boardActs(host, projectId, read.folder, reload), [host, projectId, read.folder, reload])
   const thread = useComments(host, projectId, read.folder)
-  const { reach } = useReach(host, projectId, design, thread.comments)
+  const { reach, work } = useReach(host, projectId, design, thread.comments)
   const people = usePeople(host, projectId, thread.comments, design.session)
   const room = useDesignRoom(host, projectId, read.folder)
   const [states, setStates] = useState<Record<string, string>>({})
@@ -126,6 +128,8 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
         onSend={thread.send}
         onHand={thread.hand}
+        onBoards={boards}
+        work={work}
         reach={reach}
         room={room}
         className="flex-1"

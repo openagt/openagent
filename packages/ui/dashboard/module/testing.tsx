@@ -48,6 +48,7 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
     settingsHref: settingsPath,
     people: async () => [],
     startRun: nothing,
+    stopRun: nothing,
     configureRun: () => {},
     agents: async () => [],
     activity: async () => ({ items: [], whole: [] }),

@@ -72,6 +72,7 @@ const PAGE = `
       <li data-box="0 200 1000 100">Two</li>
       <li data-box="0 300 1000 100">Three</li>
     </ul>
+    <nav data-box="0 420 100 40"><a href="#a">Menu</a><button onclick="go()">Go</button></nav>
   </div>`
 
 describe('the bridge, picking', () => {
@@ -82,16 +83,19 @@ describe('the bridge, picking', () => {
     expect(at({ designs: 'at', ask: 3, x: 500, y: 500 })).toMatchObject({ label: expect.stringMatching(/^div · /), path: [0] })
   })
 
-  test('a double click on words alone has them typed over at once; on what holds more than words, it picks it', () => {
+  test('a double click on a line of words has them typed over at once, alone or with a word stressed among them; on what holds more, it picks it', () => {
     const { at } = board(PAGE)
     expect(at({ designs: 'at', ask: 1, x: 100, y: 40, edit: true })).toMatchObject({ path: [0, 0, 0], edit: true })
     expect(at({ designs: 'at', ask: 2, x: 850, y: 40, edit: true })).toMatchObject({ path: [0, 0, 1, 0], edit: true })
-    expect(at({ designs: 'at', ask: 3, x: 810, y: 25, edit: true }), 'the button holds an element').toMatchObject({ path: [0, 0, 1], edit: undefined })
+    expect(at({ designs: 'at', ask: 3, x: 810, y: 25, edit: true }), 'the button: words and a word in bold').toMatchObject({ path: [0, 0, 1], edit: true })
+    expect(at({ designs: 'at', ask: 4, x: 500, y: 60, edit: true }), 'the bar holds a heading').toMatchObject({ path: [0, 0], edit: undefined })
+    expect(at({ designs: 'at', ask: 5, x: 50, y: 440, edit: true }), 'a control with a handler of its own inside').toMatchObject({ path: [0, 2], edit: undefined })
   })
 
   test('an element is told for editing: its tag, its words, its own CSS, how it is drawn', () => {
     const { at } = board(PAGE)
-    expect(at({ designs: 'element', ask: 1, path: [0, 0, 1] }).hand).toMatchObject({ path: [0, 0, 1], tag: 'button', words: false, said: 'Pay now', css: 'color: red' })
+    expect(at({ designs: 'element', ask: 1, path: [0, 0, 1] }).hand).toMatchObject({ path: [0, 0, 1], tag: 'button', words: true, said: 'Pay now', css: 'color: red' })
+    expect(at({ designs: 'element', ask: 4, path: [0, 0] }).hand).toMatchObject({ tag: 'header', words: false })
     expect(at({ designs: 'element', ask: 2, path: [0, 0, 0] }).hand).toMatchObject({ tag: 'h1', words: true, said: 'Your orders', css: '' })
     expect(at({ designs: 'element', ask: 3, path: [0, 7] }), 'no such element').toMatchObject({ label: undefined, path: undefined })
   })
@@ -117,7 +121,7 @@ describe('the bridge, editing by hand', () => {
     h1.textContent = 'All orders'
     key('Enter')
     h1.dispatchEvent(new page.Event('blur'))
-    expect(said).toEqual([{ designs: 'words', path: [0, 0, 0], text: 'All orders' }])
+    expect(said).toEqual([{ designs: 'words', path: [0, 0, 0], text: 'All orders', html: 'All orders', was: 'Your orders' }])
     expect(h1.hasAttribute('contenteditable')).toBe(false)
 
     ask({ designs: 'words', path: [0, 0, 0] })
@@ -128,6 +132,56 @@ describe('the bridge, editing by hand', () => {
     // An element that holds more than words is not typed over.
     ask({ designs: 'words', path: [0, 0] })
     expect(page.document.querySelector('header')!.hasAttribute('contenteditable')).toBe(false)
+  })
+
+  test('a line with things set among its words is typed over with them staying: a break, a word stressed, an icon; what typing leaves that is no part of a line is taken out', () => {
+    const { ask, page, said } = board(`
+      <h1 data-box="0 0 400 80">Baked before<br>the street <em class="warm">wakes up.</em></h1>
+      <a data-box="0 100 200 40" href="#menu">See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"/></svg></a>
+      <p data-box="0 200 400 40"><svg viewBox="0 0 8 8"><title>Star</title></svg></p>`)
+    const h1 = page.document.querySelector('h1')!
+    const done = (el: Element) => (el.dispatchEvent(new page.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })), el.dispatchEvent(new page.Event('blur')))
+    ask({ designs: 'words', path: [0], x: 10, y: 10 })
+    // Rich text, so what is among the words stays: plain text would flatten it.
+    expect(h1.getAttribute('contenteditable')).toBe('true')
+    // As a browser leaves it after typing and a paste: the first words changed, a block made of a new line, a script, a handler.
+    h1.firstChild!.nodeValue = 'Baked early, '
+    h1.querySelector('em')!.setAttribute('onclick', 'x()')
+    h1.insertAdjacentHTML('beforeend', '<div>every <b>day</b></div><script>x()</script>')
+    done(h1)
+    const html = 'Baked early, <br>the street <em class="warm">wakes up.</em>every <b>day</b>'
+    expect(said).toEqual([{ designs: 'words', path: [0], html, was: 'Baked before<br>the street <em class="warm">wakes up.</em>' }])
+    expect(h1.innerHTML).toBe(html)
+    expect(h1.hasAttribute('contenteditable')).toBe(false)
+
+    // A link with an icon: the icon and its shapes stay.
+    const link = page.document.querySelector('a')!
+    ask({ designs: 'words', path: [1] })
+    link.firstChild!.nodeValue = 'Our menu '
+    done(link)
+    expect(said).toEqual([{ designs: 'words', path: [1], html: 'Our menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>', was: 'See the menu <svg viewBox="0 0 8 8"><path d="M0 0h8"></path></svg>' }])
+    // Every word taken out: the old ones are back, nothing to write.
+    ask({ designs: 'words', path: [1] })
+    link.firstChild!.nodeValue = ' '
+    done(link)
+    expect(said).toEqual([{ designs: 'words', path: [1] }])
+    expect(link.textContent).toContain('Our menu')
+    // An icon alone holds no words to type over, whatever its title says.
+    ask({ designs: 'words', path: [2] })
+    expect(page.document.querySelector('p')!.hasAttribute('contenteditable')).toBe(false)
+  })
+
+  test('a line of words is put back as it was, for a typing taken back: in an element of words alone, never with what runs, never over more than a line', () => {
+    const { at, page } = board(PAGE)
+    const h1 = page.document.querySelector('h1')!
+    expect(at({ designs: 'line', ask: 1, path: [0, 0, 0], html: 'All <em onclick="x()">orders</em><script>x()</script><div>today</div>' }).hand).toMatchObject({ said: 'All orderstoday', words: true })
+    expect(h1.innerHTML).toBe('All <em>orders</em>today')
+    // No words at all would leave nothing to pick: it stays as it is.
+    at({ designs: 'line', ask: 2, path: [0, 0, 0], html: ' ' })
+    expect(h1.innerHTML).toBe('All <em>orders</em>today')
+    // The bar holds a heading and a button: no line of words to set.
+    at({ designs: 'line', ask: 3, path: [0, 0], html: 'Gone' })
+    expect(page.document.querySelector('header')!.children).toHaveLength(2)
   })
 
   test('a dragged element is placed among its siblings by where it is dropped, a line there; and moved', () => {

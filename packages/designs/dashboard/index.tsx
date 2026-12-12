@@ -8,7 +8,7 @@ import { Palette } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
 import { DesignsModulePage } from './DesignsModulePage.js'
 import { DesignsPane } from './DesignsPane.js'
-import { sentAsk } from '../src/ask.js'
+import { answeredIn, sentAsk } from '../src/ask.js'
 import { AskRow } from './AskRow.js'
 import { DesignCallCards } from './CallCards.js'
 
@@ -20,7 +20,17 @@ export default defineUiModule({
       { place: 'app.page', id: 'designs', label: 'Designs', icon: Palette, order: 60, View: DesignsModulePage },
       { place: 'chat.pane', id: 'designs', label: 'Designs', icon: Palette, View: DesignsPane },
       { place: 'chat.call', id: 'designs', command: 'designs', View: DesignCallCards },
-      { place: 'chat.message', id: 'designs', sent: text => sentAsk(text) !== undefined, View: AskRow },
+      {
+        place: 'chat.message',
+        id: 'designs',
+        sent: text => sentAsk(text) !== undefined,
+        // Answered in the comment's thread, which the row shows: the chat does not say the answer a second time.
+        answered: (text, calls) => {
+          const sent = sentAsk(text)
+          return sent !== undefined && answeredIn(calls, sent.folder, sent.id)
+        },
+        View: AskRow,
+      },
     ],
   },
 })

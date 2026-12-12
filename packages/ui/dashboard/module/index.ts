@@ -135,6 +135,12 @@ export interface ModuleHost {
    * (a ticket's title) names it. Answers the run's id, or why there is none.
    */
   startRun(projectId: string, prompt: string, opts?: { land?: boolean; title?: string }): Promise<StartRunResult>
+  /**
+   * Stop a run where it is, as the session's own Stop button does: its agent ends the turn it is
+   * in, and a message goes on with it. For a module that shows a run working outside its page (a
+   * design's canvas, while the agent answers a comment). Answers why where there is nothing to stop.
+   */
+  stopRun(projectId: string, agentId: string): Promise<{ ok: true } | { ok: false; error: string }>
   /** Open the project's launcher with this prompt drafted in, to set it up before sending: "Configure first, then run". */
   configureRun(projectId: string, prompt: string): void
   /**

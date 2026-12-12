@@ -94,8 +94,8 @@ export function useAgent(host: ModuleHost, projectId: string, id: string | undef
   const { value } = usePolled<ModuleAgent | null | undefined>(
     id === undefined ? null : async () => (await host.agents(projectId, { ids: [id] }))[0] ?? null,
     undefined,
-    // One just started may not be listed yet: asked again soon, for a while, until it is.
-    missing ? SOON_MS : everyMs,
+    // One just started may not be listed yet: asked again soon, for a while, until it is; sooner still when the page reads it that often anyway.
+    missing ? Math.min(SOON_MS, everyMs) : everyMs,
     [projectId, id],
     'previous',
     runsAgain(projectId),

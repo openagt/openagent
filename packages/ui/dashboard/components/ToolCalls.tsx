@@ -673,6 +673,18 @@ export function ModuleMessage({ text, at, children }: { text: string; at?: strin
   )
 }
 
+/**
+ * Whether a module says a message of its own was answered in its own place, by the command lines
+ * the agent ran since (`chat.message`'s `answered`); one that says nothing of it, or fails to say, was not.
+ */
+export function answeredElsewhere(view: { sent: (text: string) => boolean; answered?: (text: string, calls: readonly { command: string; failed?: true }[]) => boolean }, text: string, calls: readonly { command: string; failed?: true }[]): boolean {
+  try {
+    return view.answered !== undefined && view.sent(text) === true && view.answered(text, calls) === true
+  } catch {
+    return false
+  }
+}
+
 /** Whether a module says a message is its own; one that fails to say has none. */
 function claims(sent: (text: string) => boolean, text: string): boolean {
   try {

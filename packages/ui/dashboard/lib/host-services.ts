@@ -30,6 +30,9 @@ export const INERT_HOST_SERVICES: HostServices = {
   async startRun() {
     return { ok: false, error: 'no dashboard to start a run from' }
   },
+  async stopRun() {
+    return { ok: false, error: 'no dashboard to stop a run from' }
+  },
   configureRun() {},
   async agents() {
     return []
