@@ -177,8 +177,18 @@ export function accountUse(account: AccountRow): AccountUse {
   return window !== undefined ? { percent: `${Math.round(window.percent)}%`, share: window.percent } : { percent: undefined, share: undefined }
 }
 
-/** The account an agent's runs take first, as its row in the agent menu says it: its name, and how full it is. */
+/**
+ * The account an agent's runs take first: the first with room, as the rotation skips one a limit
+ * keeps out (#2762), the usage card's "in use"; the first of all when every one is at its limit,
+ * or there is one.
+ */
+export function takenAccount(view: AccountsView): AccountRow | undefined {
+  const accounts = runAccounts(view)
+  return accounts.find(account => account.state === 'in-use') ?? accounts[0]
+}
+
+/** The account an agent's runs take first, as its row in the agent menu and the launcher's line say it: its name, and how full it is. */
 export function firstAccount(view: AccountsView | undefined): ({ name: string } & AccountUse) | undefined {
-  const first = view && runAccounts(view)[0]
+  const first = view && takenAccount(view)
   return first && { name: first.name, ...accountUse(first) }
 }

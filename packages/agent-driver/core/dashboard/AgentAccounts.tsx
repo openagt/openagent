@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, cn } from '@openagt/ui/module'
-import { accountUse, runAccounts, type AccountsView, type AccountWindow } from './accounts.js'
+import { accountUse, runAccounts, takenAccount, type AccountsView, type AccountWindow } from './accounts.js'
 
 // The accounts runs use, per coding agent, in the agent's part of the agent menu under the message
 // box: which one is first, and how full each is. The usage card draws each one's week (`Usage`);
@@ -33,12 +33,13 @@ export function fullWords(windows: readonly AccountWindow[], now: number): strin
 
 /**
  * An agent's accounts in its part of the agent menu, under its models: the one its runs take
- * first checked, how full each is, and adding one. A pick keeps the menu open, so the check is
- * seen to move. The small press beside the heading asks the agent again, now, whether an account
+ * first checked, the first with room as the launcher's line names it, how full each is, and adding
+ * one. A pick keeps the menu open, so the check is seen to move. The small press beside the heading asks the agent again, now, whether an account
  * said limited still is: a limit can go before its time (a bigger plan). It turns while it asks.
  */
 export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: AccountsView; onPick: (account: string) => void; onAdd: () => void; onRecheck: () => Promise<void> }) {
   const [checking, setChecking] = useState(false)
+  const taken = takenAccount(view)
   const recheck = (): void => {
     if (checking) return
     setChecking(true)
@@ -56,11 +57,11 @@ export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: Ac
             <RefreshCw className={cn('h-3.5 w-3.5 opacity-70', checking && 'animate-spin')} aria-hidden />
           </DropdownMenuItem>
         </div>
-        {runAccounts(view).map((account, i) => (
+        {runAccounts(view).map(account => (
           <DropdownMenuItem key={account.id} closeOnClick={false} onClick={() => onPick(account.id)}>
             <span className="flex-1 truncate">{account.name}</span>
             <span className="text-xs text-muted-foreground">{accountUse(account).percent ?? ''}</span>
-            <MenuTick on={i === 0} />
+            <MenuTick on={account.id === taken?.id} />
           </DropdownMenuItem>
         ))}
         <DropdownMenuItem onClick={onAdd}>

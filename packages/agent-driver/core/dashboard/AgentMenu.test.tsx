@@ -214,6 +214,9 @@ const trigger = () => screen.findByRole('button', { name: /^Coding agent: / })
 const segments = (name: string) => screen.getByRole('radiogroup', { name })
 const pickedIn = (name: string) => within(segments(name)).getAllByRole('radio').find(radio => radio.getAttribute('aria-checked') === 'true')?.textContent
 
+/** Whether an account of the agent menu's list is ticked, as the one its runs take. */
+const ticked = (name: RegExp) => screen.getByRole('menuitem', { name }).querySelector('svg') !== null
+
 describe('the control under the message box', () => {
   test("in the launcher, rows of the menu's \"Agent\": the agent picked for every next run, its models and the model's levels, each one press; a pick is the next run's option, and every next run's on this computer", async () => {
     const { host, callComputer } = hostFor({ picked: { driver: 'codex', model: 'gpt-5.6' } })
@@ -428,7 +431,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6.2-Sol', '6-Luna', '5.6-Luna']))
   })
 
-  test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open", async () => {
+  test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open; while a limit keeps the first out, the line and the tick name the one with room the run takes (#2762)", async () => {
     let limited = true
     const { host: base } = hostFor()
     const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
@@ -440,16 +443,19 @@ describe('the control under the message box', () => {
     })
     renderWithHost(<Box box="launcher" />, { ...base, callComputer })
     const account = await screen.findByRole('button', { name: 'Account' })
-    await waitFor(() => expect(account.textContent).toBe('Ada·limited'))
+    await waitFor(() => expect(account.textContent).toBe('Dani·61%'))
     await openMenu(account)
     expect(screen.getByRole('menuitem', { name: /Ada/ }).textContent).toBe('Adalimited')
+    expect([ticked(/Ada/), ticked(/Dani/)]).toEqual([false, true])
     const press = screen.getByRole('menuitem', { name: 'Check the accounts again' })
     fireEvent.click(press)
     await waitFor(() => expect(press.getAttribute('aria-busy')).toBe('true'))
     expect(callComputer).toHaveBeenCalledWith('recheck', {})
     await waitFor(() => expect(screen.getByRole('menuitem', { name: /Ada/ }).textContent).toBe('Ada22%'))
     expect(press.getAttribute('aria-busy')).toBe('false')
+    // Free again, the one put first is the one runs take.
     expect(account.textContent).toBe('Ada·22%')
+    expect([ticked(/Ada/), ticked(/Dani/)]).toEqual([true, false])
   })
 
   test("the launcher's line names the account its run takes where there is more than one to take, and only there", async () => {
