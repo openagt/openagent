@@ -122,13 +122,71 @@ describe('marking a board up', () => {
     return say
   }
 
-  test('the tools sit at the foot beside the zoom; Ask with nothing picked says what to do', async () => {
-    markUp()
+  test('the tools sit at the foot beside the zoom; Ask the agent opens a bar over them, "Describe a change": with nothing picked, Enter asks about the whole design; Escape closes it', async () => {
+    const { onSend } = markUp()
     const tools = await screen.findByRole('toolbar', { name: 'Tools' })
     for (const name of ['Select', 'Hand', 'Pen', 'Shapes', 'Sticky note: for people, it wakes nobody', 'Comment: click an element, or drag to draw', 'Ask the agent', 'Zoom out', 'Fit']) expect(within(tools).getByRole('button', { name })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Select' }).getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
-    expect(await screen.findByText(/Draw on a board, or pick an element or a board by its title/)).toBeTruthy()
+    fireEvent.click(within(tools).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    expect(within(tools).getByRole('button', { name: 'Ask the agent' }).getAttribute('aria-pressed')).toBe('true')
+    const words = within(bar).getByRole('textbox', { name: 'Describe a change' })
+    expect(words.getAttribute('placeholder')).toBe('Describe a change')
+    expect(document.activeElement, 'typed in at once').toBe(words)
+    expect(bar.textContent).toContain('About the whole design')
+    // Escape closes it, and the keyboard is the canvas's again.
+    fireEvent.keyDown(words, { key: 'Escape' })
+    expect(screen.queryByRole('region', { name: 'Ask the agent' })).toBeNull()
+    fireEvent.click(within(tools).getByRole('button', { name: 'Ask the agent' }))
+    const again = within(await screen.findByRole('region', { name: 'Ask the agent' })).getByRole('textbox', { name: 'Describe a change' })
+    fireEvent.change(again, { target: { value: 'Use the brand green everywhere' } })
+    fireEvent.keyDown(again, { key: 'Enter' })
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    // The pin stands on the picked board; the ask is of the design.
+    expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html', text: 'Use the brand green everywhere', whole: true, marks: [] })
+    expect((onSend.mock.calls[0]![0] as { element?: object }).element).toBeUndefined()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' }), 'sent: the bar is gone').toBeNull())
+  })
+
+  test("the bar's pointer button points at one element first: the next click on a board picks it, the bar names it, and the ask is about it", async () => {
+    const { onSend } = markUp()
+    await answering('A · Side', { selector: 'main > h1', label: 'h1 · Your cart', rect: [40, 40, 200, 32] })
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    const point = within(bar).getByRole('button', { name: 'Point at an element' })
+    fireEvent.click(point)
+    expect(point.getAttribute('aria-pressed')).toBe('true')
+    expect(bar.textContent).toContain('Click an element on a board…')
+    const cover = document.querySelector('[data-board-cover="a.html"]')!
+    fireEvent.pointerDown(cover, { button: 0, pointerId: 5, clientX: 700, clientY: 200 })
+    fireEvent.pointerUp(cover, { pointerId: 5, clientX: 700, clientY: 200 })
+    fireEvent.click(cover, { clientX: 700, clientY: 200 })
+    await waitFor(() => expect(bar.querySelector('[data-ask-about]')?.textContent).toBe('h1 · Your cart'))
+    expect(point.getAttribute('aria-pressed'), 'pointed: over').toBe('false')
+    const words = within(bar).getByRole('textbox', { name: 'Describe a change' })
+    await waitFor(() => expect(document.activeElement, 'the words are typed next').toBe(words))
+    fireEvent.change(words, { target: { value: 'Bigger' } })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Ask' }))
+    await waitFor(() => expect(onSend).toHaveBeenCalled())
+    const sent = onSend.mock.calls[0]![0] as { kind: string; board: string; text: string; element?: { selector: string }; whole?: boolean }
+    expect([sent.kind, sent.board, sent.text, sent.element?.selector, sent.whole]).toEqual(['ask', 'a.html', 'Bigger', 'main > h1', undefined])
+  })
+
+  test('the bar lists the earlier requests of the design, each with how it was answered and its Undo', async () => {
+    const asked: Comment = { id: 'c9', kind: 'ask', board: 'a.html', at: [10, 10], marks: [], by: { name: 'Ana' }, made: '2026-12-11T10:00:00.000Z', text: 'Make the total bold', kept: 'comments/c9/0', replies: [{ by: { name: 'Agent' }, at: '2026-12-11T10:01:00.000Z', text: 'The total is bold now.', agent: true, changed: ['a.html'] }] }
+    const onUndo = vi.fn(async () => ({ ok: true as const }))
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const onFocus = vi.fn()
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[asked]} onSend={vi.fn()} onFocus={onFocus} presses={() => ({ onUndo, onRethink: vi.fn(), onResolve: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() })} />, host)
+    fireEvent.click(within(await screen.findByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    expect(within(bar).queryByRole('list', { name: 'Earlier requests' }), 'closed until asked for').toBeNull()
+    fireEvent.click(within(bar).getByRole('button', { name: /Earlier requests · 1/ }))
+    const list = within(bar).getByRole('list', { name: 'Earlier requests' })
+    expect(list.textContent).toContain('Make the total bold')
+    expect(list.textContent).toContain('The total is bold now.')
+    fireEvent.click(within(list).getByRole('button', { name: /Undo/ }))
+    await waitFor(() => expect(onUndo).toHaveBeenCalled())
   })
 
   /** A stroke of the pen over board A, from one point to another. */
@@ -400,7 +458,7 @@ describe('marking a board up', () => {
     expect(document.querySelectorAll('[data-drawn]'), 'it went with the comment: it stays').toHaveLength(1)
   })
 
-  test("the toolbar's Ask the agent opens the box on what was drawn since the last comment", async () => {
+  test("the toolbar's Ask the agent is about what was drawn since the last comment", async () => {
     const { onSend } = markUp()
     await screen.findByTitle('A · Side')
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
@@ -409,17 +467,19 @@ describe('marking a board up', () => {
     stroke(cover, 3, [700, 300], [760, 320])
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
-    const card = await screen.findByRole('dialog', { name: 'Comment' })
-    fireEvent.change(within(card).getByRole('textbox'), { target: { value: 'Both of these' } })
-    fireEvent.click(within(card).getByRole('button', { name: 'Ask' }))
+    const bar = await screen.findByRole('region', { name: 'Ask the agent' })
+    expect(bar.querySelector('[data-ask-about]')?.textContent, 'the bar says what it is about').toBe('What is drawn on A · Side')
+    fireEvent.change(within(bar).getByRole('textbox'), { target: { value: 'Both of these' } })
+    fireEvent.click(within(bar).getByRole('button', { name: 'Ask' }))
     await waitFor(() => expect(onSend).toHaveBeenCalled())
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html' })
-    expect((onSend.mock.calls[0]![0] as { marks: unknown[] }).marks).toHaveLength(2)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    // They stay, but went: the next ask is about nothing drawn.
+    expect((onSend.mock.calls[0]![0] as { marks: unknown[]; whole?: boolean }).marks).toHaveLength(2)
+    expect((onSend.mock.calls[0]![0] as { whole?: boolean }).whole).toBeUndefined()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' })).toBeNull())
+    // They stay, but went: the next ask is about nothing drawn, the whole design.
     expect(document.querySelectorAll('[data-drawn]')).toHaveLength(2)
     fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Ask the agent' }))
-    expect(await screen.findByText(/Draw on a board, or pick an element or a board by its title/)).toBeTruthy()
+    expect((await screen.findByRole('region', { name: 'Ask the agent' })).querySelector('[data-ask-about]')).toBeNull()
   })
 
   test('a sticky note goes as a note, for people', async () => {

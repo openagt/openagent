@@ -18,6 +18,8 @@ import { Dots, GROUND } from './Dots.js'
 import { barHalf, ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { AskBar } from './AskBar.js'
+import { designAsks } from './lib/asks.js'
 import { type BoardActs } from './lib/boards.js'
 import type { AskWork } from './lib/reach.js'
 import { boardHtml } from './lib/client.js'
@@ -295,6 +297,13 @@ export function DesignCanvas({
   }
   const [draft, setDraft] = useState<Draft | null>(null)
   const [hint, setHint] = useState<string | null>(null)
+  // The toolbar's Ask the agent opened its bar; and the bar's pointer button: the next element picked on a board is what the ask is about.
+  const [askOpen, setAskOpen] = useState(false)
+  const [pointing, setPointing] = useState(false)
+  const closeAsk = () => {
+    setAskOpen(false)
+    setPointing(false)
+  }
   const [scrolls, setScrolls] = useState<Record<string, Point>>({})
   const [live, setLive] = useState<Record<string, string>>({})
   // The board shown alone, by its file; how it is sized, when not the way its kind is by itself; and how far a board wider than tall is moved up.
@@ -462,6 +471,9 @@ export function DesignCanvas({
       if (typedInto(event.target)) return
       if (event.key === 'Escape') {
         if (draft) closeDraft()
+        // The bar's pointing first, then the bar.
+        else if (pointing) setPointing(false)
+        else if (askOpen) closeAsk()
         else if (focused !== undefined) onFocus?.(undefined)
         else if (entered) setEntered(null)
         else if (selectedMark !== null || picked) {
@@ -519,7 +531,7 @@ export function DesignCanvas({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, pages, pageBoard, view, size.w, size.h, boundsKey])
+  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, pages, pageBoard, view, size.w, size.h, boundsKey, askOpen, pointing])
 
   // A thread opened, its pin out of the way, the canvas moves to it: the pin left of the middle, the thread beside it.
   const pannedTo = useRef<string | undefined>(undefined)
@@ -1002,19 +1014,54 @@ export function DesignCanvas({
     })
   }
 
-  /**
-   * The toolbar's Ask the agent: the comment box on what is selected, else on what this page's
-   * person drew last and sent with no comment yet, else on the one board there is.
-   */
-  const ask = () => {
-    if (selectedMark !== null && drawings.all.some(each => each.id === selectedMark)) return commentOnMark(selectedMark)
-    if (picked) return commentOnPicked(picked)
-    const last = drawings.all.filter(each => each.asked === undefined && isMine(each) && shows(each)).at(-1)
-    if (last) return commentOnMark(last.id)
-    const only = pageBoard ?? (design.boards.length === 1 ? design.boards[0] : undefined)
-    if (only) return commentOnPicked({ file: only.file, at: [only.w - 16, 16] })
-    setHint('Draw on a board, or pick an element or a board by its title: then ask.')
+  // The toolbar's Ask the agent: the bar over the toolbar, "Describe a change" (`AskBar`). What is
+  // typed in it is an ask about what is selected: the drawing selected, with every mark of its
+  // board; else what is picked, an element or a whole board; else what this page's person drew
+  // last and sent with no comment yet. With none of them, about the whole design.
+  const askAbout = (): { file: string; element?: PickedElement; at: Point; label: string } | undefined => {
+    const drawn = (file: string | undefined) => (file !== undefined && boardOf(file) ? { file, at: [0, 0] as Point, label: `What is drawn on ${boardOf(file)!.title}` } : undefined)
+    const chosen = selectedMark !== null ? drawings.all.find(each => each.id === selectedMark) : undefined
+    if (chosen) return drawn(chosen.file)
+    if (picked) return { file: picked.file, ...(picked.element ? { element: picked.element } : {}), at: picked.at, label: picked.element?.label ?? `The whole of ${boardOf(picked.file)?.title ?? picked.file}` }
+    return drawn(drawings.all.filter(each => each.asked === undefined && isMine(each) && shows(each)).at(-1)?.file)
   }
+  const sendAsk = async (text: string): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const about = askAbout()
+    // About the whole design, its pin stands on the board shown alone, else the one picked, else the first.
+    const board = about ? boardOf(about.file) : (pageBoard ?? design.boards.find(each => each.file === design.picked) ?? design.boards[0])
+    if (!onSend || !board) return { ok: false, error: 'The design has no board yet.' }
+    const going = about ? goingWith(board.file) : []
+    const marks = going.map(each => each.mark)
+    const state = live[board.file] ?? states[board.file]
+    const width = board.page ? placedOf(board.file)?.w : undefined
+    const sent = await onSend({
+      kind: 'ask',
+      board: board.file,
+      text,
+      at: !about ? [board.w - 16, 16] : marks.length > 0 || about.element ? pinAt(about.element, marks, about.at) : about.at,
+      ...(state !== undefined ? { state } : {}),
+      ...(width !== undefined ? { width } : {}),
+      ...(about?.element ? { element: about.element } : {}),
+      marks,
+      ...(about ? {} : { whole: true }),
+    })
+    if (!sent.ok) return sent
+    closeAsk()
+    setPicked(null)
+    // What was drawn on its board went with it: it stays, and says so.
+    drawings.asked(
+      going.map(each => each.id),
+      sent.comment.id,
+    )
+    setSelectedMark(null)
+    setTool('select')
+    if (sent.warning !== undefined) setHint(sent.warning)
+    return { ok: true }
+  }
+  // An element pointed at for the bar's ask: picked, the pointing is over.
+  useEffect(() => {
+    if (pointing && picked?.element) setPointing(false)
+  }, [pointing, picked])
 
   const send = async (text: string, asking: boolean): Promise<{ ok: true } | { ok: false; error: string }> => {
     if (!draft || !onSend) return { ok: false, error: 'Nothing to send.' }
@@ -1419,7 +1466,7 @@ export function DesignCanvas({
         room?.point(null)
       }}
       style={GROUND}
-      className={cn('relative min-h-0 touch-none overflow-hidden outline-none select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : (tool === 'comment' || drawing) && onSend ? 'cursor-crosshair' : 'cursor-default', className)}
+      className={cn('relative min-h-0 touch-none overflow-hidden outline-none select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : (tool === 'comment' || drawing || pointing) && onSend ? 'cursor-crosshair' : 'cursor-default', className)}
     >
       {view && !pageBoard && <Dots view={view} />}
       {view && !pageBoard && (
@@ -1674,7 +1721,7 @@ export function DesignCanvas({
           working={work?.name}
         />
       )}
-      {(landed.length > 0 || hint !== null || work) && (
+      {(landed.length > 0 || hint !== null || work || askOpen) && (
         <div data-canvas-tools className={cn('pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 *:pointer-events-auto', drawing ? 'bottom-28' : 'bottom-16')}>
           <Landed asks={landed} presses={presses} onRead={id => onFocus?.(id)} onGone={dismiss} />
           {work && <Thinking work={work} onRefused={setHint} />}
@@ -1682,6 +1729,30 @@ export function DesignCanvas({
             <p role="status" className="max-w-[calc(100vw-2rem)] rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md">
               {hint}
             </p>
+          )}
+          {askOpen && (
+            <AskBar
+              about={askAbout()?.label}
+              pointing={pointing}
+              reach={reach}
+              asks={designAsks(comments)}
+              presses={presses}
+              onPoint={() => {
+                // Pointing again lets go of what was pointed at; pressed while pointing, it stops.
+                setSelectedMark(null)
+                setPicked(null)
+                setTool('select')
+                setPointing(!pointing)
+              }}
+              onClear={() => {
+                setPointing(false)
+                setSelectedMark(null)
+                setPicked(null)
+              }}
+              onSend={sendAsk}
+              onOpen={id => onFocus?.(id)}
+              onClose={closeAsk}
+            />
           )}
         </div>
       )}
@@ -1693,7 +1764,7 @@ export function DesignCanvas({
         (onSend ? (
           <>
             {drawing && <ToolOptions colour={colour} onColour={setColour} width={width} onWidth={setWidth} style={dash} onStyle={setDash} />}
-            <Toolbar tool={tool} lastShape={lastShape} onTool={chooseTool} onAsk={ask} compact={compact} pageView={pageBoard !== undefined} zoom={zoom || undefined} />
+            <Toolbar tool={tool} lastShape={lastShape} onTool={chooseTool} onAsk={() => (askOpen ? closeAsk() : setAskOpen(true))} asking={askOpen} compact={compact} pageView={pageBoard !== undefined} zoom={zoom || undefined} />
           </>
         ) : (
           zoom && (

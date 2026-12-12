@@ -119,6 +119,14 @@ test('an ask goes to the session that made the design, waking it, a picture with
     await reply(host, { folder: '2026-12-10_pay', id: again.ok ? again.comment.id : '', text: 'Much bigger' })
     assert.equal(said.at(-1)![0], 'fresh', 'the thread goes on with the session that took it up')
 
+    // One typed with nothing pointed at is about the whole design; one about an element never is.
+    const wide = await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'Warmer colours', whole: true })
+    assert.equal(wide.ok && wide.comment.whole, true)
+    const told = said.at(-1)![1]
+    assert.match(told.kind === 'message' ? told.text : '', /\nAbout: the whole design/)
+    const narrow = await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', element, marks: [], at: [0, 0], text: 'Warmer', whole: true })
+    assert.equal(narrow.ok && narrow.comment.whole, undefined)
+
     assert.deepEqual(await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'z.html', marks: [], at: [0, 0], text: 'x' }), { ok: false, error: 'No such board.' })
     // A note may stand on the canvas beside the boards, with what was drawn there in the canvas's pixels; an ask is about a board.
     const beside = await comment(host, { folder: '2026-12-10_pay', kind: 'note', marks: [{ kind: 'box', colour: '#e5484d', from: [0, 0], to: [9, 9] }], at: [-200, 40], text: 'Room for a fourth option here' })

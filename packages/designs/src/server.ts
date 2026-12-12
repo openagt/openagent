@@ -232,6 +232,8 @@ export interface NewComment {
   width?: number
   element?: unknown
   marks?: unknown
+  /** An ask of the whole design, not of the board its pin stands on: from the bar at the canvas's foot, nothing pointed at. */
+  whole?: boolean
 }
 
 /**
@@ -264,6 +266,7 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
     ...(board?.page && typeof input.width === 'number' && input.width > 0 ? { width: Math.round(input.width) } : {}),
     at,
     ...(board && element ? { element } : {}),
+    ...(kind === 'ask' && !element && input.whole === true ? { whole: true as const } : {}),
     marks: marksOf(input.marks),
     by: await writerOf(host),
     made: now.toISOString(),

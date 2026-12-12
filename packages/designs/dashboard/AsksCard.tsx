@@ -8,7 +8,8 @@ import { askWords, canRethink, firstLine, type DesignAsk } from './lib/asks.js'
 // and the last of its thread with "Rethink this": an Undo takes that answer's change out of the
 // boards, and leaves every other.
 
-function AskLine({ ask, onOpen, presses }: { ask: DesignAsk; onOpen: () => void; presses: (id: string) => AnswerPresses }) {
+/** One ask: its words, when, how the agent answered it, and what is done with the answer (its Undo); without `presses`, it is read only. */
+export function AskLine({ ask, onOpen, presses }: { ask: DesignAsk; onOpen: () => void; presses: ((id: string) => AnswerPresses) | undefined }) {
   const answer = ask.answer?.reply
   return (
     <li data-ask={`${ask.comment.id}:${ask.word}`} className="space-y-1 px-3 py-2">
@@ -18,7 +19,7 @@ function AskLine({ ask, onOpen, presses }: { ask: DesignAsk; onOpen: () => void;
         <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(answer?.at ?? ask.at)}</span>
       </button>
       <p className={cn('truncate pl-5 text-xs text-muted-foreground', answer?.undone && 'line-through decoration-muted-foreground/50')}>{answer ? firstLine(answer.text) : 'The agent has not answered yet'}</p>
-      {answer && (
+      {answer && presses && (
         <span className="block pl-4">
           <AnswerActions ask={ask} rethink={canRethink(ask)} presses={presses(ask.comment.id)} />
         </span>
