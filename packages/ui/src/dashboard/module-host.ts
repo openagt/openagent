@@ -3,7 +3,7 @@ import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
 import { byField, type GitAccounts, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunFound, type RunQuestion, type InboxLine } from '@openagt/hooks'
-import { rpcKind, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
+import { isLive, rpcKind, type LiveRoom, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
 import { somethingChanged } from './kept-reads.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
@@ -99,19 +99,37 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
 /** One function of a server part, as the daemon calls it: with the host of the call it is, a project's or the computer's. */
 type ServerFunction = RpcFunction<object, unknown, RpcComputerHost>
 
-/** The functions of each server part, by name, imported once per daemon, by its file: every export it wraps as a read or an act. */
-const imported = new Map<string, Promise<Map<string, ServerFunction> | undefined>>()
+/** What each server part exports, imported once per daemon, by its file. */
+const imported = new Map<string, Promise<Record<string, unknown> | undefined>>()
 
-function load(file: string): Promise<Map<string, ServerFunction> | undefined> {
+function exportsOf(file: string): Promise<Record<string, unknown> | undefined> {
   let loading = imported.get(file)
   if (!loading) {
     loading = import(pathToFileURL(file).href).then(
-      (module: Record<string, unknown>) => new Map(Object.entries(module).flatMap(([name, value]) => (rpcKind(value) ? [[name, value as ServerFunction]] : []))),
+      (module: Record<string, unknown>) => module,
       () => undefined,
     )
     imported.set(file, loading)
   }
   return loading
+}
+
+/** The functions of the server part at `file`, by name: every export it wraps as a read or an act. */
+async function load(file: string): Promise<Map<string, ServerFunction> | undefined> {
+  const module = await exportsOf(file)
+  return module && new Map(Object.entries(module).flatMap(([name, value]) => (rpcKind(value) ? [[name, value as ServerFunction]] : [])))
+}
+
+/**
+ * Where room `room` of the server part at `file` is kept, as its live function `name` answers
+ * (`@openagt/hooks/rpc`'s `live`): none for a part that does not load, a name that is no live
+ * function of it, a room it does not have, or one it fails on.
+ */
+export async function liveRoomOf(file: string, name: string, host: RpcHost, room: string): Promise<LiveRoom | undefined> {
+  const fn = (await exportsOf(file))?.[name]
+  if (!isLive(fn)) return undefined
+  const found = await fn(host, { room }).catch(() => undefined)
+  return found && typeof found.file === 'string' ? { file: found.file } : undefined
 }
 
 /** The names of the functions of the server part at `file` that only read ({@link read}): none for a part that does not load. */

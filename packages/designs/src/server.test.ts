@@ -7,7 +7,7 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
-import { board, comment, comments, design, list, pick, reply, session, started } from './server.js'
+import { board, comment, comments, design, list, LIVE_FILE, pick, reply, room, session, started } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -42,6 +42,11 @@ test("the designs are read from the project's data, wherever its sessions wrote 
     assert.deepEqual(await board(host, { folder: '2026-12-01_old', file: 'a.html' }), { html: '<p>old</p>' })
     assert.equal(await board(host, { folder: '2026-12-10_new', file: 'b.html' }), null, 'not written yet')
     assert.equal(await board(host, { folder: '2026-12-01_old', file: '../../README.md' }), null)
+
+    // A design's live room is kept beside its boards; a folder that is no design of the project's has none.
+    assert.deepEqual(await room(host, { room: '2026-12-01_old' }), { file: join(data, '2026-12-01_old', LIVE_FILE) })
+    assert.equal(await room(host, { room: '2026-12-02_none' }), undefined)
+    assert.equal(await room(host, { room: '../2026-12-01_old' }), undefined)
 
     const picked = await pick(host, { folder: '2026-12-10_new', board: 'b.html' })
     assert.equal(picked.ok, true)

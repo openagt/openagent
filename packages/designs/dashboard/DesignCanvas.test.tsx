@@ -341,3 +341,39 @@ describe('marking a board up', () => {
     expect(pin.getAttribute('data-owed')).toBe('true')
   })
 })
+
+describe('the others on the design', () => {
+  test("each one's cursor is drawn where their pointer is on a board, with their name; this page's pointer is said where it is", async () => {
+    const point = vi.fn()
+    const others = [
+      { id: 7, person: { login: 'rom', name: 'Rom' }, colour: '#e5484d', pointer: { file: 'a.html', at: [100, 200] as [number, number] } },
+      // Off the design, and on a board this design has not: not drawn.
+      { id: 8, person: { login: 'dani' }, colour: '#3e63dd' },
+      { id: 9, person: { login: 'ghost' }, colour: '#30a46c', pointer: { file: 'gone.html', at: [0, 0] as [number, number] } },
+    ]
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" room={{ others, point }} />, host)
+    await screen.findByTitle('A · Side')
+    // Fitted at 904 / 2680, 48 from the left: board A starts 1400 in.
+    const scale = 904 / 2680
+    const cursor = document.querySelector<HTMLElement>('[data-live-cursor="rom"]')!
+    expect(cursor.textContent).toBe('Rom')
+    const [x, y] = cursor.style.transform.match(/-?[\d.]+/g)!.map(Number) as [number, number]
+    expect(x).toBeCloseTo(48 + (1400 + 100) * scale, 1)
+    expect(document.querySelectorAll('[data-live-cursor]')).toHaveLength(1)
+
+    // This page's pointer where Rom's cursor is drawn is said to be where Rom's is: the same place of the same board.
+    const canvas = screen.getByRole('application')
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: x, clientY: y })
+    const said = point.mock.calls.at(-1)![0]
+    expect(said.file).toBe('a.html')
+    expect(said.at[0]).toBeCloseTo(100, 3)
+    expect(said.at[1]).toBeCloseTo(200, 3)
+    // Beside the boards, on the canvas, in its own pixels.
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 48 + 1340 * scale, clientY: y })
+    expect(point.mock.calls.at(-1)![0].file).toBeUndefined()
+    expect(point.mock.calls.at(-1)![0].at[0]).toBeCloseTo(1340, 3)
+    fireEvent.pointerLeave(canvas)
+    expect(point.mock.calls.at(-1)![0]).toBeNull()
+  })
+})

@@ -26,6 +26,8 @@ import { CommentsPanel } from './CommentsPanel.js'
 import { useComments } from './lib/comments.js'
 import { sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
+import { useDesignRoom } from './lib/live.js'
+import { PeopleHere } from './LivePeople.js'
 import { useReach } from './lib/reach.js'
 import { statesOf, withStates } from './lib/states.js'
 import { designPath } from './lib/route.js'
@@ -58,6 +60,7 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
   const thread = useComments(host, projectId, folder)
   const { reach } = useReach(host, projectId, made, thread.comments)
   const people = usePeople(host, projectId, thread.comments, maker)
+  const room = useDesignRoom(host, projectId, folder)
   const [states, setStates] = useState<Record<string, string>>(() => (typeof window === 'undefined' ? {} : statesOf(window.location.search)))
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const [panel, setPanel] = useState(false)
@@ -120,6 +123,7 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
                 {owedCount > 0 ? <span className="rounded-full bg-warning/15 px-1.5 text-[11px] font-semibold text-warning">{owedCount} owed</span> : thread.comments.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">{thread.comments.length}</span>}
               </Button>
             )}
+            <PeopleHere others={room.others} />
             {made && <PickMenu design={read} projectId={projectId} onPicked={reload} />}
             <CopyLink href={`${new URL(host.pageHref('designs', designPath(folder), projectId), window.location.href).href}${Object.keys(states).length > 0 ? `?${withStates('', states)}` : ''}`} />
           </div>
@@ -142,6 +146,7 @@ export function DesignPage({ projectId, folder }: { projectId: string; folder: s
           onState={onState}
           onSend={thread.send}
           reach={reach}
+          room={room}
           className="flex-1"
         />
       ) : (

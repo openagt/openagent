@@ -1,6 +1,6 @@
 import { keepImage } from '@openagt/agent-driver'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { act, read, type RpcHost } from '@openagt/hooks/rpc'
+import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { askPage, askSize, askText, replyText } from './ask.js'
 import { pickedElement } from './bridge.js'
@@ -29,6 +29,19 @@ export const list = read(async (host): Promise<DesignRead[]> => readDesigns(awai
 export const session = read(async (host, input: { agentId: string }): Promise<DesignRead[]> => {
   if (!isAgentId(input.agentId)) return []
   return (await readDesigns(await dataOf(host))).filter(design => design.design?.session === input.agentId)
+})
+
+/** The file a design's live room is kept in (`room`): what its pages share, beside its boards. */
+export const LIVE_FILE = 'live.yjs'
+
+/**
+ * A design's live room, by its folder: every page open on the design is in it, and sees where the
+ * others are. None for a folder that is no design of the project's.
+ */
+export const room = live(async (host, input) => {
+  if (typeof input.room !== 'string' || !isDesignFolder(input.room)) return undefined
+  const data = await dataOf(host)
+  return isThere(await readDesign(data, input.room)) ? { file: designPath(data, input.room, LIVE_FILE) } : undefined
 })
 
 /** One design; null when the project has no such design. */

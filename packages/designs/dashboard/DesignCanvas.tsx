@@ -9,11 +9,13 @@ import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink } from './BoardFrame.js'
 import { CommentHover } from './CommentCard.js'
 import { Dots, GROUND } from './Dots.js'
-import { drawsWith, marksBounds, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { boardAt, drawsWith, marksBounds, penTo, pinAt, pointBox, shapeOf, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { SelectionBar, ToolOptions, WIDTHS } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
 import { NO_PEOPLE, type People } from './lib/people.js'
 import { Toolbar } from './Toolbar.js'
+import { LiveCursor } from './LivePeople.js'
+import type { DesignRoom, Pointer } from './lib/live.js'
 import { FIT_PADDING, fitView, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
@@ -104,6 +106,7 @@ export function DesignCanvas({
   onState,
   onSend,
   reach,
+  room,
   className,
 }: {
   design: Design
@@ -130,6 +133,8 @@ export function DesignCanvas({
   onSend?: (comment: Omit<NewComment, 'folder'>) => Promise<Sent>
   /** The session an ask goes to, and what sending does to it. */
   reach?: Reach
+  /** The design's live room: the others' cursors are drawn, and this page's pointer said. */
+  room?: DesignRoom | undefined
   className?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -324,7 +329,14 @@ export function DesignCanvas({
     const cover = (event.target as HTMLElement).closest<HTMLElement>('[data-board-cover]')?.dataset['boardCover']
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: view, dragged: false, ...(cover !== undefined ? { cover } : {}) }
   }
+  /** Where a point of the canvas's box is, as the others draw it: on the board under it, else on the canvas; none on a page beside its board. */
+  const pointerAt = (point: Point): Pointer | null => {
+    const on = boardAt(placed, point)
+    if (on) return { file: on.file, at: toBoard(on, point) }
+    return canvas ? { at: toBoard(canvas, point) } : null
+  }
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (room) room.point(pointerAt(local(event)))
     const press = drag.current
     if (!press || press.id !== event.pointerId) return
     const dx = event.clientX - press.x
@@ -654,7 +666,10 @@ export function DesignCanvas({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onPointerLeave={() => setHover(null)}
+      onPointerLeave={() => {
+        setHover(null)
+        room?.point(null)
+      }}
       style={GROUND}
       className={cn('relative min-h-0 touch-none overflow-hidden select-none', pageBoard ? 'cursor-default' : panning || tool === 'hand' ? (panning ? 'cursor-grabbing' : 'cursor-grab') : tool === 'sticky' && onSend ? 'cursor-copy' : 'cursor-default', className)}
     >
@@ -768,6 +783,13 @@ export function DesignCanvas({
       })}
       {/* While it pans, nothing under the pointer is a frame's: the drag goes on over every board. */}
       {panning && <div data-pan-cover className="absolute inset-0" />}
+      {room?.others.map(present => {
+        const pointer = present.pointer
+        const where = pointer && whereOf(pointer.file)
+        if (!pointer || !where) return null
+        const [x, y] = toScreen(where, pointer.at)
+        return x < 0 || y < 0 || x > size.w || y > size.h ? null : <LiveCursor key={present.id} present={present} x={x} y={y} />
+      })}
       {draft && (
         <CommentBox
           key={`${draft.label}:${draft.file ?? ''}`}

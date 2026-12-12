@@ -23,6 +23,7 @@ import { statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentCard } from './CommentCard.js'
 import { useComments } from './lib/comments.js'
 import { usePeople } from './lib/people.js'
+import { useDesignRoom } from './lib/live.js'
 import { useReach } from './lib/reach.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { designsClient } from './lib/client.js'
@@ -95,6 +96,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
   const thread = useComments(host, projectId, read.folder)
   const { reach } = useReach(host, projectId, design, thread.comments)
   const people = usePeople(host, projectId, thread.comments, design.session)
+  const room = useDesignRoom(host, projectId, read.folder)
   const [states, setStates] = useState<Record<string, string>>({})
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const open = thread.comments.find(comment => comment.id === focused)
@@ -114,6 +116,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
         onSend={thread.send}
         reach={reach}
+        room={room}
         className="flex-1"
       />
       {open && (
