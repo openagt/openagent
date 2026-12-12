@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { isUnreachable, knowModuleReads, openEvents, rpc } from './rpc.js'
+import { READ_MOST_MS, isUnreachable, knowModuleReads, openEvents, rpc } from './rpc.js'
 
 // What reaches the daemon for an optional argument left out. JSON writes a trailing `undefined` as
 // `null`, and the launcher's check, asked with no coding agent picked, ran `--driver null`.
@@ -57,6 +57,32 @@ test("a request that never reached OpenAgent (it restarts, say) is told apart fr
   vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new DOMException('aborted', 'AbortError'))))
   const given = await rpc<() => Promise<null>>('onProjects', { signal: ask.signal })().catch((err: unknown) => err)
   expect(isUnreachable(given)).toBe(false)
+})
+
+test('a read sent on a connection that went away without a word is given up after a while as OpenAgent not answering, so its poll goes on; a call that changes something is never cut short', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const unanswered = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_answer, refuse) => init.signal?.addEventListener('abort', () => refuse(new DOMException('aborted', 'AbortError')))))
+    vi.stubGlobal('fetch', unanswered)
+    const read = check('p1').catch((err: unknown) => err)
+    const two = Promise.all([check('p2').catch((err: unknown) => err), rpc<() => Promise<null>>('onProjects')().catch((err: unknown) => err)])
+    await vi.advanceTimersByTimeAsync(READ_MOST_MS - 1)
+    let settled = false
+    void read.then(() => (settled = true))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(isUnreachable(await read)).toBe(true)
+    // Asked together, in one request: each is given up the same way.
+    expect((await two).map(isUnreachable)).toEqual([true, true])
+    const change = rpc<() => Promise<null>>('sendStart')()
+    await vi.advanceTimersByTimeAsync(READ_MOST_MS * 2)
+    const init = (unanswered.mock.calls.at(-1) as unknown as [string, RequestInit])[1]
+    expect(init.signal ?? null).toBeNull()
+    void change.catch(() => {})
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test("a gateway's 502, 503 or 504 in OpenAgent's place (it restarts for an update) is OpenAgent not answering; one OpenAgent itself said is its refusal", async () => {

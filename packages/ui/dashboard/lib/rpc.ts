@@ -183,29 +183,53 @@ function asked(name: string, body: string, signal: AbortSignal | undefined): Pro
   return sending
 }
 
-/** Send one call; `change`, one that changes something, which goes on to OpenAgent when the page is left (a message sent, say). */
+/**
+ * How long a read may go unanswered before it is given up as OpenAgent not answering: more than
+ * twice the longest read that waits for a change (25 s). A request sent on a connection that went
+ * away without a word (a laptop that slept, a network that changed) is never answered nor refused,
+ * and a read waiting on it stopped its poll for good: every later ask of it waits for that one.
+ */
+export const READ_MOST_MS = 60_000
+
+/** A signal that ends after {@link READ_MOST_MS}, and the way to let it go once the read is answered. */
+function readDeadline(): { signal: AbortSignal; done: () => void } {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), READ_MOST_MS)
+  return { signal: controller.signal, done: () => clearTimeout(timer) }
+}
+
+/** Send one call; `change`, one that changes something, which goes on to OpenAgent when the page is left (a message sent, say). A read no caller gives up on itself is given up after {@link READ_MOST_MS}. */
 async function send(name: string, body: string, signal: AbortSignal | undefined, change = false): Promise<Answered> {
-  const res = await fetch(`${RPC_PREFIX}/${name}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body,
-    signal: signal ?? null,
-    ...(change && new TextEncoder().encode(body).byteLength <= KEEPALIVE_MOST ? { keepalive: true } : {}),
-  }).catch((err: unknown) => {
-    // Given up on by the caller: theirs to tell. Else the request never reached OpenAgent.
-    if (signal?.aborted) throw err
-    throw new Unreachable()
-  })
-  if (gatewayOnly(res)) {
-    // Its body let go, so the connection is free for the next.
-    await res.body?.cancel().catch(() => {})
-    throw new Unreachable()
+  const deadline = !change && signal === undefined ? readDeadline() : undefined
+  try {
+    const res = await fetch(`${RPC_PREFIX}/${name}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+      signal: signal ?? deadline?.signal ?? null,
+      ...(change && new TextEncoder().encode(body).byteLength <= KEEPALIVE_MOST ? { keepalive: true } : {}),
+    }).catch((err: unknown) => {
+      // Given up on by the caller: theirs to tell. Else the request never reached OpenAgent.
+      if (signal?.aborted) throw err
+      throw new Unreachable()
+    })
+    if (gatewayOnly(res)) {
+      // Its body let go, so the connection is free for the next.
+      await res.body?.cancel().catch(() => {})
+      throw new Unreachable()
+    }
+    heard()
+    heardBuild(res.headers.get(BUILD_HEADER))
+    // A non-JSON body means something other than the mount answered (a proxy, an error page), and
+    // reporting "unexpected token <" from deep in a component is how that used to surface.
+    const text = await res.text().catch((err: unknown) => {
+      if (signal?.aborted) throw err
+      throw new Unreachable()
+    })
+    return { status: res.status, ok: res.ok, text }
+  } finally {
+    deadline?.done()
   }
-  heard()
-  heardBuild(res.headers.get(BUILD_HEADER))
-  // A non-JSON body means something other than the mount answered (a proxy, an error page), and
-  // reporting "unexpected token <" from deep in a component is how that used to surface.
-  return { status: res.status, ok: res.ok, text: await res.text() }
 }
 
 /** A read waiting to be sent with the others asked in the same task. */
@@ -270,12 +294,15 @@ async function sendBatch(calls: readonly Together[]): Promise<void> {
   const failAll = () => {
     for (const call of left.values()) call.failed(new Unreachable())
   }
+  // The answers that have not come by then are OpenAgent not answering: they are asked again.
+  const deadline = readDeadline()
   try {
     // The names in the address too, so the network panel says what a batch asked.
     const res = await fetch(`${RPC_PREFIX}/${RPC_BATCH}?${calls.map(call => call.name).join('&')}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: `[${calls.map(call => `[${JSON.stringify(call.name)},${call.body}]`).join(',')}]`,
+      signal: deadline.signal,
     })
     // Not OpenAgent's answer: each call is told below that OpenAgent did not answer.
     if (gatewayOnly(res)) {
@@ -307,7 +334,9 @@ async function sendBatch(calls: readonly Together[]): Promise<void> {
       }
     }
   } catch {
-    // Not sent, or cut on its way back: what did not come is told below.
+    // Not sent, or cut on its way back, or not answered in time: what did not come is told below.
+  } finally {
+    deadline.done()
   }
   failAll()
 }
@@ -330,8 +359,17 @@ export interface EventChannel {
 }
 
 /**
+ * How long a stream of a run's events may say nothing before it is taken for dropped: more than
+ * twice the 25 s the daemon says it is still there in (`src/dashboard/rpc-serve.ts`). A connection
+ * that went away without a word (a laptop that slept, a network that changed, a gateway that let
+ * it go) never ends nor fails: the page waited on it for good, "Working for 22m" over a run long done.
+ */
+export const STREAM_SILENT_MS = 60_000
+
+/**
  * Subscribe to an agent's events over SSE. Rejects when the subscription itself fails, which the
- * caller retries; a stream that opens and later dies closes with an error instead.
+ * caller retries; a stream that opens and later dies closes with an error instead. One that is not
+ * answered, or then says nothing, for {@link STREAM_SILENT_MS} is dropped as one that died.
  *
  * Read with `fetch` rather than `EventSource` because `EventSource` reconnects on its own
  * schedule, which would fight the caller's backoff and erase the clean-vs-dropped distinction —
@@ -343,8 +381,28 @@ export interface EventChannel {
 export async function openEvents(projectId: string, agentId?: string, from?: number): Promise<EventChannel> {
   const params = new URLSearchParams({ projectId, ...(agentId ? { agentId } : {}), ...(from !== undefined ? { from: String(from) } : {}) })
   const controller = new AbortController()
-  const res = await fetch(`${RPC_PREFIX}/events?${params.toString()}`, { signal: controller.signal })
-  if (!res.ok || !res.body) throw new Error(`could not subscribe to events (${res.status})`)
+  // Heard nothing for too long: given up as dropped, never as the caller's own close. Before the
+  // answer, its request is let go; after, the stream too, closed as one that died.
+  let silent = false
+  let giveUp = (): void => controller.abort()
+  let quiet: ReturnType<typeof setTimeout> | undefined
+  const heardNow = (): void => {
+    clearTimeout(quiet)
+    quiet = setTimeout(() => {
+      silent = true
+      giveUp()
+    }, STREAM_SILENT_MS)
+  }
+  heardNow()
+  const res = await fetch(`${RPC_PREFIX}/events?${params.toString()}`, { signal: controller.signal }).catch((err: unknown) => {
+    clearTimeout(quiet)
+    throw silent ? new Error('the events stream did not answer') : err
+  })
+  if (!res.ok || !res.body) {
+    clearTimeout(quiet)
+    throw new Error(`could not subscribe to events (${res.status})`)
+  }
+  const reader = res.body.getReader()
 
   let onEvent: ((event: PageFeedEvent) => void) | undefined
   // What comes before anyone listens: the stream is read from the moment it opens, and a server
@@ -353,13 +411,19 @@ export async function openEvents(projectId: string, agentId?: string, from?: num
   let onClosed: ((err?: Error) => void) | undefined
   let closed = false
   const finish = (err?: Error): void => {
+    clearTimeout(quiet)
     if (closed) return
     closed = true
     onClosed?.(err)
   }
+  giveUp = () => {
+    controller.abort()
+    void reader.cancel().catch(() => {})
+    finish(new Error('the events stream went silent'))
+  }
+  heardNow()
 
   void (async () => {
-    const reader = res.body!.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
     try {
@@ -367,6 +431,7 @@ export async function openEvents(projectId: string, agentId?: string, from?: num
         const { done, value } = await reader.read()
         if (done) break
         heard()
+        heardNow()
         buffer += decoder.decode(value, { stream: true })
         // SSE frames are separated by a blank line; a partial one waits for the rest.
         let split = buffer.indexOf('\n\n')
@@ -390,7 +455,7 @@ export async function openEvents(projectId: string, agentId?: string, from?: num
       }
       finish() // the server ended it: a clean close
     } catch (err) {
-      // An abort is our own `close()`, which is not an outage.
+      // An abort is our own `close()`, which is not an outage (one for a stream gone silent closed it already).
       finish(controller.signal.aborted ? undefined : err instanceof Error ? err : new Error(String(err)))
     }
   })()

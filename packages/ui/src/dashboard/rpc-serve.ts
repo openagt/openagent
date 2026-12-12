@@ -125,7 +125,10 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
 
 /**
  * Stream an agent's events as Server-Sent Events (#405). One JSON value per `data:` line; the
- * response ending IS the clean close the client distinguishes from a dropped connection.
+ * response ending IS the clean close the client distinguishes from a dropped connection. A comment
+ * line now and then says it is still there while the run writes nothing: a page that hears nothing
+ * for longer takes the stream for dropped without a word (a laptop that slept, a network that
+ * changed), and opens it again.
  *
  * This was a Telefunc Channel. The Channel gave serialization, reconnect and typing over a
  * WebSocket-shaped abstraction; what the dashboard actually uses is "push me lines until I go
@@ -144,12 +147,14 @@ async function serveEventStream(req: IncomingMessage, res: ServerResponse, url: 
   })
   // The first line may be a while away: the headers go now.
   res.flushHeaders()
+  const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
   // Heard from the start: the page can go while the source is set up.
   let gone = false
   let stop: (() => void) | undefined
   const finish = (): void => {
     if (gone) return // an aborted request says both error and close
     gone = true
+    clearInterval(alive)
     stop?.()
     res.end()
   }
@@ -168,6 +173,7 @@ async function serveEventStream(req: IncomingMessage, res: ServerResponse, url: 
   if (!stop) {
     // Nothing to stream (unknown project): end cleanly, which the client reads as "done", not
     // "lost" — the same distinction the Channel's clean-vs-errored close carried.
+    clearInterval(alive)
     res.end()
     return
   }
@@ -190,7 +196,7 @@ function serveChangesStream(req: IncomingMessage, res: ServerResponse): void {
   // Said at once: the page knows it is told from here on.
   res.write(': listening\n\n')
   const stop = followRunsChanged(change => void res.write(`data: ${JSON.stringify(change)}\n\n`))
-  const alive = setInterval(() => void res.write(': still\n\n'), CHANGES_ALIVE_MS)
+  const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
   const finish = (): void => {
     clearInterval(alive)
     stop()
@@ -199,8 +205,8 @@ function serveChangesStream(req: IncomingMessage, res: ServerResponse): void {
   res.on('close', finish)
 }
 
-/** How often the changes stream says it is still there when nothing changed. */
-const CHANGES_ALIVE_MS = 25_000
+/** How often a stream says it is still there when it has nothing else to say: a page that hears nothing for more than twice that opens it again (`dashboard/lib/rpc.ts`). */
+const STREAM_ALIVE_MS = 25_000
 
 /** Whether `name` is a call the mount answers: one of the dashboard's RPCs, or a module's function (`<module>/<name>`). */
 function isCall(name: string): boolean {
