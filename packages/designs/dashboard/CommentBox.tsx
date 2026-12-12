@@ -13,6 +13,9 @@ import { Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useActio
 /** The chip that says a comment is for the agent, as it is typed. */
 export const AGENT_CHIP = '@agent'
 
+/** The chip, on the first line of the words of the box it stands in: under the box's own padding (`py-1.5`), the words' size and line. */
+export const CHIP = 'absolute top-1.5 left-0 rounded-sm bg-primary/10 px-1 text-sm leading-5 font-medium text-primary'
+
 /** How sending an ask reaches the session it goes to, in a few words. */
 export type Reach = { name: string; words: string } | undefined
 
@@ -109,10 +112,18 @@ export function CommentBox({
       <span data-canvas-tools data-draft-pin className="pointer-events-none absolute z-20 -translate-y-full" style={pin}>
         <WriterMark name={me.name} picture={me.picture} className="size-7 rounded-[14px_14px_14px_3px] ring-2 ring-background shadow-md" />
       </span>
-      <div role="dialog" aria-label="Comment" data-canvas-tools onPointerDown={event => event.stopPropagation()} className="menu-surface absolute z-20 w-72 max-w-[calc(100%-1rem)] cursor-default rounded-lg shadow-lg" style={card}>
-        <div className="relative px-3 pt-3">
+      <div
+        role="dialog"
+        aria-label="Comment"
+        data-canvas-tools
+        onPointerDown={event => event.stopPropagation()}
+        className="menu-surface absolute z-20 w-72 max-w-[calc(100%-1rem)] cursor-default rounded-lg shadow-lg"
+        style={card}
+      >
+        {/* The chip stands on the words' first line: as far down as the box's own padding puts them, the same size and line. */}
+        <div className="relative mx-3 mt-3">
           {ask && (
-            <button ref={chip} type="button" data-agent-chip aria-label={`${AGENT_CHIP}: take it out, and it is a note for people`} onClick={unask} className="absolute top-[13px] left-3 rounded-sm bg-primary/10 px-1 text-sm leading-5 font-medium text-primary hover:bg-primary/20">
+            <button ref={chip} type="button" data-agent-chip aria-label={`${AGENT_CHIP}: take it out, and it is a note for people`} onClick={unask} className={cn(CHIP, 'hover:bg-primary/20')}>
               {AGENT_CHIP}
             </button>
           )}

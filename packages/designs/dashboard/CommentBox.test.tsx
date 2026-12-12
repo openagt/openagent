@@ -17,6 +17,17 @@ function box(more: { ask?: boolean; canAsk?: boolean } = {}) {
 }
 
 describe('the comment box', () => {
+  test('the chip stands on the words’ first line', () => {
+    const { words, chip } = box()
+    // Right over the words' box, under the same padding as they are (`py-1.5`), in their size and line: on their baseline.
+    expect(chip()!.parentElement).toBe(words.parentElement)
+    expect(words.parentElement!.className).not.toMatch(/\bp[ty]?-/)
+    expect(chip()!.className).toContain('top-1.5')
+    expect(chip()!.className).toContain('text-sm leading-5')
+    expect(words.className).toContain('py-1.5')
+    expect(words.className).toContain('text-sm')
+  })
+
   test('"Ask the agent" and the @agent chip in the words are one: the chip taken out unticks the box, a tick puts it back', async () => {
     const { onSend, words, tick, chip } = box()
     expect(tick.checked).toBe(true)

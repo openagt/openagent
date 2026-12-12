@@ -3,7 +3,7 @@ import { ArrowUp, Check, Ellipsis, Loader2, Sparkles, X } from 'lucide-react'
 import { Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, formatRelative, useAction } from '@openagt/ui/module'
 import { asksOf, owed, type Asked, type Reply, type SeenComment } from '../src/thread.js'
 import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
-import { AGENT_CHIP, sendsOnEnter, useGrowing, WriterMark } from './CommentBox.js'
+import { AGENT_CHIP, CHIP, sendsOnEnter, useGrowing, WriterMark } from './CommentBox.js'
 import type { Changed, Sent } from './lib/comments.js'
 import { sessionName } from './lib/list.js'
 import { pictureOf, type People } from './lib/people.js'
@@ -207,7 +207,7 @@ export function Thread({
           <div className="flex items-end gap-2">
             <div className="relative min-w-0 flex-1">
               {ask && (
-                <span aria-hidden className="pointer-events-none absolute top-[7px] left-0 rounded-sm bg-primary/10 px-1 text-sm leading-5 font-medium text-primary">
+                <span aria-hidden className={cn(CHIP, 'pointer-events-none')}>
                   {AGENT_CHIP}
                 </span>
               )}
