@@ -93,13 +93,20 @@ test('a git checkout opened on the latest main: it looks by itself, says it is u
   await vi.waitFor(() => expect(update.checkOpenAgentUpdate).toHaveBeenCalledTimes(calls + 1))
 })
 
-test('while the page looks, the card says so and offers nothing', async () => {
+test('while the page looks, the card says so and offers nothing; its line says what runs once known, where it looks before', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'idle' } })
   update.checkOpenAgentUpdate.mockReturnValue(new Promise(() => {}))
+  update.onUpdateList.mockReturnValue(new Promise(() => {}))
   inTeam({ on: false })
-  expect(await screen.findByText('Checking for updates')).toBeTruthy()
-  expect(screen.getByText('Looking at GitHub main…')).toBeTruthy()
+  await line(await card('Checking for updates'), 'Looking at GitHub main…')
   expect(screen.queryByRole('button')).toBeNull()
+  cleanup()
+  forgetRemembered()
+
+  const runs = { id: COMMIT, name: 'main', at: ago(3) }
+  update.onUpdateList.mockResolvedValue({ running: runs, coming: false, changes: [runs] })
+  inTeam({ on: false })
+  await line(await card('Checking for updates'), 'Currently using main (released 3h ago)')
 })
 
 test('updates on main: the card says to update to main, linked to its commits, what runs by its place under main, when it was released and how far behind, Update now starts the update, and the card follows its build', async () => {
@@ -123,7 +130,7 @@ test('updates on main: the card says to update to main, linked to its commits, w
   expect(within(status).queryByText(/^Checked /), 'said under Check again only').toBeNull()
   expect(within(status).queryByRole('button', { name: 'Check again' })).toBeNull()
   fireEvent.click(within(status).getByRole('button', { name: 'Update now' }))
-  expect(await screen.findByText('Updating to main')).toBeTruthy()
+  await card('Updating to main')
   expect(screen.getByText(/^Building… 1m 1\ds$/)).toBeTruthy()
   expect(update.startOpenAgentUpdate).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('button', { name: /Update now|Check again/ })).toBeNull()
@@ -155,7 +162,7 @@ test('an install from npm up to date: the card says the version that runs and wh
 test('a failed build says so on the card with Try again, why, the end of its log, and that OpenAgent goes on as it was', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed: `pnpm build` exited with code 1', at: '2026-12-03T21:00:00Z', log: 'error TS2322: nope', logFile: '/home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log' } })
   inTeam({ on: false })
-  const status = await card('The build of fedcba9 failed')
+  const status = await card('The build of main failed')
   expect(within(status).getByText(/OpenAgent goes on as it was$/)).toBeTruthy()
   expect(within(status).getByText('The build of fedcba9 failed: `pnpm build` exited with code 1')).toBeTruthy()
   expect(within(status).getByText('error TS2322: nope')).toBeTruthy()
@@ -239,7 +246,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     heardBuild('aaaa1111')
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'restarting', to: NEXT } })
     inTeam({ on: false })
-    expect(await screen.findByText('Updating to fedcba9')).toBeTruthy()
+    await card('Updating to main')
     expect(screen.getByText('Starting again: the sessions pause, and go on by themselves')).toBeTruthy()
     expect(reload).not.toHaveBeenCalled()
     act(() => heardBuild('bbbb2222'))

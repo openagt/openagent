@@ -29,12 +29,12 @@ import { RowUpdateMark } from './UpdateMark.js'
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
-// where it stands ("Update to main", linked to where it is read), what runs, when it was released and
-// how far behind it is (#2753), and the one press that fits (Check again, Update now, Try again),
-// Check again over how long ago it last looked; under it, rows say where updates
-// come from and the owner's "Update automatically"; last, the latest updates, or those coming in the
-// one out. A commit of main is named by its place under main's newest (`main~3`). The page looks for
-// an update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
+// where it stands ("Update to main", linked to where the newest is read), what runs, when it was
+// released and how far behind it is (#2753), and the one press that fits (Check again, Update now,
+// Try again), Check again over how long ago it last looked; under it, rows say where updates come
+// from and the owner's "Update automatically"; last, the latest updates, or those coming in the one
+// out. A commit of main is named by its place under main's newest (`main~3`). The page looks for an
+// update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
 // notice, above the card.
 
 /** How often the page asks while an update goes, and while none does. */
@@ -164,17 +164,11 @@ interface Status {
   checked?: string
 }
 
-/** A commit or a release as the page names it: a commit of main by its place under main's newest (`main~3`) once the list says it, else its short hash; a release by its version. */
-function nameOf(id: string, list: UpdateList | null | undefined): string {
-  const known = list ? [list.running, ...list.changes].find(change => change.id === id) : undefined
-  return known?.name ?? shortId(id)
-}
-
 /** A commit (in mono) or a release, linked to where it is read once that is known. */
 function Linked({ href, mono, children }: { href: string | undefined; mono: boolean; children: string }) {
   if (href === undefined) return <span className={cn(mono && 'font-mono')}>{children}</span>
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={cn('hover:underline', mono && 'font-mono')}>
+    <a href={href} target="_blank" rel="noreferrer" className={cn('underline-offset-2 hover:text-foreground hover:underline', mono && 'font-mono')}>
       {children}
     </a>
   )
@@ -216,7 +210,13 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
   const main = update.from === 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
   const runs = list ? <Runs running={list.running} main={main} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
-  if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…' }
+  // What an update goes to, linked to where the newest is read: for a checkout, main's newest as of the last look; else the release.
+  const target = (to: string) => (
+    <Linked href={list?.newest} mono={main}>
+      {main ? 'main' : to}
+    </Linked>
+  )
+  if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: runs ?? (main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…') }
   switch (state.step) {
     case 'idle':
       return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', line: runs, press: 'check' }
@@ -226,27 +226,20 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
       return {
         icon: CircleArrowUp,
         tone: 'text-info',
-        title: (
-          <>
-            {'Update to '}
-            <Linked href={list?.newest} mono={main}>
-              {main ? 'main' : state.to}
-            </Linked>
-          </>
-        ),
+        title: <>Update to {target(state.to)}</>,
         line: runs,
         press: 'update',
         checked: state.at,
       }
     case 'building':
-      return { ...busy, title: `Updating to ${nameOf(state.to, list)}`, line: `${main ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
+      return { ...busy, title: <>Updating to {target(state.to)}</>, line: `${main ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
     case 'restarting':
-      return { ...busy, title: `Updating to ${nameOf(state.to, list)}`, line: 'Starting again: the sessions pause, and go on by themselves' }
+      return { ...busy, title: <>Updating to {target(state.to)}</>, line: 'Starting again: the sessions pause, and go on by themselves' }
     case 'built':
-      return { icon: CheckCircle2, tone: 'text-info', title: `${nameOf(state.to, list)} is ready`, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
+      return { icon: CheckCircle2, tone: 'text-info', title: <>{target(state.to)} is ready</>, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
     case 'failed':
       return state.to !== undefined
-        ? { icon: CircleAlert, tone: 'text-danger', title: `The ${main ? 'build' : 'install'} of ${nameOf(state.to, list)} failed`, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
+        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {main ? 'build' : 'install'} of {target(state.to)} failed</>, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
         : { icon: CircleAlert, tone: 'text-danger', title: 'Could not check for updates', line: state.error, press: 'check' }
   }
 }
@@ -257,7 +250,7 @@ const PRESS_WORDS = { check: 'Check again', update: 'Update now', retry: 'Try ag
 /** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago"); a failure with the end of its log. */
 function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const step = update.state.step
-  // A second at a time while it builds, and while it says how long ago it looked.
+  // A second at a time while it builds, and while it may say how long ago it looked.
   const now = useNow(step === 'building' || step === 'current' || step === 'available')
   const status = statusOf(update, list, searching, now)
   const Icon = status.icon

@@ -273,7 +273,7 @@ test("the commits an update brought, newest first, each linked on GitHub to the 
     git(work, 'push', '-q', join(root, 'origin'), 'HEAD:main')
     git(home, 'fetch', '-q', join(root, 'origin'), 'main')
     const merged = git(home, 'rev-parse', 'FETCH_HEAD')
-    // One origin's main does not hold has no name.
+    // A commit origin's main does not hold has no name.
     assert.deepEqual(await update.changes(from, merged), [
       { id: merged, title: 'A closed ticket stays (#2629) (#2632)', at: at(merged), url: 'https://github.com/openagt/openagent/pull/2632' },
       { id: fix, name: 'main', title: 'fix', at: at(fix), url: `https://github.com/openagt/openagent/commit/${fix}` },

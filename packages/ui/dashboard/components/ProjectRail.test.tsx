@@ -173,9 +173,9 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect((await screen.findByRole('tooltip')).textContent).toBe('OpenAgent 0.69.7 is out')
   })
 
-  test('after, a still blue dot; its hover says the commit, and What changed lists what the update brought', async () => {
+  test('after, a still blue dot; its hover says the commit, and What changed lists what the update brought, each by its place under main', async () => {
     const { updateChanges } = await import('../rpc/update.js')
-    vi.mocked(updateChanges).mockResolvedValueOnce([{ id: 'f8c9db516590c68ca548d5fc22b003349a238f92', title: 'A picked project links its own settings (#2641)', url: 'https://github.com/openagt/openagent/pull/2641' }])
+    vi.mocked(updateChanges).mockResolvedValueOnce([{ id: 'f8c9db516590c68ca548d5fc22b003349a238f92', name: 'main', title: 'A picked project links its own settings (#2641)', url: 'https://github.com/openagt/openagent/pull/2641' }])
     withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {}, others: [] })
     const gear = screen.getByRole('button', { name: 'Settings, OpenAgent updated to f8c9db5' })
     const dot = gear.querySelector('[data-update-mark="updated"]')!
@@ -188,6 +188,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     const list = await within(tip).findByRole('list', { name: 'What changed' })
     expect(vi.mocked(updateChanges)).toHaveBeenCalledWith('b429fa098393e8369e5735ae3f767d8c0a063027', 'f8c9db516590c68ca548d5fc22b003349a238f92')
     expect(within(list).getByRole('link').getAttribute('href')).toBe('https://github.com/openagt/openagent/pull/2641')
+    expect(within(list).getByText('main')).toBeTruthy()
   })
 
   const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Coding agent', settings: 'agent' }, module: 'agent-driver' })

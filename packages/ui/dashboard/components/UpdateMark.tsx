@@ -76,7 +76,7 @@ export function UpdateTip({ notice, onSettings }: { notice: UpdateNotice; onSett
   )
 }
 
-/** "What changed": the commits (or releases) the update brought, read once opened, each its short hash (or version) and its title, which opens its pull request. */
+/** "What changed": the commits (or releases) the update brought, read once opened, each its name (`main~3`, else its short hash; or its version) and its title, which opens its pull request. */
 export function WhatChanged({ from, to }: { from: string; to: string }) {
   // Undefined until read; null where OpenAgent has nothing to update, or the read failed.
   const [commits, setCommits] = useState<UpdateChange[] | null | undefined>(undefined)
@@ -99,7 +99,7 @@ export function WhatChanged({ from, to }: { from: string; to: string }) {
           <ul aria-label="What changed" className="flex max-h-60 flex-col gap-1.5 overflow-y-auto text-xs">
             {commits.map(commit => (
               <li key={commit.id} className="flex min-w-0 items-baseline gap-2">
-                <span className="shrink-0 font-mono text-muted-foreground">{shortId(commit.id)}</span>
+                <span className="shrink-0 font-mono text-muted-foreground">{commit.name ?? shortId(commit.id)}</span>
                 {commit.url ? (
                   <a href={commit.url} target="_blank" rel="noreferrer" className="min-w-0 text-foreground hover:underline">
                     {commit.title ?? commit.id}
