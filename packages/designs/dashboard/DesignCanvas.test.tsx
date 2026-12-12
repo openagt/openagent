@@ -612,6 +612,25 @@ describe('a thread open', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('application')))
   })
 
+  test('closed, its pin shows its card to the pointer: who, when, the words, how many replies', async () => {
+    const { rerender, canvas } = opened()
+    await screen.findByRole('region', { name: /^Thread: Make it green/ })
+    // The pin was first drawn under its open thread, with no card: it has one once the thread is closed.
+    rerender(canvas(undefined))
+    const pin = document.querySelector<HTMLElement>('[data-pin="c1"]')!
+    fireEvent.pointerEnter(pin, { pointerType: 'mouse' })
+    fireEvent.mouseEnter(pin)
+    fireEvent.mouseMove(pin)
+    const card = await waitFor(() => {
+      const shown = document.querySelector<HTMLElement>('[data-overlay="panel"]')
+      expect(shown).toBeTruthy()
+      return shown!
+    })
+    expect(card.textContent).toContain('Ana')
+    expect(card.textContent).toContain('Make it green')
+    expect(card.textContent).toContain('1 reply')
+  })
+
   test('its pin out of view, "More comments" says so, and goes to it; opened, the canvas moves to it', async () => {
     const far: Comment = { ...ASKED, at: [1270, 790] }
     const { rerender, canvas, onFocus } = opened({ ...far })

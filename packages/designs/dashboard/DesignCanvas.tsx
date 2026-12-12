@@ -1573,7 +1573,7 @@ export function DesignCanvas({
   )
 }
 
-/** A comment's pin: its writer's picture, else the first letter of their name; a dot while an answer is owed; faded once resolved. A short look at it on hover. */
+/** A comment's pin: its writer's picture, else the first letter of their name; a dot while an answer is owed; faded once resolved. The pointer on it, a small card: who wrote it and when, its words, how many replies. */
 function Pin({
   comment,
   design,
@@ -1594,9 +1594,10 @@ function Pin({
   /** The pointer came onto the pin, or left it. */
   onPointed: (pointed: boolean) => void
 }) {
+  // Whether the pointer rests on it. An open thread already says what the card would: no card over it.
+  const [pointed, setPointed] = useState(false)
   return (
-    // An open thread already says what the preview would: no preview over it.
-    <HoverCard {...(focused ? { open: false } : {})}>
+    <HoverCard open={pointed && !focused} onOpenChange={setPointed}>
       <HoverCardTrigger
         render={
           <button
