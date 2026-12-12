@@ -74,6 +74,15 @@ export function textStyleOf(looks: Readonly<Record<string, string>>): TextStyle 
   return TEXT_STYLES.find(each => each.size === size && each.weight === weight)
 }
 
+/**
+ * The name of the text style an element's words are in, as a design tool names it: the style its
+ * size and weight are, else what its tag says it is: a heading by its level, any other words Body.
+ */
+export function textStyleName(tag: string, looks: Readonly<Record<string, string>>): string {
+  const level = /^h([1-6])$/.exec(tag)?.[1]
+  return textStyleOf(looks)?.name ?? (level !== undefined ? `Heading ${level}` : tag === 'small' ? 'Small' : 'Body')
+}
+
 /** Some CSS with several properties set, one after the other (`withProperty`). */
 export const withProperties = (css: string, set: Readonly<Record<string, string>>): string => Object.entries(set).reduce((was, [property, value]) => withProperty(was, property, value), css)
 

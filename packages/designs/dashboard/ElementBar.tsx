@@ -2,7 +2,7 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Italic, Link2, MessageSquarePlus, SlidersHorizontal, Underline } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import type { Hand } from '../src/bridge.js'
-import { hexOf, inTextStyle, TEXT_STYLES, textStyleOf, withProperty } from './lib/css.js'
+import { hexOf, inTextStyle, TEXT_STYLES, textStyleName, withProperty } from './lib/css.js'
 
 // The small bar over an element picked on a board, as claude.ai's canvas has it: for words, their
 // text style and size; bold, italic, underline, colour, align and a link's address; then the bubble,
@@ -146,7 +146,7 @@ export function ElementBar({
   const looks = hand?.looks ?? {}
   const set = (property: string, value: string) => hand && onStyle(withProperty(hand.css, property, value))
   const size = Math.round(Number.parseFloat(looks['font-size'] ?? ''))
-  const textStyle = textStyleOf(looks)
+  const textStyle = textStyleName(hand?.tag ?? '', looks)
   const align = alignOf(looks['text-align'])
   const AlignIcon = (ALIGNS.find(each => each.value === align) ?? ALIGNS[0]).Icon
   const colour = hexOf(looks['color'] ?? '') ?? '#000000'
@@ -158,8 +158,8 @@ export function ElementBar({
         <>
           <ListPress
             label="Text style"
-            shown={<span className="w-16 truncate text-left text-xs">{textStyle?.name ?? 'Custom'}</span>}
-            value={textStyle?.name ?? ''}
+            shown={<span className="w-16 truncate text-left text-xs">{textStyle}</span>}
+            value={textStyle}
             options={TEXT_STYLES.map(each => ({ value: each.name, label: each.name }))}
             onPick={name => onStyle(inTextStyle(hand.css, TEXT_STYLES.find(each => each.name === name)!))}
           />

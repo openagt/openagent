@@ -23,6 +23,11 @@ function bar(hand: Hand | null = HAND, panel = false) {
 }
 
 describe('the bar over an element picked', () => {
+  test('a heading that looks like none of the styles is named by its tag, never "Custom"', () => {
+    const { bar: shown } = bar({ ...HAND, looks: { ...HAND.looks, 'font-size': '76px', 'font-weight': '500' } })
+    expect(within(shown).getByRole('button', { name: 'Text style' }).textContent).toBe('Heading 1')
+  })
+
   test('its words: style and size as the board draws them, bold, italic, underline, colour and align, each set on its own CSS', async () => {
     Element.prototype.getAnimations ??= () => []
     const { bar: shown, onStyle, onPanel, onComment } = bar()
