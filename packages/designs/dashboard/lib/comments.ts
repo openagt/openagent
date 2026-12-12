@@ -61,7 +61,7 @@ export function useComments(host: ModuleHost, projectId: string, folder: string)
     edit: (id: string, text: string): Promise<Changed> => changed(client.edit(projectId, { folder, id, text })),
     /** Delete a comment and its thread. */
     remove: (id: string): Promise<Changed> => changed(client.remove(projectId, { folder, id })),
-    /** Undo the agent's answer at `reply` of a thread's replies: the boards go back as they were before its ask. Or take that undo back. */
+    /** Undo the agent's answer at `reply` of a thread's replies: its change, and only it, taken out of the boards. Or take that undo back. */
     undo: (id: string, reply: number, undone: boolean): Promise<Changed> => changed(client.undo(projectId, { folder, id, reply, undone })),
     /** Ask the agent for a different try at a thread's last ask. */
     rethink: async (id: string): Promise<Sent> => landed(await client.rethink(projectId, { folder, id })),

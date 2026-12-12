@@ -203,7 +203,7 @@ describe("a design's comments", () => {
     expect(listedNow()).toHaveLength(3)
   })
 
-  test("under the agent's answer: Undo puts the boards back and is taken back with Redo; Rethink this asks for a different try, on a thread's last answer only", async () => {
+  test("under the agent's answer: Undo takes the answer out and is taken back with Redo; Rethink this asks for a different try, on a thread's last answer only", async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
     const kept = { ...ASKED, kept: 'comments/c1/0' }
     // A thread with two asks answered: only its last answer can be tried again.
@@ -225,7 +225,7 @@ describe("a design's comments", () => {
       if (name === 'comments') return all
       if (name === 'undo') {
         const undone = input['undone'] === true
-        all = all.map(each => (each.id === input['id'] ? { ...each, replies: each.replies.map((reply, at) => (at !== input['reply'] ? reply : undone ? { ...reply, undone: { by: { name: 'Sam Roe' }, at: '2026-12-12T12:00:00.000Z', here: true as const } } : { by: reply.by, at: reply.at, text: reply.text, agent: true as const })) } : each))
+        all = all.map(each => (each.id === input['id'] ? { ...each, replies: each.replies.map((reply, at) => (at !== input['reply'] ? reply : undone ? { ...reply, undone: { by: { name: 'Sam Roe' }, at: '2026-12-12T12:00:00.000Z' } } : { by: reply.by, at: reply.at, text: reply.text, agent: true as const })) } : each))
         return { ok: true }
       }
       if (name === 'rethink') {

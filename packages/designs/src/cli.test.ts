@@ -151,7 +151,7 @@ test("built says so in the design, and in the pull request's body: a link to the
   }
 })
 
-test("answer puts the agent's answer in a comment's thread, naming the boards it put since; comments shows what is owed", async () => {
+test("answer puts the agent's answer in a comment's thread, naming the boards it put since, and keeps the boards as it leaves them; comments shows what is owed", async () => {
   const { root, cleanup } = await repo()
   try {
     await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
@@ -163,7 +163,7 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
     const made = new Date().toISOString()
     await new Promise(resolve => setTimeout(resolve, 20))
     await writeComments(data, FOLDER, [
-      { id: 'c1', kind: 'ask', board: 'b.html', at: [0, 0], marks: [], by: { name: 'Ana' }, made, text: 'Bigger', replies: [] },
+      { id: 'c1', kind: 'ask', board: 'b.html', at: [0, 0], marks: [], by: { name: 'Ana' }, made, text: 'Bigger', kept: 'comments/c1/0', replies: [] },
       { id: 'c2', kind: 'note', board: 'a.html', at: [0, 0], marks: [], by: { name: 'Ana' }, made, text: 'For Bo', replies: [] },
     ])
     assert.deepEqual((await run(root, ['comments', FOLDER])).json.comments.map((each: { id: string; owed: boolean }) => [each.id, each.owed]), [
@@ -174,6 +174,7 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
     const answered = await run(root, ['answer', FOLDER, 'c1'], 'Made B bigger.\n', { AGENT_ID: 'run-1' })
     assert.equal(answered.code, 0, answered.stderr)
     assert.deepEqual(answered.json.comment.replies.map((reply: object) => ({ ...reply, at: undefined })), [{ by: { name: 'Agent', session: 'run-1' }, at: undefined, text: 'Made B bigger.', agent: true, changed: ['b.html'] }])
+    assert.equal(await readFile(join(data, 'designs', FOLDER, 'comments/c1/0/after/b.html'), 'utf8'), '<h1 style="font-size:4em">B</h1>', 'what its Undo takes out')
     assert.equal((await run(root, ['comments', FOLDER])).json.comments[0].owed, false)
     assert.equal((await run(root, ['answer', FOLDER, 'c9'], 'x')).json.reason, 'no-comment')
     assert.equal((await run(root, ['answer', FOLDER, 'c1'], '  ')).json.reason, 'no-text')

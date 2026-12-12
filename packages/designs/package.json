@@ -48,6 +48,7 @@
     "@openagt/hooks": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/store-filesystem": "workspace:*",
+    "node-diff3": "^3.2.1",
     "parse5": "^8.0.1"
   },
   "devDependencies": {

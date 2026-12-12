@@ -11,8 +11,8 @@ import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES,
 import { handEdit, handEditOf, handTargetOf } from './hand.js'
 import { shootBoard } from './picture.js'
 import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
-import { asksOf, keptAt, marksOf, owed, stateOf, type Comment, type SeenComment, type Writer } from './thread.js'
-import { asKept, isKept, keepBoards, keptIn, putBack } from './undo.js'
+import { asksOf, keptAt, marksOf, owed, stateOf, type Asked, type Comment, type Reply, type SeenComment, type Writer } from './thread.js'
+import { carry, isKept, keepBoards, keptIn } from './undo.js'
 import { designIn, pickBoard, writeDesignFile } from './write.js'
 
 // The designs' server part (`@openagt/hooks/rpc`): what the Designs page, a design open, a
@@ -358,50 +358,44 @@ export const remove = act(async (host, input: { folder: string; id: string }): P
 })
 
 /**
- * Undo an answer: put the boards back as they were before its ask, having kept them as they are
- * now, so the undo can be taken back. The answer says so, and every answer written since that ask,
- * in any thread of the design: their work is gone from the boards too.
+ * Undo an answer: take its change back out of the boards as they are now, and only its own: what
+ * was changed since, by a later answer or by hand, stays. The answer says it is undone.
  */
 async function undoIn(data: string, folder: string, id: string, replyAt: number, by: Writer): Promise<void> {
   const all = await readComments(data, folder)
-  const comment = all.find(each => each.id === id)
-  const ask = comment && asksOf(comment).find(each => each.answer?.at === replyAt)
-  if (!comment || !ask?.answer) throw new DesignError('No such answer.')
+  const { ask } = answerIn(all, id, replyAt)
   if (ask.answer.reply.undone) throw new DesignError('This answer is undone already.')
-  if (!isKept(ask.kept)) throw new DesignError('The boards were not kept before this ask: there is nothing to put back.')
-  await keepBoards(data, folder, keptIn(ask.kept, 'after'))
-  await putBack(data, folder, keptIn(ask.kept, 'before'))
-  const at = new Date().toISOString()
-  const undone = (each: Comment, n: number) => ({ by, at, ...(each === comment && n === replyAt ? { here: true as const } : {}) })
+  await carry(data, folder, keptIn(ask.kept, 'after'), keptIn(ask.kept, 'before'))
+  await writeComments(data, folder, withReply(all, id, replyAt, reply => ({ ...reply, undone: { by, at: new Date().toISOString() } })))
+}
+
+/** Take an undo back: the answer's change put in again, over what was changed since. */
+async function redoIn(data: string, folder: string, id: string, replyAt: number): Promise<void> {
+  const all = await readComments(data, folder)
+  const { ask } = answerIn(all, id, replyAt)
+  if (!ask.answer.reply.undone) throw new DesignError('This answer is not undone.')
+  await carry(data, folder, keptIn(ask.kept, 'before'), keptIn(ask.kept, 'after'))
   await writeComments(
     data,
     folder,
-    all.map(each => ({ ...each, replies: each.replies.map((reply, n) => (reply.agent && !reply.undone && reply.at > ask.at ? { ...reply, undone: undone(each, n) } : reply)) })),
+    withReply(all, id, replyAt, reply => {
+      const { undone: _undone, ...stands } = reply
+      return stands
+    }),
   )
 }
 
-/** Take an undo back: the boards as they were when the answer was undone, if nothing changed them since. Every answer undone with it stands again. */
-async function redoIn(data: string, folder: string, id: string, replyAt: number): Promise<void> {
-  const all = await readComments(data, folder)
+/** The ask an answer of a thread answers, with where the boards were kept around it. */
+function answerIn(all: readonly Comment[], id: string, replyAt: number): { ask: Asked & { answer: NonNullable<Asked['answer']>; kept: string } } {
   const comment = all.find(each => each.id === id)
   const ask = comment && asksOf(comment).find(each => each.answer?.at === replyAt)
-  const undone = ask?.answer?.reply.undone
-  if (!ask || !undone?.here || !isKept(ask.kept)) throw new DesignError('This answer is not the one that was undone.')
-  if (!(await asKept(data, folder, keptIn(ask.kept, 'before')))) throw new DesignError('The boards changed since this was undone, so they are not put over.')
-  await putBack(data, folder, keptIn(ask.kept, 'after'))
-  await writeComments(
-    data,
-    folder,
-    all.map(each => ({
-      ...each,
-      replies: each.replies.map(reply => {
-        if (reply.undone?.at !== undone.at) return reply
-        const { undone: _undone, ...stands } = reply
-        return stands
-      }),
-    })),
-  )
+  if (!ask?.answer) throw new DesignError('No such answer.')
+  if (!isKept(ask.kept)) throw new DesignError('The boards were not kept before this ask: there is nothing to take back.')
+  return { ask: { ...ask, answer: ask.answer, kept: ask.kept } }
 }
+
+/** The comments, with reply `at` of comment `id` changed by `change`. */
+const withReply = (all: readonly Comment[], id: string, at: number, change: (reply: Reply) => Reply): Comment[] => all.map(each => (each.id === id ? { ...each, replies: each.replies.map((reply, n) => (n === at ? change(reply) : reply)) } : each))
 
 /**
  * Undo the agent's answer `reply` of a thread (its place among the replies), or take that undo

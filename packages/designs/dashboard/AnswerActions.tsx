@@ -4,9 +4,8 @@ import type { Asked } from '../src/thread.js'
 import type { Changed, Sent } from './lib/comments.js'
 
 // What is done with an answer of the agent's, as claude.ai's canvas has it under each change it
-// made: Undo puts the boards back as they were before the ask, and "Rethink this" asks the agent
-// again for a different try. An answer undone says so, and the one whose Undo it was takes it back
-// (Redo).
+// made: Undo takes that answer's change out of the boards, and only it, and "Rethink this" asks the
+// agent again for a different try. An answer undone says so, and Redo puts its change in again.
 
 /** What is done with the agent's answers of a thread. */
 export interface AnswerPresses {
@@ -27,12 +26,10 @@ export function AnswerActions({ ask, rethink, presses }: { ask: Asked; /** Wheth
       {undone ? (
         <>
           <span>Undone by {first(undone.by.name)}</span>
-          {undone.here && (
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, false), 'Could not take the undo back')} className="h-6 gap-1 px-1.5 text-xs">
-              <Redo2 aria-hidden className="size-3" />
-              Redo
-            </Button>
-          )}
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, false), 'Could not take the undo back')} className="h-6 gap-1 px-1.5 text-xs">
+            <Redo2 aria-hidden className="size-3" />
+            Redo
+          </Button>
         </>
       ) : (
         ask.kept !== undefined && (

@@ -3,8 +3,8 @@ import { isBoardFile } from './design.js'
 import { designPath } from './read.js'
 import { writeDesignFile } from './write.js'
 
-// The boards of a design a person changed by hand since the agent last read them, kept beside the
-// boards. The agent writes a board whole, from its own copy of it: so it is told which boards are
+// The boards of a design a person changed by hand since the agent last read them, or an undo of an
+// answer did, kept beside the boards. The agent writes a board whole, from its own copy of it: so it is told which boards are
 // no longer as it wrote them (in the next ask, and by `designs put`, which refuses to write over
 // one), and reads them as they are now with `designs get`, which takes them off this list.
 

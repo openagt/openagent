@@ -6,7 +6,7 @@ import { askWords, canRethink, type DesignAsk } from './lib/asks.js'
 // The agent's answers on a design, at a corner of its canvas, as claude.ai's canvas says each
 // change it made: the last ask in one line, what was asked and what the agent answered, with Undo
 // and "Rethink this". Opened, the earlier asks under it, the newest first, each with its Undo: an
-// Undo puts the boards back as they were before that ask.
+// Undo takes that answer's change out of the boards, and leaves every other.
 
 /** The first line of some words, for a row that is one line. */
 const firstLine = (text: string): string => text.split('\n').find(line => line.trim() !== '') ?? ''
