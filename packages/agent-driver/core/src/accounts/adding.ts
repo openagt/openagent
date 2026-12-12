@@ -155,19 +155,18 @@ export async function runAdding(logins: AgentLogins, name: string, wiring: Login
     rmSync(`${path}.code`, { force: true })
     if (paste?.(code) && link !== undefined) say({ url: link, paste: true, checking: true })
   }, CODE_EVERY_MS)
-  // Each agent's sign-in says where through the ones it has a use for: on this computer's browser a
-  // page to copy, else a page whose code is brought back, or a code to type at a page.
-  const onScreen: SignInSaid = !wiring.headless()
-    ? { onUrl: url => say({ url }) }
-    : {
-        onLink: (url, handIn) => {
-          paste = handIn
-          link = url
-          say({ url, paste: true })
-        },
-        onRefused: () => say({ ...(link !== undefined ? { url: link } : {}), paste: true, refused: true }),
-        onCode: (code, url) => say({ url, code }),
-      }
+  // Each agent's sign-in says where through the ones it has a use for: a page whose code is brought
+  // back, opened in a private window, as the browser is usually signed in to another account (#2756),
+  // or on another device; else on this computer's browser a page to copy, or with none a code to type at a page.
+  const onScreen: SignInSaid = {
+    onLink: (url, handIn) => {
+      paste = handIn
+      link = url
+      say({ url, paste: true })
+    },
+    onRefused: () => say({ ...(link !== undefined ? { url: link } : {}), paste: true, refused: true }),
+    ...(!wiring.headless() ? { onUrl: (url: string) => say({ url }) } : { onCode: (code: string, url: string) => say({ url, code }) }),
+  }
   const failed = await signIn(logins, name, wiring, { ...onScreen, ...(signal ? { signal } : {}) }).catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
   clearInterval(looking)
   rmSync(`${path}.code`, { force: true })

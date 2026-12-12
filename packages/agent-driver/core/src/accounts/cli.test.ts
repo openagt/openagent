@@ -144,9 +144,32 @@ test("adding on this computer's browser says the page to copy into a private win
       },
     }
     await run(['add', 'codex', 'Dani'], env, agents({}, codex))
-    assert.deepEqual(Object.keys(said!).sort(), ['onUrl'], "a browser here: no page to bring a code back from, no code to type")
+    assert.deepEqual(Object.keys(said!).sort(), ['onLink', 'onRefused', 'onUrl'], 'a browser here: its page, or one whose code comes back; no code to type')
     assert.deepEqual(during, { adding: { name: 'Dani', url: 'https://auth.example/sign-in' } })
     assert.deepEqual(await adding(env, 'codex'), { failed: 'That account is on the list already.' })
+  }))
+
+test("adding on this computer's browser still says the page whose code comes back, for a private window (#2756)", () =>
+  inDir(async env => {
+    let during: AddingNow | undefined
+    const pasted: string[] = []
+    const claude = agents({
+      signIn: (_accounts, given) =>
+        new Promise(resolve => {
+          given.onLink!('https://claude.example/sign-in', code => {
+            pasted.push(code)
+            resolve({ ok: true, login: 'sk-ant-oat01-new' })
+            return true
+          })
+          void (async () => {
+            during = await adding(env, 'claude')
+            await run(['add-code', 'claude'], env, {}, 'the-code-here')
+          })()
+        }),
+    })
+    assert.equal((await run(['add', 'claude', 'Dani'], env, claude)).code, 0)
+    assert.deepEqual(during, { adding: { name: 'Dani', url: 'https://claude.example/sign-in', paste: true } })
+    assert.deepEqual(pasted, ['the-code-here'])
   }))
 
 test('list names the lists whose agent is not installed, and only those', () =>

@@ -32,8 +32,8 @@ const AGENTS = [
     logIn: 'Log in to Claude',
     /** What logs the computer's own CLI in, typed in a terminal: its login shows here by itself. */
     terminal: 'claude auth login',
-    help: "Opens this computer's browser, where you sign in to that account. The login is kept on this computer alone, and its usage shows here.",
-    helpNoBrowser: "Gives you a page to open on your own device: sign in there to that account, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
+    help: "Opens this computer's browser, where you sign in to that account. If the browser is signed in to another account, copy the link into a private window, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
+    helpNoBrowser: "Gives you a page to open in a private window, so the browser's own account stays out of it: sign in there to that account, and paste the code it shows back here. The login is kept on this computer alone, and its usage shows here.",
     remove: 'Runs no longer use it, and its login is taken off this computer.',
     adding: (name: string) => `Adding ${name}'s account: say yes in the page this computer's browser opened, signed in to ${name}'s Claude account.`,
   },
@@ -241,12 +241,13 @@ const freeOnes = (accounts: Account[], now: number): Account[] => accounts.filte
 /** What a code Claude did not take is told as: its page still has the right one. */
 const REFUSED_WORDS = "Claude didn't take that code. Copy it whole from its page, and paste it again."
 
-/** A sign-in under way: this computer's browser, or on a computer with none, the person's own device: Codex's code typed at its page, or Claude's page opened and its code pasted back here. */
+/** A sign-in under way: a page to open in a private window, as the browser is usually signed in to another account (#2756), or on another device: Claude's page whose code is pasted back here, Codex's code typed at its page; else this computer's browser, its page to copy into a private window. */
 function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGENTS)[number]; adding: NonNullable<AddingNow['adding']>; noBrowser: boolean; onChanged: () => void }) {
   const host = useModuleHost()
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
-  const [copied, setCopied] = useState(false)
+  // What was copied last: its press shows the check.
+  const [copied, setCopied] = useState<string>()
   const down = useOpenAgentDown()
   const send = async (): Promise<void> => {
     setError(undefined)
@@ -256,19 +257,30 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
   }
   const copy = (text: string): void =>
     void navigator.clipboard?.writeText(text).then(
-      () => setCopied(true),
+      () => setCopied(text),
       () => {},
     )
-  const copyIcon = copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />
+  const copyIcon = (text: string): ReactNode => (copied === text ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />)
+  const copyLink = (url: string): ReactNode => (
+    <Button size="sm" variant="secondary" onClick={() => copy(url)}>
+      {copyIcon(url)}
+      {copied === url ? 'Copied' : 'Copy link for a private window'}
+    </Button>
+  )
   if (adding.code !== undefined && adding.url !== undefined)
     return (
-      <div role="status" className="space-y-1.5 text-xs">
-        <p className="text-muted-foreground">Type this code at the page below, signed in to the account to add. If it asks, first allow device code sign-in in ChatGPT's security settings.</p>
-        <div className="flex flex-wrap items-center gap-2">
+      <div role="status" className="space-y-2 text-xs">
+        <p className="text-muted-foreground">
+          Type this code at the page below, in a private window signed in to {adding.name}'s ChatGPT account. If it asks, first allow device code sign-in in ChatGPT's security settings.
+        </p>
+        <div className="flex items-center gap-2">
           <code className="rounded-sm bg-muted px-2 py-1 font-mono text-sm font-medium tracking-wider">{adding.code}</code>
           <Button size="sm" variant="ghost" aria-label="Copy the code" onClick={() => copy(adding.code!)}>
-            {copyIcon}
+            {copyIcon(adding.code)}
           </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {copyLink(adding.url)}
           <a href={adding.url} target="_blank" rel="noreferrer" className="text-[var(--color-primary)] underline-offset-2 hover:underline">
             {adding.url.replace(/^https:\/\//, '')}
           </a>
@@ -278,9 +290,16 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
   if (adding.paste && adding.url !== undefined)
     return (
       <div role="status" className="space-y-2">
-        <a href={adding.url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-md border border-border px-3 text-sm hover:bg-accent">
-          1. Open Claude and press Authorize ↗
-        </a>
+        <p className="text-xs text-muted-foreground">
+          {noBrowser ? '' : `If the page this computer's browser opened is signed in to ${adding.name}'s Claude account, press Authorize there. Else: `}
+          Open the link in a private window, sign in to {adding.name}'s Claude account, press Authorize, and paste the code it shows.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          {copyLink(adding.url)}
+          <a href={adding.url} target="_blank" rel="noreferrer" className="text-xs text-[var(--color-primary)] underline-offset-2 hover:underline">
+            Open Claude ↗
+          </a>
+        </div>
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={event => {
@@ -288,7 +307,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
             void send()
           }}
         >
-          <Input name="login-code" aria-label="Code from Claude" placeholder="2. Paste the code it shows" value={code} onChange={event => setCode(event.target.value)} className="h-9 min-w-0 grow basis-40 text-sm" />
+          <Input name="login-code" aria-label="Code from Claude" placeholder="Paste the code it shows" value={code} onChange={event => setCode(event.target.value)} className="h-9 min-w-0 grow basis-40 text-sm" />
           <Button type="submit" disabled={code.trim() === '' || adding.checking === true || down}>
             {adding.checking ? 'Checking…' : 'Done'}
           </Button>
@@ -303,12 +322,7 @@ function SigningIn({ agent, adding, noBrowser, onChanged }: { agent: (typeof AGE
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <p className="text-xs text-muted-foreground">{noBrowser ? `Adding ${adding.name}'s account: getting the page to sign in at…` : agent.adding(adding.name)}</p>
-      {adding.url !== undefined && (
-        <Button size="sm" variant="ghost" onClick={() => copy(adding.url!)}>
-          {copyIcon}
-          {copied ? 'Copied' : 'Copy link for a private window'}
-        </Button>
-      )}
+      {adding.url !== undefined && copyLink(adding.url)}
     </div>
   )
 }
