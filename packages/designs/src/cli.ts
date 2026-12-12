@@ -103,6 +103,8 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
       if (!written) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it, by hand or by an undo: \`designs get ${named.folder} ${named.file}\` gives it as it is now. Make your change in that file, then put it.`)
       return { ok: true, file: path }
     }
+    // Nor is the list of boards, where a person renamed, copied or deleted one.
+    if ((await boardsByHand(await dataOf(ctx), named.folder)).includes(DESIGN_FILE)) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it: a board was renamed, copied or deleted by hand. \`designs get ${named.folder}\` gives it as it is now, with the boards. Make your change in that file, then put it.`)
     let put: unknown
     try {
       put = JSON.parse(content)
@@ -151,10 +153,14 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
         await writeFile(file, html)
         read.push({ board: board.file, file, ...(byHand.includes(board.file) ? { byHand: true } : {}) })
       }
-      await readByHand(data, folder, boards.map(board => board.file))
-      return read
+      // Asked for all of it, the design comes with its boards: its `design.json` as it is now, a person having renamed, copied or deleted one.
+      const whole = positionals[1] === undefined
+      const json = whole ? await readDesignFile(data, folder, DESIGN_FILE) : undefined
+      if (json !== undefined) await writeFile(join(out, DESIGN_FILE), json)
+      await readByHand(data, folder, [...boards.map(board => board.file), ...(whole ? [DESIGN_FILE] : [])])
+      return { boards: read, ...(json !== undefined ? { design: { file: join(out, DESIGN_FILE), ...(byHand.includes(DESIGN_FILE) ? { byHand: true as const } : {}) } } : {}) }
     })
-    return { ok: true, folder, title: design.title, boards: got }
+    return { ok: true, folder, title: design.title, ...got }
   },
 
   async look(args, ctx) {

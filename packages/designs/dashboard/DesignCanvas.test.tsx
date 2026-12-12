@@ -758,6 +758,62 @@ describe('one board alone, and the keys', () => {
     expect(percent()).toBe('34%')
   })
 
+  test("a board's right-click menu also copies its HTML, renames it, makes a copy of it and deletes it, each by its key too; ⌘Z takes each back", async () => {
+    const done = { ok: true as const }
+    const onBoards = { rename: vi.fn(async () => done), duplicate: vi.fn(async () => ({ ...done, copy: 'a-copy.html' })), remove: vi.fn(async () => done), restore: vi.fn(async () => done) }
+    open({ onBoards })
+    await screen.findByTitle('A · Side')
+    const writeText = vi.fn(async (_text: string) => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const menu = async () => {
+      fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
+      return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
+    }
+    expect((await menu()).slice(-4)).toEqual(['Copy as HTML', 'RenameF2', 'Duplicate⌘D', 'Delete⌫'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Copy as HTML' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('<p>a.html</p>'))
+    expect(await screen.findByText('Copied as HTML.')).toBeTruthy()
+
+    // Rename: its title is typed over in place; Escape leaves it, Enter keeps it.
+    await menu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Rename/ }))
+    fireEvent.keyDown(await screen.findByRole('textbox', { name: 'A new title for A · Side' }), { key: 'Escape' })
+    expect(screen.queryByRole('textbox', { name: 'A new title for A · Side' })).toBeNull()
+    expect(onBoards.rename).not.toHaveBeenCalled()
+    // By its key, the board selected by its title.
+    fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
+    fireEvent.keyDown(window, { key: 'F2' })
+    const title = await screen.findByRole('textbox', { name: 'A new title for A · Side' })
+    fireEvent.change(title, { target: { value: ' A · Summary at the side ' } })
+    fireEvent.keyDown(title, { key: 'Enter' })
+    await waitFor(() => expect(onBoards.rename).toHaveBeenCalledWith('a.html', 'A · Summary at the side'))
+    expect(onBoards.rename).toHaveBeenCalledTimes(1)
+    expect(document.activeElement, 'the keyboard is the canvas’s again').toBe(screen.getByRole('application'))
+    await act(async () => {})
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    await waitFor(() => expect(onBoards.rename).toHaveBeenLastCalledWith('a.html', 'A · Side'))
+
+    fireEvent.keyDown(window, { key: 'd', metaKey: true })
+    await waitFor(() => expect(onBoards.duplicate).toHaveBeenCalledWith('a.html'))
+    await act(async () => {})
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    await waitFor(() => expect(onBoards.remove).toHaveBeenCalledWith('a-copy.html'))
+    fireEvent.keyDown(window, { key: 'z', metaKey: true, shiftKey: true })
+    await waitFor(() => expect(onBoards.restore).toHaveBeenCalledWith('a-copy.html'))
+
+    fireEvent.click(screen.getByRole('button', { name: /^A · Side/ }))
+    fireEvent.keyDown(window, { key: 'Backspace' })
+    await waitFor(() => expect(onBoards.remove).toHaveBeenLastCalledWith('a.html'))
+    expect(await screen.findByText('Deleted A · Side. ⌘Z puts it back.')).toBeTruthy()
+    fireEvent.keyDown(window, { key: 'z', metaKey: true })
+    await waitFor(() => expect(onBoards.restore).toHaveBeenLastCalledWith('a.html'))
+    // One the design refuses is said.
+    onBoards.remove.mockResolvedValueOnce({ ok: false, error: 'A design keeps one board at least.' } as never)
+    await menu()
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Delete/ }))
+    expect(await screen.findByText('A design keeps one board at least.')).toBeTruthy()
+  })
+
   test("a board's right-click menu: open it alone, copy a link that opens it alone, copy its picture or download it, as the server draws it", async () => {
     const png = btoa('PNG-drawn')
     const { host } = open({}, name => (name === 'picture' ? { ok: true, png } : null))
@@ -780,7 +836,7 @@ describe('one board alone, and the keys', () => {
       fireEvent.contextMenu(document.querySelector('[data-board-cover="a.html"]')!)
       return (await screen.findAllByRole('menuitem')).map(item => item.textContent)
     }
-    expect(await menu()).toEqual(['Open alone', 'Use the board', 'Copy link to this board', 'Copy as PNG', 'Download PNG'])
+    expect(await menu()).toEqual(['Open alone', 'Use the board', 'Copy link to this board', 'Copy as PNG', 'Download PNG', 'Copy as HTML'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copy link to this board' }))
     await waitFor(() => expect(writeText).toHaveBeenCalled())
     const link = new URL(writeText.mock.calls[0]![0])

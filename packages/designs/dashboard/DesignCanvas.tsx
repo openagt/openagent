@@ -18,6 +18,8 @@ import { Dots, GROUND } from './Dots.js'
 import { barHalf, ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { type BoardActs } from './lib/boards.js'
+import { boardHtml } from './lib/client.js'
 import { changedBetween } from './lib/css.js'
 import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
 import { useHistory } from './lib/history.js'
@@ -177,6 +179,7 @@ export function DesignCanvas({
   onState,
   onSend,
   onHand,
+  onBoards,
   reach,
   room,
   start,
@@ -215,6 +218,8 @@ export function DesignCanvas({
   onSend?: (comment: Omit<NewComment, 'folder'>) => Promise<Sent>
   /** Write an edit made in a board by hand into the board's file; without it, Select picks and nothing is edited. */
   onHand?: (file: string, element: HandTarget, edit: HandEdit) => Promise<HandWritten>
+  /** Rename, copy and delete a board, from its menu; without it, the menu has none of them. */
+  onBoards?: BoardActs
   /** The session an ask goes to, and what sending does to it. */
   reach?: Reach
   /** The design's live room: the others' cursors are drawn, and this page's pointer said. */
@@ -490,6 +495,18 @@ export function DesignCanvas({
         event.preventDefault()
         removeMark(selectedMark)
         return
+      }
+      // A whole board selected, by its title: F2 renames it, ⌘D makes a copy of it, Delete deletes it.
+      if (onBoards && picked && !picked.element && boardOf(picked.file)) {
+        const copies = key === 'd' && (event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey
+        const deletes = (event.key === 'Delete' || event.key === 'Backspace') && !event.metaKey && !event.ctrlKey && !event.altKey
+        if (copies || deletes || event.key === 'F2') {
+          event.preventDefault()
+          if (copies) duplicateBoard(picked.file)
+          else if (deletes) deleteBoard(picked.file)
+          else setRenaming(picked.file)
+          return
+        }
       }
       if (event.metaKey || event.ctrlKey || event.altKey || !onSend) return
       const keyed = TOOL_KEYS[key]
@@ -1087,6 +1104,38 @@ export function DesignCanvas({
     setHint('Drawing the picture…')
     copyPng(pngOf(file)).then(() => setHint('Copied as PNG.'), said)
   }
+  /** A board's HTML, as its file has it, for pasting elsewhere. */
+  const copyAsHtml = (file: string) =>
+    void boardHtml(host, { ...at, file, stamp: written[file] })
+      .then(html => (html === null ? Promise.reject(new Error('The board is not written yet.')) : navigator.clipboard.writeText(html)))
+      .then(() => setHint('Copied as HTML.'), said)
+  // A board renamed, copied or deleted from its menu: written into the design, and a step of the
+  // page's history, so ⌘Z takes it back: the old title, the copy gone, the deleted board back.
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const boards = (doing: Promise<{ ok: true } | { ok: false; error: string }> | undefined, done?: () => void) => void doing?.then(result => (result.ok ? done?.() : setHint(result.error)), said)
+  const renameBoard = (file: string, title: string) => {
+    setRenaming(null)
+    const was = boardOf(file)?.title
+    const next = title.replace(/\s+/g, ' ').trim()
+    if (!onBoards || was === undefined || next === '' || next === was) return
+    boards(onBoards.rename(file, next), () => history.did({ undo: () => boards(onBoards.rename(file, was)), redo: () => boards(onBoards.rename(file, next)) }))
+  }
+  const duplicateBoard = (file: string) =>
+    void onBoards?.duplicate(file).then(made => {
+      if (!made.ok) return setHint(made.error)
+      history.did({ undo: () => boards(onBoards.remove(made.copy)), redo: () => boards(onBoards.restore(made.copy)) })
+      setPicked({ file: made.copy, at: [0, 0] })
+    }, said)
+  const deleteBoard = (file: string) => {
+    const title = boardOf(file)?.title ?? file
+    boards(onBoards?.remove(file), () => {
+      history.did({ undo: () => boards(onBoards?.restore(file)), redo: () => boards(onBoards?.remove(file)) })
+      setPicked(was => (was?.file === file ? null : was))
+      setHint(`Deleted ${title}. ⌘Z puts it back.`)
+      // Its menu went with it, and the keyboard with the menu.
+      if (document.activeElement === document.body) box.current?.focus({ preventScroll: true })
+    })
+  }
   const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
   const drawing = drawsWith(tool)
   /** Select edits the boards by hand: a double click types over words, it does not use the board. */
@@ -1406,10 +1455,28 @@ export function DesignCanvas({
             {/* Its title at the left, as wide as the board at most, cut short with an ellipsis; its icons at the right while it is pointed at. */}
             {titleAt !== undefined && (
               <div data-canvas-tools data-board-title={where.file} className="group/title absolute flex items-center gap-1" style={{ left: where.left, top: titleAt, width, height: TITLE_H }}>
+                {renaming === where.file && (
+                  <input
+                    autoFocus
+                    aria-label={`A new title for ${board.title}`}
+                    defaultValue={board.title}
+                    onFocus={event => event.target.select()}
+                    onPointerDown={event => event.stopPropagation()}
+                    onBlur={event => renameBoard(where.file, event.target.value)}
+                    onKeyDown={event => {
+                      event.stopPropagation()
+                      // Enter keeps it: the keyboard goes back to the canvas, and the field, left, says its title.
+                      if (event.key === 'Enter') box.current?.focus({ preventScroll: true })
+                      else if (event.key === 'Escape') setRenaming(null)
+                    }}
+                    className="min-w-0 flex-1 rounded-sm bg-card px-1 text-xs leading-4 text-foreground ring-1 ring-info outline-none"
+                  />
+                )}
                 <button
                   type="button"
                   onClick={() => onSend && setPicked({ file: where.file, at: [board.w - 16, 16] })}
-                  className={cn('min-w-0 truncate text-left text-xs leading-4 text-muted-foreground hover:text-foreground', picked?.file === where.file && !picked.element && 'text-info')}
+                  onDoubleClick={() => onBoards && setRenaming(where.file)}
+                  className={cn('min-w-0 truncate text-left text-xs leading-4 text-muted-foreground hover:text-foreground', picked?.file === where.file && !picked.element && 'text-info', renaming === where.file && 'hidden')}
                 >
                   {board.title}
                   {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
@@ -1447,7 +1514,8 @@ export function DesignCanvas({
                 </div>
               </div>
             )}
-            <ContextMenu>
+            {/* Closed, the keyboard is the canvas's, unless a field took it (a title typed over): the menu would give it to the first board's frame, and the keys after it (⌘Z, Delete) with it. */}
+            <ContextMenu onOpenChangeComplete={(open: boolean) => !open && !typedInto(document.activeElement) && box.current?.focus({ preventScroll: true })}>
               <ContextMenuTrigger
                 render={
                   <div
@@ -1487,13 +1555,32 @@ export function DesignCanvas({
                   />
                 }
               />
-              <DropdownMenuContent className="min-w-48">
+              <DropdownMenuContent className="min-w-48" finalFocus={false}>
                 {pageBoard ? !pages && <DropdownMenuItem onClick={() => showAlone(undefined)}>Back to all boards</DropdownMenuItem> : <DropdownMenuItem onClick={() => showAlone(where.file)}>Open alone</DropdownMenuItem>}
                 {!inUse && <DropdownMenuItem onClick={() => setEntered(where.file)}>Use the board</DropdownMenuItem>}
                 <DropdownMenuItem onClick={() => copyLink(where.file)}>Copy link to this board</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => copyAsPng(where.file)}>Copy as PNG</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => downloadPng(where.file)}>Download PNG</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => copyAsHtml(where.file)}>Copy as HTML</DropdownMenuItem>
+                {onBoards && (
+                  <>
+                    <DropdownMenuSeparator />
+                    {/* Once the menu is closed and has given the keyboard back: the title's field takes it then, and keeps it. */}
+                    <DropdownMenuItem onClick={() => setTimeout(() => setRenaming(where.file))}>
+                      Rename
+                      <MenuKey>F2</MenuKey>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => duplicateBoard(where.file)}>
+                      Duplicate
+                      <MenuKey>⌘D</MenuKey>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => deleteBoard(where.file)} className="text-destructive">
+                      Delete
+                      <MenuKey>⌫</MenuKey>
+                    </DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </ContextMenu>
           </Fragment>
@@ -1682,6 +1769,9 @@ function Press({ label, onClick, children }: { label: string; onClick: () => voi
 }
 
 /** A small press over a board the pointer is on. */
+/** The key that does what a menu's item does, at the item's right. */
+const MenuKey = ({ children }: { children: ReactNode }) => <kbd className="ml-auto pl-6 font-sans text-xs text-muted-foreground">{children}</kbd>
+
 function BoardPress({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
     <Tooltip>

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { isBoardFile } from './design.js'
+import { DESIGN_FILE, isBoardFile } from './design.js'
 import { designPath } from './read.js'
 import { writeDesignFile } from './write.js'
 
@@ -7,6 +7,8 @@ import { writeDesignFile } from './write.js'
 // answer did, kept beside the boards. The agent writes a board whole, from its own copy of it: so it is told which boards are
 // no longer as it wrote them (in the next ask, and by `designs put`, which refuses to write over
 // one), and reads them as they are now with `designs get`, which takes them off this list.
+// The design's own `design.json` is on it once a person renamed, copied or deleted a board
+// (`boards.ts`): the agent's copy of the list of boards is no longer the design's.
 
 /** The file of a design's folder that lists them: each board's file, and when it was last changed by hand. */
 export const BY_HAND_FILE = 'by-hand.json'
@@ -17,13 +19,13 @@ async function read(data: string, folder: string): Promise<Record<string, string
   try {
     const kept: unknown = JSON.parse(json)
     if (typeof kept !== 'object' || kept === null) return {}
-    return Object.fromEntries(Object.entries(kept).filter((each): each is [string, string] => isBoardFile(each[0]) && typeof each[1] === 'string'))
+    return Object.fromEntries(Object.entries(kept).filter((each): each is [string, string] => (isBoardFile(each[0]) || each[0] === DESIGN_FILE) && typeof each[1] === 'string'))
   } catch {
     return {}
   }
 }
 
-/** The boards changed by hand since the agent last read them, by their files, in order. */
+/** The boards changed by hand since the agent last read them, by their files, in order; and `design.json`, where a person changed which boards there are. */
 export const boardsByHand = async (data: string, folder: string): Promise<string[]> => Object.keys(await read(data, folder)).sort()
 
 /** Note that a board was changed by hand, now. */

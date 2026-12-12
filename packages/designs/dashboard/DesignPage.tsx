@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, History, Link2 } from 'lucide-react'
 import {
   Badge,
@@ -21,6 +21,7 @@ import {
 import { boardShort, choicesOf, statusWords, type DesignRead } from '../src/design.js'
 import { AsksCard } from './AsksCard.js'
 import { DesignCanvas } from './DesignCanvas.js'
+import { boardActs } from './lib/boards.js'
 import { designsClient } from './lib/client.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
@@ -93,6 +94,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   // Every ask so far, listed from the clock in the bar.
   const asks = designAsks(thread.comments)
   const [asksShown, setAsksShown] = useState(false)
+  const boards = useMemo(() => boardActs(host, projectId, folder, reload), [host, projectId, folder, reload])
   const undo = (id: string, reply: number, undone: boolean) => thread.undo(id, reply, undone).then(done => (void reload(), done))
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => undo(id, reply, undone), onRethink: () => thread.rethink(id) })
 
@@ -166,6 +168,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onState={onState}
             onSend={thread.send}
             onHand={(file, element, edit) => thread.hand(file, element, edit).then(done => (void reload(), done))}
+            onBoards={boards}
             reach={reach}
             room={room}
             start={boardView}

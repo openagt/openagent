@@ -4,6 +4,7 @@ import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { readFile } from 'node:fs/promises'
 import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
+import * as boardsOf from './boards.js'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
@@ -113,6 +114,31 @@ export const pick = act(async (host, input: { folder: string; board: string }): 
   if (!written.ok) return written
   return picked ? { ok: true, design: picked } : { ok: false, error: refused ?? `No ${DESIGN_FILE} to pick in.` }
 })
+
+/**
+ * What a person does to a design's boards from the canvas (`boards.ts`): give one another title,
+ * make a copy of one, delete one, and put a deleted one back. Anyone on the design may, as anyone
+ * may change a board by hand. Each answers the design as it is then.
+ */
+type BoardsChanged = { ok: true; design: Design } | { ok: false; error: string }
+const boardOf = (input: { folder: string; file: string }): boolean => typeof input.folder === 'string' && isDesignFolder(input.folder) && typeof input.file === 'string' && isBoardFile(input.file)
+const boards = async (host: RpcHost, input: { folder: string; file: string }, op: (data: string) => Promise<Design>): Promise<BoardsChanged> => {
+  if (!boardOf(input)) return { ok: false, error: 'No such board.' }
+  const written = await change(host, op)
+  return written.ok ? { ok: true, design: written.value } : written
+}
+export const renameBoard = act(async (host, input: { folder: string; file: string; title: string }): Promise<BoardsChanged> => (typeof input.title !== 'string' ? { ok: false, error: 'A board has a title.' } : boards(host, input, data => boardsOf.renameBoard(data, input.folder, input.file, input.title))))
+export const duplicateBoard = act(async (host, input: { folder: string; file: string }): Promise<({ ok: true; design: Design; copy: string }) | { ok: false; error: string }> => {
+  let copy = ''
+  const done = await boards(host, input, async data => {
+    const made = await boardsOf.duplicateBoard(data, input.folder, input.file)
+    copy = made.copy.file
+    return made.design
+  })
+  return done.ok ? { ...done, copy } : done
+})
+export const deleteBoard = act(async (host, input: { folder: string; file: string }): Promise<BoardsChanged> => boards(host, input, data => boardsOf.deleteBoard(data, input.folder, input.file)))
+export const restoreBoard = act(async (host, input: { folder: string; file: string }): Promise<BoardsChanged> => boards(host, input, data => boardsOf.restoreBoard(data, input.folder, input.file)))
 
 /** The longest a comment, or a reply, is. */
 const MAX_TEXT = 10_000
