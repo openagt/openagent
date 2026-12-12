@@ -1,15 +1,18 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Download, Maximize2, Minus, MousePointerClick, Plus } from 'lucide-react'
 import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
 import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { HandEdit, HandTarget } from '../src/hand.js'
 import type { NewComment } from '../src/server.js'
-import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type ShapeKind } from '../src/thread.js'
+import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
 import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
 import { CommentHover } from './CommentCard.js'
+import { Landed } from './Landed.js'
+import { Thread, type ThreadPresses } from './Thread.js'
+import { useLanded } from './lib/asks.js'
 import { Dots, GROUND } from './Dots.js'
 import { ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
@@ -146,6 +149,9 @@ export function DesignCanvas({
   writing,
   fitKey,
   comments = [],
+  read = false,
+  onReply,
+  presses,
   pins,
   people = NO_PEOPLE,
   focused,
@@ -169,7 +175,13 @@ export function DesignCanvas({
   writing?: string | undefined
   /** The canvas fits its boards again when this changes (another design shown). */
   fitKey: string
-  comments?: readonly Comment[]
+  comments?: readonly SeenComment[]
+  /** The comments are this OpenAgent's answer of now: an answer that comes from now on is said at the canvas's foot. */
+  read?: boolean
+  /** Reply in a thread, by its comment's id; without it, a thread opened is read only. */
+  onReply?: (id: string, text: string) => Promise<Sent>
+  /** What is done with a thread beside replying in it, by its comment's id. */
+  presses?: (id: string) => ThreadPresses
   /** The comments whose pins are drawn, by their ids; unsaid, the ones not resolved. The open one's always is. */
   pins?: readonly string[] | undefined
   /** Who wrote in the comments, and the sessions they went to: their pins' cards name them. */
@@ -263,6 +275,9 @@ export function DesignCanvas({
   // The comment whose pin is pointed at: its marks drawn clearly.
   const [pinLit, setPinLit] = useState<string | undefined>(undefined)
   const links = useRef(new Map<string, BoardLink>())
+  // The answers that came while the canvas is open, said at its foot.
+  const { landed, dismiss } = useLanded(comments, read)
+  const focusedComment = focused !== undefined ? comments.find(comment => comment.id === focused) : undefined
   const compact = size.w > 0 && size.w < NARROW
 
   // A design whose every board is a page is shown as a page, one board at a time: it has no canvas to go back to.
@@ -411,12 +426,12 @@ export function DesignCanvas({
       if (typedInto(event.target)) return
       if (event.key === 'Escape') {
         if (draft) closeDraft()
+        else if (focused !== undefined) onFocus?.(undefined)
         else if (entered) setEntered(null)
         else if (selectedMark !== null || picked) {
           setSelectedMark(null)
           setPicked(null)
-        } else if (focused !== undefined) onFocus?.(undefined)
-        else if (tool !== 'select') setTool('select')
+        } else if (tool !== 'select') setTool('select')
         else if (aloneFile !== undefined && !pages) showAlone(undefined)
         return
       }
@@ -457,6 +472,21 @@ export function DesignCanvas({
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, pages, pageBoard, view, size.w, size.h, boundsKey])
+
+  // A thread opened, its pin out of the way, the canvas moves to it: the pin left of the middle, the thread beside it.
+  const pannedTo = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    if (focused === undefined) pannedTo.current = undefined
+    if (focused === undefined || pannedTo.current === focused || !view || pageBoard || !focusedComment) return
+    const where = whereOf(focusedComment.board)
+    if (!where) return
+    pannedTo.current = focused
+    const [x, y] = toScreen(where, focusedComment.at)
+    const seen = x >= 24 && x <= size.w - 360 && y >= 40 && y <= size.h - 240
+    if (!seen) setView(panBy(view, Math.round(Math.min(size.w * 0.4, size.w - 360) - x), Math.round(size.h * 0.3 - y)))
+    // `view` is read as it is when a thread opens, not followed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focused, focusedComment, size.w, size.h])
 
   useEffect(() => {
     if (hint === null) return
@@ -515,6 +545,8 @@ export function DesignCanvas({
     drag.current = null
     setPanning(false)
     if (press.dragged) return
+    // A click anywhere on the canvas closes the thread open.
+    if (focused !== undefined && (press.cover === undefined || tool === 'select')) onFocus?.(undefined)
     if (press.cover !== undefined && tool === 'select') void pickAt(press.cover, local(event))
     else if (press.cover === undefined && (tool === 'sticky' || tool === 'comment') && onSend && canvas) {
       // A sticky note goes anywhere, and so does the comment tool's: beside the boards, it stands on the canvas, a note for people.
@@ -854,7 +886,6 @@ export function DesignCanvas({
   }
   /** Open the comment box on what is picked: an element, or a whole board; what was drawn on its board goes with it. */
   const commentOnPicked = (chosen: Picked, ask = true) => {
-    const board = boardOf(chosen.file)
     const element = chosen.element
     setDraft({
       ask,
@@ -1169,6 +1200,17 @@ export function DesignCanvas({
     return { pin: { left: at.x, top: at.y }, card: { left, top } }
   }
 
+  /** The thread open beside its pin: right of it, else left of it, kept in the view. None while its pin is not on the canvas. */
+  const threadAt = (comment: Comment): CSSProperties | undefined => {
+    const where = whereOf(comment.board)
+    if (!where) return undefined
+    const [x, y] = toScreen(where, comment.at)
+    const w = 320
+    const left = x + 20 + w <= size.w - 8 ? x + 20 : Math.max(8, x - 12 - w)
+    const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - 260))
+    return { left, top, maxHeight: Math.max(160, size.h - top - 72) }
+  }
+
   const zoom = view && !pageBoard && (
     <>
       <Press label="Zoom out" onClick={() => middle(1 / ZOOM_STEP)}>
@@ -1389,10 +1431,26 @@ export function DesignCanvas({
           onClose={closeDraft}
         />
       )}
-      {hint !== null && (
-        <p role="status" className="absolute bottom-18 left-1/2 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md">
-          {hint}
-        </p>
+      {focusedComment && threadAt(focusedComment) && (
+        <Thread
+          key={focusedComment.id}
+          comment={focusedComment}
+          people={people}
+          style={threadAt(focusedComment)!}
+          onReply={onReply && (text => onReply(focusedComment.id, text))}
+          onClose={() => onFocus?.(undefined)}
+          presses={presses?.(focusedComment.id)}
+        />
+      )}
+      {(landed.length > 0 || hint !== null) && (
+        <div data-canvas-tools className={cn('pointer-events-none absolute left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-1.5 *:pointer-events-auto', drawing ? 'bottom-28' : 'bottom-16')}>
+          <Landed asks={landed} presses={presses} onRead={id => onFocus?.(id)} onGone={dismiss} />
+          {hint !== null && (
+            <p role="status" className="max-w-[calc(100vw-2rem)] rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md">
+              {hint}
+            </p>
+          )}
+        </div>
       )}
       {byHand && panelOpen && picked?.element && picked.hand && (
         <HandPanel what={picked.element.label} hand={picked.hand} side={panelSide(picked.file, picked.at)} onStyle={css => void restyle(css)} onLayer={path => void pickPath(picked.file, path)} onClose={() => setPanelOpen(false)} />

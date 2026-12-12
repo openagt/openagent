@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, History, Link2, MessageCircle } from 'lucide-react'
 import {
   Badge,
@@ -89,23 +89,12 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
     setStates(next)
     host.adjustPage(undefined, withStates(window.location.search, next))
   }
-  const focus = (id: string | undefined) => {
-    setFocused(id)
-    if (id !== undefined) setPanel(true)
-  }
   const owedCount = thread.comments.filter(owed).length
-  // The asks so far, and whether they show: only the last one, in a line, or all of them. An
-  // answer that comes while the page is open shows by itself; one from before waits to be opened.
+  // Every ask so far, listed from the clock in the bar.
   const asks = designAsks(thread.comments)
-  const [asksShown, setAsksShown] = useState<'no' | 'last' | 'all'>('no')
-  const lastAnswer = asks.find(ask => ask.answer)?.answer?.reply.at
-  // The last answer there was when the comments were last read; null until they are read once.
-  const seenAnswer = useRef<string | null>(null)
-  useEffect(() => {
-    if (!thread.read) return
-    if (seenAnswer.current !== null && lastAnswer !== undefined && lastAnswer > seenAnswer.current) setAsksShown(was => (was === 'no' ? 'last' : was))
-    seenAnswer.current = lastAnswer ?? ''
-  }, [thread.read, lastAnswer])
+  const [asksShown, setAsksShown] = useState(false)
+  const undo = (id: string, reply: number, undone: boolean) => thread.undo(id, reply, undone).then(done => (void reload(), done))
+  const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => undo(id, reply, undone), onRethink: () => thread.rethink(id) })
 
   if (read === null || (read === undefined && state !== 'unknown'))
     return (
@@ -151,7 +140,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               </Button>
             )}
             {made && asks.length > 0 && (
-              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown !== 'no'} onClick={() => setAsksShown(asksShown === 'no' ? 'all' : 'no')} className={cn('px-2', asksShown !== 'no' && 'bg-accent')}>
+              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown} onClick={() => setAsksShown(!asksShown)} className={cn('px-2', asksShown && 'bg-accent')}>
                 <History aria-hidden className="size-3.5" />
               </Button>
             )}
@@ -175,7 +164,10 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             people={people}
             focused={focused}
             lit={lit}
-            onFocus={focus}
+            onFocus={setFocused}
+            read={thread.read}
+            onReply={thread.reply}
+            presses={presses}
             states={shownStates}
             onState={onState}
             onSend={thread.send}
@@ -186,16 +178,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onView={onView}
             className="flex-1"
           />
-          {asksShown !== 'no' && (
-            <AsksCard
-              asks={asks}
-              list={asksShown === 'all'}
-              onList={list => setAsksShown(list ? 'all' : 'last')}
-              onOpen={focus}
-              onClose={() => setAsksShown('no')}
-              presses={id => ({ onUndo: (reply, undone) => thread.undo(id, reply, undone).then(done => (void reload(), done)), onRethink: () => thread.rethink(id) })}
-            />
-          )}
+          {asksShown && <AsksCard asks={asks} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
         </div>
       ) : (
         <p className="p-8 text-sm text-muted-foreground">{read.error}</p>
@@ -217,7 +200,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
           onResolve={thread.resolve}
           onEdit={thread.edit}
           onDelete={thread.remove}
-          onUndo={(id, reply, undone) => thread.undo(id, reply, undone).then(done => (void reload(), done))}
+          onUndo={undo}
           onRethink={thread.rethink}
         />
       )}

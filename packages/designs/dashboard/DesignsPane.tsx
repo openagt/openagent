@@ -20,7 +20,6 @@ import {
   type UiPaneProps,
 } from '@openagt/ui/module'
 import { statusWords, type Design, type DesignRead } from '../src/design.js'
-import { CommentCard } from './CommentCard.js'
 import { useComments } from './lib/comments.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
@@ -90,7 +89,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   )
 }
 
-/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread over the canvas. */
+/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread beside it. */
 function PaneCanvas({ projectId, read, design, working }: { projectId: string; read: DesignRead; design: Design; working: boolean }) {
   const host = useModuleHost()
   const thread = useComments(host, projectId, read.folder)
@@ -100,6 +99,7 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
   const [states, setStates] = useState<Record<string, string>>({})
   const [focused, setFocused] = useState<string | undefined>(undefined)
   const open = thread.comments.find(comment => comment.id === focused)
+  const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => thread.undo(id, reply, undone), onRethink: () => thread.rethink(id) })
   return (
     <div className="relative flex min-h-0 flex-1">
       <DesignCanvas
@@ -112,6 +112,9 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         people={people}
         focused={focused}
         onFocus={setFocused}
+        read={thread.read}
+        onReply={thread.reply}
+        presses={presses}
         states={open?.board !== undefined && open.state !== undefined ? { ...states, [open.board]: open.state } : states}
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
         onSend={thread.send}
@@ -120,19 +123,6 @@ function PaneCanvas({ projectId, read, design, working }: { projectId: string; r
         room={room}
         className="flex-1"
       />
-      {open && (
-        <div className="absolute top-2 right-2 left-2 z-20 max-h-[calc(100%-5rem)] overflow-y-auto sm:left-auto sm:w-80">
-          <CommentCard
-            comment={open}
-            design={design}
-            people={people}
-            open
-            onOpen={() => setFocused(undefined)}
-            onReply={text => thread.reply(open.id, text)}
-            presses={{ onResolve: resolved => thread.resolve(open.id, resolved), onEdit: text => thread.edit(open.id, text), onDelete: () => thread.remove(open.id), onUndo: (reply, undone) => thread.undo(open.id, reply, undone), onRethink: () => thread.rethink(open.id) }}
-          />
-        </div>
-      )}
     </div>
   )
 }

@@ -264,10 +264,10 @@ describe("a design's comments", () => {
     expect(within(card('c1')).getByText(/Answer owed/)).toBeTruthy()
   })
 
-  test("an answer that comes while the page is open shows in one line, with its Undo; the clock in the bar lists every ask, the newest first; a link to a comment opens the design on it", async () => {
+  test("an answer that comes while the page is open is said at the canvas's foot, with its Undo, or Read when nothing changed; the clock in the bar lists every ask, the newest first; a link to a comment opens its thread", async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
     const old = { ...ASKED, kept: 'comments/c1/0' }
-    let all: Comment[] = [old, { ...OWED, kept: 'comments/c2/0' }]
+    let all: Comment[] = [old, { ...OWED, kept: 'comments/c2/0' }, { ...NOTE, id: 'c3', kind: 'ask', text: 'Which title?', replies: [] }]
     const host = designsHost((name, input) => {
       if (name === 'design') return design
       if (name === 'comments') return all
@@ -275,34 +275,34 @@ describe("a design's comments", () => {
       return null
     })
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" comment="c2" />, host)
-    // The link's comment is open in the panel.
-    const panel = await screen.findByRole('complementary', { name: 'Comments' })
-    await waitFor(() => expect(panel.querySelector('[data-comment="c2"]')?.getAttribute('aria-current')).toBe('true'))
+    // The link's comment is open, its thread beside its pin.
+    expect(await screen.findByRole('region', { name: /^Thread: And the total bolder/ })).toBeTruthy()
     // Answers from before the page was opened wait behind the clock.
-    expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'comments', expect.anything()))
+    expect(document.querySelector('[data-landed]')).toBeNull()
 
-    // The agent answers the owed ask now.
-    all = [old, { ...OWED, kept: 'comments/c2/0', replies: [{ by: { name: 'Agent' }, at: '2026-12-12T12:00:00.000Z', text: 'The total is bold now.\nIn A.', agent: true }] }]
-    const line = await screen.findByRole('region', { name: "The agent's answers" }, { timeout: 8_000 })
-    expect(within(line).getByRole('heading').textContent).toBe('The last ask')
-    expect(within(line).getAllByRole('listitem').map(item => item.getAttribute('data-ask'))).toEqual(['c2:-1'])
-    expect(line.textContent).toContain('“And the total bolder”')
-    expect(line.textContent).toContain('The total is bold now.')
-    expect(line.textContent).not.toContain('In A.')
+    // The agent answers both owed asks now: one with a change, one in words alone.
+    all = [old, { ...OWED, kept: 'comments/c2/0', replies: [{ by: { name: 'Agent' }, at: '2026-12-12T12:00:00.000Z', text: 'The total is bold now.\nIn A.', agent: true, changed: ['a.html'] }] }, { ...all[2]!, replies: [{ by: { name: 'Agent' }, at: '2026-12-12T12:01:00.000Z', text: 'Pick one of three.', agent: true }] }]
+    const changed = await screen.findByText('The total is bold now.', { selector: '[data-landed] span' }, { timeout: 8_000 })
+    const line = changed.closest<HTMLElement>('[data-landed]')!
+    expect(line.dataset['landed']).toBe('c2:-1')
     fireEvent.click(within(line).getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'undo', { folder: '2026-12-11_cart', id: 'c2', reply: 0, undone: true }))
+    const words = document.querySelector<HTMLElement>('[data-landed="c3:-1"]')!
+    expect(words.textContent).toContain('No change made: the agent replied')
+    fireEvent.click(within(words).getByRole('button', { name: 'Read' }))
+    expect(await screen.findByRole('region', { name: /^Thread: Which title/ })).toBeTruthy()
+    fireEvent.click(within(words).getByRole('button', { name: 'Close' }))
+    expect(document.querySelector('[data-landed="c3:-1"]')).toBeNull()
 
-    // The earlier asks, under it.
-    fireEvent.click(within(line).getByRole('button', { name: /Earlier · 1/ }))
-    expect(within(line).getAllByRole('listitem').map(item => item.getAttribute('data-ask'))).toEqual(['c2:-1', 'c1:-1'])
-    // An ask's words open its comment.
-    fireEvent.click(within(line).getByRole('button', { name: /Make the button green/ }))
-    await waitFor(() => expect(panel.querySelector('[data-comment="c1"]')?.getAttribute('aria-current')).toBe('true'))
-    fireEvent.click(within(line).getByRole('button', { name: "Close the agent's answers" }))
-    expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
-    // The clock opens them all again.
+    // The clock lists every ask, the newest first; an ask's words open its thread.
     fireEvent.click(screen.getByRole('button', { name: "The agent's answers" }))
-    expect(within(screen.getByRole('region', { name: "The agent's answers" })).getAllByRole('listitem')).toHaveLength(2)
+    const list = screen.getByRole('region', { name: "The agent's answers" })
+    expect(within(list).getAllByRole('listitem').map(item => item.getAttribute('data-ask'))).toEqual(['c3:-1', 'c2:-1', 'c1:-1'])
+    fireEvent.click(within(list).getByRole('button', { name: /Make the button green/ }))
+    expect(await screen.findByRole('region', { name: /^Thread: Make the button green/ })).toBeTruthy()
+    fireEvent.click(within(list).getByRole('button', { name: "Close the agent's answers" }))
+    expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
   }, 15_000)
 
   test('a thread is resolved by its tick; its "…" edits it for who wrote it and deletes it for who may', async () => {

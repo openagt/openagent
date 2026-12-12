@@ -458,6 +458,88 @@ describe('marking a board up', () => {
   })
 })
 
+describe('a thread open', () => {
+  beforeEach(() => {
+    Element.prototype.getAnimations ??= () => []
+  })
+  const ASKED: Comment = {
+    id: 'c1',
+    kind: 'ask',
+    board: 'a.html',
+    at: [100, 100],
+    marks: [],
+    by: { name: 'Ana Lee' },
+    made: '2026-12-12T10:00:00.000Z',
+    text: 'Make it green',
+    kept: 'comments/c1/0',
+    sessions: ['run-1'],
+    replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: it is green.', agent: true, changed: ['a.html'] }],
+  }
+
+  function opened(comment: Comment = ASKED) {
+    const onFocus = vi.fn()
+    const onReply = vi.fn(async () => ({ ok: true as const, comment }))
+    const presses = { onResolve: vi.fn(async () => ({ ok: true as const })), onEdit: vi.fn(async () => ({ ok: true as const })), onDelete: vi.fn(async () => ({ ok: true as const })), onUndo: vi.fn(async () => ({ ok: true as const })), onRethink: vi.fn(async () => ({ ok: true as const, comment })) }
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const canvas = (focused: string | undefined) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[comment]} focused={focused} onFocus={onFocus} onSend={vi.fn()} onReply={onReply} presses={() => presses} />
+    const { rerender } = renderWithHost(canvas('c1'), host)
+    return { onFocus, onReply, presses, rerender, canvas }
+  }
+
+  test('beside its pin: who wrote it, the comment, the agent’s answer in plain words with Undo and Rethink this quietly under it; no model line, no chips', async () => {
+    const { presses } = opened()
+    const thread = await screen.findByRole('region', { name: /^Thread: Make it green/ })
+    const pin = document.querySelector<HTMLElement>('[data-pin="c1"]')!
+    expect(Number.parseFloat(thread.style.left)).toBeGreaterThan(Number.parseFloat(pin.style.left))
+    expect(thread.textContent).toContain('Ana')
+    expect(thread.textContent).toContain('Done: it is green.')
+    expect(thread.textContent).not.toMatch(/Changed|Answer owed|Answered/)
+    fireEvent.click(within(thread).getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(presses.onUndo).toHaveBeenCalledWith(0, true))
+    fireEvent.click(within(thread).getByRole('button', { name: 'Rethink this' }))
+    await waitFor(() => expect(presses.onRethink).toHaveBeenCalled())
+    fireEvent.click(within(thread).getByRole('button', { name: 'Resolve' }))
+    await waitFor(() => expect(presses.onResolve).toHaveBeenCalledWith(true))
+  })
+
+  test('a reply goes with Enter, @agent ready on an ask; ✕, Escape and a click on the empty canvas close it', async () => {
+    const { onReply, onFocus } = opened()
+    const thread = await screen.findByRole('region', { name: /^Thread: Make it green/ })
+    expect(thread.textContent).toContain('@agent')
+    const reply = within(thread).getByRole('textbox', { name: 'Reply to the agent' })
+    fireEvent.change(reply, { target: { value: 'Greener' } })
+    fireEvent.keyDown(reply, { key: 'Enter', shiftKey: true })
+    expect(onReply).not.toHaveBeenCalled()
+    fireEvent.keyDown(reply, { key: 'Enter' })
+    await waitFor(() => expect(onReply).toHaveBeenCalledWith('c1', 'Greener'))
+    fireEvent.keyDown(reply, { key: 'Escape' })
+    expect(onFocus).toHaveBeenLastCalledWith(undefined)
+    onFocus.mockClear()
+    fireEvent.click(within(thread).getByRole('button', { name: 'Close the thread' }))
+    expect(onFocus).toHaveBeenLastCalledWith(undefined)
+    onFocus.mockClear()
+    const canvas = screen.getByRole('application')
+    fireEvent.pointerDown(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 590 })
+    fireEvent.pointerUp(canvas, { button: 0, pointerId: 1, clientX: 10, clientY: 590 })
+    expect(onFocus).toHaveBeenLastCalledWith(undefined)
+  })
+
+  test('its pin out of view, the canvas moves to it', async () => {
+    const far: Comment = { ...ASKED, at: [1270, 790] }
+    const { rerender, canvas } = opened({ ...far })
+    rerender(canvas(undefined))
+    await screen.findByTitle('A · Side')
+    const pin = () => document.querySelector<HTMLElement>('[data-pin="c1"]')!
+    // Fitted, the pin at the board's bottom right, in the canvas's right part, where the thread has no room.
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const before = Number.parseFloat(pin().style.left)
+    expect(before).toBeGreaterThan(1000 - 360)
+    rerender(canvas('c1'))
+    await waitFor(() => expect(Number.parseFloat(pin().style.left)).toBeLessThan(1000 - 360))
+  })
+})
+
 describe('one board alone, and the keys', () => {
   beforeEach(() => {
     Element.prototype.getAnimations ??= () => []
