@@ -1,8 +1,12 @@
-import { defineModule, RunOrder, sessionsHome, type RunContext } from '@openagt/hooks'
-import { homedir } from 'node:os'
-import { nodeGhRunner, type GhRunner } from '@openagt/github'
+import { callerEnv, defineModule, OPENAGENT_DIR, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext } from '@openagt/hooks'
+import { mkdir } from 'node:fs/promises'
+import { homedir, hostname } from 'node:os'
+import { join } from 'node:path'
+import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, spawnResume, spawnRun, workingCard } from '@openagt/agent-driver'
+import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { ANSWER_ISSUE, REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
+import { LOOK_EVERY_MS, lookUnheard, type UnheardDeps } from './unheard.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its callers' and their teammates' next words where it was called, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
@@ -45,6 +49,72 @@ export async function seeIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner()): 
   await gh(['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', 'content=eyes'], ctx.project?.dir ?? homedir(), ctx.env).catch(() => undefined)
 }
 
+/** The repositories, `owner/name`, of the projects `app` is on in, on GitHub: their reply check reads them. */
+async function coveredBy(app: AppContext): Promise<string[]> {
+  return (await app.projects()).flatMap(project => (project.remote?.startsWith('github.com/') ? [project.remote.slice('github.com/'.length)] : []))
+}
+
+/** The watcher's hands on this machine: its accounts' notifications, and the sessions with no project in the sessions home. */
+export function unheardDeps(app: AppContext): UnheardDeps {
+  const home = sessionsHome()
+  const gh = nodeGhRunner()
+  return {
+    agents: () => accountLogins(accountsRoot()),
+    people: () => peopleLogins(),
+    covered: () => coveredBy(app),
+    ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
+    calledAs: (writer, named) => calledAs(writer, { named }),
+    runs: async () => Promise.all((await listRuns(home).catch(() => [])).map(card => workingCard(home, card).catch(() => card))),
+    host: hostname(),
+    notReady: async account => {
+      const ready = await readyToRun(home, undefined, { login: account })
+      return ready.problems.length > 0 ? ready.problems.join(' ') : undefined
+    },
+    // As a scheduler's row starts a run for a thread: for it, for its caller, as the account; the run marks itself, as a person's does.
+    start: async start => {
+      await mkdir(join(home, OPENAGENT_DIR), { recursive: true })
+      const caller = teammateOf(await readTeam(teamPath(process.env)), start.by)
+      const startedAt = new Date().toISOString()
+      await spawnRun(home, { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) })
+    },
+    hand: (run, message) => handWhileWorking(home, run.id, message),
+    resume: async (run, text, by) => {
+      if ((await lockHolder(home, run.id, isPidAlive)) !== undefined) return false
+      await spawnResume(home, { id: run.id, text, ...(by !== undefined ? { calledBy: by } : {}) })
+      return true
+    },
+    owed: run => owedPath(home, run),
+    owedFor: (thread, account) => owedForPath(home, thread, account),
+    keptAt: join(home, OPENAGENT_DIR, 'github-auto-reply', 'unheard.json'),
+    log: line => console.log(line),
+  }
+}
+
+/**
+ * The watcher of the pings on repositories no project here reads (`unheard.ts`): a look every
+ * minute, one at a time, while the plugin is on in some project, as it stops with the app.
+ */
+export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app => lookUnheard(unheardDeps(app)), everyMs = LOOK_EVERY_MS): Pick<AppLifecycle, 'started' | 'stopping'> {
+  let looking: Promise<void> = Promise.resolve()
+  return {
+    started(app) {
+      const once = (): Promise<void> =>
+        (looking = looking
+          .then(async () => {
+            if (!app.signal.aborted && (await app.projects()).length > 0) await look(app)
+          })
+          .catch((err: unknown) => console.log(`[github-auto-reply] the pings off this machine's projects could not be read: ${err instanceof Error ? err.message : String(err)}`)))
+      void once()
+      const timer = setInterval(() => void once(), everyMs)
+      timer.unref()
+      app.signal.addEventListener('abort', () => clearInterval(timer), { once: true })
+    },
+    async stopping() {
+      await looking
+    },
+  }
+}
+
 /**
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
  * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
@@ -52,6 +122,8 @@ export async function seeIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner()): 
  * package's command, `github-auto-reply replies`. Its second skill, answer-issue, has a row of its
  * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 on the issue as its run starts. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
+ * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
+ * people on any other repository starts a session with no project for it (`unheard.ts`, #2758).
  */
 export default defineModule({
   name: 'github-auto-reply',
@@ -68,6 +140,6 @@ export default defineModule({
       { order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments },
       { order: RunOrder.CONTEXT, name: "put 👀 on the issue an answer-issue run answers", run: ctx => seeIssue(ctx) },
     ],
-    'app.lifecycle': { projectRemoved: project => forgetLooks(project.dir) },
+    'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
   },
 })
