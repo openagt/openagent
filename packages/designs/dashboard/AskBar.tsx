@@ -19,11 +19,13 @@ export function AskBar({
   pointing,
   reach,
   asks,
+  working,
   presses,
   onPoint,
   onClear,
   onSend,
   onOpen,
+  onAgain,
   onClose,
 }: {
   /** What the ask is about, in words: an element (`h1 · Your orders`), a whole board, what was drawn. None: the whole design. */
@@ -34,6 +36,8 @@ export function AskBar({
   reach: Reach | undefined
   /** What was asked of the agent on this design, the newest first. */
   asks: readonly DesignAsk[]
+  /** The agent is at work on the design's asks now. */
+  working: boolean
   /** What is done with the answers of a comment's thread; without it, they are read only. */
   presses: ((id: string) => AnswerPresses) | undefined
   onPoint: () => void
@@ -42,6 +46,8 @@ export function AskBar({
   onSend: (text: string) => Promise<{ ok: true } | { ok: false; error: string }>
   /** Open an earlier request's comment, its thread beside its pin. */
   onOpen: (id: string) => void
+  /** Ask an earlier request again, in its thread: one the agent ended without answering. */
+  onAgain: ((id: string, text: string) => void) | undefined
   onClose: () => void
 }) {
   const [text, setText] = useState('')
@@ -75,7 +81,7 @@ export function AskBar({
           {asks.length === 0 ? (
             <li className="px-3 py-2 text-xs text-muted-foreground">Nothing asked on this design yet.</li>
           ) : (
-            asks.map(ask => <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} onOpen={() => onOpen(ask.comment.id)} presses={presses} />)
+            asks.map(ask => <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} working={working} onOpen={() => onOpen(ask.comment.id)} onAgain={onAgain && (() => onAgain(ask.comment.id, ask.text))} presses={presses} />)
           )}
         </ul>
       )}

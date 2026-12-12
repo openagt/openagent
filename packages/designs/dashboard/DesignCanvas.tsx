@@ -1736,6 +1736,7 @@ export function DesignCanvas({
               pointing={pointing}
               reach={reach}
               asks={designAsks(comments)}
+              working={work !== undefined}
               presses={presses}
               onPoint={() => {
                 // Pointing again lets go of what was pointed at; pressed while pointing, it stops.
@@ -1751,6 +1752,7 @@ export function DesignCanvas({
               }}
               onSend={sendAsk}
               onOpen={id => onFocus?.(id)}
+              onAgain={onReply && ((id, text) => void onReply(id, text))}
               onClose={closeAsk}
             />
           )}
