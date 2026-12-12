@@ -1,6 +1,6 @@
 ---
 name: designs
-description: When you are asked for a mock, a design, a few options of a page or a screen, or how something could look: make it as a design, several options as boards, with the designs command, and look at it before you say it is done.
+description: When you are asked for a mock, a design, a few options of a page or a screen, or how something could look: make it as a design with the designs command, one strong board unless options are asked for, and look at it before you say it is done.
 ---
 
 # Designs
@@ -28,15 +28,16 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 
 ## Make it good
 
+- **One strong page first**: one board, the screen asked for, made as good as you can. More options only when the person asks for them; a phone board, or a dark one, only when asked too.
 - **A screen of an existing app matches it exactly.** Before drawing one of its screens, read that screen's code: colours, fonts, sizes, spacing, radii, icons, components, copy. Use those values, not close ones, so the board looks like a screenshot of the shipped app.
 - **A new product, with no look yet, gets a real one of its own**, chosen for what it is, never a default: a display font and a text font that fit it, a few colours with one accent, and a picture that says what it is (an illustration, a pattern or a mark, drawn in SVG). Use them on every board.
-- **Options differ in idea**: layout, flow, what is shown or left out. Not colour, not wording. If two can't be told apart in a sentence, they are one.
+- **Options, when asked for, differ in idea**: layout, flow, what is shown or left out. Not colour, not wording. If two can't be told apart in a sentence, they are one.
 - **Each option's board says, in one line above the screen, what it does and what it costs** ("Filters always in view · the list loses 240px").
-- **Recommend one**, and say why on its board.
-- **Show the states that matter**, not one happy screen: long text and many items, empty, error, light and dark, narrow. Pick the ones this design could get wrong.
+- **Recommend one** of the options, and say why.
+- **On an app's screen, show the states that matter**, not one happy screen: long text and many items, empty, error. Pick the ones this design could get wrong, as views of its board.
 - **Real words**: the product's own labels and realistic data, at real lengths.
 - **Leave out**: lorem ipsum, emoji for icons, fake browser frames, arrows and notes explaining the design; on an existing app's screens, fonts, colours, gradients, glows or shadows it doesn't use.
-- **Look once.** `designs look <folder>` (a page also at `--width 390`), open every PNG, fix what is wrong in one pass, look at what you fixed, and stop.
+- **Look once.** `designs look <folder>`, open every PNG, fix what is wrong in one pass, look at what you fixed, and stop.
 - **Reply in one or two plain lines**, once: what you made or changed, and which option you recommend and why (each board already says what it does). The person sees the boards: no pixel sizes or CSS, no list of every tweak, no markdown, nothing about looking at it, files or commits. A question only when its answer would decide.
 
 ## design.json
@@ -44,14 +45,11 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 ```json
 {
   "title": "Checkout page",
-  "boards": [
-    { "file": "a.html", "title": "A · One column", "x": 0, "y": 0, "w": 1280, "h": 800 },
-    { "file": "b.html", "title": "B · Summary on the side", "x": 1400, "y": 0, "w": 1280, "h": 800 }
-  ]
+  "boards": [{ "file": "checkout.html", "title": "Checkout", "x": 0, "y": 0, "w": 1280, "h": 800 }]
 }
 ```
 
-- A board's `title` is its letter, ` · `, and a few words: the person picks an option by its letter. A board that is no option says what it shows: `Today`, `A · Dark`.
+- A board's `title` names what it shows: `Checkout`. Options asked for are each a letter, ` · `, and a few words (`A · One column`, `B · Summary on the side`): the person picks one by its letter.
 - `x`, `y`, `w`, `h` place and size it in CSS pixels (a phone is 390 by 844). Leave 120 between boards.
 - `"page": true` makes a board a responsive page that fills the width it gets and scrolls; `w` and `h` only place it. Use it when the options are views of one page the person switches between, and list them in `options`: `{ "id": "a", "title": "A · Tabs on top", "board": "page.html", "state": "a" }`.
 - The command fills in `asked`, `session`, `made` and keeps `status`. Never set `status`.
