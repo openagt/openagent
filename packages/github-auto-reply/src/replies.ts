@@ -20,6 +20,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * whoever opened the issue to themselves (#2588). The run puts its own 👀 on one of those once it
  * decides it is for it and goes on with it (#2700: `github-auto-reply seen`), by its id, which the
  * look keeps beside its owed list (`leftPath`), and owes it from then on, as it owes a call.
+ * A call on a repository no project of this machine reads is heard by the accounts' notifications
+ * instead (`unheard.ts`, #2758), and starts a session with no project.
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
  * message in its turn under way, as a person's Enter is, and gets its 👀 then. The run is told, as

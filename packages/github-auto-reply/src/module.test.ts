@@ -2,12 +2,12 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import replies, { BRINGS_COMMENTS, seeIssue } from './module.js'
+import replies, { BRINGS_COMMENTS, seeIssue, unheardLifecycle } from './module.js'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunContext } from '@openagt/hooks'
+import type { AppContext, ProjectRef, RunContext } from '@openagt/hooks'
 
 // GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
 
@@ -99,4 +99,24 @@ test("an answer-issue run puts 👀 on its issue as it starts, as the run's acco
   // GitHub saying no leaves the run going.
   await seeIssue(run(), async () => { throw new Error('HTTP 403') })
   assert.ok(replies.hooks['run.step']!.some(step => step.name.includes('👀')))
+})
+
+test("the watcher of pings off this machine's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
+  const stop = new AbortController()
+  let on: ProjectRef[] = []
+  let looks = 0
+  const app = { signal: stop.signal, projects: async () => on } as unknown as AppContext
+  const lifecycle = unheardLifecycle(async () => void looks++, 5)
+  await lifecycle.started!(app)
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(looks, 0, 'off everywhere: no look')
+  on = [{ id: 'p', name: 'p', dir: '/p' }]
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.ok(looks > 0)
+  stop.abort()
+  await lifecycle.stopping!()
+  const after = looks
+  await new Promise(resolve => setTimeout(resolve, 30))
+  assert.equal(looks, after, 'stopped')
+  assert.equal(replies.hooks['app.lifecycle']?.started !== undefined, true)
 })
