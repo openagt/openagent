@@ -175,3 +175,11 @@ describe('the Activity panel', () => {
     expect(result.current).toBe(true)
   })
 })
+
+test("a module opens one of its own panes beside a run's chat: its tab, shown, on that run's page alone", async () => {
+  const { moduleHost } = await import('../module/index.js')
+  const { INERT_HOST_SERVICES } = await import('./host-services.js')
+  const { result } = renderHook(() => ({ open: useOpenPanes('p1/r1'), active: useActivePane('p1/r1'), shown: usePanelShown('p1/r1'), other: useOpenPanes('p1/r2') }))
+  act(() => moduleHost({ ...INERT_HOST_SERVICES, package: '@openagt/designs' }).openPane('p1', 'r1', 'designs'))
+  expect(result.current).toEqual({ open: ['@openagt/designs/designs'], active: '@openagt/designs/designs', shown: true, other: [] })
+})

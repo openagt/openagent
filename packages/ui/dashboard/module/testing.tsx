@@ -53,6 +53,7 @@ export function fakeHost(pkg: string, services: Partial<Omit<ModuleHost, 'packag
     activity: async () => ({ items: [], whole: [] }),
     watchScreen: async () => undefined,
     sendToScreen: async () => false,
+    openPane: () => {},
     ...services,
   }
   const spies = Object.entries(host).map(([name, service]) => [name, vi.isMockFunction(service) ? service : vi.fn(service as (...args: unknown[]) => unknown)])

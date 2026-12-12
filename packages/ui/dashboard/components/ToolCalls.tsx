@@ -564,7 +564,7 @@ export function BackgroundLine({ tasks }: { tasks: readonly BackgroundTask[] }) 
 // two steps is a row among them, where it was thought, for a person who asked to see those. A lone
 // call is its own line ("Read AGENTS.md"), opening to its detail; a lone thought is its own line too.
 // The step going on now is no part of it: the chat's last row says it (`LiveRow`).
-export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
+export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[]; /** The steps are of the turn going on: the cards under them say so (`UiCallProps.live`). */ live?: boolean }) {
   const [open, setOpen] = useState(false)
   const openFile = useContext(OpenFile)
   const agentCalls = useContext(RunCalls)
@@ -618,7 +618,7 @@ export function ToolCalls({ steps }: { steps: readonly ToolStep[] }) {
             {shown.map((step, at) => (step.type === 'action' ? <CallLine key={at} {...step} /> : <ThoughtLine key={at} text={step.text} at={step.at} />))}
           </div>
         ))}
-      <CallCards calls={calls} />
+      <CallCards calls={calls} live={live} />
     </div>
   )
 }
@@ -630,10 +630,11 @@ export function runsCommand(line: string, command: string): boolean {
 }
 
 /**
- * The modules' cards under a row of steps (`chat.call`): each module's whose command one of the
- * row's commands runs, given those commands, in the order run.
+ * The modules' cards under a row of steps (`chat.call`), or under a folded turn's answer for the
+ * steps behind its line: each module's whose command one of the calls runs, given those commands,
+ * in the order run. `live`: the calls are of the turn going on; `answer`: the cards stand under a folded turn's answer.
  */
-function CallCards({ calls }: { calls: readonly ({ type: 'action' } & Call)[] }) {
+export function CallCards({ calls, live = false, answer = false }: { calls: readonly ({ type: 'action' } & Call)[]; live?: boolean; /** Under a folded turn's answer. */ answer?: boolean }) {
   const run = useContext(CallRun)
   const views = useViewsAt('chat.call', run?.projectId)
   if (!run || views.length === 0) return null
@@ -646,7 +647,7 @@ function CallCards({ calls }: { calls: readonly ({ type: 'action' } & Call)[] })
         const View = view.View
         return (
           <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label="card in the chat">
-            <View {...run} calls={ran} />
+            <View {...run} calls={ran} {...(live ? { live: true as const } : {})} {...(answer ? { answer: true as const } : {})} />
           </ModuleSlot>
         )
       })}

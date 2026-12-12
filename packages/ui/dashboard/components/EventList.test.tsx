@@ -1,4 +1,5 @@
 import type { RunEvent } from '@openagt/hooks'
+import type { UiCallProps } from '@openagt/hooks/ui'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
@@ -1751,6 +1752,28 @@ describe('EventList finished turns', () => {
     expect(screen.getByRole('button', { name: 'Worked for 2m 11s' })).toBeTruthy()
     expect(screen.getByText(/^Working for/)).toBeTruthy()
     expect(screen.queryByText('Half way.')).toBeNull()
+  })
+
+  test("what its steps made stays in sight once they fold: a module's card stands under its answer, given every call behind the line; while the turn goes on, under its row, said to be of the turn going on", () => {
+    const Card = ({ calls, live, answer }: UiCallProps) => <p>{`card${live ? ' live' : ''}${answer ? ' answer' : ''}: ${calls.map(call => call.command).join(' | ')}`}</p>
+    card = { ...card, modules: { ...card.modules, views: { ...card.modules.views, 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } } }
+    const put = (detail: string, id: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail, id }, at: at(seconds) })
+    const made = [prompt('a landing page', 0), said('Making it.', 5), put('designs put 2026-12-12_a/design.json < d.json', 'p1', 10), said('Now its board.', 60), put('designs put 2026-12-12_a/a.html < a.html', 'p2', 70), said('Done: one board.', 130)]
+    const inRun = (events: RunEvent[], working: boolean) => (
+      <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working }}>
+        <EventList events={events} working={working} stick={false} />
+      </CallRun.Provider>
+    )
+    const { rerender } = render(inRun(made, true))
+    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card live: designs put 2026-12-12_a/design.json < d.json', 'card live: designs put 2026-12-12_a/a.html < a.html'])
+    rerender(inRun([...made, settled(131)], false))
+    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card answer: designs put 2026-12-12_a/design.json < d.json | designs put 2026-12-12_a/a.html < a.html'])
+    // With the answer, before its footer.
+    const text = document.body.textContent ?? ''
+    expect(text.indexOf('Done: one board.')).toBeLessThan(text.indexOf('card answer'))
+    // Opened, the turn has the cards under their rows again, and none under its answer.
+    fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
+    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card: designs put 2026-12-12_a/design.json < d.json', 'card: designs put 2026-12-12_a/a.html < a.html'])
   })
 
   test('a turn of one answer and no step has no line', () => {
