@@ -31,8 +31,9 @@ import { RowUpdateMark } from './UpdateMark.js'
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
 // where it stands ("Update to main", linked to where the newest is read), what runs, when it was
 // released and how far behind it is (#2753), and the one press that fits (Check again, Update now,
-// Try again), Check again over how long ago it last looked; under it, rows say where updates come
-// from and the owner's "Update automatically"; last, the latest updates, or those coming in the one
+// Try again), Check again over how long ago it last looked. A look keeps the card as it stands, its
+// Check again saying "Checking…", so the card does not jump each time the page opens. Under it, rows
+// say where updates come from and the owner's "Update automatically"; last, the latest updates, or those coming in the one
 // out. A commit of main is named by its place under main's newest (`main~3`). The page looks for an
 // update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
 // notice, above the card.
@@ -176,15 +177,16 @@ function Linked({ href, mono, children }: { href: string | undefined; mono: bool
 
 /** What runs, as the card says it, linked to its page: "Currently using main~3 (released 4h ago, 3 versions behind)", "Currently using 0.69.7 (released 2d ago)". */
 function Runs({ running, main, behind }: { running: UpdateChange; main: boolean; behind?: number }) {
+  // Each phrase kept whole on a narrow screen: the line breaks between them, never inside "1h ago".
   const age = running.at !== undefined && (
-    <>
+    <span className="whitespace-nowrap">
       {'released '}
       <time dateTime={running.at} title={formatDateTime(running.at)}>
         {formatRelative(running.at)}
       </time>
-    </>
+    </span>
   )
-  const lag = behind !== undefined && behind > 0 && `${behind} ${behind === 1 ? 'version' : 'versions'} behind`
+  const lag = behind !== undefined && behind > 0 && <span className="whitespace-nowrap">{`${behind} ${behind === 1 ? 'version' : 'versions'} behind`}</span>
   return (
     <>
       {'Currently using '}
@@ -204,7 +206,7 @@ function Runs({ running, main, behind }: { running: UpdateChange; main: boolean;
   )
 }
 
-/** Where the update stands, as the card says it; `list`, what runs and the updates listed, once read; `searching`, the page is looking for one. */
+/** Where the update stands, as the card says it; `list`, what runs and the updates listed, once read; `searching`, the page is looking for one, which only a card with nothing to say yet says in its words. */
 function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, searching: boolean, now: number): Status {
   const { state } = update
   const main = update.from === 'main'
@@ -216,7 +218,7 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
       {main ? 'main' : to}
     </Linked>
   )
-  if (searching || state.step === 'checking') return { ...busy, title: 'Checking for updates', line: runs ?? (main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…') }
+  if (state.step === 'checking' || (searching && state.step === 'idle')) return { ...busy, title: 'Checking for updates', line: runs ?? (main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…') }
   switch (state.step) {
     case 'idle':
       return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', line: runs, press: 'check' }
@@ -247,7 +249,15 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
 /** The press each status offers: building something is the owner's; a teammate checks again. */
 const PRESS_WORDS = { check: 'Check again', update: 'Update now', retry: 'Try again' } as const
 
-/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago"); a failure with the end of its log. */
+/** How long ago it looked, under Check again: "Checked just now" for the first seconds, then "Checked 20s ago", "Checked 4m ago". */
+function checkedWords(at: string, now: number): string {
+  return now - Date.parse(at) < JUST_NOW_MS ? 'Checked just now' : `Checked ${formatAge(at)}`
+}
+
+/** How long a look reads as just made. */
+const JUST_NOW_MS = 10_000
+
+/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. */
 function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const step = update.state.step
   // A second at a time while it builds, and while it may say how long ago it looked.
@@ -256,6 +266,8 @@ function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate
   const Icon = status.icon
   const press = status.press === undefined ? undefined : !owner && status.press !== 'check' ? 'check' : status.press
   const checked = press === 'check' ? status.checked : undefined
+  // The page looking for an update: Check again says so, and takes no press until it is done.
+  const busy = pressed || (searching && press === 'check')
   const { state } = update
   return (
     <div className={cn(cardSurface, 'p-4')}>
@@ -267,12 +279,12 @@ function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate
         </div>
         {press !== undefined && (
           <div className="flex shrink-0 flex-col items-end gap-1">
-            <Button size="sm" variant="outline" loading={pressed} onClick={pressed ? undefined : press === 'check' ? onCheck : onUpdate}>
-              {PRESS_WORDS[press]}
+            <Button size="sm" variant="outline" loading={busy} onClick={busy ? undefined : press === 'check' ? onCheck : onUpdate}>
+              {searching && press === 'check' ? 'Checking…' : PRESS_WORDS[press]}
             </Button>
             {checked !== undefined && (
               <time dateTime={checked} title={formatDateTime(checked)} className="text-xs text-faint-foreground">
-                {`Checked ${formatAge(checked)}`}
+                {checkedWords(checked, now)}
               </time>
             )}
           </div>

@@ -93,6 +93,32 @@ test('a git checkout opened on the latest main: it looks by itself, says it is u
   await vi.waitFor(() => expect(update.checkOpenAgentUpdate).toHaveBeenCalledTimes(calls + 1))
 })
 
+test('looking again keeps the card as it stands: Check again says Checking… and takes no press, over the last look; once done, Checked just now', async () => {
+  let at = new Date(Date.now() - 20_000).toISOString()
+  update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'main', running: COMMIT, state: { step: 'current', at } }))
+  inTeam({ on: false })
+  const status = await card('Up to date')
+  await within(status).findByText(/^Checked 2\ds ago$/)
+  let done = (): void => {}
+  update.checkOpenAgentUpdate.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        done = () => {
+          at = new Date().toISOString()
+          resolve(update.onOpenAgentUpdate())
+        }
+      }),
+  )
+  fireEvent.click(within(status).getByRole('button', { name: 'Check again' }))
+  const looking = await within(status).findByRole('button', { name: 'Checking…' })
+  expect(looking.getAttribute('aria-busy')).toBe('true')
+  expect(within(status).getByText('Up to date')).toBeTruthy()
+  expect(within(status).getByText(/^Checked 2\ds ago$/)).toBeTruthy()
+  await act(async () => done())
+  expect(await within(status).findByText('Checked just now')).toBeTruthy()
+  expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
+})
+
 test('while the page looks, the card says so and offers nothing; its line says what runs once known, where it looks before', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'idle' } })
   update.checkOpenAgentUpdate.mockReturnValue(new Promise(() => {}))
