@@ -28,13 +28,14 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 
 ## Make it good
 
-- **Match the product exactly.** Before drawing one of its screens, read that screen's code: colours, fonts, sizes, spacing, radii, icons, components, copy. Use those values, not close ones, so the board looks like a screenshot of the shipped app.
+- **A screen of an existing app matches it exactly.** Before drawing one of its screens, read that screen's code: colours, fonts, sizes, spacing, radii, icons, components, copy. Use those values, not close ones, so the board looks like a screenshot of the shipped app.
+- **A new product, with no look yet, gets a real one of its own**, chosen for what it is, never a default: a display font and a text font that fit it, a few colours with one accent, and a picture that says what it is (an illustration, a pattern or a mark, drawn in SVG). Use them on every board.
 - **Options differ in idea**: layout, flow, what is shown or left out. Not colour, not wording. If two can't be told apart in a sentence, they are one.
 - **Each option's board says, in one line above the screen, what it does and what it costs** ("Filters always in view · the list loses 240px").
 - **Recommend one**, and say why on its board.
 - **Show the states that matter**, not one happy screen: long text and many items, empty, error, light and dark, narrow. Pick the ones this design could get wrong.
 - **Real words**: the product's own labels and realistic data, at real lengths.
-- **Leave out**: lorem ipsum, emoji for icons, gradients, glows or shadows the product doesn't use, new fonts or colours, decoration, fake browser frames, arrows and notes explaining the design.
+- **Leave out**: lorem ipsum, emoji for icons, fake browser frames, arrows and notes explaining the design; on an existing app's screens, fonts, colours, gradients, glows or shadows it doesn't use.
 - **Look once.** `designs look <folder>` (a page also at `--width 390`), open every PNG, fix what is wrong in one pass, look at what you fixed, and stop.
 - **Reply in one or two plain lines**, once: what you made or changed, and which option you recommend and why (each board already says what it does). The person sees the boards: no pixel sizes or CSS, no list of every tweak, no markdown, nothing about looking at it, files or commits. A question only when its answer would decide.
 
