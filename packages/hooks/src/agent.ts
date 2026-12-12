@@ -1037,7 +1037,7 @@ export interface UsageWindow {
 
 /** How the person is told where to sign in to an account being added: each agent's sign-in calls the ones it has a use for. Unsaid, this computer's browser opens and that is all. */
 export interface SignInSaid {
-  /** A page that gives a code to bring back, on a computer with no browser: the code goes back through `paste`, which says whether the sign-in took it to check. */
+  /** A page that gives a code to bring back, opened in a private window or on another device: the code goes back through `paste`, which says whether the sign-in took it to check. */
   onLink?: (url: string, paste: (code: string) => boolean) => void
   /** The code brought back was not taken: the sign-in waits for another. */
   onRefused?: () => void
