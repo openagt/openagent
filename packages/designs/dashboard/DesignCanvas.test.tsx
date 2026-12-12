@@ -50,10 +50,10 @@ describe('the canvas', () => {
     expect(frame.getAttribute('srcdoc')).toMatch(/^<script data-designs-bridge>[^]*<\/script><p>a\.html<\/p>$/)
     expect(screen.getByText('Today')).toBeTruthy()
     expect(screen.getByText('Picked')).toBeTruthy()
-    // Fitted at 34%, under 100%: the dots as they are at 100%, a 1px dot every 20.
+    // Fitted at 34% (904 / 2680): the dots' 80 level, 27px apart on the screen, 1.35px each.
     const pattern = document.querySelector('pattern')!
-    expect(pattern.getAttribute('width')).toBe('20')
-    expect(pattern.querySelector('circle')!.getAttribute('r')).toBe('0.5')
+    expect(Number(pattern.getAttribute('width'))).toBeCloseTo((80 * 904) / 2680, 3)
+    expect(Number(pattern.querySelector('circle')!.getAttribute('r'))).toBeCloseTo((80 * 904) / 2680 / 40, 3)
     // 2680 wide in 1000, 48 around it.
     expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('34%')
   })
