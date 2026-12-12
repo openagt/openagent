@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { runCli, withTextsApart } from './cli.js'
+import { runCli } from './cli.js'
+import { withTextsApart } from './run-line.js'
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
 
 // The contract on top of the functions: JSON on stdout, a line for a person on stderr, and an

@@ -1,5 +1,6 @@
-import { spawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync } from 'node:fs'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { closeSync, mkdirSync, openSync, statSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
@@ -10,6 +11,7 @@ import { runProfile, type SessionPicks } from './profile.js'
 import { gitHostEnv, hasGitHost } from './git-host.js'
 import { namedAtStart, resumeRun, runCommand, runIdFrom, type RunOutcome, type RunRequest } from './run.js'
 import { NAME_FILE_ENV, askName } from './title.js'
+import { readRunLine } from './run-line.js'
 import { publishChange, runnerMark, type NO_PUBLISH, type Publish } from './records.js'
 import { acquireRunLock, handOverRunLock, isPidAlive, releaseRunLock, runStderrPath } from './run-lock.js'
 import { accountRotation } from '../accounts/rotation.js'
@@ -137,17 +139,11 @@ export function resumeArgs(run: SpawnedResume): string[] {
 /**
  * The run's process, detached from whoever started it: `agent-runner run <prompt> --id <id>`, its
  * stderr kept. The run's lock is taken here before the process exists and handed to it once it
- * does, so the sweep never finds the run with neither a lock nor a checkout while it boots.
+ * does, so the sweep never finds the run with neither a lock nor a checkout while it boots. A
+ * command line the process would refuse is refused here, before it is spawned.
  */
 export async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {
-  await acquireRunLock(repo, run.id, { pid: process.pid, isAlive: isPidAlive })
-  try {
-    const child = await spawnDetached(repo, run.id, runArgs(run), run.account, { ...run.env, ...(run.gitAccount !== undefined ? { [GIT_ACCOUNT_ENV]: run.gitAccount } : {}) })
-    await handOverRunLock(repo, run.id, process.pid, child)
-  } catch (err) {
-    await releaseRunLock(repo, run.id, process.pid)
-    throw err
-  }
+  await spawnRunProcess(repo, run)
 }
 
 /** A resumed run's process, detached the same way: `agent-runner run --resume <id> …`. */
@@ -155,8 +151,77 @@ export async function spawnResume(repo: string, run: SpawnedResume): Promise<voi
   await spawnDetached(repo, run.id, resumeArgs(run), run.account)
 }
 
-/** Spawn a detached process of this tool for the run `id`, with `env` on top of this one's; resolves with its pid once it is spawned. */
-async function spawnDetached(repo: string, id: string, args: string[], account?: string, env: Readonly<Record<string, string>> = {}): Promise<number> {
+/** How long {@link startRun} and {@link startResume} wait at most for the run's process to take the run. */
+const TAKING_MS = 60_000
+
+/** How often they look whether it took it. */
+const TAKING_POLL_MS = 200
+
+/**
+ * A run's process spawned as {@link spawnRun} spawns it, answered once it took the run: the run's
+ * record names it as its runner, a list of runs has it. A process that ended before refused the
+ * run, and that is thrown, with what it said on its stderr: an account it cannot use, a distribution
+ * it cannot load (#2758: every run a watcher spawned was refused at once, and the watcher went on
+ * as if it ran). One still at it after `within` is taken to have it: it refused nothing so far.
+ */
+export async function startRun(repo: string, run: SpawnedRun, wait: { within?: number; pollMs?: number } = {}): Promise<void> {
+  const from = stderrSize(repo, run.id)
+  await taken(repo, run.id, await spawnRunProcess(repo, run), from, wait)
+}
+
+/** A resume's process spawned as {@link spawnResume} spawns it, answered once it took the run, as {@link startRun} answers. */
+export async function startResume(repo: string, run: SpawnedResume, wait: { within?: number; pollMs?: number } = {}): Promise<void> {
+  const from = stderrSize(repo, run.id)
+  await taken(repo, run.id, await spawnDetached(repo, run.id, resumeArgs(run), run.account), from, wait)
+}
+
+async function spawnRunProcess(repo: string, run: SpawnedRun): Promise<ChildProcess> {
+  await acquireRunLock(repo, run.id, { pid: process.pid, isAlive: isPidAlive })
+  try {
+    const child = await spawnDetached(repo, run.id, runArgs(run), run.account, { ...run.env, ...(run.gitAccount !== undefined ? { [GIT_ACCOUNT_ENV]: run.gitAccount } : {}) })
+    await handOverRunLock(repo, run.id, process.pid, child.pid!)
+    return child
+  } catch (err) {
+    await releaseRunLock(repo, run.id, process.pid)
+    throw err
+  }
+}
+
+/** How much the run's stderr holds now: what a process spawned after it says comes after. */
+function stderrSize(repo: string, id: string): number {
+  try {
+    return statSync(runStderrPath(repo, id)).size
+  } catch {
+    return 0
+  }
+}
+
+/** Wait until the run's record names `child` as its runner; throw what it said once it ended without. */
+async function taken(repo: string, id: string, child: ChildProcess, from: number, { within = TAKING_MS, pollMs = TAKING_POLL_MS }: { within?: number; pollMs?: number }): Promise<void> {
+  const ended = new Promise<void>(resolve => {
+    if (child.exitCode !== null || child.signalCode !== null) resolve()
+    else child.once('exit', () => resolve())
+  })
+  let gone = false
+  void ended.then(() => (gone = true))
+  const has = async (): Promise<boolean> => {
+    const card = await findRun(repo, id).catch(() => undefined)
+    return card !== undefined && runnerMark(card)?.pid === child.pid
+  }
+  const until = Date.now() + within
+  while (!gone && Date.now() < until) {
+    if (await has()) return
+    await Promise.race([ended, new Promise(resolve => setTimeout(resolve, pollMs))])
+  }
+  // A process that took the run and ended it already took it all the same.
+  if (!gone || (await has())) return
+  const said = (await readFile(runStderrPath(repo, id)).catch(() => Buffer.alloc(0))).subarray(from).toString('utf8').trim()
+  throw new Error(`the run's process ended before it took the run${said !== '' ? `: ${said.split('\n').slice(-5).join(' ')}` : ''}`)
+}
+
+/** Spawn a detached process of this tool for the run `id`, with `env` on top of this one's; resolves with it once it is spawned. A command line `run` would refuse is refused first. */
+async function spawnDetached(repo: string, id: string, args: string[], account?: string, env: Readonly<Record<string, string>> = {}): Promise<ChildProcess> {
+  readRunLine(args.slice(1))
   const stderrPath = runStderrPath(repo, id)
   mkdirSync(dirname(stderrPath), { recursive: true })
   const fd = openSync(stderrPath, 'a')
@@ -172,7 +237,7 @@ async function spawnDetached(repo: string, id: string, args: string[], account?:
     child.once('spawn', resolve)
     child.once('error', reject)
   })
-  return child.pid!
+  return child
 }
 
 /**
