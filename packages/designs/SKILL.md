@@ -26,6 +26,10 @@ One thing asked, one design. Every later ask about it (bolder, another try, star
 
 A question, or words to pick from ("give me 3 titles", names, a tagline), is answered in words alone: change no board, and add no switcher to one. Once the person picks, put the pick in.
 
+## Ask first
+
+Before the first board of a new design, ask 2 or 3 quick choice questions on what the ask leaves open, each with 3 or 4 options and the one you recommend: the look ("Warm and handmade", "Clean and modern", "Bold and loud"), the style (photo-led, type-led, illustrated), the sections it has. An existing app's screen has its look already: ask only about what it shows. Ask them together with your tool for asking where it takes several, else one at a time as the ask skill says. Skip what the ask already says; ask nothing for a later change, or when nobody will answer you: take what you would recommend, and say so.
+
 ## Make it good
 
 - **One strong page first**: one board, the screen asked for, made as good as you can. More options only when the person asks for them; a phone board, or a dark one, only when asked too.
