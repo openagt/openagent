@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
 import { House, Search, Settings } from 'lucide-react'
 import type { ActiveAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
@@ -11,6 +11,9 @@ import { PROJECT_SETTINGS } from '../module/index.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SidebarProject } from './SidebarProject.js'
 import { RailTip } from './RailTip.js'
+import { ModuleSlot } from './ModulePageView.js'
+import { useViewsAt } from './Places.js'
+import type { MountedView } from '../lib/use-modules.js'
 import { UpdateMark, UpdateTip } from './UpdateMark.js'
 import { noticeMark, noticeWords, useUpdateNotice } from '../lib/update-notice.js'
 import { StateCell } from './ui/state.js'
@@ -21,7 +24,7 @@ import { ScrollArea } from './ui/scroll-area.js'
 // the Overview and the sessions with no project, as Discord's Direct Messages are; its press opens
 // the Overview, `/`, from any page (his #2506). A project's press shows that project on every page, its sessions in the column
 // beside the rail. Under the projects, "Add a project" (the projects module's, `sidebar.project`); at
-// the foot, Search, Settings (the one press) and the person's menu. The bar on the left is a picked
+// the foot, the presses modules put there (`rail.press`: a report of a bug, #2768), Search, Settings (the one press) and the person's menu. The bar on the left is a picked
 // project's or Home's alone (his ask, 12-01): Settings shown, its press is only filled.
 // With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
 // column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
@@ -89,6 +92,7 @@ export function ProjectRail({
   const updateWords = noticeWords(update)
   const mark = noticeMark(update)
   const counts = waitingByProject(waiting)
+  const presses = useViewsAt('rail.press', undefined)
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
@@ -139,6 +143,9 @@ export function ProjectRail({
       {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
       {/* As wide as the rail, so its presses are, as a project's: their tooltips stand as near their squares (his note, 12-02). */}
       <div className="flex w-full flex-col items-center gap-1 pt-2 pb-3">
+        {presses.map(press => (
+          <ModulePress key={`${press.package}/${press.id}`} press={press} tip={tips} />
+        ))}
         <FootPress label={`Search (${shortcut('K')})`} name="Search" tip={tips} onClick={openJump}>
           <Search className="size-5" aria-hidden />
         </FootPress>
@@ -186,18 +193,66 @@ function RailPress({ label, name, lit, href, onClick, tip, onPoint, children }: 
   )
 }
 
-/** A press at the rail's foot: an icon, named to a screen reader and in its tip. Its page shown, it is filled, with no bar: the bar is a picked project's. */
-function FootPress({ label, name, lit = false, tip, onPoint, onClick, children }: { /** What its tip says. */ label: ReactNode; name: string; lit?: boolean; tip: boolean; onPoint?: (() => void) | undefined; onClick: () => void; children: ReactNode }) {
+/**
+ * A module's press at the rail's foot (`rail.press`), drawn as the rail's own: pressed, it opens the
+ * module's view, which is mounted all along, and lights while that is open.
+ */
+function ModulePress({ press, tip }: { press: MountedView<'rail.press'>; tip: boolean }) {
+  const [open, setOpen] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  const onClose = useCallback(() => setOpen(false), [])
+  const { View, icon: Icon } = press
+  return (
+    <>
+      <FootPress label={press.label} name={press.label} expanded={open} tip={tip} pressRef={opener} onClick={() => setOpen(was => !was)}>
+        <Icon className="size-5" aria-hidden />
+      </FootPress>
+      <ModuleSlot package={press.package} label={press.label}>
+        <View open={open} onClose={onClose} opener={opener} />
+      </ModuleSlot>
+    </>
+  )
+}
+
+/**
+ * A press at the rail's foot: an icon, named to a screen reader and in its tip. Its page shown, or
+ * what it opens (`expanded`), it is filled, with no bar: the bar is a picked project's.
+ */
+function FootPress({
+  label,
+  name,
+  lit = false,
+  expanded,
+  tip,
+  pressRef,
+  onPoint,
+  onClick,
+  children,
+}: {
+  /** What its tip says. */
+  label: ReactNode
+  name: string
+  lit?: boolean
+  /** It opens something, open now or not. */
+  expanded?: boolean
+  tip: boolean
+  pressRef?: RefObject<HTMLButtonElement | null>
+  onPoint?: (() => void) | undefined
+  onClick: () => void
+  children: ReactNode
+}) {
+  const filled = lit || expanded === true
   const press = {
     'aria-label': name,
     ...(lit ? { 'aria-current': 'page' as const } : {}),
+    ...(expanded !== undefined ? { 'aria-expanded': expanded } : {}),
     // As wide as the rail, as a project's press: the square in its middle.
     className: 'group/press focus-ring flex w-full justify-center rounded-lg outline-none',
-    children: <span className={cn('relative flex size-10 items-center justify-center rounded-lg transition-colors', lit ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
+    children: <span className={cn('relative flex size-10 items-center justify-center rounded-lg transition-colors', filled ? 'bg-foreground/8 text-foreground' : 'text-muted-foreground group-hover/press:bg-foreground/6 group-hover/press:text-foreground')}>{children}</span>,
   }
   return (
     <Tipped tip={tip} label={label}>
-      <button {...press} type="button" onClick={onClick} onPointerEnter={onPoint} data-peeker={onPoint ? '' : undefined} />
+      <button {...press} ref={pressRef} type="button" onClick={onClick} onPointerEnter={onPoint} data-peeker={onPoint ? '' : undefined} />
     </Tipped>
   )
 }

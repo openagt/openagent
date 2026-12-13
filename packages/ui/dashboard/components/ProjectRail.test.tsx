@@ -5,6 +5,9 @@ import { TooltipProvider } from './ui/tooltip.js'
 import { ProjectRail, waitingByProject, workingInProjects } from './ProjectRail.js'
 import type { Attention } from '@openagt/hooks'
 import { UpdateNoticeContext, type UpdateNotice } from '../lib/update-notice.js'
+import { ModulesContext, mountedOf } from '../lib/use-modules.js'
+import type { UiRailPressProps } from '../module/index.js'
+import { Bug } from 'lucide-react'
 
 // The projects' rail: Home, a press per project with what waits there, and at its foot Settings and the person.
 
@@ -135,6 +138,57 @@ test('what waits counts in its project and in each it is listed under, once', ()
 test('an agent is at work in its project, and a session with no project in each it is listed under', () => {
   const at = (projectId: string, under?: string[]) => ({ projectId, projectName: '', agentId: 'r', status: 'running' as const, startedAt: '2026-12-08T06:57:33.947Z', ...(under ? { under: under.map(id => ({ id, name: id })) } : {}) })
   expect([...workingInProjects([at('a'), at('session', ['vike', 'b'])])].sort()).toEqual(['a', 'b', 'session', 'vike'])
+})
+
+describe("ProjectRail's presses of modules (`rail.press`)", () => {
+  // What the press opens says what it was given: open or not, and the press it is drawn beside.
+  function Report({ open, onClose, opener }: UiRailPressProps) {
+    return open ? (
+      <div role="dialog" aria-label="Report">
+        beside {opener.current?.getAttribute('aria-label')}
+        <button type="button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    ) : (
+      <span>draft kept</span>
+    )
+  }
+  const press = (id: string, label: string) => ({ place: 'rail.press' as const, id, label, icon: Bug, View: Report, package: `@acme/${id}`, projects: [], computer: true as const })
+
+  function renderWithPresses(presses: ReturnType<typeof press>[]) {
+    render(
+      <ModulesContext.Provider value={mountedOf({ views: { 'rail.press': presses } })}>
+        <TooltipProvider>
+          <ProjectRail projects={[APP]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onSettings={vi.fn()} />
+        </TooltipProvider>
+      </ModulesContext.Provider>,
+    )
+    return within(screen.getByRole('navigation', { name: 'Projects' }))
+  }
+
+  test('over Search and Settings, each its icon, named by its label; each view mounted, closed, until pressed', () => {
+    const rail = renderWithPresses([press('report', 'Report a bug'), press('notes', 'Notes')])
+    expect(rail.getAllByRole('button').slice(-5).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Report a bug', 'Notes', 'Search', 'Settings', 'the person'])
+    expect(rail.getByRole('button', { name: 'Report a bug' }).querySelector('svg.lucide-bug')).not.toBeNull()
+    expect(rail.getAllByText('draft kept')).toHaveLength(2)
+  })
+
+  test('pressed, it opens its view beside it, lit; pressed again, or closed by the view, it closes, the view still mounted', () => {
+    const rail = renderWithPresses([press('report', 'Report a bug')])
+    const button = rail.getByRole('button', { name: 'Report a bug' })
+    expect(button.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(button)
+    expect(button.getAttribute('aria-expanded')).toBe('true')
+    expect(button.getAttribute('aria-current')).toBeNull()
+    expect(rail.getByRole('dialog', { name: 'Report' }).textContent).toContain('beside Report a bug')
+    fireEvent.click(button)
+    expect(rail.queryByRole('dialog')).toBeNull()
+    expect(rail.getByText('draft kept')).toBeTruthy()
+    fireEvent.click(button)
+    fireEvent.click(rail.getByRole('button', { name: 'Cancel' }))
+    expect([rail.queryByRole('dialog'), button.getAttribute('aria-expanded')]).toEqual([null, 'false'])
+  })
 })
 
 describe("ProjectRail's Settings gear and an update of OpenAgent", () => {

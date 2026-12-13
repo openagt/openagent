@@ -46,7 +46,7 @@ export interface MountedModules {
    * cards and line and the Settings entries by their `order` then their package, the panes, the
    * parts of a run's page, what this computer's modules draw over every page, and the usage
    * bar's line (the first module's that has one); the message box's controls, the labels of a
-   * session's row and the rows of its work by their `order`; every other place in package order. Actions and options by
+   * session's row, the rows of its work and the rail's presses by their `order`; every other place in package order. Actions and options by
    * their `order`, then their package.
    */
   views: { [P in ViewPlace]: MountedView<P>[] }
@@ -58,7 +58,7 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.call', 'chat.message', 'chat.labels', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.call', 'chat.message', 'chat.labels', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.images', 'composer.commands', 'chat.references', 'project.add', 'jump.places']
 
@@ -311,7 +311,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
       // A page is of projects: a plugin on in none of them, there for the sessions with no project alone, adds none.
       if (view.place === 'app.page' && !of.computer && of.projects.length === 0) continue
       // Only a module of this computer's draws over every page: a project's package does not put things on every page.
-      if (view.place === 'app.overlay' && !of.computer) continue
+      if ((view.place === 'app.overlay' || view.place === 'rail.press') && !of.computer) continue
       // The bar has one line, the sidebar one project select: the first module's.
       if ((view.place === 'usage.line' || view.place === 'sidebar.project') && at.length > 0) continue
       at.push({ ...view, ...of })
@@ -321,7 +321,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
     for (const render of definition.hooks['ui.render'] ?? []) if (!mounted.renders.some(each => each.kind === render.kind)) mounted.renders.push({ ...render, ...of })
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.
-  for (const place of ['overview.card', 'overview.notice', 'settings.section', 'accounts.section', 'chat.labels', 'chat.work', 'chat.environment', 'chat.activity', 'composer.control'] as const) views[place].sort(byMountOrder)
+  for (const place of ['overview.card', 'overview.notice', 'settings.section', 'accounts.section', 'chat.labels', 'chat.work', 'chat.environment', 'chat.activity', 'composer.control', 'rail.press'] as const) views[place].sort(byMountOrder)
   // The pages by their own order alone: at the same order they stay in the order the modules are loaded.
   const pages = views['app.page'] as MountedView<'app.page'>[]
   pages.sort((a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER))
