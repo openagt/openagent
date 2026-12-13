@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { resolveChromePath } from '@openagt/browser'
 import { withBridge } from './bridge.js'
 import type { Board, DesignRead } from './design.js'
-import { shootSmall } from './picture.js'
+import { shootSmall, smallSize } from './picture.js'
 import { boardMark, readDesignFile, readDesigns } from './read.js'
 import { designIn } from './write.js'
 
@@ -39,8 +39,11 @@ export interface ThumbsDeps {
 /** Where the pictures are kept on this computer: `$XDG_CACHE_HOME/openagent/designs`, or under `~/.cache`. */
 export const thumbsDir = (env: NodeJS.ProcessEnv = process.env): string => join(env['XDG_CACHE_HOME'] || join(env['HOME'] || homedir(), '.cache'), 'openagent', 'designs')
 
-/** The file a board's picture is kept in: named by the mark of the board's file and the board's size, so a change of either is another picture. */
-const pictureName = (board: Pick<Board, 'w' | 'h'>, stamp: string): string => `${stamp.replace(/[^\w.]/g, '-')}_${Math.round(board.w)}x${Math.round(board.h)}.png`
+/** The file a board's picture is kept in: named by the mark of the board's file and the picture's size, which the board's says, so a change of either is another picture. */
+const pictureName = (board: Pick<Board, 'w' | 'h'>, stamp: string): string => {
+  const small = smallSize(board)
+  return `${stamp.replace(/[^\w.]/g, '-')}_${small.w}x${small.h}.png`
+}
 
 const isThere = (path: string): Promise<boolean> => access(path).then(() => true, () => false)
 
