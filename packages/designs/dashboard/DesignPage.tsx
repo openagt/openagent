@@ -29,7 +29,7 @@ import { EXPORTS, downloadDesign } from './lib/export.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
 import { useComments } from './lib/comments.js'
-import { sessionName, useAgent } from './lib/list.js'
+import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
@@ -116,20 +116,27 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
           <Crumb onBack={back} title={made?.title ?? folder}>
             {made && <Badge tone={statusTone(made)}>{statusWords(made)}</Badge>}
             <span className="min-w-0 truncate text-xs text-muted-foreground max-md:hidden">
-              {maker !== undefined && (
+              {/* Its session by its name, never its id: nothing until the name is read; one that is gone said so, with no link. */}
+              {maker !== undefined && agent !== undefined && (
                 <>
-                  from the session{' '}
-                  <a
-                    href={host.agentHref(projectId, maker)}
-                    onClick={event => {
-                      if (event.metaKey || event.ctrlKey || event.shiftKey) return
-                      event.preventDefault()
-                      host.openAgent(projectId, maker)
-                    }}
-                    className="text-foreground underline underline-offset-2 hover:text-primary"
-                  >
-                    {agent ? sessionName(agent) : maker}
-                  </a>
+                  {agent ? (
+                    <>
+                      from the session{' '}
+                      <a
+                        href={host.agentHref(projectId, maker)}
+                        onClick={event => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey) return
+                          event.preventDefault()
+                          host.openAgent(projectId, maker)
+                        }}
+                        className="text-foreground underline underline-offset-2 hover:text-primary"
+                      >
+                        {sessionName(agent)}
+                      </a>
+                    </>
+                  ) : (
+                    `from ${GONE_SESSION}`
+                  )}
                   {' · '}
                 </>
               )}

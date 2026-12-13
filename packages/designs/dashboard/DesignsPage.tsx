@@ -3,7 +3,7 @@ import { Plus, Search } from 'lucide-react'
 import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
-import { filterDesigns, projectDesigns, statusCounts, type ProjectDesign, type SessionNames, type StatusFilter } from './lib/list.js'
+import { GONE_SESSION, filterDesigns, projectDesigns, statusCounts, type ProjectDesign, type SessionNames, type StatusFilter } from './lib/list.js'
 import { designPath } from './lib/route.js'
 import { askedWords, statusTone } from './lib/words.js'
 
@@ -136,7 +136,13 @@ function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessio
         </p>
         {session !== undefined && (
           <p className="truncate text-xs text-muted-foreground">
-            From the session <span className="text-foreground">{sessions[session] ?? session}</span>
+            {session in sessions ? (
+              <>
+                From the session <span className="text-foreground">{sessions[session]}</span>
+              </>
+            ) : (
+              `From ${GONE_SESSION}`
+            )}
           </p>
         )}
         {design.comments && (

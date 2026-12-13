@@ -39,6 +39,30 @@ describe('a design open', () => {
     expect(await screen.findByText('Picked A')).toBeTruthy()
   })
 
+  test("its bar never says the session's id: nothing of the session until its name is read, and one that is gone said so, with no link", async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: '2026-12-12T20-05-09-358Z' })
+    // The session's name comes after the design does.
+    let named = (_agents: Array<{ id: string; status: 'done'; startedAt: string; title: string }>): void => {}
+    const read = new Promise<Array<{ id: string; status: 'done'; startedAt: string; title: string }>>(resolve => (named = resolve))
+    const agents = vi.fn(() => read)
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), [], { agents }))
+    const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
+    expect(await within(bar).findByText(/2 boards/)).toBeTruthy()
+    expect(bar.textContent).not.toContain('2026-12-12T20-05-09-358Z')
+    expect(bar.textContent).not.toContain('session')
+    named([{ id: '2026-12-12T20-05-09-358Z', status: 'done', startedAt: '2026-12-12T20:05:09.358Z', title: 'Bike repair landing' }])
+    expect(await within(bar).findByRole('link', { name: 'Bike repair landing' })).toBeTruthy()
+    expect(bar.textContent).toContain('from the session Bike repair landing · ')
+    cleanup()
+    forgetRemembered()
+
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null)))
+    const gone = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
+    expect(await within(gone).findByText(/from a session that is gone · /)).toBeTruthy()
+    expect(gone.textContent).not.toContain('2026-12-12T20-05-09-358Z')
+    expect(within(gone).queryByRole('link')).toBeNull()
+  })
+
   test('Share: Copy link first, then the design as a PNG, a PDF or its HTML files; one picked is made by the server, with the views the boards are shown in, and downloaded', async () => {
     Element.prototype.getAnimations ??= () => []
     const saved: Array<{ name: string; type: string }> = []
