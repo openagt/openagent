@@ -244,6 +244,21 @@ export interface UiSidebarProjectProps {
   onAdded: (projectId: string) => void
 }
 
+/**
+ * What a module's press on the projects' rail opens is given (`rail.press`): whether it is open, how
+ * it closes, and the press: what a popover is drawn beside, and what the view gives the focus back
+ * to as it closes. Mounted as long as the rail is, open or not, so what it holds outlasts a close:
+ * a draft, a recording under way.
+ */
+export interface UiRailPressProps {
+  /** The press was pressed, and not pressed again nor closed since: show what it opens. */
+  open: boolean
+  /** Close it: the press is no longer lit. */
+  onClose: () => void
+  /** The press. */
+  opener: RefObject<HTMLElement | null>
+}
+
 /** Which box a control under the message box is drawn in. */
 export type UiComposerIn =
   /** The launcher's: the picks of the next run, which go with its Start. */
@@ -534,6 +549,24 @@ export interface ViewPlaces {
    * first module's that has one.
    */
   'sidebar.project': { entry: { id: string }; props: UiSidebarProjectProps }
+  /**
+   * A press at the projects' rail's foot, over Search and Settings, on every page: an icon, its
+   * label in its tooltip, drawn by the shell as the rail's own; pressed, it opens the module's
+   * view, and pressed again closes it (a report of a bug: its text box). A module of this
+   * computer's alone: a project's package does not put things on every page.
+   */
+  'rail.press': {
+    entry: {
+      /** Which press this is among the module's own. */
+      id: string
+      /** What it does, in a word or a few: its tooltip, and its name to a screen reader ("Report a bug"). */
+      label: string
+      icon: UiIcon
+      /** Its place among the rail's module presses, lower higher up; 50 when unsaid, ties by package name. */
+      order?: number
+    }
+    props: UiRailPressProps
+  }
 }
 
 export type ViewPlace = keyof ViewPlaces
