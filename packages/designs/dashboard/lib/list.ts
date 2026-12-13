@@ -17,8 +17,8 @@ export interface ProjectDesign extends DesignRead {
 export type SessionNames = Readonly<Record<string, string>>
 
 /** A session's name, as a list of runs says it. */
-export function sessionName(agent: Pick<ModuleAgent, 'title' | 'name' | 'ask'>): string {
-  return agent.title ?? agent.name ?? agent.ask?.split('\n')[0]?.slice(0, 60) ?? 'Untitled session'
+export function sessionName(agent: Pick<ModuleAgent, 'title' | 'ask'>): string {
+  return agent.title ?? (agent.ask?.split('\n')[0]?.slice(0, 60) || 'Untitled session')
 }
 
 /** What stands where a session's name would, for one no longer on this OpenAgent: never its id, which says nothing to a person. */
