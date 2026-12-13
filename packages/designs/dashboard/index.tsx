@@ -19,7 +19,7 @@ export default defineUiModule({
       // Under Tickets, the last of the pages at the order every other leaves unsaid.
       { place: 'app.page', id: 'designs', label: 'Designs', icon: Palette, order: 60, View: DesignsModulePage },
       { place: 'chat.pane', id: 'designs', label: 'Designs', icon: Palette, View: DesignsPane },
-      { place: 'chat.call', id: 'designs', command: 'designs', View: DesignCallCards },
+      { place: 'chat.call', id: 'designs', View: DesignCallCards },
       {
         place: 'chat.message',
         id: 'designs',

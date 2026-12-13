@@ -1676,6 +1676,7 @@ describe('EventList finished turns', () => {
       prompt(comment, 0),
       ran('one', 5),
       answer(8),
+      { kind: 'driver', event: { type: 'output', id: 'answer-8', text: '' }, at: at(9) },
       said('The total is bolder now.', 10),
       settled(11),
       // A turn the person asked for in the chat itself: answered in the chat.
@@ -1690,12 +1691,12 @@ describe('EventList finished turns', () => {
       settled(51),
     ]
     const Row = () => <p>Asked in Cart</p>
-    const Card = ({ calls }: { calls: readonly { command: string }[] }) => <p>Card of {calls.length} calls</p>
+    const Card = ({ calls }: UiCallProps) => <p>Card of {calls.length} calls</p>
     const sent = (text: string) => text.startsWith('Ana commented on the design')
     const modules = mountedOf({
       views: {
         'chat.message': [{ place: 'chat.message', id: 'designs', sent, answered: (_text, calls) => calls.some(call => call.command.startsWith('designs answer')), View: Row, package: '@openagt/designs', projects: ['p1'] }],
-        'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }],
+        'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }],
       },
     })
     rendered(
@@ -1802,25 +1803,29 @@ describe('EventList finished turns', () => {
   })
 
   test("what its steps made stays in sight once they fold: a module's card stands under its answer, given every call behind the line; while the turn goes on, under its row, said to be of the turn going on", () => {
-    const Card = ({ calls, live, answer }: UiCallProps) => <p>{`card${live ? ' live' : ''}${answer ? ' answer' : ''}: ${calls.map(call => call.command).join(' | ')}`}</p>
-    card = { ...card, modules: { ...card.modules, views: { ...card.modules.views, 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } } }
-    const put = (detail: string, id: string, seconds: number): RunEvent => ({ kind: 'driver', event: { type: 'action', label: 'Bash', detail, id }, at: at(seconds) })
-    const made = [prompt('a landing page', 0), said('Making it.', 5), put('designs put 2026-12-12_a/design.json < d.json', 'p1', 10), said('Now its board.', 60), put('designs put 2026-12-12_a/a.html < a.html', 'p2', 70), said('Done: one board.', 130)]
+    const Card = ({ calls, live, answer }: UiCallProps) => <p>{`card${live ? ' live' : ''}${answer ? ' answer' : ''}: ${calls.map(call => `${call.at.slice(14, 19)}-${call.ended.slice(14, 19)}`).join(' | ')}`}</p>
+    card = { ...card, modules: { ...card.modules, views: { ...card.modules.views, 'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } } }
+    // A step made at `seconds` that gave back five seconds on.
+    const put = (detail: string, id: string, seconds: number): RunEvent[] => [
+      { kind: 'driver', event: { type: 'action', label: 'Bash', detail, id }, at: at(seconds) },
+      { kind: 'driver', event: { type: 'output', id, text: '' }, at: at(seconds + 5) },
+    ]
+    const made = [prompt('a landing page', 0), said('Making it.', 5), ...put('designs put 2026-12-12_a/design.json < d.json', 'p1', 10), said('Now its board.', 60), ...put('designs put 2026-12-12_a/a.html < a.html', 'p2', 70), said('Done: one board.', 130)]
     const inRun = (events: RunEvent[], working: boolean) => (
       <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working }}>
         <EventList events={events} working={working} stick={false} />
       </CallRun.Provider>
     )
     const { rerender } = render(inRun(made, true))
-    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card live: designs put 2026-12-12_a/design.json < d.json', 'card live: designs put 2026-12-12_a/a.html < a.html'])
+    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card live: 00:10-00:15', 'card live: 01:10-01:15'])
     rerender(inRun([...made, settled(131)], false))
-    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card answer: designs put 2026-12-12_a/design.json < d.json | designs put 2026-12-12_a/a.html < a.html'])
+    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card answer: 00:10-00:15 | 01:10-01:15'])
     // With the answer, before its footer.
     const text = document.body.textContent ?? ''
     expect(text.indexOf('Done: one board.')).toBeLessThan(text.indexOf('card answer'))
     // Opened, the turn has the cards under their rows again, and none under its answer.
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
-    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card: designs put 2026-12-12_a/design.json < d.json', 'card: designs put 2026-12-12_a/a.html < a.html'])
+    expect(screen.getAllByText(/^card/).map(row => row.textContent)).toEqual(['card: 00:10-00:15', 'card: 01:10-01:15'])
   })
 
   test('a turn of one answer and no step has no line', () => {

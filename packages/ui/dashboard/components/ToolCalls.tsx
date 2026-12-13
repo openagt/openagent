@@ -39,7 +39,7 @@ export const OpenChange = createContext<((path: string) => void) | undefined>(un
 
 /**
  * The run whose chat the steps are in, given by the page of its run: what a module's card under a
- * row of steps that ran its command is about (`chat.call`). Without it, no card is drawn.
+ * row of steps is about (`chat.call`). Without it, no card is drawn.
  */
 export const CallRun = createContext<UiRunProps | undefined>(undefined)
 
@@ -623,27 +623,20 @@ export function ToolCalls({ steps, live = false }: { steps: readonly ToolStep[];
   )
 }
 
-/** Whether a command line runs `command`: the word, at the start of the line or of a command in it. */
-export function runsCommand(line: string, command: string): boolean {
-  const word = command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  return new RegExp(`(?:^|[\\n;&|(\`])\\s*${word}(?:\\s|$)`).test(line)
-}
-
 /**
  * The modules' cards under a row of steps (`chat.call`), or under a folded turn's answer for the
- * steps behind its line: each module's whose command one of the calls runs, given those commands,
- * in the order run. `live`: the calls are of the turn going on; `answer`: the cards stand under a folded turn's answer.
+ * steps behind its line: each module's, given when each step that gave back ran, in the order made.
+ * `live`: the calls are of the turn going on; `answer`: the cards stand under a folded turn's answer.
  */
 export function CallCards({ calls, live = false, answer = false }: { calls: readonly ({ type: 'action' } & Call)[]; live?: boolean; /** Under a folded turn's answer. */ answer?: boolean }) {
   const run = useContext(CallRun)
   const views = useViewsAt('chat.call', run?.projectId)
   if (!run || views.length === 0) return null
-  const lines = calls.flatMap(call => (call.detail !== undefined ? [{ command: call.whole ?? call.detail, failed: call.output?.failed === true }] : []))
+  const ran = calls.flatMap(call => (call.at !== undefined && call.output?.at !== undefined ? [{ at: call.at, ended: call.output.at }] : []))
+  if (ran.length === 0) return null
   return (
     <>
       {views.map(view => {
-        const ran = lines.filter(line => runsCommand(line.command, view.command)).map(line => ({ command: line.command, ...(line.failed ? { failed: true as const } : {}) }))
-        if (ran.length === 0) return null
         const View = view.View
         return (
           <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label="card in the chat">

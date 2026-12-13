@@ -54,14 +54,21 @@ describe('a design in words', () => {
     expect(filterDesigns(designs, 'built', 'cart', {})).toEqual([])
   })
 
-  test('the chat’s card is of each design whose design.json a row put, once, and none for a put that failed', () => {
-    expect(
-      designsPut([
-        { command: "designs put 2026-12-11_cart/design.json <<'EOF'" },
-        { command: 'designs put 2026-12-11_cart/a.html < a.html' },
-        { command: 'designs put 2026-12-11_cart/design.json < d.json' },
-        { command: 'designs put 2026-12-11_other/design.json < d.json', failed: true },
-      ]),
-    ).toEqual(['2026-12-11_cart'])
+  test('the chat’s card is of each design whose design.json was put while a step of the row ran, once', () => {
+    const second = (n: number) => `2026-12-13T10:00:${String(n).padStart(2, '0')}.000Z`
+    const puts = [
+      { folder: '2026-12-11_cart', file: 'design.json', at: second(11) },
+      { folder: '2026-12-11_cart', file: 'a.html', at: second(12) },
+      { folder: '2026-12-11_cart', file: 'design.json', at: second(21) },
+      { folder: '2026-12-11_blog', file: 'b.html', at: second(22) },
+      // Put by a step of another row.
+      { folder: '2026-12-11_other', file: 'design.json', at: second(40) },
+    ]
+    const calls = [
+      { at: second(10), ended: second(15) },
+      { at: second(20), ended: second(25) },
+    ]
+    expect(designsPut(calls, puts)).toEqual(['2026-12-11_cart'])
+    expect(designsPut(calls, puts, true), 'with those it put a board of').toEqual(['2026-12-11_cart', '2026-12-11_blog'])
   })
 })

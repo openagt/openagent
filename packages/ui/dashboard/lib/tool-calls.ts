@@ -18,6 +18,8 @@ export interface CallOutput {
   changed?: readonly FileEdit[]
   /** The images the call gave back to the agent or made, as the run's log kept them. */
   images?: readonly KeptImage[]
+  /** When it gave it back. */
+  at?: string
 }
 
 /**

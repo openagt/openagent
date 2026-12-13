@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boardShort, boundsOf, choicesOf, DesignError, designFileAt, designFolderAt, isDesignFolder, parseDesign, pickedOption, putsIn, statusWords } from './design.js'
+import { boardShort, boundsOf, choicesOf, DesignError, designFileAt, designFolderAt, isDesignFolder, parseDesign, pickedOption, statusWords } from './design.js'
 
 test("a design's folder is <yyyy-mm-dd>_<slug>, and its files a board's HTML or design.json beside it", () => {
   assert.ok(isDesignFolder('2026-12-11_checkout-page'))
@@ -10,21 +10,6 @@ test("a design's folder is <yyyy-mm-dd>_<slug>, and its files a board's HTML or 
   for (const wrong of ['2026-12-11_a/notes.md', '2026-12-11_a/sub/b.html', '2026-12-11_a/../b.html', 'designs/2026-12-11_a/b.html']) assert.equal(designFileAt(wrong), undefined, wrong)
   assert.equal(designFolderAt('2026-12-11_a/'), '2026-12-11_a')
   assert.equal(designFolderAt('2026-12-11_a/b.html'), undefined)
-})
-
-test('the chat finds the design files a command line puts, however the agent writes it', () => {
-  assert.deepEqual(putsIn("designs put 2026-12-11_a/design.json <<'EOF'\n{}\nEOF"), [{ folder: '2026-12-11_a', file: 'design.json' }])
-  assert.deepEqual(putsIn('cd /x && designs put 2026-12-11_a/a.html < /tmp/a.html; designs put "2026-12-11_a/b.html" < b.html'), [
-    { folder: '2026-12-11_a', file: 'a.html' },
-    { folder: '2026-12-11_a', file: 'b.html' },
-  ])
-  // As a session wrote it: the folder set once, then named by it.
-  assert.deepEqual(putsIn('cd /repo && D=2026-12-12_simple-landing-page && cat > /tmp/d.json <<\'EOF\'\n{}\nEOF\ndesigns put $D/design.json < /tmp/d.json >/dev/null && for f in a b; do designs put "${D}/$f.html" < /tmp/$f.html; done'), [
-    { folder: '2026-12-12_simple-landing-page', file: 'design.json' },
-  ])
-  assert.deepEqual(putsIn('designs put $NOWHERE/design.json'), [], 'a name it never set')
-  assert.deepEqual(putsIn('designs list'), [])
-  assert.deepEqual(putsIn('mydesigns put 2026-12-11_a/a.html'), [], 'only the designs command')
 })
 
 test('a design.json is read with its boards placed and sized where it leaves them out, and said wrong in words', () => {
