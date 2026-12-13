@@ -7,6 +7,11 @@
 // it draws each screen the page marks `data-screen="390x844"` at that size, scaled down to fit
 // its place, a click showing it at full size. Nothing of the dashboard is in reach of it.
 //
+// A link pressed in a board never takes its frame elsewhere: one to a place of the board (`#prices`)
+// goes there, one to another file of the design's folder (`booking.html`) is said to the canvas,
+// which shows that board, and any other does nothing. Escape pressed in a board is said too: a
+// frame's keys never come out of it, and Escape is how a board in use is left.
+//
 // For editing a board by hand, it picks as claude.ai's canvas does: a click picks the innermost
 // thing under the pointer, and a double click on words lets them be typed over, in place, at once:
 // words alone, or a line of words with what is set among them (a break, a word stressed, a link, an
@@ -14,6 +19,8 @@
 // moves it among its siblings. It names an element by its path (which child it is, from the body
 // down, as the board's file has them), and says its tag and words, so the server finds the same
 // element in the file (`hand.ts`).
+
+import { isBoardFile } from './design.js'
 
 /** What a board says to the canvas. */
 export type BoardSays =
@@ -24,6 +31,10 @@ export type BoardSays =
   | { designs: 'place'; ask: number; to: number; line: Rect | null }
   /** The person is done typing over an element's words. Kept: what it holds now (`html`) and held before (`was`), and, where it holds words alone, the words (`text`). Not kept: none of them. */
   | { designs: 'words'; path: number[]; text?: string; html?: string; was?: string }
+  /** A link was pressed to another file of the design's folder: the canvas shows that board, if it is one. */
+  | { designs: 'go'; file: string }
+  /** Escape was pressed in the board, with nothing of the bridge's open for it to close. */
+  | { designs: 'escape' }
 
 /** What the canvas asks a board. */
 export type CanvasAsks =
@@ -120,6 +131,8 @@ export function boardSays(data: unknown): BoardSays | undefined {
     return { designs: 'at', ask: said['ask'], element: pickedElement(said['element']), ...(hand ? { hand } : {}), ...(said['edit'] === true ? { edit: true as const } : {}) }
   }
   if (said['designs'] === 'place' && finite(said['ask']) && finite(said['to'])) return { designs: 'place', ask: said['ask'], to: Math.max(0, Math.round(said['to'])), line: rectOf(said['line']) }
+  if (said['designs'] === 'go' && typeof said['file'] === 'string' && isBoardFile(said['file'])) return { designs: 'go', file: said['file'] }
+  if (said['designs'] === 'escape') return { designs: 'escape' }
   const path = pathOf(said['path'])
   if (said['designs'] === 'words' && path) {
     // What it holds now and held before go together, whole: a part of either is no HTML to write.
@@ -441,6 +454,33 @@ export function bridgeScript(state: string | undefined): string {
       answer(asked.ask, moved);
     } else if (asked.designs === 'scroll-by') window.scrollBy(asked.dx, asked.dy);
   });
+  // A link pressed. Whatever the page's own handlers do with the press, the frame stays on its
+  // board: its address is the dashboard's, so a link followed (to a file, to a place of the page,
+  // an empty one) would draw the dashboard in it. Heard first, on the way down: no handler can keep it away.
+  window.addEventListener('click', function (event) {
+    var link = event.target && event.target.closest ? event.target.closest('a[href], area[href]') : null;
+    var href = link ? (link.getAttribute('href') || '').trim() : '';
+    // A script's address runs in the board, and goes nowhere.
+    if (!link || /^javascript:/i.test(href)) return;
+    event.preventDefault();
+    // A press in a link whose words are being typed over only places the caret.
+    if (typing) return;
+    if (href.charAt(0) === '#') {
+      // A place of the board: the page goes there, as it would opened by itself.
+      if (href.length > 1) try { window.location.hash = href; } catch (e) {}
+      return;
+    }
+    // Another file of the design's folder, whatever place or query it is asked with.
+    var file = /^(?:\\.\\/)?([^/?#:]+\\.html)(?:[?#].*)?$/.exec(href);
+    if (!file) return;
+    var name = file[1];
+    try { name = decodeURIComponent(name); } catch (e) {}
+    say({ designs: 'go', file: name });
+  }, true);
+  // Escape, heard first too. Not while words are typed over, which it ends, nor over a screen shown at full size, which it closes.
+  window.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !typing && !document.querySelector('[data-designs-full]')) say({ designs: 'escape' });
+  }, true);
   var size = function () {
     var root = document.documentElement;
     say({ designs: 'size', w: root.scrollWidth, h: Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0) });

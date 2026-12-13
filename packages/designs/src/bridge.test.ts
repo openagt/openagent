@@ -23,7 +23,11 @@ test("what a board says is checked, a frame's message being anyone's", () => {
   const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 1, y: 2, w: 3, h: 4 } }
   assert.deepEqual(boardSays({ designs: 'at', ask: 3, element }), { designs: 'at', ask: 3, element })
   assert.deepEqual(boardSays({ designs: 'at', ask: 3, element: 'nope' }), { designs: 'at', ask: 3, element: null })
-  for (const wrong of [null, 'state', {}, { designs: 'state', state: 1 }, { designs: 'size', w: Infinity, h: 1 }, { designs: 'at' }, { designs: 'open', url: 'x' }]) assert.equal(boardSays(wrong), undefined, JSON.stringify(wrong))
+  // A link pressed to another board, by its file alone; Escape pressed in the board.
+  assert.deepEqual(boardSays({ designs: 'go', file: 'booking.html', to: 'x' }), { designs: 'go', file: 'booking.html' })
+  assert.deepEqual(boardSays({ designs: 'escape', key: 'x' }), { designs: 'escape' })
+  for (const wrong of [null, 'state', {}, { designs: 'state', state: 1 }, { designs: 'size', w: Infinity, h: 1 }, { designs: 'at' }, { designs: 'open', url: 'x' }, { designs: 'go' }, { designs: 'go', file: '../booking.html' }, { designs: 'go', file: 'design.json' }, { designs: 'go', file: 'https://example.com/a.html' }])
+    assert.equal(boardSays(wrong), undefined, JSON.stringify(wrong))
   assert.deepEqual(pickedElement({ label: 'p', selector: 'p', rect: { x: 'a' } }), { label: 'p', selector: 'p', rect: { x: 0, y: 0, w: 0, h: 0 } })
 })
 

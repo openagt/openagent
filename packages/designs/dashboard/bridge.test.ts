@@ -225,3 +225,72 @@ describe('the bridge, editing by hand', () => {
     expect(at({ designs: 'element', ask: 3, path: [0, 0, 0] }), 'what is in the screen is where its file has it').toMatchObject({ label: 'p · Hi', path: [0, 0, 0] })
   })
 })
+
+describe('the bridge, a link pressed', () => {
+  // A page of two boards' worth of links: to another board, to a place of its own, to what is no board.
+  const LINKS = `
+    <nav>
+      <a id="plain" href="booking.html">Book a repair</a>
+      <a id="dotted" href="./booking.html">Book</a>
+      <a id="placed" href="booking.html#form">Book</a>
+      <a id="asked" href="booking.html?plan=pro">Book</a>
+      <a id="inner" href="prices.html"><span>See <b>prices</b></span></a>
+      <a id="kept" href="booking.html" onclick="event.stopPropagation()">Book</a>
+      <a id="web" href="https://example.com/booking.html">Elsewhere</a>
+      <a id="up" href="../other/booking.html">Up</a>
+      <a id="text" href="notes.txt">Notes</a>
+      <a id="empty" href="">Again</a>
+      <a id="top" href="#">Top</a>
+      <a id="hash" href="#prices">Prices</a>
+      <a id="script" href="javascript:void 0">Run</a>
+      <span id="none">No link</span>
+    </nav>
+    <h2 id="prices">Prices</h2>`
+  /** A click on an element of the page: what the bridge said of it, and whether the frame would still follow the link. */
+  const press = (page: Window & typeof globalThis, said: BoardSays[], id: string) => {
+    said.length = 0
+    const click = new page.MouseEvent('click', { bubbles: true, cancelable: true })
+    const on = page.document.getElementById(id)!
+    ;(on.querySelector('b') ?? on).dispatchEvent(click)
+    return { said: [...said], followed: !click.defaultPrevented }
+  }
+
+  test('to another file of the folder: said to the canvas, whatever place or query it has, whatever the page does with the press; the frame stays', () => {
+    const { page, said } = board(LINKS)
+    for (const id of ['plain', 'dotted', 'placed', 'asked', 'kept']) expect(press(page, said, id), id).toEqual({ said: [{ designs: 'go', file: 'booking.html' }], followed: false })
+    expect(press(page, said, 'inner'), 'pressed on what the link holds').toEqual({ said: [{ designs: 'go', file: 'prices.html' }], followed: false })
+  })
+
+  test('to the web, out of the folder, to a file that is no page, or to nowhere: nothing happens, and the frame stays', () => {
+    const { page, said } = board(LINKS)
+    for (const id of ['web', 'up', 'text', 'empty', 'top']) expect(press(page, said, id), id).toEqual({ said: [], followed: false })
+  })
+
+  test('to a place of the board: the board goes there itself; a script runs; a press on no link is the page\'s own', () => {
+    const { page, said } = board(LINKS)
+    expect(press(page, said, 'hash')).toEqual({ said: [], followed: false })
+    expect(page.location.hash).toBe('#prices')
+    expect(press(page, said, 'script')).toEqual({ said: [], followed: true })
+    expect(press(page, said, 'none')).toEqual({ said: [], followed: true })
+  })
+
+  test('a press in a link whose words are being typed over says nothing', () => {
+    const { ask, page, said } = board('<p><a id="plain" href="booking.html">Book a repair</a></p>')
+    ask({ designs: 'words', path: [0, 0] })
+    expect(press(page, said, 'plain')).toEqual({ said: [], followed: false })
+  })
+
+  test('Escape pressed in the board is said to the canvas, whatever the page does with the key; not while words are typed over', () => {
+    const { ask, page, said } = board('<h1>Your orders</h1><input id="field" onkeydown="event.stopPropagation()">')
+    const key = (on: Element, name: string) => on.dispatchEvent(new page.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+    said.length = 0
+    key(page.document.body, 'a')
+    expect(said).toEqual([])
+    key(page.document.getElementById('field')!, 'Escape')
+    expect(said).toEqual([{ designs: 'escape' }])
+    // Typed over, the words take Escape: it ends the typing.
+    ask({ designs: 'words', path: [0] })
+    key(page.document.querySelector('h1')!, 'Escape')
+    expect(said).not.toContainEqual({ designs: 'escape' })
+  })
+})

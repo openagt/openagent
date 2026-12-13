@@ -1121,7 +1121,26 @@ export function DesignCanvas({
       // The board drawn again, or laid out anew: what is picked is read as it is now.
       void refresh(file)
     }
+    else if (said.designs === 'go') follow(file, said.file)
     else if (said.designs === 'words') void typed(file, said.path, said.html !== undefined && said.was !== undefined ? { html: said.html, was: said.was, ...(said.text !== undefined ? { text: said.text } : {}) } : undefined)
+  }
+  /**
+   * A link pressed in a board to another board of the design (`booking.html`). Alone, that board is
+   * shown in its place. On the canvas, the view moves so that it stands where the board pressed
+   * stood, and it is the one in use if that one was: the next press is on it.
+   */
+  const follow = (from: string, to: string) => {
+    const [left, shown] = [boardOf(from), boardOf(to)]
+    if (!left || !shown || from === to) return
+    if (pageBoard) {
+      setAloneFile(to)
+      setAlonePan(0)
+      setPicked(null)
+      setHover(null)
+    } else if (view) {
+      setView(panBy(view, (left.x - shown.x) * view.scale, (left.y - shown.y) * view.scale))
+      setEntered(was => (was === from ? to : was))
+    }
   }
   const linkOf = (file: string) => (link: BoardLink | null) => {
     if (link) return void links.current.set(file, link)

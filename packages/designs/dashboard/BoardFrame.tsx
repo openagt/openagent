@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Loader2 } from 'lucide-react'
 import { cn, useModuleHost } from '@openagt/ui/module'
 import { boardSays, withBridge, type BoardSays, type CanvasAsks, type Hand, type PickedElement, type Rect } from '../src/bridge.js'
@@ -57,6 +57,10 @@ const ASK_MS = 1_000
  * is drawn at its own size; a page board at the size it is given (`style`). A board not written yet
  * is its place, saying so, or that it is being written. A board the person changed by hand shows the
  * change already: it is not drawn again for the file as it was just written (`own`).
+ *
+ * The frame shows its board and nothing else. The bridge keeps a link pressed from taking it
+ * elsewhere; a script of the board's that sets its address still can, and the frame is then drawn
+ * again. Escape pressed in the board is passed on as pressed on the frame: the page's keys again.
  */
 export function BoardFrame({
   board,
@@ -95,6 +99,15 @@ export function BoardFrame({
   const srcDoc = held && drawn.current.srcDoc !== undefined && drawn.current.state === state ? drawn.current.srcDoc : fresh
   drawn.current = { srcDoc, state }
   const size = style ?? { width: board.w, height: board.h }
+  // A frame loads once for the page it is given. A load after that is its page gone elsewhere, where
+  // there is no bridge and no board: it is drawn again, a new frame.
+  const [again, setAgain] = useState(0)
+  const loaded = useRef<string | undefined>(undefined)
+  const onLoad = () => {
+    if (loaded.current !== srcDoc) return void (loaded.current = srcDoc)
+    loaded.current = undefined
+    setAgain(times => times + 1)
+  }
 
   useEffect(() => {
     if (srcDoc === undefined) return
@@ -107,6 +120,10 @@ export function BoardFrame({
       if (says.designs === 'at' || says.designs === 'place') {
         asked.get(says.ask)?.(says)
         asked.delete(says.ask)
+      } else if (says.designs === 'escape') {
+        // A key pressed in a frame never comes out of it: the keyboard is the page's again, and Escape is pressed on the frame, for whoever listens to the page's keys.
+        frame.current.blur()
+        frame.current.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       } else said.current?.(says)
     }
     window.addEventListener('message', onMessage)
@@ -155,5 +172,5 @@ export function BoardFrame({
         )}
       </div>
     )
-  return <iframe ref={frame} title={board.title} sandbox="allow-scripts" srcDoc={srcDoc} loading="lazy" style={size} className={cn('block border-0 bg-white', className)} />
+  return <iframe key={again} ref={frame} title={board.title} sandbox="allow-scripts" srcDoc={srcDoc} loading="lazy" onLoad={onLoad} style={size} className={cn('block border-0 bg-white', className)} />
 }
