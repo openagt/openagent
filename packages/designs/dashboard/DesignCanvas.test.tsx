@@ -92,6 +92,44 @@ describe('the canvas', () => {
   })
 })
 
+describe('a board its design lists and nobody wrote yet', () => {
+  const canvas = (written: Record<string, string>, writing?: string) => <DesignCanvas design={DESIGN} written={written} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" writing={writing} />
+  const host = () => designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+  const unwritten = () => [...document.querySelectorAll<HTMLElement>('[data-unwritten]')]
+
+  test('is a grey board of its size at once; its session at work, "Writing <title>…", the words alive, each board to come saying so, the one written now ringed; written, its page takes its place', async () => {
+    const { rerender } = renderWithHost(canvas({}, 'today.html'), host())
+    await waitFor(() => expect(unwritten()).toHaveLength(2))
+    expect(unwritten().map(board => board.textContent)).toEqual(['Writing Today…', 'Writing A · Side…'])
+    const [today] = unwritten()
+    expect([today!.style.width, today!.style.height]).toEqual(['1280px', '800px'])
+    expect(today!.className).toContain('bg-muted')
+    // Its words in the board's own pixels, small print at least on the screen: 11 at the 34% it is fitted at.
+    expect(Number.parseFloat(today!.style.fontSize) * (904 / 2680)).toBeCloseTo(11, 3)
+    expect(within(today!).getByRole('status').className, 'the motion that says it is alive').toContain('text-shimmer')
+    expect(document.querySelector('iframe'), 'no page to draw yet').toBeNull()
+    expect(document.querySelector('[data-board-cover="today.html"]')!.className).toContain('ring-info')
+    expect(document.querySelector('[data-board-cover="a.html"]')!.className).not.toContain('ring-info')
+    // The first is written: its page is drawn, the next is being written.
+    rerender(canvas({ 'today.html': '1' }, 'a.html'))
+    expect(await screen.findByTitle('Today')).toBeTruthy()
+    expect(unwritten().map(board => board.textContent)).toEqual(['Writing A · Side…'])
+  })
+
+  test('its session not at work, it says "Not written yet", plainly: nothing moves', async () => {
+    renderWithHost(canvas({ 'today.html': '1' }), host())
+    await screen.findByTitle('Today')
+    expect(unwritten().map(board => [board.dataset['unwritten'], board.textContent])).toEqual([['waiting', 'Not written yet']])
+    expect(unwritten()[0]!.querySelector('.text-shimmer, .animate-spin, .animate-pulse')).toBeNull()
+  })
+
+  test('shown alone, it is the same grey board', async () => {
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" writing="a.html" start={{ board: 'a.html' }} />, host())
+    await waitFor(() => expect(unwritten().map(board => board.textContent)).toEqual(['Writing A · Side…']))
+    expect(unwritten()[0]!.closest('[data-board-alone]')).toBeTruthy()
+  })
+})
+
 describe('a board that comes while the canvas is open', () => {
   const board = (file: string, x: number) => ({ file, title: file, x, y: 0, w: 1280, h: 800 })
   const canvas = (...more: Array<ReturnType<typeof board>>) => <DesignCanvas design={{ ...DESIGN, boards: [...DESIGN.boards, ...more] }} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" />

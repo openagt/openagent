@@ -32,11 +32,13 @@ import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
 import { useWorking } from './lib/session.js'
 import { showDesign, useShownDesign } from './lib/shown.js'
+import { NoDesignYet } from './Unwritten.js'
 import { statusTone, writingBoard } from './lib/words.js'
 
 // The Designs tab beside a session's chat: the designs the session made, live as its agent writes
 // them, the newest shown (or the one whose card in the chat was clicked), on the same canvas as Designs has, a board being written ringed; the
-// others a pick away in the title; and "Open in Designs". On a project's own page, the way to the
+// others a pick away in the title; and "Open in Designs". With no design yet and its agent at work,
+// a grey board saying one shows here as it is written. On a project's own page, the way to the
 // Designs page.
 
 /** How often the session's designs are read again: often, so each board shows as it is written. */
@@ -67,7 +69,8 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   const shown = designs.find(design => design.folder === picked) ?? designs[0]
 
   if (state === 'unknown') return <Waiting shape={<RowShapes rows={2} />} />
-  if (!shown) return <PaneNote>This session has made no design yet. Ask its agent for a mock.</PaneNote>
+  // Its agent at work, a design may be on its way: a grey board says it shows here, not a note that reads as the end.
+  if (!shown) return working ? <NoDesignYet /> : <PaneNote>This session has made no design yet. Ask its agent for a mock.</PaneNote>
   const made = shown.design
   return (
     <div className="flex min-h-0 flex-1 flex-col">

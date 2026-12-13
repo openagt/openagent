@@ -36,6 +36,7 @@ import { filledPlace, type Playing } from './lib/play.js'
 import { designPath } from './lib/route.js'
 import { withBoardView, withStates, type AloneSize, type BoardView } from './lib/states.js'
 import { Toolbar } from './Toolbar.js'
+import { Unwritten } from './Unwritten.js'
 import { LiveCursor } from './LivePeople.js'
 import type { DesignRoom, Pointer } from './lib/live.js'
 import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
@@ -43,7 +44,8 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
 // trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the foot's − / %
 // / + / Fit zoom at the middle. Each board's title stands above it, and the option picked has a
-// green ring. A board that comes while the canvas is open (the agent adds one) and stands out of
+// green ring. A board the design lists and nobody wrote yet is a grey board in its place, at once
+// (`Unwritten`): "Writing <title>…" while the design's session works. A board that comes while the canvas is open (the agent adds one) and stands out of
 // the view the person chose is said at the top, "→ 1 new", which goes to it (`NewBoards`). A board is a frame, which takes every wheel and pointer event over it: a clear
 // cover lies over each board, so the canvas gets them, and a double click lifts a board's cover, to
 // use the board itself, until Escape or a click beside it.
@@ -211,7 +213,7 @@ export function DesignCanvas({
   /** The boards written so far, each with its file's mark. */
   written: Readonly<Record<string, string>>
   at: CanvasAt
-  /** The board its session is writing now, by its file. */
+  /** The board its session is writing now, by its file: ringed. None: its session is not at work, and a board not written yet says so, not that it is being written. */
   writing?: string | undefined
   /** The canvas fits its boards again when this changes (another design shown). */
   fitKey: string
@@ -1604,7 +1606,11 @@ export function DesignCanvas({
         <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           {design.boards.map(board => (
             <div key={board.file} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
-              <BoardFrame key={redraws[board.file] ?? 0} board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} writing={board.file === writing} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} own={owns[board.file]} />
+              {written[board.file] === undefined ? (
+                <Unwritten board={board} working={writing !== undefined} scale={view.scale} />
+              ) : (
+                <BoardFrame key={redraws[board.file] ?? 0} board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} own={owns[board.file]} />
+              )}
             </div>
           ))}
         </div>
@@ -1612,17 +1618,20 @@ export function DesignCanvas({
       {pageBoard &&
         placed.map(where => (
           <div key={where.file} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
-            <BoardFrame
-              key={redraws[pageBoard.file] ?? 0}
-              own={owns[pageBoard.file]}
-              board={pageBoard}
-              at={{ ...at, file: pageBoard.file, stamp: written[pageBoard.file] }}
-              writing={pageBoard.file === writing}
-              state={states[pageBoard.file]}
-              onSays={says(pageBoard.file)}
-              link={linkOf(pageBoard.file)}
-              style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }}
-            />
+            {written[pageBoard.file] === undefined ? (
+              <Unwritten board={pageBoard} working={writing !== undefined} scale={where.scale} style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }} />
+            ) : (
+              <BoardFrame
+                key={redraws[pageBoard.file] ?? 0}
+                own={owns[pageBoard.file]}
+                board={pageBoard}
+                at={{ ...at, file: pageBoard.file, stamp: written[pageBoard.file] }}
+                state={states[pageBoard.file]}
+                onSays={says(pageBoard.file)}
+                link={linkOf(pageBoard.file)}
+                style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }}
+              />
+            )}
           </div>
         ))}
       {placed.map(where => {
