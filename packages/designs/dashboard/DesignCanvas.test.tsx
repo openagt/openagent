@@ -142,7 +142,7 @@ describe('marking a board up', () => {
     fireEvent.change(again, { target: { value: 'Use the brand green everywhere' } })
     fireEvent.keyDown(again, { key: 'Enter' })
     await waitFor(() => expect(onSend).toHaveBeenCalled())
-    // The pin stands on the picked board; the ask is of the design.
+    // The ask is of the design; it is kept with the picked board, which the agent's picture is of.
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html', text: 'Use the brand green everywhere', whole: true, marks: [] })
     expect((onSend.mock.calls[0]![0] as { element?: object }).element).toBeUndefined()
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' }), 'sent: the bar is gone').toBeNull())
@@ -761,6 +761,30 @@ describe('a thread open', () => {
     expect(pin).toBeLessThan(1000 - 328 - 320)
     expect(Number.parseFloat(beside.style.left)).toBeGreaterThan(pin)
     expect(Number.parseFloat(beside.style.left) + 320).toBeLessThanOrEqual(1000 - 328)
+  })
+
+  test('an ask of the whole design has no pin on the canvas, open or not, and is no "More comments"; opened, its thread stands at the canvas’s top right, clear of the page’s panel, and the canvas stays as it is', async () => {
+    // Three of them, as the bar sent them: each kept with the first board, at its top right corner.
+    const whole = (id: string, text: string): Comment => ({ ...ASKED, id, board: 'today.html', at: [1264, 16], whole: true, text })
+    const all = [whole('c1', 'Warmer colours'), whole('c2', 'Bigger type'), whole('c3', 'Less text'), { ...ASKED, id: 'c4', text: 'Make it green' }]
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const canvas = (focused: string | undefined) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={all} focused={focused} aside={328} onFocus={vi.fn()} />
+    const { rerender } = renderWithHost(canvas(undefined), host)
+    const pins = () => [...document.querySelectorAll<HTMLElement>('[data-pin]')].map(pin => pin.dataset['pin'])
+    await waitFor(() => expect(pins()).toEqual(['c4']))
+    expect(document.querySelector('[data-pins]'), 'no cluster of them at the first board’s corner').toBeNull()
+    // Out of view, they are no comments to go to: the one with a pin alone is.
+    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(pins()).toEqual([])
+    expect(screen.getByRole('button', { name: /^More comments/ }).textContent).toBe('More comments 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    const world = () => (screen.getByRole('application').querySelector(':scope > .origin-top-left') as HTMLElement).style.transform
+    const before = world()
+    rerender(canvas('c2'))
+    const thread = await screen.findByRole('region', { name: /^Thread: Bigger type/ })
+    expect(pins()).toEqual(['c4'])
+    expect([thread.style.left, thread.style.top]).toEqual([`${1000 - 328 - 8 - 320}px`, '8px'])
+    expect(world(), 'no pin to go to').toBe(before)
   })
 
   test('pins: the writer’s first letter, a dot while an answer is owed; near ones are one, with how many, which zooms in to them', async () => {

@@ -100,7 +100,7 @@ export interface Comment {
   /** Where its pin is: on its board, in the board's pixels; on the canvas, in design.json's. */
   at: [number, number]
   element?: PickedElement
-  /** An ask of the whole design, typed in the bar at the canvas's foot with nothing pointed at: about every board, though its pin stands on one. */
+  /** An ask of the whole design, typed in the bar at the canvas's foot with nothing pointed at: about every board. It has no pin; its board is the one the agent's picture is of. */
   whole?: true
   marks: Mark[]
   by: Writer

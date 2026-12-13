@@ -241,6 +241,30 @@ describe("a design's comments", () => {
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'reply', { folder: '2026-12-11_cart', id: 'c2', text: 'Bolder still' }))
   })
 
+  test('an ask of the whole design is no pin on the canvas: the list of comments and the history of asks hold it, and either opens its thread beside itself', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const WHOLE: Comment = { ...ASKED, id: 'c7', board: 'today.html', at: [1264, 16], whole: true, text: 'Warmer colours everywhere', marks: [], replies: [] }
+    const { element: _element, ...whole } = WHOLE
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : name === 'comments' ? [ASKED, whole] : null)))
+    const list = await allComments()
+    const row = await waitFor(() => {
+      const found = list.querySelector<HTMLElement>('[data-comment="c7"]')
+      expect(found).toBeTruthy()
+      return found!
+    })
+    expect(row.textContent).toContain('· The whole design')
+    expect([...document.querySelectorAll<HTMLElement>('[data-pin]')].map(pin => pin.dataset['pin'])).toEqual(['c1'])
+    fireEvent.click(within(row).getByRole('button', { name: /Warmer colours everywhere/ }))
+    const thread = await screen.findByRole('region', { name: /^Thread: Warmer colours everywhere/ })
+    expect(Number.parseFloat(thread.style.left) + 320, 'left of the list').toBeLessThanOrEqual(1000 - 328)
+    expect(document.querySelector('[data-pin="c7"]')).toBeNull()
+    fireEvent.click(within(thread).getByRole('button', { name: 'Close the thread' }))
+    // The history of asks has it too.
+    fireEvent.click(screen.getByRole('button', { name: "The agent's answers" }))
+    fireEvent.click(within(screen.getByRole('region', { name: "The agent's answers" })).getByRole('button', { name: /Warmer colours everywhere/ }))
+    expect(await screen.findByRole('region', { name: /^Thread: Warmer colours everywhere/ })).toBeTruthy()
+  })
+
   test('on a canvas too narrow for the list and a thread side by side, the list makes way for the thread', async () => {
     const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(560)
     try {

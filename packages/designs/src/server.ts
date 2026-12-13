@@ -257,7 +257,7 @@ export interface NewComment {
   width?: number
   element?: unknown
   marks?: unknown
-  /** An ask of the whole design, not of the board its pin stands on: from the bar at the canvas's foot, nothing pointed at. */
+  /** An ask of the whole design, not of the board it is kept with: from the bar at the canvas's foot, nothing pointed at. */
   whole?: boolean
 }
 

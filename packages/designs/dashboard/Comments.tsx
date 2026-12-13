@@ -51,8 +51,9 @@ export function keeps(shown: Shown, comment: SeenComment): boolean {
 
 const firstName = (name: string) => name.split(/\s+/)[0] ?? name
 
-/** Where a comment is, in a few words: its board's short title, or the canvas. */
+/** Where a comment is, in a few words: its board's short title, the canvas, or, an ask of the whole design, that. */
 const whereSaid = (comment: Comment, design: Design | undefined): string => {
+  if (comment.whole) return 'The whole design'
   if (comment.board === undefined) return 'On the canvas'
   const board = design?.boards.find(each => each.file === comment.board)
   return board ? boardShort(board) : comment.board

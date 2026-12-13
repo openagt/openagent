@@ -47,9 +47,9 @@ test('any other message is none of ours, whatever it quotes', () => {
   assert.equal(sentAsk(`Please read this:\n${askText(design, folder, comment, undefined)}`), undefined, 'only as the whole message')
 })
 
-test('an ask typed with nothing pointed at is about the whole design, and says on which board its pin and its picture are', () => {
+test('an ask typed with nothing pointed at is about the whole design, and says which board its picture is of', () => {
   const text = askText(design, folder, { ...comment, whole: true }, undefined)
-  assert.match(text, /\nAbout: the whole design, every board it means \(its pin stands on A · Big button, a\.html, where the picture is of\)\n/)
+  assert.match(text, /\nAbout: the whole design, every board it means \(the picture is of A · Big button, a\.html\)\n/)
   assert.doesNotMatch(text, /\nBoard: |Element: /)
   assert.equal(sentAsk(text)?.id, 'cabc12')
   // One about a board says the board and the element, as before.

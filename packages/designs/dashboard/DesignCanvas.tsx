@@ -86,7 +86,8 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // it, a drag draws with the pen's look and opens the box beside what was drawn, which is taken back
 // if the box is closed unsent. Each comment is a pin on its board, its card on hover; its marks are
 // drawn while it is open or pointed at. The pins drawn are the ones the page lists (`pins`): unsaid,
-// the threads not resolved. A comment opened from beside the canvas (the page's list of comments, its
+// the threads not resolved. An ask of the whole design (the foot's bar, nothing pointed at) has no
+// pin: it is about no place, and its thread opens at the canvas's top right. A comment opened from beside the canvas (the page's list of comments, its
 // asks, a link) is gone to: the canvas moves to its pin, zooming in if its board is too small to read,
 // and its thread opens beside it, clear of the page's panel (`aside`).
 
@@ -603,7 +604,8 @@ export function DesignCanvas({
   const ownPin = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (focused === undefined) pannedTo.current = undefined
-    if (focused === undefined || pannedTo.current === focused || !view || pageBoard || !focusedComment) return
+    // An ask of the whole design has no pin to go to.
+    if (focused === undefined || pannedTo.current === focused || !view || pageBoard || !focusedComment || focusedComment.whole) return
     const where = whereOf(focusedComment.board)
     if (!where) return
     pannedTo.current = focused
@@ -1100,7 +1102,7 @@ export function DesignCanvas({
   }
   const sendAsk = async (text: string): Promise<{ ok: true } | { ok: false; error: string }> => {
     const about = askAbout()
-    // About the whole design, its pin stands on the board shown alone, else the one picked, else the first.
+    // About the whole design, it is kept with one board, which the agent's picture is of: the one shown alone, else the one picked, else the first. No pin shows for it.
     const board = about ? boardOf(about.file) : (pageBoard ?? design.boards.find(each => each.file === design.picked) ?? design.boards[0])
     if (!onSend || !board) return { ok: false, error: 'The design has no board yet.' }
     const going = about ? goingWith(board.file) : []
@@ -1291,8 +1293,12 @@ export function DesignCanvas({
   /** Select edits the boards by hand: a double click types over words, it does not use the board. */
   const byHand = tool === 'select' && onHand !== undefined
 
-  /** Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not resolved. */
-  const pinned = (comment: Comment) => comment.id === focused || (!played && (pins ? pins.includes(comment.id) : comment.resolved === undefined))
+  /**
+   * Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not
+   * resolved. Never an ask of the whole design's: it is about no place, and lives in the asks' history
+   * and the list of comments.
+   */
+  const pinned = (comment: Comment) => !comment.whole && (comment.id === focused || (!played && (pins ? pins.includes(comment.id) : comment.resolved === undefined)))
   /** Whether a comment's marks are drawn clearly: it is open, or its pin or its card is pointed at. */
   const isLit = (comment: Comment) => comment.id === focused || comment.id === lit || comment.id === pinLit
   /** Whether what was made on a board (a comment, a drawing) fits the board as shown: in the view it was made on, a page at the width it had. */
@@ -1513,17 +1519,22 @@ export function DesignCanvas({
     return { pin: { left: at.x, top: at.y }, card: { left, top } }
   }
 
-  /** The thread open beside its pin: right of it, else left of it, kept in the view. None while its pin is not on the canvas. */
+  /**
+   * The thread open beside its pin: right of it, else left of it, kept in the view. None while its
+   * pin is not on the canvas. An ask of the whole design has no pin: its thread stands at the
+   * canvas's top right, whatever is shown.
+   */
   const threadAt = (comment: Comment): CSSProperties | undefined => {
-    const where = whereOf(comment.board)
-    if (!where) return undefined
-    const [x, y] = toScreen(where, comment.at)
     const w = 320
     // Clear of a panel of the page at the canvas's right.
     const free = size.w - aside
-    const left = x + 20 + w <= free - 8 ? x + 20 : Math.max(8, Math.min(x - 12 - w, free - 8 - w))
     // Its foot above the toolbar, and above the stack over it when there is one.
     const clear = Math.max(72, foot + 12)
+    if (comment.whole) return { left: Math.max(8, free - 8 - w), top: 8, maxHeight: Math.max(160, size.h - 8 - clear) }
+    const where = whereOf(comment.board)
+    if (!where) return undefined
+    const [x, y] = toScreen(where, comment.at)
+    const left = x + 20 + w <= free - 8 ? x + 20 : Math.max(8, Math.min(x - 12 - w, free - 8 - w))
     const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - clear - 188))
     return { left, top, maxHeight: Math.max(160, size.h - top - clear) }
   }

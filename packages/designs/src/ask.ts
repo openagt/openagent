@@ -32,8 +32,8 @@ export function askSize(board: Board, comment: Pick<Comment, 'width' | 'element'
 /** Where a comment is, in words: its board, the view it was in, the element. */
 function where(design: Design, comment: Comment): string[] {
   const board = design.boards.find(each => each.file === comment.board)
-  // Typed in the bar at the canvas's foot, nothing pointed at: about the design, not the board its pin stands on.
-  if (comment.whole) return [`About: the whole design, every board it means (its pin stands on ${board?.title ?? comment.board}, ${comment.board}, where the picture is of)`]
+  // Typed in the bar at the canvas's foot, nothing pointed at: about the design, not the board its picture is of.
+  if (comment.whole) return [`About: the whole design, every board it means (the picture is of ${board?.title ?? comment.board}, ${comment.board})`]
   return [
     `Board: ${board?.title ?? comment.board} (${comment.board})${comment.state !== undefined ? `, in the view "${comment.state}" (designs.state)` : ''}`,
     ...(comment.element ? [`Element: ${comment.element.label} (${comment.element.selector})`] : ['Element: the whole board']),
