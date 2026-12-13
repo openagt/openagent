@@ -43,7 +43,7 @@ test("a board's picture is drawn once per change of its file or its size, and ke
     assert.match(Buffer.from(first!.png, 'base64').toString(), /<p>first<\/p>/, 'the board as put, the bridge in it')
     assert.equal(first!.stale, undefined)
     assert.deepEqual(drawn, [{ w: 400, h: 300 }], "at the board's size")
-    assert.deepEqual((await kept()).map(name => name.replace(/\/[\d.]+-\d+_/, '/<mark>_')), [`${FOLDER}/a.html/<mark>_400x300.png`])
+    assert.deepEqual((await kept()).map(name => name.replace(/\/[\d.]+-\d+_/, '/<mark>_')), [`${FOLDER}/a.html/<mark>_200x150.png`])
     assert.deepEqual((await readdir(join(data, 'designs', FOLDER))).sort(), ['a.html', 'design.json'], "nothing written in the project's data")
 
     // Asked again, by this server or the next one started: read from its file.
@@ -65,7 +65,7 @@ test("a board's picture is drawn once per change of its file or its size, and ke
     await put(FOLDER, { 'design.json': json([{ file: 'a.html', w: 390, h: 844 }]) })
     assert.equal((await pictures.of(data, FOLDER, 'a.html', true))!.stale, undefined)
     assert.deepEqual(drawn.at(-1), { w: 390, h: 844 })
-    assert.deepEqual((await kept()).map(name => name.replace(/^.*_/, '')), ['390x844.png'])
+    assert.deepEqual((await kept()).map(name => name.replace(/^.*_/, '')), ['195x422.png'])
 
     // None to have: a board not written yet, one the design does not have, a design that is not there.
     await put(FOLDER, { 'design.json': json([{ file: 'a.html' }, { file: 'b.html' }]) })

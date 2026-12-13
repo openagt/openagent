@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import type { AgentMeta } from '../../src/index.js'
 import type { AgentCalls, ContextPick, RunEvent, RunOptions } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
-import { agentOutcome, cardOutcome, pendingChoices, shownStatus } from '../lib/live-state.js'
+import { agentOutcome, cardOutcome, isAgentActive, pendingChoices, shownStatus } from '../lib/live-state.js'
 import { personAsked } from '../../src/asks-person.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
@@ -210,8 +210,11 @@ export function AgentView({
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so
   // both are right from the first frame.
-  // A message or an answer on its way ended no turn: the run goes on with it.
-  const outcome = working || shownSending !== undefined ? undefined : (agentOutcome(shown) ?? (card ? cardOutcome(card.status) : undefined))
+  // A message or an answer on its way ended no turn: the run goes on with it. Nor did a question
+  // answered whose record still says it waits, the run's log showing its next turn going on: the
+  // record says so a poll later.
+  const answered = card?.status === 'waiting' && isAgentActive(shown) && agentOutcome(shown) === undefined && shown.some(event => event.kind === 'end' && event.waiting === true)
+  const outcome = working || shownSending !== undefined || answered ? undefined : (agentOutcome(shown) ?? (card ? cardOutcome(card.status) : undefined))
   // Whether this run's own facts are in, so the bar shows them together: its log (for an ended
   // run; a running one streams it). Before then the bar names the run and nothing else, never
   // facts left from the run before. A run seen before is ready at once, from what was read last
@@ -253,8 +256,9 @@ export function AgentView({
   // events say a question waits or how the last turn ended. Its current request's, the newest it
   // opened: one merged before it is not.
   const merged = card !== undefined && currentPr(card)?.state === 'merged'
+  // A question stays in the log until the run's next turn starts: its answer on the way, it is asked no more.
   const status = ready
-    ? shownStatus(live === null && !going ? null : going, feedLive && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
+    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
     : live === false && card
       ? shownStatus(false, false, cardOutcome(card.status), merged)
       : undefined

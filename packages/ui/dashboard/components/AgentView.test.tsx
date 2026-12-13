@@ -509,10 +509,15 @@ describe('a question the agent stopped on', () => {
 
   test('answered, the bar says the run works at once, not that it waits: its record says so seconds later', async () => {
     onAgent.mockResolvedValue(asked)
-    render(withAsk(view({ events: asked })))
+    const { rerender } = render(withAsk(view({ events: asked })))
     await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('waiting'))
     fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
     await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('running'))
+    // Its next turn starts while the list of runs still says it waits: it works.
+    const goneOn = [...asked, { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which database?', 'SQLite') } }] as RunEvent[]
+    rerender(withAsk(view({ events: goneOn, card: { status: 'waiting' } })))
+    await new Promise(r => setTimeout(r, 50))
+    expect(screen.getByTestId('bar-status').textContent).toBe('running')
   })
 
   test('once the agent has gone on, the card is gone', async () => {
