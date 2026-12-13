@@ -1,7 +1,7 @@
 import type { ModuleAgent, ModuleHost } from '@openagt/ui/module'
 import type { Design } from '../../src/design.js'
-import { useMemo } from 'react'
-import { owed, type Comment } from '../../src/thread.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { asksOf, owed, type Comment } from '../../src/thread.js'
 import type { Reach } from '../CommentBox.js'
 import { sessionName, useAgent } from './list.js'
 
@@ -33,16 +33,71 @@ export interface AskWork {
 }
 
 /**
+ * How long a fresh ask is on its way: its session not seen at work in that time, nobody is at work
+ * on it, and it is not answered.
+ */
+export const WAKING_MS = 30_000
+
+/** When the newest ask that waits on the agent was sent; none when none waits. */
+export function lastOwed(comments: readonly Comment[]): string | undefined {
+  return comments
+    .filter(owed)
+    .map(comment => asksOf(comment).at(-1)!.at)
+    .sort()
+    .at(-1)
+}
+
+/** Whether `at` was less than `ms` ago, said again when that time is over. */
+function useWithin(at: string | undefined, ms: number): boolean {
+  const left = at === undefined ? 0 : Date.parse(at) + ms - Date.now()
+  const [, setOver] = useState(0)
+  useEffect(() => {
+    if (left <= 0) return
+    const timer = setTimeout(() => setOver(n => n + 1), left)
+    return () => clearTimeout(timer)
+    // `at` says when it is over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [at, ms])
+  return left > 0
+}
+
+/**
  * The session a design's asks go to, read every little while: what the Ask card says. And, while
- * an ask waits on its answer and the session runs, the agent at work on it (`work`): the session
- * is read every couple of seconds then, so the canvas says "Thinking…" soon after an ask is sent
- * and stops saying it soon after the answer.
+ * an ask waits on its answer, the agent at work on it (`work`): from the moment the ask is sent,
+ * its session waking, then for as long as the session runs. The session is read every couple of
+ * seconds then, so the canvas stops saying "Thinking…" soon after the answer. A session not seen at
+ * work {@link WAKING_MS} after the ask, or stopped before it was, is not at work on it.
  */
 export function useReach(host: ModuleHost, projectId: string, design: Design | undefined, comments: readonly Comment[]): { session: string | undefined; agent: ModuleAgent | null | undefined; reach: Reach; work: AskWork | undefined } {
   const session = askedSession(design, comments)
-  const owing = comments.some(owed)
-  const agent = useAgent(host, projectId, session, owing ? 2_000 : 15_000)
-  const working = owing && session !== undefined && agent?.status === 'running' ? sessionName(agent) : undefined
-  const work = useMemo((): AskWork | undefined => (working === undefined || session === undefined ? undefined : { name: working, stop: () => host.stopRun(projectId, session) }), [host, projectId, session, working])
+  const asked = lastOwed(comments)
+  const agent = useAgent(host, projectId, session, asked !== undefined ? 2_000 : 15_000)
+  const running = agent?.status === 'running'
+  // The ask its session was seen at work on, or was stopped before it was: that one is on its way no more.
+  const [taken, setTaken] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    if (running && asked !== undefined) setTaken(asked)
+  }, [running, asked])
+  const fresh = useWithin(asked, WAKING_MS)
+  const waking = asked !== undefined && !running && fresh && taken !== asked
+  const now = useRef({ session, asked, waking })
+  now.current = { session, asked, waking }
+  // A page left has nothing on its way.
+  useEffect(() => () => void (now.current = { ...now.current, waking: false }), [])
+  const stop = useCallback(async (): Promise<{ ok: true } | { ok: false; error: string }> => {
+    const stopNow = async (): Promise<{ ok: true } | { ok: false; error: string }> => (now.current.session === undefined ? { ok: false, error: 'Its session has not started yet.' } : host.stopRun(projectId, now.current.session))
+    const { asked, waking } = now.current
+    let done = await stopNow()
+    if (!done.ok && waking) {
+      // A session still waking may have nothing to stop yet: Stop waits until it is at work, or is found not to come, and stops it then.
+      while (now.current.waking && now.current.asked === asked) await new Promise(resolve => setTimeout(resolve, 500))
+      done = await stopNow()
+    }
+    // Stopped before it was seen at work: its ask is on its way no more.
+    if (done.ok) setTaken(asked)
+    return done
+  }, [host, projectId])
+  const name = asked === undefined || !(running || waking) ? undefined : agent ? sessionName(agent) : 'The agent'
+  const work = useMemo((): AskWork | undefined => (name === undefined ? undefined : { name, stop }), [name, stop])
   return { session, agent, reach: agent === undefined && session !== undefined ? undefined : reachWords(agent), work }
 }

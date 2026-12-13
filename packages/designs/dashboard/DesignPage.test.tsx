@@ -3,6 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignPage } from './DesignPage.js'
+import { WAKING_MS } from './lib/reach.js'
 import { designsHost, listed } from './test-host.js'
 import type { Comment } from '../src/thread.js'
 
@@ -231,6 +232,36 @@ describe("a design's comments", () => {
     const waiting = await openThread(/And the total bolder/)
     expect(within(waiting).getByText(/Answer owed/)).toBeTruthy()
     expect(screen.queryByText('Thinking…')).toBeNull()
+  })
+
+  test('"Thinking…" shows from the moment an ask is sent to a session that had ended, its session waking; Stop pressed then stops the session once it is at work; then the pill follows the session', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made: new Date().toISOString() }] : null)
+    let status: 'done' | 'running' = 'done'
+    const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const stopRun = vi.fn(async () => (status === 'running' ? { ok: true as const } : { ok: false as const, error: 'Nothing to stop.' }))
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [], { agents, stopRun }))
+    const pill = await screen.findByRole('status', { name: 'Cart page design is working on your ask' })
+    expect(pill.textContent).toBe('Thinking…')
+    // Nothing to stop yet: Stop waits for the session, and says nothing of it.
+    fireEvent.click(within(pill).getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(stopRun).toHaveBeenCalledTimes(1))
+    status = 'running'
+    await waitFor(() => expect(stopRun).toHaveBeenCalledTimes(2), { timeout: 5_000 })
+    expect(screen.queryByText('Nothing to stop.')).toBeNull()
+    // Stopped, its session ended: nobody is at work on the ask, however fresh it is.
+    status = 'done'
+    await waitFor(() => expect(screen.queryByText('Thinking…')).toBeNull(), { timeout: 5_000 })
+  }, 15_000)
+
+  test('an ask whose session is not seen at work in time is on its way no more: no "Thinking…", its answer owed', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    const made = new Date(Date.now() - WAKING_MS + 1_500).toISOString()
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made }] : null)
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [{ id: 'run-1', status: 'done', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }]))
+    expect(await screen.findByText('Thinking…')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('Thinking…')).toBeNull(), { timeout: 3_000 })
+    expect(within(await openThread(/And the total bolder/)).getByText(/Answer owed/)).toBeTruthy()
   })
 
   test('a session just started for an ask, not listed at first, is asked for again within a couple of seconds: "Thinking…" shows soon', async () => {
