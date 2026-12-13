@@ -7,7 +7,8 @@
 // 2. A missing package gets a first version, a placeholder: npm trusts a workflow only for a package
 //    that exists. The release run of step 4 replaces it at once.
 // 3. `npm trust github` connects each package not connected yet to the release workflow.
-// 4. The release workflow runs: npm drops a new connection that publishes nothing within 2 days.
+// 4. Once npm lists the placeholders, the release workflow runs: npm drops a new connection that
+//    publishes nothing within 2 days.
 //    Then every package must have been published by it.
 //
 // npm asks for 2FA at the first call that needs it and offers to skip it for the next 5 minutes:
@@ -168,7 +169,12 @@ async function main(scratch) {
   }
   if (failed.length > 0) throw new Error(`Not connected: ${failed.join(', ')}. Run this again; npm's answer above says why.`)
 
-  // 4. The release that uses the connections
+  // 4. The release that uses the connections, once npm's registry lists the placeholders: it lists a new
+  //    package a minute or more after it is published, and the release stops at one it does not list.
+  const unlisted = await waitUntil(missing, async pkg => (await packument(pkg.name)) !== null, { log: console.log })
+  if (unlisted.length > 0) {
+    throw new Error(`Not listed by npm after ${LISTING_TIMEOUT_MS / 60_000} minutes: ${unlisted.map(pkg => pkg.name).join(', ')}. Run this again.`)
+  }
   console.log(`\nRunning ${RELEASE_WORKFLOW}: each new connection must publish within 2 days, or npm drops it.`)
   const since = new Date(Date.now() - 60_000).toISOString()
   execFileSync('gh', ['workflow', 'run', RELEASE_WORKFLOW, '--repo', repo, '--ref', 'main'], { stdio: 'inherit' })
