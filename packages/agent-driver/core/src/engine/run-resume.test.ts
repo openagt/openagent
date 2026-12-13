@@ -552,6 +552,22 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
   }
 })
 
+test("a resume a row asks for with its plugin goes with that plugin, switched off in the run's project: its steps run, and its mark keeps it with the row; a person's resume after it goes without (#2770)", async () => {
+  const repo = await testRepo()
+  try {
+    const legs: string[] = []
+    const replies = defineModule({ name: 'replies', plugin: { scope: 'project' }, hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'owed', run: ctx => void legs.push(ctx.resume?.text ?? ctx.prompt) }] } })
+    const modules = () => testModules({ also: [replies] })
+    const outcome = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Fixed.' }] }), now: () => NOW, modules: modules() })
+    await resumeRun(repo, { id: outcome.id, text: 'Wrong place', row: 'reply', plugin: 'replies', driver: new FakeDriver({ turns: [{ text: 'Moved.' }] }), now: () => NOW, modules: modules() })
+    assert.deepEqual(runnerMark((await findRun(repo, outcome.id))!)?.resumed?.plugin, 'replies')
+    await resumeRun(repo, { id: outcome.id, text: 'Thanks.', driver: new FakeDriver({ turns: [{ text: 'Welcome.' }] }), now: () => NOW, modules: modules() })
+    assert.deepEqual(legs, ['Wrong place'], "off in the project: only the row's leg went with it")
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test("the agent is told who a message is from when that is not the session's person, and nothing of who pressed Stop on its last turn", async () => {
   const repo = await testRepo()
   try {

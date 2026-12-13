@@ -145,6 +145,12 @@ export interface SkillsOptions {
 export interface PluginsOptions {
   /** The enabled plugins this run goes without, by name: the loader calls none of their run hooks for it, so it gets none of their skills. A core module named here is still on. */
   without?: string[]
+  /**
+   * The plugins this leg goes with, by name, switched on where the run is or not: the loader calls
+   * their run hooks for it, so it gets their skills and their steps. A scheduler's row that resumes
+   * a run of another project brings its own plugin so (#2770). One named in `without` too goes without.
+   */
+  with?: string[]
 }
 
 /** profiles' slice: the profile the run is on, whose options it gets under the ones picked for it. */

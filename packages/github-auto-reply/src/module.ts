@@ -1,12 +1,12 @@
-import { callerEnv, defineModule, OPENAGENT_DIR, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
+import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
-import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
 import { ANSWER_ISSUE, REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
-import { LOOK_EVERY_MS, lookUnheard, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its callers' and their teammates' next words where it was called, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
@@ -59,12 +59,26 @@ export function unheardRun(start: UnheardStart, caller: TeamCaller | undefined, 
   return { id: runIdFrom(startedAt), startedAt, mark: true, prompt: start.prompt, attached: start.attached, for: start.for, row: REPLY, calledBy: start.by, gitAccount: start.account, env: callerEnv(caller) }
 }
 
-/** The resume of that session with its caller's next words: the reply row's, for their writer when one person wrote them. */
+/** The plugin's name: a run its watcher wakes goes on with it, wherever it is switched off. */
+export const PLUGIN = 'github-auto-reply'
+
+/**
+ * The resume of a thread's session with the next words there: the reply row's, for their writer when one person wrote
+ * them, with this plugin, so a run of a project that has it off still gets its command and its owed list (#2770).
+ */
 export function unheardResume(id: string, text: string, by: string | undefined): SpawnedResume {
-  return { id, text, row: REPLY, ...(by !== undefined ? { calledBy: by } : {}) }
+  return { id, text, row: REPLY, plugin: PLUGIN, ...(by !== undefined ? { calledBy: by } : {}) }
 }
 
-/** The watcher's hands on this machine: its accounts' notifications, and the sessions with no project in the sessions home. */
+/** Every run of this machine where it is kept: the sessions with no project, and each project's on this computer's list, as each stands. */
+async function everyRun(app: AppContext): Promise<PlacedRun[]> {
+  const projects = await app.settings.get(PROJECTS).catch((): { path: string }[] => [])
+  const homes = [sessionsHome(), ...projects.map(project => project.path)]
+  const each = await Promise.all(homes.map(async home => Promise.all((await listRuns(home).catch(() => [])).map(async card => ({ card: await workingCard(home, card).catch(() => card), home })))))
+  return each.flat()
+}
+
+/** The watcher's hands on this machine: its accounts' notifications, and its runs, of every project and none. */
 export function unheardDeps(app: AppContext): UnheardDeps {
   const home = sessionsHome()
   const gh = nodeGhRunner()
@@ -74,7 +88,8 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     covered: () => coveredBy(app),
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
     calledAs: (writer, named) => calledAs(writer, { named }),
-    runs: async () => Promise.all((await listRuns(home).catch(() => [])).map(card => workingCard(home, card).catch(() => card))),
+    runs: () => everyRun(app),
+    runsAs: () => runsAccountDir()?.login,
     host: hostname(),
     notReady: async account => {
       const ready = await readyToRun(home, undefined, { login: account })
@@ -86,13 +101,13 @@ export function unheardDeps(app: AppContext): UnheardDeps {
       const caller = teammateOf(await readTeam(teamPath(process.env)), start.by)
       await startRun(home, unheardRun(start, caller, new Date().toISOString()))
     },
-    hand: (run, message) => handWhileWorking(home, run.id, message),
+    hand: (run, message) => handWhileWorking(run.home, run.card.id, message),
     resume: async (run, text, by) => {
-      if ((await lockHolder(home, run.id, isPidAlive)) !== undefined) return false
-      await startResume(home, unheardResume(run.id, text, by))
+      if ((await lockHolder(run.home, run.card.id, isPidAlive)) !== undefined) return false
+      await startResume(run.home, unheardResume(run.card.id, text, by))
       return true
     },
-    owed: run => owedPath(home, run),
+    owed: run => owedPath(run.home, run.card.id),
     owedFor: (thread, account) => owedForPath(home, thread, account),
     keptAt: join(home, OPENAGENT_DIR, 'github-auto-reply', 'unheard.json'),
     log: line => console.log(line),
@@ -135,7 +150,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758).
  */
 export default defineModule({
-  name: 'github-auto-reply',
+  name: PLUGIN,
   // Its skill's row is the scheduler's: switched on, Automations comes on with it, which switches the row on and starts the scheduler.
   plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.', needs: ['scheduled-agents'] },
   hooks: {

@@ -31,8 +31,9 @@ test("a check runs with the folders of the commands the plugins' skills name fir
   assert.equal(checkPath({}, '/usr/bin'), '/usr/bin')
 })
 
-test("a run a row's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home", async () => {
+test("a run a row's check names goes on where it was started: the project's own in the project, a session with no project that worked on a copy of it in the sessions home, another project's in that project", async () => {
   const repo = await testRepo()
+  const other = await testRepo()
   const config = await realpath(await mkdtemp(join(tmpdir(), 'scheduler-sessions-')))
   const before = process.env.XDG_CONFIG_HOME
   process.env.XDG_CONFIG_HOME = config
@@ -43,12 +44,16 @@ test("a run a row's check names goes on where it was started: the project's own 
     const session = '2026-12-04T20-44-14-819Z'
     await writeRun(repo, { id: own, startedAt: '2026-12-04T20:00:00.000Z', status: 'done' }, [])
     await writeRun(home, { id: session, startedAt: '2026-12-04T20:44:14.819Z', status: 'done' }, [])
+    const elsewhere = '2026-12-13T12-30-59-325Z'
+    await writeRun(other, { id: elsewhere, startedAt: '2026-12-13T12:30:59.325Z', status: 'done', caller: { runner: { repos: [{ name: 'repo', from: repo }] } } }, [], { projects: async () => [repo, other] })
     assert.equal(await runHome(repo, own), repo)
     assert.equal(await runHome(repo, session), home)
+    assert.equal(await runHome(repo, elsewhere), other, 'its own project, where its record and its lock are')
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
     await removeRepo(repo)
+    await removeRepo(other)
     await rm(config, { recursive: true, force: true })
   }
 })

@@ -61,6 +61,7 @@ test('run --detach --resume spawns the resume of a recorded run and answers its 
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'read it all', context: 'full' }), ['run', '--resume', 'r1', 'read it all', '--context', 'full'])
     assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply'])
     assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply', calledBy: 'rom' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply', '--called-by', 'rom'])
+    assert.deepEqual(resumeArgs({ id: 'r1', text: '/reply', row: 'reply', plugin: 'github-auto-reply' }), ['run', '--resume', 'r1', '/reply', '--row', 'reply', '--plugin', 'github-auto-reply'])
     // The images a text goes with, each by its name in the image store: one flag apiece.
     const images = [`${'a'.repeat(64)}.png`, `${'b'.repeat(64)}.jpg`]
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'and these?', images }), ['run', '--resume', 'r1', 'and these?', '--image', images[0], '--image', images[1]])

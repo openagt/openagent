@@ -108,6 +108,23 @@ test('a session with no project that had a copy of the repo is listed among its 
   }
 })
 
+test("another project's run that had a copy of the repo is that project's: neither listed here nor shown", async () => {
+  const R0 = '2026-07-05T12-00-00-000Z'
+  const { agents, cleanup } = await rig(1, {
+    ...RUNS,
+    [`../${COPIES_DIR}/c@c/${R0}.json`]: JSON.stringify(card(R0, { intent: 'in the app', projectDir: '/work/app', caller: { copyPrs: [{ repo: 'lib', number: 59, url: 'https://github.com/me/lib/pull/59' }] } })),
+    [`../${COPIES_DIR}/c@c/${R0}.jsonl`]: '{"kind":"said","text":"Opened the pull request."}\n',
+  })
+  try {
+    const [a] = agents
+    assert.deepEqual((await run(a!, [])).json.map((c: { id: string }) => c.id), [R3, R2, R1])
+    assert.equal((await run(a!, ['show', R0])).code, 1)
+    assert.equal((await runsRead(rpcHost({ root: agents[0]! }), { limit: 5 })).some(run => run.id === R0), false)
+  } finally {
+    await cleanup()
+  }
+})
+
 test('the bare command caps at the default limit', async () => {
   const many: Record<string, string> = {}
   for (let i = 0; i < DEFAULT_LIMIT + 5; i++) {

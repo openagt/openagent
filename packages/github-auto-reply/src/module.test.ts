@@ -3,12 +3,13 @@ import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import replies, { BRINGS_COMMENTS, seeIssue, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
-import { readRunLine, resumeArgs, runArgs } from '@openagt/agent-driver'
+import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AppContext, ProjectRef, RunContext } from '@openagt/hooks'
+import { createHooks, type AppContext, type ProjectRef, type RunContext } from '@openagt/hooks'
+import { memoryStore } from '@openagt/hooks/testing'
 
 // GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
 
@@ -133,7 +134,7 @@ test("a session the watcher starts, and its resume, are lines agent-runner's run
   assert.deepEqual({ row: line.values.row, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { row: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
   assert.equal(run.gitAccount, 'suleimansh-agent')
   const resume = readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh')).slice(1))
-  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', calledBy: 'suleimansh' })
+  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a run of a project that has it off goes on with it (#2770)')
   // Words of more than one person resume it for nobody in particular: still the reply row's.
   assert.equal(readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', undefined)).slice(1)).calledBy, undefined)
 })
@@ -146,4 +147,20 @@ test("the watcher's start spawns the real agent-runner, which reads its line and
     assert.match(err.message, /the run's process ended before it took the run: no distribution was handed down/)
     return true
   })
+})
+
+test("#2770: a run woken by the reply row of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
+  const hooks = createHooks([{ module: { name: 'store', hooks: { 'store.backend': memoryStore() } } }, { module: replies }])
+  const app: ProjectRef = { id: 'vike-app', name: 'vike-app', dir: '/projects/vike-app' }
+  const id = '2026-12-13T12-30-59-325Z'
+  assert.equal(await hooks.enabled(replies.name, app), false, 'off in its project')
+  assert.deepEqual(await hooks.steps({ project: app, options: {} }), [], 'a leg of its own gets nothing of it')
+  // The resume of release-me's reply row names the plugin its skill is: the leg goes with it.
+  assert.equal(readRunLine(resumeArgs({ id, text: '/reply', row: 'reply', plugin: replies.name }).slice(1)).values.plugin, 'github-auto-reply')
+  const options = withPlugin({}, replies.name)
+  assert.deepEqual((await hooks.skills({ project: app, options })).map(skill => [skill.name, skill.command]), [['reply', 'github-auto-reply'], ['answer-issue', 'github-auto-reply']], 'its command on the PATH')
+  const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
+  for (const step of await hooks.steps({ project: app, options })) await step.run(leg)
+  assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
+  assert.ok(leg.context.includes(BRINGS_COMMENTS), 'told how to clear one')
 })

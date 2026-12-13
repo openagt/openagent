@@ -105,6 +105,8 @@ export interface SpawnedResume {
   effort?: string
   /** The scheduler's row that resumes the run (`run --resume --row`), kept on its mark. */
   row?: string
+  /** The plugin whose skill gives that row (`run --resume --plugin`): the leg goes with it, switched on where the run is or not. */
+  plugin?: string
   /** Whose words on the git host that row resumes it for (`run --resume --called-by`), by their username. */
   calledBy?: string
   /** How far the run takes its work from here on (`run --resume --publish`): a level, or `nothing`; its record's level when absent. */
@@ -129,6 +131,7 @@ export function resumeArgs(run: SpawnedResume): string[] {
   if (run.model !== undefined) args.push('--model', run.model)
   if (run.effort !== undefined) args.push('--effort', run.effort)
   if (run.row !== undefined) args.push('--row', run.row)
+  if (run.plugin !== undefined) args.push('--plugin', run.plugin)
   if (run.calledBy !== undefined) args.push('--called-by', run.calledBy)
   if (run.publish !== undefined) args.push('--publish', run.publish)
   if (run.repos !== undefined && run.repos.length > 0) args.push(`--repos=${run.repos.join('\n')}`)
@@ -362,6 +365,7 @@ export async function resumeProject(
     ...(opts.model !== undefined ? { model: opts.model } : {}),
     ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
     ...(opts.row !== undefined ? { row: opts.row } : {}),
+    ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}),
     ...(opts.calledBy !== undefined ? { calledBy: opts.calledBy } : {}),
     ...(opts.publish !== undefined ? { publish: publishChange(opts.publish) ?? null } : {}),
     ...(opts.repos !== undefined && opts.repos.length > 0 ? { repos: opts.repos } : {}),

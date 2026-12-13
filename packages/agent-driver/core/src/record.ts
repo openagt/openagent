@@ -9,11 +9,12 @@
 export const RUNS_DIR = 'agents'
 
 /**
- * Where a project's data keeps the records of the sessions with no project that had a copy of it:
- * `sessions/<who>/<id>.json` and `<id>.jsonl`, the same two files as the session's own record in
- * the sessions home, written there too each time it is. Beside the project's own runs, not among
- * them: what works on the project's runs (its sweep, its scheduler) never takes one for its own.
- * The project's logs read both.
+ * Where a project's data keeps the records of the runs of elsewhere that had a copy of it: a
+ * session with no project's, and a run of another project's. `sessions/<who>/<id>.json` and
+ * `<id>.jsonl`, the same two files as the run's own record, written there too each time it is.
+ * Beside the project's own runs, not among them: what works on the project's runs (its sweep, its
+ * scheduler) never takes one for its own. The project's reply check hears the pull requests they
+ * opened in its repository; its logs list the sessions with no project among them.
  */
 export const COPIES_DIR = 'sessions'
 
@@ -68,6 +69,12 @@ export interface RunCard {
   contextWindow?: number
   /** The writer's own record, under one key: stored as given, never read. */
   caller?: Record<string, unknown>
+  /**
+   * On the copy of a run in a project that another project's data keeps (`COPIES_DIR`): the folder
+   * of the project the run is in, where its own record is and where it goes on. None on a run's own
+   * record, nor on a session with no project's copy, which goes on in the sessions home.
+   */
+  projectDir?: string
 }
 
 /** A card as a list of runs says it: with the person it is kept under, by their email, the folder its files are in. */
@@ -167,7 +174,7 @@ export function personDir(email: string | undefined): string {
 }
 
 /** The fields this package knows; every other field on a card is the writer's and passes through. */
-const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'caller']
+const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'caller', 'projectDir']
 
 /**
  * A card read back from its file: the package's fields, each kept only when it has the right
@@ -189,7 +196,7 @@ export function parseRunCard(json: string): RunCard | undefined {
   const r = raw as Record<string, unknown>
   if (typeof r['id'] !== 'string' || !isRunId(r['id']) || typeof r['startedAt'] !== 'string' || !isStatus(r['status'])) return undefined
   const card: RunCard = { id: r['id'], startedAt: r['startedAt'], status: r['status'] }
-  for (const key of ['endedAt', 'turnStartedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch'] as const) {
+  for (const key of ['endedAt', 'turnStartedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'projectDir'] as const) {
     if (typeof r[key] === 'string') card[key] = r[key]
   }
   if (typeof r['cost'] === 'number') card.cost = r['cost']
@@ -210,8 +217,8 @@ export function parseRunCard(json: string): RunCard | undefined {
  * pretty, one trailing newline.
  */
 export function formatRunCard(card: RunCard): string {
-  const { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, caller, ...theirs } = card
-  const ordered = { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, ...theirs, caller }
+  const { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, projectDir, caller, ...theirs } = card
+  const ordered = { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, projectDir, ...theirs, caller }
   return JSON.stringify(ordered, null, 2) + '\n'
 }
 

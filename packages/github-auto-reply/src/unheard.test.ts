@@ -6,15 +6,18 @@ import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
 import { MAYBE_NOT_FOR_YOU } from './replies.js'
-import { leftPath, readLeft, readOwed } from './owed.js'
-import { lookUnheard, unheardPrompt, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { readOwed } from './owed.js'
+import { lookUnheard, sessionsLinked, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
-// A ping of an agent account on a repository no project here reads (#2758): heard by the account's
-// notifications, a session with no project started for it, the caller's next words handed to it.
+// What people write to an agent account on a repository no project here reads (#2758, #2770): heard by
+// the account's notifications, a session with no project started for a ping, every word on a thread a
+// session of this machine is on handed to it, in whatever project it is.
 
 const START = '2026-12-12T10:00:00.000Z'
 const LATER = '2026-12-12T10:01:00.000Z'
 const THREAD = 'https://github.com/nitedani/slopzero/issues/2'
+/** The sessions home, as a run kept there names it. */
+const HOME = '/sessions'
 
 /** A notification of the account's, on issue `number` of `repo`. */
 const notification = (repo: string, number: number, type = 'Issue') => ({ reason: 'mention', subject: { type, url: `https://api.github.com/repos/${repo}/issues/${number}` }, repository: { full_name: repo } })
@@ -26,6 +29,11 @@ interface World {
   notifications: unknown[]
   thread: Record<string, unknown>
   comments: unknown[]
+  /** Every comment of the thread, as its first page lists them; its new ones when not said. */
+  history?: unknown[]
+  /** A pull request's line comments and reviews. */
+  lines?: unknown[]
+  reviews?: unknown[]
   /** The 👀 already on words, as `takenElsewhere` answers them: `<id> <login>`. */
   eyes?: { id: string; login: string }[]
 }
@@ -33,16 +41,21 @@ interface World {
 /** A fake GitHub as each account, a fake sessions home, and what each was asked to do. */
 async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'unheard-'))
+  /** Where the run `id` kept at `home` owes, in this test's folder. */
+  const owedOf = (id: string, home = HOME) => join(dir, encodeURIComponent(home), `${id}.github-owed.json`)
   const asked: { as: string; args: string[] }[] = []
   const started: UnheardStart[] = []
-  const handed: { run: string; text: string }[] = []
-  const resumed: { run: string; text: string; by?: string }[] = []
+  const handed: { run: string; home: string; text: string }[] = []
+  const resumed: { run: string; home: string; text: string; by?: string }[] = []
   let now = Date.parse(START)
   const ghAs = async (login: string): Promise<GhRunner> => async args => {
     asked.push({ as: login, args })
     const path = args[1] ?? ''
     if (path.startsWith('notifications')) return JSON.stringify(world.notifications)
     if (/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(path)) return JSON.stringify(world.thread)
+    if (/\/pulls\/\d+\/comments\?/.test(path)) return JSON.stringify(world.lines ?? [])
+    if (/\/pulls\/\d+\/reviews\?/.test(path)) return JSON.stringify(world.reviews ?? [])
+    if (/\/comments\?per_page=100$/.test(path)) return JSON.stringify(world.history ?? world.comments)
     if (/\/comments\?/.test(path)) return JSON.stringify(world.comments)
     const query = args.find(arg => arg.startsWith('query='))
     if (query?.includes('reactions(content: EYES')) {
@@ -61,9 +74,9 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     host: 'this-box',
     notReady: async () => undefined,
     start: async start => void started.push(start),
-    hand: async (run, message) => (handed.push({ run: run.id, text: message.text }), true),
-    resume: async (run, text, by) => (resumed.push({ run: run.id, text, ...(by !== undefined ? { by } : {}) }), true),
-    owed: run => join(dir, `${run}.github-owed.json`),
+    hand: async (run, message) => (handed.push({ run: run.card.id, home: run.home, text: message.text }), true),
+    resume: async (run, text, by) => (resumed.push({ run: run.card.id, home: run.home, text, ...(by !== undefined ? { by } : {}) }), true),
+    owed: run => owedOf(run.card.id, run.home),
     owedFor: (thread, account) => join(dir, `for ${encodeURIComponent(thread)} ${account}.github-owed.json`),
     keptAt: join(dir, 'unheard.json'),
     now: () => now,
@@ -76,7 +89,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     await lookUnheard(deps)
   }
   const eyed = () => asked.filter(one => one.args.some(arg => arg.includes('addReaction'))).map(one => ({ as: one.as, ids: [...one.args.join(' ').matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]) }))
-  return { at: (iso: string) => void (now = Date.parse(iso)), dir, deps, asked, started, handed, resumed, looks, eyed, again: () => lookUnheard(deps), done: () => rm(dir, { recursive: true, force: true }) }
+  return { at: (iso: string) => void (now = Date.parse(iso)), dir, owedOf, deps, asked, started, handed, resumed, looks, eyed, again: () => lookUnheard(deps), done: () => rm(dir, { recursive: true, force: true }) }
 }
 
 const PING = { notifications: [notification('nitedani/slopzero', 2)], thread: words('I_2', 'nitedani', 'An issue.', '2026-12-12T09:00:00Z', THREAD), comments: [words('C1', 'brillout', '@brillout-agent make a PR')] }
@@ -232,10 +245,10 @@ test("a call whose run did not take it is no call heard: its 👀 is taken back,
   }
 })
 
-/** The session started for the thread, as its record names it. */
-const session = (status: RunCard['status']): RunCard => ({ id: 's1', startedAt: '2026-12-12T09:00:00Z', status, caller: { host: 'this-box', for: THREAD, gitAccount: 'brillout-agent' } })
+/** The session started for the thread, as its record names it, kept in the sessions home. */
+const session = (status: RunCard['status'], over: Partial<RunCard> = {}, home = HOME): PlacedRun => ({ card: { id: 's1', startedAt: '2026-12-12T09:00:00Z', status, caller: { host: 'this-box', for: THREAD, gitAccount: 'brillout-agent' }, ...over }, home })
 
-test("the caller's next words reach the thread's session: handed while it works, a call among them 👀 and owed, other words left to it", async () => {
+test("the caller's next words reach the thread's session: handed while it works, each 👀'd once it has them and owed, whether to answer the agent's (#2770)", async () => {
   const f = await fixture({ ...PING, comments: [words('C2', 'brillout', 'Without tests'), words('C3', 'brillout', '@brillout-agent and the docs', '2026-12-12T10:00:40Z')] }, { runs: async () => [session('running')] })
   try {
     await f.looks()
@@ -243,11 +256,10 @@ test("the caller's next words reach the thread's session: handed while it works,
     assert.equal(f.handed.length, 1)
     assert.equal(
       f.handed[0]!.text,
-      [`On nitedani/slopzero#2 (${THREAD}), where you were called:`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\nWithout tests`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', MAYBE_NOT_FOR_YOU].join('\n'),
+      [`On nitedani/slopzero#2 (${THREAD}):`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\nWithout tests`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', MAYBE_NOT_FOR_YOU].join('\n'),
     )
-    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C3'] }])
-    assert.deepEqual((await readOwed(f.deps.owed('s1'))).map(line => line.url), [`${THREAD}#issuecomment-C3`])
-    assert.deepEqual((await readLeft(leftPath(f.deps.owed('s1')))).map(line => line.id), ['C2'])
+    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C2', 'C3'] }])
+    assert.deepEqual((await readOwed(f.owedOf('s1'))).map(line => line.url), [`${THREAD}#issuecomment-C2`, `${THREAD}#issuecomment-C3`])
   } finally {
     await f.done()
   }
@@ -256,7 +268,7 @@ test("the caller's next words reach the thread's session: handed while it works,
 test('an ended session is resumed with them, for their writer; one still held by a process is tried again at the next look', async () => {
   let goes = false
   const f = await fixture({ ...PING, comments: [words('C2', 'brillout', '@brillout-agent and the docs')] }, { runs: async () => [session('done')] })
-  f.deps.resume = async (run, text, by) => (goes ? (f.resumed.push({ run: run.id, text, ...(by !== undefined ? { by } : {}) }), true) : false)
+  f.deps.resume = async (run, text, by) => (goes ? (f.resumed.push({ run: run.card.id, home: run.home, text, ...(by !== undefined ? { by } : {}) }), true) : false)
   try {
     await f.looks()
     assert.deepEqual(f.resumed, [])
@@ -278,7 +290,7 @@ test("words whose resume its process refused are not heard: said in the log, and
   const f = await fixture({ ...PING, comments: [words('C2', 'brillout', '@brillout-agent and the docs')] }, { runs: async () => [session('done')], log: line => void lines.push(line) })
   f.deps.resume = async (run, text, by) => {
     if (refuses) throw new Error("the run's process ended before it took the run: run s1 is still recorded running")
-    return (f.resumed.push({ run: run.id, text, ...(by !== undefined ? { by } : {}) }), true)
+    return (f.resumed.push({ run: run.card.id, home: run.home, text, ...(by !== undefined ? { by } : {}) }), true)
   }
   try {
     await f.looks()
@@ -293,7 +305,7 @@ test("words whose resume its process refused are not heard: said in the log, and
 })
 
 test("a session of another machine, or of another account, is not this thread's here: a call starts this account's own", async () => {
-  const f = await fixture(PING, { runs: async () => [{ ...session('running'), caller: { host: 'other-box', for: THREAD, gitAccount: 'brillout-agent' } }, { ...session('running'), id: 's2', caller: { host: 'this-box', for: THREAD, gitAccount: 'suleimansh-agent' } }] })
+  const f = await fixture(PING, { runs: async () => [session('running', { caller: { host: 'other-box', for: THREAD, gitAccount: 'brillout-agent' } }), session('running', { id: 's2', caller: { host: 'this-box', for: THREAD, gitAccount: 'suleimansh-agent' } })] })
   try {
     await f.looks()
     assert.deepEqual(f.handed, [])
@@ -312,4 +324,49 @@ test("what the watcher heard is kept by GitHub's ids, per account, in its file",
   } finally {
     await f.done()
   }
+})
+
+/** A pull request a vike-app session opened from its clone of a repository that is no project here (#2770). */
+const PR = 'https://github.com/brillout/release-me/pull/59'
+const PULL = { notifications: [notification('brillout/release-me', 59, 'PullRequest')], thread: { ...words('PR_59', 'brillout-agent', 'A change.', '2026-12-12T09:00:00Z', PR), pull_request: {} }, comments: [] }
+const VIKE_APP = '/projects/vike-app'
+
+test("#2770: on a pull request a session of a project opened in a repository no project here reads, a line comment and a review reach it where it is kept, each 👀'd once it has them and owed there", async () => {
+  const run = session('done', { id: 'v1', caller: { host: 'this-box', gitAccount: 'brillout-agent', copyPrs: [{ repo: 'release-me', number: 59, url: PR }] } }, VIKE_APP)
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const review = { node_id: 'PRR_1', user: { login: 'brillout' }, body: 'Not here: in vike-app.', submitted_at: '2026-12-12T10:00:35Z', html_url: `${PR}#pullrequestreview-1`, state: 'COMMENTED' }
+  const f = await fixture({ ...PULL, lines: [line], reviews: [review] }, { runs: async () => [run] })
+  try {
+    await f.looks()
+    assert.deepEqual(f.started, [], 'its session, not a new one')
+    assert.deepEqual(f.resumed.map(({ run, home, by }) => ({ run, home, by })), [{ run: 'v1', home: VIKE_APP, by: 'brillout' }], 'resumed in its own project')
+    assert.equal(
+      f.resumed[0]!.text,
+      [`On brillout/release-me#59 (${PR}):`, `- @brillout commented on src/index.ts line 3 of brillout/release-me#59 (${PR}#discussion_r1):\nWrong place`, `- @brillout reviewed brillout/release-me#59 (${PR}#pullrequestreview-1):\nNot here: in vike-app.`, '', MAYBE_NOT_FOR_YOU].join('\n'),
+    )
+    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['PRRC_1', 'PRR_1'] }])
+    assert.deepEqual((await readOwed(f.owedOf('v1', VIKE_APP))).map(owed => owed.said), ['@brillout on brillout/release-me#59, src/index.ts line 3: Wrong place', '@brillout on brillout/release-me#59: Not here: in vike-app.'])
+  } finally {
+    await f.done()
+  }
+})
+
+test("a session that commented on a thread, its comment linking it, is the thread's: words there reach it; a run naming no account worked as the account runs use", async () => {
+  const mine = { ...words('C0', 'brillout-agent', '<img alt="Claude Code"> (opus-5-5) · [@brillout\'s session](https://box.example/vike-app/2026-12-12T08-00-00-000Z)\n\nRelated: vike-app#30.\n\n<!-- openagent -->', '2026-12-12T09:30:00Z') }
+  const run: PlacedRun = { card: { id: '2026-12-12T08-00-00-000Z', startedAt: '2026-12-12T08:00:00.000Z', status: 'running', caller: { host: 'this-box' } }, home: VIKE_APP }
+  const f = await fixture({ ...PING, comments: [words('C2', 'brillout', 'Thanks, but why?')], history: [mine, words('C2', 'brillout', 'Thanks, but why?')] }, { runs: async () => [run], runsAs: () => 'brillout-agent' })
+  try {
+    await f.looks()
+    assert.deepEqual(f.started, [])
+    assert.deepEqual(f.handed.map(({ run, home }) => ({ run, home })), [{ run: run.card.id, home: VIKE_APP }])
+    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C2'] }])
+  } finally {
+    await f.done()
+  }
+})
+
+test("the runs a comment of OpenAgent's names as its writer: its first line's session link, none for a comment of a person's", () => {
+  assert.deepEqual(sessionsLinked("x · [Ticket](https://b/openagent/tickets/2026-12-13_a.md) · [@rom's session](https://b/openagent/2026-12-13T13-28-55-673Z)\n\nHi\n\n<!-- openagent -->"), ['2026-12-13T13-28-55-673Z'])
+  assert.deepEqual(sessionsLinked('x · [session](https://b/session/2026-12-13T13-28-55-673Z)\n\n<!-- openagent -->'), ['2026-12-13T13-28-55-673Z'])
+  assert.deepEqual(sessionsLinked('See https://b/openagent/2026-12-13T13-28-55-673Z'), [])
 })

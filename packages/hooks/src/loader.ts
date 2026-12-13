@@ -151,7 +151,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     }
   }
   const isOn = async (module: ModuleDefinition, rows: Settings, project?: ProjectRef, options?: RunOptions): Promise<boolean> =>
-    !module.plugin || (!options?.plugins?.without?.includes(module.name) && (await enabled(module.name, project, rows)))
+    !module.plugin || (!options?.plugins?.without?.includes(module.name) && (options?.plugins?.with?.includes(module.name) === true || (await enabled(module.name, project, rows))))
   /** The modules on, in the distribution's order: those that fill `hook`, when one is named. Each scope's rows are read once for all of them. */
   const onModules = async (project?: ProjectRef, options?: RunOptions, hook?: HookName): Promise<ModuleDefinition[]> => {
     const asked = hook ? modules.filter(module => module.hooks[hook] !== undefined) : modules

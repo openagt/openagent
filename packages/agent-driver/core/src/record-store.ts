@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { basename, dirname, join, resolve } from 'node:path'
 import { nodeDataFiles, projectDataDir, withProjectData, type DataFiles, type DataWrite } from '@openagt/store-filesystem'
 import { nodeGitRunner, sessionsHomeOf } from '@openagt/git-branches'
-import { noreplyEmail, teamCallerOf, type GitRunner, type TeamCaller } from '@openagt/hooks'
+import { addressOfRemote, noreplyEmail, repositoryAddress, sessionsHome, teamCallerOf, type GitRunner, type TeamCaller } from '@openagt/hooks'
 import {
   COPIES_DIR,
   RUNS_DIR,
@@ -25,9 +25,10 @@ import { findEntry, readCard, runEntries, type RecordsReader } from './records.j
 // in the personal folder. This module reads that directory, walking it as `records.ts` does, and
 // writes through the caller's funnel. The `logs` command reads with `records.ts` alone.
 //
-// A session with no project is recorded in the sessions home, and again in the data of each
-// project it has a copy of (`COPIES_DIR`), so that project's logs have it too: every write, patch
-// and delete of its record goes to each of them after the home's.
+// A run is recorded in its project's data, a session with no project in the sessions home; and
+// again in the data of each project it has a copy of (`COPIES_DIR`), so that project's reply check
+// hears what is said on the pull requests it opened there, and its logs list a session with no
+// project: every write, patch and delete of its record goes to each of them after its own.
 
 /** The plain-file seams an operation on the records needs. */
 export type RecordFiles = DataFiles
@@ -40,8 +41,8 @@ export interface RecordDeps extends Partial<RecordFiles> {
   funnel?: RecordFunnel
   git?: GitRunner
   /**
-   * The folders of the projects on this computer's list: a session with no project is recorded in
-   * the data of each of them it has a copy of, too. Without it, in the sessions home alone.
+   * The folders of the projects on this computer's list: a run is recorded in the data of each of
+   * them it has a copy of, too. Without it, where it is alone.
    */
   projects?: () => Promise<readonly string[]>
 }
@@ -106,11 +107,11 @@ export async function listRuns(root: string, opts: { since?: number } = {}, deps
 }
 
 /**
- * The sessions with no project that had a copy of the project (`COPIES_DIR`), as their records were
- * copied into its data, each with the person it is kept under: what works on the project from a
- * session of no project's, its pull requests among it. Never throws: none is none.
+ * The runs of elsewhere that had a copy of the project (`COPIES_DIR`), as their records were copied
+ * into its data, each with the person it is kept under: what works on the project from a session
+ * with no project or from another project, its pull requests among it. Never throws: none is none.
  */
-export async function listCopiedSessions(root: string, deps: RecordDeps = {}): Promise<ListedRun[]> {
+export async function listCopiedRuns(root: string, deps: RecordDeps = {}): Promise<ListedRun[]> {
   const r = resolveRecordDeps(deps)
   const dir = join(await projectDataDir(root, { git: r.git }), COPIES_DIR)
   const records = asRecords(r)
@@ -120,6 +121,20 @@ export async function listCopiedSessions(root: string, deps: RecordDeps = {}): P
     if (card) cards.push({ ...card, person: run.person })
   }
   return cards
+}
+
+/** One run of elsewhere that had a copy of the project, as its record was copied into its data; `undefined` when there is none such. */
+export async function findCopiedRun(root: string, id: string, deps: RecordDeps = {}): Promise<RunCard | undefined> {
+  if (!isRunId(id)) return undefined
+  const r = resolveRecordDeps(deps)
+  const dir = join(await projectDataDir(root, { git: r.git }), COPIES_DIR)
+  const run = await findEntry(asRecords(r), dir, id)
+  return run && readCard(asRecords(r), dir, run)
+}
+
+/** Where a copied run's own record is, and where it goes on: its project's folder, or the sessions home for a session with no project. */
+export function copyHome(card: RunCard): string {
+  return card.projectDir ?? sessionsHome()
 }
 
 /** Where one run's two files sit, or `undefined` when the run is not there. */
@@ -184,30 +199,65 @@ export async function writeRun(root: string, card: RunCard, diary: readonly AnyD
     await r.write(files.card, formatRunCard(card))
     await r.write(files.diary, formatDiary(diary))
   })
-  for (const copy of await copiedInto(root, card, r)) {
-    await r.funnel(copy, async data => {
-      const dir = join(data, COPIES_DIR, (await copyEntry(data, card.id, r)) ?? keptUnder)
-      await r.write(join(dir, runCardFile(card.id)), formatRunCard(card))
-      await r.write(join(dir, runDiaryFile(card.id)), formatDiary(diary))
-    })
-  }
+  if (written.ok) await copyOut(root, card, async () => diary, keptUnder, r)
   return written
 }
 
 /** Two folders the same once each is made absolute and loses a trailing separator. */
 const sameFolder = (a: string, b: string): boolean => resolve(a) === resolve(b)
 
+/** The repositories a run's copies opened pull requests on, by their addresses (`github.com/me/shop`), as its writer's key keeps them (`copyPrs`). */
+function copyPrRepositories(card: RunCard): string[] {
+  const prs = card.caller?.['copyPrs']
+  if (!Array.isArray(prs)) return []
+  return prs.flatMap(pr => {
+    const address = typeof pr?.url === 'string' ? addressOfRemote((pr.url as string).replace(/\/pull\/\d+\/?$/, '')) : undefined
+    return address !== undefined ? [address] : []
+  })
+}
+
 /**
- * The projects a session with no project is recorded in beside the sessions home: each on this
- * computer's list it has a copy of, by the folder the copy was made from. None for a run in a
- * project, nor without the list.
+ * The projects a run is recorded in beside its own record: each on this computer's list it has a
+ * copy of, by the folder a copy was made from (a repo ticked in Context, `branches add`), or by the
+ * repository a copy of its opened a pull request on: a clone its agent made itself has no folder it
+ * came from (#2770). Never its own project, nor any without the list.
  */
-async function copiedInto(root: string, card: RunCard, r: { projects?: () => Promise<readonly string[]> }): Promise<string[]> {
-  if (!r.projects || (await sessionsHomeOf(root)) === undefined) return []
+async function copiedInto(root: string, card: RunCard, r: { projects?: () => Promise<readonly string[]>; git: GitRunner }): Promise<string[]> {
+  if (!r.projects) return []
   const repos = (card.caller?.['runner'] as { repos?: unknown } | undefined)?.repos
-  if (!Array.isArray(repos) || repos.length === 0) return []
-  const projects = await r.projects().catch((): readonly string[] => [])
-  return projects.filter(project => repos.some(repo => typeof repo?.from === 'string' && sameFolder(repo.from, project)))
+  const froms = Array.isArray(repos) ? repos.flatMap(repo => (typeof repo?.from === 'string' ? [repo.from as string] : [])) : []
+  const opened = copyPrRepositories(card)
+  if (froms.length === 0 && opened.length === 0) return []
+  const projects = (await r.projects().catch((): readonly string[] => [])).filter(project => !sameFolder(project, root))
+  const own = opened.length > 0 ? await repositoryAddress(root, r.git).catch(() => undefined) : undefined
+  const copied = await Promise.all(
+    projects.map(async project => {
+      if (froms.some(from => sameFolder(from, project))) return true
+      if (opened.length === 0) return false
+      const address = await repositoryAddress(project, r.git).catch(() => undefined)
+      return address !== undefined && address !== own && opened.includes(address)
+    }),
+  )
+  return projects.filter((_, at) => copied[at])
+}
+
+/**
+ * Write the run's record into each project it is recorded in beside its own ({@link copiedInto}):
+ * its card, naming the project it is in when it is one's, and its whole diary, read only when
+ * there is somewhere to write it. Kept under the person its copy there is kept under, else `person`.
+ */
+async function copyOut(root: string, card: RunCard, diary: () => Promise<readonly AnyDiaryLine[]>, person: string, r: RecordFiles & { funnel: RecordFunnel; git: GitRunner; projects?: () => Promise<readonly string[]> }): Promise<void> {
+  const copies = await copiedInto(root, card, r)
+  if (copies.length === 0) return
+  const copied = formatRunCard((await sessionsHomeOf(root)) === undefined ? { ...card, projectDir: resolve(root) } : card)
+  const lines = formatDiary(await diary())
+  for (const copy of copies) {
+    await r.funnel(copy, async data => {
+      const dir = join(data, COPIES_DIR, (await copyEntry(data, card.id, r)) ?? person)
+      await r.write(join(dir, runCardFile(card.id)), copied)
+      await r.write(join(dir, runDiaryFile(card.id)), lines)
+    })
+  }
 }
 
 /** The person a session's copy of its record is kept under in a project's data, when it is there. */
@@ -221,7 +271,7 @@ async function copyEntry(data: string, id: string, r: RecordFiles): Promise<stri
  */
 export async function patchRun(root: string, id: string, patch: RunPatch, deps: RecordDeps = {}): Promise<boolean> {
   const r = resolveRecordDeps(deps)
-  let patched: RunCard | undefined
+  let patched: { card: RunCard; diary: string; person: string } | undefined
   const result = await r.funnel(root, async data => {
     patched = undefined
     const files = await locate(data, id, r)
@@ -233,17 +283,13 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
     const kept = { ...(copyPrs ? { copyPrs } : {}), ...(setAside ? { setAside } : {}) }
     const next = Object.keys(kept).length > 0 ? { ...withFacts, caller: { ...withFacts.caller, ...kept } } : withFacts
     await r.write(files.card, formatRunCard(next))
-    patched = next
+    patched = { card: next, diary: files.diary, person: basename(dirname(files.card)) }
   })
   kept.delete(root)
-  const card: RunCard | undefined = patched
-  if (card === undefined) return false
-  for (const copy of await copiedInto(root, card, r)) {
-    await r.funnel(copy, async data => {
-      const person = await copyEntry(data, id, r)
-      if (person !== undefined) await r.write(join(data, COPIES_DIR, person, runCardFile(id)), formatRunCard(card))
-    })
-  }
+  const done: { card: RunCard; diary: string; person: string } | undefined = patched
+  if (done === undefined) return false
+  // A late fact may make the run another project's too: a pull request its copy opened there.
+  await copyOut(root, done.card, async () => parseDiary(await r.read(done.diary).catch(() => '')), done.person, r)
   return result.ok
 }
 
@@ -254,25 +300,20 @@ export async function patchRun(root: string, id: string, patch: RunPatch, deps: 
  */
 export async function appendDiary(root: string, id: string, lines: readonly AnyDiaryLine[], deps: RecordDeps = {}): Promise<boolean> {
   const r = resolveRecordDeps(deps)
-  let card: RunCard | undefined
+  let appended: { card: RunCard; diary: AnyDiaryLine[]; person: string } | undefined
   const result = await r.funnel(root, async data => {
-    card = undefined
+    appended = undefined
     const files = await locate(data, id, r)
     if (!files) return
-    await r.write(files.diary, formatDiary([...parseDiary(await r.read(files.diary).catch(() => '')), ...lines]))
-    card = parseRunCard(await r.read(files.card).catch(() => ''))
+    const diary = [...parseDiary(await r.read(files.diary).catch(() => '')), ...lines]
+    await r.write(files.diary, formatDiary(diary))
+    const card = parseRunCard(await r.read(files.card).catch(() => ''))
+    if (card) appended = { card, diary, person: basename(dirname(files.card)) }
   })
   kept.delete(root)
-  const found: RunCard | undefined = card
-  if (found === undefined) return false
-  for (const copy of await copiedInto(root, found, r)) {
-    await r.funnel(copy, async data => {
-      const person = await copyEntry(data, id, r)
-      if (person === undefined) return
-      const diary = join(data, COPIES_DIR, person, runDiaryFile(id))
-      await r.write(diary, formatDiary([...parseDiary(await r.read(diary).catch(() => '')), ...lines]))
-    })
-  }
+  const done: { card: RunCard; diary: AnyDiaryLine[]; person: string } | undefined = appended
+  if (done === undefined) return false
+  await copyOut(root, done.card, async () => done.diary, done.person, r)
   return result.ok
 }
 
