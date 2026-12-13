@@ -151,12 +151,16 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
 /**
  * The first line of a comment or a pull request: what writes it, each ticket of `tickets` a link to
  * the ticket's page with its plan's ratings, and who started the run, a link to the run's page: on the dashboard at the
- * address people reach it at (`dashboardUrl`). Out of a project, what writes it alone. With the tickets it links.
+ * address people reach it at (`dashboardUrl`). A session with no project has its page too, with no
+ * tickets: `/session/<id>`. Out of any session, what writes it alone. With the tickets it links.
  */
 async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner, tickets: Iterable<string> = []): Promise<{ line: string; linked: Set<string> }> {
   const writes = await writing(writer, env)
   const root = await runsProject(writes, env, cwd, git)
-  if (root === undefined) return { line: bylineOf(writes), linked: new Set() }
+  if (root === undefined) {
+    const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${projectUrl(await dashboardUrl(env), 'session')}/${encodeURIComponent(writes.run)}` : undefined
+    return { line: bylineOf(writes, session !== undefined ? { session } : {}), linked: new Set() }
+  }
   // The project by its address on the dashboard: its folder's name, as its id writes it.
   const project = projectUrl(await dashboardUrl(env), projectId(root).replace(/-[^-]+$/, ''))
   const rated = await ticketRatings(root, tickets, git)
@@ -183,6 +187,15 @@ async function runsProject(writes: Writer | undefined, env: NodeJS.ProcessEnv, c
   // A session's own folder, and the copies in it, are no project's.
   if ((await sessionsHomeOf(cwd, env)) !== undefined) return undefined
   return projectRoot(cwd, git).catch(() => undefined)
+}
+
+/**
+ * Whether the run that writes, in no project, is a session with no project: its log kept in its own
+ * folder in the sessions home, or, with no log (a press of the dashboard's), what writes from there.
+ */
+async function ofNoProject(env: NodeJS.ProcessEnv, cwd: string): Promise<boolean> {
+  const diary = env[DIARY_ENV]
+  return (await sessionsHomeOf(diary !== undefined ? dirname(diary) : cwd, env)) !== undefined
 }
 
 /**

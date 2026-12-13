@@ -522,13 +522,51 @@ test("comment from a run's copy of a repo its project adds: the first line links
     // The dashboard's Open PR names the project itself.
     await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { run: 'r9', project: vike } })
     assert.equal(asked[1]![3], `body=🤖 *automated* · [session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
-    // A session with no project keeps its log in its own folder: its copy is no project's, and nothing is linked.
+    // A session with no project keeps its log in its own folder: its copy is no project's, and its own page is linked.
     const own = join(sessions, 'r10', 'vike-react')
     mkdirSync(join(sessions, 'r10', '.openagent'), { recursive: true })
     mkdirSync(own)
     await git(['init', '-q', '-b', 'main'], own)
     await run(own, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: join(sessions, 'r10', '.openagent', 'r10.jsonl') }, writer: { run: 'r10' } })
-    assert.equal(asked[2]![3], `body=🤖 *automated*\n\nDone\n\n<!-- openagent -->`)
+    assert.equal(asked[2]![3], `body=🤖 *automated* · [session](https://experiment.tail928322.ts.net/session/r10)\n\nDone\n\n<!-- openagent -->`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("comment and open from a session with no project: the first line links the session's own page on the dashboard, /session/<id>", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  try {
+    const git = nodeGitRunner()
+    const config = join(dir, 'config')
+    makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
+    // The session a ping of suleimansh-agent on suleimansh/test-project#59 started: its log in its own folder, its clone beside it.
+    const session = join(config, 'openagent-sessions', '2026-12-13T08-00-00-000Z')
+    const clone = join(session, 'test-project')
+    mkdirSync(join(session, '.openagent'), { recursive: true })
+    mkdirSync(clone)
+    await git(['init', '-q', '-b', 'agent-fix'], clone)
+    await git(['config', 'user.email', 't@t'], clone)
+    await git(['config', 'user.name', 't'], clone)
+    await git(['commit', '-q', '--allow-empty', '-m', 'init'], clone)
+    const diary = join(session, '.openagent', '2026-12-13T08-00-00-000Z.jsonl')
+    writeFileSync(diary.replace(/\.jsonl$/, '.json'), JSON.stringify({ id: '2026-12-13T08-00-00-000Z', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
+    writeFileSync(diary, `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply', for: 'suleimansh' } })}\n`)
+    const asked: string[][] = []
+    const created: string[][] = []
+    const gh: GhRunner = onIssues(async args => {
+      if (args[1] === 'list') return '[]'
+      if (args[1] === 'create') return (created.push(args), 'https://github.com/suleimansh/test-project/pull/60\n')
+      return (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/suleimansh/test-project/issues/59#issuecomment-99' }))
+    })
+    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'suleimansh-agent'), AGENT_DIARY: diary }
+    const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [@suleimansh's session](https://experiment.tail928322.ts.net/session/2026-12-13T08-00-00-000Z)`
+    const commented = await run(clone, ['comment', '59', '--body', 'Done'], { gh, env })
+    assert.equal(commented.code, 0, commented.err)
+    assert.equal(asked[0]![3], `body=${first}\n\nDone\n\n<!-- openagent -->`)
+    const opened = await run(clone, ['open', '--title=Fix it', '--body=Closes #59'], { gh, env })
+    assert.equal(opened.code, 0, opened.err)
+    assert.equal(created[0]!.at(-1), `${first}\n\nCloses #59`)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
