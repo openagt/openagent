@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { asksOf, MARK_COLOURS, marksOf, marksSvg, owed, stateOf, type Comment } from './thread.js'
+import { asksOf, MARK_COLOUR, marksOf, marksSvg, owed, stateOf, type Comment } from './thread.js'
 
 test('an ask owes an answer until the agent has the last word; a note owes none', () => {
   const by = { name: 'Ana' }
@@ -40,7 +40,7 @@ test('marks are checked as they come from the page: known kinds and colours, num
   ])
   assert.deepEqual(marks, [
     { kind: 'pen', colour: '#3b82f6', points: [[1, 2], [3, 4]] },
-    { kind: 'box', colour: MARK_COLOURS.Default, from: [0, 0], to: [10, 10] },
+    { kind: 'box', colour: MARK_COLOUR, from: [0, 0], to: [10, 10] },
   ])
   assert.deepEqual(marksOf('nope'), [])
   const svg = marksSvg([...marks, { kind: 'circle', colour: '#18181b', from: [10, 10], to: [0, 0] }, { kind: 'arrow', colour: '#18181b', from: [0, 0], to: [10, 0] }])

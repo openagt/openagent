@@ -232,8 +232,9 @@ describe('marking a board up', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
     const options = screen.getByRole('toolbar', { name: 'Drawing' })
     expect(within(options).getByRole('radio', { name: '2 px' }).getAttribute('aria-checked'), 'thin, unless another is picked').toBe('true')
-    await openMenu(within(options).getByRole('button', { name: 'Colour: Default' }))
-    expect((await screen.findAllByRole('menuitemradio')).map(item => item.textContent)).toEqual(['Default', 'Gray', 'Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink'])
+    // Red unless another is picked: a grey is lost on the dark canvas, or on the light one.
+    await openMenu(within(options).getByRole('button', { name: 'Colour: Red' }))
+    expect((await screen.findAllByRole('menuitemradio')).map(item => item.textContent)).toEqual(['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink', 'Gray', 'Stone'])
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Blue/ }))
     fireEvent.click(within(options).getByRole('radio', { name: '8 px' }))
 
@@ -301,8 +302,8 @@ describe('marking a board up', () => {
     // 2 on the screen, drawn at the canvas's zoom: wider in the board's pixels.
     const scale = 904 / 2680
     expect(Number(path()!.getAttribute('stroke-width'))).toBeCloseTo(2 / scale, 3)
-    expect(path()!.getAttribute('stroke'), 'a warm grey, unless another is picked').toBe('#78716c')
-    await openMenu(within(bar).getByRole('button', { name: 'Colour: Default' }))
+    expect(path()!.getAttribute('stroke'), 'red, unless another is picked: clear on the canvas, dark or light').toBe('#e5484d')
+    await openMenu(within(bar).getByRole('button', { name: 'Colour: Red' }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Orange/ }))
     await waitFor(() => expect(path()!.getAttribute('stroke')).toBe('#f76b15'))
     expect(within(screen.getByRole('toolbar', { name: 'Drawing' })).getByRole('button', { name: 'Colour: Orange' }), 'the pen draws in it from now on').toBeTruthy()

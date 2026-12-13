@@ -5,7 +5,7 @@ import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { HandEdit, HandTarget } from '../src/hand.js'
 import type { NewComment } from '../src/server.js'
-import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
+import { bends, MARK_COLOUR, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
 import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
@@ -258,7 +258,7 @@ export function DesignCanvas({
   const [panning, setPanning] = useState(false)
   const [entered, setEntered] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('select')
-  const [colour, setColour] = useState<string>(MARK_COLOURS.Default)
+  const [colour, setColour] = useState<string>(MARK_COLOUR)
   // The width the pen and the shapes draw with, in pixels on the screen.
   const [width, setWidth] = useState<number>(WIDTH)
   const [dash, setDash] = useState<DashStyle | undefined>(undefined)
