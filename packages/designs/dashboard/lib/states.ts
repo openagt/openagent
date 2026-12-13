@@ -2,8 +2,8 @@ import { isBoardFile } from '../../src/design.js'
 
 // The boards' states in a design's address (`?view=page.html:a-240-dark`): what a board said last,
 // so Copy link opens the same view, and the board starts in it on load. And which board the
-// address shows: one alone (`?board=a.html`, filling the view or fitted in it by `&size=`), or the
-// one selected on the canvas (`?selected=a.html`).
+// address shows: one alone (`?board=a.html`, filling the view or fitted in it by `&size=`, played
+// by `&play=1`), or the one selected on the canvas (`?selected=a.html`).
 
 /** The states an address's query keeps, by board. */
 export function statesOf(search: string): Record<string, string> {
@@ -32,6 +32,8 @@ export interface BoardView {
   board?: string
   /** How the board alone is sized, when not the way its kind is by itself (a page fills, a fixed board fits). */
   size?: AloneSize
+  /** The board alone is played: its presses are its own, a link goes to its board. */
+  play?: true
   /** The board selected on the canvas, by its file. */
   selected?: string
 }
@@ -44,16 +46,22 @@ export function boardViewOf(search: string): BoardView {
     return value !== null && isBoardFile(value) ? value : undefined
   }
   const [board, selected, size] = [file('board'), file('selected'), query.get('size')]
-  return { ...(board !== undefined ? { board } : {}), ...(board !== undefined && (size === 'fill' || size === 'fit') ? { size } : {}), ...(board === undefined && selected !== undefined ? { selected } : {}) }
+  return {
+    ...(board !== undefined ? { board } : {}),
+    ...(board !== undefined && (size === 'fill' || size === 'fit') ? { size } : {}),
+    ...(board !== undefined && query.get('play') === '1' ? { play: true as const } : {}),
+    ...(board === undefined && selected !== undefined ? { selected } : {}),
+  }
 }
 
 /** A query with `view` in place of the board it showed, the rest of it as it was. */
 export function withBoardView(search: string, view: BoardView): string {
   const query = new URLSearchParams(search)
-  for (const key of ['board', 'size', 'selected']) query.delete(key)
+  for (const key of ['board', 'size', 'play', 'selected']) query.delete(key)
   if (view.board !== undefined) {
     query.set('board', view.board)
     if (view.size !== undefined) query.set('size', view.size)
+    if (view.play) query.set('play', '1')
   } else if (view.selected !== undefined) query.set('selected', view.selected)
   return query.toString()
 }

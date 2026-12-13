@@ -9,7 +9,8 @@ import type { Tool } from './lib/annotate.js'
 // click on an element, or a drag that draws, opens the comment box beside it: a comment in one
 // move, as claude.ai's canvas has it), and Ask the agent. Each tool has its key, as a design tool's has. The pen's and the shapes' colour, width and
 // line are in the bar over the toolbar while one of them is the tool (`MarkBars.tsx`). Shapes shows
-// the last shape drawn with, as claude.ai's canvas does.
+// the last shape drawn with, as claude.ai's canvas does. While the boards are played, a press is
+// the board's own: the toolbar is Ask the agent alone, as claude.ai's is.
 
 const SHAPES = [
   { tool: 'box', label: 'Box', key: 'R', Icon: Square },
@@ -37,6 +38,7 @@ export function Toolbar({
   asking,
   compact,
   pageView,
+  play = false,
   zoom,
 }: {
   tool: Tool
@@ -50,13 +52,35 @@ export function Toolbar({
   compact: boolean
   /** A page board fills the view: the hand uses the page. */
   pageView: boolean
+  /** The boards are played: no tool but Ask the agent. */
+  play?: boolean
   /** The zoom's presses, after the tools. */
   zoom?: ReactNode
 }) {
   const shape = SHAPES.find(each => each.tool === tool)
   const ShapeIcon = (shape ?? SHAPES.find(each => each.tool === lastShape) ?? SHAPES[0]).Icon
+  const bar = 'absolute bottom-4 left-1/2 flex -translate-x-1/2 cursor-default items-center gap-0.5 rounded-lg bg-card p-1 shadow-md ring-1 ring-hairline'
+  const ask = compact ? (
+    <Tooltip>
+      <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask the agent" aria-pressed={asking} onClick={onAsk} />}>
+        <Sparkles aria-hidden className="size-4" />
+      </TooltipTrigger>
+      <TooltipContent>Ask the agent: describe a change, about what is selected or the whole design</TooltipContent>
+    </Tooltip>
+  ) : (
+    <Button size="sm" aria-pressed={asking} onClick={onAsk}>
+      <Sparkles aria-hidden className="size-3.5" />
+      Ask the agent
+    </Button>
+  )
+  if (play)
+    return (
+      <div data-canvas-tools role="toolbar" aria-label="Tools" className={bar}>
+        {ask}
+      </div>
+    )
   return (
-    <div data-canvas-tools role="toolbar" aria-label="Tools" className="absolute bottom-4 left-1/2 flex -translate-x-1/2 cursor-default items-center gap-0.5 rounded-lg bg-card p-1 shadow-md ring-1 ring-hairline">
+    <div data-canvas-tools role="toolbar" aria-label="Tools" className={bar}>
       <ToolPress label="Select" keyName="V" on={tool === 'select'} onClick={() => onTool('select')}>
         <MousePointer2 aria-hidden className="size-4" />
       </ToolPress>
@@ -99,19 +123,7 @@ export function Toolbar({
         <MessageCircle aria-hidden className="size-4" />
       </ToolPress>
       <span aria-hidden className="mx-1 h-5 w-px bg-hairline" />
-      {compact ? (
-        <Tooltip>
-          <TooltipTrigger render={<Button size="icon-sm" aria-label="Ask the agent" aria-pressed={asking} onClick={onAsk} />}>
-            <Sparkles aria-hidden className="size-4" />
-          </TooltipTrigger>
-          <TooltipContent>Ask the agent: describe a change, about what is selected or the whole design</TooltipContent>
-        </Tooltip>
-      ) : (
-        <Button size="sm" aria-pressed={asking} onClick={onAsk}>
-          <Sparkles aria-hidden className="size-3.5" />
-          Ask the agent
-        </Button>
-      )}
+      {ask}
       {zoom !== undefined && <span aria-hidden className="mx-1 h-5 w-px bg-hairline" />}
       {zoom}
     </div>

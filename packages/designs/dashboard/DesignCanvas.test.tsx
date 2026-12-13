@@ -1113,7 +1113,7 @@ describe('a board edited by hand', () => {
     return { onHand, asked, of, say: say2, frame, cover, click, rerender, canvas, answering, setHtml: (next: typeof html) => void (html = next) }
   }
 
-  test('the pointer outlines the innermost thing under it, a click picks that very thing, ⇧Enter what holds it; the board is still used, by its icon or its menu', async () => {
+  test('the pointer outlines the innermost thing under it, a click picks that very thing, ⇧Enter what holds it; the board is still used, by its menu', async () => {
     const { asked, cover, click } = await edited()
     fireEvent.pointerMove(cover(), { pointerId: 1, ...ON_A })
     await waitFor(() => expect(document.querySelector('[data-outline="hover"]')).toBeTruthy())
@@ -1129,13 +1129,12 @@ describe('a board edited by hand', () => {
     fireEvent.keyDown(window, { key: 'Enter', shiftKey: true })
     await waitFor(() => expect(asked.filter(each => each.designs === 'element').at(-1)?.path).toEqual([0, 0]))
     expect(await screen.findByRole('complementary', { name: 'header · Your orders: its look' })).toBeTruthy()
-    // A double click no longer hands the board over: its icon does, and its menu.
+    // A double click no longer hands the board over: its menu does (the icon over it plays it, alone).
     expect(screen.queryByText('· In use: Esc to leave')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Use A · Side/ })).toBeNull()
     fireEvent.contextMenu(cover())
-    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toContain('Use the board')
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: 'Use A · Side: click and type in it' }))
-    expect(screen.getByText('· In use: Esc to leave')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Use the board' }))
+    expect(await screen.findByText('· In use: Esc to leave')).toBeTruthy()
   })
 
   test('the panel does not open by itself: the bar opens it, reading the element as the board draws it now; it stays open for the next element, until closed', async () => {
