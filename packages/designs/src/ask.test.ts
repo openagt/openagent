@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { askText, replyText, rethinkText, sentAsk } from './ask.js'
+import { answeredIn, askText, replyText, rethinkText, sentAsk } from './ask.js'
 import type { Design } from './design.js'
 import type { Comment } from './thread.js'
 
@@ -36,8 +36,22 @@ test('each asks for the boards changed in place, a new board only for options or
   for (const text of [askText(design, folder, comment, undefined), replyText(design, folder, comment, 'Greener', 'Sam'), rethinkText(design, folder, comment, { text: 'x', by: 'Ana' }, 'y', 'Sam', true, undefined)]) {
     assert.match(text, /Change the boards it is about in place with `designs put` \(a new board only when they ask for options or a new screen\)/)
     assert.match(text, /A question, or words to pick from \(titles, names\), changes no board: answer it in words\./)
-    assert.match(text, /answer in the comment's thread, in one or two plain lines, no markdown and no pixel sizes, and end your turn with no message of your own: `designs answer/)
+    assert.match(text, /answer in the comment's thread, in one or two plain lines, no markdown and no pixel sizes: `designs answer 2026-12-10_pay cabc12 < answer\.md` \(`designs comments 2026-12-10_pay` shows the whole thread\)\./)
+    // Its last words: nothing is written after the answer, which the chat would say a second time.
+    assert.ok(text.endsWith('That answer is your whole reply: end your turn right after it, writing nothing more (no summary, no "I answered your comment").'))
   }
+})
+
+test('a comment was answered in its thread by a command line that ran `designs answer` on it, wherever in the line and however it is fed its words; not by one that failed, nor one on another comment', () => {
+  const sent = sentAsk(askText(design, folder, comment, undefined))!
+  // As an agent ran it: its words piped in, between a `cd` and its clean-up.
+  const piped = `cd /home/openagent/projects/shop/.branches/agent-pay && printf '%s\n' 'The button is green now, its words as they were.' | designs answer 2026-12-10_pay cabc12 | jq -c .ok && rm -rf $TMPDIR/pay && branches status | jq -c '{clean}'`
+  assert.equal(answeredIn([{ command: 'designs get 2026-12-10_pay' }, { command: piped }], sent.folder, sent.id), true)
+  assert.equal(answeredIn([{ command: 'designs answer 2026-12-10_pay cabc12 < answer.md' }], sent.folder, sent.id), true)
+  assert.equal(answeredIn([{ command: piped, failed: true }], sent.folder, sent.id), false)
+  assert.equal(answeredIn([{ command: 'designs answer 2026-12-10_pay cabc123 < answer.md' }, { command: 'designs comments 2026-12-10_pay' }], sent.folder, sent.id), false)
+  // The line as a row of the chat shows it, cut before the words that answer, says nothing: the chat judges by the line whole.
+  assert.equal(answeredIn([{ command: `${piped.slice(0, 80)}…` }], sent.folder, sent.id), false)
 })
 
 test('any other message is none of ours, whatever it quotes', () => {
@@ -54,4 +68,14 @@ test('an ask typed with nothing pointed at is about the whole design, and says w
   assert.equal(sentAsk(text)?.id, 'cabc12')
   // One about a board says the board and the element, as before.
   assert.match(askText(design, folder, comment, undefined), /\nBoard: A · Big button \(a\.html\)\nElement: the whole board\n/)
+})
+
+test('in a design of several pages, each says the page its board is on, which the person has open; a design of one page says none', () => {
+  const paged: Design = { ...design, pages: [{ id: 'home', title: 'Home' }, { id: 'flow', title: 'Checkout flow' }], boards: [{ ...design.boards[0]!, on: 'flow' }] }
+  assert.match(askText(paged, folder, comment, undefined), /\nPage: Checkout flow \(flow\)\nBoard: A · Big button \(a\.html\)\n/)
+  assert.match(replyText(paged, folder, comment, 'Greener', 'Sam'), /\nPage: Checkout flow \(flow\)\n/)
+  assert.match(askText(paged, folder, { ...comment, whole: true }, undefined), /\nAbout: the whole design, .*\nPage: Checkout flow \(flow\)\n/)
+  assert.equal(sentAsk(askText(paged, folder, comment, undefined))?.id, 'cabc12')
+  assert.doesNotMatch(askText(design, folder, comment, undefined), /Page: /)
+  assert.doesNotMatch(askText({ ...paged, pages: [paged.pages![1]!] }, folder, comment, undefined), /Page: /)
 })

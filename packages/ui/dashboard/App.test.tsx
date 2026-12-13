@@ -200,6 +200,61 @@ describe('a session deleted from its page', () => {
   })
 })
 
+describe('a session a message or an answer goes on with, sent from its page', () => {
+  test('what waited on it leaves the sidebar at once, though a read of what waits says it until the run has gone on; a run that waits again is listed again', async () => {
+    const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        onopen = null
+        onerror = null
+        onmessage: ((message: { data: string }) => void) | null = null
+        constructor() {
+          streams.push(this)
+        }
+        close(): void {}
+      },
+    )
+    try {
+      const id = '2026-12-13T10-00-00-000Z'
+      const asks = { items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: id, id: `${id}:q1`, words: 'Needs answer', title: 'Pick a name', mark: 'question' }], whole: [PROJECT.id] }
+      answerShell([])
+      answers.set('onAgentChanges', () => [])
+      answers.set('onDocs', () => [])
+      answers.set('onAgents', () => [{ id, status: 'waiting', startedAt: '2026-12-13T10:00:00.000Z', updatedAt: '2026-12-13T10:02:00.000Z', intent: 'pick a name' }])
+      answers.set('onWaiting', () => asks)
+      // The session's page, as it tells the shell once the question's card took the answer.
+      agentView.standIn = props => createElement('button', { onClick: () => (props['onContinued'] as (intent: string) => void)('Call it Wayword') }, 'answer it')
+      window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
+      render(<App />)
+      const row = () => screen.queryByRole('link', { name: 'Pick a name · Needs answer' })
+      await waitFor(() => expect(row()).toBeTruthy())
+      fireEvent.click(screen.getByRole('button', { name: 'answer it' }))
+      await waitFor(() => expect(row()).toBeNull())
+      const reads = () => calls.filter(call => call.name === 'onWaiting').length
+      const readAgain = async () => {
+        const before = reads()
+        act(() => streams[0]!.onmessage?.({ data: JSON.stringify({ kind: 'runs', projectId: PROJECT.id }) }))
+        await waitFor(() => expect(reads()).toBeGreaterThan(before), { timeout: 1000 })
+        await act(async () => {})
+      }
+      // The run takes seconds to go on: until it has, its question is still open to a read.
+      await readAgain()
+      expect(row()).toBeNull()
+      // It went on, and nothing waits on it.
+      answers.set('onWaiting', () => ({ items: [], whole: [PROJECT.id] }))
+      await readAgain()
+      expect(row()).toBeNull()
+      // Its turn ended on the question again: it waits again.
+      answers.set('onWaiting', () => asks)
+      await readAgain()
+      await waitFor(() => expect(row()).toBeTruthy())
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('module pages in the shell (#1774)', () => {
   test("a module opens the dashboard's own pages in the project the address picks, every project where none is, and the page it is on adds no entry", async () => {
     function Opens() {

@@ -1,10 +1,26 @@
 import { describe, expect, test } from 'vitest'
-import { penTo, pinAt, pinGroups, shapeOf, titleTop, toBoard, toScreen, type Placed } from './annotate.js'
+import { besideBox, penTo, pinAt, pinGroups, shapeOf, titleTop, toBoard, toScreen, type Placed } from './annotate.js'
 import { statesOf, withStates } from './states.js'
 import { askedSession, reachWords } from './reach.js'
 import type { Comment } from '../../src/thread.js'
 
 const placed = (file: string, left: number, top: number, scale = 0.25): Placed => ({ file, left, top, w: 1280, h: 800, scale, scrollX: 0, scrollY: 0 })
+
+describe('a comment beside what it is about', () => {
+  const view = { w: 1000, h: 600 }
+  const card = { w: 288, h: 110 }
+  test('at its right; else its left; else under it; else over it: never over it', () => {
+    expect(besideBox({ x: 100, y: 100, w: 200, h: 40 }, card, view)).toEqual({ left: 312, top: 100 })
+    expect(besideBox({ x: 600, y: 100, w: 300, h: 40 }, card, view)).toEqual({ left: 300, top: 100 })
+    // As wide as the view, a headline: under it.
+    expect(besideBox({ x: 20, y: 100, w: 960, h: 60 }, card, view)).toEqual({ left: 692, top: 172 })
+    // Low in the view too: over it.
+    expect(besideBox({ x: 20, y: 450, w: 960, h: 100 }, card, view)).toEqual({ left: 692, top: 328 })
+  })
+  test('kept in the view where nothing has room', () => {
+    expect(besideBox({ x: 0, y: 0, w: 1000, h: 600 }, card, view)).toEqual({ left: 704, top: 482 })
+  })
+})
 
 describe('marking a board', () => {
   test("a point goes between the screen and the board's own pixels", () => {

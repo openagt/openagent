@@ -537,8 +537,8 @@ describe("a module's card under a row of steps (`chat.call`)", () => {
   const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } })
   const second = (n: number) => `2026-12-13T10:00:${String(n).padStart(2, '0')}.000Z`
   const steps: ToolStep[] = [
-    // A long command, of which the page holds one line cut short: what it ran is not read off it.
-    { type: 'action', label: 'Bash', detail: 'designs list | head -20 && mkdir -p /tmp/bike-design && cat > /tmp/bike-design/design.json <<…', held: true, at: second(10), output: { text: '', held: true, at: second(15) } },
+    // A long command, which comes cut: what it ran is not read off it.
+    { type: 'action', label: 'Bash', detail: 'designs list | head -20 && mkdir -p /tmp/bike-design && cat > /tmp/bike-design/design.json <<…', at: second(10), output: { text: '', held: true, at: second(15) } },
     { type: 'action', label: 'Read', detail: '/repo/2026-12-11_a/a.html', at: second(16), output: { text: '', at: second(17) } },
     { type: 'action', label: 'Bash', detail: 'cd x && false', at: second(20), output: { text: 'no', failed: true, at: second(25) } },
     // Going on still: it gave nothing back yet.

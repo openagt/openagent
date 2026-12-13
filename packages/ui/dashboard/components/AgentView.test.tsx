@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { RunEvent } from '@openagt/hooks'
+import { continuationPrompt, type RunEvent } from '@openagt/hooks'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { questionCard } from '../test-utils.js'
 import { forgetRemembered } from '../lib/use-async.js'
@@ -497,6 +497,22 @@ describe('a question the agent stopped on', () => {
     expect(screen.queryByRole('region', { name: 'Which database?' })).toBeNull()
     // The card's module said it to the run: the page sends no message of its own.
     expect(sendMessage).not.toHaveBeenCalled()
+  })
+
+  test('an answer the card took goes on with the run as a message does: the shell is told, so nothing waits on the run in its lists', async () => {
+    onAgent.mockResolvedValue(asked)
+    const onContinued = vi.fn()
+    render(withAsk(view({ events: asked, onContinued })))
+    fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
+    await waitFor(() => expect(onContinued).toHaveBeenCalledWith(continuationPrompt('Which database?', 'SQLite')))
+  })
+
+  test('answered, the bar says the run works at once, not that it waits: its record says so seconds later', async () => {
+    onAgent.mockResolvedValue(asked)
+    render(withAsk(view({ events: asked })))
+    await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('waiting'))
+    fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
+    await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('running'))
   })
 
   test('once the agent has gone on, the card is gone', async () => {

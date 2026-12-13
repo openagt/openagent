@@ -3,6 +3,7 @@ import { Button, cn, formatRelative } from '@openagt/ui/module'
 import { AnswerActions, Quiet, type AnswerPresses } from './AnswerActions.js'
 import { askWords, canRethink, firstLine, type DesignAsk } from './lib/asks.js'
 import type { AskWork } from './lib/reach.js'
+import { BoardWords } from './BoardWords.js'
 
 // The agent's answers on a design, at the top right of its canvas, under the clock in the page's
 // bar that opens it, where the list of comments opens too: every ask, the newest first, what was
@@ -32,7 +33,7 @@ export function AskLine({ ask, work, onOpen, onAgain, presses }: { ask: DesignAs
         <span className="min-w-0 flex-1 truncate font-medium">{ask.rethink ? askWords(ask) : `“${firstLine(ask.text)}”`}</span>
         <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(answer?.at ?? ask.at)}</span>
       </button>
-      <p className={cn('truncate pl-5 text-xs text-muted-foreground', answer?.undone && 'line-through decoration-muted-foreground/50')}>{answer ? firstLine(answer.text) : work ? (work.waking ? 'Sending…' : 'Working…') : 'Not answered'}</p>
+      <p className={cn('truncate pl-5 text-xs text-muted-foreground', answer?.undone && 'line-through decoration-muted-foreground/50')}>{answer ? <BoardWords text={firstLine(answer.text)} /> : work ? (work.waking ? 'Sending…' : 'Working…') : 'Not answered'}</p>
       {!answer && !work && onAgain && (
         <span className="block pl-5">
           <Quiet label="Ask again" onClick={onAgain} />

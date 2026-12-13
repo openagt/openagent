@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { renderWithHost } from '@openagt/ui/module/testing'
-import { DesignsPage, NEW_DESIGN_PROMPT } from './DesignsPage.js'
+import { DesignsPage } from './DesignsPage.js'
 import { designsHost, listed } from './test-host.js'
 
 afterEach(() => {
@@ -56,9 +56,11 @@ describe('the Designs page', () => {
     expect(screen.getByText('Order history')).toBeTruthy()
   })
 
-  test('New design drafts the ask in the launcher, for the person to say what of', async () => {
-    const host = show()
+  test('New design starts an empty design and opens it, where its first board is chosen', async () => {
+    const host = designsHost(name => (name === 'list' ? DESIGNS : name === 'create' ? { ok: true, folder: '2026-12-13_untitled-design' } : null))
+    renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, host)
     fireEvent.click(await screen.findByRole('button', { name: 'New design' }))
-    expect(host.configureRun).toHaveBeenCalledWith('p', NEW_DESIGN_PROMPT)
+    await waitFor(() => expect(host.openPage).toHaveBeenCalledWith('designs', ['2026-12-13_untitled-design'], 'p'))
+    expect(host.call).toHaveBeenCalledWith('p', 'create', {})
   })
 })

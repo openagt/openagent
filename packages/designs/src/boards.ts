@@ -1,6 +1,6 @@
 import { readFile, rename } from 'node:fs/promises'
 import { noteByHand } from './byhand.js'
-import { boundsOf, DESIGN_FILE, DesignError, designJson, isBoardFile, type Board, type Design } from './design.js'
+import { boardsOn, boundsOf, DESIGN_FILE, DesignError, designJson, isBoardFile, pageOf, type Board, type Design } from './design.js'
 import { designPath } from './read.js'
 import { designIn, writeDesignFile } from './write.js'
 
@@ -11,6 +11,7 @@ import { designIn, writeDesignFile } from './write.js'
 //
 // A board deleted is kept beside the others, under a name that is no board's, with where it stood:
 // so a delete is taken back (⌘Z on the canvas), the board and all that was said on it as they were.
+// A page's boards are kept the same way when the page is deleted (`pages.ts`).
 
 /** The file of a design's folder that says which boards were deleted, each as its `design.json` had it, and where in the list. */
 export const DELETED_FILE = 'deleted.json'
@@ -19,8 +20,8 @@ const keptAs = (file: string): string => `${file}.deleted`
 
 /** How far right of the boards a copy stands. */
 const GAP = 80
-/** The longest title a board is given by hand. */
-const MAX_TITLE = 120
+/** The longest title a board, or a page, is given by hand. */
+export const MAX_TITLE = 120
 
 const boardIn = (design: Design, file: string): Board => {
   const board = design.boards.find(each => each.file === file)
@@ -28,23 +29,30 @@ const boardIn = (design: Design, file: string): Board => {
   return board
 }
 
+/** A title as typed, tidied: its spaces single, none around it, no longer than a title is. */
+export const titleSaid = (title: string): string => title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE)
+
 /** A design with one board's title changed. */
 export function renamed(design: Design, file: string, title: string): Design {
-  const said = title.replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE)
+  const said = titleSaid(title)
   if (said === '') throw new DesignError('A board has a title.')
   boardIn(design, file)
   return { ...design, boards: design.boards.map(each => (each.file === file ? { ...each, title: said } : each)) }
 }
 
-/** A design with a copy of one board: right after it in the list, right of all the boards on the canvas, under a file name no board has. */
-export function duplicated(design: Design, file: string): { design: Design; copy: Board } {
-  const board = boardIn(design, file)
+/** The file name a copy of a board takes: its own with "-copy", and a number when that is taken. */
+export function copyName(file: string, taken: ReadonlySet<string>): string {
   const stem = file.replace(/\.html$/, '')
-  const taken = new Set(design.boards.map(each => each.file))
   let name = `${stem}-copy.html`
   for (let n = 2; taken.has(name); n++) name = `${stem}-copy-${n}.html`
-  const all = boundsOf(design.boards)
-  const copy: Board = { ...board, file: name, title: `${board.title} copy`.slice(0, MAX_TITLE), x: all.x + all.w + GAP }
+  return name
+}
+
+/** A design with a copy of one board: right after it in the list, right of all the boards of its page on the canvas, under a file name no board has. */
+export function duplicated(design: Design, file: string): { design: Design; copy: Board } {
+  const board = boardIn(design, file)
+  const all = boundsOf(boardsOn(design, pageOf(design, board).id))
+  const copy: Board = { ...board, file: copyName(file, new Set(design.boards.map(each => each.file))), title: `${board.title} copy`.slice(0, MAX_TITLE), x: all.x + all.w + GAP }
   const at = design.boards.indexOf(board) + 1
   return { design: { ...design, boards: [...design.boards.slice(0, at), copy, ...design.boards.slice(at)] }, copy }
 }
@@ -58,7 +66,8 @@ export function without(design: Design, file: string): { design: Design; board: 
   return { design: { ...design, boards: design.boards.filter(each => each !== board) }, board, at: design.boards.indexOf(board) }
 }
 
-interface Deleted {
+/** A deleted board, as it is kept: as its `design.json` had it, and where in the list. */
+export interface Deleted {
   board: Board
   at: number
 }
@@ -74,44 +83,65 @@ async function deletedIn(data: string, folder: string): Promise<Record<string, D
   }
 }
 
-const design = async (data: string, folder: string): Promise<Design> => {
+/** Keep deleted boards beside the others: each one's file under a name that is no board's, and where it stood. */
+export async function keepDeleted(data: string, folder: string, gone: readonly Deleted[]): Promise<void> {
+  // Its file first, if it is written: a board listed nowhere and still there would be nobody's.
+  for (const { board } of gone) await rename(designPath(data, folder, board.file), designPath(data, folder, keptAs(board.file))).catch(() => {})
+  await writeDesignFile(data, folder, DELETED_FILE, `${JSON.stringify({ ...(await deletedIn(data, folder)), ...Object.fromEntries(gone.map(each => [each.board.file, each])) }, null, 2)}\n`)
+}
+
+/** Take deleted boards out of what is kept, their files boards' again: each as it was, and where it stood. None for one that is not kept. */
+export async function takeDeleted(data: string, folder: string, files: readonly string[]): Promise<Deleted[]> {
+  const kept = await deletedIn(data, folder)
+  const back = files.flatMap(file => (kept[file] ? [{ board: { ...kept[file].board, file }, at: kept[file].at }] : []))
+  if (back.length === 0) return []
+  for (const { board } of back) await rename(designPath(data, folder, keptAs(board.file)), designPath(data, folder, board.file)).catch(() => {})
+  await writeDesignFile(data, folder, DELETED_FILE, `${JSON.stringify(Object.fromEntries(Object.entries(kept).filter(([file]) => !files.includes(file))), null, 2)}\n`)
+  return back
+}
+
+/** Boards with deleted ones among them again, each where it stood. */
+export function withDeleted(boards: readonly Board[], back: readonly Deleted[]): Board[] {
+  const next = [...boards]
+  // The first in the list first: each then finds the ones before it where they were.
+  for (const { board, at } of [...back].sort((a, b) => a.at - b.at)) next.splice(Math.min(Math.max(0, at), next.length), 0, board)
+  return next
+}
+
+/** Design `folder`, as it is now. */
+export async function designAt(data: string, folder: string): Promise<Design> {
   const found = await designIn(data, folder)
   if (!found) throw new DesignError('No such design.')
   return found
 }
 
-/** Write the design as a person changed its boards, and note it for the agent. */
-async function put(data: string, folder: string, next: Design): Promise<Design> {
+/** Write the design as a person changed its boards or its pages, and note it for the agent. */
+export async function writeByHand(data: string, folder: string, next: Design): Promise<Design> {
   await writeDesignFile(data, folder, DESIGN_FILE, designJson(next))
   await noteByHand(data, folder, DESIGN_FILE)
   return next
 }
 
-export const renameBoard = async (data: string, folder: string, file: string, title: string): Promise<Design> => put(data, folder, renamed(await design(data, folder), file, title))
+export const renameBoard = async (data: string, folder: string, file: string, title: string): Promise<Design> => writeByHand(data, folder, renamed(await designAt(data, folder), file, title))
 
 export async function duplicateBoard(data: string, folder: string, file: string): Promise<{ design: Design; copy: Board }> {
-  const made = duplicated(await design(data, folder), file)
+  const made = duplicated(await designAt(data, folder), file)
   const html = await readFile(designPath(data, folder, file), 'utf8').catch(() => undefined)
   if (html === undefined) throw new DesignError('The board is not written yet.')
   await writeDesignFile(data, folder, made.copy.file, html)
-  return { design: await put(data, folder, made.design), copy: made.copy }
+  return { design: await writeByHand(data, folder, made.design), copy: made.copy }
 }
 
 export async function deleteBoard(data: string, folder: string, file: string): Promise<Design> {
-  const { design: next, board, at } = without(await design(data, folder), file)
-  // Its file first, if it is written: a board listed nowhere and still there would be nobody's.
-  await rename(designPath(data, folder, file), designPath(data, folder, keptAs(file))).catch(() => {})
-  await writeDesignFile(data, folder, DELETED_FILE, `${JSON.stringify({ ...(await deletedIn(data, folder)), [file]: { board, at } }, null, 2)}\n`)
-  return put(data, folder, next)
+  const { design: next, board, at } = without(await designAt(data, folder), file)
+  await keepDeleted(data, folder, [{ board, at }])
+  return writeByHand(data, folder, next)
 }
 
 /** Put a deleted board back: where it stood, as it was. */
 export async function restoreBoard(data: string, folder: string, file: string): Promise<Design> {
-  const was = await design(data, folder)
-  const { [file]: kept, ...rest } = await deletedIn(data, folder)
-  if (!kept || was.boards.some(each => each.file === file)) throw new DesignError('No such deleted board.')
-  await rename(designPath(data, folder, keptAs(file)), designPath(data, folder, file)).catch(() => {})
-  await writeDesignFile(data, folder, DELETED_FILE, `${JSON.stringify(rest, null, 2)}\n`)
-  const at = Math.min(Math.max(0, kept.at), was.boards.length)
-  return put(data, folder, { ...was, boards: [...was.boards.slice(0, at), { ...kept.board, file }, ...was.boards.slice(at)] })
+  const was = await designAt(data, folder)
+  const back = was.boards.some(each => each.file === file) ? [] : await takeDeleted(data, folder, [file])
+  if (back.length === 0) throw new DesignError('No such deleted board.')
+  return writeByHand(data, folder, { ...was, boards: withDeleted(was.boards, back) })
 }

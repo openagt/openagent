@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useAskOn, usePolled, useModuleHost, type UiCallProps } from '@openagt/ui/module'
-import { DESIGN_FILE, type DesignRead } from '../src/design.js'
+import { DESIGN_FILE, firstPage, type DesignRead } from '../src/design.js'
 import type { SessionPut } from '../src/puts.js'
 import { MiniDesign } from './MiniDesign.js'
 import { designsClient } from './lib/client.js'
@@ -89,7 +89,7 @@ function DesignCallCard({ projectId, agentId, working, folder }: { projectId: st
       className="focus-ring group flex max-w-md items-center gap-3 rounded-lg bg-card p-2 font-sans shadow-sm ring-1 ring-hairline hover:ring-hairline-strong"
     >
       {made && read ? (
-        <MiniDesign design={made} written={read.written} at={{ projectId, folder }} padding={6} className="h-16 w-24 shrink-0 rounded-md ring-1 ring-hairline" />
+        <MiniDesign design={firstPage(made)} written={read.written} at={{ projectId, folder }} padding={6} className="h-16 w-24 shrink-0 rounded-md ring-1 ring-hairline" />
       ) : (
         <div className="h-16 w-24 shrink-0 rounded-md bg-muted" />
       )}

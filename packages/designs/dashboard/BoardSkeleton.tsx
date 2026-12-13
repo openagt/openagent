@@ -27,7 +27,7 @@ const LINE = 'absolute left-[6%] animate-skeleton rounded-sm bg-neutral-200 moti
 
 /**
  * A board's box: what is drawn in it, and over it its skeleton from the moment a page is `waited`
- * for until its frame has its page. The frame says so itself, as its page ends (the first word of
+ * for until its frame has its page, or its picture is there. The frame says so itself, as its page ends (the first word of
  * the bridge in it), before its pictures and its fonts have come: a page that draws its words at
  * once is not kept under a skeleton until its last font is there. Once shown, a page drawn again
  * (a board the agent rewrote) has no skeleton: the page it had stays until the new one is drawn.
@@ -50,8 +50,8 @@ export function BoardBox({ waited, className, children, ...box }: ComponentProps
     }
   }, [waiting])
   return (
-    // A frame's `load` does not bubble: it is caught on its way down. A page with no bridge to say it is there (none is drawn so) has loaded, at the latest.
-    <div {...box} ref={element} className={className} onLoadCapture={event => event.target instanceof HTMLIFrameElement && setShown(true)}>
+    // A frame's `load` does not bubble: it is caught on its way down. A page with no bridge to say it is there (none is drawn so) has loaded, at the latest. A card's board is a picture: there once it has loaded.
+    <div {...box} ref={element} className={className} onLoadCapture={event => (event.target instanceof HTMLIFrameElement || event.target instanceof HTMLImageElement) && setShown(true)}>
       {children}
       {waiting && <BoardSkeleton />}
     </div>

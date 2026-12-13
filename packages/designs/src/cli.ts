@@ -110,8 +110,8 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
       if (!written) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it, by hand or by an undo: \`designs get ${named.folder} ${named.file}\` gives it as it is now. Make your change in that file, then put it.`)
       return { ok: true, file: path }
     }
-    // Nor is the list of boards, where a person renamed, copied or deleted one.
-    if ((await boardsByHand(await dataOf(ctx), named.folder)).includes(DESIGN_FILE)) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it: a board was renamed, copied or deleted by hand. \`designs get ${named.folder}\` gives it as it is now, with the boards. Make your change in that file, then put it.`)
+    // Nor is the list of boards, where a person renamed, copied or deleted one, or a page.
+    if ((await boardsByHand(await dataOf(ctx), named.folder)).includes(DESIGN_FILE)) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it: a board or a page was renamed, copied or deleted by hand. \`designs get ${named.folder}\` gives it as it is now, with the boards. Make your change in that file, then put it.`)
     let said: unknown
     try {
       said = JSON.parse(content)

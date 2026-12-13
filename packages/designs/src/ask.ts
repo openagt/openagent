@@ -1,5 +1,5 @@
 import { withBridge } from './bridge.js'
-import { isDesignFolder, type Board, type Design } from './design.js'
+import { isDesignFolder, pageOf, type Board, type Design } from './design.js'
 import { marksSvg, type Comment } from './thread.js'
 
 // What an ask sends the agent: a picture of the board as the person saw it, the element they
@@ -29,12 +29,15 @@ export function askSize(board: Board, comment: Pick<Comment, 'width' | 'element'
   return { w: comment.width ?? board.w, h: Math.min(MAX_PICTURE_H, Math.max(board.h, Math.max(...ys) + 80)) }
 }
 
-/** Where a comment is, in words: its board, the view it was in, the element. */
+/** Where a comment is, in words: its board, the view it was in, the element; in a design of several pages, the page its board is on, which the person has open. */
 function where(design: Design, comment: Comment): string[] {
   const board = design.boards.find(each => each.file === comment.board)
+  const on = board && design.pages && design.pages.length > 1 ? pageOf(design, board) : undefined
+  const page = on ? [`Page: ${on.title} (${on.id})`] : []
   // Typed in the bar at the canvas's foot, nothing pointed at: about the design, not the board its picture is of.
-  if (comment.whole) return [`About: the whole design, every board it means (the picture is of ${board?.title ?? comment.board}, ${comment.board})`]
+  if (comment.whole) return [`About: the whole design, every board it means (the picture is of ${board?.title ?? comment.board}, ${comment.board})`, ...page]
   return [
+    ...page,
     `Board: ${board?.title ?? comment.board} (${comment.board})${comment.state !== undefined ? `, in the view "${comment.state}" (designs.state)` : ''}`,
     ...(comment.element ? [`Element: ${comment.element.label} (${comment.element.selector})`] : ['Element: the whole board']),
   ]
@@ -48,7 +51,7 @@ function where(design: Design, comment: Comment): string[] {
 function howToAnswer(folder: string, id: string, byHand: readonly string[]): string {
   return [
     ...(byHand.length > 0 ? [`Changed since you wrote ${byHand.length === 1 ? 'it' : 'them'}, by hand or by an undo: ${byHand.join(', ')}. Get ${byHand.length === 1 ? 'it' : 'each'} as it is now before you change it (\`designs get ${folder}\`), and keep what they changed.`] : []),
-    `Change the boards it is about in place with \`designs put\` (a new board only when they ask for options or a new screen). A question, or words to pick from (titles, names), changes no board: answer it in words. Then answer in the comment's thread, in one or two plain lines, no markdown and no pixel sizes, and end your turn with no message of your own: \`designs answer ${folder} ${id} < answer.md\`. \`designs comments ${folder}\` shows the whole thread.`,
+    `Change the boards it is about in place with \`designs put\` (a new board only when they ask for options or a new screen). A question, or words to pick from (titles, names), changes no board: answer it in words. Then answer in the comment's thread, in one or two plain lines, no markdown and no pixel sizes: \`designs answer ${folder} ${id} < answer.md\` (\`designs comments ${folder}\` shows the whole thread). That answer is your whole reply: end your turn right after it, writing nothing more (no summary, no "I answered your comment").`,
   ].join('\n')
 }
 

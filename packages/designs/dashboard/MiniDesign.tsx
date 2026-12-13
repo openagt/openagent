@@ -5,7 +5,7 @@ import { boundsOf, type Board, type Design } from '../src/design.js'
 import { BoardBox, BoardSkeleton } from './BoardSkeleton.js'
 import type { CanvasAt } from './DesignCanvas.js'
 import { Dots, GROUND } from './Dots.js'
-import { useBoardHtml, type BoardAt } from './lib/client.js'
+import { useBoardHtml, useBoardThumb, type BoardAt } from './lib/client.js'
 import { fitView } from './lib/viewport.js'
 
 /** How far from the window a card's picture starts to be drawn: a card about to be scrolled to is ready, the rest of a long page costs nothing. */
@@ -14,8 +14,9 @@ const NEAR = '300px'
 /**
  * A design drawn small, as its card shows it: every board where the canvas has it, fitted to the
  * card's picture on the canvas's dots, the board picked with its green ring. Nothing in it is
- * pressed: the card opens the design. Its boards are read and drawn once the card is in the window,
- * or near it, each a light skeleton until its page is there; one not written yet is a grey board.
+ * pressed: the card opens the design. Each board is a small picture the server keeps of it, read
+ * once the card is in the window, or near it, a light skeleton until it is there; one not written
+ * yet is a grey board.
  */
 export function MiniDesign({ design, written, at, padding = 16, className }: { design: Design; written: Readonly<Record<string, string>>; at: CanvasAt; padding?: number; className?: string }) {
   const box = useRef<HTMLDivElement>(null)
@@ -55,7 +56,7 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
           const top = board.y * scale + view.y
           const stamp = written[board.file]
           return (
-            // Far from the window, the shape of a page and no more; near, its page, a skeleton over it until it is there.
+            // Far from the window, the shape of a page and no more; near, its picture, a skeleton over it until it is there.
             <BoardBox
               key={board.file}
               waited={stamp !== undefined && near}
@@ -71,11 +72,22 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
 }
 
 /**
- * One board of a card's picture: its page in a sandboxed frame of its own size, drawn small, with
- * no web font (at this size its letters are not read, and every board of every card would ask for
- * its own).
+ * One board of a card's picture: the small picture the server keeps of it, there at once. Where the
+ * server has none to give (no Chrome on its computer to draw with), its page itself, as below.
  */
 function MiniBoard({ board, at, scale }: { board: Board; at: BoardAt; scale: number }) {
+  const host = useModuleHost()
+  const src = useBoardThumb(host, at, board)
+  if (src === undefined) return null
+  if (src === null) return <MiniPage board={board} at={at} scale={scale} />
+  return <img alt="" draggable={false} src={src} className="block size-full bg-white" />
+}
+
+/**
+ * A board's page in a sandboxed frame of its own size, drawn small, with no web font (at this size
+ * its letters are not read, and every board of every card would ask for its own).
+ */
+function MiniPage({ board, at, scale }: { board: Board; at: BoardAt; scale: number }) {
   const host = useModuleHost()
   const html = useBoardHtml(host, at, 'picture')
   const srcDoc = useMemo(() => (typeof html === 'string' ? withBridge(html, undefined) : undefined), [html])

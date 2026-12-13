@@ -35,8 +35,8 @@ export type PageFeedEvent = RunFeedEvent | LogWindowStart
  * Follow one run's events as its page does (`log-window.ts`): of the lines the run already has,
  * the last turn or so, or the ones from `from` on for a page that holds lines from there; then
  * every line after, as it is written. First comes where that window starts, before its lines; the
- * end-of-replay marker follows them. Every call comes without what it was given whole and what it
- * printed, which the page asks for when its row is opened (`onCallDetail`).
+ * end-of-replay marker follows them. Every call comes without what it printed, which the page
+ * asks for when its row is opened (`onCallDetail`).
  */
 export async function streamAgentWindow(projectId: string, agentId: string | undefined, send: (value: PageFeedEvent) => void, from?: number): Promise<(() => void) | undefined> {
   // The lines the run already has, until the host says they are all in.

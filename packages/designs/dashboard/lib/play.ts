@@ -12,16 +12,23 @@ export interface Playing {
   from: 'canvas' | 'alone'
 }
 
-/** The room over a board played that fills the view: its bar's. */
-const BAR_ROOM = 48
+/** How tall the bar over a board alone is: a strip of its own, the board under it. */
+export const ALONE_BAR_H = 40
 
 /**
- * Where a board played stands when it fills the view: from under its bar to the view's foot, edge
+ * Whether a board shown alone, or played, fills the view's width by itself, before Fit or Fill is
+ * picked: a page does, and so does a screen as wide as a desktop's and taller than wide (a landing
+ * page drawn at its size), which fitted whole would be too small to read. Any other fits.
+ */
+export const fillsByItself = (board: Pick<Board, 'page' | 'w' | 'h'>): boolean => board.page === true || (board.w >= 768 && board.h > board.w)
+
+/**
+ * Where a board played stands when it fills the view: from under its bar's strip to the view's foot, edge
  * to edge, its page scrolled within. A page is laid out at the view's width, as its site would be
  * in a window that wide. A board of a fixed size keeps its own width and is drawn bigger or smaller
  * to fill the view's: its frame is as tall as what the view shows of it.
  */
 export function filledPlace(board: Board, view: { w: number; h: number }, scroll: Point): Placed {
   const scale = board.page ? 1 : view.w / board.w
-  return { file: board.file, left: 0, top: BAR_ROOM, w: view.w / scale, h: Math.max(1, view.h - BAR_ROOM) / scale, scale, scrollX: scroll[0], scrollY: scroll[1] }
+  return { file: board.file, left: 0, top: ALONE_BAR_H, w: view.w / scale, h: Math.max(1, view.h - ALONE_BAR_H) / scale, scale, scrollX: scroll[0], scrollY: scroll[1] }
 }

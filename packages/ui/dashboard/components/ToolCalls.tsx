@@ -164,7 +164,7 @@ function FileName({ name, path, openFile }: { name: string; path: string; openFi
  * name. `opens` when there is more to see on a click.
  */
 function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: string) => void, checkout?: string): { words: ReactNode; label: string; opens: boolean; kind: CallKind } {
-  const { detail, whole, summary, output, held } = step
+  const { detail, whole, summary, output } = step
   const call = callOf(calls, step)
   // What the agent wrote about the call, said as done ("Waited 10 seconds then listed files"): a command's description.
   const said = writtenWords(call, summary, false)
@@ -199,7 +199,7 @@ function callWords(step: Call, calls: AgentCalls | undefined, openFile?: (path: 
       {output?.stopped && <span className="shrink-0 opacity-70">Stopped</span>}
     </>
   )
-  return { words, label: output?.failed ? `${named}, failed` : output?.stopped ? `${named}, stopped` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined || held === true, kind: call.kind }
+  return { words, label: output?.failed ? `${named}, failed` : output?.stopped ? `${named}, stopped` : named, opens: (whole ?? call.detail) !== undefined || output !== undefined, kind: call.kind }
 }
 
 /**
@@ -228,9 +228,9 @@ function CallDetail(sent: Call) {
 }
 
 function CallGiven(sent: Call) {
-  const { call: given, reading, failed } = useWholeCall(sent)
-  const { whole, output } = given
-  const call = callOf(useContext(RunCalls), given)
+  const { output, reading, failed } = usePrinted(sent)
+  const { whole } = sent
+  const call = callOf(useContext(RunCalls), sent)
   const read = call.kind === 'read' && call.path !== undefined && output !== undefined && !reading ? fileLines(output.text) : undefined
   if (read) return <ReadDetail path={call.path!} read={read} />
   if (call.kind === 'edit' && call.files !== undefined && !output?.failed) return <EditDetail files={call.files} />
@@ -247,30 +247,26 @@ function CallGiven(sent: Call) {
 }
 
 /**
- * A call with what the page was not sent of it (what it was given, whole, and what it printed),
- * read now that its row is open; `reading` until it is in. A call still going on is read again
- * when its output comes.
+ * What a call gave back, with what the page was not sent of it (what it printed), read now that
+ * its row is open; `reading` until it is in.
  */
-function useWholeCall(call: Call): { call: Call; reading: boolean; failed: boolean } {
+function usePrinted(call: Call): { output: CallOutput | undefined; reading: boolean; failed: boolean } {
   const read = useContext(CallDetails)
-  const { id } = call
-  const answered = call.output !== undefined
-  const held = id !== undefined && read !== undefined && (call.held === true || call.output?.held === true)
-  const [got, setGot] = useState<{ id: string; answered: boolean; whole?: string; output?: string; failed?: true }>()
+  const { id, output } = call
+  const held = id !== undefined && read !== undefined && output?.held === true
+  const [got, setGot] = useState<{ id: string; output?: string; failed?: true }>()
   useEffect(() => {
     if (!held || id === undefined || read === undefined) return
     let gone = false
-    read(id, answered).then(
-      detail => void (gone || setGot({ id, answered, ...detail })),
-      () => void (gone || setGot({ id, answered, failed: true })),
+    read(id).then(
+      detail => void (gone || setGot({ id, ...detail })),
+      () => void (gone || setGot({ id, failed: true })),
     )
     return () => void (gone = true)
-  }, [held, read, id, answered])
-  if (!held) return { call, reading: false, failed: false }
-  const mine = got?.id === id && got.answered === answered ? got : undefined
-  const whole = call.whole ?? mine?.whole
-  const output = call.output && (call.output.held ? { ...call.output, text: mine?.output ?? '' } : call.output)
-  return { call: { ...call, ...(whole !== undefined ? { whole } : {}), ...(output ? { output } : {}) }, reading: mine === undefined, failed: mine?.failed === true }
+  }, [held, read, id])
+  if (!held) return { output, reading: false, failed: false }
+  const mine = got?.id === id ? got : undefined
+  return { output: { ...output, text: mine?.output ?? '' }, reading: mine === undefined, failed: mine?.failed === true }
 }
 
 /** A file's lines as a read gave them back, each after its number ("12\t…"), and what came after them. */

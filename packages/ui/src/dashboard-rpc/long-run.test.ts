@@ -78,7 +78,7 @@ test('a long run opens on its last turns, a fraction of its log, with no command
   assert.equal(window.turns, 8)
   const sent = JSON.stringify(window)
   assert.ok(!sent.includes(PRINTED), 'nothing a command printed')
-  assert.ok(!sent.includes('# the whole command'), 'nor a command whole')
+  assert.ok(sent.includes('# the whole command'), 'each command whole: the chat judges a turn by what it ran')
   assert.ok(sent.length < 60_000, `the whole log is 2 MB; the page was sent ${sent.length} bytes`)
   // What the run spent is counted over the whole of it: the turns before the window say theirs.
   assert.equal(window.earlier.filter(event => event.kind === 'usage').length, 8)
@@ -99,8 +99,8 @@ test('the turns before are read a batch at a time, down to the first', async () 
   assert.deepEqual((await onAgentBefore(projectId, AGENT, 1.5)).events, [])
 })
 
-test('what one command was given and printed is read when its row is opened', async () => {
-  assert.deepEqual(await onCallDetail(projectId, AGENT, 't2c7'), { whole: 'echo 2.7\n# the whole command', output: `2.7 ${PRINTED}` })
+test('what one command printed is read when its row is opened', async () => {
+  assert.deepEqual(await onCallDetail(projectId, AGENT, 't2c7'), { output: `2.7 ${PRINTED}` })
   assert.deepEqual(await onCallDetail(projectId, AGENT, 'not-a-call'), {})
   assert.deepEqual(await onCallDetail('no-such-project', AGENT, 't2c7'), {})
 })
@@ -151,7 +151,7 @@ test('the stream replays the same end of the log, says where it starts first, an
   // What the run writes after is followed, its output held back like the others.
   const followed = rest.slice(sync + 1).filter(frame => frame.kind === 'driver')
   assert.deepEqual(followed.map(frame => (frame.kind === 'driver' ? frame.event : undefined)), [
-    { type: 'action', label: 'Bash', detail: 'echo new', id: 'new', held: true },
+    { type: 'action', label: 'Bash', detail: 'echo new', whole: 'echo new\n# whole', id: 'new' },
     { type: 'output', id: 'new', text: '', held: true },
   ])
   assert.ok(!JSON.stringify(frames).includes(PRINTED))

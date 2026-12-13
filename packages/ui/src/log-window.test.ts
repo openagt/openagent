@@ -65,9 +65,9 @@ test('a turn of a thousand steps is cut at a message of the agent, never sent wh
   assert.ok(first.kind === 'driver' && first.event.type === 'text', 'cut at a message, so no call is parted from its steps')
 })
 
-test('calls come without what they were given whole and what they printed, and say so', () => {
+test('calls come without what they printed, and say so; what each was given comes whole, which the chat judges a turn by', () => {
   const { events } = windowOf([prompt('go'), call('a'), printed('a'), said('done')], 0)
-  assert.deepEqual(events[1], { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'run a', id: 'a', held: true } })
+  assert.deepEqual(events[1], call('a'))
   assert.deepEqual(events[2], { kind: 'driver', event: { type: 'output', id: 'a', text: '', held: true } })
   assert.ok(!JSON.stringify(events).includes('what a printed'))
 })
@@ -75,9 +75,6 @@ test('calls come without what they were given whole and what they printed, and s
 test('an output keeps what the chat reads without opening its row: that it failed, and the files it changed', () => {
   const failed: RunEvent = { kind: 'driver', event: { type: 'output', id: 'a', text: 'boom', failed: true, exitCode: 2, changed: [{ path: 'a.ts', added: 1, removed: 0 }] } }
   assert.deepEqual(withoutLongTexts(failed), { kind: 'driver', event: { type: 'output', id: 'a', text: '', held: true, failed: true, exitCode: 2, changed: [{ path: 'a.ts', added: 1, removed: 0 }] } })
-  // A call with no id cannot be asked for again: it keeps what it was given.
-  const unnamed: RunEvent = { kind: 'driver', event: { type: 'action', label: 'Bash', detail: 'ls', whole: 'ls -la' } }
-  assert.equal(withoutLongTexts(unnamed), unnamed)
   // An output that printed nothing holds nothing back.
   const quiet = printed('q', '')
   assert.equal(withoutLongTexts(quiet), quiet)
@@ -143,7 +140,7 @@ test('two windows of one log that meet are one, and two that do not are not join
   assert.equal(reachingBack(older, end), older, 'nor one that starts later')
 })
 
-test('what a call was given and printed is read by its id', () => {
-  assert.deepEqual(callDetail(LOG, 't3c7'), { whole: 'run t3c7\nwith every line of it', output: 'what t3c7 printed' })
+test('what a call printed is read by its id', () => {
+  assert.deepEqual(callDetail(LOG, 't3c7'), { output: 'what t3c7 printed' })
   assert.deepEqual(callDetail(LOG, 'no-such-call'), {})
 })

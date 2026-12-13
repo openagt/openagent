@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useAction } from '@openagt/ui/module'
 import { Quiet, type AnswerPresses } from './AnswerActions.js'
 import { askKey, firstLine, type DesignAsk } from './lib/asks.js'
+import { BoardWords } from './BoardWords.js'
 
 // An answer of the agent's that came while the canvas is open, as claude.ai's canvas says it: a
 // line at the canvas's foot, what changed and Undo, or "No change made: the agent replied" and
@@ -24,7 +25,7 @@ function Line({ ask, presses, onRead, onGone }: { ask: DesignAsk; presses: Answe
   }, [])
   return (
     <div role="status" data-landed={askKey(ask)} className="flex max-w-[min(32rem,calc(100vw-2rem))] items-center gap-2 rounded-lg bg-foreground py-1.5 pr-1.5 pl-3 text-xs text-background shadow-md">
-      <span className="min-w-0 truncate">{reply.undone ? 'Undone.' : changed ? firstLine(reply.text) : 'No change made: the agent replied'}</span>
+      <span className="min-w-0 truncate">{reply.undone ? 'Undone.' : changed ? <BoardWords text={firstLine(reply.text)} /> : 'No change made: the agent replied'}</span>
       {presses && reply.undone && <Quiet label="Redo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, false), 'Could not take the undo back')} className="shrink-0 font-medium text-background hover:underline" />}
       {presses && !reply.undone && changed && ask.kept !== undefined && <Quiet label="Undo" disabled={busy} onClick={() => void run(() => presses.onUndo(answer.at, true), 'Could not undo')} className="shrink-0 font-medium text-background hover:underline" />}
       {(!changed || !presses) && <Quiet label="Read" onClick={onRead} className="shrink-0 font-medium text-background hover:underline" />}

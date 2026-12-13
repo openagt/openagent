@@ -8,6 +8,7 @@ import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, 
 import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
+import { windowOf } from '../../src/log-window.js'
 import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
 
 /** What a reader gets of the chat's moving row: its words less their copy the band of light shows. */
@@ -1715,6 +1716,38 @@ describe('EventList finished turns', () => {
     expect(lines[0]!.closest('[data-message-id]')!.textContent).toContain('Card of 1 calls')
     fireEvent.click(lines[0]!)
     expect(screen.getByText('The total is bolder now.')).toBeTruthy()
+  })
+
+  test('a turn is judged answered in its own place by its commands whole, as the page is sent them: one too long for its one line, which is cut before the words that answer', () => {
+    const comment = 'Ana commented on the design "Wayword" (2026-12-13_language-app-landing):\n\n> Make this headline shorter'
+    const whole = `cd /home/openagent/projects/openagent/.branches/agent-language-app-landing && printf '%s\\n' 'The headline is now "Ten minutes a day.", on the phone page too. "A new language" moved up into the small line above it so the page still says what the app teaches.' | designs answer 2026-12-13_language-app-landing cmxl8xa3x011a | jq -c .ok && rm -rf $TMPDIR/wayword && branches status | jq -c '{clean}'`
+    const detail = `${whole.slice(0, 199)}…`
+    expect(detail).not.toContain('designs answer')
+    // The run's log, then what the page is sent of it.
+    const log: RunEvent[] = [
+      prompt(comment, 0),
+      ran('one', 5),
+      { kind: 'driver', event: { type: 'action', label: 'Bash', detail, whole, summary: 'Answer the comment and clean up scratch', id: 'answer' }, at: at(8) },
+      { kind: 'driver', event: { type: 'output', id: 'answer', text: 'true\n{"clean":true}' }, at: at(9) },
+      said('The headline now reads "Ten minutes a day."', 10),
+      { kind: 'driver', event: { type: 'result', text: 'The headline now reads "Ten minutes a day."' }, at: at(11) },
+    ]
+    const { events } = windowOf(log, 0)
+    const Row = () => <p>Asked in Wayword</p>
+    const sent = (text: string) => text.startsWith('Ana commented on the design')
+    const answered = (_text: string, calls: readonly { command: string }[]) => calls.some(call => /\sdesigns answer 2026-12-13_language-app-landing cmxl8xa3x011a\s/.test(call.command))
+    const modules = mountedOf({ views: { 'chat.message': [{ place: 'chat.message', id: 'designs', sent, answered, View: Row, package: '@openagt/designs', projects: ['p1'] }] } })
+    rendered(
+      <ModulesContext.Provider value={modules}>
+        <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+          <EventList events={events} stick={false} projectId="p1" />
+        </CallRun.Provider>
+      </ModulesContext.Provider>,
+    )
+    expect(screen.getByText('Asked in Wayword')).toBeTruthy()
+    expect(screen.queryByText('The headline now reads "Ten minutes a day."'), 'said in the thread already').toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Worked for/ }))
+    expect(screen.getByText('The headline now reads "Ten minutes a day."')).toBeTruthy()
   })
 
   test('its steps and what the agent wrote on the way are behind one line, which says how long it worked and opens them', () => {

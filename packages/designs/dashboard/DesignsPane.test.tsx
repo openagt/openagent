@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, test } from 'vitest'
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import { renderWithHost } from '@openagt/ui/module/testing'
+import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignsPane } from './DesignsPane.js'
 import { designsHost, listed } from './test-host.js'
 
@@ -40,5 +40,39 @@ describe('the Designs tab beside a session', () => {
     renderWithHost(<DesignsPane projectId="p" agentId="run-1" context={context} />, host)
     expect(await screen.findByRole('application', { name: /Cart: its boards on a canvas/ })).toBeTruthy()
     expect(host.call).toHaveBeenCalledWith('p', 'session', { agentId: 'run-1' })
+    // A design of one page has no pages to pick between.
+    expect(screen.queryByRole('button', { name: /^Page: / })).toBeNull()
+  })
+
+  test('a design of several pages shows its first, the others a pick away: no page is added, renamed or deleted from here', async () => {
+    Element.prototype.getAnimations ??= () => []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly told: ResizeObserverCallback) {}
+        observe() {
+          this.told([{ contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+    try {
+      const boards = [
+        { file: 'today.html', title: 'Today', x: 0, y: 0, w: 1280, h: 800 },
+        { file: 'a.html', title: 'A · Side', x: 0, y: 0, w: 1280, h: 800, on: 'flow' },
+      ]
+      const design = listed('2026-12-11_cart', { title: 'Cart', session: 'run-1', pages: [{ id: 'home', title: 'Home' }, { id: 'flow', title: 'Checkout flow' }], boards })
+      renderWithHost(<DesignsPane projectId="p" agentId="run-1" context={context} />, designsHost(name => (name === 'session' ? [design] : null)))
+      const shown = () => [...document.querySelectorAll('[data-board-title]')].map(title => title.getAttribute('data-board-title'))
+      await waitFor(() => expect(shown()).toEqual(['today.html']))
+      await openMenu(screen.getByRole('button', { name: 'Page: Home' }))
+      expect((await screen.findAllByRole('menuitemradio')).map(row => row.textContent)).toEqual(['Home', 'Checkout flow'])
+      expect(screen.queryByRole('menuitem')).toBeNull()
+      fireEvent.click(screen.getByRole('menuitemradio', { name: 'Checkout flow' }))
+      await waitFor(() => expect(shown()).toEqual(['a.html']))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

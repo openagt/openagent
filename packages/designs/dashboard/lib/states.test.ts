@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { boardViewOf, statesOf, withBoardView, withStates } from './states.js'
+import { boardViewOf, pageIn, statesOf, withBoardView, withPage, withStates } from './states.js'
 
 describe("a design's address", () => {
   test('keeps the board shown alone and how it is sized, or the board selected, beside the boards\' views', () => {
@@ -25,6 +25,16 @@ describe("a design's address", () => {
     expect(query).toBe('view=a.html%3Adark&board=a.html&size=fill&play=1')
     expect(withBoardView(query, { board: 'b.html' }), 'no longer played').toBe('view=a.html%3Adark&board=b.html')
     expect(withBoardView(query, {})).toBe('view=a.html%3Adark')
+  })
+
+  test('keeps the page open, beside the rest; a link is anyone\'s: a page that is no page\'s id is not taken', () => {
+    expect(pageIn('?page=flow&selected=a.html')).toBe('flow')
+    expect(pageIn('')).toBeUndefined()
+    expect(pageIn('?page=../secret')).toBeUndefined()
+    expect(pageIn(`?page=${'a'.repeat(41)}`)).toBeUndefined()
+    expect(withPage('view=a.html:dark&page=home', 'flow')).toBe('view=a.html%3Adark&page=flow')
+    expect(withPage('page=home&selected=a.html', undefined)).toBe('selected=a.html')
+    expect(boardViewOf(withPage('selected=a.html', 'flow')), 'the board stays').toEqual({ selected: 'a.html' })
   })
 
   test('a link is anyone\'s: a board that is no board\'s file is not taken', () => {

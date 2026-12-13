@@ -210,7 +210,8 @@ export function AgentView({
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so
   // both are right from the first frame.
-  const outcome = working ? undefined : (agentOutcome(shown) ?? (card ? cardOutcome(card.status) : undefined))
+  // A message or an answer on its way ended no turn: the run goes on with it.
+  const outcome = working || shownSending !== undefined ? undefined : (agentOutcome(shown) ?? (card ? cardOutcome(card.status) : undefined))
   // Whether this run's own facts are in, so the bar shows them together: its log (for an ended
   // run; a running one streams it). Before then the bar names the run and nothing else, never
   // facts left from the run before. A run seen before is ready at once, from what was read last
@@ -253,7 +254,7 @@ export function AgentView({
   // opened: one merged before it is not.
   const merged = card !== undefined && currentPr(card)?.state === 'merged'
   const status = ready
-    ? shownStatus(live === null && !feedLive ? null : feedLive, feedLive && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
+    ? shownStatus(live === null && !going ? null : going, feedLive && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
     : live === false && card
       ? shownStatus(false, false, cardOutcome(card.status), merged)
       : undefined
@@ -449,7 +450,11 @@ export function AgentView({
           agentId={agentId}
           // Not known until the run's card is listed.
           person={card === undefined ? null : card.options?.caller?.login}
-          onSaid={onSending}
+          // A question's answer goes on with the run as a message does: on its way in the chat, and the shell is told.
+          onSaid={said => {
+            onSending(said)
+            onContinued?.(said)
+          }}
           focusNext={() => focusBox.current?.()}
           writing={feedLive ? writing : ''}
           thinking={feedLive ? thinking : ''}

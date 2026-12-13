@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react'
-import type { ProjectionRead } from '../../src/client.js'
+import { waitingKey, type ProjectionRead } from '../../src/client.js'
 import type { Waiting } from '../../src/index.js'
 import type { ReadState } from './use-async.js'
 
@@ -32,4 +32,24 @@ export function useWaiting(): WaitingRead {
 export function withoutRuns(read: ProjectionRead<Waiting>, gone: ReadonlySet<string>): ProjectionRead<Waiting> {
   if (gone.size === 0 || !read.items.some(item => item.run !== undefined && gone.has(item.run))) return read
   return { ...read, items: read.items.filter(item => item.run === undefined || !gone.has(item.run)) }
+}
+
+/** What waits on run `run` in `read`, by the items' keys ({@link waitingKey}). */
+export function waitingOn(read: ProjectionRead<Waiting>, run: string): string[] {
+  return read.items.flatMap(item => (item.run === run ? [waitingKey(item)] : []))
+}
+
+/**
+ * `read` less the items `over` names, by their keys: what waited on the sessions a message or an
+ * answer sent from here goes on with, which a read lists until each run has gone on, seconds later.
+ */
+export function withoutItems(read: ProjectionRead<Waiting>, over: ReadonlySet<string>): ProjectionRead<Waiting> {
+  if (over.size === 0 || !read.items.some(item => over.has(waitingKey(item)))) return read
+  return { ...read, items: read.items.filter(item => !over.has(waitingKey(item))) }
+}
+
+/** Of the items `over` names, the ones `read` still lists: one a read no longer lists is over, and is listed again when its run waits on it again. */
+export function stillListed(over: ReadonlySet<string>, read: ProjectionRead<Waiting>): ReadonlySet<string> {
+  const listed = new Set(read.items.map(waitingKey))
+  return [...over].every(key => listed.has(key)) ? over : new Set([...over].filter(key => listed.has(key)))
 }

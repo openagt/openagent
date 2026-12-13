@@ -7,6 +7,7 @@ import { AGENT_CHIP, CHIP, sendsOnEnter, useGrowing, WriterMark } from './Commen
 import type { Changed, Sent } from './lib/comments.js'
 import { sessionName } from './lib/list.js'
 import { pictureOf, type People } from './lib/people.js'
+import { BoardWords } from './BoardWords.js'
 
 // A comment's thread, as claude.ai's canvas opens one beside its pin: a head with who wrote it and
 // when, its tick that resolves it (anyone may, and opens it again), its "…" (its words changed by
@@ -188,7 +189,7 @@ export function Thread({
             {comment.replies.map((reply, at) => (
               <li key={at} className="flex flex-col gap-1">
                 <Said reply={reply} people={people} />
-                <p className={cn('pl-8 text-sm whitespace-pre-wrap break-words', (reply.rethink || reply.undone) && 'text-muted-foreground')}>{reply.text}</p>
+                <p className={cn('pl-8 text-sm whitespace-pre-wrap break-words', (reply.rethink || reply.undone) && 'text-muted-foreground')}>{reply.agent ? <BoardWords text={reply.text} /> : reply.text}</p>
                 {presses && answered.has(at) && (
                   <span className="pl-8">
                     <AnswerActions ask={answered.get(at)!} rethink={answered.get(at) === asks.at(-1) && comment.resolved === undefined} presses={presses} />

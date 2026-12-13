@@ -93,6 +93,8 @@ export interface Comment {
   kind: 'ask' | 'note'
   /** The board it is on, by its file; none for a note put on the canvas beside the boards. */
   board?: string
+  /** The page a note beside the boards is on, by the page's id, in a design of several; unsaid, the first. */
+  on?: string
   /** The board's state when it was made (`a-240-dark`). */
   state?: string
   /** The width a page board had when it was made: what its marks are drawn at. */

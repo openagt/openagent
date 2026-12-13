@@ -41,7 +41,7 @@ import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, settingsPath, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
-import { WaitingContext, withoutRuns } from './lib/use-waiting.js'
+import { WaitingContext, stillListed, waitingOn, withoutItems, withoutRuns } from './lib/use-waiting.js'
 import { usePreferences, OpenProjectContext } from './lib/preferences.js'
 import { useNamesRuns, useRunCalls } from './lib/agents.js'
 import { useDocumentTitle } from './lib/document-title.js'
@@ -305,7 +305,12 @@ export function App() {
   // The sessions deleted from this page: what waited on them goes the moment they are, not once
   // every module's read has let go of them (git-branches keeps what the runs left for a few seconds).
   const [deletedRuns, setDeletedRuns] = useState<ReadonlySet<string>>(() => new Set())
-  const waitingRead = useMemo(() => withoutRuns(waitingPolled, deletedRuns), [waitingPolled, deletedRuns])
+  // What waited on the sessions a message or an answer sent from this page goes on with: it goes the
+  // moment it is sent. A read lists it for seconds more, until the run's own process is up and its
+  // record says it works. Kept out until a read no longer lists it: the run may wait on it again.
+  const [wentOn, setWentOn] = useState<ReadonlySet<string>>(() => new Set())
+  useEffect(() => setWentOn(over => stillListed(over, waitingPolled)), [waitingPolled])
+  const waitingRead = useMemo(() => withoutItems(withoutRuns(waitingPolled, deletedRuns), wentOn), [waitingPolled, deletedRuns, wentOn])
 
   const project = projectId ? projects.find(p => p.id === projectId) : undefined
   const projectName = project ? (labels.get(project.id) ?? project.name) : null
@@ -364,12 +369,16 @@ export function App() {
   /** The same, for the surfaces that start an agent inside the selected project. */
   const onAgentStarted = (intent: string, startedId: string, runsOn?: string, picks?: StartPicks) => agentStarted(projectId, intent, startedId, runsOn, picks)
 
-  // A message continued the ended run `id` of `inProject`: the same run goes live again, and the
-  // page stays where it is. Its answer can land after the person opened another session (a send
-  // waits seconds while OpenAgent is slow to answer): going to the run then put the page, its box
-  // included, on a session its address did not name, and their next messages went to that one.
+  // A message, or an answer to its question, continued the ended run `id` of `inProject`: the same
+  // run goes live again, and the page stays where it is. A send's answer can land after the person
+  // opened another session (a send waits seconds while OpenAgent is slow to answer): going to the
+  // run then put the page, its box included, on a session its address did not name, and their next
+  // messages went to that one.
   const continued = (inProject: string, id: string, intent: string) => {
     setAgentStart(prev => ({ tick: prev.tick, intent, id, projectId: inProject, at: Date.now() }))
+    // What waited on it waits on the person no more.
+    const waited = waitingOn(waitingPolled, id)
+    if (waited.length > 0) setWentOn(over => new Set([...over, ...waited]))
     reload()
     reloadRecent()
   }
