@@ -22,3 +22,10 @@ test("the skill hands the agent no ready-made look: it writes the looks it offer
   assert.match(part('Make it good'), /not the look of the project's other designs/)
   assert.match(part('Make it good'), /`designs list`/)
 })
+
+test('the skill asks as claude.ai\'s canvas does: once, at most 4 questions, short options, a recommended one first, several picked by default', async () => {
+  const [skill] = await designs.hooks['run.skills']!({} as never)
+  const text = readFileSync(fileURLToPath(new URL('SKILL.md', skill!.dir)), 'utf8')
+  const ask = text.slice(text.indexOf('## Ask first')).split('\n## ')[0]!
+  for (const rule of [/at most 4 questions/, /ask nothing/, /Your pick is the first, marked as recommended/, /Let them pick several/, /a board each/, /look of one of them/, /`\[APP NAME\]`/, /never ask it again/]) assert.match(ask, rule)
+})

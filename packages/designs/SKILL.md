@@ -28,11 +28,22 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 
 ## Ask first
 
-Before the first board of a new design, ask 2 or 3 quick choice questions on what the ask leaves open, each with 3 or 4 options and the one you recommend: the look, the style (photo-led, type-led, illustrated), the sections it has. Write the looks for this product, in your own words, each saying its mood, its type and its colours: far apart, so the person picks between different pages, not shades of one, and none the look of another design of the project (below). Recommend the one that fits what the product is and who it is for, not the one you offered last time. An existing app's screen has its look already: ask only about what it shows. Ask them together with your tool for asking where it takes several, else one at a time as the ask skill says. Skip what the ask already says; ask nothing for a later change, or when nobody will answer you: take what you would recommend, and say so.
+Before the first board of a new design, read what the ask gives you. When it leaves two or more decisions open that would change what you make, ask once, before you put anything: at most 4 questions, all in one call of your tool for asking (without one, one at a time as the ask skill says). A full brief, one open point you can take a default for, or any later change of the design: ask nothing. Nobody to answer you: ask nothing either. Then take what you would recommend, and say so in a line.
+
+- Write each question from their words, naming what they said and the gap in it, the one that changes the most first. A stock question (who is it for? what tone?) only when the ask says almost nothing.
+- When the project has designs already (`designs list`), the first question is whether this one takes the look of one of them, by name, or a look of its own.
+- When the product has no name, one question offers two or three names you made for it, and `[APP NAME]` to fill in later.
+- Each question has 2 to 4 options, each a different direction for this piece, not shades of one. An option says it in a few words, never a list of fonts and colour names. Your pick is the first, marked as recommended (a label ending in (Recommended), or the ask block's `recommended`), on every question but one of fact.
+- Write the looks for this product, in your own words: far apart, so the person picks between different pages, and none the look of another design of the project unless it is the one they would reuse. Recommend the one that fits what the product is and who it is for.
+- Let them pick several, unless the options exclude each other (one main action, how much to build). Several looks picked make a board each, side by side, to compare.
+- No Other or You decide option: they can always answer in their own words. No question only words answer.
+- An existing app's screen has its look already: ask only about what it shows, and how much of it to build.
+
+What they answer is decided: never ask it again. Say it back in one line when you put the design, with what you picked for the rest.
 
 ## Make it good
 
-- **One strong page first**: one board, the screen asked for, made as good as you can. More options only when the person asks for them; a phone board, or a dark one, only when asked too.
+- **One strong page first**: one board, the screen asked for, made as good as you can. More options only when the person asks for them, or picked several looks in your questions; a phone board, or a dark one, only when asked too.
 - **A screen of an existing app matches it exactly.** Before drawing one of its screens, read that screen's code: colours, fonts, sizes, spacing, radii, icons, components, copy. Use those values, not close ones, so the board looks like a screenshot of the shipped app.
 - **A new product, with no look yet, gets a real one of its own**, chosen for what it is, never a default: a display font and a text font that fit it, a few colours with one accent, and a picture that says what it is (an illustration, a pattern or a mark, drawn in SVG). Use them on every board. It is not the look of the project's other designs either, unless the person asks for theirs: `designs list` names them and `designs look <folder>` shows one, so look at the newest few first, and take other fonts and other colours.
 - **Options, when asked for, differ in idea**: layout, flow, what is shown or left out. Not colour, not wording. If two can't be told apart in a sentence, they are one.
@@ -41,7 +52,7 @@ Before the first board of a new design, ask 2 or 3 quick choice questions on wha
 - **Real words**: the product's own labels and realistic data, at real lengths.
 - **Leave out**: lorem ipsum, emoji for icons, fake browser frames; on an existing app's screens, fonts, colours, gradients, glows or shadows it doesn't use.
 - **Look once.** `designs look <folder>`, open every PNG, fix what is wrong in one pass, look at what you fixed, and stop.
-- **Reply in one or two plain lines**, once: what you made or changed; with options, what each costs, and which you recommend and why. The person sees the boards: no pixel sizes or CSS, no list of every tweak, no markdown, nothing about looking at it, files or commits. A question only when its answer would decide.
+- **Reply in one or two plain lines**, once: what you made or changed; with options, what each costs, and which you recommend and why. The person sees the boards: no pixel sizes or CSS, no list of every tweak, no markdown, nothing about looking at it, files or commits. Name a board by its title, as `design.json` has it, letter for letter: the page makes it a link that goes to the board. A question only when its answer would decide.
 
 ## design.json
 
