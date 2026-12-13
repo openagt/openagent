@@ -656,8 +656,8 @@ export type DriverEvent =
   | { type: 'model'; model: string; effort?: string }
   /**
    * The account of the agent's the turn runs on, by its name on this computer's list, where the
-   * session runs on two or more ({@link AccountRotation}): said as each turn takes one, and again
-   * when a limit moves the session on to another. Like the model, a fact of the run, kept on its record.
+   * session runs on its accounts ({@link AccountRotation}), one too: said as each turn takes one, and
+   * again when a limit moves the session on to another. Like the model, a fact of the run, kept on its record.
    */
   | { type: 'account'; account: string }
   /**
@@ -871,7 +871,7 @@ export interface LogCard {
   model?: string
   /** How hard the model thinks, by its agent's names: the one picked, or the one in force when the driver can tell. */
   effort?: string
-  /** The account of the agent's the session runs on, where it runs on two or more (the `account` event). */
+  /** The account of the agent's the session runs on, where it runs on its accounts (the `account` event). */
   account?: string
   branch?: string
   pr?: { number: number; url: string }

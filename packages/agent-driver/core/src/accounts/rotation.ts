@@ -68,7 +68,11 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   }
   const prefer = on.option.prefer ?? preferredAccount(on.path, on.option.caller)
   const first = usable(readAccounts(on.path))
-  if (first.length < 2) return ended(await on.run(first[0]!, on.text, on.opts))
+  if (first.length < 2) {
+    // Which one it is on, for its record, as with two or more: the session's line says it, with how full it is (#2776).
+    if (first[0] !== undefined) on.emit({ type: 'account', account: first[0].name })
+    return ended(await on.run(first[0]!, on.text, on.opts))
+  }
   let said = on.text
   let sent = on.opts
   // The accounts this turn's own limits stopped: what their agent says of them now is what it just said.

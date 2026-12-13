@@ -55,7 +55,7 @@ export interface RunCard {
   model?: string
   /** How hard that model was told to think, by the agent's own names (`medium`, `high`, …). */
   effort?: string
-  /** The account of the agent's the run is on, by its name on this computer's list, where it runs on two or more. */
+  /** The account of the agent's the run is on, by its name on this computer's list, where it runs on its accounts, one too. */
   account?: string
   /** The branch the work is on. */
   branch?: string

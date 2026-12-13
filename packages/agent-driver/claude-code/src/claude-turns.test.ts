@@ -158,12 +158,15 @@ test('without accounts a turn runs on whatever login Claude Code has, and a limi
   assert.deepEqual(seen.map(s => s.env[CLAUDE_TOKEN_ENV]), ['the-servers-own'])
 })
 
-test('with one account there is no choice: a turn tries it whatever a limit said of it before, and keeps nothing', withFile(async (path, home) => {
+test('with one account there is no choice: a turn tries it whatever a limit said of it before, and keeps nothing; which one it is on is said all the same (#2776)', withFile(async (path, home) => {
   markLimited(OWN_NAME, NOW + HOUR, NOW, path)
   const seen: Spawned[] = []
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws' })
+  const events: DriverEvent[] = []
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('fine') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
   assert.equal((await session.prompt('go')).text, 'fine')
   assert.equal(readAccounts(path)[0]?.windows, undefined)
+  // For the session's record: its line says the account with how full it is, as with two or more.
+  assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), [OWN_NAME])
 }))
 
 test('a project’s own few: its runs use only the accounts it names, in the file’s order; one named is that one’s login; none still there is all of them', withFile(async (path, home) => {
