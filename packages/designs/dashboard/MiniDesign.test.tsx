@@ -42,9 +42,11 @@ test("a card's picture is fitted at its own zoom, where the canvas's dots are fa
   expect(container.querySelector('pattern')).toBeNull()
 })
 
-test("a card's boards are the small pictures the server keeps, read only once the card is near the window: a light skeleton each until then, and until its picture is there; the picture of a board as it was shows while the new one is drawn; one not written yet is grey", async () => {
-  // The card is told it is near the window only when the test says, as an IntersectionObserver would.
+test("a card's boards are the small pictures the server keeps, as long as the card shows them in the screen's pixels, read only once the card is near the window, drawn ahead while it is far: a light skeleton each until then, and until its picture is there; the picture of a board as it was shows while the new one is drawn; one not written yet is grey", async () => {
+  vi.stubGlobal('devicePixelRatio', 2)
+  // The card is told where it is only when the test says, as an IntersectionObserver would.
   let comeNear: () => void = () => {}
+  let beFar: () => void = () => {}
   const watched: { rootMargin?: string | undefined }[] = []
   vi.stubGlobal(
     'IntersectionObserver',
@@ -52,6 +54,7 @@ test("a card's boards are the small pictures the server keeps, read only once th
       constructor(told: IntersectionObserverCallback, how?: IntersectionObserverInit) {
         watched.push({ rootMargin: how?.rootMargin })
         comeNear = () => told([{ isIntersecting: true } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
+        beFar = () => told([{ isIntersecting: false } as IntersectionObserverEntry], this as unknown as IntersectionObserver)
       }
       observe() {}
       disconnect() {}
@@ -59,9 +62,11 @@ test("a card's boards are the small pictures the server keeps, read only once th
   )
   // The board was rewritten since its picture was drawn: the server answers the old one at once, and the new one once the test says it is drawn.
   const asked: object[] = []
+  const ahead: object[] = []
   let drawn: (thumb: { png: string }) => void = () => {}
   const host = designsHost(() => null, [], {
     call: async (_projectId, name, input: { fresh?: boolean }) => {
+      if (name === 'thumbAhead') ahead.push(input)
       if (name !== 'thumb') return { ok: true, output: null }
       asked.push(input)
       return { ok: true, output: input.fresh ? await new Promise(done => (drawn = done)) : { png: 'b2xk', stale: true } }
@@ -75,6 +80,12 @@ test("a card's boards are the small pictures the server keeps, read only once th
   expect(watched).toEqual([{ rootMargin: '300px' }])
   expect(container.querySelector('[data-unwritten]')!.className, 'the board not written yet').toContain('bg-muted')
   await new Promise(done => setTimeout(done, 20))
+  expect(asked).toEqual([])
+  expect(ahead, 'nothing asked before the page says where the card is').toEqual([])
+  // Far: its picture drawn ahead by the server, nothing read back. The board is 1,280 wide, shown 176 wide (368 / 2680 of it), 352 pixels on a screen of two to one: drawn 640 long, the next step.
+  const side = 640
+  act(() => beFar())
+  await waitFor(() => expect(ahead).toEqual([{ folder, file: 'today.html', side }]))
   expect(asked).toEqual([])
   expect(container.querySelector('img')).toBeNull()
   // Near: its picture, the skeleton over it until it has loaded. No page is read, no frame drawn.
@@ -90,7 +101,8 @@ test("a card's boards are the small pictures the server keeps, read only once th
   fireEvent.load(picture)
   await waitFor(() => expect(skeletons()).toHaveLength(0))
   // The new one, once drawn, in its place.
-  await waitFor(() => expect(asked).toEqual([{ folder, file: 'today.html' }, { folder, file: 'today.html', fresh: true }]))
+  await waitFor(() => expect(asked).toEqual([{ folder, file: 'today.html', side }, { folder, file: 'today.html', side, fresh: true }]))
+  expect(ahead, 'asked ahead once').toHaveLength(1)
   await act(async () => drawn({ png: 'bmV3' }))
   await waitFor(() => expect(container.querySelector('img')!.src).toBe('data:image/png;base64,bmV3'))
   expect(container.querySelector('iframe')).toBeNull()
