@@ -26,13 +26,12 @@ export async function boardMark(data: string, folder: string, file: string): Pro
 /** One design's folder, read: its `design.json` and the boards written so far, each with a mark that changes when it does. */
 export async function readDesign(data: string, folder: string): Promise<DesignRead> {
   const names = (await readdir(designPath(data, folder)).catch((): string[] => [])).filter(isBoardFile).sort()
+  // In the order of their names, whichever is read first.
+  const marks = await Promise.all(names.map(name => boardMark(data, folder, name)))
   const written: Record<string, string> = {}
-  await Promise.all(
-    names.map(async name => {
-      const mark = await boardMark(data, folder, name)
-      if (mark !== undefined) written[name] = mark
-    }),
-  )
+  names.forEach((name, n) => {
+    if (marks[n] !== undefined) written[name] = marks[n]
+  })
   const json = await readDesignFile(data, folder, DESIGN_FILE)
   if (json === undefined) return { folder, error: 'Its design.json is not written yet.', written }
   try {
