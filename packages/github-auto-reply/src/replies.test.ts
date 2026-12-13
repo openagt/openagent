@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunCard } from '@openagt/agent-driver'
+import { writeRun, type RunCard } from '@openagt/agent-driver'
+import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
 import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { leftPath, owe, owedPath, readLeft, readOwed, updateOwed } from './owed.js'
@@ -1631,5 +1632,33 @@ test("a look lists the discussions changed last, and reads one whole only when i
     assert.equal(calls.filter(c => c.includes('number=3869')).length, 2)
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("#2770: a run of another project that opened a pull request from its clone of this project's repository is that request's run: a line comment there is owed and wakes it where it is, in its own project", async () => {
+  const base = await mkdtemp(join(tmpdir(), 'replies-elsewhere-'))
+  const git = nodeGitRunner()
+  try {
+    // This project, release-me, at o/r; the run is vike-app's, whose agent cloned o/r itself and opened #59 from there.
+    const [lib, app] = [join(base, 'release-me'), join(base, 'vike-app')]
+    for (const [dir, remote] of [[lib, 'https://github.com/o/r'], [app, 'https://github.com/o/vike-app']] as const) {
+      await mkdir(dir)
+      await git(['init', '-q', '-b', 'main'], dir)
+      await git(['remote', 'add', 'origin', remote], dir)
+    }
+    const id = '2026-12-13T12-30-59-325Z'
+    const pr59 = 'https://github.com/o/r/pull/59'
+    const run: RunCard = { id, startedAt: '2026-12-13T12:30:59.325Z', endedAt: '2026-12-13T13:10:00.000Z', status: 'done', branch: 'agent-update-universal-middleware', caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' }, copyPrs: [{ repo: 'release-me', number: 59, url: pr59, branch: 'agent-multi-package-scope' }] } }
+    assert.equal((await writeRun(app, run, [], { projects: async () => [app, lib] })).ok, true)
+    const line = { ...comment('brillout', 'Wrong place', '2026-12-13T13:23:00Z', 'OWNER', 'PRRC_1'), path: 'src/index.ts', line: 1, url: `${pr59}#discussion_r1` }
+    const review = { id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-13T13:23:00Z', url: 'u-r', comments: { nodes: [line] } }
+    let etag = 0
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(59, { headRefName: 'agent-multi-package-scope', author: { login: 'brillout-agent' }, reviews: { nodes: [review] } })])))
+    const told = await listReplies(lib, { gh, actAs: async () => async () => '{}', git, host: 'this-box', cache: join(base, 'replies.json'), now: () => Date.parse('2026-12-13T13:24:00Z'), people: async () => ['brillout'], agents: () => ['brillout-agent'], runsAs: () => undefined })
+    assert.deepEqual(who(told), [id], 'the scheduler is told to wake it')
+    assert.deepEqual((await readOwed(owedPath(app, id))).map(owed => owed.url), [`${pr59}#discussion_r1`], "owed in its own project's, where it goes on")
+    assert.deepEqual(await readOwed(owedPath(lib, id)), [], 'not in this one')
+  } finally {
+    await rm(base, { recursive: true, force: true })
   }
 })

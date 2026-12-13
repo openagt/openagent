@@ -2,10 +2,10 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { handWhileWorking, listCopiedSessions, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
+import { copyHome, handWhileWorking, listCopiedRuns, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
 import { addLeft, leftPath, open, owe, owedForPath, owedPath, readOwed, updateOwed, type LeftLine, type OwedLine } from './owed.js'
 import { errorMessage } from '@openagt/git-branches'
-import { sessionsHome, type GitRunner, type InboxLine } from '@openagt/hooks'
+import type { GitRunner, InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**
@@ -50,10 +50,11 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * the fork of the account the run worked as (an account that cannot write to the project pushes
  * to its fork: a session pushes there from its own checkout, its project's clone none the wiser);
  * any other fork's is someone else's. A
- * session with no project that worked on a copy of the project (its record copied into the
- * project's data) is the run of each request its record names as its copies' (`copyPrs`), every one
- * it opened from any branch of its copy (#2577): its own branch is its copy's, which its record does
- * not keep. While a run works, a request is its own too when its account opened it since it started
+ * run of elsewhere that worked on a copy of the project, a session with no project or a run of
+ * another project's (its record copied into the project's data, #2770), is the run of each request
+ * its record names as its copies' (`copyPrs`), every one it opened from any branch of its copy
+ * (#2577): its own branch is its copy's, which its record does not keep. It is handed to, owes and
+ * is woken where it is: the sessions home, or its own project. While a run works, a request is its own too when its account opened it since it started
  * from a branch it worked on: one its checkout had out, one it made beside it (`branches create`),
  * or any branch of its copies (vikejs/vike#3858), as its page tells them.
  * Only a thread whose run is this machine's: only this machine holds that run's conversation, and
@@ -1320,10 +1321,11 @@ export async function listReplies(
     worked?: (card: RunCard, folder: string | undefined) => Promise<string[]>
   } = {},
 ): Promise<Told[]> {
-  // The project's runs, and the sessions with no project that worked on a copy of it, whose folders are in the sessions home.
-  const copies = new Set<string>()
-  const listed = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedSessions(repo)).map(card => (copies.add(card.id), card))]))()
-  const dirOf = (run: string) => (copies.has(run) ? sessionsHome() : repo)
+  // The project's runs, and the runs of elsewhere that worked on a copy of it: a session with no project, whose folder is in the
+  // sessions home, or a run of another project, which goes on there (#2770). Each is woken, handed to and owes where it is.
+  const homes = new Map<string, string>()
+  const listed = await (deps.runs ?? (async () => [...(await listRuns(repo)), ...(await listCopiedRuns(repo)).map(card => (homes.set(card.id, copyHome(card)), card))]))()
+  const dirOf = (run: string) => homes.get(run) ?? repo
   const host = deps.host ?? hostname()
   // A working run's first leg is recorded with no branch until it ends: its live card says which, and so which pull request is its (ticket-platform#18).
   // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19), or

@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
+import { copyHome, findCopiedRun, findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { callerEnv, guestOf, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
@@ -74,12 +74,14 @@ export function checkAsRuns(schedule: Pick<Schedule, 'commandDirs'>): typeof run
 }
 
 /**
- * Where a run a row's check names goes on: the project, for one of its own; the sessions home for a
- * session with no project that worked on a copy of it, whose pull request the check found
- * (`github-auto-reply`), as the session goes on where it was started.
+ * Where a run a row's check names goes on: the project, for one of its own; for a run of elsewhere
+ * that worked on a copy of it, whose pull request the check found (`github-auto-reply`), where it
+ * was started: its own project (#2770), or the sessions home for a session with no project.
  */
 export async function runHome(repo: string, id: string): Promise<string> {
-  return (await findRun(repo, id)) !== undefined ? repo : sessionsHome()
+  if ((await findRun(repo, id)) !== undefined) return repo
+  const copied = await findCopiedRun(repo, id).catch(() => undefined)
+  return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
 /** A coding agent's accounts on this computer, in the order its runs try them: the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones, in their order. */
@@ -105,7 +107,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     stillOn: async command => isSwitchedOn(await readState(repo), command),
     lastStart: command => lastStart(repo, command, schedule, host),
     inFlight: command => inFlight(repo, command, schedule, host),
-    findRun: async id => (await findRun(repo, id)) ?? (await findRun(sessionsHome(), id).catch(() => undefined)),
+    findRun: async id => findRun(await runHome(repo, id), id).catch(() => undefined),
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.

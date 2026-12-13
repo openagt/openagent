@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { listCopiedSessions, listRuns, type RunCard } from '@openagt/agent-driver'
+import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, callIn, callable, changedSince, lookedPath } from './replies.js'
 
@@ -152,8 +152,8 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
   })
 }
 
-/** The runs of the project at `repo`, and of the sessions that worked on a copy of it. */
-const projectRuns = async (repo: string): Promise<RunCard[]> => [...(await listRuns(repo)), ...(await listCopiedSessions(repo))]
+/** The runs of the project at `repo`, and the runs of elsewhere that worked on a copy of it. */
+const projectRuns = async (repo: string): Promise<RunCard[]> => [...(await listRuns(repo)), ...(await listCopiedRuns(repo))]
 
 /** An issue an answer-issue run is answering now: the issue's address, and the run's id. */
 export interface Answering {

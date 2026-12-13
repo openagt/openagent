@@ -10,7 +10,8 @@ import { peopleOf, readCommitLines, type PersonActivity } from './people.js'
 
 /**
  * Where a read finds the runs: the records it goes through, the runs' directory in them, and the
- * directory of the sessions with no project that had a copy of the project (`COPIES_DIR`).
+ * directory of the runs of elsewhere that had a copy of the project (`COPIES_DIR`): the sessions
+ * with no project among them are listed here; another project's run is that project's, listed there.
  */
 export interface RunsAt {
   reader: RecordsReader
@@ -40,7 +41,7 @@ export async function newestRuns({ reader, dir, copies }: RunsAt, limit: number,
   for (const run of newestFirst([...own, ...copied])) {
     if (cards.length >= limit) break
     const card = await readCard(reader, run.at, run)
-    if (!card || (branch !== undefined && card.branch !== branch)) continue
+    if (!card || (branch !== undefined && card.branch !== branch) || (run.at === copies && card.projectDir !== undefined)) continue
     cards.push({ ...card, person: run.person, ...(run.at === copies ? { noProject: true as const } : {}) })
   }
   return cards
@@ -51,7 +52,8 @@ export async function runAt({ reader, dir, copies }: RunsAt, id: string): Promis
   const own = await findEntry(reader, dir, id)
   if (own) return { at: dir, run: own, noProject: false }
   const copy = await findEntry(reader, copies, id)
-  return copy && { at: copies, run: copy, noProject: true }
+  if (!copy || (await readCard(reader, copies, copy))?.projectDir !== undefined) return undefined
+  return { at: copies, run: copy, noProject: true }
 }
 
 /**

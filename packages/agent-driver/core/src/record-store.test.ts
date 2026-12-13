@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, withProjectData, writeFileWhole } from '@openagt/store-filesystem'
-import { deleteRun, findRun, listCopiedSessions, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
+import { appendDiary, copyHome, deleteRun, findCopiedRun, findRun, listCopiedRuns, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
 import { COPIES_DIR, RUNS_DIR } from './record.js'
 
 const git = nodeGitRunner()
@@ -152,23 +152,66 @@ test("a session with no project is recorded in each listed project it has a copy
     assert.equal(await readFile(diary!, 'utf8'), '{"kind":"said","text":"hi"}\n', 'and its diary')
     assert.deepEqual(await copies(unlisted.root), [], 'a folder not on the list gets nothing')
     assert.deepEqual(await listRuns(listed.root), [], "never among the project's own runs")
-    assert.deepEqual((await listCopiedSessions(listed.root)).map(run => run.id), [R1], 'listed apart, as the sessions that had a copy of it')
-    assert.deepEqual(await listCopiedSessions(unlisted.root), [])
+    assert.deepEqual((await listCopiedRuns(listed.root)).map(run => run.id), [R1], 'listed apart, as the sessions that had a copy of it')
+    assert.deepEqual(await listCopiedRuns(unlisted.root), [])
 
     assert.equal(await patchRun(home, R1, { pr: { number: 3, url: 'https://x/pull/3' } }, deps), true)
     assert.deepEqual(JSON.parse(await readFile(copy!, 'utf8')).pr, { number: 3, url: 'https://x/pull/3' }, 'a late fact reaches the copy')
 
     assert.equal((await deleteRun(home, R1, deps)).ok, true)
     assert.deepEqual(await copies(listed.root), [], 'deleted there too')
-
-    const own = card(R2, { caller: { runner: { host: 'h', repos: [{ name: 'a', from: unlisted.root }] } } })
-    await writeRun(listed.root, own, [], { projects: async () => [unlisted.root] })
-    assert.deepEqual(await copies(unlisted.root), [], "a run in a project is recorded in its project alone, whatever copies it has")
+    assert.equal(copyHome(session), home, "a session with no project's copy goes on in the sessions home")
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before
     await listed.cleanup()
     await unlisted.cleanup()
     await rm(config, RETRIED_RM)
+  }
+})
+
+test("a run in a project is recorded in each other listed project it has a copy of too: by the folder its copy came from, or by the repository its copy opened a pull request on (#2770); its copy names its project", async () => {
+  const app = await repo()
+  const lib = await repo()
+  const site = await repo()
+  try {
+    // Each its own name: the projects' data is kept by their addresses.
+    const owner = `me-${Date.now().toString(36)}`
+    await git(['remote', 'add', 'origin', `https://github.com/${owner.toUpperCase()}/Lib.git`], lib.root)
+    await git(['remote', 'add', 'origin', `https://github.com/${owner}/app.git`], app.root)
+    const deps = { projects: async () => [app.root, lib.root, site.root] }
+    const copyOf = async (root: string): Promise<string[]> => {
+      const dir = join(await projectDataDir(root), COPIES_DIR)
+      return (await readdir(dir, { recursive: true }).catch((): string[] => [])).filter(file => /\.jsonl?$/.test(file)).sort()
+    }
+    // A clone its agent made itself: no folder it came from, nothing to tell until its pull request is known.
+    assert.equal((await writeRun(app.root, card(R1, { status: 'running' }), [{ kind: 'said', text: 'cloning' }], deps)).ok, true)
+    assert.deepEqual(await copyOf(lib.root), [])
+    const copyPrs = [{ repo: 'lib', number: 59, url: `https://github.com/${owner}/lib/pull/59`, branch: 'agent-x' }]
+    assert.equal(await patchRun(app.root, R1, { copyPrs }, deps), true)
+    assert.deepEqual(await copyOf(lib.root), [`dev@example.com/${R1}.json`, `dev@example.com/${R1}.jsonl`], 'the pull request its copy opened makes it the repository\'s project\'s too, its diary with it')
+    const copied = await findCopiedRun(lib.root, R1)
+    assert.equal(copied?.projectDir, app.root, 'naming the project it is in')
+    assert.equal(copyHome(copied!), app.root)
+    assert.deepEqual(await readDiary(app.root, R1), [{ kind: 'said', text: 'cloning' }])
+    assert.equal(await appendDiary(app.root, R1, [{ kind: 'said', text: 'answered' }], deps), true)
+    const diary = join(await projectDataDir(lib.root), COPIES_DIR, 'dev@example.com', `${R1}.jsonl`)
+    assert.equal(await readFile(diary, 'utf8'), '{"kind":"said","text":"cloning"}\n{"kind":"said","text":"answered"}\n')
+    assert.deepEqual((await listCopiedRuns(lib.root)).map(run => run.id), [R1])
+    assert.deepEqual(await listRuns(lib.root), [], "never among that project's own runs")
+    assert.deepEqual(await copyOf(app.root), [], 'nor among its own project\'s copies')
+    assert.deepEqual(await copyOf(site.root), [], 'a project it has no copy of gets nothing')
+    assert.equal((await findRun(app.root, R1))?.projectDir, undefined, 'its own record names no project')
+
+    // A copy made from a project's folder (`branches add`, a repo ticked in Context).
+    await writeRun(app.root, card(R2, { caller: { runner: { host: 'h', repos: [{ name: 'site', from: site.root }] } } }), [], deps)
+    assert.deepEqual((await listCopiedRuns(site.root)).map(run => [run.id, run.projectDir]), [[R2, app.root]])
+
+    assert.equal((await deleteRun(app.root, R1, deps)).ok, true)
+    assert.deepEqual(await copyOf(lib.root), [], 'deleted there too')
+  } finally {
+    await app.cleanup()
+    await lib.cleanup()
+    await site.cleanup()
   }
 })
