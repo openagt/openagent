@@ -8,7 +8,8 @@ import { withFontSheets, withoutFontSheets } from './fonts.js'
 // once per change of its file and kept for the page's life: a card, the canvas and the pane share it.
 // A board's page is made ready to draw here (`fonts.ts`): the stylesheets of its web fonts read once
 // by this page, not once by every board; a card's picture with none. A card shows a board's small
-// picture, which the server draws and keeps (`../../src/thumbs.ts`), read here once per change too.
+// picture, as long as it shows it, which the server draws and keeps (`../../src/thumbs.ts`), read
+// here once per change and size too.
 
 export const designsClient = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof Server>(host)
 
@@ -73,22 +74,24 @@ interface ThumbRead {
   next?: Promise<string | null>
 }
 
-/** The boards' small pictures read, by their file, its mark and the board's size; capped, the oldest going first. */
+/** The boards' small pictures read, by their file, its mark, the board's size and the step asked; capped, the oldest going first. */
 const thumbs = new Map<string, Promise<ThumbRead | null>>()
 const THUMBS_MAX = 200
+/** The pictures asked for ahead, by the same: each once. */
+const aheads = new Set<string>()
 
 const pngSrc = (png: string): string => `data:image/png;base64,${png}`
-const thumbKey = (at: BoardAt, size: Pick<Board, 'w' | 'h'>): string => JSON.stringify([at.projectId, at.folder, at.file, at.stamp ?? '', size.w, size.h])
+const thumbKey = (at: BoardAt, size: Pick<Board, 'w' | 'h'>, side: number): string => JSON.stringify([at.projectId, at.folder, at.file, at.stamp ?? '', size.w, size.h, side])
 
-/** A board's small picture, read once per mark and size; `null` when the server has none to give (no Chrome on its computer, say). */
-function boardThumb(host: Pick<ModuleHost, 'call'>, at: BoardAt, size: Pick<Board, 'w' | 'h'>): Promise<ThumbRead | null> {
-  const key = thumbKey(at, size)
+/** A board's small picture, `side` long, read once per mark, size and step; `null` when the server has none to give (no Chrome on its computer, say). */
+function boardThumb(host: Pick<ModuleHost, 'call'>, at: BoardAt, size: Pick<Board, 'w' | 'h'>, side: number): Promise<ThumbRead | null> {
+  const key = thumbKey(at, size, side)
   let thumb = thumbs.get(key)
   if (!thumb) {
-    const read = (fresh: boolean) => designsClient(host).thumb(at.projectId, { folder: at.folder, file: at.file, ...(fresh ? { fresh } : {}) })
+    const read = (fresh: boolean) => designsClient(host).thumb(at.projectId, { folder: at.folder, file: at.file, side, ...(fresh ? { fresh } : {}) })
     thumb = read(false).then(first => {
       if (first === null) return null
-      // The picture of the board as it was: shown at once, the new one asked for, which the server answers once it is drawn.
+      // The picture of the board as it was, or of another size: shown at once, the one asked for asked again, which the server answers once it is drawn.
       if (first.stale) return { src: pngSrc(first.png), next: read(true).then(now => (now === null ? null : pngSrc(now.png))) }
       return { src: pngSrc(first.png) }
     })
@@ -101,19 +104,33 @@ function boardThumb(host: Pick<ModuleHost, 'call'>, at: BoardAt, size: Pick<Boar
 }
 
 /**
- * A board's small picture, for its design's card: an address an `<img>` shows. None while it is
- * read; `null` when there is none to have, and the card draws the board's page itself. The last one
- * read stays while a newer one is read, so a board being rewritten does not blink.
+ * Have the server draw a board's small picture, `side` long, for a card not shown yet, so it is
+ * there when the card is: asked once per mark, size and step, and nothing read back.
  */
-export function useBoardThumb(host: Pick<ModuleHost, 'call'>, at: BoardAt, size: Pick<Board, 'w' | 'h'>): string | null | undefined {
+export function thumbAhead(host: Pick<ModuleHost, 'call'>, at: BoardAt, size: Pick<Board, 'w' | 'h'>, side: number): void {
+  const key = thumbKey(at, size, side)
+  if (aheads.has(key) || thumbs.has(key)) return
+  aheads.add(key)
+  designsClient(host)
+    .thumbAhead(at.projectId, { folder: at.folder, file: at.file, side })
+    .catch(() => aheads.delete(key))
+}
+
+/**
+ * A board's small picture, `side` long, for its design's card: an address an `<img>` shows. None
+ * while it is read; `null` when there is none to have, and the card draws the board's page itself.
+ * The last one read stays while a newer one is read, so a board being rewritten, or shown at
+ * another size, does not blink.
+ */
+export function useBoardThumb(host: Pick<ModuleHost, 'call'>, at: BoardAt, size: Pick<Board, 'w' | 'h'>, side: number): string | null | undefined {
   const [src, setSrc] = useState<string | null | undefined>(undefined)
-  const key = thumbKey(at, size)
+  const key = thumbKey(at, size, side)
   useEffect(() => {
     let live = true
     const show = (read: string | null) => {
       if (live) setSrc(read)
     }
-    boardThumb(host, at, size).then(
+    boardThumb(host, at, size, side).then(
       read => {
         show(read?.src ?? null)
         read?.next?.then(show, () => {})
@@ -123,7 +140,7 @@ export function useBoardThumb(host: Pick<ModuleHost, 'call'>, at: BoardAt, size:
     return () => {
       live = false
     }
-    // `key` says all of `at` and `size` that matters.
+    // `key` says all of `at`, `size` and `side` that matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return src

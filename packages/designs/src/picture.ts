@@ -68,22 +68,22 @@ export function shootBoard(html: string, board: Pick<Board, 'w' | 'h'>, env: Nod
   return chromeDraws(html, { png: board }, env)
 }
 
-/** The longest side of a board's small picture, in pixels: a card shows a board a few hundred pixels at most, on a screen of two pixels to one. */
-const SMALL_SIDE = 640
-
-/** How big a board's small picture is: the board's shape, its longest side {@link SMALL_SIDE} at most, half the board at most. */
-export function smallSize(board: Pick<Board, 'w' | 'h'>): { w: number; h: number; scale: number } {
-  const scale = Math.min(0.5, SMALL_SIDE / Math.max(board.w, board.h))
+/**
+ * How big a board's small picture is: the board's shape, its longest side `side` pixels at most
+ * (the step its card asks for, `thumb-sides.ts`), half the board at most.
+ */
+export function smallSize(board: Pick<Board, 'w' | 'h'>, side: number): { w: number; h: number; scale: number } {
+  const scale = Math.min(0.5, side / Math.max(board.w, board.h))
   return { w: Math.max(1, Math.round(board.w * scale)), h: Math.max(1, Math.round(board.h * scale)), scale }
 }
 
 /**
  * A board's picture drawn small, for a design's card ({@link smallSize}): its page in a frame of
  * the board's size, so it lays out as on the canvas, the frame scaled down to the picture's size. A
- * tall page is drawn whole, a few hundred pixels high, not as tall as half the page.
+ * tall page is drawn whole, as long as its card asks, not as tall as half the page.
  */
-export function shootSmall(html: string, board: Pick<Board, 'w' | 'h'>, env: NodeJS.ProcessEnv = process.env): Promise<Buffer> {
-  const small = smallSize(board)
+export function shootSmall(html: string, board: Pick<Board, 'w' | 'h'>, side: number, env: NodeJS.ProcessEnv = process.env): Promise<Buffer> {
+  const small = smallSize(board, side)
   const frame = `<!doctype html><html><body style="margin:0;overflow:hidden"><iframe src="frame.html" style="display:block;border:0;width:${Math.round(board.w)}px;height:${Math.round(board.h)}px;transform:scale(${small.scale});transform-origin:0 0"></iframe></body></html>`
   return chromeDraws(frame, { png: small }, env, { 'frame.html': Buffer.from(html) })
 }

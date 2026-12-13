@@ -2,17 +2,26 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { resolveChromePath } from '@openagt/browser'
 import { HOST_RULES, shootSmall, smallSize } from './picture.js'
+import { THUMB_SIDES, thumbSide } from './thumb-sides.js'
 
 test("a board's picture fetches nothing but its web fonts: every name is not found but Google Fonts'", () => {
   assert.equal(HOST_RULES, 'MAP * ~NOTFOUND, EXCLUDE fonts.googleapis.com, EXCLUDE fonts.gstatic.com')
 })
 
-test("a card's picture of a board has the board's shape, 640 pixels on its longest side at most, half the board at most", () => {
-  assert.deepEqual(smallSize({ w: 1280, h: 800 }), { w: 640, h: 400, scale: 0.5 })
-  assert.deepEqual(smallSize({ w: 390, h: 844 }), { w: 195, h: 422, scale: 0.5 })
+test("a card's picture of a board has the board's shape, as long on its longest side as the card asks, half the board at most", () => {
+  assert.deepEqual(smallSize({ w: 1280, h: 800 }, 640), { w: 640, h: 400, scale: 0.5 })
+  assert.deepEqual(smallSize({ w: 390, h: 844 }, 640), { w: 195, h: 422, scale: 0.5 })
   // A tall page, whole, a few hundred pixels high: not 3,000.
-  assert.deepEqual(smallSize({ w: 1280, h: 6400 }), { w: 128, h: 640, scale: 0.1 })
-  assert.deepEqual(smallSize({ w: 2560, h: 1600 }), { w: 640, h: 400, scale: 0.25 })
+  assert.deepEqual(smallSize({ w: 1280, h: 6400 }, 640), { w: 128, h: 640, scale: 0.1 })
+  assert.deepEqual(smallSize({ w: 2560, h: 1600 }, 640), { w: 640, h: 400, scale: 0.25 })
+  // A board a card shows thirty pixels long, on a screen of two to one.
+  assert.deepEqual(smallSize({ w: 1280, h: 800 }, 80), { w: 80, h: 50, scale: 0.0625 })
+})
+
+test("a card asks for a board's picture as long as it shows it, rounded up to a step: a few, each twice the one before, 640 at most", () => {
+  assert.deepEqual(THUMB_SIDES, [40, 80, 160, 320, 640])
+  assert.deepEqual([1, 40, 41, 60, 161, 328, 640, 900].map(thumbSide), [40, 40, 80, 80, 320, 640, 640, 640])
+  assert.equal(thumbSide(Number.NaN), 640, 'none said: the longest')
 })
 
 /** The width and height a PNG says it has. */
@@ -21,7 +30,11 @@ const pngSize = (png: Buffer): [number, number] => [png.readUInt32BE(16), png.re
 test("drawn by a real Chrome: a tall board's small picture is the whole board, its size", { skip: resolveChromePath(process.env) === undefined ? 'no Chrome on this computer' : false }, async () => {
   // Ten bands, top to bottom: the last one is in the picture.
   const bands = Array.from({ length: 10 }, (_, i) => `<div style="height:640px;background:${i === 9 ? '#ff0000' : '#ffffff'}"></div>`).join('')
-  const png = await shootSmall(`<!doctype html><html><body style="margin:0">${bands}</body></html>`, { w: 1280, h: 6400 })
+  const page = `<!doctype html><html><body style="margin:0">${bands}</body></html>`
+  const png = await shootSmall(page, { w: 1280, h: 6400 }, 640)
   assert.deepEqual(pngSize(png), [128, 640])
   assert.ok(png.length < 20_000, `a small picture: ${png.length} bytes`)
+  // The smallest step: a picture 40 pixels high, the last band its bottom four.
+  const tiny = await shootSmall(page, { w: 1280, h: 6400 }, 40)
+  assert.deepEqual(pngSize(tiny), [8, 40])
 })

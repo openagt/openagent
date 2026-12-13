@@ -17,6 +17,7 @@ import * as pagesOf from './pages.js'
 import { shootBoard } from './picture.js'
 import { sessionPuts, type SessionPut } from './puts.js'
 import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
+import { thumbSide } from './thumb-sides.js'
 import { thumbs, type Thumb } from './thumbs.js'
 import { asksOf, keptAt, marksOf, owed, stateOf, type Asked, type Comment, type Reply, type SeenComment, type Writer } from './thread.js'
 import { carry, isKept, keepBoards, keptIn } from './undo.js'
@@ -128,14 +129,24 @@ export const picture = read(async (host, input: { folder: string; file: string; 
 const pictures = thumbs()
 
 /**
- * A board's small picture, for a design's card to show at once (`thumbs.ts`): drawn once per change
- * of the board, and kept on this computer. One of the board as it was before is answered, `stale`,
- * while the new one is drawn: asked again as `fresh`, that one is waited for. Null when there is
- * none to have (no Chrome on this computer, say): the card draws the board's page itself.
+ * A board's small picture, for a design's card to show at once (`thumbs.ts`), its longest side
+ * `side` pixels, the length the card shows it at, rounded up to a step (`thumb-sides.ts`): drawn
+ * once per change of the board, and kept on this computer. One of the board as it was before, or of
+ * another size, is answered, `stale`, while the new one is drawn: asked again as `fresh`, that one
+ * is waited for. Null when there is none to have (no Chrome on this computer, say): the card draws
+ * the board's page itself.
  */
-export const thumb = read(async (host, input: { folder: string; file: string; fresh?: boolean }): Promise<Thumb | null> => {
-  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.file !== 'string' || !isBoardFile(input.file)) return null
-  return pictures.of(await dataOf(host), input.folder, input.file, input.fresh === true)
+export const thumb = read(async (host, input: { folder: string; file: string; side: number; fresh?: boolean }): Promise<Thumb | null> => {
+  if (!boardOf(input)) return null
+  return pictures.of(await dataOf(host), input.folder, input.file, thumbSide(Number(input.side)), input.fresh === true)
+})
+
+/**
+ * A board's small picture a card not shown yet will ask for, `side` long, as {@link thumb}: drawn
+ * now, in the background, so it is there when the card is. Nothing is answered.
+ */
+export const thumbAhead = read(async (host, input: { folder: string; file: string; side: number }): Promise<void> => {
+  if (boardOf(input)) void pictures.ahead(await dataOf(host), input.folder, input.file, thumbSide(Number(input.side))).catch(() => {})
 })
 
 /** Pick one board of a design, by its file: written in its `design.json`. */
