@@ -507,6 +507,14 @@ describe('a question the agent stopped on', () => {
     await waitFor(() => expect(onContinued).toHaveBeenCalledWith(continuationPrompt('Which database?', 'SQLite')))
   })
 
+  test('answered, the bar says the run works at once, not that it waits: its record says so seconds later', async () => {
+    onAgent.mockResolvedValue(asked)
+    render(withAsk(view({ events: asked })))
+    await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('waiting'))
+    fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
+    await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('running'))
+  })
+
   test('once the agent has gone on, the card is gone', async () => {
     const on = [...asked, { kind: 'driver', event: { type: 'start', prompt: 'MySQL' } }] as RunEvent[]
     onAgent.mockResolvedValue(on)
