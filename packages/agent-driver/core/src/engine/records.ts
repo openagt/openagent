@@ -43,8 +43,12 @@ export interface RunnerMark extends Lasting {
   host: string
   /** The run's process on that machine, while it runs. */
   pid?: number
-  /** Who resumed the run last, and when (`run --resume --row`): a scheduler's row, which counts the run as its own from then on. Not kept past the next resume. */
-  resumed?: { by: string; at: string }
+  /**
+   * Who resumed the run last, and when (`run --resume --row`): a scheduler's row, which counts the
+   * run as its own from then on; and the plugin whose skill gives that row (`--plugin`), which the
+   * leg goes with wherever it is switched off, a leg a restart paused too. Not kept past the next resume.
+   */
+  resumed?: { by: string; at: string; plugin?: string }
 }
 
 /**
@@ -102,7 +106,7 @@ export function runnerMark(card: RunCard): RunnerMark | undefined {
   const { host, pid, resumed } = mark as Record<string, unknown>
   if (typeof host !== 'string') return undefined
   const by = resumed && typeof resumed === 'object' ? (resumed as Record<string, unknown>) : {}
-  return { host, ...(typeof pid === 'number' ? { pid } : {}), ...lasting(mark as Record<string, unknown>), ...(typeof by['by'] === 'string' && typeof by['at'] === 'string' ? { resumed: { by: by['by'], at: by['at'] } } : {}) }
+  return { host, ...(typeof pid === 'number' ? { pid } : {}), ...lasting(mark as Record<string, unknown>), ...(typeof by['by'] === 'string' && typeof by['at'] === 'string' ? { resumed: { by: by['by'], at: by['at'], ...(typeof by['plugin'] === 'string' ? { plugin: by['plugin'] } : {}) } } : {}) }
 }
 
 /**

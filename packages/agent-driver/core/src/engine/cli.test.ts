@@ -135,6 +135,11 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     const nobody = await run(repo, 'run', 'Read the docs', '--row', 'reply', '--called-by', 'two words')
     assert.equal(nobody.code, 2)
     assert.match(nobody.err, /--called-by names/)
+    for (const line of [['run', 'Read the docs', '--row', 'reply', '--plugin', 'replies'], ['run', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--plugin', 'replies']]) {
+      const pluginNoRow = await run(repo, ...line)
+      assert.equal(pluginNoRow.code, 2)
+      assert.match(pluginNoRow.err, /--plugin names, on a resume with --row, the plugin whose skill gives the row/)
+    }
     const unnamed = await run(repo, 'run', 'Read the docs', '--row', ' ')
     assert.equal(unnamed.code, 2)
     assert.match(unnamed.err, /--row names the scheduler's row that starts or resumes a run/)

@@ -169,6 +169,25 @@ test('a run goes without the plugins its options name: none of their steps, skil
   assert.deepEqual((await hooks.skills({ project: P2 }, { every: true })).map(skill => skill.name), ['github', 'browser'], "a clean-up asks every module's skills, a plugin that is off too")
 })
 
+test("a leg goes with the plugins its options name, switched off where it runs: their steps and skills; one it goes without stays off (#2770)", async () => {
+  const done: string[] = []
+  const hooks = hooksOf([
+    {
+      module: defineModule({
+        name: 'replies',
+        plugin: { scope: 'project' },
+        hooks: { 'run.step': [marker('owed', RunOrder.CONTEXT, done)], 'run.skills': () => [{ name: 'reply', dir: '/skills/reply', command: 'replies' }] },
+      }),
+    },
+  ])
+  const off = { project: P1, options: {} }
+  const going = { project: P1, options: { plugins: { with: ['replies'] } } }
+  assert.deepEqual((await hooks.steps(off)).map(step => step.name), [], 'off in p1')
+  assert.deepEqual((await hooks.steps(going)).map(step => step.name), ['owed'])
+  assert.deepEqual((await hooks.skills(going)).map(skill => skill.name), ['reply'])
+  assert.deepEqual((await hooks.steps({ project: P1, options: { plugins: { with: ['replies'], without: ['replies'] } } })).map(step => step.name), [])
+})
+
 test('asked about this computer, a plugin kept per project is asked where it is on in a project, and handed the projects it is on in', async () => {
   const told: string[][] = []
   const hooks = hooksOf([

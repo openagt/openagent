@@ -34,6 +34,7 @@ export const RUN_FLAGS = {
   branch: { type: 'string' },
   for: { type: 'string' },
   row: { type: 'string' },
+  plugin: { type: 'string' },
   'called-by': { type: 'string' },
   scheduled: { type: 'boolean' },
   repos: { type: 'string' },
@@ -94,6 +95,7 @@ export function readRunLine(args: string[]): RunLine {
     if (values.inbox && (positionals[0] !== undefined || values.answer !== undefined)) throw new UsageError('--inbox takes no text or --answer: the run goes on with what waits for it')
   }
   if (values.row !== undefined && !values.row.trim()) throw new UsageError("--row names the scheduler's row that starts or resumes a run")
+  if (values.plugin !== undefined && (values.resume === undefined || values.row === undefined || !values.plugin.trim())) throw new UsageError('--plugin names, on a resume with --row, the plugin whose skill gives the row')
   const calledBy = values['called-by']?.trim()
   if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
   if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new run: the row started it on its own')

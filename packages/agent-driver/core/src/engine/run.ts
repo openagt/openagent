@@ -209,6 +209,8 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   publish?: Publish | null
   /** The scheduler's row that resumes the run, kept on its mark with the time: it counts the run as its own from then on. */
   row?: string
+  /** The plugin whose skill gives that row, kept with it: the leg goes with it, switched on where the run is or not (#2770). */
+  plugin?: string
   /** Who the text or the answer is from: a person, or OpenAgent itself; the scheduler, for a resume its row asks for. */
   by?: By
   /** Whose words on the git host the scheduler's row resumes it for (`run --resume --called-by`), by their username. */
@@ -282,7 +284,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     const previous = runnerMark(card)
     if (!previous) throw new Error(`run ${opts.id} is not this tool's`)
     // A run paused for a restart goes on as it was: still the scheduler's row's it was, if one resumed it.
-    const resumed = opts.row !== undefined ? { by: opts.row, at: here.clock() } : card.status === 'paused' ? previous.resumed : undefined
+    const resumed = opts.row !== undefined ? { by: opts.row, at: here.clock(), ...(opts.plugin !== undefined ? { plugin: opts.plugin } : {}) } : card.status === 'paused' ? previous.resumed : undefined
     const diary = (await readDiary(repo, opts.id, here.logs)) ?? []
     const sessionId = typeof card.caller?.['sessionId'] === 'string' ? (card.caller['sessionId'] as string) : undefined
     // What waited for the run: a process before this one took it, or it goes on with it.
@@ -385,6 +387,17 @@ function optionsOf(mark: RunnerMark, branch: string | undefined, profile: Module
   return branch !== undefined ? { ...options, 'git-branches': { ...options['git-branches'], branch } } : options
 }
 
+/**
+ * The options of a leg a scheduler's row resumed, with the plugin whose skill gives the row: the
+ * leg goes with it where the run is, switched on there or not. The reply row of the project a run
+ * of another project opened a pull request in wakes it in its own project, which may have GitHub
+ * replies off: the leg still gets the plugin's skill and its owed list, to clear what it answers (#2770).
+ */
+export function withPlugin(options: ModuleOptions, plugin: string | undefined): ModuleOptions {
+  if (plugin === undefined) return options
+  return { ...options, plugins: { ...options.plugins, with: [...(options.plugins?.with ?? []), plugin] } }
+}
+
 /** `asked` over `profile`, one level deep: a slice both have is the profile's with the asked fields over it. */
 function overProfile(asked: ModuleOptions, profile: ModuleOptions): ModuleOptions {
   const merged: Record<string, unknown> = { ...profile, ...asked }
@@ -438,10 +451,10 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
   const unpause = pausable(stop)
   try {
     const hooks = createHooks(start.modules)
-    // A session with no project is recorded in the projects it has copies of too: the ones on this computer's list.
+    // A run is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a run of a project.
     leg.here.logs = { projects: projectFolders(async () => hooks.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)
-    const options = optionsOf(leg.mark, start.branch, start.profile)
+    const options = withPlugin(optionsOf(leg.mark, start.branch, start.profile), leg.mark.resumed?.plugin)
     // The skills the modules on for this run give it, for the agent it is on: the skills module links them where it works.
     const skills = await hooks.skills({ ...(project ? { project } : {}), agent: leg.driver, options })
     const ctx = withLeg(

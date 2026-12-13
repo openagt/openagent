@@ -57,7 +57,7 @@ interface Seen {
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
   /** The runs a row resumed: which, what it was told, and the row. */
-  resumed: { id: string; text: string; row: string; calledBy?: string; account?: string }[]
+  resumed: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }[]
 }
 
 /** Every command switched on on this machine, unless the state says otherwise: a command nobody switched on starts nothing. */
@@ -851,6 +851,12 @@ test('a row with each continues the run its check names: the command and the wor
   assert.deepEqual([seen.markers, seen.spawned], [[], []])
 
   assert.equal(record.schedule[0]!.each, true)
+})
+
+test("a row of a plugin's skill resumes a run with that plugin, for the run to go on with it where it is switched off: a run of another project, in its own (#2770)", async () => {
+  const { deps: d, seen } = deps({ commands: [replyRow({ plugin: 'github-auto-reply' })], ...printing(['r1', 'Someone wrote: wrong place']), ...records(ended('r1')) })
+  await tick(d)
+  assert.deepEqual(seen.resumed.map(({ id, row, plugin }) => ({ id, row, plugin })), [{ id: 'r1', row: 'reply', plugin: 'github-auto-reply' }])
 })
 
 test('a row with each asks each run\'s own coding agent whether it can start, and the limit for the run\'s own agent and model: a run that cannot go now says why, and the others go', async () => {

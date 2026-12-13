@@ -59,7 +59,7 @@ export {
 // computer as its host, and what the scheduler, the hosts beside this computer and the dashboard
 // share of it: the run's mark and record, its lock, its name.
 export { markerCard, writeMarker, withdrawMarker, recordRun, runnerMark, isPublish, PUBLISH_LEVELS, type Publish, type RunnerMark } from './engine/records.js'
-export { runIdFrom, projectOf } from './engine/run.js'
+export { runIdFrom, projectOf, withPlugin } from './engine/run.js'
 export { machineBooted, sweep, type SweepDeps, type SweepResult } from './engine/sweep.js'
 export { listenForPause, parkForRestart, pausable } from './engine/restart.js'
 export { pausedFor } from './engine/paused-for.js'

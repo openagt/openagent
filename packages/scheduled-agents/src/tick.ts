@@ -63,8 +63,12 @@ export interface TickDeps {
   callerOf?: (login: string, guest: boolean) => Promise<TeamCaller | undefined>
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
   spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
-  /** Continue an ended run in its own process, with the text it is told and the row that resumes it, for whose words when one person's, on the account picked for it; resolves once it is spawned. */
-  resume: (run: { id: string; text: string; row: string; calledBy?: string; account?: string }) => Promise<void>
+  /**
+   * Continue an ended run in its own process, with the text it is told and the row that resumes it, and the plugin whose
+   * skill gives the row, which it goes on with wherever it is (a run of another project, #2770), for whose words when one
+   * person's, on the account picked for it; resolves once it is spawned.
+   */
+  resume: (run: { id: string; text: string; row: string; plugin?: string; calledBy?: string; account?: string }) => Promise<void>
   /** Whether the scheduler was told to stop while this tick runs: then nothing more is started. */
   stopped?: () => boolean
   log?: (line: string) => void
@@ -305,7 +309,7 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
       continue
     }
     try {
-      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), row: command.name, ...(by !== undefined ? { calledBy: by } : {}), ...(why.account !== undefined ? { account: why.account } : {}) })
+      await deps.resume({ id: run, text: resumeText(command, text, found!.lastRun), row: command.name, ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(by !== undefined ? { calledBy: by } : {}), ...(why.account !== undefined ? { account: why.account } : {}) })
       running.push(run)
       resumed.push(run)
       decided.push({ outcome: `resumed ${run}`, started: { id: run, at: now.toISOString() } })
