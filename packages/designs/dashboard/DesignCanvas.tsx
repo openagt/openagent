@@ -260,7 +260,8 @@ export function DesignCanvas({
     if ((SHAPE_KINDS as readonly string[]).includes(next)) setLastShape(next as ShapeKind)
     setTool(next)
   }
-  const [hover, setHover] = useState<{ file: string; element: PickedElement } | null>(null)
+  // What the pointer is on, in a board; `control`: a control of the board's own, which a click presses.
+  const [hover, setHover] = useState<{ file: string; element: PickedElement; control?: true } | null>(null)
   const [picked, setPicked] = useState<Picked | null>(() => {
     const selected = design.boards.find(board => board.file === start?.selected)
     return selected ? { file: selected.file, at: [selected.w - 16, 16] } : null
@@ -685,13 +686,18 @@ export function DesignCanvas({
 
   /**
    * Pick at a point of a board: the innermost thing there, as the board says it; a double click
-   * (`edit`) on words lets them be typed over, in place, at once.
+   * (`edit`) on words lets them be typed over, in place, at once. A click on a control of the
+   * board's own (its page marks it `data-control`) presses it instead, and picks nothing; a double
+   * click picks it, and so does a click that points at what an ask is about.
    */
   const pickAt = async (file: string, point: Point, edit = false) => {
     const where = placedOf(file)
     if (!where) return
     const link = links.current.get(file)
-    const found = await link?.pickAt(...toWindow(where, point), edit)
+    const press = !edit && !pointing
+    const found = await link?.pickAt(...toWindow(where, point), edit ? 'edit' : press ? 'press' : undefined)
+    // The board changed under what is picked: read as it is now.
+    if (press && found?.control) return void refresh(file)
     setPicked({ file, ...(found ? { element: found.element, ...(found.hand ? { hand: found.hand } : {}) } : {}), at: toBoard(where, point) })
     setSelectedMark(null)
     setHint(null)
@@ -948,8 +954,8 @@ export function DesignCanvas({
       if (ask !== asking.current) return
       void links.current
         .get(file)
-        ?.elementAt(...point)
-        .then(element => ask === asking.current && setHover(element ? { file, element } : null))
+        ?.pickAt(...point)
+        .then(found => ask === asking.current && setHover(found ? { file, element: found.element, ...(found.control && tool === 'select' && !pointing ? { control: true as const } : {}) } : null))
     })
   }
   const onCoverUp = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1641,6 +1647,7 @@ export function DesignCanvas({
                       picked?.file === where.file && !picked.element && 'ring-2 ring-info',
                       inUse && 'pointer-events-none ring-2 ring-primary',
                       typing === where.file && 'pointer-events-none',
+                      hover?.control && hover.file === where.file && 'cursor-pointer',
                       (drawing || tool === 'comment') && 'cursor-crosshair',
                       tool === 'sticky' && 'cursor-copy',
                     )}
@@ -1683,7 +1690,7 @@ export function DesignCanvas({
         {canvas && marksOver(canvas)}
         {placed.map(marksOver)}
       </svg>
-      {hover && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
+      {hover && !hover.control && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
       {picked?.element && outline(picked.file, picked.element, 'picked')}
       {placing?.line && lineAt(placing.file, placing.line)}
       {selectedMarks()}

@@ -5,11 +5,12 @@ import { boardSays, withBridge, type BoardSays, type CanvasAsks, type Hand, type
 import type { Board } from '../src/design.js'
 import { useBoardHtml, type BoardAt } from './lib/client.js'
 
-/** An element as a board answers it: what it is, what editing it by hand needs (none where it cannot be edited), and whether its words are to be typed over now. */
+/** An element as a board answers it: what it is, what editing it by hand needs (none where it cannot be edited), whether its words are to be typed over now, and whether it is a control of the board's own, which a click presses. */
 export interface Answered {
   element: PickedElement
   hand?: Hand
   edit?: true
+  control?: true
 }
 
 /**
@@ -26,8 +27,8 @@ export interface OwnEdits {
 export interface BoardLink {
   /** The innermost element at a point of the board's window, in its pixels; null where there is none, or the board does not answer. */
   elementAt(x: number, y: number): Promise<PickedElement | null>
-  /** The innermost element at a point, with what editing it by hand needs; `edit`, a double click: its words, if it holds a line of words, are to be typed over. */
-  pickAt(x: number, y: number, edit?: boolean): Promise<Answered | null>
+  /** The innermost element at a point, with what editing it by hand needs. `edit`, a double click: its words, if it holds a line of words, are to be typed over. `press`, a click: a control of the board's own is pressed, as in its page. */
+  pickAt(x: number, y: number, how?: 'edit' | 'press'): Promise<Answered | null>
   /** The element at a path, as it is now. */
   element(path: number[]): Promise<Answered | null>
   /** Let the words of the element at a path be typed over, in place, from a point of the board's window if one is said (the word double-clicked): the board says `words` once the person is done. */
@@ -136,10 +137,11 @@ export function BoardFrame({
         post(message(id))
         setTimeout(() => asked.delete(id) && resolve(null), ASK_MS)
       })
-    const answered = (says: BoardSays | null): Answered | null => (says?.designs === 'at' && says.element ? { element: says.element, ...(says.hand ? { hand: says.hand } : {}), ...(says.edit ? { edit: true as const } : {}) } : null)
+    const answered = (says: BoardSays | null): Answered | null =>
+      says?.designs === 'at' && says.element ? { element: says.element, ...(says.hand ? { hand: says.hand } : {}), ...(says.edit ? { edit: true as const } : {}), ...(says.control ? { control: true as const } : {}) } : null
     link?.({
       elementAt: (x, y) => ask(id => ({ designs: 'at', ask: id, x, y })).then(says => answered(says)?.element ?? null),
-      pickAt: (x, y, edit) => ask(id => ({ designs: 'at', ask: id, x, y, ...(edit ? { edit: true as const } : {}) })).then(answered),
+      pickAt: (x, y, how) => ask(id => ({ designs: 'at', ask: id, x, y, ...(how ? { [how]: true as const } : {}) })).then(answered),
       element: path => ask(id => ({ designs: 'element', ask: id, path })).then(answered),
       typeWords: (path, at) => {
         // The keys go to the board: a frame is not let take them by itself.

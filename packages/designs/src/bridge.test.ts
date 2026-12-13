@@ -23,6 +23,9 @@ test("what a board says is checked, a frame's message being anyone's", () => {
   const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 1, y: 2, w: 3, h: 4 } }
   assert.deepEqual(boardSays({ designs: 'at', ask: 3, element }), { designs: 'at', ask: 3, element })
   assert.deepEqual(boardSays({ designs: 'at', ask: 3, element: 'nope' }), { designs: 'at', ask: 3, element: null })
+  // A control of the board's own, said so and no other way.
+  assert.deepEqual(boardSays({ designs: 'at', ask: 3, element, control: true }), { designs: 'at', ask: 3, element, control: true })
+  assert.deepEqual(boardSays({ designs: 'at', ask: 3, element, control: 'yes' }), { designs: 'at', ask: 3, element })
   // A link pressed to another board, by its file alone; Escape pressed in the board.
   assert.deepEqual(boardSays({ designs: 'go', file: 'booking.html', to: 'x' }), { designs: 'go', file: 'booking.html' })
   assert.deepEqual(boardSays({ designs: 'escape', key: 'x' }), { designs: 'escape' })

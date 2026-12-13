@@ -294,3 +294,37 @@ describe('the bridge, a link pressed', () => {
     expect(said).not.toContainEqual({ designs: 'escape' })
   })
 })
+
+describe("the bridge, a control of the board's own", () => {
+  // A bar of the board's, marked as its controls, and a button that is not one of them.
+  const TWEAKS = `
+    <nav data-control data-box="0 0 600 40">
+      <span data-box="0 0 100 40">Colours</span>
+      <button data-box="100 0 100 40" onclick="document.body.dataset.theme = 'forest'">Forest</button>
+      <button data-box="200 0 100 40" onclick="document.body.dataset.theme = 'night'"><b data-box="210 10 40 20">Night</b></button>
+    </nav>
+    <main data-box="0 100 600 400"><button data-box="0 100 100 40" onclick="document.body.dataset.paid = 'yes'">Pay</button></main>`
+
+  test('a click on it presses it, as in the page, and says it is one; the pointer on it presses nothing', () => {
+    const { ask, page } = board(TWEAKS)
+    const theme = () => page.document.body.dataset['theme']
+    // Pointed at: a control, not pressed.
+    expect(ask({ designs: 'at', ask: 1, x: 150, y: 20 })).toMatchObject({ control: true, element: { label: 'button · Forest' } })
+    expect(theme()).toBeUndefined()
+    expect(ask({ designs: 'at', ask: 2, x: 150, y: 20, press: true })).toMatchObject({ control: true, element: { label: 'button · Forest' } })
+    expect(theme()).toBe('forest')
+    // Pressed on what a control holds: the press is the control's.
+    expect(ask({ designs: 'at', ask: 3, x: 220, y: 20, press: true })).toMatchObject({ control: true, element: { label: 'b · Night' } })
+    expect(theme()).toBe('night')
+  })
+
+  test('a double click picks it, its words to be typed over, and presses nothing; a click on what is no control picks, whatever handler it has', () => {
+    const { ask, page } = board(TWEAKS)
+    expect(ask({ designs: 'at', ask: 1, x: 150, y: 20, edit: true })).toMatchObject({ control: true, edit: true, hand: { path: [0, 1], words: true } })
+    expect(page.document.body.dataset['theme']).toBeUndefined()
+    const pay = ask({ designs: 'at', ask: 2, x: 50, y: 120, press: true })
+    expect(pay).toMatchObject({ element: { label: 'button · Pay' } })
+    expect(pay).not.toHaveProperty('control')
+    expect(page.document.body.dataset['paid']).toBeUndefined()
+  })
+})

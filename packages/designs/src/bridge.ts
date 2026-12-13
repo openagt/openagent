@@ -19,6 +19,10 @@
 // moves it among its siblings. It names an element by its path (which child it is, from the body
 // down, as the board's file has them), and says its tag and words, so the server finds the same
 // element in the file (`hand.ts`).
+//
+// A control of the board's own (a bar of colours, of layouts) is marked `data-control`, itself or
+// what holds it: a click on the canvas presses it at once, as in the page, and picks nothing. It is
+// picked, as any element, by a double click.
 
 import { isBoardFile } from './design.js'
 
@@ -27,7 +31,8 @@ export type BoardSays =
   | { designs: 'state'; state: string }
   | { designs: 'size'; w: number; h: number }
   | { designs: 'scroll'; x: number; y: number }
-  | { designs: 'at'; ask: number; element: PickedElement | null; hand?: Hand; edit?: true }
+  /** The element asked for; `control`: it is a control of the board's own, or in one, which a click presses. */
+  | { designs: 'at'; ask: number; element: PickedElement | null; hand?: Hand; edit?: true; control?: true }
   | { designs: 'place'; ask: number; to: number; line: Rect | null }
   /** The person is done typing over an element's words. Kept: what it holds now (`html`) and held before (`was`), and, where it holds words alone, the words (`text`). Not kept: none of them. */
   | { designs: 'words'; path: number[]; text?: string; html?: string; was?: string }
@@ -38,8 +43,8 @@ export type BoardSays =
 
 /** What the canvas asks a board. */
 export type CanvasAsks =
-  /** The innermost element at a point; `edit`, a double click: its words, if it holds a line of words, are to be typed over. */
-  | { designs: 'at'; ask: number; x: number; y: number; edit?: true }
+  /** The innermost element at a point; `edit`, a double click: its words, if it holds a line of words, are to be typed over; `press`, a click: a control of the board's own is pressed. */
+  | { designs: 'at'; ask: number; x: number; y: number; edit?: true; press?: true }
   /** The element at a path, as it is now. */
   | { designs: 'element'; ask: number; path: number[] }
   /** Let the words of the element at a path be typed over, from the point double-clicked if one is said; the board says `words` once the person is done. */
@@ -128,7 +133,7 @@ export function boardSays(data: unknown): BoardSays | undefined {
   if (said['designs'] === 'scroll' && finite(said['x']) && finite(said['y'])) return { designs: 'scroll', x: said['x'], y: said['y'] }
   if (said['designs'] === 'at' && finite(said['ask'])) {
     const hand = handOf(said['hand'])
-    return { designs: 'at', ask: said['ask'], element: pickedElement(said['element']), ...(hand ? { hand } : {}), ...(said['edit'] === true ? { edit: true as const } : {}) }
+    return { designs: 'at', ask: said['ask'], element: pickedElement(said['element']), ...(hand ? { hand } : {}), ...(said['edit'] === true ? { edit: true as const } : {}), ...(said['control'] === true ? { control: true as const } : {}) }
   }
   if (said['designs'] === 'place' && finite(said['ask']) && finite(said['to'])) return { designs: 'place', ask: said['ask'], to: Math.max(0, Math.round(said['to'])), line: rectOf(said['line']) }
   if (said['designs'] === 'go' && typeof said['file'] === 'string' && isBoardFile(said['file'])) return { designs: 'go', file: said['file'] }
@@ -314,11 +319,14 @@ export function bridgeScript(state: string | undefined): string {
     if (held.tag === 'a') held.href = el.getAttribute('href') || '';
     return held;
   };
+  // A control of the board's own, as its page marks it: itself, or what holds it.
+  var control = function (el) { return !!(el && el.closest && el.closest('[data-control]')); };
   var answer = function (ask, el, edit) {
     var message = { designs: 'at', ask: ask, element: el && el !== document.documentElement ? describe(el) : null };
     var held = message.element ? hand(el) : null;
     if (held) message.hand = held;
     if (edit) message.edit = true;
+    if (message.element && control(el)) message.control = true;
     say(message);
   };
   // The innermost thing under a point, as the file has it: a screen's box stands for the screen in it.
@@ -418,6 +426,8 @@ export function bridgeScript(state: string | undefined): string {
     if (asked.designs === 'at') {
       var picked = pick(asked);
       answer(asked.ask, picked.el, picked.edit);
+      // A click on a control presses it, as a click in the page would: answered first, as it was when pressed.
+      if (asked.press && !typing && control(picked.el)) picked.el.click();
     } else if (asked.designs === 'element') answer(asked.ask, byPath(asked.path));
     else if (asked.designs === 'words') words(byPath(asked.path), asked.x, asked.y);
     else if (asked.designs === 'style') {

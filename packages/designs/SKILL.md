@@ -71,6 +71,8 @@ A board with controls names the view it shows, so a link, a comment or an option
 </script>
 ```
 
+Mark a control `data-control`, itself or the bar that holds it (`<nav id="tabs" data-control>`): one click on the canvas then works it, where any other click selects.
+
 A fixed-size screen inside a page board (a phone among the views) is marked `data-screen="390x844"`.
 
 ## Comments
