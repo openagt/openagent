@@ -134,7 +134,7 @@ test("a session the watcher starts, and its resume, are lines agent-runner's run
   assert.deepEqual({ row: line.values.row, calledBy: line.calledBy, for: line.values.for, mark: line.values.mark, attach: line.values.attach }, { row: 'reply', calledBy: 'suleimansh', for: CALL.for, mark: true, attach: CALL.attached })
   assert.equal(run.gitAccount, 'suleimansh-agent')
   const resume = readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', 'suleimansh')).slice(1))
-  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', calledBy: 'suleimansh' })
+  assert.deepEqual({ resume: resume.values.resume, text: resume.positionals[0], row: resume.values.row, plugin: resume.values.plugin, calledBy: resume.calledBy }, { resume: '2026-12-12T21-00-00-000Z', text: 'and the docs', row: 'reply', plugin: 'github-auto-reply', calledBy: 'suleimansh' }, 'with the plugin: a run of a project that has it off goes on with it (#2770)')
   // Words of more than one person resume it for nobody in particular: still the reply row's.
   assert.equal(readRunLine(resumeArgs(unheardResume('2026-12-12T21-00-00-000Z', 'and the docs', undefined)).slice(1)).calledBy, undefined)
 })

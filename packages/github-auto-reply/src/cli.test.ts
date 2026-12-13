@@ -4,8 +4,8 @@ import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GhRunner } from '@openagt/github'
-import { ALREADY_SEEN, runCli, USAGE, type CliDeps } from './cli.js'
-import { OWED_ENV, addLeft, leftPath, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
+import { runCli, USAGE, type CliDeps } from './cli.js'
+import { OWED_ENV, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { listReplies, seenArgs } from './replies.js'
 import replies from './module.js'
 import type { RunContext } from '@openagt/hooks'
@@ -106,49 +106,6 @@ test("owed lists what the run owes, and owed done clears one by its address, say
     assert.equal((await run(dir, ['owed', 'finished', 'x'], { env })).code, 2)
     const outside = await run(dir, ['owed'])
     assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
-
-test("seen puts the run's 👀 on words it was handed that do not call it, as the account the run works as, by the id the look kept, and the run owes them from then on, once; a call it was handed is already acknowledged, quietly; an address it was not handed, or outside a run, it refuses (#2700)", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'auto-reply-seen-'))
-  try {
-    const path = join(dir, 'r1.github-owed.json')
-    const env = { [OWED_ENV]: path }
-    const note = 'https://github.com/o/r/issues/2672#issuecomment-7600250589'
-    const other = 'https://github.com/o/r/issues/2672#issuecomment-7600250590'
-    await addLeft(leftPath(path), [{ url: note, said: '@rom on #2672: And the docs?', id: 'IC_kw1' }, { url: other, said: '@rom on #2672: @suleiman lunch?', id: 'IC_kw2' }])
-    const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
-    const gh: GhRunner = async (args, _cwd, env) => (asked.push({ args, env }), '{}')
-    const seen = await run(dir, ['seen', note], { gh, env })
-    assert.deepEqual([seen.code, seen.out], [0, { ok: true }])
-    assert.deepEqual(asked.map(a => a.args), [seenArgs(['IC_kw1'])])
-    assert.equal(asked[0]?.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
-    const owed = (await run(dir, ['owed'], { env })).out as { url: string; said: string }[]
-    assert.deepEqual(owed.map(({ url, said }) => ({ url, said })), [{ url: note, said: '@rom on #2672: And the docs?' }], 'owed as a call is, on Owed on GitHub; the words it leaves are not')
-    assert.equal((await run(dir, ['seen', note], { gh, env })).code, 0)
-    assert.equal((await readOwed(path)).length, 1, 'once')
-    assert.deepEqual((await run(dir, ['owed', 'done', note], { env })).out, { ok: true, open: 0 })
-    asked.length = 1
-
-    // A call it was handed ("2 + 1? only @suleimansh-agent"): OpenAgent's 👀 is on it already, and it is owed already. Quietly so.
-    const call = 'https://github.com/o/r/issues/2672#issuecomment-2'
-    await updateOwed(path, lines => owe(lines, [{ url: call, said: '@rom on #2672: 2 + 1? only @suleimansh-agent', handed: '2026-12-11T04:08:20.000Z' }]))
-    const already = await run(dir, ['seen', call], { gh, env })
-    assert.deepEqual([already.code, already.out, already.err], [0, { ok: true, note: ALREADY_SEEN }, ''])
-    assert.equal(asked.length, 1, 'nothing put')
-    assert.equal((await readOwed(path)).filter(line => line.url === call).length, 1, 'owed once, as it was')
-
-    const unknown = await run(dir, ['seen', 'https://github.com/o/r/issues/2672#issuecomment-1'], { gh, env })
-    assert.deepEqual([unknown.code, unknown.out], [1, { ok: false, reason: 'not-left', left: [note, other] }])
-    assert.match(unknown.err, /you were handed no words that do not call you at https:\/\/github.com\/o\/r\/issues\/2672#issuecomment-1; these are: /)
-    assert.equal(asked.length, 1, 'nothing put')
-    assert.equal((await run(dir, ['seen'], { gh, env })).code, 2)
-    const outside = await run(dir, ['seen', note], { gh })
-    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
-    const failed = await run(dir, ['seen', note], { gh: async () => { throw new Error('gh: HTTP 502') }, env })
-    assert.deepEqual([failed.code, failed.out], [1, { ok: false, reason: 'git-host-failed', detail: 'gh: HTTP 502' }])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
