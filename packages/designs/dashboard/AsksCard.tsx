@@ -4,10 +4,10 @@ import { AnswerActions, Quiet, type AnswerPresses } from './AnswerActions.js'
 import { askWords, canRethink, firstLine, type DesignAsk } from './lib/asks.js'
 import type { AskWork } from './lib/reach.js'
 
-// The agent's answers on a design, at a corner of its canvas, opened from the clock in the page's
-// bar: every ask, the newest first, what was asked and what the agent answered, each with its Undo
-// and the last of its thread with "Rethink this": an Undo takes that answer's change out of the
-// boards, and leaves every other.
+// The agent's answers on a design, at the top right of its canvas, under the clock in the page's
+// bar that opens it, where the list of comments opens too: every ask, the newest first, what was
+// asked and what the agent answered, each with its Undo and the last of its thread with "Rethink
+// this": an Undo takes that answer's change out of the boards, and leaves every other.
 
 /**
  * One ask: its words, when, how the agent answered it, and what is done with the answer (its Undo);
@@ -68,7 +68,7 @@ export function AsksCard({
   presses: (id: string) => AnswerPresses
 }) {
   return (
-    <section data-canvas-tools aria-label="The agent's answers" className="absolute top-3 left-3 z-20 flex max-h-[calc(100%-6rem)] w-80 max-w-[calc(100%-1.5rem)] cursor-default flex-col rounded-lg bg-card shadow-md ring-1 ring-hairline">
+    <section data-canvas-tools aria-label="The agent's answers" className="absolute top-2 right-2 z-20 flex max-h-[calc(100%-6rem)] w-80 max-w-[calc(100%-1rem)] cursor-default flex-col rounded-lg bg-card shadow-md ring-1 ring-hairline">
       <div className="flex shrink-0 items-center gap-1 border-b border-border py-1 pr-1 pl-3">
         <h2 className="flex-1 text-xs font-semibold">{asks.length === 0 ? 'Asked of the agent' : `Asked of the agent · ${asks.length}`}</h2>
         <Button variant="ghost" size="icon-sm" aria-label="Close the agent's answers" onClick={onClose} className="size-6">

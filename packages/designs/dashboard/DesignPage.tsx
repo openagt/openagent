@@ -47,7 +47,8 @@ const READ_EVERY_MS = 3_000
  * options, and Share: Copy link, and the design as a PNG, a PDF or its HTML files. Comments' menu shows all the comments in a list over the canvas (which
  * says which it lists, and the canvas pins), hides their pins, or resolves them all; a comment opens
  * as its thread beside its pin. An answer of the agent's that comes while the page is open is said at
- * the canvas's foot, with Undo; the clock in the bar opens every ask so far, each with its Undo. A
+ * the canvas's foot, with Undo; the clock in the bar opens every ask so far under it, where the
+ * list of comments opens too, each with its Undo. A
  * link to a comment opens the design on it. Read again every few seconds, so a design being written fills in, and the
  * agent's answers come. The boards' states are kept in the address, and the board shown alone or
  * selected, so Copy link opens the same view; an open comment shows its board in the state it was made on.
@@ -79,8 +80,9 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
     host.adjustPage(undefined, withBoardView(window.location.search, view))
   }
   const [focused, setFocused] = useState<string | undefined>(comment)
-  // The list of comments is open over the canvas; the comment whose row is pointed at.
-  const [listed, setListed] = useState(false)
+  // What is open over the canvas's top right, under the bar's buttons: the list of comments, or every ask so far. One takes the other's place.
+  const [panel, setPanel] = useState<'comments' | 'asks' | undefined>(undefined)
+  // The comment whose row of the list is pointed at.
   const [lit, setLit] = useState<string | undefined>(undefined)
   // Which comments the list holds and the canvas pins, and whether it pins any.
   const [shown, setShown] = useState<Shown>('open')
@@ -96,7 +98,6 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   }
   // Every ask so far, listed from the clock in the bar.
   const asks = designAsks(thread.comments)
-  const [asksShown, setAsksShown] = useState(false)
   const boards = useMemo(() => boardActs(host, projectId, folder, reload), [host, projectId, folder, reload])
   const undo = (id: string, reply: number, undone: boolean) => thread.undo(id, reply, undone).then(done => (void reload(), done))
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => undo(id, reply, undone), onRethink: () => thread.rethink(id) })
@@ -144,9 +145,9 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             </span>
           </Crumb>
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
-            {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setListed(true)} onResolveAll={() => void thread.resolveAll()} />}
+            {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setPanel('comments')} onResolveAll={() => void thread.resolveAll()} />}
             {made && asks.length > 0 && (
-              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown} onClick={() => setAsksShown(!asksShown)} className={cn('px-2', asksShown && 'bg-accent')}>
+              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={panel === 'asks'} onClick={() => setPanel(panel === 'asks' ? undefined : 'asks')} className={cn('px-2', panel === 'asks' && 'bg-accent')}>
                 <History aria-hidden className="size-3.5" />
               </Button>
             )}
@@ -186,8 +187,8 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onView={onView}
             className="flex-1"
           />
-          {asksShown && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
-          {listed && (
+          {panel === 'asks' && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setPanel(undefined)} presses={presses} />}
+          {panel === 'comments' && (
             <CommentsList
               comments={thread.comments}
               design={made}
@@ -197,12 +198,12 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               onShown={setShown}
               onOpen={id => {
                 setFocused(id)
-                setListed(false)
+                setPanel(undefined)
                 setLit(undefined)
               }}
               onResolve={thread.resolve}
               onPointed={setLit}
-              onClose={() => setListed(false)}
+              onClose={() => setPanel(undefined)}
             />
           )}
         </div>

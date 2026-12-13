@@ -500,11 +500,21 @@ describe("a design's comments", () => {
     // The clock lists every ask, the newest first; an ask's words open its thread.
     fireEvent.click(screen.getByRole('button', { name: "The agent's answers" }))
     const list = screen.getByRole('region', { name: "The agent's answers" })
+    // Under its button, at the canvas's top right, as the list of comments is: not at its left.
+    expect(list.className).toMatch(/\bright-2\b/)
+    expect(list.className).not.toMatch(/\bleft-/)
     expect(within(list).getAllByRole('listitem').map(item => item.getAttribute('data-ask'))).toEqual(['c3:-1', 'c2:-1', 'c1:-1'])
     fireEvent.click(within(list).getByRole('button', { name: /Make the button green/ }))
     expect(await screen.findByRole('region', { name: /^Thread: Make the button green/ })).toBeTruthy()
     fireEvent.click(within(list).getByRole('button', { name: "Close the agent's answers" }))
     expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
+    // It and the list of comments open at the same corner: one takes the other's place.
+    fireEvent.click(screen.getByRole('button', { name: "The agent's answers" }))
+    expect((await allComments()).className).toMatch(/\bright-2\b/)
+    expect(screen.queryByRole('region', { name: "The agent's answers" })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: "The agent's answers" }))
+    expect(screen.getByRole('region', { name: "The agent's answers" })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'All comments' })).toBeNull()
   }, 15_000)
 
   test('a thread is resolved by its tick; its "…" edits it for who wrote it and deletes it for who may', async () => {
