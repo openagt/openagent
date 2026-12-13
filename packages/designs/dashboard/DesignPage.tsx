@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Loader2, Share2 } from 'lucide-react'
 import {
   Badge,
@@ -65,8 +65,11 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   )
   const made = read?.design
   const maker = made?.session
-  const agent = useAgent(host, projectId, maker, 15_000)
+  // Read every couple of seconds while it works, so "writing …" stops soon after it does.
+  const [busy, setBusy] = useState(false)
+  const agent = useAgent(host, projectId, maker, busy ? 2_000 : 15_000)
   const working = agent?.status === 'running'
+  useEffect(() => setBusy(working), [working])
   const back = () => host.backToPage('designs')
   const thread = useComments(host, projectId, folder)
   const { reach, work } = useReach(host, projectId, made, thread.comments)

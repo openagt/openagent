@@ -63,6 +63,17 @@ describe('a design open', () => {
     expect(within(gone).queryByRole('link')).toBeNull()
   })
 
+  test('a board its session is writing: the bar says so, and stops saying it within a few seconds of the session ending', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' }, { written: { 'today.html': 's1' } })
+    let status: 'running' | 'done' = 'running'
+    const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : null), [], { agents }))
+    const bar = (await screen.findByRole('heading', { name: 'Cart page options' })).closest('header')!
+    expect(await within(bar).findByText(/1 of 2 boards · writing/)).toBeTruthy()
+    status = 'done'
+    await waitFor(() => expect(bar.textContent).not.toContain('writing'), { timeout: 4_000 })
+  })
+
   test('Share: Copy link first, then the design as a PNG, a PDF or its HTML files; one picked is made by the server, with the views the boards are shown in, and downloaded', async () => {
     Element.prototype.getAnimations ??= () => []
     const saved: Array<{ name: string; type: string }> = []
