@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Loader2 } from 'lucide-react'
 import { cn, useModuleHost } from '@openagt/ui/module'
 import { boardSays, withBridge, type BoardSays, type CanvasAsks, type Hand, type PickedElement, type Rect } from '../src/bridge.js'
 import type { Board } from '../src/design.js'
@@ -55,9 +54,9 @@ const ASK_MS = 1_000
  * origin (`allow-scripts` alone, never `allow-same-origin`), and reaches neither the dashboard nor
  * its cookies. Its scripts run, so it holds controls of its own; the bridge put in it first starts
  * it in `state`, and tells `onSays` what it says (its state, its size, its scroll). A fixed board
- * is drawn at its own size; a page board at the size it is given (`style`). A board not written yet
- * is its place, saying so, or that it is being written. A board the person changed by hand shows the
- * change already: it is not drawn again for the file as it was just written (`own`).
+ * is drawn at its own size; a page board at the size it is given (`style`), its place while its
+ * file is read (one not written yet is the canvas's `Unwritten`). A board the person changed by hand
+ * shows the change already: it is not drawn again for the file as it was just written (`own`).
  *
  * The frame shows its board and nothing else. The bridge keeps a link pressed from taking it
  * elsewhere; a script of the board's that sets its address still can, and the frame is then drawn
@@ -66,7 +65,6 @@ const ASK_MS = 1_000
 export function BoardFrame({
   board,
   at,
-  writing = false,
   state,
   onSays,
   link,
@@ -76,8 +74,6 @@ export function BoardFrame({
 }: {
   board: Board
   at: BoardAt
-  /** Its session is writing it now. */
-  writing?: boolean
   /** The state it starts in: a new one starts it again. */
   state?: string | undefined
   onSays?: (says: BoardSays) => void
@@ -163,16 +159,6 @@ export function BoardFrame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [srcDoc])
 
-  if (srcDoc === undefined)
-    return (
-      <div style={size} className={cn('flex items-center justify-center bg-card text-muted-foreground', className)}>
-        {at.stamp === undefined && (
-          <span className="flex items-center gap-2" style={{ fontSize: Math.max(14, board.w / 40) }}>
-            {writing && <Loader2 aria-hidden className="animate-spin" style={{ width: '1em', height: '1em' }} />}
-            {writing ? 'Writing…' : 'Not written yet'}
-          </span>
-        )}
-      </div>
-    )
+  if (srcDoc === undefined) return <div style={size} className={cn('bg-card', className)} />
   return <iframe key={again} ref={frame} title={board.title} sandbox="allow-scripts" srcDoc={srcDoc} loading="lazy" onLoad={onLoad} style={size} className={cn('block border-0 bg-white', className)} />
 }
