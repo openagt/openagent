@@ -28,6 +28,8 @@ import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
 import { useHistory } from './lib/history.js'
 import { DrawingBar, SelectionBar, ToolOptions, WIDTH, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
+import { showsIn, useNewBoards, wayTo } from './lib/newboards.js'
+import { NewBoardsPill, PILL } from './NewBoards.js'
 import { NO_PEOPLE, pictureOf, type People } from './lib/people.js'
 import { boardPng, copyPng, download, pngName } from './lib/picture.js'
 import { filledPlace, type Playing } from './lib/play.js'
@@ -41,7 +43,8 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
 // trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the foot's − / %
 // / + / Fit zoom at the middle. Each board's title stands above it, and the option picked has a
-// green ring. A board is a frame, which takes every wheel and pointer event over it: a clear
+// green ring. A board that comes while the canvas is open (the agent adds one) and stands out of
+// the view the person chose is said at the top, "→ 1 new", which goes to it (`NewBoards`). A board is a frame, which takes every wheel and pointer event over it: a clear
 // cover lies over each board, so the canvas gets them, and a double click lifts a board's cover, to
 // use the board itself, until Escape or a click beside it.
 //
@@ -386,6 +389,17 @@ export function DesignCanvas({
   }
   const bounds = boundsOf(design.boards)
   const boundsKey = `${bounds.x}:${bounds.y}:${bounds.w}:${bounds.h}`
+  // The boards that came while the canvas is open (`lib/newboards.ts`): those out of the view are
+  // said in a pill that goes to them; one that shows was seen.
+  const arrivals = useNewBoards(design.boards, fitKey)
+  const arrived = view && !pageBoard && size.w > 0 ? design.boards.filter(board => arrivals.fresh.includes(board.file)) : []
+  const arrivedAway = arrived.filter(board => !showsIn(board, view!, size.w, size.h))
+  const arrivedShown = arrived.filter(board => !arrivedAway.includes(board)).map(board => board.file).join('/')
+  useEffect(() => {
+    if (arrivedShown !== '') arrivals.seen(arrivedShown.split('/'))
+    // `arrivals.seen` is the same for the canvas's life in all that matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrivedShown])
   const pickedBoard = pickedOption(design)?.board
 
   useLayoutEffect(() => {
@@ -1275,6 +1289,8 @@ export function DesignCanvas({
     void onBoards?.duplicate(file).then(made => {
       if (!made.ok) return setHint(made.error)
       history.did({ undo: () => boards(onBoards.remove(made.copy)), redo: () => boards(onBoards.restore(made.copy)) })
+      // Their own copy is no news to them.
+      arrivals.own(made.copy)
       setPicked({ file: made.copy, at: [0, 0] })
     }, said)
   }
@@ -1796,15 +1812,26 @@ export function DesignCanvas({
           </button>
         ),
       )}
-      {pinsShown.away.length > 0 && (
-        <button
-          type="button"
-          data-canvas-tools
-          onClick={() => onFocus?.(pinsShown.away[0])}
-          className="focus-ring absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-card py-1 pr-3 pl-2 text-xs shadow-md ring-1 ring-hairline hover:bg-accent"
-        >
-          More comments <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background tabular-nums">{pinsShown.away.length}</span>
-        </button>
+      {/* What is out of the view, at the canvas's top: the boards that came, and the comments. */}
+      {(arrivedAway.length > 0 || pinsShown.away.length > 0) && (
+        <div data-canvas-tools className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+          {arrivedAway.length > 0 && (
+            <NewBoardsPill
+              count={arrivedAway.length}
+              way={wayTo(boundsOf(arrivedAway), view!, size.w, size.h)}
+              onGo={() => {
+                setView(fitView(boundsOf(arrivedAway), size.w, size.h, 1, FIT_ROOM))
+                arrivals.seen(arrivals.fresh)
+              }}
+              onDismiss={() => arrivals.seen(arrivals.fresh)}
+            />
+          )}
+          {pinsShown.away.length > 0 && (
+            <button type="button" onClick={() => onFocus?.(pinsShown.away[0])} className={cn(PILL, 'focus-ring gap-1.5 py-1 pr-3 pl-2 whitespace-nowrap hover:bg-accent')}>
+              More comments <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background tabular-nums">{pinsShown.away.length}</span>
+            </button>
+          )}
+        </div>
       )}
       {/* While it pans, nothing under the pointer is a frame's: the drag goes on over every board. */}
       {panning && <div data-pan-cover className="absolute inset-0" />}

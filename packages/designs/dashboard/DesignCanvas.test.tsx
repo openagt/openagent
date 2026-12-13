@@ -92,6 +92,68 @@ describe('the canvas', () => {
   })
 })
 
+describe('a board that comes while the canvas is open', () => {
+  const board = (file: string, x: number) => ({ file, title: file, x, y: 0, w: 1280, h: 800 })
+  const canvas = (...more: Array<ReturnType<typeof board>>) => <DesignCanvas design={{ ...DESIGN, boards: [...DESIGN.boards, ...more] }} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" />
+  const host = () => designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+  const pill = () => document.querySelector<HTMLElement>('[data-new-boards]')
+  const percent = () => screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent
+
+  test('the view not moved, the canvas fits it in: nothing to say', async () => {
+    const { rerender } = renderWithHost(canvas(), host())
+    await screen.findByTitle('A · Side')
+    expect(pill(), 'the boards it opens with are no news').toBeNull()
+    rerender(canvas(board('b.html', 2800)))
+    await waitFor(() => expect(percent()).toBe('22%'))
+    expect(pill()).toBeNull()
+  })
+
+  test('the view moved, it stays where it is: out of it, "1 new" says so, its arrow the way, and goes to the board; ✕ lets it be', async () => {
+    const { rerender } = renderWithHost(canvas(), host())
+    await screen.findByTitle('A · Side')
+    const app = screen.getByRole('application')
+    const world = () => (app.querySelector(':scope > .origin-top-left') as HTMLElement).style.transform
+    // Zoomed in on the first board: the person's own view.
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const mine = world()
+    rerender(canvas(board('b.html', 2800)))
+    await waitFor(() => expect(pill()).toBeTruthy())
+    expect(world(), 'the view is kept').toBe(mine)
+    expect(pill()!.textContent).toBe('1 new')
+    expect(pill()!.className, 'as the pill of comments out of view').toContain('rounded-full bg-card text-xs shadow-md ring-1 ring-hairline')
+    // A second one: counted with it.
+    rerender(canvas(board('b.html', 2800), board('c.html', 4200)))
+    const go = await screen.findByRole('button', { name: '2 new boards: go to them' })
+    expect(go.querySelector('.lucide-arrow-right'), 'they are at the right').toBeTruthy()
+    fireEvent.click(go)
+    expect(pill()).toBeNull()
+    // Both in view: 2680 wide (2800 to 5480) fitted in 1000, as the two it opened with were.
+    expect(percent()).toBe('34%')
+    expect(world()).toBe(`translate(${48 - 2800 * (904 / 2680)}px, ${(600 - 68 - 100 - 800 * (904 / 2680)) / 2 + 68}px) scale(${904 / 2680})`)
+
+    // Another one, out of this view: ✕ lets it be, and the view stays.
+    const there = world()
+    rerender(canvas(board('b.html', 2800), board('c.html', 4200), board('d.html', -3000)))
+    const again = await screen.findByRole('button', { name: '1 new board: go to it' })
+    expect(again.querySelector('.lucide-arrow-left'), 'at the left').toBeTruthy()
+    fireEvent.click(within(pill()!).getByRole('button', { name: 'Dismiss' }))
+    expect(pill()).toBeNull()
+    expect(world()).toBe(there)
+  })
+
+  test('one the person comes to see by themselves is seen: no word of it, then or later', async () => {
+    const { rerender } = renderWithHost(canvas(), host())
+    await screen.findByTitle('A · Side')
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    rerender(canvas(board('b.html', 2800)))
+    await waitFor(() => expect(pill()).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    await waitFor(() => expect(pill()).toBeNull())
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(pill()).toBeNull()
+  })
+})
+
 describe('marking a board up', () => {
   // jsdom has neither: a drawing holds the pointer, and a menu closing waits on its animations.
   beforeEach(() => {
