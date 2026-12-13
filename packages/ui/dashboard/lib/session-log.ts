@@ -317,7 +317,7 @@ export function foldSteps(
     const output = outputOf(e)
     if (output) {
       const call = calls.get(output.id)
-      if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}), ...(output.images ? { images: output.images } : {}) }
+      if (call) call.output = { text: output.text, ...(output.held ? { held: true } : {}), ...(output.failed ? { failed: true } : {}), ...(output.exitCode !== undefined ? { exitCode: output.exitCode } : {}), ...(output.changed ? { changed: output.changed } : {}), ...(output.images ? { images: output.images } : {}), ...(e.at !== undefined ? { at: e.at } : {}) }
       continue
     }
     // A call the person's stop cut short did not fail: it was stopped, and says so.

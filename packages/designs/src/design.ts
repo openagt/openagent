@@ -103,23 +103,6 @@ export function designFolderAt(path: string): string | undefined {
   return isDesignFolder(folder) ? folder : undefined
 }
 
-/**
- * The design files a command line writes with `designs put`, in the order it writes them: what the
- * chat finds in the agent's commands to draw a design's card under them.
- */
-export function putsIn(command: string): DesignFileName[] {
-  // A name the line set before it puts (`D=2026-12-12_landing && designs put $D/design.json`) is read as what it was set to.
-  const names = new Map<string, string>()
-  for (const set of command.matchAll(/(?:^|[\n;&|(\s])([A-Za-z_]\w*)=(['"]?)([^\s'"<>|;&$`]+)\2(?=[\s;&|)]|$)/g)) names.set(set[1]!, set[3]!)
-  const named = (word: string): string => word.replace(/\$\{(\w+)\}|\$(\w+)/g, (all, braced: string | undefined, bare: string | undefined) => names.get(braced ?? bare ?? '') ?? all)
-  const found: DesignFileName[] = []
-  for (const match of command.matchAll(/(?:^|[\n;&|(`])\s*designs\s+put\s+['"]?([^\s'"<>|;&]+)/g)) {
-    const file = designFileAt(named(match[1]!))
-    if (file) found.push(file)
-  }
-  return found
-}
-
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value)
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined)
 

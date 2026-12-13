@@ -5,6 +5,7 @@ import type { AnswerPresses } from './AnswerActions.js'
 import { AskLine } from './AsksCard.js'
 import { sendsOnEnter, useGrowing, type Reach } from './CommentBox.js'
 import type { DesignAsk } from './lib/asks.js'
+import type { AskWork } from './lib/reach.js'
 
 // The toolbar's Ask the agent, as a design tool has it: a wide bar just over the toolbar,
 // "Describe a change". What is typed goes to the design's session as an ask, as a comment with
@@ -19,7 +20,7 @@ export function AskBar({
   pointing,
   reach,
   asks,
-  working,
+  work,
   presses,
   onPoint,
   onClear,
@@ -36,8 +37,8 @@ export function AskBar({
   reach: Reach | undefined
   /** What was asked of the agent on this design, the newest first. */
   asks: readonly DesignAsk[]
-  /** The agent is at work on the design's asks now. */
-  working: boolean
+  /** The agent is at work on the design's asks now, or an ask is on its way to it. */
+  work: Pick<AskWork, 'waking'> | undefined
   /** What is done with the answers of a comment's thread; without it, they are read only. */
   presses: ((id: string) => AnswerPresses) | undefined
   onPoint: () => void
@@ -81,7 +82,7 @@ export function AskBar({
           {asks.length === 0 ? (
             <li className="px-3 py-2 text-xs text-muted-foreground">Nothing asked on this design yet.</li>
           ) : (
-            asks.map(ask => <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} working={working} onOpen={() => onOpen(ask.comment.id)} onAgain={onAgain && (() => onAgain(ask.comment.id, ask.text))} presses={presses} />)
+            asks.map(ask => <AskLine key={`${ask.comment.id}:${ask.word}`} ask={ask} work={work} onOpen={() => onOpen(ask.comment.id)} onAgain={onAgain && (() => onAgain(ask.comment.id, ask.text))} presses={presses} />)
           )}
         </ul>
       )}

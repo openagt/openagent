@@ -37,6 +37,13 @@ describe('the Designs page', () => {
     expect(host.openPage).toHaveBeenCalledWith('designs', ['2026-12-11_cart'], 'p')
   })
 
+  test("a design whose session is gone says so on its card, never the session's id", async () => {
+    renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, designsHost(name => (name === 'list' ? DESIGNS : null)))
+    const card = (await screen.findByText('Cart page options')).closest('a')!
+    expect(within(card).getByText('From a session that is gone')).toBeTruthy()
+    expect(card.textContent).not.toContain('run-1')
+  })
+
   test('the filters say how many stand at each status and keep those; the search finds by title', async () => {
     show()
     await screen.findByText('Cart page options')

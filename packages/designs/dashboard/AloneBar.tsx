@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Play, RotateCcw } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, MenuTick, Segmented, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import type { Board } from '../src/design.js'
 import type { AloneSize } from './lib/states.js'
@@ -6,9 +6,33 @@ import type { AloneSize } from './lib/states.js'
 // The bar over a board shown alone, as claude.ai's canvas has it: the way back to all the boards,
 // the board's title, which lists the others to switch to, and Fit or Fill: all of the board in the
 // view, or as wide as the view, scrolled within. A design that is pages only has no canvas to go
-// back to, and no arrow.
+// back to, and no arrow. Play has the boards clicked through as a prototype (`lib/play.ts`): the
+// title follows the board a link went to, and Restart goes back to the one it started on.
 
-export function AloneBar({ boards, board, size, onBoard, onSize, onBack }: { boards: readonly Board[]; board: Board; size: AloneSize; onBoard: (file: string) => void; onSize: (size: AloneSize) => void; onBack?: () => void }) {
+export function AloneBar({
+  boards,
+  board,
+  size,
+  playing,
+  onBoard,
+  onSize,
+  onPlay,
+  onRestart,
+  onBack,
+}: {
+  boards: readonly Board[]
+  board: Board
+  size: AloneSize
+  /** The boards are played: the board's presses are its own. */
+  playing: boolean
+  onBoard: (file: string) => void
+  onSize: (size: AloneSize) => void
+  /** Play, or stop playing. */
+  onPlay: () => void
+  /** Back to the board played first. */
+  onRestart: () => void
+  onBack?: () => void
+}) {
   return (
     <div data-canvas-tools role="toolbar" aria-label={`${board.title}: alone`} className="absolute top-2 left-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-default items-center gap-1 rounded-lg bg-card p-1 text-xs shadow-sm ring-1 ring-hairline">
       {onBack && (
@@ -17,7 +41,7 @@ export function AloneBar({ boards, board, size, onBoard, onSize, onBack }: { boa
             <ArrowLeft aria-hidden className="size-4" />
           </TooltipTrigger>
           <TooltipContent>
-            Back to all boards <kbd className="ml-1 font-sans text-muted-foreground">Esc</kbd>
+            Back to all boards {!playing && <kbd className="ml-1 font-sans text-muted-foreground">Esc</kbd>}
           </TooltipContent>
         </Tooltip>
       )}
@@ -40,6 +64,28 @@ export function AloneBar({ boards, board, size, onBoard, onSize, onBack }: { boa
         </DropdownMenu>
       ) : (
         <span className="truncate px-2 font-medium">{board.title}</span>
+      )}
+      <Tooltip>
+        <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Play" aria-pressed={playing} onClick={onPlay} className={cn(playing && 'bg-accent text-accent-foreground')} />}>
+          <Play aria-hidden className="size-4" />
+        </TooltipTrigger>
+        <TooltipContent>
+          {playing ? (
+            <>
+              Stop playing <kbd className="ml-1 font-sans text-muted-foreground">Esc</kbd>
+            </>
+          ) : (
+            'Play: click through the boards, as the real thing'
+          )}
+        </TooltipContent>
+      </Tooltip>
+      {playing && (
+        <Tooltip>
+          <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Restart" onClick={onRestart} />}>
+            <RotateCcw aria-hidden className="size-4" />
+          </TooltipTrigger>
+          <TooltipContent>Restart: back to the first board played</TooltipContent>
+        </Tooltip>
       )}
       <Segmented
         label="How the board is sized"

@@ -12,6 +12,7 @@ import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES,
 import { handEdit, handEditOf, handTargetOf } from './hand.js'
 import { EXPORTS, exportDesign, type ExportAs } from './export.js'
 import { shootBoard } from './picture.js'
+import { sessionPuts, type SessionPut } from './puts.js'
 import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
 import { asksOf, keptAt, marksOf, owed, stateOf, type Asked, type Comment, type Reply, type SeenComment, type Writer } from './thread.js'
 import { carry, isKept, keepBoards, keptIn } from './undo.js'
@@ -33,11 +34,16 @@ const dataOf = (host: RpcHost): Promise<string> => projectDataDir(host.root, { g
 /** Every design of the project, the newest first. */
 export const list = read(async (host): Promise<DesignRead[]> => readDesigns(await dataOf(host)))
 
-/** The designs session `agentId` made: what its Designs tab shows. */
+/** The designs session `agentId` made, and those of another session it put a file of: what its Designs tab shows. */
 export const session = read(async (host, input: { agentId: string }): Promise<DesignRead[]> => {
   if (!isAgentId(input.agentId)) return []
-  return (await readDesigns(await dataOf(host))).filter(design => design.design?.session === input.agentId)
+  const data = await dataOf(host)
+  const put = new Set((await sessionPuts(data, input.agentId)).map(each => each.folder))
+  return (await readDesigns(data)).filter(design => design.design?.session === input.agentId || put.has(design.folder))
 })
+
+/** The files of the project's designs session `agentId` put, and when, the oldest first: what its chat draws a design's card by, under the step that ran then. */
+export const puts = read(async (host, input: { agentId: string }): Promise<SessionPut[]> => (isAgentId(input.agentId) ? sessionPuts(await dataOf(host), input.agentId) : []))
 
 /** The file a design's live room is kept in (`room`): what its pages share, beside its boards. */
 export const LIVE_FILE = 'live.yjs'
@@ -251,7 +257,7 @@ export interface NewComment {
   width?: number
   element?: unknown
   marks?: unknown
-  /** An ask of the whole design, not of the board its pin stands on: from the bar at the canvas's foot, nothing pointed at. */
+  /** An ask of the whole design, not of the board it is kept with: from the bar at the canvas's foot, nothing pointed at. */
   whole?: boolean
 }
 

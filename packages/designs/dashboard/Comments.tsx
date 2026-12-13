@@ -28,7 +28,8 @@ import { pictureOf, type People } from './lib/people.js'
 // A design's comments, as claude.ai's canvas lists them: the Comments button's menu (show all the
 // comments, hide their pins, resolve them all), and the list it opens over the canvas: a row for
 // each, who wrote it, when and on which board, its words and how many replies it has, the newest
-// first; a press on a row opens its thread beside its pin. The list says which it holds: the open
+// first; a press on a row opens its thread beside its pin, the list staying open, its row marked,
+// where the canvas is wide enough for both. The list says which it holds: the open
 // ones, the resolved, your own, or all; the canvas pins the ones listed.
 
 /** Which comments are listed, and pinned on the canvas: the open ones, the resolved, your own, or all. */
@@ -50,8 +51,9 @@ export function keeps(shown: Shown, comment: SeenComment): boolean {
 
 const firstName = (name: string) => name.split(/\s+/)[0] ?? name
 
-/** Where a comment is, in a few words: its board's short title, or the canvas. */
+/** Where a comment is, in a few words: its board's short title, the canvas, or, an ask of the whole design, that. */
 const whereSaid = (comment: Comment, design: Design | undefined): string => {
+  if (comment.whole) return 'The whole design'
   if (comment.board === undefined) return 'On the canvas'
   const board = design?.boards.find(each => each.file === comment.board)
   return board ? boardShort(board) : comment.board

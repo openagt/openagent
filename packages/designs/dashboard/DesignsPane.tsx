@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import {
   Badge,
@@ -22,6 +22,7 @@ import {
 import { statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'
+import { PANEL_ROOM, staysBeside } from './lib/panel.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { useReach } from './lib/reach.js'
@@ -31,11 +32,13 @@ import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
 import { useWorking } from './lib/session.js'
 import { showDesign, useShownDesign } from './lib/shown.js'
+import { NoDesignYet } from './Unwritten.js'
 import { statusTone, writingBoard } from './lib/words.js'
 
 // The Designs tab beside a session's chat: the designs the session made, live as its agent writes
 // them, the newest shown (or the one whose card in the chat was clicked), on the same canvas as Designs has, a board being written ringed; the
-// others a pick away in the title; and "Open in Designs". On a project's own page, the way to the
+// others a pick away in the title; and "Open in Designs". With no design yet and its agent at work,
+// a grey board saying one shows here as it is written. On a project's own page, the way to the
 // Designs page.
 
 /** How often the session's designs are read again: often, so each board shows as it is written. */
@@ -66,7 +69,8 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   const shown = designs.find(design => design.folder === picked) ?? designs[0]
 
   if (state === 'unknown') return <Waiting shape={<RowShapes rows={2} />} />
-  if (!shown) return <PaneNote>This session has made no design yet. Ask its agent for a mock.</PaneNote>
+  // Its agent at work, a design may be on its way: a grey board says it shows here, not a note that reads as the end.
+  if (!shown) return working ? <NoDesignYet /> : <PaneNote>This session has made no design yet. Ask its agent for a mock.</PaneNote>
   const made = shown.design
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -92,7 +96,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   )
 }
 
-/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread beside it. */
+/** The design shown, on its canvas with its tools; a comment opened from its pin, or from the list of comments, shows its thread beside its pin. */
 function PaneCanvas({ projectId, read, design, working, reload }: { projectId: string; read: DesignRead; design: Design; working: boolean; reload: () => unknown }) {
   const host = useModuleHost()
   const boards = useMemo(() => boardActs(host, projectId, read.folder, reload), [host, projectId, read.folder, reload])
@@ -107,9 +111,10 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
   const [listed, setListed] = useState(false)
   const [shown, setShown] = useState<Shown>('open')
   const [pins, setPins] = useState(true)
+  const canvas = useRef<HTMLDivElement>(null)
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => thread.undo(id, reply, undone), onRethink: () => thread.rethink(id) })
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div ref={canvas} className="relative flex min-h-0 flex-1">
       <DesignCanvas
         design={design}
         written={read.written}
@@ -121,6 +126,7 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
         people={people}
         focused={focused}
         onFocus={setFocused}
+        aside={listed ? PANEL_ROOM : 0}
         read={thread.read}
         onReply={thread.reply}
         presses={presses}
@@ -147,7 +153,8 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
           onShown={setShown}
           onOpen={id => {
             setFocused(id)
-            setListed(false)
+            // The list stays open beside the thread where the tab is wide enough for both.
+            if (!staysBeside(canvas.current)) setListed(false)
           }}
           onResolve={thread.resolve}
           onClose={() => setListed(false)}

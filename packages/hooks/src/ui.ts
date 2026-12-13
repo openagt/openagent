@@ -148,13 +148,13 @@ export interface UiPrChecksProps extends UiRunProps {
 }
 
 /**
- * What a card under a row of a run's steps is given (`chat.call`): the run, the command lines of
- * the row that ran the card's command, and whether the row is of the turn going on. A finished
- * turn folded behind its line has its card under its answer, given the calls of all its steps.
+ * What a card under a row of a run's steps is given (`chat.call`): the run, when each step of the
+ * row ran, and whether the row is of the turn going on. A finished turn folded behind its line has
+ * its card under its answer, given all its steps.
  */
 export interface UiCallProps extends UiRunProps {
-  /** Each command line of the row that names the card's command, in the order run, with whether it failed. */
-  calls: readonly { command: string; failed?: true }[]
+  /** Each step of the row that gave back, in the order made: when it was made, and when it gave back (ISO 8601). */
+  calls: readonly { at: string; ended: string }[]
   /** The row is of the turn the agent works on now, not of one before: what it made is new to the person, to show beside the chat (`ModuleHost.openPane`). */
   live?: true
   /** Drawn under a folded turn's answer, for every step behind its line, rather than under one row of them: what the whole turn made or changed. */
@@ -426,18 +426,12 @@ export interface ViewPlaces {
   /** A strip above a run's chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
   'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
   /**
-   * A card in a run's chat, under a row of the agent's steps that ran the module's command: what
-   * the command made, say (designs': a card of each design the agent put). Drawn only under a row
-   * one of whose commands names `command` as a word.
+   * A card in a run's chat, under a row of the agent's steps: what the steps made, as the module's
+   * own server part knows it (designs': a card of each design the agent put while they ran). A
+   * command's text says too little for it: the page holds one line of it, cut short. Drawn under
+   * every row with a step that gave back; a module with nothing to show there draws nothing.
    */
-  'chat.call': {
-    entry: {
-      id: string
-      /** The command whose runs the card is about, as it is typed: `designs`. */
-      command: string
-    }
-    props: UiCallProps
-  }
+  'chat.call': { entry: { id: string }; props: UiCallProps }
   /**
    * A person's message in a run's chat, drawn the module's way in place of the message as sent:
    * one the module itself sent for them, which says more than they wrote (designs': a comment on a

@@ -14,10 +14,8 @@ import { MAX_STATE, type PickedElement } from './bridge.js'
 const MAX_MARKS = 60
 const MAX_POINTS = 2_000
 
-/** The colours a mark is drawn in, by their names: the first, a warm grey, unless another is picked. */
+/** The colours a mark is drawn in, by their names. */
 export const MARK_COLOURS = {
-  Default: '#78716c',
-  Gray: '#a1a1aa',
   Red: '#e5484d',
   Orange: '#f76b15',
   Yellow: '#f5b70a',
@@ -26,7 +24,12 @@ export const MARK_COLOURS = {
   Blue: '#3b82f6',
   Purple: '#8e4ec6',
   Pink: '#d6409f',
+  Gray: '#a1a1aa',
+  Stone: '#78716c',
 } as const
+
+/** The colour a mark is drawn in unless another is picked: red, clear on the canvas, dark or light, and on a white board. A grey is lost on one of them. */
+export const MARK_COLOUR = MARK_COLOURS.Red
 
 /** A mark's colour, by its value. */
 export type MarkColour = (typeof MARK_COLOURS)[keyof typeof MARK_COLOURS]
@@ -97,7 +100,7 @@ export interface Comment {
   /** Where its pin is: on its board, in the board's pixels; on the canvas, in design.json's. */
   at: [number, number]
   element?: PickedElement
-  /** An ask of the whole design, typed in the bar at the canvas's foot with nothing pointed at: about every board, though its pin stands on one. */
+  /** An ask of the whole design, typed in the bar at the canvas's foot with nothing pointed at: about every board. It has no pin; its board is the one the agent's picture is of. */
   whole?: true
   marks: Mark[]
   by: Writer
@@ -172,7 +175,7 @@ export function marksOf(value: unknown): Mark[] {
   for (const entry of value.slice(0, MAX_MARKS)) {
     if (typeof entry !== 'object' || entry === null) continue
     const raw = entry as Record<string, unknown>
-    const colour = COLOURS.find(each => each === raw['colour']) ?? MARK_COLOURS.Default
+    const colour = COLOURS.find(each => each === raw['colour']) ?? MARK_COLOUR
     const width = finite(raw['width']) && raw['width'] > 0 ? { width: Math.min(MAX_WIDTH, Math.round(raw['width'] * 10) / 10) } : {}
     const dash = DASH_STYLES.find(each => each === raw['style'])
     const style = dash ? { style: dash } : {}

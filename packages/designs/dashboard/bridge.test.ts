@@ -111,7 +111,7 @@ describe('the bridge, editing by hand', () => {
     expect(h1.hasAttribute('style')).toBe(false)
   })
 
-  test('words are typed over in place: Enter keeps them, and says them; Escape puts the old ones back', () => {
+  test('words are typed over in place: Enter keeps them, and says them; so does Escape; words left as they were are nothing to write', () => {
     const { ask, page, said } = board(PAGE)
     const h1 = page.document.querySelector('h1')!
     const key = (name: string) => h1.dispatchEvent(new page.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
@@ -124,11 +124,19 @@ describe('the bridge, editing by hand', () => {
     expect(said).toEqual([{ designs: 'words', path: [0, 0, 0], text: 'All orders', html: 'All orders', was: 'Your orders' }])
     expect(h1.hasAttribute('contenteditable')).toBe(false)
 
+    // Escape ends the typing as Enter does: what was typed stays.
     ask({ designs: 'words', path: [0, 0, 0] })
-    h1.textContent = 'Thrown away'
+    h1.textContent = 'Every order'
     key('Escape')
+    h1.dispatchEvent(new page.Event('blur'))
+    expect(said).toEqual([{ designs: 'words', path: [0, 0, 0], text: 'Every order', html: 'Every order', was: 'All orders' }])
+    expect(h1.textContent).toBe('Every order')
+    expect(h1.hasAttribute('contenteditable')).toBe(false)
+    // Nothing typed: nothing to write.
+    ask({ designs: 'words', path: [0, 0, 0] })
+    key('Escape')
+    h1.dispatchEvent(new page.Event('blur'))
     expect(said, 'no words: nothing to write').toEqual([{ designs: 'words', path: [0, 0, 0] }])
-    expect(h1.textContent).toBe('All orders')
     // An element that holds more than words is not typed over.
     ask({ designs: 'words', path: [0, 0] })
     expect(page.document.querySelector('header')!.hasAttribute('contenteditable')).toBe(false)
@@ -215,5 +223,108 @@ describe('the bridge, editing by hand', () => {
     expect(at({ designs: 'at', ask: 1, x: 200, y: 200 })).toMatchObject({ label: 'div · Hi', path: undefined })
     expect(at({ designs: 'element', ask: 2, path: [0, 1] })).toMatchObject({ label: 'p · After', path: [0, 1] })
     expect(at({ designs: 'element', ask: 3, path: [0, 0, 0] }), 'what is in the screen is where its file has it').toMatchObject({ label: 'p · Hi', path: [0, 0, 0] })
+  })
+})
+
+describe('the bridge, a link pressed', () => {
+  // A page of two boards' worth of links: to another board, to a place of its own, to what is no board.
+  const LINKS = `
+    <nav>
+      <a id="plain" href="booking.html">Book a repair</a>
+      <a id="dotted" href="./booking.html">Book</a>
+      <a id="placed" href="booking.html#form">Book</a>
+      <a id="asked" href="booking.html?plan=pro">Book</a>
+      <a id="inner" href="prices.html"><span>See <b>prices</b></span></a>
+      <a id="kept" href="booking.html" onclick="event.stopPropagation()">Book</a>
+      <a id="web" href="https://example.com/booking.html">Elsewhere</a>
+      <a id="up" href="../other/booking.html">Up</a>
+      <a id="text" href="notes.txt">Notes</a>
+      <a id="empty" href="">Again</a>
+      <a id="top" href="#">Top</a>
+      <a id="hash" href="#prices">Prices</a>
+      <a id="script" href="javascript:void 0">Run</a>
+      <span id="none">No link</span>
+    </nav>
+    <h2 id="prices">Prices</h2>`
+  /** A click on an element of the page: what the bridge said of it, and whether the frame would still follow the link. */
+  const press = (page: Window & typeof globalThis, said: BoardSays[], id: string) => {
+    said.length = 0
+    const click = new page.MouseEvent('click', { bubbles: true, cancelable: true })
+    const on = page.document.getElementById(id)!
+    ;(on.querySelector('b') ?? on).dispatchEvent(click)
+    return { said: [...said], followed: !click.defaultPrevented }
+  }
+
+  test('to another file of the folder: said to the canvas, whatever place or query it has, whatever the page does with the press; the frame stays', () => {
+    const { page, said } = board(LINKS)
+    for (const id of ['plain', 'dotted', 'placed', 'asked', 'kept']) expect(press(page, said, id), id).toEqual({ said: [{ designs: 'go', file: 'booking.html' }], followed: false })
+    expect(press(page, said, 'inner'), 'pressed on what the link holds').toEqual({ said: [{ designs: 'go', file: 'prices.html' }], followed: false })
+  })
+
+  test('to the web, out of the folder, to a file that is no page, or to nowhere: nothing happens, and the frame stays', () => {
+    const { page, said } = board(LINKS)
+    for (const id of ['web', 'up', 'text', 'empty', 'top']) expect(press(page, said, id), id).toEqual({ said: [], followed: false })
+  })
+
+  test('to a place of the board: the board goes there itself; a script runs; a press on no link is the page\'s own', () => {
+    const { page, said } = board(LINKS)
+    expect(press(page, said, 'hash')).toEqual({ said: [], followed: false })
+    expect(page.location.hash).toBe('#prices')
+    expect(press(page, said, 'script')).toEqual({ said: [], followed: true })
+    expect(press(page, said, 'none')).toEqual({ said: [], followed: true })
+  })
+
+  test('a press in a link whose words are being typed over says nothing', () => {
+    const { ask, page, said } = board('<p><a id="plain" href="booking.html">Book a repair</a></p>')
+    ask({ designs: 'words', path: [0, 0] })
+    expect(press(page, said, 'plain')).toEqual({ said: [], followed: false })
+  })
+
+  test('Escape pressed in the board is said to the canvas, whatever the page does with the key; not while words are typed over', () => {
+    const { ask, page, said } = board('<h1>Your orders</h1><input id="field" onkeydown="event.stopPropagation()">')
+    const key = (on: Element, name: string) => on.dispatchEvent(new page.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+    said.length = 0
+    key(page.document.body, 'a')
+    expect(said).toEqual([])
+    key(page.document.getElementById('field')!, 'Escape')
+    expect(said).toEqual([{ designs: 'escape' }])
+    // Typed over, the words take Escape: it ends the typing.
+    ask({ designs: 'words', path: [0] })
+    key(page.document.querySelector('h1')!, 'Escape')
+    expect(said).not.toContainEqual({ designs: 'escape' })
+  })
+})
+
+describe("the bridge, a control of the board's own", () => {
+  // A bar of the board's, marked as its controls, and a button that is not one of them.
+  const TWEAKS = `
+    <nav data-control data-box="0 0 600 40">
+      <span data-box="0 0 100 40">Colours</span>
+      <button data-box="100 0 100 40" onclick="document.body.dataset.theme = 'forest'">Forest</button>
+      <button data-box="200 0 100 40" onclick="document.body.dataset.theme = 'night'"><b data-box="210 10 40 20">Night</b></button>
+    </nav>
+    <main data-box="0 100 600 400"><button data-box="0 100 100 40" onclick="document.body.dataset.paid = 'yes'">Pay</button></main>`
+
+  test('a click on it presses it, as in the page, and says it is one; the pointer on it presses nothing', () => {
+    const { ask, page } = board(TWEAKS)
+    const theme = () => page.document.body.dataset['theme']
+    // Pointed at: a control, not pressed.
+    expect(ask({ designs: 'at', ask: 1, x: 150, y: 20 })).toMatchObject({ control: true, element: { label: 'button · Forest' } })
+    expect(theme()).toBeUndefined()
+    expect(ask({ designs: 'at', ask: 2, x: 150, y: 20, press: true })).toMatchObject({ control: true, element: { label: 'button · Forest' } })
+    expect(theme()).toBe('forest')
+    // Pressed on what a control holds: the press is the control's.
+    expect(ask({ designs: 'at', ask: 3, x: 220, y: 20, press: true })).toMatchObject({ control: true, element: { label: 'b · Night' } })
+    expect(theme()).toBe('night')
+  })
+
+  test('a double click picks it, its words to be typed over, and presses nothing; a click on what is no control picks, whatever handler it has', () => {
+    const { ask, page } = board(TWEAKS)
+    expect(ask({ designs: 'at', ask: 1, x: 150, y: 20, edit: true })).toMatchObject({ control: true, edit: true, hand: { path: [0, 1], words: true } })
+    expect(page.document.body.dataset['theme']).toBeUndefined()
+    const pay = ask({ designs: 'at', ask: 2, x: 50, y: 120, press: true })
+    expect(pay).toMatchObject({ element: { label: 'button · Pay' } })
+    expect(pay).not.toHaveProperty('control')
+    expect(page.document.body.dataset['paid']).toBeUndefined()
   })
 })

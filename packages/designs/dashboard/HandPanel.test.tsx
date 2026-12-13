@@ -30,6 +30,11 @@ describe("the panel of an element picked on a board", () => {
     expect([field('Colour').value, field('Fill').value, field('Size').value, field('Padding').value, field('Opacity').value]).toEqual(['#ff0000', 'rgba(0, 0, 0, 0)', '16px', '4px', '1'])
     expect(within(shown).getByRole('button', { name: 'Weight' }).textContent, 'the weight the board draws').toBe('Semibold')
     expect(within(shown).getByRole('radio', { name: 'Left' }).getAttribute('aria-checked'), 'words that start at the start').toBe('true')
+    // Each align pick is named in the dashboard's own tooltip, never the browser's.
+    expect(shown.querySelector('[title]')).toBeNull()
+    fireEvent.focus(within(shown).getByRole('radio', { name: 'Centre' }))
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Centre')
+    fireEvent.blur(within(shown).getByRole('radio', { name: 'Centre' }))
 
     fireEvent.change(field('Size'), { target: { value: '20px' } })
     expect(onStyle, 'not while it is typed').not.toHaveBeenCalled()

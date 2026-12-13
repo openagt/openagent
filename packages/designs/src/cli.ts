@@ -13,6 +13,7 @@ import { boardsByHand, readByHand } from './byhand.js'
 import { changeComment, readComments } from './comments.js'
 import { choicesOf, DESIGN_FILE, DesignError, designFileAt, designFolderAt, designJson, MAX_BOARD_BYTES, pickedOption, type Board, type Design } from './design.js'
 import { describeInRequest, type PictureOf, type RequestNote } from './pr.js'
+import { notePut } from './puts.js'
 import { shootBoard } from './picture.js'
 import { isThere, readDesign, readDesignFile, readDesigns } from './read.js'
 import { asksOf, owed } from './thread.js'
@@ -96,32 +97,37 @@ const COMMANDS: Record<string, Command<[Ctx, GitRunner]>> = {
     if (!named) throw new Refused({ ok: false, reason: 'invalid-path', path: positionals[0] }, `${positionals[0]} is no design file: <yyyy-mm-dd>_<slug>/${DESIGN_FILE}, or a board's <name>.html beside it`)
     const content = await ctx.io.stdin()
     const path = `${named.folder}/${named.file}`
+    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
+    // A session's put is noted with its file: its chat draws the design's card by it.
+    const put = async (data: string, text: string): Promise<void> => {
+      await writeDesignFile(data, named.folder, named.file, text)
+      if (session !== undefined) await notePut(data, named.folder, named.file, session)
+    }
     if (named.file !== DESIGN_FILE) {
       if (Buffer.byteLength(content) > MAX_BOARD_BYTES) throw new Refused({ ok: false, reason: 'too-big', path }, `a board weighs ${MAX_BOARD_BYTES / 1024 / 1024} MB at most: put its pictures in it as SVG, small`)
       // A board a person changed by hand is not written over from the copy the agent has, which is without their changes.
-      const written = await write(ctx, async data => ((await boardsByHand(data, named.folder)).includes(named.file) ? false : (await writeDesignFile(data, named.folder, named.file, content), true)))
+      const written = await write(ctx, async data => ((await boardsByHand(data, named.folder)).includes(named.file) ? false : (await put(data, content), true)))
       if (!written) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it, by hand or by an undo: \`designs get ${named.folder} ${named.file}\` gives it as it is now. Make your change in that file, then put it.`)
       return { ok: true, file: path }
     }
     // Nor is the list of boards, where a person renamed, copied or deleted one.
     if ((await boardsByHand(await dataOf(ctx), named.folder)).includes(DESIGN_FILE)) throw new Refused({ ok: false, reason: 'changed-by-hand', path }, `${path} was changed since you wrote it: a board was renamed, copied or deleted by hand. \`designs get ${named.folder}\` gives it as it is now, with the boards. Make your change in that file, then put it.`)
-    let put: unknown
+    let said: unknown
     try {
-      put = JSON.parse(content)
+      said = JSON.parse(content)
     } catch (err) {
       throw invalid(path, new DesignError(`design.json is no JSON: ${err instanceof Error ? err.message : String(err)}`))
     }
     const caller = callerFromEnv(ctx.env)
-    const session = ctx.env[AGENT_ID_ENV]?.trim() || undefined
     // The person's own name, not the run's: a run commits as its git account, set for its process alone.
     const asked = caller?.login ?? ((await ctx.git(['config', '--global', 'user.name'], ctx.io.cwd).catch(() => '')).trim() || undefined)
     const design = await designWrite(ctx, path, async data => {
-      const next = completeDesign(put, await designIn(data, named.folder).catch(() => undefined), {
+      const next = completeDesign(said, await designIn(data, named.folder).catch(() => undefined), {
         ...(session !== undefined ? { session } : {}),
         ...(asked !== undefined ? { asked } : {}),
         now: new Date().toISOString(),
       })
-      await writeDesignFile(data, named.folder, DESIGN_FILE, designJson(next))
+      await put(data, designJson(next))
       return next
     })
     return { ok: true, file: path, design }

@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignCanvas, type HandWritten } from './DesignCanvas.js'
+import { forgetFontSheets } from './lib/fonts.js'
 import { designsHost } from './test-host.js'
 import type { Comment } from '../src/thread.js'
 
@@ -23,6 +24,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   forgetRemembered()
+  forgetFontSheets()
   vi.unstubAllGlobals()
 })
 
@@ -92,6 +94,172 @@ describe('the canvas', () => {
   })
 })
 
+describe('a board its design lists and nobody wrote yet', () => {
+  const canvas = (written: Record<string, string>, writing?: string) => <DesignCanvas design={DESIGN} written={written} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" writing={writing} />
+  const host = () => designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+  const unwritten = () => [...document.querySelectorAll<HTMLElement>('[data-unwritten]')]
+
+  test('is a grey board of its size at once; its session at work, "Writing <title>…", the words alive, each board to come saying so, the one written now ringed; written, its page takes its place', async () => {
+    const { rerender } = renderWithHost(canvas({}, 'today.html'), host())
+    await waitFor(() => expect(unwritten()).toHaveLength(2))
+    expect(unwritten().map(board => board.textContent)).toEqual(['Writing Today…', 'Writing A · Side…'])
+    const [today] = unwritten()
+    expect([today!.style.width, today!.style.height]).toEqual(['1280px', '800px'])
+    expect(today!.className).toContain('bg-muted')
+    // Its words in the board's own pixels, small print at least on the screen: 11 at the 34% it is fitted at.
+    expect(Number.parseFloat(today!.style.fontSize) * (904 / 2680)).toBeCloseTo(11, 3)
+    expect(within(today!).getByRole('status').className, 'the motion that says it is alive').toContain('text-shimmer')
+    expect(document.querySelector('iframe'), 'no page to draw yet').toBeNull()
+    expect(document.querySelector('[data-board-cover="today.html"]')!.className).toContain('ring-info')
+    expect(document.querySelector('[data-board-cover="a.html"]')!.className).not.toContain('ring-info')
+    // The first is written: its page is drawn, the next is being written.
+    rerender(canvas({ 'today.html': '1' }, 'a.html'))
+    expect(await screen.findByTitle('Today')).toBeTruthy()
+    expect(unwritten().map(board => board.textContent)).toEqual(['Writing A · Side…'])
+  })
+
+  test('its session not at work, it says "Not written yet", plainly: nothing moves', async () => {
+    renderWithHost(canvas({ 'today.html': '1' }), host())
+    await screen.findByTitle('Today')
+    expect(unwritten().map(board => [board.dataset['unwritten'], board.textContent])).toEqual([['waiting', 'Not written yet']])
+    expect(unwritten()[0]!.querySelector('.text-shimmer, .animate-spin, .animate-pulse')).toBeNull()
+  })
+
+  test('shown alone, it is the same grey board', async () => {
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" writing="a.html" start={{ board: 'a.html' }} />, host())
+    await waitFor(() => expect(unwritten().map(board => board.textContent)).toEqual(['Writing A · Side…']))
+    expect(unwritten()[0]!.closest('[data-board-alone]')).toBeTruthy()
+  })
+})
+
+describe("a board whose page is on its way", () => {
+  const skeletons = () => [...document.querySelectorAll<HTMLElement>('[data-board-skeleton]')]
+
+  test('is a light skeleton from the start, until its frame says its page is there, before its fonts and pictures have come; one not written yet has none; a page drawn again shows none', async () => {
+    // The board's file is read only when the test says: the wait a slow network makes.
+    let answer: (read: { html: string }) => void = () => {}
+    const host = designsHost((name, input) => (name === 'board' && input['file'] === 'today.html' ? new Promise<{ html: string }>(done => (answer = done)) : null))
+    const canvas = (stamp: string) => <DesignCanvas design={DESIGN} written={{ 'today.html': stamp }} at={{ projectId: 'p', folder: '2026-12-11_wait' }} fitKey="wait" />
+    // jsdom says a frame has loaded as soon as it is there: held back here, as a browser still loading a page's fonts.
+    const held = (event: Event) => event.stopImmediatePropagation()
+    document.addEventListener('load', held, true)
+    onTestFinished(() => document.removeEventListener('load', held, true))
+    const { rerender } = renderWithHost(canvas('1'), host)
+    await waitFor(() => expect(skeletons()).toHaveLength(1))
+    const [skeleton] = skeletons()
+    expect(skeleton!.className, 'light, as a board is: no dark box').toContain('bg-white')
+    expect(skeleton!.className, 'a press goes to what is under it').toContain('pointer-events-none')
+    expect(skeleton!.querySelector('.animate-skeleton')).toBeTruthy()
+    expect(document.querySelector('[data-unwritten]')!.parentElement!.querySelector('[data-board-skeleton]'), 'a board not written yet waits for no page').toBeNull()
+    // Read, its frame is there and still loading: the skeleton stays over it.
+    await act(async () => answer({ html: '<p>today</p>' }))
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Today')
+    await new Promise(done => setTimeout(done, 30))
+    expect(skeletons()).toHaveLength(1)
+    // A word from another window is not its page.
+    fireEvent(window, new MessageEvent('message', { data: { designs: 'size' }, source: window }))
+    expect(skeletons()).toHaveLength(1)
+    // Its bridge's first word, as its page ends: there, though it has not loaded yet.
+    fireEvent(window, new MessageEvent('message', { data: { designs: 'size', width: 1280, height: 800 }, source: frame.contentWindow }))
+    expect(skeletons()).toHaveLength(0)
+    // Rewritten: the page it had stays until the new one is drawn.
+    rerender(canvas('2'))
+    expect(skeletons()).toHaveLength(0)
+  })
+
+  test('a frame that has loaded shows its page, whatever it said', async () => {
+    // jsdom's own load is held back until the test says so.
+    let loading = true
+    const held = (event: Event) => loading && event.stopImmediatePropagation()
+    document.addEventListener('load', held, true)
+    onTestFinished(() => document.removeEventListener('load', held, true))
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_load' }} fitKey="load" />, host)
+    const frame = await screen.findByTitle('Today')
+    await new Promise(done => setTimeout(done, 30))
+    expect(skeletons()).toHaveLength(1)
+    loading = false
+    fireEvent.load(frame)
+    expect(skeletons()).toHaveLength(0)
+  })
+
+  test("its web fonts' stylesheet is read by the page, once for all the boards, and its rules are in each board: no board waits for a stylesheet of its own", async () => {
+    const SHEET = 'https://fonts.googleapis.com/css2?family=Inter&display=swap'
+    const asked = vi.fn(async (_href: string) => new Response('@font-face{font-family:Inter}'))
+    vi.stubGlobal('fetch', asked)
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<link rel="stylesheet" href="${SHEET}"><p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_fonts' }} fitKey="fonts" />, host)
+    const frames = [await screen.findByTitle<HTMLIFrameElement>('Today'), await screen.findByTitle<HTMLIFrameElement>('A · Side')]
+    for (const frame of frames) {
+      expect(frame.srcdoc).toContain('<style data-designs-fonts>@font-face{font-family:Inter}</style>')
+      expect(frame.srcdoc).not.toContain('fonts.googleapis.com')
+    }
+    expect(asked.mock.calls.map(call => call[0])).toEqual([SHEET])
+  })
+})
+
+describe('a board that comes while the canvas is open', () => {
+  const board = (file: string, x: number) => ({ file, title: file, x, y: 0, w: 1280, h: 800 })
+  const canvas = (...more: Array<ReturnType<typeof board>>) => <DesignCanvas design={{ ...DESIGN, boards: [...DESIGN.boards, ...more] }} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" />
+  const host = () => designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+  const pill = () => document.querySelector<HTMLElement>('[data-new-boards]')
+  const percent = () => screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent
+
+  test('the view not moved, the canvas fits it in: nothing to say', async () => {
+    const { rerender } = renderWithHost(canvas(), host())
+    await screen.findByTitle('A · Side')
+    expect(pill(), 'the boards it opens with are no news').toBeNull()
+    rerender(canvas(board('b.html', 2800)))
+    await waitFor(() => expect(percent()).toBe('22%'))
+    expect(pill()).toBeNull()
+  })
+
+  test('the view moved, it stays where it is: out of it, "1 new" says so, its arrow the way, and goes to the board; ✕ lets it be', async () => {
+    const { rerender } = renderWithHost(canvas(), host())
+    await screen.findByTitle('A · Side')
+    const app = screen.getByRole('application')
+    const world = () => (app.querySelector(':scope > .origin-top-left') as HTMLElement).style.transform
+    // Zoomed in on the first board: the person's own view.
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    const mine = world()
+    rerender(canvas(board('b.html', 2800)))
+    await waitFor(() => expect(pill()).toBeTruthy())
+    expect(world(), 'the view is kept').toBe(mine)
+    expect(pill()!.textContent).toBe('1 new')
+    expect(pill()!.className, 'as the pill of comments out of view').toContain('rounded-full bg-card text-xs shadow-md ring-1 ring-hairline')
+    // A second one: counted with it.
+    rerender(canvas(board('b.html', 2800), board('c.html', 4200)))
+    const go = await screen.findByRole('button', { name: '2 new boards: go to them' })
+    expect(go.querySelector('.lucide-arrow-right'), 'they are at the right').toBeTruthy()
+    fireEvent.click(go)
+    expect(pill()).toBeNull()
+    // Both in view: 2680 wide (2800 to 5480) fitted in 1000, as the two it opened with were.
+    expect(percent()).toBe('34%')
+    expect(world()).toBe(`translate(${48 - 2800 * (904 / 2680)}px, ${(600 - 68 - 100 - 800 * (904 / 2680)) / 2 + 68}px) scale(${904 / 2680})`)
+
+    // Another one, out of this view: ✕ lets it be, and the view stays.
+    const there = world()
+    rerender(canvas(board('b.html', 2800), board('c.html', 4200), board('d.html', -3000)))
+    const again = await screen.findByRole('button', { name: '1 new board: go to it' })
+    expect(again.querySelector('.lucide-arrow-left'), 'at the left').toBeTruthy()
+    fireEvent.click(within(pill()!).getByRole('button', { name: 'Dismiss' }))
+    expect(pill()).toBeNull()
+    expect(world()).toBe(there)
+  })
+
+  test('one the person comes to see by themselves is seen: no word of it, then or later', async () => {
+    const { rerender } = renderWithHost(canvas(), host())
+    await screen.findByTitle('A · Side')
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    rerender(canvas(board('b.html', 2800)))
+    await waitFor(() => expect(pill()).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    await waitFor(() => expect(pill()).toBeNull())
+    for (let i = 0; i < 4; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(pill()).toBeNull()
+  })
+})
+
 describe('marking a board up', () => {
   // jsdom has neither: a drawing holds the pointer, and a menu closing waits on its animations.
   beforeEach(() => {
@@ -142,7 +310,7 @@ describe('marking a board up', () => {
     fireEvent.change(again, { target: { value: 'Use the brand green everywhere' } })
     fireEvent.keyDown(again, { key: 'Enter' })
     await waitFor(() => expect(onSend).toHaveBeenCalled())
-    // The pin stands on the picked board; the ask is of the design.
+    // The ask is of the design; it is kept with the picked board, which the agent's picture is of.
     expect(onSend.mock.calls[0]![0]).toMatchObject({ kind: 'ask', board: 'a.html', text: 'Use the brand green everywhere', whole: true, marks: [] })
     expect((onSend.mock.calls[0]![0] as { element?: object }).element).toBeUndefined()
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Ask the agent' }), 'sent: the bar is gone').toBeNull())
@@ -189,11 +357,11 @@ describe('marking a board up', () => {
     await waitFor(() => expect(onUndo).toHaveBeenCalled())
   })
 
-  test('an earlier request the agent did not answer spins only while the agent works; else it says so, and Ask again asks it in its thread', async () => {
+  test('an earlier request the agent did not answer spins only while it is on its way or the agent works; else it says so, and Ask again asks it in its thread', async () => {
     const owed: Comment = { id: 'c8', kind: 'ask', board: 'a.html', at: [10, 10], marks: [], by: { name: 'Ana' }, made: '2026-12-11T10:00:00.000Z', text: 'And bigger', kept: 'comments/c8/0', replies: [] }
     const onReply = vi.fn(async () => ({ ok: true as const, comment: owed }))
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
-    const canvas = (work?: { name: string; stop: () => Promise<{ ok: true }> }) => (
+    const canvas = (work?: { name: string; waking?: true; stop: () => Promise<{ ok: true }> }) => (
       <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[owed]} onSend={vi.fn()} onReply={onReply} work={work} />
     )
     const { rerender } = renderWithHost(canvas(), host)
@@ -205,6 +373,10 @@ describe('marking a board up', () => {
     expect(list.querySelector('.animate-spin'), 'nothing spins: nobody is at work on it').toBeNull()
     fireEvent.click(within(list).getByRole('button', { name: 'Ask again' }))
     await waitFor(() => expect(onReply).toHaveBeenCalledWith('c8', 'And bigger'))
+    // Asked again, it is on its way while its session wakes, then the agent is at work on it.
+    rerender(canvas({ name: 'Cart session', waking: true, stop: async () => ({ ok: true }) }))
+    expect(list.textContent).toContain('Sending…')
+    expect(within(list).queryByRole('button', { name: 'Ask again' })).toBeNull()
     rerender(canvas({ name: 'Cart session', stop: async () => ({ ok: true }) }))
     expect(list.textContent).toContain('Working…')
     expect(list.querySelector('.animate-spin')).not.toBeNull()
@@ -228,8 +400,9 @@ describe('marking a board up', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pen' }))
     const options = screen.getByRole('toolbar', { name: 'Drawing' })
     expect(within(options).getByRole('radio', { name: '2 px' }).getAttribute('aria-checked'), 'thin, unless another is picked').toBe('true')
-    await openMenu(within(options).getByRole('button', { name: 'Colour: Default' }))
-    expect((await screen.findAllByRole('menuitemradio')).map(item => item.textContent)).toEqual(['Default', 'Gray', 'Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink'])
+    // Red unless another is picked: a grey is lost on the dark canvas, or on the light one.
+    await openMenu(within(options).getByRole('button', { name: 'Colour: Red' }))
+    expect((await screen.findAllByRole('menuitemradio')).map(item => item.textContent)).toEqual(['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink', 'Gray', 'Stone'])
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Blue/ }))
     fireEvent.click(within(options).getByRole('radio', { name: '8 px' }))
 
@@ -297,8 +470,8 @@ describe('marking a board up', () => {
     // 2 on the screen, drawn at the canvas's zoom: wider in the board's pixels.
     const scale = 904 / 2680
     expect(Number(path()!.getAttribute('stroke-width'))).toBeCloseTo(2 / scale, 3)
-    expect(path()!.getAttribute('stroke'), 'a warm grey, unless another is picked').toBe('#78716c')
-    await openMenu(within(bar).getByRole('button', { name: 'Colour: Default' }))
+    expect(path()!.getAttribute('stroke'), 'red, unless another is picked: clear on the canvas, dark or light').toBe('#e5484d')
+    await openMenu(within(bar).getByRole('button', { name: 'Colour: Red' }))
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Orange/ }))
     await waitFor(() => expect(path()!.getAttribute('stroke')).toBe('#f76b15'))
     expect(within(screen.getByRole('toolbar', { name: 'Drawing' })).getByRole('button', { name: 'Colour: Orange' }), 'the pen draws in it from now on').toBeTruthy()
@@ -635,13 +808,14 @@ describe('a thread open', () => {
     replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: it is green.', agent: true, changed: ['a.html'] }],
   }
 
-  function opened(comment: Comment = ASKED) {
+  /** The canvas with one comment, open from the start; `closed`, not open yet. */
+  function opened(comment: Comment = ASKED, closed = false) {
     const onFocus = vi.fn()
     const onReply = vi.fn(async () => ({ ok: true as const, comment }))
     const presses = { onResolve: vi.fn(async () => ({ ok: true as const })), onEdit: vi.fn(async () => ({ ok: true as const })), onDelete: vi.fn(async () => ({ ok: true as const })), onUndo: vi.fn(async () => ({ ok: true as const })), onRethink: vi.fn(async () => ({ ok: true as const, comment })) }
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
     const canvas = (focused: string | undefined) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[comment]} focused={focused} onFocus={onFocus} onSend={vi.fn()} onReply={onReply} presses={() => presses} />
-    const { rerender } = renderWithHost(canvas('c1'), host)
+    const { rerender } = renderWithHost(canvas(closed ? undefined : 'c1'), host)
     return { onFocus, onReply, presses, rerender, canvas }
   }
 
@@ -715,8 +889,7 @@ describe('a thread open', () => {
 
   test('its pin out of view, "More comments" says so, and goes to it; opened, the canvas moves to it', async () => {
     const far: Comment = { ...ASKED, at: [1270, 790] }
-    const { rerender, canvas, onFocus } = opened({ ...far })
-    rerender(canvas(undefined))
+    const { rerender, canvas, onFocus } = opened({ ...far }, true)
     await screen.findByTitle('A · Side')
     const pin = () => document.querySelector<HTMLElement>('[data-pin="c1"]')
     expect(Number.parseFloat(pin()!.style.left), 'fitted: in the canvas’s right part, where the thread has no room').toBeGreaterThan(1000 - 360)
@@ -727,6 +900,59 @@ describe('a thread open', () => {
     rerender(canvas('c1'))
     await waitFor(() => expect(Number.parseFloat(pin()!.style.left)).toBeLessThan(1000 - 360))
     expect(screen.queryByRole('button', { name: /^More comments/ })).toBeNull()
+  })
+
+  test('opened from beside the canvas (the page’s list, a link), its board too small to read, the canvas zooms in on its pin, and its thread stands clear of the page’s panel; opened by its own pin, the canvas stays as it is', async () => {
+    // A link opens the canvas on it: fitted at 34%, it zooms to 50% at once, the pin staying where it is.
+    const { rerender, canvas, onFocus } = opened()
+    const thread = () => screen.findByRole('region', { name: /^Thread: Make it green/ })
+    const percent = () => screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent
+    await thread()
+    expect(percent()).toBe('50%')
+    // Its own pin pressed: nothing zooms.
+    rerender(canvas(undefined))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    expect(percent()).toBe('34%')
+    fireEvent.click(document.querySelector<HTMLElement>('[data-pin="c1"]')!)
+    expect(onFocus).toHaveBeenLastCalledWith('c1')
+    rerender(canvas('c1'))
+    await thread()
+    expect(percent()).toBe('34%')
+    cleanup()
+
+    // A panel of the page over the canvas's right 328: a pin under it is moved left of it, the thread between the two.
+    const under: Comment = { ...ASKED, at: [1200, 100] }
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[under]} focused="c1" aside={328} onFocus={vi.fn()} />, host)
+    const beside = await thread()
+    const pin = Number.parseFloat(document.querySelector<HTMLElement>('[data-pin="c1"]')!.style.left)
+    expect(pin).toBeLessThan(1000 - 328 - 320)
+    expect(Number.parseFloat(beside.style.left)).toBeGreaterThan(pin)
+    expect(Number.parseFloat(beside.style.left) + 320).toBeLessThanOrEqual(1000 - 328)
+  })
+
+  test('an ask of the whole design has no pin on the canvas, open or not, and is no "More comments"; opened, its thread stands at the canvas’s top right, clear of the page’s panel, and the canvas stays as it is', async () => {
+    // Three of them, as the bar sent them: each kept with the first board, at its top right corner.
+    const whole = (id: string, text: string): Comment => ({ ...ASKED, id, board: 'today.html', at: [1264, 16], whole: true, text })
+    const all = [whole('c1', 'Warmer colours'), whole('c2', 'Bigger type'), whole('c3', 'Less text'), { ...ASKED, id: 'c4', text: 'Make it green' }]
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    const canvas = (focused: string | undefined) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={all} focused={focused} aside={328} onFocus={vi.fn()} />
+    const { rerender } = renderWithHost(canvas(undefined), host)
+    const pins = () => [...document.querySelectorAll<HTMLElement>('[data-pin]')].map(pin => pin.dataset['pin'])
+    await waitFor(() => expect(pins()).toEqual(['c4']))
+    expect(document.querySelector('[data-pins]'), 'no cluster of them at the first board’s corner').toBeNull()
+    // Out of view, they are no comments to go to: the one with a pin alone is.
+    for (let i = 0; i < 6; i++) fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(pins()).toEqual([])
+    expect(screen.getByRole('button', { name: /^More comments/ }).textContent).toBe('More comments 1')
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    const world = () => (screen.getByRole('application').querySelector(':scope > .origin-top-left') as HTMLElement).style.transform
+    const before = world()
+    rerender(canvas('c2'))
+    const thread = await screen.findByRole('region', { name: /^Thread: Bigger type/ })
+    expect(pins()).toEqual(['c4'])
+    expect([thread.style.left, thread.style.top]).toEqual([`${1000 - 328 - 8 - 320}px`, '8px'])
+    expect(world(), 'no pin to go to').toBe(before)
   })
 
   test('pins: the writer’s first letter, a dot while an answer is owed; near ones are one, with how many, which zooms in to them', async () => {
@@ -1109,7 +1335,7 @@ describe('a board edited by hand', () => {
     return { onHand, asked, of, say: say2, frame, cover, click, rerender, canvas, answering, setHtml: (next: typeof html) => void (html = next) }
   }
 
-  test('the pointer outlines the innermost thing under it, a click picks that very thing, ⇧Enter what holds it; the board is still used, by its icon or its menu', async () => {
+  test('the pointer outlines the innermost thing under it, a click picks that very thing, ⇧Enter what holds it; the board is still used, by its menu', async () => {
     const { asked, cover, click } = await edited()
     fireEvent.pointerMove(cover(), { pointerId: 1, ...ON_A })
     await waitFor(() => expect(document.querySelector('[data-outline="hover"]')).toBeTruthy())
@@ -1125,13 +1351,12 @@ describe('a board edited by hand', () => {
     fireEvent.keyDown(window, { key: 'Enter', shiftKey: true })
     await waitFor(() => expect(asked.filter(each => each.designs === 'element').at(-1)?.path).toEqual([0, 0]))
     expect(await screen.findByRole('complementary', { name: 'header · Your orders: its look' })).toBeTruthy()
-    // A double click no longer hands the board over: its icon does, and its menu.
+    // A double click no longer hands the board over: its menu does (the icon over it plays it, alone).
     expect(screen.queryByText('· In use: Esc to leave')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Use A · Side/ })).toBeNull()
     fireEvent.contextMenu(cover())
-    expect((await screen.findAllByRole('menuitem')).map(item => item.textContent)).toContain('Use the board')
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-    fireEvent.click(screen.getByRole('button', { name: 'Use A · Side: click and type in it' }))
-    expect(screen.getByText('· In use: Esc to leave')).toBeTruthy()
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Use the board' }))
+    expect(await screen.findByText('· In use: Esc to leave')).toBeTruthy()
   })
 
   test('the panel does not open by itself: the bar opens it, reading the element as the board draws it now; it stays open for the next element, until closed', async () => {
@@ -1162,7 +1387,7 @@ describe('a board edited by hand', () => {
     // From the point double-clicked, in the board's own window.
     await waitFor(() => expect(of('words')).toEqual([{ designs: 'words', path: [0, 0, 1], x: expect.any(Number), y: expect.any(Number) }]))
     expect(of('at').at(-1)).toMatchObject({ edit: true })
-    expect(screen.getByText('· Typing: Enter keeps it, Esc does not')).toBeTruthy()
+    expect(screen.getByText('· Typing: Enter or Esc keeps it')).toBeTruthy()
     expect(cover().className).toContain('pointer-events-none')
     expect(document.querySelector('[data-outline="hover"]'), 'nothing is pointed at through a lifted cover').toBeNull()
     // The keys go to the board while it is typed in, and are the canvas's again after.

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { ReactElement, ReactNode } from 'react'
 import { act, cleanup, fireEvent, render as rendered, screen } from '@testing-library/react'
-import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, runsCommand, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
+import { CallRun, Checkout, LiveRow, ModuleMessage, OpenChange, OpenFile, RunCalls, Seconds, thoughtLine, ToolCalls } from './ToolCalls.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import type { UiCallProps, UiMessageProps } from '@openagt/hooks/ui'
 import type { ToolStep } from '../lib/tool-calls.js'
@@ -532,17 +532,20 @@ test('a command that writes a file inline keeps the words the agent gave it: its
   expect(row.textContent).toBe('Wrote the script')
 })
 
-describe("a module's card under a row of steps that ran its command (`chat.call`)", () => {
-  const Card = ({ agentId, working, calls }: UiCallProps) => <p>{`${agentId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.command}${call.failed ? ' (failed)' : ''}`).join(' | ')}`}</p>
-  const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', command: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } })
+describe("a module's card under a row of steps (`chat.call`)", () => {
+  const Card = ({ agentId, working, calls }: UiCallProps) => <p>{`${agentId} ${working ? 'working' : 'idle'}: ${calls.map(call => `${call.at.slice(17, 19)}-${call.ended.slice(17, 19)}`).join(' | ')}`}</p>
+  const modules = mountedOf({ views: { 'chat.call': [{ place: 'chat.call', id: 'designs', View: Card, package: '@openagt/designs', projects: ['p1'] }] } })
+  const second = (n: number) => `2026-12-13T10:00:${String(n).padStart(2, '0')}.000Z`
   const steps: ToolStep[] = [
-    bash('designs put 2026-12-11_a/design.json < d.json'),
-    { type: 'action', label: 'Read', detail: '/repo/2026-12-11_a/a.html' },
-    { type: 'action', label: 'Bash', detail: 'cd x && designs put 2026-12-11_a/a.html', output: { text: 'no', failed: true } },
-    bash('ls designs'),
+    // A long command, of which the page holds one line cut short: what it ran is not read off it.
+    { type: 'action', label: 'Bash', detail: 'designs list | head -20 && mkdir -p /tmp/bike-design && cat > /tmp/bike-design/design.json <<…', held: true, at: second(10), output: { text: '', held: true, at: second(15) } },
+    { type: 'action', label: 'Read', detail: '/repo/2026-12-11_a/a.html', at: second(16), output: { text: '', at: second(17) } },
+    { type: 'action', label: 'Bash', detail: 'cd x && false', at: second(20), output: { text: 'no', failed: true, at: second(25) } },
+    // Going on still: it gave nothing back yet.
+    { type: 'action', label: 'Bash', detail: 'sleep 60', at: second(30) },
   ]
 
-  test("is drawn under the row, given the run and the row's commands that run it, each with whether it failed", () => {
+  test('is drawn under the row, given the run and when each step of the row that gave back ran', () => {
     render(
       <ModulesContext.Provider value={modules}>
         <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: true }}>
@@ -550,10 +553,10 @@ describe("a module's card under a row of steps that ran its command (`chat.call`
         </CallRun.Provider>
       </ModulesContext.Provider>,
     )
-    expect(screen.getByText('run-1 working: designs put 2026-12-11_a/design.json < d.json | cd x && designs put 2026-12-11_a/a.html (failed)')).toBeTruthy()
+    expect(screen.getByText('run-1 working: 10-15 | 16-17 | 20-25')).toBeTruthy()
   })
 
-  test("is not drawn outside a run's chat, nor under a row that never ran the command", () => {
+  test("is not drawn outside a run's chat, nor under a row no step of which gave back", () => {
     render(
       <ModulesContext.Provider value={modules}>
         <ToolCalls steps={steps} />
@@ -564,20 +567,11 @@ describe("a module's card under a row of steps that ran its command (`chat.call`
     render(
       <ModulesContext.Provider value={modules}>
         <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
-          <ToolCalls steps={[bash('ls designs'), bash('mydesigns put x')]} />
+          <ToolCalls steps={[bash('ls designs'), bash('designs put x')]} />
         </CallRun.Provider>
       </ModulesContext.Provider>,
     )
     expect(screen.queryByText(/run-1/)).toBeNull()
-  })
-
-  test('a command line runs a command when it names it as a word of its own, at the start of the line or of a command in it', () => {
-    expect(runsCommand('designs put x', 'designs')).toBe(true)
-    expect(runsCommand('cd a; designs list', 'designs')).toBe(true)
-    expect(runsCommand('(designs list)', 'designs')).toBe(true)
-    expect(runsCommand('ls designs/', 'designs')).toBe(false)
-    expect(runsCommand('mydesigns put', 'designs')).toBe(false)
-    expect(runsCommand('designs.sh', 'designs')).toBe(false)
   })
 })
 

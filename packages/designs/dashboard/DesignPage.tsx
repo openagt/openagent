@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Loader2, Share2 } from 'lucide-react'
 import {
   Badge,
@@ -29,7 +29,8 @@ import { EXPORTS, downloadDesign } from './lib/export.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
 import { useComments } from './lib/comments.js'
-import { sessionName, useAgent } from './lib/list.js'
+import { PANEL_ROOM, staysBeside } from './lib/panel.js'
+import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
@@ -46,8 +47,9 @@ const READ_EVERY_MS = 3_000
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
  * options, and Share: Copy link, and the design as a PNG, a PDF or its HTML files. Comments' menu shows all the comments in a list over the canvas (which
  * says which it lists, and the canvas pins), hides their pins, or resolves them all; a comment opens
- * as its thread beside its pin. An answer of the agent's that comes while the page is open is said at
- * the canvas's foot, with Undo; the clock in the bar opens every ask so far, each with its Undo. A
+ * as its thread beside its pin, the canvas moved to it, the list staying open with its row marked. An answer of the agent's that comes while the page is open is said at
+ * the canvas's foot, with Undo; the clock in the bar opens every ask so far under it, where the
+ * list of comments opens too, each with its Undo. A
  * link to a comment opens the design on it. Read again every few seconds, so a design being written fills in, and the
  * agent's answers come. The boards' states are kept in the address, and the board shown alone or
  * selected, so Copy link opens the same view; an open comment shows its board in the state it was made on.
@@ -63,8 +65,11 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   )
   const made = read?.design
   const maker = made?.session
-  const agent = useAgent(host, projectId, maker, 15_000)
+  // Read every couple of seconds while it works, so "writing …" stops soon after it does.
+  const [busy, setBusy] = useState(false)
+  const agent = useAgent(host, projectId, maker, busy ? 2_000 : 15_000)
   const working = agent?.status === 'running'
+  useEffect(() => setBusy(working), [working])
   const back = () => host.backToPage('designs')
   const thread = useComments(host, projectId, folder)
   const { reach, work } = useReach(host, projectId, made, thread.comments)
@@ -79,9 +84,18 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
     host.adjustPage(undefined, withBoardView(window.location.search, view))
   }
   const [focused, setFocused] = useState<string | undefined>(comment)
-  // The list of comments is open over the canvas; the comment whose row is pointed at.
-  const [listed, setListed] = useState(false)
+  // What is open over the canvas's top right, under the bar's buttons: the list of comments, or every ask so far. One takes the other's place.
+  const [panel, setPanel] = useState<'comments' | 'asks' | undefined>(undefined)
+  // The comment whose row of the list is pointed at.
   const [lit, setLit] = useState<string | undefined>(undefined)
+  const canvas = useRef<HTMLDivElement>(null)
+  /** Open a comment from a panel: the panel stays open beside its thread, where the canvas is wide enough for both. */
+  const openFrom = (id: string) => {
+    setFocused(id)
+    if (staysBeside(canvas.current)) return
+    setPanel(undefined)
+    setLit(undefined)
+  }
   // Which comments the list holds and the canvas pins, and whether it pins any.
   const [shown, setShown] = useState<Shown>('open')
   const [pins, setPins] = useState(true)
@@ -96,7 +110,6 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   }
   // Every ask so far, listed from the clock in the bar.
   const asks = designAsks(thread.comments)
-  const [asksShown, setAsksShown] = useState(false)
   const boards = useMemo(() => boardActs(host, projectId, folder, reload), [host, projectId, folder, reload])
   const undo = (id: string, reply: number, undone: boolean) => thread.undo(id, reply, undone).then(done => (void reload(), done))
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => undo(id, reply, undone), onRethink: () => thread.rethink(id) })
@@ -116,20 +129,27 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
           <Crumb onBack={back} title={made?.title ?? folder}>
             {made && <Badge tone={statusTone(made)}>{statusWords(made)}</Badge>}
             <span className="min-w-0 truncate text-xs text-muted-foreground max-md:hidden">
-              {maker !== undefined && (
+              {/* Its session by its name, never its id: nothing until the name is read; one that is gone said so, with no link. */}
+              {maker !== undefined && agent !== undefined && (
                 <>
-                  from the session{' '}
-                  <a
-                    href={host.agentHref(projectId, maker)}
-                    onClick={event => {
-                      if (event.metaKey || event.ctrlKey || event.shiftKey) return
-                      event.preventDefault()
-                      host.openAgent(projectId, maker)
-                    }}
-                    className="text-foreground underline underline-offset-2 hover:text-primary"
-                  >
-                    {agent ? sessionName(agent) : maker}
-                  </a>
+                  {agent ? (
+                    <>
+                      from the session{' '}
+                      <a
+                        href={host.agentHref(projectId, maker)}
+                        onClick={event => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey) return
+                          event.preventDefault()
+                          host.openAgent(projectId, maker)
+                        }}
+                        className="text-foreground underline underline-offset-2 hover:text-primary"
+                      >
+                        {sessionName(agent)}
+                      </a>
+                    </>
+                  ) : (
+                    `from ${GONE_SESSION}`
+                  )}
                   {' · '}
                 </>
               )}
@@ -137,9 +157,9 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             </span>
           </Crumb>
           <div className="ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
-            {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setListed(true)} onResolveAll={() => void thread.resolveAll()} />}
+            {made && <CommentsMenu comments={thread.comments} pins={pins} onPins={setPins} onList={() => setPanel('comments')} onResolveAll={() => void thread.resolveAll()} />}
             {made && asks.length > 0 && (
-              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={asksShown} onClick={() => setAsksShown(!asksShown)} className={cn('px-2', asksShown && 'bg-accent')}>
+              <Button variant="outline" size="sm" aria-label="The agent's answers" aria-pressed={panel === 'asks'} onClick={() => setPanel(panel === 'asks' ? undefined : 'asks')} className={cn('px-2', panel === 'asks' && 'bg-accent')}>
                 <History aria-hidden className="size-3.5" />
               </Button>
             )}
@@ -151,7 +171,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
       }
     >
       {made ? (
-        <div className="relative flex min-w-0 flex-1">
+        <div ref={canvas} className="relative flex min-w-0 flex-1">
           <DesignCanvas
             design={made}
             written={read.written}
@@ -164,6 +184,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             focused={focused}
             lit={lit}
             onFocus={setFocused}
+            aside={panel !== undefined ? PANEL_ROOM : 0}
             read={thread.read}
             onReply={thread.reply}
             presses={presses}
@@ -179,8 +200,8 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onView={onView}
             className="flex-1"
           />
-          {asksShown && <AsksCard asks={asks} working={work !== undefined} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
-          {listed && (
+          {panel === 'asks' && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={openFrom} onClose={() => setPanel(undefined)} presses={presses} />}
+          {panel === 'comments' && (
             <CommentsList
               comments={thread.comments}
               design={made}
@@ -188,14 +209,10 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               open={focused}
               shown={shown}
               onShown={setShown}
-              onOpen={id => {
-                setFocused(id)
-                setListed(false)
-                setLit(undefined)
-              }}
+              onOpen={openFrom}
               onResolve={thread.resolve}
               onPointed={setLit}
-              onClose={() => setListed(false)}
+              onClose={() => setPanel(undefined)}
             />
           )}
         </div>

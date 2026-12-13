@@ -28,13 +28,13 @@ A question, or words to pick from ("give me 3 titles", names, a tagline), is ans
 
 ## Ask first
 
-Before the first board of a new design, ask 2 or 3 quick choice questions on what the ask leaves open, each with 3 or 4 options and the one you recommend: the look ("Warm and handmade", "Clean and modern", "Bold and loud"), the style (photo-led, type-led, illustrated), the sections it has. An existing app's screen has its look already: ask only about what it shows. Ask them together with your tool for asking where it takes several, else one at a time as the ask skill says. Skip what the ask already says; ask nothing for a later change, or when nobody will answer you: take what you would recommend, and say so.
+Before the first board of a new design, ask 2 or 3 quick choice questions on what the ask leaves open, each with 3 or 4 options and the one you recommend: the look, the style (photo-led, type-led, illustrated), the sections it has. Write the looks for this product, in your own words, each saying its mood, its type and its colours: far apart, so the person picks between different pages, not shades of one, and none the look of another design of the project (below). Recommend the one that fits what the product is and who it is for, not the one you offered last time. An existing app's screen has its look already: ask only about what it shows. Ask them together with your tool for asking where it takes several, else one at a time as the ask skill says. Skip what the ask already says; ask nothing for a later change, or when nobody will answer you: take what you would recommend, and say so.
 
 ## Make it good
 
 - **One strong page first**: one board, the screen asked for, made as good as you can. More options only when the person asks for them; a phone board, or a dark one, only when asked too.
 - **A screen of an existing app matches it exactly.** Before drawing one of its screens, read that screen's code: colours, fonts, sizes, spacing, radii, icons, components, copy. Use those values, not close ones, so the board looks like a screenshot of the shipped app.
-- **A new product, with no look yet, gets a real one of its own**, chosen for what it is, never a default: a display font and a text font that fit it, a few colours with one accent, and a picture that says what it is (an illustration, a pattern or a mark, drawn in SVG). Use them on every board.
+- **A new product, with no look yet, gets a real one of its own**, chosen for what it is, never a default: a display font and a text font that fit it, a few colours with one accent, and a picture that says what it is (an illustration, a pattern or a mark, drawn in SVG). Use them on every board. It is not the look of the project's other designs either, unless the person asks for theirs: `designs list` names them and `designs look <folder>` shows one, so look at the newest few first, and take other fonts and other colours.
 - **Options, when asked for, differ in idea**: layout, flow, what is shown or left out. Not colour, not wording. If two can't be told apart in a sentence, they are one.
 - **The board is the screen alone.** No strip, label or note on it saying what it is: an option's idea goes in its title (`B · Filters always in view`), what it costs in your reply.
 - **On an app's screen, show the states that matter**, not one happy screen: long text and many items, empty, error. Pick the ones this design could get wrong, as views of its board.
@@ -70,6 +70,8 @@ A board with controls names the view it shows, so a link, a comment or an option
   tabs.addEventListener('click', event => show(event.target.dataset.view))
 </script>
 ```
+
+Mark a control `data-control`, itself or the bar that holds it (`<nav id="tabs" data-control>`): one click on the canvas then works it, where any other click selects.
 
 A fixed-size screen inside a page board (a phone among the views) is marked `data-screen="390x844"`.
 

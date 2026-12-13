@@ -11,6 +11,7 @@ import { projectDataDir } from '@openagt/store-filesystem'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { runCli, type CliDeps } from './cli.js'
 import { writeComments } from './comments.js'
+import { sessionPuts } from './puts.js'
 
 const git = nodeGitRunner()
 const FOLDER = '2026-12-11_checkout-page'
@@ -65,6 +66,28 @@ test("put writes a design into the project's data, not the repository: design.js
     assert.equal(again.json.design.status, 'picked', 'the pick is kept')
     assert.equal(again.json.design.session, 'run-1', 'and so is the session that made it')
     assert.equal(again.json.design.made, written.made)
+  } finally {
+    await cleanup()
+  }
+})
+
+test("a session's puts are noted, each with its file and when, wherever its command line had them: its chat draws the design's card by them; a put refused, or by no session, is not", async () => {
+  const { root, cleanup } = await repo()
+  try {
+    const before = Date.now()
+    await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { AGENT_ID: 'run-1' })
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>', { AGENT_ID: 'run-1' })
+    await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>', { AGENT_ID: 'run-2' })
+    // By a person, at their own terminal; and one the command refused.
+    await run(root, ['put', `${FOLDER}/a.html`], '<h1>A, by hand</h1>')
+    assert.equal((await run(root, ['put', `${FOLDER}/design.json`], '{"title":"x"}', { AGENT_ID: 'run-1' })).code, 1)
+    const data = await projectDataDir(root)
+    const puts = await sessionPuts(data, 'run-1')
+    assert.deepEqual(puts.map(put => [put.folder, put.file]), [[FOLDER, 'design.json'], [FOLDER, 'a.html']])
+    for (const put of puts) assert.ok(Date.parse(put.at) >= before && Date.parse(put.at) <= Date.now(), put.at)
+    assert.deepEqual((await sessionPuts(data, 'run-2')).map(put => put.file), ['b.html'])
+    assert.deepEqual(await sessionPuts(data, 'run-3'), [])
+    assert.deepEqual(Object.keys((await run(root, ['show', FOLDER])).json.written), ['a.html', 'b.html'], 'the note is no board')
   } finally {
     await cleanup()
   }

@@ -18,6 +18,16 @@ describe('the Designs tab beside a session', () => {
     expect(await screen.findByText(/This session has made no design yet/)).toBeTruthy()
   })
 
+  test('with no design yet and its agent at work, a grey board says one shows here as it is written, its words alive', async () => {
+    const host = designsHost(name => (name === 'session' ? [] : null), [{ id: 'run-1', status: 'running', startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    renderWithHost(<DesignsPane projectId="p" agentId="run-1" context={context} />, host)
+    const waiting = await screen.findByText('Waiting for a design…')
+    expect(waiting.getAttribute('role')).toBe('status')
+    expect(waiting.className).toContain('text-shimmer')
+    expect(document.querySelector('[data-no-design-yet]')!.textContent).toContain('One shows here board by board, as its agent writes it.')
+    expect(screen.queryByText(/Ask its agent for a mock/)).toBeNull()
+  })
+
   test('on a project’s own page, it leads to the Designs page', () => {
     const host = designsHost(() => null)
     renderWithHost(<DesignsPane projectId="p" context={context} />, host)

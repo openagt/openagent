@@ -55,7 +55,7 @@ describe('the drawings of a design', () => {
   })
 
   test('what a page put in the room is drawn only as a drawing: a colour of ours, a board of the design’s, numbers', () => {
-    expect(drawingOf('x', { file: 'a.html', at: 1, mark: { ...LINE, colour: '"/><script>alert(1)</script>' } })!.mark.colour).toBe('#78716c')
+    expect(drawingOf('x', { file: 'a.html', at: 1, mark: { ...LINE, colour: '"/><script>alert(1)</script>' } })!.mark.colour).toBe('#e5484d')
     expect(drawingOf('x', { file: '../x.html', at: 1, mark: LINE })).toBeUndefined()
     expect(drawingOf('x', { file: 7, at: 1, mark: LINE })).toBeUndefined()
     expect(drawingOf('x', { file: 'a.html', at: 1, mark: { kind: 'line', colour: '#3b82f6', from: ['0', 0], to: [1, 1] } })).toBeUndefined()

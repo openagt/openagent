@@ -1,14 +1,15 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Download, Maximize2, Minus, MousePointerClick, Plus, Sparkles, Square } from 'lucide-react'
+import { Download, Maximize2, Minus, Play, Plus, Sparkles, Square } from 'lucide-react'
 import { Button, ContextMenu, ContextMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, FocusHome, HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger, cn, typedInto, useModuleHost } from '@openagt/ui/module'
 import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { HandEdit, HandTarget } from '../src/hand.js'
 import type { NewComment } from '../src/server.js'
-import { bends, MARK_COLOURS, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
+import { bends, MARK_COLOUR, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
 import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
+import { BoardBox } from './BoardSkeleton.js'
 import { CommentRow } from './Comments.js'
 import { WriterMark } from './CommentBox.js'
 import { Landed } from './Landed.js'
@@ -28,11 +29,15 @@ import { useDrawings, type Drawing, type Drawings } from './lib/drawings.js'
 import { useHistory } from './lib/history.js'
 import { DrawingBar, SelectionBar, ToolOptions, WIDTH, type Look } from './MarkBars.js'
 import type { Sent } from './lib/comments.js'
+import { showsIn, useNewBoards, wayTo } from './lib/newboards.js'
+import { NewBoardsPill, PILL } from './NewBoards.js'
 import { NO_PEOPLE, pictureOf, type People } from './lib/people.js'
 import { boardPng, copyPng, download, pngName } from './lib/picture.js'
+import { filledPlace, type Playing } from './lib/play.js'
 import { designPath } from './lib/route.js'
 import { withBoardView, withStates, type AloneSize, type BoardView } from './lib/states.js'
 import { Toolbar } from './Toolbar.js'
+import { Unwritten } from './Unwritten.js'
 import { LiveCursor } from './LivePeople.js'
 import type { DesignRoom, Pointer } from './lib/live.js'
 import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
@@ -40,7 +45,10 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
 // trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the foot's − / %
 // / + / Fit zoom at the middle. Each board's title stands above it, and the option picked has a
-// green ring. A board is a frame, which takes every wheel and pointer event over it: a clear
+// green ring. A board the design lists and nobody wrote yet is a grey board in its place, at once
+// (`Unwritten`): "Writing <title>…" while the design's session works. One written, its page on its
+// way, is a light skeleton until its frame has loaded (`BoardSkeleton`). A board that comes while the canvas is open (the agent adds one) and stands out of
+// the view the person chose is said at the top, "→ 1 new", which goes to it (`NewBoards`). A board is a frame, which takes every wheel and pointer event over it: a clear
 // cover lies over each board, so the canvas gets them, and a double click lifts a board's cover, to
 // use the board itself, until Escape or a click beside it.
 //
@@ -52,6 +60,12 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // ⇧1 fits all boards, ⇧0 goes to 100%, ⇧2 zooms to the board selected. The board alone and the
 // board selected are told to the page (`onView`), which keeps them in its address.
 //
+// The boards are played, as a prototype is clicked through (`lib/play.ts`): from the ▷ over a board
+// the pointer is on, or the alone bar's Play. The board alone is then the page itself: a press is
+// its own, a link to another board shows that one, the bar's title following; Restart goes back to
+// the board played first, Escape leaves. Nothing is picked or drawn meanwhile, no pin or drawing
+// is over the board, and the toolbar is Ask the agent alone.
+//
 // Select also edits a board by hand, as claude.ai's canvas does (where the page is given `onHand`):
 // the pointer outlines the innermost thing under it, and a click picks that very thing; a double
 // click on words has them typed over in the board itself at once, its cover lifted until Enter or
@@ -62,7 +76,7 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // until closed. A drag of the element moves it among its siblings, a line showing where it would go. The
 // board makes each change itself, at once; the server writes it into the board's file, which the
 // agent writes too, and this page does not draw the board again for it (`BoardFrame`'s `own`). A
-// double click no longer hands the board over then: the icon over it does, and its menu.
+// double click no longer hands the board over then: its menu does, and Play has it used alone.
 //
 // The foot's tools mark the boards up, as claude.ai's canvas does: Select picks an element of a
 // board (the board says which, through its bridge) or, by its title, the whole board; the pen and
@@ -79,7 +93,10 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // it, a drag draws with the pen's look and opens the box beside what was drawn, which is taken back
 // if the box is closed unsent. Each comment is a pin on its board, its card on hover; its marks are
 // drawn while it is open or pointed at. The pins drawn are the ones the page lists (`pins`): unsaid,
-// the threads not resolved.
+// the threads not resolved. An ask of the whole design (the foot's bar, nothing pointed at) has no
+// pin: it is about no place, and its thread opens at the canvas's top right. A comment opened from beside the canvas (the page's list of comments, its
+// asks, a link) is gone to: the canvas moves to its pin, zooming in if its board is too small to read,
+// and its thread opens beside it, clear of the page's panel (`aside`).
 
 /** Whose design it is: its project, and its folder. */
 export interface CanvasAt {
@@ -99,6 +116,9 @@ const BAR_H = 40
 
 /** Pins nearer than this on the screen are drawn as one, with how many. */
 const PIN_GAP = 22
+
+/** A board drawn smaller than this is too small to read what a comment is about: a comment opened from beside the canvas zooms in to it. */
+const READ_SCALE = 0.5
 
 /** How far a press may move and still be a click, not a drag. */
 const CLICK_SLOP = 3
@@ -178,6 +198,7 @@ export function DesignCanvas({
   focused,
   lit,
   onFocus,
+  aside = 0,
   states = {},
   onState,
   onSend,
@@ -194,7 +215,7 @@ export function DesignCanvas({
   /** The boards written so far, each with its file's mark. */
   written: Readonly<Record<string, string>>
   at: CanvasAt
-  /** The board its session is writing now, by its file. */
+  /** The board its session is writing now, by its file: ringed. None: its session is not at work, and a board not written yet says so, not that it is being written. */
   writing?: string | undefined
   /** The canvas fits its boards again when this changes (another design shown). */
   fitKey: string
@@ -214,6 +235,8 @@ export function DesignCanvas({
   /** The comment pointed at beside the canvas (its card in the comments panel): its marks drawn clearly. */
   lit?: string | undefined
   onFocus?: (id: string | undefined) => void
+  /** How much of the canvas's width a panel of the page covers, at its right (the list of comments, the asks): a thread opens clear of it. */
+  aside?: number
   /** The state each board starts in, by its file: a link's, or the open comment's. */
   states?: Readonly<Record<string, string>>
   /** A board said its state. */
@@ -251,7 +274,7 @@ export function DesignCanvas({
   const [panning, setPanning] = useState(false)
   const [entered, setEntered] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('select')
-  const [colour, setColour] = useState<string>(MARK_COLOURS.Default)
+  const [colour, setColour] = useState<string>(MARK_COLOUR)
   // The width the pen and the shapes draw with, in pixels on the screen.
   const [width, setWidth] = useState<number>(WIDTH)
   const [dash, setDash] = useState<DashStyle | undefined>(undefined)
@@ -260,7 +283,8 @@ export function DesignCanvas({
     if ((SHAPE_KINDS as readonly string[]).includes(next)) setLastShape(next as ShapeKind)
     setTool(next)
   }
-  const [hover, setHover] = useState<{ file: string; element: PickedElement } | null>(null)
+  // What the pointer is on, in a board; `control`: a control of the board's own, which a click presses.
+  const [hover, setHover] = useState<{ file: string; element: PickedElement; control?: true } | null>(null)
   const [picked, setPicked] = useState<Picked | null>(() => {
     const selected = design.boards.find(board => board.file === start?.selected)
     return selected ? { file: selected.file, at: [selected.w - 16, 16] } : null
@@ -310,6 +334,9 @@ export function DesignCanvas({
   const [aloneFile, setAloneFile] = useState<string | undefined>(start?.board)
   const [aloneSize, setAloneSize] = useState<AloneSize | undefined>(start?.size)
   const [alonePan, setAlonePan] = useState(0)
+  // The boards are played: the board alone is used as the page itself, a link going to its board.
+  const [playing, setPlaying] = useState<Playing | undefined>(() => (start?.play && start.board !== undefined ? { first: start.board, from: 'alone' } : undefined))
+  const played = playing !== undefined
   // How big each board's page says it is: a page board's picture is as tall as its page.
   const [pageSizes, setPageSizes] = useState<Record<string, { w: number; h: number }>>({})
   // The board the pointer is on: its icons show.
@@ -344,9 +371,39 @@ export function DesignCanvas({
     setDraft(null)
     setHover(null)
     if (file !== undefined) setPicked(null)
+    else setPlaying(undefined)
+  }
+  /** Play the boards from one: it is shown alone, and every press on it is its own. Started on the canvas, leaving goes back there. */
+  const play = (file: string, from: Playing['from']) => {
+    if (from === 'canvas') showAlone(file)
+    setPlaying({ first: file, from })
+    setPicked(null)
+    setSelectedMark(null)
+    setHover(null)
+    setTool('select')
+  }
+  /** Leave Play, back where it was started: all the boards, or the board alone. */
+  const leavePlay = () => (playing?.from === 'canvas' && !pages ? showAlone(undefined) : setPlaying(undefined))
+  /** Play again from the board played first, drawn anew: as it starts. */
+  const restart = () => {
+    if (!playing) return
+    setAloneFile(playing.first)
+    setAlonePan(0)
+    setRedraws(was => ({ ...was, [playing.first]: (was[playing.first] ?? 0) + 1 }))
   }
   const bounds = boundsOf(design.boards)
   const boundsKey = `${bounds.x}:${bounds.y}:${bounds.w}:${bounds.h}`
+  // The boards that came while the canvas is open (`lib/newboards.ts`): those out of the view are
+  // said in a pill that goes to them; one that shows was seen.
+  const arrivals = useNewBoards(design.boards, fitKey)
+  const arrived = view && !pageBoard && size.w > 0 ? design.boards.filter(board => arrivals.fresh.includes(board.file)) : []
+  const arrivedAway = arrived.filter(board => !showsIn(board, view!, size.w, size.h))
+  const arrivedShown = arrived.filter(board => !arrivedAway.includes(board)).map(board => board.file).join('/')
+  useEffect(() => {
+    if (arrivedShown !== '') arrivals.seen(arrivedShown.split('/'))
+    // `arrivals.seen` is the same for the canvas's life in all that matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrivedShown])
   const pickedBoard = pickedOption(design)?.board
 
   useLayoutEffect(() => {
@@ -385,16 +442,22 @@ export function DesignCanvas({
     setDraft(null)
     setAloneFile(undefined)
     setAloneSize(undefined)
+    setPlaying(undefined)
   }, [fitKey])
   // The board alone and the board selected, told to the page as they change.
   // A design of pages opens on its first page, as wide as the view: only another page, or another size, is said.
-  const saidBoard = aloneFile !== undefined || aloneSize !== undefined ? pageBoard?.file : undefined
+  const saidBoard = aloneFile !== undefined || aloneSize !== undefined || played ? pageBoard?.file : undefined
   const selectedBoard = picked && !picked.element ? picked.file : undefined
   const viewed = useRef(onView)
   viewed.current = onView
   useEffect(() => {
-    viewed.current?.({ ...(saidBoard !== undefined ? { board: saidBoard } : {}), ...(saidBoard !== undefined && aloneSize !== undefined ? { size: aloneSize } : {}), ...(saidBoard === undefined && selectedBoard !== undefined ? { selected: selectedBoard } : {}) })
-  }, [saidBoard, aloneSize, selectedBoard])
+    viewed.current?.({
+      ...(saidBoard !== undefined ? { board: saidBoard } : {}),
+      ...(saidBoard !== undefined && aloneSize !== undefined ? { size: aloneSize } : {}),
+      ...(saidBoard !== undefined && played ? { play: true as const } : {}),
+      ...(saidBoard === undefined && selectedBoard !== undefined ? { selected: selectedBoard } : {}),
+    })
+  }, [saidBoard, aloneSize, selectedBoard, played])
   useEffect(() => {
     if (size.w === 0 || size.h === 0) return
     setViewState(was => (was === null || !moved.current ? fitView(bounds, size.w, size.h, 1, FIT_ROOM) : was))
@@ -408,6 +471,8 @@ export function DesignCanvas({
       const room = compact ? PAGE_ROOM.narrow : PAGE_ROOM.wide
       const scroll = scrolls[pageBoard.file] ?? [0, 0]
       const inside = { w: Math.max(1, size.w - 2 * room), h: Math.max(1, size.h - PAGE_ROOM.top - PAGE_ROOM.foot) }
+      // Played, a board that fills has all of the view's width, down to its foot.
+      if (played && sized === 'fill') return [filledPlace(pageBoard, size, scroll)]
       // A page that fills is as wide as the view, at its own scale, scrolled within.
       if (pageBoard.page && sized === 'fill') return [{ file: pageBoard.file, left: room, top: PAGE_ROOM.top, w: inside.w, h: inside.h, scale: 1, scrollX: scroll[0], scrollY: scroll[1] }]
       // Else the board at its own size, scaled: to the view's width, or so all of it is seen, never bigger than it is.
@@ -416,7 +481,7 @@ export function DesignCanvas({
     }
     if (!view) return []
     return design.boards.map(board => ({ file: board.file, left: board.x * view.scale + view.x, top: board.y * view.scale + view.y, w: board.w, h: board.h, scale: view.scale, scrollX: 0, scrollY: 0 }))
-  }, [pageBoard, sized, alonePan, compact, scrolls, size.w, size.h, view, design.boards])
+  }, [pageBoard, sized, played, alonePan, compact, scrolls, size.w, size.h, view, design.boards])
   /** How far a board alone reaches under the view: what the wheel moves it up by, when it fills the view's width and is taller than it. */
   const aloneUnder = pageBoard && placed[0] ? Math.max(0, placed[0].h * placed[0].scale - (size.h - PAGE_ROOM.top - PAGE_ROOM.foot)) : 0
   const placedOf = (file: string) => placed.find(each => each.file === file)
@@ -433,7 +498,7 @@ export function DesignCanvas({
 
   // The wheel and Safari's pinch: listened to here, not through React, so their scroll of the page can be stopped.
   const pageRef = useRef<{ file: string; under: number } | undefined>(undefined)
-  pageRef.current = pageBoard ? { file: pageBoard.file, under: pageBoard.page && sized === 'fill' ? 0 : aloneUnder } : undefined
+  pageRef.current = pageBoard ? { file: pageBoard.file, under: (pageBoard.page || played) && sized === 'fill' ? 0 : aloneUnder } : undefined
   useEffect(() => {
     const element = box.current
     if (!element) return
@@ -495,6 +560,7 @@ export function DesignCanvas({
           setSelectedMark(null)
           setPicked(null)
         } else if (tool !== 'select') setTool('select')
+        else if (played) leavePlay()
         else if (aloneFile !== undefined && !pages) showAlone(undefined)
         return
       }
@@ -539,29 +605,36 @@ export function DesignCanvas({
           return
         }
       }
-      if (event.metaKey || event.ctrlKey || event.altKey || !onSend) return
+      // Played, no tool is picked: a press is the board's own.
+      if (event.metaKey || event.ctrlKey || event.altKey || !onSend || played) return
       const keyed = TOOL_KEYS[key]
       if (keyed) chooseTool(keyed)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, pages, pageBoard, view, size.w, size.h, boundsKey, askOpen, pointing])
+  }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, playing, pages, pageBoard, view, size.w, size.h, boundsKey, askOpen, pointing])
 
-  // A thread opened, its pin out of the way, the canvas moves to it: the pin left of the middle, the thread beside it.
+  // A thread opened, its pin out of the way, the canvas moves to it: the pin left of the middle of
+  // what a panel of the page leaves, the thread beside it. Opened from beside the canvas (the list of
+  // comments, the asks, a link), not by its own pin, its board too small to read, the canvas zooms in on the pin first.
   const pannedTo = useRef<string | undefined>(undefined)
+  const ownPin = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (focused === undefined) pannedTo.current = undefined
-    if (focused === undefined || pannedTo.current === focused || !view || pageBoard || !focusedComment) return
+    // An ask of the whole design has no pin to go to.
+    if (focused === undefined || pannedTo.current === focused || !view || pageBoard || !focusedComment || focusedComment.whole) return
     const where = whereOf(focusedComment.board)
     if (!where) return
     pannedTo.current = focused
     const [x, y] = toScreen(where, focusedComment.at)
-    const seen = x >= 24 && x <= size.w - 360 && y >= 40 && y <= size.h - 240
-    if (!seen) setView(panBy(view, Math.round(Math.min(size.w * 0.4, size.w - 360) - x), Math.round(size.h * 0.3 - y)))
-    // `view` is read as it is when a thread opens, not followed.
+    const free = size.w - aside
+    const seen = x >= 24 && x <= free - 360 && y >= 40 && y <= size.h - 240
+    const near = ownPin.current !== focused && view.scale < READ_SCALE ? zoomAt(view, x, y, READ_SCALE / view.scale) : view
+    if (!seen || near !== view) setView(seen ? near : panBy(near, Math.round(Math.min(free * 0.4, free - 360) - x), Math.round(size.h * 0.3 - y)))
+    // `view` is read as it is when a thread opens (once the canvas has one), not followed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focused, focusedComment, size.w, size.h])
+  }, [focused, focusedComment, size.w, size.h, aside, view === null])
 
   useEffect(() => {
     if (hint === null) return
@@ -685,13 +758,18 @@ export function DesignCanvas({
 
   /**
    * Pick at a point of a board: the innermost thing there, as the board says it; a double click
-   * (`edit`) on words lets them be typed over, in place, at once.
+   * (`edit`) on words lets them be typed over, in place, at once. A click on a control of the
+   * board's own (its page marks it `data-control`) presses it instead, and picks nothing; a double
+   * click picks it, and so does a click that points at what an ask is about.
    */
   const pickAt = async (file: string, point: Point, edit = false) => {
     const where = placedOf(file)
     if (!where) return
     const link = links.current.get(file)
-    const found = await link?.pickAt(...toWindow(where, point), edit)
+    const press = !edit && !pointing
+    const found = await link?.pickAt(...toWindow(where, point), edit ? 'edit' : press ? 'press' : undefined)
+    // The board changed under what is picked: read as it is now.
+    if (press && found?.control) return void refresh(file)
     setPicked({ file, ...(found ? { element: found.element, ...(found.hand ? { hand: found.hand } : {}) } : {}), at: toBoard(where, point) })
     setSelectedMark(null)
     setHint(null)
@@ -948,8 +1026,8 @@ export function DesignCanvas({
       if (ask !== asking.current) return
       void links.current
         .get(file)
-        ?.elementAt(...point)
-        .then(element => ask === asking.current && setHover(element ? { file, element } : null))
+        ?.pickAt(...point)
+        .then(found => ask === asking.current && setHover(found ? { file, element: found.element, ...(found.control && tool === 'select' && !pointing ? { control: true as const } : {}) } : null))
     })
   }
   const onCoverUp = (file: string) => (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -1042,7 +1120,7 @@ export function DesignCanvas({
   }
   const sendAsk = async (text: string): Promise<{ ok: true } | { ok: false; error: string }> => {
     const about = askAbout()
-    // About the whole design, its pin stands on the board shown alone, else the one picked, else the first.
+    // About the whole design, it is kept with one board, which the agent's picture is of: the one shown alone, else the one picked, else the first. No pin shows for it.
     const board = about ? boardOf(about.file) : (pageBoard ?? design.boards.find(each => each.file === design.picked) ?? design.boards[0])
     if (!onSend || !board) return { ok: false, error: 'The design has no board yet.' }
     const going = about ? goingWith(board.file) : []
@@ -1106,6 +1184,7 @@ export function DesignCanvas({
     )
     setSelectedMark(null)
     setTool('select')
+    ownPin.current = sent.comment.id
     onFocus?.(sent.comment.id)
     if (sent.warning !== undefined) setHint(sent.warning)
     return { ok: true }
@@ -1121,7 +1200,26 @@ export function DesignCanvas({
       // The board drawn again, or laid out anew: what is picked is read as it is now.
       void refresh(file)
     }
+    else if (said.designs === 'go') follow(file, said.file)
     else if (said.designs === 'words') void typed(file, said.path, said.html !== undefined && said.was !== undefined ? { html: said.html, was: said.was, ...(said.text !== undefined ? { text: said.text } : {}) } : undefined)
+  }
+  /**
+   * A link pressed in a board to another board of the design (`booking.html`). Alone, that board is
+   * shown in its place. On the canvas, the view moves so that it stands where the board pressed
+   * stood, and it is the one in use if that one was: the next press is on it.
+   */
+  const follow = (from: string, to: string) => {
+    const [left, shown] = [boardOf(from), boardOf(to)]
+    if (!left || !shown || from === to) return
+    if (pageBoard) {
+      setAloneFile(to)
+      setAlonePan(0)
+      setPicked(null)
+      setHover(null)
+    } else if (view) {
+      setView(panBy(view, (left.x - shown.x) * view.scale, (left.y - shown.y) * view.scale))
+      setEntered(was => (was === from ? to : was))
+    }
   }
   const linkOf = (file: string) => (link: BoardLink | null) => {
     if (link) return void links.current.set(file, link)
@@ -1195,6 +1293,8 @@ export function DesignCanvas({
     void onBoards?.duplicate(file).then(made => {
       if (!made.ok) return setHint(made.error)
       history.did({ undo: () => boards(onBoards.remove(made.copy)), redo: () => boards(onBoards.restore(made.copy)) })
+      // Their own copy is no news to them.
+      arrivals.own(made.copy)
       setPicked({ file: made.copy, at: [0, 0] })
     }, said)
   }
@@ -1208,13 +1308,17 @@ export function DesignCanvas({
       if (document.activeElement === document.body) box.current?.focus({ preventScroll: true })
     })
   }
-  const using = (file: string) => entered === file || (pageBoard !== undefined && tool === 'hand')
+  const using = (file: string) => entered === file || (pageBoard !== undefined && (tool === 'hand' || played))
   const drawing = drawsWith(tool)
   /** Select edits the boards by hand: a double click types over words, it does not use the board. */
   const byHand = tool === 'select' && onHand !== undefined
 
-  /** Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not resolved. */
-  const pinned = (comment: Comment) => comment.id === focused || (pins ? pins.includes(comment.id) : comment.resolved === undefined)
+  /**
+   * Whether a comment's pin is drawn: the open one's, and those the page lists; unsaid, those not
+   * resolved. Never an ask of the whole design's: it is about no place, and lives in the asks' history
+   * and the list of comments.
+   */
+  const pinned = (comment: Comment) => !comment.whole && (comment.id === focused || (!played && (pins ? pins.includes(comment.id) : comment.resolved === undefined)))
   /** Whether a comment's marks are drawn clearly: it is open, or its pin or its card is pointed at. */
   const isLit = (comment: Comment) => comment.id === focused || comment.id === lit || comment.id === pinLit
   /** Whether what was made on a board (a comment, a drawing) fits the board as shown: in the view it was made on, a page at the width it had. */
@@ -1235,7 +1339,8 @@ export function DesignCanvas({
     const kept = comments.filter(comment => comment.board === file && comment.marks.length > 0 && isLit(comment))
     const shown = drawings.all.filter(each => each.file === file && fits(each, where))
     const now = stroke && stroke.file === file ? stroke.mark : undefined
-    if (kept.length === 0 && shown.length === 0 && !now) return null
+    // Played, the board is the page itself: nothing drawn is over it.
+    if (played || (kept.length === 0 && shown.length === 0 && !now)) return null
     const selecting = tool === 'select' && onSend !== undefined
     return (
       <g key={where.file} data-marks-over={where.file} transform={`translate(${where.left - where.scrollX * where.scale} ${where.top - where.scrollY * where.scale}) scale(${where.scale})`}>
@@ -1434,15 +1539,22 @@ export function DesignCanvas({
     return { pin: { left: at.x, top: at.y }, card: { left, top } }
   }
 
-  /** The thread open beside its pin: right of it, else left of it, kept in the view. None while its pin is not on the canvas. */
+  /**
+   * The thread open beside its pin: right of it, else left of it, kept in the view. None while its
+   * pin is not on the canvas. An ask of the whole design has no pin: its thread stands at the
+   * canvas's top right, whatever is shown.
+   */
   const threadAt = (comment: Comment): CSSProperties | undefined => {
+    const w = 320
+    // Clear of a panel of the page at the canvas's right.
+    const free = size.w - aside
+    // Its foot above the toolbar, and above the stack over it when there is one.
+    const clear = Math.max(72, foot + 12)
+    if (comment.whole) return { left: Math.max(8, free - 8 - w), top: 8, maxHeight: Math.max(160, size.h - 8 - clear) }
     const where = whereOf(comment.board)
     if (!where) return undefined
     const [x, y] = toScreen(where, comment.at)
-    const w = 320
-    const left = x + 20 + w <= size.w - 8 ? x + 20 : Math.max(8, x - 12 - w)
-    // Its foot above the toolbar, and above the stack over it when there is one.
-    const clear = Math.max(72, foot + 12)
+    const left = x + 20 + w <= free - 8 ? x + 20 : Math.max(8, Math.min(x - 12 - w, free - 8 - w))
     const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - clear - 188))
     return { left, top, maxHeight: Math.max(160, size.h - top - clear) }
   }
@@ -1495,27 +1607,34 @@ export function DesignCanvas({
       {view && !pageBoard && (
         <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           {design.boards.map(board => (
-            <div key={board.file} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
-              <BoardFrame key={redraws[board.file] ?? 0} board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} writing={board.file === writing} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} own={owns[board.file]} />
-            </div>
+            <BoardBox key={board.file} waited={written[board.file] !== undefined} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
+              {written[board.file] === undefined ? (
+                <Unwritten board={board} working={writing !== undefined} scale={view.scale} />
+              ) : (
+                <BoardFrame key={redraws[board.file] ?? 0} board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} own={owns[board.file]} />
+              )}
+            </BoardBox>
           ))}
         </div>
       )}
       {pageBoard &&
         placed.map(where => (
-          <div key={where.file} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
-            <BoardFrame
-              key={redraws[pageBoard.file] ?? 0}
-              own={owns[pageBoard.file]}
-              board={pageBoard}
-              at={{ ...at, file: pageBoard.file, stamp: written[pageBoard.file] }}
-              writing={pageBoard.file === writing}
-              state={states[pageBoard.file]}
-              onSays={says(pageBoard.file)}
-              link={linkOf(pageBoard.file)}
-              style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }}
-            />
-          </div>
+          <BoardBox key={where.file} waited={written[pageBoard.file] !== undefined} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
+            {written[pageBoard.file] === undefined ? (
+              <Unwritten board={pageBoard} working={writing !== undefined} scale={where.scale} style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }} />
+            ) : (
+              <BoardFrame
+                key={redraws[pageBoard.file] ?? 0}
+                own={owns[pageBoard.file]}
+                board={pageBoard}
+                at={{ ...at, file: pageBoard.file, stamp: written[pageBoard.file] }}
+                state={states[pageBoard.file]}
+                onSays={says(pageBoard.file)}
+                link={linkOf(pageBoard.file)}
+                style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }}
+              />
+            )}
+          </BoardBox>
         ))}
       {placed.map(where => {
         const board = boardOf(where.file)!
@@ -1556,7 +1675,7 @@ export function DesignCanvas({
                   {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
                   {typing === where.file ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
-                      · Typing: Enter keeps it, Esc does not
+                      · Typing: Enter or Esc keeps it
                     </span>
                   ) : inUse ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
@@ -1574,11 +1693,9 @@ export function DesignCanvas({
                   )}
                 </button>
                 <div data-board-icons={where.file} className={cn('ml-auto shrink-0 gap-0.5 group-focus-within/title:flex group-hover/title:flex', over === where.file ? 'flex' : 'hidden')}>
-                  {byHand && (
-                    <BoardPress label={`Use ${board.title}: click and type in it`} onClick={() => setEntered(where.file)}>
-                      <MousePointerClick aria-hidden className="size-3" />
-                    </BoardPress>
-                  )}
+                  <BoardPress label={`Play from ${board.title}: click through the boards`} onClick={() => play(where.file, 'canvas')}>
+                    <Play aria-hidden className="size-3" />
+                  </BoardPress>
                   <BoardPress label={`Open ${board.title} alone`} onClick={() => showAlone(where.file)}>
                     <Maximize2 aria-hidden className="size-3" />
                   </BoardPress>
@@ -1620,8 +1737,10 @@ export function DesignCanvas({
                       isPicked && 'ring-2 ring-success',
                       where.file === writing && 'ring-2 ring-info',
                       picked?.file === where.file && !picked.element && 'ring-2 ring-info',
-                      inUse && 'pointer-events-none ring-2 ring-primary',
+                      inUse && 'pointer-events-none',
+                      inUse && !played && 'ring-2 ring-primary',
                       typing === where.file && 'pointer-events-none',
+                      hover?.control && hover.file === where.file && 'cursor-pointer',
                       (drawing || tool === 'comment') && 'cursor-crosshair',
                       tool === 'sticky' && 'cursor-copy',
                     )}
@@ -1664,7 +1783,7 @@ export function DesignCanvas({
         {canvas && marksOver(canvas)}
         {placed.map(marksOver)}
       </svg>
-      {hover && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
+      {hover && !hover.control && !(picked?.element && picked.file === hover.file && picked.element.selector === hover.element.selector) && outline(hover.file, hover.element, 'hover')}
       {picked?.element && outline(picked.file, picked.element, 'picked')}
       {placing?.line && lineAt(placing.file, placing.line)}
       {selectedMarks()}
@@ -1679,7 +1798,10 @@ export function DesignCanvas({
             at={[group[0]!.x, group[0]!.y]}
             index={comments.findIndex(comment => comment.id === group[0]!.id) + 1}
             focused={group[0]!.id === focused}
-            onClick={() => onFocus?.(group[0]!.id === focused ? undefined : group[0]!.id)}
+            onClick={() => {
+              ownPin.current = group[0]!.id
+              onFocus?.(group[0]!.id === focused ? undefined : group[0]!.id)
+            }}
             onPointed={pointed => setPinLit(was => (pointed ? group[0]!.id : was === group[0]!.id ? undefined : was))}
           />
         ) : (
@@ -1701,15 +1823,26 @@ export function DesignCanvas({
           </button>
         ),
       )}
-      {pinsShown.away.length > 0 && (
-        <button
-          type="button"
-          data-canvas-tools
-          onClick={() => onFocus?.(pinsShown.away[0])}
-          className="focus-ring absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-card py-1 pr-3 pl-2 text-xs shadow-md ring-1 ring-hairline hover:bg-accent"
-        >
-          More comments <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background tabular-nums">{pinsShown.away.length}</span>
-        </button>
+      {/* What is out of the view, at the canvas's top: the boards that came, and the comments. */}
+      {(arrivedAway.length > 0 || pinsShown.away.length > 0) && (
+        <div data-canvas-tools className="absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2">
+          {arrivedAway.length > 0 && (
+            <NewBoardsPill
+              count={arrivedAway.length}
+              way={wayTo(boundsOf(arrivedAway), view!, size.w, size.h)}
+              onGo={() => {
+                setView(fitView(boundsOf(arrivedAway), size.w, size.h, 1, FIT_ROOM))
+                arrivals.seen(arrivals.fresh)
+              }}
+              onDismiss={() => arrivals.seen(arrivals.fresh)}
+            />
+          )}
+          {pinsShown.away.length > 0 && (
+            <button type="button" onClick={() => onFocus?.(pinsShown.away[0])} className={cn(PILL, 'focus-ring gap-1.5 py-1 pr-3 pl-2 whitespace-nowrap hover:bg-accent')}>
+              More comments <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background tabular-nums">{pinsShown.away.length}</span>
+            </button>
+          )}
+        </div>
       )}
       {/* While it pans, nothing under the pointer is a frame's: the drag goes on over every board. */}
       {panning && <div data-pan-cover className="absolute inset-0" />}
@@ -1759,7 +1892,7 @@ export function DesignCanvas({
               pointing={pointing}
               reach={reach}
               asks={designAsks(comments)}
-              working={work !== undefined}
+              work={work}
               presses={presses}
               onPoint={() => {
                 // Pointing again lets go of what was pointed at; pressed while pointing, it stops.
@@ -1784,12 +1917,24 @@ export function DesignCanvas({
       {byHand && panelOpen && picked?.element && picked.hand && (
         <HandPanel what={picked.element.label} hand={picked.hand} side={panelSide(picked.file, picked.at)} onStyle={css => void restyle(css)} onLayer={path => void pickPath(picked.file, path)} onClose={() => setPanelOpen(false)} />
       )}
-      {pageBoard && <AloneBar boards={design.boards} board={pageBoard} size={sized} onBoard={showAlone} onSize={sizeAlone} {...(pages ? {} : { onBack: () => showAlone(undefined) })} />}
+      {pageBoard && (
+        <AloneBar
+          boards={design.boards}
+          board={pageBoard}
+          size={sized}
+          playing={played}
+          onBoard={showAlone}
+          onSize={sizeAlone}
+          onPlay={() => (played ? setPlaying(undefined) : play(pageBoard.file, 'alone'))}
+          onRestart={restart}
+          {...(pages ? {} : { onBack: () => showAlone(undefined) })}
+        />
+      )}
       {(view || pageBoard) &&
         (onSend ? (
           <>
             {drawing && <ToolOptions colour={colour} onColour={setColour} width={width} onWidth={setWidth} style={dash} onStyle={setDash} />}
-            <Toolbar tool={tool} lastShape={lastShape} onTool={chooseTool} onAsk={() => (askOpen ? closeAsk() : setAskOpen(true))} asking={askOpen} compact={compact} pageView={pageBoard !== undefined} zoom={zoom || undefined} />
+            <Toolbar tool={tool} lastShape={lastShape} onTool={chooseTool} onAsk={() => (askOpen ? closeAsk() : setAskOpen(true))} asking={askOpen} compact={compact} pageView={pageBoard !== undefined} play={played} zoom={zoom || undefined} />
           </>
         ) : (
           zoom && (

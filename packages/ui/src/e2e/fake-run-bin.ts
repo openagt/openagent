@@ -51,7 +51,6 @@ import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
 import { agentBranchName, attachCheckout, createCheckout, openScratch, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { givenSkills } from '@openagt/skills'
-import { projectDataDir } from '@openagt/store-filesystem'
 import { CART_DESIGN, designJsonOf } from './demo-designs.js'
 
 /** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */
@@ -412,18 +411,17 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
 /**
  * What a `design` run's coding agent does: says what it draws, puts the design's design.json with
  * the designs command, then each board, a moment apart, as a person watches them fill in; with
- * `unfinished`, its last board waits for `go` in the run's own folder.
+ * `unfinished`, its last board waits for `go` in the run's own folder. The real designs command
+ * does each put: the chat draws the design's card by what the command notes of it.
  */
 async function drawDesign(prompt: string, log: SessionLog, checkout: string, id: string, extras: PromptExtras, signal: AbortSignal): Promise<string> {
   const folder = `${new Date().toISOString().slice(0, 10)}_${CART_DESIGN.slug}`
-  const dir = join(await projectDataDir(checkout), 'designs', folder)
-  await mkdir(dir, { recursive: true })
   await log.record(startEvent(prompt, extras))
   await log.record({ type: 'text', text: 'I’m drawing four layouts of the cart page in a design, one board each. You can watch them fill in on the right.' })
   const json = designJsonOf({ ...CART_DESIGN, facts: { ...CART_DESIGN.facts, made: new Date().toISOString(), session: id } })
   const put = `designs put ${folder}/design.json <<'EOF'`
   await log.record({ type: 'action', label: 'Bash', detail: put, whole: `${put}\n${json}EOF`, summary: 'Put the design', id: 'toolu_design' })
-  await writeFile(join(dir, 'design.json'), json)
+  await designsCommand(['put', `${folder}/design.json`], checkout, id, json)
   await log.record({ type: 'output', id: 'toolu_design', text: JSON.stringify({ ok: true, file: `${folder}/design.json` }) })
   for (const [at, board] of CART_DESIGN.boards.entries()) {
     if (at === CART_DESIGN.boards.length - 1 && prompt.includes('unfinished')) {
@@ -435,7 +433,7 @@ async function drawDesign(prompt: string, log: SessionLog, checkout: string, id:
     } else await sleep(400)
     const command = `designs put ${folder}/${board.file} < ${board.file}`
     await log.record({ type: 'action', label: 'Bash', detail: command, summary: `Put board ${board.title}`, id: `toolu_board_${at}` })
-    await writeFile(join(dir, board.file), board.html)
+    await designsCommand(['put', `${folder}/${board.file}`], checkout, id, board.html)
     await log.record({ type: 'output', id: `toolu_board_${at}`, text: JSON.stringify({ ok: true, file: `${folder}/${board.file}` }) })
   }
   const said = `The design is ${folder}: today’s cart, then A with the summary on the side, B with a free shipping bar, and C with big pictures.`

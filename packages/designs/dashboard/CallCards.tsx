@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { usePolled, useModuleHost, type UiCallProps } from '@openagt/ui/module'
-import { DESIGN_FILE, putsIn, type DesignRead } from '../src/design.js'
+import { useAskOn, usePolled, useModuleHost, type UiCallProps } from '@openagt/ui/module'
+import { DESIGN_FILE, type DesignRead } from '../src/design.js'
+import type { SessionPut } from '../src/puts.js'
 import { MiniDesign } from './MiniDesign.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
@@ -15,13 +16,19 @@ import { boardsWords } from './lib/words.js'
 // finished turn's answer, once its steps are folded, a card for each design the turn made or
 // changed, a board alone too. A design the turn going on puts opens the session's Designs tab
 // beside the chat, as claude.ai opens its canvas.
+//
+// Which designs a step put is not read off its command: the page holds one line of it, cut short,
+// and a put stands anywhere in a long one. The designs' server part says what the session put and
+// when (`puts`), one read for all the rows of a chat, and a put is of the step that ran then.
 
-/** The designs a row of steps put the design.json of, each once, in the order put; with `boards`, those it put any file of. */
-export function designsPut(calls: UiCallProps['calls'], boards = false): string[] {
+/** The designs the steps put the design.json of while they ran, each once, in the order put; with `boards`, those they put any file of. */
+export function designsPut(calls: UiCallProps['calls'], puts: readonly SessionPut[], boards = false): string[] {
+  const spans = calls.map(call => [Date.parse(call.at), Date.parse(call.ended)] as const)
   const folders: string[] = []
-  for (const call of calls) {
-    if (call.failed) continue
-    for (const put of putsIn(call.command)) if ((boards || put.file === DESIGN_FILE) && !folders.includes(put.folder)) folders.push(put.folder)
+  for (const put of puts) {
+    if ((!boards && put.file !== DESIGN_FILE) || folders.includes(put.folder)) continue
+    const at = Date.parse(put.at)
+    if (spans.some(([from, to]) => from <= at && at <= to)) folders.push(put.folder)
   }
   return folders
 }
@@ -35,9 +42,12 @@ const opened = new Set<string>()
 
 export function DesignCallCards({ projectId, agentId, working, calls, live, answer }: UiCallProps) {
   const host = useModuleHost()
-  const folders = designsPut(calls, answer === true)
+  // One read for every row of the chat, again every few seconds while the session works, and at once when a step of this row ends.
+  const { value: puts, refresh } = usePolled<SessionPut[]>(() => designsClient(host).puts(projectId, { agentId }), [], working ? 3_000 : null, [projectId, agentId], { remember: `designs:puts:${projectId}:${agentId}` })
+  useAskOn(calls.length, refresh)
+  const folders = designsPut(calls, puts, answer === true)
   // The turn going on put a file of a design: the Designs tab opens beside the chat, once for each design.
-  const opens = live ? designsPut(calls, true).map(folder => `${agentId}:${folder}`).filter(key => !opened.has(key)).join('\n') : ''
+  const opens = live ? designsPut(calls, puts, true).map(folder => `${agentId}:${folder}`).filter(key => !opened.has(key)).join('\n') : ''
   useEffect(() => {
     if (opens === '') return
     const keys = opens.split('\n')

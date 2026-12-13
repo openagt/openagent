@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
-import { Loader2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { cn, useModuleHost } from '@openagt/ui/module'
 import { boardSays, withBridge, type BoardSays, type CanvasAsks, type Hand, type PickedElement, type Rect } from '../src/bridge.js'
 import type { Board } from '../src/design.js'
 import { useBoardHtml, type BoardAt } from './lib/client.js'
 
-/** An element as a board answers it: what it is, what editing it by hand needs (none where it cannot be edited), and whether its words are to be typed over now. */
+/** An element as a board answers it: what it is, what editing it by hand needs (none where it cannot be edited), whether its words are to be typed over now, and whether it is a control of the board's own, which a click presses. */
 export interface Answered {
   element: PickedElement
   hand?: Hand
   edit?: true
+  control?: true
 }
 
 /**
@@ -26,8 +26,8 @@ export interface OwnEdits {
 export interface BoardLink {
   /** The innermost element at a point of the board's window, in its pixels; null where there is none, or the board does not answer. */
   elementAt(x: number, y: number): Promise<PickedElement | null>
-  /** The innermost element at a point, with what editing it by hand needs; `edit`, a double click: its words, if it holds a line of words, are to be typed over. */
-  pickAt(x: number, y: number, edit?: boolean): Promise<Answered | null>
+  /** The innermost element at a point, with what editing it by hand needs. `edit`, a double click: its words, if it holds a line of words, are to be typed over. `press`, a click: a control of the board's own is pressed, as in its page. */
+  pickAt(x: number, y: number, how?: 'edit' | 'press'): Promise<Answered | null>
   /** The element at a path, as it is now. */
   element(path: number[]): Promise<Answered | null>
   /** Let the words of the element at a path be typed over, in place, from a point of the board's window if one is said (the word double-clicked): the board says `words` once the person is done. */
@@ -54,14 +54,17 @@ const ASK_MS = 1_000
  * origin (`allow-scripts` alone, never `allow-same-origin`), and reaches neither the dashboard nor
  * its cookies. Its scripts run, so it holds controls of its own; the bridge put in it first starts
  * it in `state`, and tells `onSays` what it says (its state, its size, its scroll). A fixed board
- * is drawn at its own size; a page board at the size it is given (`style`). A board not written yet
- * is its place, saying so, or that it is being written. A board the person changed by hand shows the
- * change already: it is not drawn again for the file as it was just written (`own`).
+ * is drawn at its own size; a page board at the size it is given (`style`), its place while its
+ * file is read (one not written yet is the canvas's `Unwritten`). A board the person changed by hand
+ * shows the change already: it is not drawn again for the file as it was just written (`own`).
+ *
+ * The frame shows its board and nothing else. The bridge keeps a link pressed from taking it
+ * elsewhere; a script of the board's that sets its address still can, and the frame is then drawn
+ * again. Escape pressed in the board is passed on as pressed on the frame: the page's keys again.
  */
 export function BoardFrame({
   board,
   at,
-  writing = false,
   state,
   onSays,
   link,
@@ -71,8 +74,6 @@ export function BoardFrame({
 }: {
   board: Board
   at: BoardAt
-  /** Its session is writing it now. */
-  writing?: boolean
   /** The state it starts in: a new one starts it again. */
   state?: string | undefined
   onSays?: (says: BoardSays) => void
@@ -95,6 +96,15 @@ export function BoardFrame({
   const srcDoc = held && drawn.current.srcDoc !== undefined && drawn.current.state === state ? drawn.current.srcDoc : fresh
   drawn.current = { srcDoc, state }
   const size = style ?? { width: board.w, height: board.h }
+  // A frame loads once for the page it is given. A load after that is its page gone elsewhere, where
+  // there is no bridge and no board: it is drawn again, a new frame.
+  const [again, setAgain] = useState(0)
+  const loaded = useRef<string | undefined>(undefined)
+  const onLoad = () => {
+    if (loaded.current !== srcDoc) return void (loaded.current = srcDoc)
+    loaded.current = undefined
+    setAgain(times => times + 1)
+  }
 
   useEffect(() => {
     if (srcDoc === undefined) return
@@ -107,6 +117,10 @@ export function BoardFrame({
       if (says.designs === 'at' || says.designs === 'place') {
         asked.get(says.ask)?.(says)
         asked.delete(says.ask)
+      } else if (says.designs === 'escape') {
+        // A key pressed in a frame never comes out of it: the keyboard is the page's again, and Escape is pressed on the frame, for whoever listens to the page's keys.
+        frame.current.blur()
+        frame.current.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
       } else said.current?.(says)
     }
     window.addEventListener('message', onMessage)
@@ -119,10 +133,11 @@ export function BoardFrame({
         post(message(id))
         setTimeout(() => asked.delete(id) && resolve(null), ASK_MS)
       })
-    const answered = (says: BoardSays | null): Answered | null => (says?.designs === 'at' && says.element ? { element: says.element, ...(says.hand ? { hand: says.hand } : {}), ...(says.edit ? { edit: true as const } : {}) } : null)
+    const answered = (says: BoardSays | null): Answered | null =>
+      says?.designs === 'at' && says.element ? { element: says.element, ...(says.hand ? { hand: says.hand } : {}), ...(says.edit ? { edit: true as const } : {}), ...(says.control ? { control: true as const } : {}) } : null
     link?.({
       elementAt: (x, y) => ask(id => ({ designs: 'at', ask: id, x, y })).then(says => answered(says)?.element ?? null),
-      pickAt: (x, y, edit) => ask(id => ({ designs: 'at', ask: id, x, y, ...(edit ? { edit: true as const } : {}) })).then(answered),
+      pickAt: (x, y, how) => ask(id => ({ designs: 'at', ask: id, x, y, ...(how ? { [how]: true as const } : {}) })).then(answered),
       element: path => ask(id => ({ designs: 'element', ask: id, path })).then(answered),
       typeWords: (path, at) => {
         // The keys go to the board: a frame is not let take them by itself.
@@ -144,16 +159,6 @@ export function BoardFrame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [srcDoc])
 
-  if (srcDoc === undefined)
-    return (
-      <div style={size} className={cn('flex items-center justify-center bg-card text-muted-foreground', className)}>
-        {at.stamp === undefined && (
-          <span className="flex items-center gap-2" style={{ fontSize: Math.max(14, board.w / 40) }}>
-            {writing && <Loader2 aria-hidden className="animate-spin" style={{ width: '1em', height: '1em' }} />}
-            {writing ? 'Writing…' : 'Not written yet'}
-          </span>
-        )}
-      </div>
-    )
-  return <iframe ref={frame} title={board.title} sandbox="allow-scripts" srcDoc={srcDoc} loading="lazy" style={size} className={cn('block border-0 bg-white', className)} />
+  if (srcDoc === undefined) return <div style={size} className={cn('bg-card', className)} />
+  return <iframe key={again} ref={frame} title={board.title} sandbox="allow-scripts" srcDoc={srcDoc} loading="lazy" onLoad={onLoad} style={size} className={cn('block border-0 bg-white', className)} />
 }

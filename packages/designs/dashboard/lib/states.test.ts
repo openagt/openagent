@@ -16,6 +16,17 @@ describe("a design's address", () => {
     expect(withStates(withBoardView('', { selected: 'b.html' }), {})).toBe('selected=b.html')
   })
 
+  test('keeps that the board alone is played, with its size; no board alone, nothing is played', () => {
+    expect(boardViewOf('?board=a.html&play=1')).toEqual({ board: 'a.html', play: true })
+    expect(boardViewOf('?board=a.html&size=fill&play=1')).toEqual({ board: 'a.html', size: 'fill', play: true })
+    expect(boardViewOf('?board=a.html&play=yes')).toEqual({ board: 'a.html' })
+    expect(boardViewOf('?selected=a.html&play=1')).toEqual({ selected: 'a.html' })
+    const query = withBoardView('view=a.html:dark', { board: 'a.html', size: 'fill', play: true })
+    expect(query).toBe('view=a.html%3Adark&board=a.html&size=fill&play=1')
+    expect(withBoardView(query, { board: 'b.html' }), 'no longer played').toBe('view=a.html%3Adark&board=b.html')
+    expect(withBoardView(query, {})).toBe('view=a.html%3Adark')
+  })
+
   test('a link is anyone\'s: a board that is no board\'s file is not taken', () => {
     expect(boardViewOf('?board=../secret')).toEqual({})
     expect(boardViewOf('?board=a.html&size=huge')).toEqual({ board: 'a.html' })

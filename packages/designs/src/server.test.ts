@@ -8,9 +8,10 @@ import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { projectDataDir } from '@openagt/store-filesystem'
 import type { InboxLine } from '@openagt/hooks'
 import { changeComment } from './comments.js'
+import { notePut } from './puts.js'
 import { asksOf } from './thread.js'
 import { keepBoards, keptIn } from './undo.js'
-import { board, comment, comments, design, edit, hand, list, LIVE_FILE, pick, picture, pictureSize, remove, reply, resolve, rethink, room, session, started, undo } from './server.js'
+import { board, comment, comments, design, edit, hand, list, LIVE_FILE, pick, picture, pictureSize, puts, remove, reply, resolve, rethink, room, session, started, undo } from './server.js'
 
 const git = nodeGitRunner()
 
@@ -40,6 +41,18 @@ test("the designs are read from the project's data, wherever its sessions wrote 
 
     assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new'])
     assert.deepEqual(await session(host, { agentId: '../x' }), [])
+    // What a session put, and when, over every design: the oldest first.
+    await notePut(await projectDataDir(root), '2026-12-10_new', 'a.html', 'working', '2026-12-10T10:00:05.000Z')
+    await notePut(await projectDataDir(root), '2026-12-01_old', 'a.html', 'working', '2026-12-10T10:00:01.000Z')
+    await notePut(await projectDataDir(root), '2026-12-10_new', 'design.json', 'another', '2026-12-10T10:00:03.000Z')
+    assert.deepEqual(await puts(host, { agentId: 'working' }), [
+      { folder: '2026-12-01_old', file: 'a.html', at: '2026-12-10T10:00:01.000Z' },
+      { folder: '2026-12-10_new', file: 'a.html', at: '2026-12-10T10:00:05.000Z' },
+    ])
+    assert.deepEqual(await puts(host, { agentId: '../x' }), [])
+    // Its tab shows the design of another session it changed too: the card in its chat opens the tab on it.
+    assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new', '2026-12-01_old'])
+    assert.deepEqual((await session(host, { agentId: 'another' })).map(each => each.folder), ['2026-12-10_new'])
     assert.equal((await design(host, { folder: '2026-12-01_old' }))?.design?.title, 'Old')
     assert.equal(await design(host, { folder: '2026-12-02_none' }), null)
     assert.deepEqual(await board(host, { folder: '2026-12-01_old', file: 'a.html' }), { html: '<p>old</p>' })
