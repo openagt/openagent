@@ -38,7 +38,7 @@ import {
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountItems } from './AgentAccounts.js'
-import { accountUse, firstAccount, runAccounts, useAccounts, useAllAccounts, type AccountRow, type AccountUse } from './accounts.js'
+import { accountUse, firstAccount, useAccounts, useAllAccounts, type AccountRow, type AccountUse } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 
@@ -47,7 +47,7 @@ import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 // every choice in view, one press each. The models are the picked agent's own, so an incompatible
 // pair (Codex with a Claude model) can't be chosen, and the levels the picked model's own. Then the
 // agent's accounts on this computer, the one its runs take first: who runs it is picked where what
-// runs is. The menu's button says the model and the level ("Opus 5.5 Low").
+// runs is. The menu's button says the model and the level ("Opus 5.5 Low"), then the account by a ring of how full it is.
 //
 // Never "Default" (his ask, 2026-12-01), which names nothing: where nothing is picked, the model and
 // the level the next run is on are lit, as its start reads them (`../src/in-force.ts`).
@@ -92,10 +92,8 @@ export function ModelWords({ logo, name, effort }: { logo?: string | undefined; 
 
 /** An agent of the menu, with what its row says of its accounts and its accounts' items. */
 export interface MenuAgent extends AgentOption {
-  /** The account its runs take first on this computer, said on its row: a name and how full it is ("16%"). */
+  /** The account its runs take first on this computer, said on its row and on the box's line: a name and how full it is ("16%"). */
   account?: ({ name: string } & AccountUse) | undefined
-  /** Whether its runs have more than one account to take, so which one is worth saying on the box's line. */
-  severalAccounts?: boolean
   /** Its accounts, under its models in its part: which one is first, and adding one. */
   accounts?: ReactNode
 }
@@ -254,7 +252,6 @@ function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[
     return {
       ...agent,
       account: firstAccount(view),
-      severalAccounts: runAccounts(view).length > 1,
       accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} onRecheck={recheck} />,
     }
   })
@@ -299,12 +296,14 @@ function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, sa
   const agent = agents?.find(one => one.id === driver)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  // How full the session's account is, its row found by the name the record keeps: said once the accounts are read.
+  // The session's account, its row found by the name the record keeps: once the accounts are read, said as the launcher says it
+  // (the computer's own login by the agent's name for the person, not "This computer"), and how full it is.
   const { view } = useAccounts(host, agent?.list, on !== undefined)
   const row = on !== undefined ? view?.accounts.find(account => account.id === on) : undefined
+  const account = row?.name ?? on
   const { percent, share } = row ? accountUse(row) : { percent: undefined, share: undefined }
-  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${on !== undefined ? ` · Account: ${accountWords(on, percent)}` : ''}` : undefined
-  const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, on, share) : undefined), [agent, name, level, on, share])
+  const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, percent)}` : ''}` : undefined
+  const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) return null
@@ -312,9 +311,27 @@ function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, sa
   return (
     <>
       <SetupSaid icon={<Bot aria-hidden />} label="Coding agent" value={agent.label} tip={tip} />
-      {name !== undefined && <SetupSaid icon={<Sparkles aria-hidden />} label="Model" value={<ModelWords name={name} effort={level} />} tip={tip} />}
+      {name !== undefined && (
+        <SetupSaid
+          icon={<Sparkles aria-hidden />}
+          label="Model"
+          value={
+            <span className="flex min-w-0 items-center gap-1.5">
+              <ModelWords name={name} effort={level} />
+            </span>
+          }
+          tip={tip}
+        />
+      )}
       <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: 'From your next message on' } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
-      {on !== undefined && <SetupSaid icon={<UserRound aria-hidden />} label="Account" value={on} tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room" />}
+      {account !== undefined && (
+        <SetupSaid
+          icon={<UserRound aria-hidden />}
+          label="Account"
+          value={<Facts oneLine facts={[{ fact: account, className: 'not-last:shrink' }, percent !== undefined && { fact: percent, className: 'shrink-0 text-muted-foreground' }]} />}
+          tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room"
+        />
+      )}
     </>
   )
 }
@@ -490,9 +507,9 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const ready = box !== 'launcher' || ((slice.driver !== undefined || picked !== undefined) && (accountsKnown || waitedLong))
   const said = ready && agents.length > 0 ? saidOf(current, on.model, levels, level, box === 'launcher' && shown.model === undefined) : undefined
   const name = modelLabel(current, on.model)
-  // The account the run takes, on the launcher's line where there is more than one to take: the model alone left which one unsaid.
+  // The account the run takes, on the launcher's line, one too: its ring says how full it is, which matters most where no other takes over at its limit (#2776).
   const menuAgent = withAccounts.find(one => one.value === agent?.id)
-  const account = box === 'launcher' && menuAgent?.severalAccounts ? menuAgent.account : undefined
+  const account = box === 'launcher' ? menuAgent?.account : undefined
   const words = said !== undefined && account !== undefined ? `${said} · Account: ${accountWords(account.name, account.percent)}` : said
   const logo = current?.logo
   const short = useMemo(() => shortOf(name, level, logo, account?.name, account?.share), [name, level, logo, account?.name, account?.share])

@@ -458,18 +458,18 @@ describe('the control under the message box', () => {
     expect([ticked(/Ada/), ticked(/Dani/)]).toEqual([true, false])
   })
 
-  test("the launcher's line names the account its run takes where there is more than one to take, and only there", async () => {
+  test("the launcher's line names the account its run takes, with how full it is, one account too (#2776)", async () => {
     const { host } = hostFor()
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, host)
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
     cleanup()
-    // One account: no choice was made, so nothing to say.
+    // One account: no other takes over at its limit, so how full it is matters all the more.
     const alone = hostFor({ list: { ...LISTED, claude: LISTED.claude.slice(0, 1) }, usage: { ...USED, claude: USED.claude.slice(0, 1) } })
     const sayAlone = vi.fn()
     renderWithHost(<Box box="launcher" say={sayAlone} />, alone.host)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Account' }).textContent).toBe('Ada·22%'))
-    expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: entries('Opus 5.5 Low') })
+    await waitFor(() => expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
   })
 
   test("the launcher's line comes in whole: the account with the model from the first word, not added seconds later while how full each account is still being read", async () => {
@@ -548,6 +548,14 @@ describe('the control under the message box', () => {
       { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani', short: entries('Opus 5.5 High', 'Dani') },
       { words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Dani, 61% used', short: entries('Opus 5.5 High', 'Dani', 61.4) },
     ])
+  })
+
+  test("a session on the computer's own login, its agent's one account, says it as the launcher does: by the agent's name for the person, with how full it is, on the button and in the menu (#2776)", async () => {
+    const { host } = hostFor({ list: { ...LISTED, claude: LISTED.claude.slice(0, 1) }, usage: { ...USED, claude: USED.claude.slice(0, 1) } })
+    const say = vi.fn()
+    renderWithHost(<Box box="session" codingAccount="This computer" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
+    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 22% used', short: entries('Opus 5.5 High', 'Ada', 22) }))
+    expect(screen.getByText('Ada').closest('[data-setup-line]')?.textContent).toMatch(/Ada·22%/)
   })
 
   test("a session whose account is not on this computer's list says it without how full it is", async () => {
