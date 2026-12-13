@@ -17,11 +17,12 @@ export const HOST_RULES = ['MAP * ~NOTFOUND', ...FONT_HOSTS.map(host => `EXCLUDE
 
 /**
  * A page drawn by a headless Chrome of its own, on a throwaway profile: as a PNG, the window the
- * size asked; or printed as a PDF, its pages the sizes the page's own CSS says. Its scripts run;
+ * size asked, the picture `scale` times as wide and as tall when one is said; or printed as a PDF,
+ * its pages the sizes the page's own CSS says. Its scripts run;
  * nothing is fetched but web fonts ({@link FONT_HOSTS}): every other name it would look up is
  * answered as not found. `beside`: files written next to the page, for it to show (`0.png`).
  */
-async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | { pdf: true }, env: NodeJS.ProcessEnv, beside: Readonly<Record<string, Buffer>> = {}): Promise<Buffer> {
+async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'>; scale?: number } | { pdf: true }, env: NodeJS.ProcessEnv, beside: Readonly<Record<string, Buffer>> = {}): Promise<Buffer> {
   const chrome = resolveChromePath(env)
   if (chrome === undefined) throw new Error('no Chrome on this computer to draw the board with: set CHROME_PATH')
   const dir = await mkdtemp(join(tmpdir(), 'designs-shoot-'))
@@ -39,7 +40,7 @@ async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | {
       `--user-data-dir=${join(dir, 'profile')}`,
       // Time for its scripts to draw before the picture is taken.
       '--virtual-time-budget=2000',
-      ...('png' in as ? [`--window-size=${Math.round(as.png.w)},${Math.round(as.png.h)}`, `--screenshot=${out}`] : [`--print-to-pdf=${out}`, '--no-pdf-header-footer']),
+      ...('png' in as ? [`--window-size=${Math.round(as.png.w)},${Math.round(as.png.h)}`, ...(as.scale !== undefined ? [`--force-device-scale-factor=${as.scale}`] : []), `--screenshot=${out}`] : [`--print-to-pdf=${out}`, '--no-pdf-header-footer']),
       pathToFileURL(page).href,
     ]
     const failed = await new Promise<(Error & { killed?: boolean }) | null>(resolve => {
@@ -66,6 +67,11 @@ async function chromeDraws(html: string, as: { png: Pick<Board, 'w' | 'h'> } | {
 /** A picture of a board: its page drawn at the board's size, as a PNG. Its scripts run, as on the canvas. */
 export function shootBoard(html: string, board: Pick<Board, 'w' | 'h'>, env: NodeJS.ProcessEnv = process.env): Promise<Buffer> {
   return chromeDraws(html, { png: board }, env)
+}
+
+/** A board's picture drawn small, for a design's card: the board at its size, the picture half as wide and as tall, the smallest Chrome draws a page. */
+export function shootSmall(html: string, board: Pick<Board, 'w' | 'h'>, env: NodeJS.ProcessEnv = process.env): Promise<Buffer> {
+  return chromeDraws(html, { png: board, scale: 0.5 }, env)
 }
 
 /** A page printed as a PDF, the files `beside` it for it to show: its pages are as big as its own CSS says (`@page`). */
