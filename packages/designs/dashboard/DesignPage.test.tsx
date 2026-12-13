@@ -264,6 +264,40 @@ describe("a design's comments", () => {
     expect(within(await openThread(/And the total bolder/)).getByText(/Answer owed/)).toBeTruthy()
   })
 
+  test('the list of asks says a fresh ask is on its way, "Sending…", until its session is at work, "Working…"; only one not taken up in time is "Not answered", with Ask again', async () => {
+    const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+    let made = new Date().toISOString()
+    const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, made }] : name === 'reply' ? { ok: true, comment: OWED, sent: 'run-1' } : null)
+    let status: 'done' | 'running' = 'done'
+    const agents = vi.fn(async () => [{ id: 'run-1', status, startedAt: '2026-12-11T10:00:00.000Z', title: 'Cart page design' }])
+    const asks = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: "The agent's answers" }))
+      return screen.getByRole('region', { name: "The agent's answers" })
+    }
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(answer, [], { agents }))
+    const list = await asks()
+    await waitFor(() => expect(list.textContent).toContain('Sending…'))
+    expect(list.querySelector('.animate-spin')).not.toBeNull()
+    expect(list.textContent).not.toContain('Not answered')
+    expect(within(list).queryByRole('button', { name: 'Ask again' })).toBeNull()
+    status = 'running'
+    await waitFor(() => expect(list.textContent).toContain('Working…'), { timeout: 5_000 })
+    cleanup()
+    forgetRemembered()
+
+    // Its session never came: once the time an ask is on its way is over, it is not answered, and can be asked again.
+    status = 'done'
+    made = new Date(Date.now() - WAKING_MS + 1_500).toISOString()
+    const host = designsHost(answer, [], { agents })
+    renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, host)
+    const late = await asks()
+    await waitFor(() => expect(late.textContent).toContain('Sending…'))
+    await waitFor(() => expect(late.textContent).toContain('Not answered'), { timeout: 3_000 })
+    expect(late.querySelector('.animate-spin')).toBeNull()
+    fireEvent.click(within(late).getByRole('button', { name: 'Ask again' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'reply', { folder: '2026-12-11_cart', id: 'c2', text: 'And the total bolder' }))
+  }, 15_000)
+
   test('a session just started for an ask, not listed at first, is asked for again within a couple of seconds: "Thinking…" shows soon', async () => {
     const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
     const answer = (name: string) => (name === 'design' ? design : name === 'comments' ? [{ ...OWED, sessions: ['run-1'] }] : null)

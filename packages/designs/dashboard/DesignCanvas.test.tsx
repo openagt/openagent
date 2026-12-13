@@ -189,11 +189,11 @@ describe('marking a board up', () => {
     await waitFor(() => expect(onUndo).toHaveBeenCalled())
   })
 
-  test('an earlier request the agent did not answer spins only while the agent works; else it says so, and Ask again asks it in its thread', async () => {
+  test('an earlier request the agent did not answer spins only while it is on its way or the agent works; else it says so, and Ask again asks it in its thread', async () => {
     const owed: Comment = { id: 'c8', kind: 'ask', board: 'a.html', at: [10, 10], marks: [], by: { name: 'Ana' }, made: '2026-12-11T10:00:00.000Z', text: 'And bigger', kept: 'comments/c8/0', replies: [] }
     const onReply = vi.fn(async () => ({ ok: true as const, comment: owed }))
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
-    const canvas = (work?: { name: string; stop: () => Promise<{ ok: true }> }) => (
+    const canvas = (work?: { name: string; waking?: true; stop: () => Promise<{ ok: true }> }) => (
       <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[owed]} onSend={vi.fn()} onReply={onReply} work={work} />
     )
     const { rerender } = renderWithHost(canvas(), host)
@@ -205,6 +205,10 @@ describe('marking a board up', () => {
     expect(list.querySelector('.animate-spin'), 'nothing spins: nobody is at work on it').toBeNull()
     fireEvent.click(within(list).getByRole('button', { name: 'Ask again' }))
     await waitFor(() => expect(onReply).toHaveBeenCalledWith('c8', 'And bigger'))
+    // Asked again, it is on its way while its session wakes, then the agent is at work on it.
+    rerender(canvas({ name: 'Cart session', waking: true, stop: async () => ({ ok: true }) }))
+    expect(list.textContent).toContain('Sending…')
+    expect(within(list).queryByRole('button', { name: 'Ask again' })).toBeNull()
     rerender(canvas({ name: 'Cart session', stop: async () => ({ ok: true }) }))
     expect(list.textContent).toContain('Working…')
     expect(list.querySelector('.animate-spin')).not.toBeNull()

@@ -1759,7 +1759,7 @@ export function DesignCanvas({
               pointing={pointing}
               reach={reach}
               asks={designAsks(comments)}
-              working={work !== undefined}
+              work={work}
               presses={presses}
               onPoint={() => {
                 // Pointing again lets go of what was pointed at; pressed while pointing, it stops.

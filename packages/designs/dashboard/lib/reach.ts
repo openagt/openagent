@@ -26,9 +26,14 @@ export function reachWords(agent: Pick<ModuleAgent, 'status' | 'title' | 'name' 
   return { name, words: 'It ended: this wakes it' }
 }
 
-/** The agent at work on a design's asks: its session's name, and Stop, which ends the turn it is in. */
+/**
+ * The agent at work on a design's asks: its session's name, and Stop, which ends the turn it is in.
+ * `waking`: an ask was just sent and is on its way, its session not seen at work yet (one that
+ * ended takes a few seconds to wake, a new one to start).
+ */
 export interface AskWork {
   name: string
+  waking?: true
   stop: () => Promise<{ ok: true } | { ok: false; error: string }>
 }
 
@@ -98,6 +103,6 @@ export function useReach(host: ModuleHost, projectId: string, design: Design | u
     return done
   }, [host, projectId])
   const name = asked === undefined || !(running || waking) ? undefined : agent ? sessionName(agent) : 'The agent'
-  const work = useMemo((): AskWork | undefined => (name === undefined ? undefined : { name, stop }), [name, stop])
+  const work = useMemo((): AskWork | undefined => (name === undefined ? undefined : { name, ...(waking ? { waking: true as const } : {}), stop }), [name, waking, stop])
   return { session, agent, reach: agent === undefined && session !== undefined ? undefined : reachWords(agent), work }
 }

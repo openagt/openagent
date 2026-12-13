@@ -179,7 +179,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onView={onView}
             className="flex-1"
           />
-          {asksShown && <AsksCard asks={asks} working={work !== undefined} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
+          {asksShown && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setAsksShown(false)} presses={presses} />}
           {listed && (
             <CommentsList
               comments={thread.comments}
