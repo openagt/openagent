@@ -13,9 +13,9 @@ export const EXPORTS: readonly { as: ExportAs; label: string; gives: string }[] 
   { as: 'html', label: 'Download as HTML', gives: "The design's files, zipped" },
 ]
 
-/** Download a design as one file, its boards in the views the page shows them in. Throws, in words for the person, when it cannot be made. */
-export async function downloadDesign(host: Pick<ModuleHost, 'call'>, at: { projectId: string; folder: string }, as: ExportAs, states: Readonly<Record<string, string>>): Promise<void> {
-  const made = await designsClient(host).exported(at.projectId, { folder: at.folder, as, states: { ...states } })
+/** Download a design as one file, its boards in the views the page shows them in; with `page`, the boards of that page of it. Throws, in words for the person, when it cannot be made. */
+export async function downloadDesign(host: Pick<ModuleHost, 'call'>, at: { projectId: string; folder: string }, as: ExportAs, states: Readonly<Record<string, string>>, page?: string): Promise<void> {
+  const made = await designsClient(host).exported(at.projectId, { folder: at.folder, as, states: { ...states }, ...(page !== undefined ? { page } : {}) })
   if (!made.ok) throw new Error(made.error)
   download(new Blob([Uint8Array.from(atob(made.data), char => char.charCodeAt(0))], { type: made.type }), made.name)
 }

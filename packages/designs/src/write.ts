@@ -54,6 +54,7 @@ export function completeDesign(put: unknown, was: Design | undefined, writer: Wr
     status: merged.status,
     ...(merged.picked !== undefined ? { picked: merged.picked } : {}),
     ...(merged.pr !== undefined ? { pr: merged.pr } : {}),
+    ...(merged.pages ? { pages: merged.pages } : {}),
     boards: merged.boards,
     ...(merged.options ? { options: merged.options } : {}),
   }

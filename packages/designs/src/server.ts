@@ -10,9 +10,10 @@ import * as boardsOf from './boards.js'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { pickedElement, withBridge } from './bridge.js'
 import { changeComment, commentId, readComments, removeComment, writeComments } from './comments.js'
-import { DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
+import { boardsOn, DESIGN_FILE, DesignError, isBoardFile, isDesignFolder, isPageId, MAX_BOARD_BYTES, type Board, type Design, type DesignRead } from './design.js'
 import { handEdit, handEditOf, handTargetOf } from './hand.js'
 import { EXPORTS, exportDesign, type ExportAs } from './export.js'
+import * as pagesOf from './pages.js'
 import { shootBoard } from './picture.js'
 import { sessionPuts, type SessionPut } from './puts.js'
 import { boardMark, designPath, isThere, readDesign, readDesignFile, readDesigns } from './read.js'
@@ -81,15 +82,17 @@ const PICTURE = { least: 200, widest: 4_000, tallest: 8_000 }
 /**
  * A design as one file to keep, in base64, for the page to download: a PNG of every board as on the
  * canvas, a PDF with a page per board, or a zip of its HTML files (`exportDesign`). The boards are
- * in the views the page shows them in (`states`, by file). Chrome of this computer draws the first two.
+ * in the views the page shows them in (`states`, by file); of a design of several pages, the boards
+ * of the one the page shows (`page`). Chrome of this computer draws the first two.
  */
-export const exported = read(async (host, input: { folder: string; as: ExportAs; states?: Record<string, string> }): Promise<{ ok: true; name: string; type: string; data: string } | { ok: false; error: string }> => {
+export const exported = read(async (host, input: { folder: string; as: ExportAs; states?: Record<string, string>; page?: string }): Promise<{ ok: true; name: string; type: string; data: string } | { ok: false; error: string }> => {
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !EXPORTS.includes(input.as)) return { ok: false, error: 'No such design.' }
   const data = await dataOf(host)
   const design = await designIn(data, input.folder).catch(() => undefined)
   if (!design) return { ok: false, error: 'No such design.' }
   try {
-    const made = await exportDesign(data, input.folder, design, input.as, typeof input.states === 'object' && input.states !== null ? input.states : {})
+    const shown = isPageId(input.page) ? { ...design, boards: boardsOn(design, input.page) } : design
+    const made = await exportDesign(data, input.folder, shown, input.as, typeof input.states === 'object' && input.states !== null ? input.states : {})
     return { ok: true, name: made.name, type: made.type, data: made.bytes.toString('base64') }
   } catch (err) {
     return { ok: false, error: `Could not make the file: ${errorMessage(err)}` }
@@ -181,6 +184,27 @@ export const duplicateBoard = act(async (host, input: { folder: string; file: st
 export const deleteBoard = act(async (host, input: { folder: string; file: string }): Promise<BoardsChanged> => boards(host, input, data => boardsOf.deleteBoard(data, input.folder, input.file)))
 export const restoreBoard = act(async (host, input: { folder: string; file: string }): Promise<BoardsChanged> => boards(host, input, data => boardsOf.restoreBoard(data, input.folder, input.file)))
 
+/**
+ * What a person does to a design's pages from the Pages menu (`pages.ts`): add one, give one
+ * another title, make a copy of one with its boards, move one in their order, delete one with its
+ * boards, and put a deleted one back. Anyone on the design may. Each answers the design as it is
+ * then; adding and copying, the new page's id too.
+ */
+const pages = async <T>(host: RpcHost, input: { folder: string; page?: string }, op: (data: string) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder)) return { ok: false, error: 'No such design.' }
+  if ('page' in input && !isPageId(input.page)) return { ok: false, error: 'No such page.' }
+  return change(host, op)
+}
+type PageMade = { ok: true; design: Design; page: string } | { ok: false; error: string }
+const made = (done: { ok: true; value: { design: Design; page: string } } | { ok: false; error: string }): PageMade => (done.ok ? { ok: true, ...done.value } : done)
+const paged = (done: { ok: true; value: Design } | { ok: false; error: string }): BoardsChanged => (done.ok ? { ok: true, design: done.value } : done)
+export const addPage = act(async (host, input: { folder: string }): Promise<PageMade> => made(await pages(host, input, data => pagesOf.addPage(data, input.folder))))
+export const duplicatePage = act(async (host, input: { folder: string; page: string }): Promise<PageMade> => made(await pages(host, input, data => pagesOf.duplicatePage(data, input.folder, input.page))))
+export const renamePage = act(async (host, input: { folder: string; page: string; title: string }): Promise<BoardsChanged> => (typeof input.title !== 'string' ? { ok: false, error: 'A page has a title.' } : paged(await pages(host, input, data => pagesOf.renamePage(data, input.folder, input.page, input.title)))))
+export const movePage = act(async (host, input: { folder: string; page: string; to: number }): Promise<BoardsChanged> => (Number.isFinite(input.to) ? paged(await pages(host, input, data => pagesOf.movePage(data, input.folder, input.page, input.to))) : { ok: false, error: 'No such place.' }))
+export const deletePage = act(async (host, input: { folder: string; page: string }): Promise<BoardsChanged> => paged(await pages(host, input, data => pagesOf.deletePage(data, input.folder, input.page))))
+export const restorePage = act(async (host, input: { folder: string; page: string }): Promise<BoardsChanged> => paged(await pages(host, input, data => pagesOf.restorePage(data, input.folder, input.page))))
+
 /** The longest a comment, or a reply, is. */
 const MAX_TEXT = 10_000
 
@@ -267,6 +291,8 @@ export interface NewComment {
   kind: 'ask' | 'note'
   /** The board, by its file; none for a note on the canvas. */
   board?: string
+  /** The page a note on the canvas is on, by its id. */
+  on?: string
   text: string
   at: [number, number]
   state?: string
@@ -303,6 +329,7 @@ export const comment = act(async (host, input: NewComment): Promise<({ ok: true;
     id,
     kind,
     ...(board ? { board: board.file } : {}),
+    ...(!board && design.pages?.some(page => page.id === input.on) ? { on: input.on } : {}),
     ...(board && state !== undefined ? { state } : {}),
     ...(board?.page && typeof input.width === 'number' && input.width > 0 ? { width: Math.round(input.width) } : {}),
     at,
@@ -555,9 +582,9 @@ export const create = act(async (host): Promise<{ ok: true; folder: string } | {
 })
 
 /** Add a blank board of the size the person chose (`FIRST_BOARDS`) to a design: the design as written, and the board's file. */
-export const addBoard = act(async (host, input: { folder: string; kind: string }): Promise<{ ok: true; design: Design; file: string } | { ok: false; error: string }> => {
-  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !isFirstBoard(input.kind)) return { ok: false, error: 'No such design.' }
-  const kind = input.kind
-  const written = await change(host, data => addBlankBoard(data, input.folder, kind))
+export const addBoard = act(async (host, input: { folder: string; kind: string; on?: string }): Promise<{ ok: true; design: Design; file: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !isFirstBoard(input.kind) || (input.on !== undefined && !isPageId(input.on))) return { ok: false, error: 'No such design.' }
+  const { kind, on } = input
+  const written = await change(host, data => addBlankBoard(data, input.folder, kind, on))
   return written.ok ? { ok: true, design: written.value.design, file: written.value.board.file } : written
 })

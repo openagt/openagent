@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import {
   Badge,
@@ -19,7 +19,7 @@ import {
   useModuleHost,
   type UiPaneProps,
 } from '@openagt/ui/module'
-import { statusWords, type Design, type DesignRead } from '../src/design.js'
+import { boardsOn, pageOf, pagesIn, statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'
 import { PANEL_ROOM, staysBeside } from './lib/panel.js'
@@ -28,6 +28,8 @@ import { useDesignRoom } from './lib/live.js'
 import { useReach } from './lib/reach.js'
 import { DesignCanvas } from './DesignCanvas.js'
 import { boardActs } from './lib/boards.js'
+import { pinnedOn } from './lib/pages.js'
+import { PagesMenu } from './Pages.js'
 import { designsClient } from './lib/client.js'
 import { designPath } from './lib/route.js'
 import { useWorking } from './lib/session.js'
@@ -37,7 +39,7 @@ import { statusTone, writingBoard } from './lib/words.js'
 
 // The Designs tab beside a session's chat: the designs the session made, live as its agent writes
 // them, the newest shown (or the one whose card in the chat was clicked), on the same canvas as Designs has, a board being written ringed; the
-// others a pick away in the title; and "Open in Designs". With no design yet and its agent at work,
+// others a pick away in the title; and "Open in Designs". A design of several pages shows one, the others a pick away too. With no design yet and its agent at work,
 // a grey board saying one shows here as it is written. On a project's own page, the way to the
 // Designs page.
 
@@ -112,17 +114,28 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
   const [shown, setShown] = useState<Shown>('open')
   const [pins, setPins] = useState(true)
   const canvas = useRef<HTMLDivElement>(null)
+  // The page shown, of a design of several: the first, until another is picked. The canvas draws its boards alone.
+  const pages = pagesIn(design)
+  const [picked, setPicked] = useState<string | undefined>(undefined)
+  const page = pages.find(each => each.id === picked) ?? pages[0]!
+  const onPage = useMemo(() => ({ ...design, boards: boardsOn(design, page.id) }), [design, page.id])
+  // A comment opened is shown on its board's page.
+  const openOn = design.boards.find(board => board.file === open?.board)
+  const openPage = openOn ? pageOf(design, openOn).id : undefined
+  useEffect(() => {
+    if (openPage !== undefined) setPicked(openPage)
+  }, [focused, openPage])
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => thread.undo(id, reply, undone), onRethink: () => thread.rethink(id) })
   return (
     <div ref={canvas} className="relative flex min-h-0 flex-1">
       <DesignCanvas
-        design={design}
+        design={onPage}
         written={read.written}
         at={{ projectId, folder: read.folder }}
         writing={working ? writingBoard(read)?.file : undefined}
-        fitKey={read.folder}
+        fitKey={`${read.folder}/${page.id}`}
         comments={thread.comments}
-        pins={pins ? thread.comments.filter(comment => keeps(shown, comment)).map(comment => comment.id) : []}
+        pins={pins ? thread.comments.filter(comment => keeps(shown, comment) && pinnedOn(pages, page.id, comment)).map(comment => comment.id) : []}
         people={people}
         focused={focused}
         onFocus={setFocused}
@@ -132,7 +145,7 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
         presses={presses}
         states={open?.board !== undefined && open.state !== undefined ? { ...states, [open.board]: open.state } : states}
         onState={(file, state) => setStates(was => (was[file] === state ? was : { ...was, [file]: state }))}
-        onSend={thread.send}
+        onSend={comment => thread.send(comment.board === undefined && pages.length > 1 ? { ...comment, on: page.id } : comment)}
         onHand={thread.hand}
         onBoards={boards}
         work={work}
@@ -141,6 +154,17 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
         className="flex-1"
       />
       <PaneActions>
+        {pages.length > 1 && (
+          <PagesMenu
+            pages={pages}
+            open={page.id}
+            onOpen={id => {
+              // A thread open on another page's board is closed.
+              if (id !== page.id) setFocused(undefined)
+              setPicked(id)
+            }}
+          />
+        )}
         <CommentsMenu compact comments={thread.comments} pins={pins} onPins={setPins} onList={() => setListed(true)} onResolveAll={() => void thread.resolveAll()} />
       </PaneActions>
       {listed && (

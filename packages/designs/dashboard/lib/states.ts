@@ -1,9 +1,10 @@
-import { isBoardFile } from '../../src/design.js'
+import { isBoardFile, isPageId } from '../../src/design.js'
 
 // The boards' states in a design's address (`?view=page.html:a-240-dark`): what a board said last,
 // so Copy link opens the same view, and the board starts in it on load. And which board the
 // address shows: one alone (`?board=a.html`, filling the view or fitted in it by `&size=`, played
-// by `&play=1`), or the one selected on the canvas (`?selected=a.html`).
+// by `&play=1`), or the one selected on the canvas (`?selected=a.html`). And which page of the
+// design is open (`?page=flow`).
 
 /** The states an address's query keeps, by board. */
 export function statesOf(search: string): Record<string, string> {
@@ -63,5 +64,19 @@ export function withBoardView(search: string, view: BoardView): string {
     if (view.size !== undefined) query.set('size', view.size)
     if (view.play) query.set('play', '1')
   } else if (view.selected !== undefined) query.set('selected', view.selected)
+  return query.toString()
+}
+
+/** The page of the design an address's query opens, by its id, checked: a link is anyone's. */
+export function pageIn(search: string): string | undefined {
+  const id = new URLSearchParams(search).get('page')
+  return isPageId(id) ? id : undefined
+}
+
+/** A query with `page` in place of the page it opened, the rest of it as it was. */
+export function withPage(search: string, page: string | undefined): string {
+  const query = new URLSearchParams(search)
+  if (page === undefined) query.delete('page')
+  else query.set('page', page)
   return query.toString()
 }

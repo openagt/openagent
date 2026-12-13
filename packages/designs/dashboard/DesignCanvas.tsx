@@ -23,7 +23,7 @@ import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
 import { bendOf, besideBox, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { AskBar } from './AskBar.js'
 import { designAsks } from './lib/asks.js'
-import { BoardLinksContext } from './lib/boardlinks.js'
+import { BoardLinksContext, useBoardLinks } from './lib/boardlinks.js'
 import { type BoardActs } from './lib/boards.js'
 import type { AskWork } from './lib/reach.js'
 import { boardHtml } from './lib/client.js'
@@ -1298,7 +1298,10 @@ export function DesignCanvas({
     // Each new read of the boards is looked at once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [written])
-  const boardLinks = useMemo(() => ({ boards: design.boards, go: (file: string) => goToBoardNow.current(file) }), [design.boards])
+  // The page's own, when it has some: it knows the boards of every page of the design.
+  const pageLinks = useBoardLinks()
+  const ownLinks = useMemo(() => ({ boards: design.boards, go: (file: string) => goToBoardNow.current(file) }), [design.boards])
+  const boardLinks = pageLinks ?? ownLinks
   const goToBoardNow = useRef(goToBoard)
   goToBoardNow.current = goToBoard
 

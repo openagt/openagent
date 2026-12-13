@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { boardShort, boundsOf, choicesOf, DesignError, designFileAt, designFolderAt, isDesignFolder, parseDesign, pickedOption, statusWords } from './design.js'
+import { boardShort, boardsOn, boundsOf, choicesOf, DesignError, designFileAt, designFolderAt, designJson, firstPage, isDesignFolder, pageOf, pagesIn, parseDesign, pickedOption, statusWords } from './design.js'
 
 test("a design's folder is <yyyy-mm-dd>_<slug>, and its files a board's HTML or design.json beside it", () => {
   assert.ok(isDesignFolder('2026-12-11_checkout-page'))
@@ -77,4 +77,60 @@ test('a design may name its options, sections of one page each shown in a state 
   assert.deepEqual(choicesOf({ boards: design.boards }).map(option => option.id), ['page.html', 'today.html'])
   // One board alone: an option needs no board named.
   assert.equal(parseDesign(JSON.stringify({ title: 'x', boards: [{ file: 'p.html' }], options: [{ id: 'a' }] })).options?.[0]?.board, 'p.html')
+})
+
+test('a design may have pages, each with its own boards: a board is on the page its `on` names, else on the first; a design that names none has one, "Page 1"', () => {
+  const design = parseDesign(
+    JSON.stringify({
+      title: 'Shop',
+      pages: [{ id: 'home', title: ' Home ' }, { id: 'flow' }],
+      boards: [
+        { file: 'a.html' },
+        { file: 'b.html', on: 'flow' },
+        { file: 'c.html', on: 'home' },
+        // A page board keeps its key, which says nothing of the page it is on.
+        { file: 'd.html', on: 'flow', page: true },
+        { file: 'e.html', on: 'gone' },
+      ],
+    }),
+  )
+  assert.deepEqual(design.pages, [
+    { id: 'home', title: 'Home' },
+    { id: 'flow', title: 'Page 2' },
+  ])
+  assert.deepEqual(design.boards.map(board => [board.file, board.on, pageOf(design, board).id]), [
+    ['a.html', undefined, 'home'],
+    ['b.html', 'flow', 'flow'],
+    ['c.html', 'home', 'home'],
+    ['d.html', 'flow', 'flow'],
+    ['e.html', undefined, 'home'],
+  ])
+  assert.equal(design.boards[3]!.page, true)
+  assert.deepEqual(boardsOn(design, 'flow').map(board => board.file), ['b.html', 'd.html'])
+  assert.deepEqual(firstPage(design).boards.map(board => board.file), ['a.html', 'c.html', 'e.html'])
+  // A board with no place stands right of the boards before it on its own page.
+  assert.deepEqual(design.boards.map(board => board.x), [0, 0, 1400, 1400, 2800])
+  // Written as read: the pages before the boards, each board's page after its place.
+  assert.deepEqual(Object.keys(JSON.parse(designJson(design))), ['title', 'status', 'pages', 'boards'])
+  assert.deepEqual(parseDesign(designJson(design)), design)
+
+  // No pages named: one page, every board on it, and nothing more written.
+  const plain = parseDesign(JSON.stringify({ title: 'x', boards: [{ file: 'a.html', on: 'home' }] }))
+  assert.equal(plain.pages, undefined)
+  assert.equal(plain.boards[0]!.on, undefined)
+  assert.deepEqual(pagesIn(plain), [{ id: 'page-1', title: 'Page 1' }])
+  assert.deepEqual(boardsOn(plain, 'page-1'), plain.boards)
+  assert.equal(firstPage(plain), plain)
+  // A page may have no board, and so may a design of several.
+  assert.deepEqual(parseDesign('{"title":"x","pages":[{"id":"a"},{"id":"b"}],"boards":[]}').boards, [])
+
+  for (const [json, said] of [
+    ['{"title":"x","pages":{},"boards":[]}', /pages is a list/],
+    ['{"title":"x","pages":[],"boards":[]}', /pages is a list/],
+    ['{"title":"x","pages":[{"id":"a b"}],"boards":[]}', /page 1's id is a short word/],
+    ['{"title":"x","pages":[{"title":"Home"}],"boards":[]}', /page 1's id is a short word/],
+    ['{"title":"x","pages":[{"id":"a"},{"id":"a"}],"boards":[]}', /two pages are a/],
+    [JSON.stringify({ title: 'x', pages: Array.from({ length: 41 }, (_, n) => ({ id: `p${n}` })), boards: [] }), /40 pages at most/],
+  ] as const)
+    assert.throws(() => parseDesign(json), (err: unknown) => err instanceof DesignError && said.test(err.message), json)
 })

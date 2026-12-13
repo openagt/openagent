@@ -5,6 +5,7 @@
 // beside its tickets, never in its repository: one HTML file per board, and `design.json`, which
 // names the design, places each board on its canvas, and says who asked for it, the session that
 // made it, and where it stands (open, a board picked, built). Everyone on this OpenAgent sees it.
+// A design may have several pages, each a canvas of its own boards, as a design tool's file has.
 
 /** The folder of the project's data the designs are in. */
 export const DESIGNS_DIR = 'designs'
@@ -21,6 +22,9 @@ export const BOARD_GAP = 120
 /** The most a board's file may weigh: a page an agent wrote, not a bundle. */
 export const MAX_BOARD_BYTES = 2 * 1024 * 1024
 
+/** The most pages a design has. */
+export const MAX_PAGES = 40
+
 /** Where a design stands: nobody picked yet, a board picked, or built in a pull request. */
 export type DesignStatus = 'open' | 'picked' | 'built'
 
@@ -28,7 +32,8 @@ export type DesignStatus = 'open' | 'picked' | 'built'
  * One board of a design: its HTML file in the design's folder, its title, and its place and size
  * on the canvas. A page board (`page`) is a responsive page instead: it fills the width it is given
  * (the Designs page, the session tab, a phone) and is as tall as its page, `w` by `h` only its size
- * on the canvas and in a picture.
+ * on the canvas and in a picture. In a design of several pages, `on` is the page it is on, by the
+ * page's id; unsaid, the first one.
  */
 export interface Board {
   file: string
@@ -38,6 +43,13 @@ export interface Board {
   w: number
   h: number
   page?: true
+  on?: string
+}
+
+/** One page of a design: a canvas of its own boards, which name it by its id, under its title in the Pages menu. Not a page board, which is one board. */
+export interface CanvasPage {
+  id: string
+  title: string
 }
 
 /**
@@ -67,6 +79,8 @@ export interface Design {
   picked?: string
   /** The pull request that built it: its address. */
   pr?: string
+  /** Its pages, in their order, when design.json names them: without, it has one, "Page 1". */
+  pages?: CanvasPage[]
   boards: Board[]
   /** The options, when they are not the boards themselves: sections of one page, each shown in a state of it. */
   options?: DesignOption[]
@@ -80,6 +94,11 @@ export function isDesignFolder(name: string): boolean {
 /** A board's file name: an HTML file right in the design's folder. */
 export function isBoardFile(name: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9._-]*\.html$/.test(name) && !name.includes('..')
+}
+
+/** A page's id: a short word, as "home". */
+export function isPageId(id: unknown): id is string {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id)
 }
 
 /** A design's file, by its folder and its name in it. */
@@ -112,8 +131,9 @@ export class DesignError extends Error {}
 /**
  * A design from what its `design.json` holds, parsed: a title and its boards, each a file of its
  * folder; a board with no size is a laptop's window, and one with no place stands right of the
- * boards before it. A status it does not say is open; a picked one names one of its boards.
- * Throws a {@link DesignError} saying what is wrong.
+ * boards before it on its page. A board is on the page its `on` names; one that names none of the
+ * design's pages is on the first. A status it does not say is open; a picked one names one of its
+ * boards. Throws a {@link DesignError} saying what is wrong.
  */
 export function designOf(value: unknown): Design {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new DesignError('design.json holds one JSON object')
@@ -121,8 +141,10 @@ export function designOf(value: unknown): Design {
   const title = text(raw['title'])
   if (title === undefined) throw new DesignError('a design has a title')
   if (!Array.isArray(raw['boards'])) throw new DesignError('a design has boards: a list, each with its file and its title')
+  const pages = raw['pages'] === undefined ? undefined : pagesOf(raw['pages'])
   const boards: Board[] = []
-  let right = 0
+  // How far right the boards before reach, on each page.
+  const rights = new Map<string | undefined, number>()
   for (const [at, entry] of raw['boards'].entries()) {
     if (typeof entry !== 'object' || entry === null) throw new DesignError(`board ${at + 1} is no object`)
     const board = entry as Record<string, unknown>
@@ -131,11 +153,13 @@ export function designOf(value: unknown): Design {
     if (boards.some(other => other.file === file)) throw new DesignError(`two boards are ${file}`)
     const w = finite(board['w']) && board['w'] > 0 ? board['w'] : DEFAULT_BOARD.w
     const h = finite(board['h']) && board['h'] > 0 ? board['h'] : DEFAULT_BOARD.h
+    const on = pages?.find(page => page.id === board['on'])?.id
+    const row = on ?? pages?.[0]?.id
     const placed = finite(board['x']) && finite(board['y'])
-    const x = placed ? (board['x'] as number) : right
+    const x = placed ? (board['x'] as number) : (rights.get(row) ?? 0)
     const y = placed ? (board['y'] as number) : 0
-    boards.push({ file, title: text(board['title']) ?? file.replace(/\.html$/, ''), x, y, w, h, ...(board['page'] === true ? { page: true as const } : {}) })
-    right = Math.max(right, x + w + BOARD_GAP)
+    boards.push({ file, title: text(board['title']) ?? file.replace(/\.html$/, ''), x, y, w, h, ...(board['page'] === true ? { page: true as const } : {}), ...(on !== undefined ? { on } : {}) })
+    rights.set(row, Math.max(rights.get(row) ?? 0, x + w + BOARD_GAP))
   }
   const options = raw['options'] === undefined ? undefined : optionsOf(raw['options'], boards)
   const status = raw['status'] === 'picked' || raw['status'] === 'built' ? raw['status'] : 'open'
@@ -151,9 +175,49 @@ export function designOf(value: unknown): Design {
     status,
     ...(picked !== undefined ? { picked } : {}),
     ...optional('pr'),
+    ...(pages ? { pages } : {}),
     boards,
     ...(options ? { options } : {}),
   }
+}
+
+/** The pages design.json names, checked: each an id no other has, and a title. */
+function pagesOf(value: unknown): CanvasPage[] {
+  if (!Array.isArray(value) || value.length === 0) throw new DesignError('pages is a list, each with its id and its title')
+  if (value.length > MAX_PAGES) throw new DesignError(`a design has ${MAX_PAGES} pages at most`)
+  const pages: CanvasPage[] = []
+  for (const [at, entry] of value.entries()) {
+    const raw = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
+    const id = raw['id']
+    if (!isPageId(id)) throw new DesignError(`page ${at + 1}'s id is a short word, as "home"`)
+    if (pages.some(other => other.id === id)) throw new DesignError(`two pages are ${id}`)
+    pages.push({ id, title: text(raw['title']) ?? `Page ${at + 1}` })
+  }
+  return pages
+}
+
+/** The page a design that names none has. */
+const ONE_PAGE: CanvasPage = { id: 'page-1', title: 'Page 1' }
+
+/** A design's pages, in their order: the ones design.json names, else one, "Page 1". */
+export function pagesIn(design: Pick<Design, 'pages'>): CanvasPage[] {
+  return design.pages ?? [ONE_PAGE]
+}
+
+/** The page a board is on: the one its `on` names, else the first. */
+export function pageOf(design: Pick<Design, 'pages'>, board: Pick<Board, 'on'>): CanvasPage {
+  const pages = pagesIn(design)
+  return pages.find(page => page.id === board.on) ?? pages[0]!
+}
+
+/** The boards on one page of a design, by the page's id. */
+export function boardsOn<B extends Pick<Board, 'on'>>(design: { pages?: CanvasPage[]; boards: readonly B[] }, page: string): B[] {
+  return design.boards.filter(board => pageOf(design, board).id === page)
+}
+
+/** A design as its first page alone: what a small picture of it draws. */
+export function firstPage(design: Design): Design {
+  return design.pages ? { ...design, boards: boardsOn(design, design.pages[0]!.id) } : design
 }
 
 /** The options design.json names, checked: each an id, a title, one of the boards, and the state it shows the option in. */

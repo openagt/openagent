@@ -8,7 +8,8 @@ import { writeDesignFile } from './write.js'
 // no longer as it wrote them (in the next ask, and by `designs put`, which refuses to write over
 // one), and reads them as they are now with `designs get`, which takes them off this list.
 // The design's own `design.json` is on it once a person renamed, copied or deleted a board
-// (`boards.ts`): the agent's copy of the list of boards is no longer the design's.
+// (`boards.ts`), or added, renamed, copied, moved or deleted a page (`pages.ts`): the agent's copy
+// of the list of boards is no longer the design's.
 
 /** The file of a design's folder that lists them: each board's file, and when it was last changed by hand. */
 export const BY_HAND_FILE = 'by-hand.json'

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addBlankBoard, BLANK_BOARD, newDesign, UNTITLED } from './blank.js'
 import { boardsByHand } from './byhand.js'
+import { addPage } from './pages.js'
 import { designPath } from './read.js'
 import { designIn } from './write.js'
 
@@ -26,6 +27,20 @@ test('a design a person starts is empty, today\'s, under a name no design has; e
     assert.deepEqual((await designIn(data, first))!.boards.map(board => board.file), ['desktop.html', 'phone.html', 'desktop-2.html'])
     // The agent reads the design as the person left it before it writes it again.
     assert.deepEqual(await boardsByHand(data, first), ['design.json'])
+  } finally {
+    await rm(data, { recursive: true, force: true })
+  }
+})
+
+test('a board chosen on a page of a design of pages is on that page, right of its boards alone', async () => {
+  const data = await mkdtemp(join(tmpdir(), 'designs-blank-'))
+  try {
+    const folder = await newDesign(data, 'suleimansh', new Date('2026-12-13T10:00:00Z'))
+    await addBlankBoard(data, folder, 'desktop')
+    const { page } = await addPage(data, folder)
+    const phone = await addBlankBoard(data, folder, 'phone', page)
+    assert.deepEqual(phone.board, { file: 'phone.html', title: 'Phone', x: 0, y: 0, w: 390, h: 844, on: page })
+    await assert.rejects(addBlankBoard(data, folder, 'phone', 'no-such-page'), /No such page/)
   } finally {
     await rm(data, { recursive: true, force: true })
   }

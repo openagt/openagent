@@ -1,7 +1,7 @@
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { noteByHand } from './byhand.js'
-import { BOARD_GAP, boundsOf, DESIGN_FILE, DESIGNS_DIR, DesignError, designJson, type Board, type Design } from './design.js'
+import { BOARD_GAP, boardsOn, boundsOf, DESIGN_FILE, DESIGNS_DIR, DesignError, designJson, pagesIn, type Board, type Design } from './design.js'
 import { FIRST_BOARDS, type FirstBoard } from './sizes.js'
 import { designIn, writeDesignFile } from './write.js'
 
@@ -29,15 +29,19 @@ export async function newDesign(data: string, asked: string | undefined, now = n
 }
 
 /** Add a blank board of a size a person chose to a design, right of its boards: the design as written, and the board. */
-export async function addBlankBoard(data: string, folder: string, kind: FirstBoard): Promise<{ design: Design; board: Board }> {
+export async function addBlankBoard(data: string, folder: string, kind: FirstBoard, on?: string): Promise<{ design: Design; board: Board }> {
   const design = await designIn(data, folder)
   if (!design) throw new DesignError('No such design.')
+  const page = on === undefined ? undefined : pagesIn(design).find(each => each.id === on)
+  if (on !== undefined && !page) throw new DesignError('No such page.')
   const size = FIRST_BOARDS[kind]
   const taken = new Set(design.boards.map(each => each.file))
   let file = `${kind}.html`
   for (let n = 2; taken.has(file); n++) file = `${kind}-${n}.html`
-  const all = boundsOf(design.boards)
-  const board: Board = { file, title: size.title, x: design.boards.length === 0 ? 0 : all.x + all.w + BOARD_GAP, y: design.boards.length === 0 ? 0 : all.y, w: size.w, h: size.h }
+  // Right of the boards of its page.
+  const beside = page ? boardsOn(design, page.id) : design.boards
+  const all = boundsOf(beside)
+  const board: Board = { file, title: size.title, x: beside.length === 0 ? 0 : all.x + all.w + BOARD_GAP, y: beside.length === 0 ? 0 : all.y, w: size.w, h: size.h, ...(design.pages && page ? { on: page.id } : {}) }
   const next: Design = { ...design, boards: [...design.boards, board] }
   await writeDesignFile(data, folder, file, BLANK_BOARD)
   await writeDesignFile(data, folder, DESIGN_FILE, designJson(next))

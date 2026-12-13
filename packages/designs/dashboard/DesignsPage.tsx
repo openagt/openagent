@@ -2,7 +2,7 @@ import { useMemo, useState, type MouseEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
 import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { designsClient } from './lib/client.js'
-import { madeOf, statusWords } from '../src/design.js'
+import { firstPage, madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
 import { GONE_SESSION, filterDesigns, projectDesigns, statusCounts, type ProjectDesign, type SessionNames, type StatusFilter } from './lib/list.js'
 import { designPath } from './lib/route.js'
@@ -133,7 +133,7 @@ function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessio
       className="focus-ring group flex h-full flex-col overflow-hidden rounded-lg bg-card shadow-sm ring-1 ring-hairline transition-shadow hover:shadow-md"
     >
       {made ? (
-        <MiniDesign design={made} written={design.written} at={{ projectId: design.projectId, folder: design.folder }} className="h-36 border-b border-hairline" />
+        <MiniDesign design={firstPage(made)} written={design.written} at={{ projectId: design.projectId, folder: design.folder }} className="h-36 border-b border-hairline" />
       ) : (
         <div className="flex h-36 items-center justify-center border-b border-hairline bg-muted px-4 text-center text-xs text-muted-foreground">{design.error}</div>
       )}

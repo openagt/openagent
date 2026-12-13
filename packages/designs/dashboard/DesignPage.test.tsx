@@ -5,6 +5,7 @@ import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignPage } from './DesignPage.js'
 import { WAKING_MS } from './lib/reach.js'
 import { designsHost, listed } from './test-host.js'
+import type { Design } from '../src/design.js'
 import type { Comment } from '../src/thread.js'
 
 afterEach(() => {
@@ -151,6 +152,199 @@ describe('a design open', () => {
   test('a folder the project does not hold says so', async () => {
     renderWithHost(<DesignPage projectId="p" folder="2026-12-11_gone" />, designsHost(() => null))
     expect(await screen.findByText(/No such design in this project/)).toBeTruthy()
+  })
+})
+
+describe("a design's pages", () => {
+  const FOLDER = '2026-12-11_cart'
+  const HOME = { id: 'home', title: 'Home' }
+  const FLOW = { id: 'flow', title: 'Checkout flow' }
+  const TODAY = { file: 'today.html', title: 'Today', x: 0, y: 0, w: 1280, h: 800 }
+  const SIDE = { file: 'a.html', title: 'A · Side', x: 0, y: 0, w: 1280, h: 800, on: 'flow' }
+  /** A project's server holding one design, which the Pages menu changes as the real one does. */
+  const serving = (first: Partial<Design>) => {
+    let made: Design = { title: 'Cart page options', status: 'open', boards: [TODAY, SIDE], ...first }
+    let gone: Design | undefined
+    const changed = (next: Design, more: object = {}) => ((made = next), { ok: true, design: made, ...more })
+    return designsHost((name, input) => {
+      const pages = made.pages ?? [{ id: 'page-1', title: 'Page 1' }]
+      const page = String(input['page'])
+      if (name === 'design') return listed(FOLDER, made)
+      if (name === 'addPage') return changed({ ...made, pages: [...pages, { id: `page-${pages.length + 1}`, title: `Page ${pages.length + 1}` }] }, { page: `page-${pages.length + 1}` })
+      if (name === 'renamePage') return changed({ ...made, pages: pages.map(each => (each.id === page ? { ...each, title: String(input['title']) } : each)) })
+      if (name === 'movePage') return changed({ ...made, pages: [...pages].reverse() })
+      if (name === 'deletePage') return (gone = made), changed({ ...made, pages: pages.filter(each => each.id !== page), boards: made.boards.filter(board => board.on !== page) })
+      if (name === 'restorePage') return changed(gone!)
+      return null
+    })
+  }
+  const boardsShown = () => [...document.querySelectorAll('[data-board-title]')].map(title => title.getAttribute('data-board-title'))
+  beforeEach(() => {
+    Element.prototype.getAnimations ??= () => []
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly told: ResizeObserverCallback) {}
+        observe() {
+          this.told([{ contentRect: { width: 1000, height: 600 } } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    )
+  })
+  afterEach(() => {
+    window.history.replaceState(null, '', '/')
+    vi.unstubAllGlobals()
+  })
+
+  test('the bar names the page open, and its menu the pages, the open one ticked: another picked shows its boards alone, and the address says it; a link opens on its page, or on the page of the board it shows', async () => {
+    const host = serving({ pages: [HOME, FLOW] })
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, host)
+    await waitFor(() => expect(boardsShown()).toEqual(['today.html']))
+    await openMenu(screen.getByRole('button', { name: 'Page: Home' }))
+    expect((await screen.findAllByRole('menuitemradio')).map(row => [row.textContent, row.getAttribute('aria-checked')])).toEqual([
+      ['Home', 'true'],
+      ['Checkout flow', 'false'],
+    ])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Checkout flow' }))
+    await waitFor(() => expect(boardsShown()).toEqual(['a.html']))
+    expect(screen.getByRole('button', { name: 'Page: Checkout flow' })).toBeTruthy()
+    expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'page=flow')
+    cleanup()
+    forgetRemembered()
+
+    window.history.replaceState(null, '', `/p/designs/${FOLDER}?page=flow`)
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, serving({ pages: [HOME, FLOW] }))
+    await waitFor(() => expect(boardsShown()).toEqual(['a.html']))
+    cleanup()
+    forgetRemembered()
+    // A page that is none of the design's: its first.
+    window.history.replaceState(null, '', `/p/designs/${FOLDER}?page=gone`)
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, serving({ pages: [HOME, FLOW] }))
+    await waitFor(() => expect(boardsShown()).toEqual(['today.html']))
+    cleanup()
+    forgetRemembered()
+    window.history.replaceState(null, '', `/p/designs/${FOLDER}?selected=a.html`)
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, serving({ pages: [HOME, FLOW] }))
+    await waitFor(() => expect(boardsShown()).toEqual(['a.html']))
+  })
+
+  test('a board an answer names, on another page, is a link that opens its page', async () => {
+    const asked = { id: 'c1', kind: 'ask', board: 'today.html', at: [10, 10], marks: [], by: { name: 'Ana Lee' }, made: '2026-12-12T10:00:00.000Z', text: 'Move it', sessions: ['run-1'], replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'I moved it to A · Side.', agent: true }] }
+    const made: Design = { title: 'Cart page options', status: 'open', pages: [HOME, FLOW], boards: [TODAY, SIDE] }
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} comment="c1" />, designsHost(name => (name === 'design' ? listed(FOLDER, made) : name === 'comments' ? [asked] : null)))
+    const thread = await screen.findByRole('region', { name: /^Thread: Move it/ })
+    expect(boardsShown()).toEqual(['today.html'])
+    fireEvent.click(within(thread).getByRole('button', { name: 'A · Side' }))
+    await waitFor(() => expect(boardsShown()).toEqual(['a.html']))
+  })
+
+  test('a design of one page says "Page 1", so New page is at hand: the new page opens, with no board, its title to type over; its "…" copies a link to it', async () => {
+    const writeText = vi.fn(async (_text: string) => {})
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const host = serving({ boards: [TODAY] })
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, host)
+    await waitFor(() => expect(boardsShown()).toEqual(['today.html']))
+    await openMenu(screen.getByRole('button', { name: 'Page: Page 1' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'New page' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'addPage', { folder: FOLDER }))
+    const title = await screen.findByRole<HTMLInputElement>('textbox', { name: 'A new title for Page 2' })
+    expect(title.value).toBe('Page 2')
+    await waitFor(() => expect(document.activeElement).toBe(title))
+    expect([title.selectionStart, title.selectionEnd]).toEqual([0, 6])
+    // The new page is open, empty, and the address says it.
+    expect(boardsShown()).toEqual([])
+    expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'page=page-2')
+    fireEvent.change(title, { target: { value: '  Empty   states ' } })
+    // Enter is the field's alone: it does not go on to press the button the keyboard goes back to.
+    expect(fireEvent.keyDown(title, { key: 'Enter' }), 'its default is stopped').toBe(false)
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'renamePage', { folder: FOLDER, page: 'page-2', title: 'Empty states' }))
+    const page = await screen.findByRole('button', { name: 'Page: Empty states' })
+    expect(screen.queryByRole('textbox', { name: /A new title/ })).toBeNull()
+    expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Page: /)
+
+    await openMenu(page)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Empty states: more' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy link' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalled())
+    expect(new URL(writeText.mock.calls[0]![0]).pathname + new URL(writeText.mock.calls[0]![0]).search).toBe(`/p/designs/${FOLDER}?page=page-2`)
+  })
+
+  test('a page\'s "…": Rename, Duplicate, Copy link and Delete, greyed while it is the only page; with several, Move up and Move down, each greyed at its end', async () => {
+    const host = serving({ boards: [TODAY] })
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, host)
+    await openMenu(await screen.findByRole('button', { name: 'Page: Page 1' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Page 1: more' }))
+    const rows = async () => (await within(await screen.findByRole('menuitem', { name: 'Delete' }).then(row => row.closest<HTMLElement>('[role="menu"]')!)).findAllByRole('menuitem')).map(row => `${row.textContent}${row.getAttribute('aria-disabled') === 'true' ? ' (greyed)' : ''}`)
+    expect(await rows()).toEqual(['Rename', 'Duplicate', 'Copy link', 'Delete (greyed)'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    cleanup()
+    forgetRemembered()
+
+    const two = serving({ pages: [HOME, FLOW] })
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, two)
+    await openMenu(await screen.findByRole('button', { name: 'Page: Home' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Home: more' }))
+    expect(await rows()).toEqual(['Rename', 'Duplicate', 'Copy link', 'Move up (greyed)', 'Move down', 'Delete'])
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move down' }))
+    await waitFor(() => expect(two.call).toHaveBeenCalledWith('p', 'movePage', { folder: FOLDER, page: 'home', to: 1 }))
+    // Still the page open, now the second.
+    await openMenu(await screen.findByRole('button', { name: 'Page: Home' }))
+    expect((await screen.findAllByRole('menuitemradio')).map(row => row.textContent)).toEqual(['Checkout flow', 'Home'])
+  })
+
+  test('Delete asks first, saying its boards go too; deleted, the page before it opens, the canvas says so, and ⌘Z puts it back while that is the last thing done, once for one press', async () => {
+    const host = serving({ pages: [HOME, FLOW] })
+    window.history.replaceState(null, '', `/p/designs/${FOLDER}?page=flow`)
+    renderWithHost(<DesignPage projectId="p" folder={FOLDER} />, host)
+    await waitFor(() => expect(boardsShown()).toEqual(['a.html']))
+    const ask = async () => {
+      await openMenu(await screen.findByRole('button', { name: 'Page: Checkout flow' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Checkout flow: more' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+      return screen.findByRole('alertdialog')
+    }
+    let dialog = await ask()
+    expect(within(dialog).getByRole('heading').textContent).toBe('Delete Checkout flow?')
+    expect(dialog.textContent).toContain('Its boards will be deleted too. Undo (⌘Z) right after brings it back.')
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(host.call).not.toHaveBeenCalledWith('p', 'deletePage', expect.anything())
+
+    dialog = await ask()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'deletePage', { folder: FOLDER, page: 'flow' }))
+    expect((await screen.findByText('Deleted Checkout flow. ⌘Z puts it back.')).closest('[role="status"]')).toBeTruthy()
+    await waitFor(() => expect(boardsShown()).toEqual(['today.html']))
+    expect(screen.getByRole('button', { name: 'Page: Home' })).toBeTruthy()
+
+    // The canvas's own ⌘Z does not hear the press that puts the page back.
+    const heard = vi.fn()
+    window.addEventListener('keydown', heard)
+    try {
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
+      await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'restorePage', { folder: FOLDER, page: 'flow' }))
+      expect(heard).not.toHaveBeenCalled()
+      await waitFor(() => expect(boardsShown()).toEqual(['a.html']))
+      expect(screen.queryByText(/Deleted Checkout flow/)).toBeNull()
+      // Nothing deleted is left: the next ⌘Z is the canvas's.
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
+      expect(heard).toHaveBeenCalledTimes(1)
+      expect(host.call.mock.calls.filter(call => call[1] === 'restorePage')).toHaveLength(1)
+
+      // Something else done on the canvas since: the delete is the last thing done no more.
+      fireEvent.click(within(await ask()).getByRole('button', { name: 'Delete' }))
+      const said = await screen.findByText('Deleted Checkout flow. ⌘Z puts it back.')
+      fireEvent.pointerDown(await screen.findByRole('button', { name: 'Today' }))
+      await waitFor(() => expect(said.isConnected).toBe(false))
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true })
+      expect(heard).toHaveBeenCalledTimes(2)
+      expect(host.call.mock.calls.filter(call => call[1] === 'restorePage')).toHaveLength(1)
+    } finally {
+      window.removeEventListener('keydown', heard)
+    }
   })
 })
 

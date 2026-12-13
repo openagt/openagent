@@ -69,3 +69,13 @@ test('an ask typed with nothing pointed at is about the whole design, and says w
   // One about a board says the board and the element, as before.
   assert.match(askText(design, folder, comment, undefined), /\nBoard: A · Big button \(a\.html\)\nElement: the whole board\n/)
 })
+
+test('in a design of several pages, each says the page its board is on, which the person has open; a design of one page says none', () => {
+  const paged: Design = { ...design, pages: [{ id: 'home', title: 'Home' }, { id: 'flow', title: 'Checkout flow' }], boards: [{ ...design.boards[0]!, on: 'flow' }] }
+  assert.match(askText(paged, folder, comment, undefined), /\nPage: Checkout flow \(flow\)\nBoard: A · Big button \(a\.html\)\n/)
+  assert.match(replyText(paged, folder, comment, 'Greener', 'Sam'), /\nPage: Checkout flow \(flow\)\n/)
+  assert.match(askText(paged, folder, { ...comment, whole: true }, undefined), /\nAbout: the whole design, .*\nPage: Checkout flow \(flow\)\n/)
+  assert.equal(sentAsk(askText(paged, folder, comment, undefined))?.id, 'cabc12')
+  assert.doesNotMatch(askText(design, folder, comment, undefined), /Page: /)
+  assert.doesNotMatch(askText({ ...paged, pages: [paged.pages![1]!] }, folder, comment, undefined), /Page: /)
+})
