@@ -319,7 +319,7 @@ export function bridgeScript(state: string | undefined): string {
     var el = innermost(asked.x, asked.y);
     return { el: el, edit: !!(el && asked.edit && wordy(el)) };
   };
-  // An element's words typed over, in place: Enter or a press elsewhere keeps them, Escape puts the old ones back.
+  // An element's words typed over, in place: Enter, Escape or a press elsewhere ends it, and keeps them.
   var typing = null;
   var words = function (el, x, y) {
     var path = el && pathOf(el);
@@ -344,27 +344,25 @@ export function bridgeScript(state: string | undefined): string {
         selection.modify('extend', 'forward', 'word');
       }
     } catch (e) {}
-    var done = function (keep) {
+    var done = function () {
       if (typing !== el) return;
       typing = null;
-      el.removeEventListener('blur', onBlur);
+      el.removeEventListener('blur', done);
       el.removeEventListener('keydown', onKey);
       el.removeEventListener('paste', onPaste);
       el.removeEventListener('drop', onDrop);
       if (had === null) el.removeAttribute('contenteditable'); else el.setAttribute('contenteditable', had);
       if (marked) tidy(el);
       var text = (el.innerText || el.textContent || '').replace(/\\u00a0/g, ' ').replace(/\\n+$/, '');
-      if (!keep || !worded(el) || el.innerHTML === was || el.innerHTML.length > ${MAX_WORDS} || was.length > ${MAX_WORDS}) {
+      if (!worded(el) || el.innerHTML === was || el.innerHTML.length > ${MAX_WORDS} || was.length > ${MAX_WORDS}) {
         el.innerHTML = was;
         say({ designs: 'words', path: path });
       } else if (marked) say({ designs: 'words', path: path, html: el.innerHTML, was: was });
       else say({ designs: 'words', path: path, text: text, html: el.innerHTML, was: was });
     };
-    var onBlur = function () { done(true); };
     var onKey = function (event) {
       event.stopPropagation();
-      if (event.key === 'Escape') { event.preventDefault(); done(false); el.blur(); }
-      else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); el.blur(); }
+      if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) { event.preventDefault(); el.blur(); }
     };
     // What is pasted comes as its words alone, and nothing is dropped in: no markup of another page's.
     var onPaste = function (event) {
@@ -373,7 +371,7 @@ export function bridgeScript(state: string | undefined): string {
       if (pasted && document.execCommand) document.execCommand('insertText', false, pasted);
     };
     var onDrop = function (event) { event.preventDefault(); };
-    el.addEventListener('blur', onBlur);
+    el.addEventListener('blur', done);
     el.addEventListener('keydown', onKey);
     el.addEventListener('paste', onPaste);
     el.addEventListener('drop', onDrop);

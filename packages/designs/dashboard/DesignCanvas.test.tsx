@@ -1166,7 +1166,7 @@ describe('a board edited by hand', () => {
     // From the point double-clicked, in the board's own window.
     await waitFor(() => expect(of('words')).toEqual([{ designs: 'words', path: [0, 0, 1], x: expect.any(Number), y: expect.any(Number) }]))
     expect(of('at').at(-1)).toMatchObject({ edit: true })
-    expect(screen.getByText('· Typing: Enter keeps it, Esc does not')).toBeTruthy()
+    expect(screen.getByText('· Typing: Enter or Esc keeps it')).toBeTruthy()
     expect(cover().className).toContain('pointer-events-none')
     expect(document.querySelector('[data-outline="hover"]'), 'nothing is pointed at through a lifted cover').toBeNull()
     // The keys go to the board while it is typed in, and are the canvas's again after.

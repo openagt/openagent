@@ -111,7 +111,7 @@ describe('the bridge, editing by hand', () => {
     expect(h1.hasAttribute('style')).toBe(false)
   })
 
-  test('words are typed over in place: Enter keeps them, and says them; Escape puts the old ones back', () => {
+  test('words are typed over in place: Enter keeps them, and says them; so does Escape; words left as they were are nothing to write', () => {
     const { ask, page, said } = board(PAGE)
     const h1 = page.document.querySelector('h1')!
     const key = (name: string) => h1.dispatchEvent(new page.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
@@ -124,11 +124,19 @@ describe('the bridge, editing by hand', () => {
     expect(said).toEqual([{ designs: 'words', path: [0, 0, 0], text: 'All orders', html: 'All orders', was: 'Your orders' }])
     expect(h1.hasAttribute('contenteditable')).toBe(false)
 
+    // Escape ends the typing as Enter does: what was typed stays.
     ask({ designs: 'words', path: [0, 0, 0] })
-    h1.textContent = 'Thrown away'
+    h1.textContent = 'Every order'
     key('Escape')
+    h1.dispatchEvent(new page.Event('blur'))
+    expect(said).toEqual([{ designs: 'words', path: [0, 0, 0], text: 'Every order', html: 'Every order', was: 'All orders' }])
+    expect(h1.textContent).toBe('Every order')
+    expect(h1.hasAttribute('contenteditable')).toBe(false)
+    // Nothing typed: nothing to write.
+    ask({ designs: 'words', path: [0, 0, 0] })
+    key('Escape')
+    h1.dispatchEvent(new page.Event('blur'))
     expect(said, 'no words: nothing to write').toEqual([{ designs: 'words', path: [0, 0, 0] }])
-    expect(h1.textContent).toBe('All orders')
     // An element that holds more than words is not typed over.
     ask({ designs: 'words', path: [0, 0] })
     expect(page.document.querySelector('header')!.hasAttribute('contenteditable')).toBe(false)

@@ -1556,7 +1556,7 @@ export function DesignCanvas({
                   {isPicked && <span className="ml-1.5 font-medium text-success">Picked</span>}
                   {typing === where.file ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
-                      · Typing: Enter keeps it, Esc does not
+                      · Typing: Enter or Esc keeps it
                     </span>
                   ) : inUse ? (
                     <span data-use-hint className="ml-1.5 text-faint-foreground">
