@@ -449,7 +449,11 @@ export function AgentView({
           agentId={agentId}
           // Not known until the run's card is listed.
           person={card === undefined ? null : card.options?.caller?.login}
-          onSaid={onSending}
+          // A question's answer goes on with the run as a message does: on its way in the chat, and the shell is told.
+          onSaid={said => {
+            onSending(said)
+            onContinued?.(said)
+          }}
           focusNext={() => focusBox.current?.()}
           writing={feedLive ? writing : ''}
           thinking={feedLive ? thinking : ''}
