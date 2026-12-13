@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
 import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { DesignCanvas, type HandWritten } from './DesignCanvas.js'
+import { forgetFontSheets } from './lib/fonts.js'
 import { designsHost } from './test-host.js'
 import type { Comment } from '../src/thread.js'
 
@@ -23,6 +24,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   forgetRemembered()
+  forgetFontSheets()
   vi.unstubAllGlobals()
 })
 
@@ -127,6 +129,72 @@ describe('a board its design lists and nobody wrote yet', () => {
     renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" writing="a.html" start={{ board: 'a.html' }} />, host())
     await waitFor(() => expect(unwritten().map(board => board.textContent)).toEqual(['Writing A · Side…']))
     expect(unwritten()[0]!.closest('[data-board-alone]')).toBeTruthy()
+  })
+})
+
+describe("a board whose page is on its way", () => {
+  const skeletons = () => [...document.querySelectorAll<HTMLElement>('[data-board-skeleton]')]
+
+  test('is a light skeleton from the start, until its frame says its page is there, before its fonts and pictures have come; one not written yet has none; a page drawn again shows none', async () => {
+    // The board's file is read only when the test says: the wait a slow network makes.
+    let answer: (read: { html: string }) => void = () => {}
+    const host = designsHost((name, input) => (name === 'board' && input['file'] === 'today.html' ? new Promise<{ html: string }>(done => (answer = done)) : null))
+    const canvas = (stamp: string) => <DesignCanvas design={DESIGN} written={{ 'today.html': stamp }} at={{ projectId: 'p', folder: '2026-12-11_wait' }} fitKey="wait" />
+    // jsdom says a frame has loaded as soon as it is there: held back here, as a browser still loading a page's fonts.
+    const held = (event: Event) => event.stopImmediatePropagation()
+    document.addEventListener('load', held, true)
+    onTestFinished(() => document.removeEventListener('load', held, true))
+    const { rerender } = renderWithHost(canvas('1'), host)
+    await waitFor(() => expect(skeletons()).toHaveLength(1))
+    const [skeleton] = skeletons()
+    expect(skeleton!.className, 'light, as a board is: no dark box').toContain('bg-white')
+    expect(skeleton!.className, 'a press goes to what is under it').toContain('pointer-events-none')
+    expect(skeleton!.querySelector('.animate-skeleton')).toBeTruthy()
+    expect(document.querySelector('[data-unwritten]')!.parentElement!.querySelector('[data-board-skeleton]'), 'a board not written yet waits for no page').toBeNull()
+    // Read, its frame is there and still loading: the skeleton stays over it.
+    await act(async () => answer({ html: '<p>today</p>' }))
+    const frame = await screen.findByTitle<HTMLIFrameElement>('Today')
+    await new Promise(done => setTimeout(done, 30))
+    expect(skeletons()).toHaveLength(1)
+    // A word from another window is not its page.
+    fireEvent(window, new MessageEvent('message', { data: { designs: 'size' }, source: window }))
+    expect(skeletons()).toHaveLength(1)
+    // Its bridge's first word, as its page ends: there, though it has not loaded yet.
+    fireEvent(window, new MessageEvent('message', { data: { designs: 'size', width: 1280, height: 800 }, source: frame.contentWindow }))
+    expect(skeletons()).toHaveLength(0)
+    // Rewritten: the page it had stays until the new one is drawn.
+    rerender(canvas('2'))
+    expect(skeletons()).toHaveLength(0)
+  })
+
+  test('a frame that has loaded shows its page, whatever it said', async () => {
+    // jsdom's own load is held back until the test says so.
+    let loading = true
+    const held = (event: Event) => loading && event.stopImmediatePropagation()
+    document.addEventListener('load', held, true)
+    onTestFinished(() => document.removeEventListener('load', held, true))
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_load' }} fitKey="load" />, host)
+    const frame = await screen.findByTitle('Today')
+    await new Promise(done => setTimeout(done, 30))
+    expect(skeletons()).toHaveLength(1)
+    loading = false
+    fireEvent.load(frame)
+    expect(skeletons()).toHaveLength(0)
+  })
+
+  test("its web fonts' stylesheet is read by the page, once for all the boards, and its rules are in each board: no board waits for a stylesheet of its own", async () => {
+    const SHEET = 'https://fonts.googleapis.com/css2?family=Inter&display=swap'
+    const asked = vi.fn(async (_href: string) => new Response('@font-face{font-family:Inter}'))
+    vi.stubGlobal('fetch', asked)
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<link rel="stylesheet" href="${SHEET}"><p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '1' }} at={{ projectId: 'p', folder: '2026-12-11_fonts' }} fitKey="fonts" />, host)
+    const frames = [await screen.findByTitle<HTMLIFrameElement>('Today'), await screen.findByTitle<HTMLIFrameElement>('A · Side')]
+    for (const frame of frames) {
+      expect(frame.srcdoc).toContain('<style data-designs-fonts>@font-face{font-family:Inter}</style>')
+      expect(frame.srcdoc).not.toContain('fonts.googleapis.com')
+    }
+    expect(asked.mock.calls.map(call => call[0])).toEqual([SHEET])
   })
 })
 

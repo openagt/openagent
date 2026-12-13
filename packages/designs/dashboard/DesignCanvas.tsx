@@ -9,6 +9,7 @@ import { bends, MARK_COLOUR, marksSvg, owed, SHAPE_KINDS, type Comment, type Das
 import { AloneBar } from './AloneBar.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
+import { BoardBox } from './BoardSkeleton.js'
 import { CommentRow } from './Comments.js'
 import { WriterMark } from './CommentBox.js'
 import { Landed } from './Landed.js'
@@ -45,7 +46,8 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the foot's − / %
 // / + / Fit zoom at the middle. Each board's title stands above it, and the option picked has a
 // green ring. A board the design lists and nobody wrote yet is a grey board in its place, at once
-// (`Unwritten`): "Writing <title>…" while the design's session works. A board that comes while the canvas is open (the agent adds one) and stands out of
+// (`Unwritten`): "Writing <title>…" while the design's session works. One written, its page on its
+// way, is a light skeleton until its frame has loaded (`BoardSkeleton`). A board that comes while the canvas is open (the agent adds one) and stands out of
 // the view the person chose is said at the top, "→ 1 new", which goes to it (`NewBoards`). A board is a frame, which takes every wheel and pointer event over it: a clear
 // cover lies over each board, so the canvas gets them, and a double click lifts a board's cover, to
 // use the board itself, until Escape or a click beside it.
@@ -1605,19 +1607,19 @@ export function DesignCanvas({
       {view && !pageBoard && (
         <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}>
           {design.boards.map(board => (
-            <div key={board.file} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
+            <BoardBox key={board.file} waited={written[board.file] !== undefined} className="absolute overflow-hidden shadow-sm" style={{ left: board.x, top: board.y, width: board.w, height: board.h }}>
               {written[board.file] === undefined ? (
                 <Unwritten board={board} working={writing !== undefined} scale={view.scale} />
               ) : (
                 <BoardFrame key={redraws[board.file] ?? 0} board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} state={states[board.file]} onSays={says(board.file)} link={linkOf(board.file)} own={owns[board.file]} />
               )}
-            </div>
+            </BoardBox>
           ))}
         </div>
       )}
       {pageBoard &&
         placed.map(where => (
-          <div key={where.file} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
+          <BoardBox key={where.file} waited={written[pageBoard.file] !== undefined} data-board-alone={sized} className="absolute overflow-hidden shadow-sm" style={{ left: where.left, top: where.top, width: where.w * where.scale, height: where.h * where.scale }}>
             {written[pageBoard.file] === undefined ? (
               <Unwritten board={pageBoard} working={writing !== undefined} scale={where.scale} style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }} />
             ) : (
@@ -1632,7 +1634,7 @@ export function DesignCanvas({
                 style={{ width: where.w, height: where.h, ...(where.scale !== 1 ? { transform: `scale(${where.scale})`, transformOrigin: '0 0' } : {}) }}
               />
             )}
-          </div>
+          </BoardBox>
         ))}
       {placed.map(where => {
         const board = boardOf(where.file)!

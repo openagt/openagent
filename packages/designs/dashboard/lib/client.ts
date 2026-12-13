@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { rpcClient, type ModuleHost } from '@openagt/ui/module'
 import type * as Server from '../../src/server.js'
+import { withFontSheets, withoutFontSheets } from './fonts.js'
 
 // The module's reads of its server part (`../../src/server.ts`), and the boards' HTML, each read
 // once per change of its file and kept for the page's life: a card, the canvas and the pane share it.
+// A board's page is made ready to draw here (`fonts.ts`): the stylesheets of its web fonts read once
+// by this page, not once by every board; a card's picture with none.
 
 export const designsClient = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof Server>(host)
 
@@ -36,17 +39,23 @@ export function boardHtml(host: Pick<ModuleHost, 'call'>, at: BoardAt): Promise<
   return html
 }
 
-/** A board's HTML as it is read: the last one read stays while a newer one is read, so a board being rewritten does not blink. */
-export function useBoardHtml(host: Pick<ModuleHost, 'call'>, at: BoardAt | undefined): string | null | undefined {
+/**
+ * A board's page, ready to draw: as a board (`board`), its file's HTML with its web fonts'
+ * stylesheets in it; as a card's small picture (`picture`), with no web font. The last one read
+ * stays while a newer one is read, so a board being rewritten does not blink.
+ */
+export function useBoardHtml(host: Pick<ModuleHost, 'call'>, at: BoardAt | undefined, as: 'board' | 'picture' = 'board'): string | null | undefined {
   const [html, setHtml] = useState<string | null | undefined>(undefined)
-  const key = at === undefined || at.stamp === undefined ? undefined : JSON.stringify([at.projectId, at.folder, at.file, at.stamp])
+  const key = at === undefined || at.stamp === undefined ? undefined : JSON.stringify([at.projectId, at.folder, at.file, at.stamp, as])
   useEffect(() => {
     if (at === undefined || at.stamp === undefined) return setHtml(undefined)
     let live = true
-    boardHtml(host, at).then(
-      read => live && setHtml(read),
-      () => {},
-    )
+    boardHtml(host, at)
+      .then(read => (read === null ? null : as === 'picture' ? withoutFontSheets(read) : withFontSheets(read)))
+      .then(
+        read => live && setHtml(read),
+        () => {},
+      )
     return () => {
       live = false
     }

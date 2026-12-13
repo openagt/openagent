@@ -1,15 +1,21 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { cn } from '@openagt/ui/module'
-import { boundsOf, type Design } from '../src/design.js'
-import { BoardFrame } from './BoardFrame.js'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { cn, useModuleHost } from '@openagt/ui/module'
+import { withBridge } from '../src/bridge.js'
+import { boundsOf, type Board, type Design } from '../src/design.js'
+import { BoardBox, BoardSkeleton } from './BoardSkeleton.js'
 import type { CanvasAt } from './DesignCanvas.js'
 import { Dots, GROUND } from './Dots.js'
+import { useBoardHtml, type BoardAt } from './lib/client.js'
 import { fitView } from './lib/viewport.js'
+
+/** How far from the window a card's picture starts to be drawn: a card about to be scrolled to is ready, the rest of a long page costs nothing. */
+const NEAR = '300px'
 
 /**
  * A design drawn small, as its card shows it: every board where the canvas has it, fitted to the
  * card's picture on the canvas's dots, the board picked with its green ring. Nothing in it is
- * pressed: the card opens the design.
+ * pressed: the card opens the design. Its boards are read and drawn once the card is in the window,
+ * or near it, each a light skeleton until its page is there; one not written yet is a grey board.
  */
 export function MiniDesign({ design, written, at, padding = 16, className }: { design: Design; written: Readonly<Record<string, string>>; at: CanvasAt; padding?: number; className?: string }) {
   const box = useRef<HTMLDivElement>(null)
@@ -22,6 +28,15 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
+  // In the window, or near it, once: its boards stay drawn from then on. A page that cannot say (a test's) draws them at once.
+  const [near, setNear] = useState(typeof IntersectionObserver === 'undefined')
+  useEffect(() => {
+    const element = box.current
+    if (near || !element) return
+    const observer = new IntersectionObserver(entries => entries.some(entry => entry.isIntersecting) && setNear(true), { rootMargin: NEAR })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [near])
   const bounds = boundsOf(design.boards)
   const view = size.w > 0 ? fitView(bounds, size.w, size.h, 1, padding) : undefined
   const scale = view?.scale ?? 0
@@ -38,18 +53,36 @@ export function MiniDesign({ design, written, at, padding = 16, className }: { d
         design.boards.map(board => {
           const left = board.x * scale + view.x
           const top = board.y * scale + view.y
+          const stamp = written[board.file]
           return (
-            <div
+            // Far from the window, the shape of a page and no more; near, its page, a skeleton over it until it is there.
+            <BoardBox
               key={board.file}
+              waited={stamp !== undefined && near}
               className={cn('absolute overflow-hidden rounded-[2px] shadow-sm ring-1 ring-hairline', design.picked === board.file && 'ring-2 ring-success')}
               style={{ left, top, width: board.w * scale, height: board.h * scale }}
             >
-              <div className="origin-top-left" style={{ transform: `scale(${scale})` }}>
-                <BoardFrame board={board} at={{ ...at, file: board.file, stamp: written[board.file] }} />
-              </div>
-            </div>
+              {stamp === undefined ? <div data-unwritten className="size-full bg-muted" /> : near ? <MiniBoard board={board} at={{ ...at, file: board.file, stamp }} scale={scale} /> : <BoardSkeleton />}
+            </BoardBox>
           )
         })}
+    </div>
+  )
+}
+
+/**
+ * One board of a card's picture: its page in a sandboxed frame of its own size, drawn small, with
+ * no web font (at this size its letters are not read, and every board of every card would ask for
+ * its own).
+ */
+function MiniBoard({ board, at, scale }: { board: Board; at: BoardAt; scale: number }) {
+  const host = useModuleHost()
+  const html = useBoardHtml(host, at, 'picture')
+  const srcDoc = useMemo(() => (typeof html === 'string' ? withBridge(html, undefined) : undefined), [html])
+  if (srcDoc === undefined) return null
+  return (
+    <div className="origin-top-left" style={{ transform: `scale(${scale})` }}>
+      <iframe title={board.title} tabIndex={-1} sandbox="allow-scripts" srcDoc={srcDoc} style={{ width: board.w, height: board.h }} className="block border-0 bg-white" />
     </div>
   )
 }
