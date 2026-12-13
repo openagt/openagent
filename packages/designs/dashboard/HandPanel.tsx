@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Segmented, Textarea, buttonVariants, cn } from '@openagt/ui/module'
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Segmented, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import type { Hand } from '../src/bridge.js'
 import { ALIGNS, alignOf } from './ElementBar.js'
 import { BORDERS, cssLines, cssOf, declarationsOf, hexOf, inTextStyle, TEXT_STYLES, textStyleName, withBorder, withProperty } from './lib/css.js'
@@ -223,18 +223,23 @@ export function HandPanel({
               <Row label="Align">
                 <div role="radiogroup" aria-label="Align" className="flex items-center gap-0.5">
                   {ALIGNS.map(each => (
-                    <button
-                      key={each.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={alignOf(looks['text-align']) === each.value}
-                      aria-label={each.label}
-                      title={each.label}
-                      onClick={() => set('text-align')(each.value)}
-                      className={cn('focus-ring flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground', alignOf(looks['text-align']) === each.value && 'bg-accent text-foreground')}
-                    >
-                      <each.Icon aria-hidden className="size-3.5" />
-                    </button>
+                    <Tooltip key={each.value}>
+                      <TooltipTrigger
+                        render={
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={alignOf(looks['text-align']) === each.value}
+                            aria-label={each.label}
+                            onClick={() => set('text-align')(each.value)}
+                            className={cn('focus-ring flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground', alignOf(looks['text-align']) === each.value && 'bg-accent text-foreground')}
+                          />
+                        }
+                      >
+                        <each.Icon aria-hidden className="size-3.5" />
+                      </TooltipTrigger>
+                      <TooltipContent>{each.label}</TooltipContent>
+                    </Tooltip>
                   ))}
                 </div>
               </Row>

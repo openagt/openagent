@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 import type { Present } from './lib/live.js'
 
 // The others on a design, as the canvas and its header draw them: each one's cursor where their
@@ -21,19 +22,22 @@ export function LiveCursor({ present, x, y }: { present: Present; x: number; y: 
 /** The most pictures shown before the rest are counted. */
 const SHOWN = 4
 
-/** Who else has the design open: a picture each, ringed in their cursor's colour; one person open twice is shown once. */
+/** Who else has the design open: a picture each, ringed in their cursor's colour; one person open twice is shown once. Their names in the group's tooltip, the dashboard's own. */
 export function PeopleHere({ others }: { others: readonly Present[] }) {
   const people = [...new Map(others.map(present => [present.person.login.toLowerCase(), present])).values()]
   if (people.length === 0) return null
-  const words = people.map(present => present.person.name ?? present.person.login).join(', ')
+  const words = `Also here: ${people.map(present => present.person.name ?? present.person.login).join(', ')}`
   return (
-    <div role="group" aria-label={`Also here: ${words}`} title={`Also here: ${words}`} className="flex items-center -space-x-1.5">
-      {people.slice(0, SHOWN).map(present => (
-        <span key={present.person.login} className="relative inline-flex size-6 items-center justify-center overflow-hidden rounded-full bg-muted text-[11px] font-medium ring-2" style={{ ['--tw-ring-color' as string]: present.colour }}>
-          {present.person.avatar ? <img src={present.person.avatar} alt="" className="size-full object-cover" /> : (present.person.name ?? present.person.login).slice(0, 1).toUpperCase()}
-        </span>
-      ))}
-      {people.length > SHOWN && <span className="relative inline-flex size-6 items-center justify-center rounded-full bg-muted text-[11px] font-medium ring-2 ring-card">+{people.length - SHOWN}</span>}
-    </div>
+    <Tooltip>
+      <TooltipTrigger render={<div role="group" aria-label={words} tabIndex={0} className="focus-ring flex items-center -space-x-1.5 rounded-full" />}>
+        {people.slice(0, SHOWN).map(present => (
+          <span key={present.person.login} className="relative inline-flex size-6 items-center justify-center overflow-hidden rounded-full bg-muted text-[11px] font-medium ring-2" style={{ ['--tw-ring-color' as string]: present.colour }}>
+            {present.person.avatar ? <img src={present.person.avatar} alt="" className="size-full object-cover" /> : (present.person.name ?? present.person.login).slice(0, 1).toUpperCase()}
+          </span>
+        ))}
+        {people.length > SHOWN && <span className="relative inline-flex size-6 items-center justify-center rounded-full bg-muted text-[11px] font-medium ring-2 ring-card">+{people.length - SHOWN}</span>}
+      </TooltipTrigger>
+      <TooltipContent>{words}</TooltipContent>
+    </Tooltip>
   )
 }
