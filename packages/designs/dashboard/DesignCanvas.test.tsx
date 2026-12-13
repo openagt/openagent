@@ -998,7 +998,7 @@ describe('one board alone, and the keys', () => {
     expect(screen.queryByTitle('Today'), 'the other boards are not drawn').toBeNull()
     expect(screen.queryByRole('button', { name: /^Zoom \d+%/ }), 'no canvas to zoom').toBeNull()
     // Fit: all of it in the view, 1000 by 600 less the room around it; Fill: as wide as the view.
-    const fitted = Math.min(952 / 1280, 488 / 800)
+    const fitted = Math.min(952 / 1280, 480 / 800)
     expect(Number.parseFloat(alone()!.style.width)).toBeCloseTo(1280 * fitted, 1)
     expect(Number.parseFloat(alone()!.style.height)).toBeCloseTo(800 * fitted, 1)
     fireEvent.click(within(bar).getByRole('radio', { name: 'Fill' }))
@@ -1013,7 +1013,7 @@ describe('one board alone, and the keys', () => {
     act(() => void screen.getByRole('application').dispatchEvent(new WheelEvent('wheel', { deltaY: 60, bubbles: true, cancelable: true })))
     expect(top()).toBe(before - 60)
     act(() => void screen.getByRole('application').dispatchEvent(new WheelEvent('wheel', { deltaY: 5000, bubbles: true, cancelable: true })))
-    expect(top()).toBeCloseTo(before - (800 * (952 / 1280) - 488), 1)
+    expect(top()).toBeCloseTo(before - (800 * (952 / 1280) - 480), 1)
 
     // The other boards, by the board's title.
     await openMenu(within(bar).getByRole('button', { name: 'Board: A · Side' }))
@@ -1211,7 +1211,7 @@ describe('one board alone, and the keys', () => {
     expect((await screen.findByTitle('One') as HTMLIFrameElement).style.transform).toBe('')
     // Fitted, it is drawn at the size its design gives it, scaled so all of it is seen.
     fireEvent.click(within(bar).getByRole('radio', { name: 'Fit' }))
-    expect(Number.parseFloat(alone()!.style.height)).toBeCloseTo(488, 1)
+    expect(Number.parseFloat(alone()!.style.height)).toBeCloseTo(480, 1)
     expect((screen.getByTitle('One') as HTMLIFrameElement).style.width).toBe('1280px')
     expect(onView, 'the first page as it opens is not said, another size is').toHaveBeenCalledWith({})
     expect(onView).toHaveBeenLastCalledWith({ board: 'one.html', size: 'fit' })

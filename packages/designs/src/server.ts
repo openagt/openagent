@@ -4,6 +4,8 @@ import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
 import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
 import { readFile } from 'node:fs/promises'
 import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
+import { addBlankBoard, newDesign } from './blank.js'
+import { isFirstBoard } from './sizes.js'
 import * as boardsOf from './boards.js'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { pickedElement, withBridge } from './bridge.js'
@@ -526,4 +528,22 @@ export const hand = act(async (host, input: { folder: string; file: string; elem
     return { was, stamp: (await boardMark(data, input.folder, input.file)) ?? '' }
   })
   return written.ok ? { ok: true, ...written.value } : written
+})
+
+/**
+ * Start an empty design, as a person does from the Designs page: its folder, to open. Its first
+ * board is the person's to choose (`addBoard`), and what goes on it theirs to ask the agent.
+ */
+export const create = act(async (host): Promise<{ ok: true; folder: string } | { ok: false; error: string }> => {
+  const by = await writerOf(host)
+  const written = await change(host, data => newDesign(data, by.login ?? by.name))
+  return written.ok ? { ok: true, folder: written.value } : written
+})
+
+/** Add a blank board of the size the person chose (`FIRST_BOARDS`) to a design: the design as written, and the board's file. */
+export const addBoard = act(async (host, input: { folder: string; kind: string }): Promise<{ ok: true; design: Design; file: string } | { ok: false; error: string }> => {
+  if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || !isFirstBoard(input.kind)) return { ok: false, error: 'No such design.' }
+  const kind = input.kind
+  const written = await change(host, data => addBlankBoard(data, input.folder, kind))
+  return written.ok ? { ok: true, design: written.value.design, file: written.value.board.file } : written
 })

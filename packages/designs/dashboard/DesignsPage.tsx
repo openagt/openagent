@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { designsClient } from './lib/client.js'
 import { madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
 import { GONE_SESSION, filterDesigns, projectDesigns, statusCounts, type ProjectDesign, type SessionNames, type StatusFilter } from './lib/list.js'
@@ -15,9 +16,6 @@ interface Read {
 }
 
 const NONE: Read = { designs: [], sessions: {}, errors: [] }
-
-/** The prompt "New design" drafts in the launcher: the person says what the design is of. */
-export const NEW_DESIGN_PROMPT = 'Make a design of '
 
 /** Every design of the picked project, or of every project: a card each, filtered by where it stands, and searched. */
 export function DesignsPage({ projects }: { projects: UiProject[] }) {
@@ -43,6 +41,14 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
   const counts = useMemo(() => statusCounts(read.designs), [read.designs])
   const shown = filterDesigns(read.designs, status, search, read.sessions)
   const only = projects.length === 1 ? projects[0] : undefined
+  // New design: an empty one, opened at once, where its first board is chosen.
+  const starting = useAction()
+  const startDesign = (project: UiProject) =>
+    starting.run(async () => {
+      const made = await designsClient(host).create(project.id, {})
+      if (made.ok) host.openPage('designs', designPath(made.folder), project.id)
+      return made
+    }, 'Could not start a design')
 
   return (
     <Page
@@ -52,7 +58,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
       }
       actions={
         only && (
-          <Button size="sm" onClick={() => host.configureRun(only.id, NEW_DESIGN_PROMPT)}>
+          <Button size="sm" disabled={starting.busy} onClick={() => void startDesign(only)}>
             <Plus aria-hidden className="size-4" />
             New design
           </Button>
@@ -77,6 +83,11 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
         </div>
       }
     >
+      {starting.error && (
+        <p role="alert" className="mb-3 text-sm text-danger">
+          {starting.error}
+        </p>
+      )}
       {read.errors.map(({ projectName, error }) => (
         <p key={projectName} role="alert" className="mb-3 text-sm text-danger">
           Could not read the designs of {projectName}: {error}

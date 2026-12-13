@@ -5,8 +5,10 @@ import type { BoardSays, Hand, PickedElement, Rect } from '../src/bridge.js'
 import { boundsOf, pickedOption, type Board, type Design } from '../src/design.js'
 import type { HandEdit, HandTarget } from '../src/hand.js'
 import type { NewComment } from '../src/server.js'
-import { bends, MARK_COLOUR, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
+import { asksOf, bends, MARK_COLOUR, marksSvg, owed, SHAPE_KINDS, type Comment, type DashStyle, type Mark, type SeenComment, type ShapeKind } from '../src/thread.js'
 import { AloneBar } from './AloneBar.js'
+import type { FirstBoard as FirstBoardKind } from '../src/sizes.js'
+import { FirstBoard } from './FirstBoard.js'
 import { CommentBox, type Reach } from './CommentBox.js'
 import { BoardFrame, type BoardLink, type OwnEdits } from './BoardFrame.js'
 import { BoardBox } from './BoardSkeleton.js'
@@ -18,9 +20,10 @@ import { useLanded } from './lib/asks.js'
 import { Dots, GROUND } from './Dots.js'
 import { barHalf, ElementBar } from './ElementBar.js'
 import { HAND_PANEL_WIDTH, HandPanel } from './HandPanel.js'
-import { bendOf, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
+import { bendOf, besideBox, boardAt, pinGroups, drawsWith, marksBounds, movedMark, penTo, pinAt, pointBox, shapeOf, TITLE_H, titleTop, toBoard, toScreen, toWindow, TOOL_KEYS, type Box, type MarkPart, type Placed, type Point, type Tool } from './lib/annotate.js'
 import { AskBar } from './AskBar.js'
 import { designAsks } from './lib/asks.js'
+import { BoardLinksContext } from './lib/boardlinks.js'
 import { type BoardActs } from './lib/boards.js'
 import type { AskWork } from './lib/reach.js'
 import { boardHtml } from './lib/client.js'
@@ -33,12 +36,12 @@ import { showsIn, useNewBoards, wayTo } from './lib/newboards.js'
 import { NewBoardsPill, PILL } from './NewBoards.js'
 import { NO_PEOPLE, pictureOf, type People } from './lib/people.js'
 import { boardPng, copyPng, download, pngName } from './lib/picture.js'
-import { filledPlace, type Playing } from './lib/play.js'
+import { ALONE_BAR_H, filledPlace, fillsByItself, type Playing } from './lib/play.js'
 import { designPath } from './lib/route.js'
 import { withBoardView, withStates, type AloneSize, type BoardView } from './lib/states.js'
 import { Toolbar } from './Toolbar.js'
 import { Unwritten } from './Unwritten.js'
-import { LiveCursor } from './LivePeople.js'
+import { AgentCursor, LiveCursor } from './LivePeople.js'
 import type { DesignRoom, Pointer } from './lib/live.js'
 import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
@@ -126,8 +129,8 @@ const CLICK_SLOP = 3
 /** Narrower than this, the foot's Ask the agent is its mark alone, and a page has less room around it. */
 const NARROW = 560
 
-/** The room around a board shown alone: beside it, over it for its bar, and under it for the foot. */
-const PAGE_ROOM = { wide: 24, narrow: 8, top: 48, foot: 64 }
+/** The room around a board shown alone: beside it, over it for its bar's strip and a little more, and under it for the foot. */
+const PAGE_ROOM = { wide: 24, narrow: 8, top: ALONE_BAR_H + 16, foot: 64 }
 
 /** What is picked: an element of a board, or the whole board, and where it was pressed. */
 interface Picked {
@@ -174,6 +177,9 @@ interface Moving {
   next?: Mark
 }
 
+/** How long after the agent was last seen at work a board it wrote is still followed: the read that says it ended may bring its last board too. */
+const FOLLOW_AFTER_MS = 10_000
+
 /** How long the pointer rests on a board before its title says it can be used. */
 const USE_HINT_MS = 600
 
@@ -204,10 +210,13 @@ export function DesignCanvas({
   onSend,
   onHand,
   onBoards,
+  onFirstBoard,
   work,
   reach,
   room,
   start,
+  goTo,
+  followed,
   onView,
   className,
 }: {
@@ -247,6 +256,8 @@ export function DesignCanvas({
   onHand?: (file: string, element: HandTarget, edit: HandEdit) => Promise<HandWritten>
   /** Rename, copy and delete a board, from its menu; without it, the menu has none of them. */
   onBoards?: BoardActs
+  /** Add a blank first board of the size picked, to a design with none yet; without it, an empty design shows nothing to pick. */
+  onFirstBoard?: (kind: FirstBoardKind) => Promise<{ ok: true } | { ok: false; error: string }>
   /** The session an ask goes to, and what sending does to it. */
   reach?: Reach
   /** The agent is at work on the design's asks now: "Thinking…" over the toolbar, with Stop, and "Working…" in the threads that wait. */
@@ -255,6 +266,10 @@ export function DesignCanvas({
   room?: DesignRoom | undefined
   /** The board the canvas starts on, as a link says: one alone, or one selected. Read once. */
   start?: BoardView | undefined
+  /** A board to go to, named outside the canvas (an answer in the page's list of asks): each new `n` goes there. */
+  goTo?: { file: string; n: number } | undefined
+  /** The agent at work on the design now, by its name: the view follows the boards it changes, until the person moves it or presses Stop. */
+  followed?: string | undefined
   /** The board shown alone, or the one selected, changed: what the page keeps in its address. */
   onView?: (view: BoardView) => void
   className?: string
@@ -269,8 +284,14 @@ export function DesignCanvas({
   viewRef.current = view
   const setView = (next: View) => {
     moved.current = true
+    setFollowing(false)
     setViewState(next)
   }
+  // The view follows the agent while it works, from each time it starts: the person moving the view, or Stop, ends it.
+  const [following, setFollowing] = useState(true)
+  useEffect(() => {
+    if (followed !== undefined) setFollowing(true)
+  }, [followed !== undefined])
   const [panning, setPanning] = useState(false)
   const [entered, setEntered] = useState<string | null>(null)
   const [tool, setTool] = useState<Tool>('select')
@@ -355,11 +376,12 @@ export function DesignCanvas({
   // A design whose every board is a page is shown as a page, one board at a time: it has no canvas to go back to.
   const pages = design.boards.length > 0 && design.boards.every(board => board.page)
   const pageBoard = design.boards.find(board => board.file === aloneFile) ?? (pages ? design.boards[0]! : undefined)
-  // A page fills the view, as wide as it is; a fixed board fits in it, all of it seen.
-  const sized: AloneSize = aloneSize ?? (pageBoard?.page ? 'fill' : 'fit')
+  // A page fills the view, as wide as it is, and so does a tall desktop screen; any other board fits in it, all of it seen.
+  const sizedByItself: AloneSize = pageBoard && fillsByItself(pageBoard) ? 'fill' : 'fit'
+  const sized: AloneSize = aloneSize ?? sizedByItself
   const sizeAlone = (to: AloneSize) => {
     // The way its kind is by itself is not said: the link stays short.
-    setAloneSize(to === (pageBoard?.page ? 'fill' : 'fit') ? undefined : to)
+    setAloneSize(to === sizedByItself ? undefined : to)
     setAlonePan(0)
   }
   /** Show one board alone, or all of them again. */
@@ -1184,8 +1206,7 @@ export function DesignCanvas({
     )
     setSelectedMark(null)
     setTool('select')
-    ownPin.current = sent.comment.id
-    onFocus?.(sent.comment.id)
+    // The box closes; its pin stays, and the agent's cursor stands by it while it works on it.
     if (sent.warning !== undefined) setHint(sent.warning)
     return { ok: true }
   }
@@ -1237,6 +1258,49 @@ export function DesignCanvas({
     if (board) setView(fitView(board, size.w, size.h, MAX_SCALE, FIT_ROOM))
     else setHint('Select a board first, by its title: then ⇧2 zooms to it.')
   }
+
+  /** Go to a board: on the canvas, the view fits it; shown alone, it is shown in its place. `follow`: the agent's change, which keeps the view following it. */
+  const goToBoard = (file: string, followed = false) => {
+    const board = boardOf(file)
+    if (!board || size.w === 0) return
+    if (pageBoard) {
+      if (played || pageBoard.file === file) return
+      setAloneFile(file)
+      setAlonePan(0)
+      setPicked(null)
+      return
+    }
+    const next = fitView(board, size.w, size.h, 1, FIT_ROOM)
+    if (followed) {
+      moved.current = true
+      setViewState(next)
+    } else setView(next)
+  }
+  const goneTo = useRef(goTo?.n)
+  useEffect(() => {
+    if (goTo === undefined || goTo.n === goneTo.current) return
+    goneTo.current = goTo.n
+    goToBoard(goTo.file)
+    // `goToBoard` reads the canvas as it is when the page names the board.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goTo?.n])
+  // A board the agent wrote while it is followed: the view goes to it. Not one this page's own edits wrote.
+  const stampsSeen = useRef(written)
+  // When the agent was last seen at work: its last board and its end may come in the same read.
+  const workedAt = useRef(0)
+  if (followed !== undefined) workedAt.current = Date.now()
+  useEffect(() => {
+    const before = stampsSeen.current
+    stampsSeen.current = written
+    if (Date.now() - workedAt.current > FOLLOW_AFTER_MS || !following) return
+    const changed = design.boards.filter(board => written[board.file] !== undefined && written[board.file] !== before[board.file] && !owns[board.file]?.marks.includes(written[board.file]!))
+    if (changed.length > 0) goToBoard(changed.at(-1)!.file, true)
+    // Each new read of the boards is looked at once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [written])
+  const boardLinks = useMemo(() => ({ boards: design.boards, go: (file: string) => goToBoardNow.current(file) }), [design.boards])
+  const goToBoardNow = useRef(goToBoard)
+  goToBoardNow.current = goToBoard
 
   /** The address that opens the design on one board alone, in the view the board shows now. */
   const linkTo = (file: string) => {
@@ -1529,18 +1593,30 @@ export function DesignCanvas({
     return { groups: pinGroups(at, PIN_GAP, focused), away }
   })()
 
-  /** Where a comment's pin goes on the screen, and its card beside it, kept in the view: right of the pin, else left of it. */
+  /** The agent's cursor, while it works on an ask: by the pin of the newest ask waiting on it that is drawn. */
+  const working = (() => {
+    if (!work) return undefined
+    const waiting = comments.filter(comment => owed(comment) && pinned(comment)).sort((a, b) => (asksOf(a).at(-1)?.at ?? '').localeCompare(asksOf(b).at(-1)?.at ?? '')).at(-1)
+    const where = waiting && whereOf(waiting.board)
+    if (!waiting || !where) return undefined
+    const [x, y] = toScreen(where, waiting.at)
+    if (x < 0 || y < 0 || x > size.w || y > size.h) return undefined
+    // Right of the pin, its name with it; by the canvas's right edge, left of it.
+    const room = 30 + 24 + work.name.length * 7
+    return { name: work.name, x: x + room <= size.w ? x + 30 : x - room + 24, y: y - 6 }
+  })()
+
+  /** Where a comment's pin goes on the screen, and its card beside what it is about (the element, what was drawn), clear of it: never over it. */
   const draftAt = (made: Draft) => {
-    const point = made.file !== undefined && (made.element || goingWith(made.file).length > 0) ? pinAt(made.element, drawnOn(made.file), made.at) : made.at
+    const drawn = made.file !== undefined ? drawnOn(made.file) : []
+    const point = made.file !== undefined && (made.element || drawn.length > 0) ? pinAt(made.element, drawn, made.at) : made.at
     const at = onScreen(made.file, pointBox(point)) ?? { x: size.w / 2, y: size.h / 2 }
-    const [w, h, gap] = [288, 110, 10]
-    const left = at.x + 28 + gap + w <= size.w - 8 ? at.x + 28 + gap : Math.max(8, at.x - gap - w)
-    const top = Math.min(Math.max(8, at.y - 28), Math.max(8, size.h - h - 64))
-    return { pin: { left: at.x, top: at.y }, card: { left, top } }
+    const about = (made.element ? onScreen(made.file, made.element.rect) : drawn.length > 0 ? onScreen(made.file, marksBounds(drawn)!) : undefined) ?? { x: at.x, y: at.y - 28, w: 28, h: 28 }
+    return { pin: { left: at.x, top: at.y }, card: besideBox(about, { w: 288, h: 110 }, { w: size.w, h: size.h - 64 }) }
   }
 
   /**
-   * The thread open beside its pin: right of it, else left of it, kept in the view. None while its
+   * The thread open beside what its comment is about, clear of it, kept in the view. None while its
    * pin is not on the canvas. An ask of the whole design has no pin: its thread stands at the
    * canvas's top right, whatever is shown.
    */
@@ -1554,8 +1630,9 @@ export function DesignCanvas({
     const where = whereOf(comment.board)
     if (!where) return undefined
     const [x, y] = toScreen(where, comment.at)
-    const left = x + 20 + w <= free - 8 ? x + 20 : Math.max(8, Math.min(x - 12 - w, free - 8 - w))
-    const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - clear - 188))
+    // Beside what it is about, clear of it: the element, else what was drawn, else its pin.
+    const about = (comment.element ? onScreen(comment.board, comment.element.rect) : comment.marks.length > 0 ? onScreen(comment.board, marksBounds(comment.marks)!) : undefined) ?? { x, y: y - 28, w: 28, h: 28 }
+    const { left, top } = besideBox(about, { w, h: 200 }, { w: free, h: size.h - clear + 8 })
     return { left, top, maxHeight: Math.max(160, size.h - top - clear) }
   }
 
@@ -1587,6 +1664,7 @@ export function DesignCanvas({
   return (
     // The keyboard stays on the canvas when what had it goes (a comment's box closed or sent, a thread closed): not on the page's first press, a ring around it.
     <FocusHome landing={box} className="contents">
+    <BoardLinksContext.Provider value={boardLinks}>
     <div
       ref={box}
       tabIndex={-1}
@@ -1853,6 +1931,18 @@ export function DesignCanvas({
         const [x, y] = toScreen(where, pointer.at)
         return x < 0 || y < 0 || x > size.w || y > size.h ? null : <LiveCursor key={present.id} present={present} x={x} y={y} />
       })}
+      {followed !== undefined && following && (
+        <>
+          <div data-following aria-hidden className="pointer-events-none absolute inset-0 z-30 ring-2 ring-[#e8590c] ring-inset" />
+          <div role="status" data-canvas-tools className="absolute left-2 z-30 flex items-center gap-1.5 rounded-md bg-[#e8590c] py-0.5 pr-1 pl-2 text-xs font-medium text-white shadow-sm" style={{ top: pageBoard ? ALONE_BAR_H + 8 : 8 }}>
+            <span className="max-w-72 truncate">Following {followed}</span>
+            <button type="button" onClick={() => setFollowing(false)} className="focus-ring rounded-sm px-1 hover:bg-white/20">
+              Stop
+            </button>
+          </div>
+        </>
+      )}
+      {working && <AgentCursor name={working.name} x={working.x} y={working.y} />}
       {draft && (
         <CommentBox
           key={`${draft.file ?? ''}:${draft.at.join()}:${draft.element?.selector ?? ''}`}
@@ -1930,6 +2020,7 @@ export function DesignCanvas({
           {...(pages ? {} : { onBack: () => showAlone(undefined) })}
         />
       )}
+      {design.boards.length === 0 && onFirstBoard && <FirstBoard onPick={onFirstBoard} />}
       {(view || pageBoard) &&
         (onSend ? (
           <>
@@ -1944,6 +2035,7 @@ export function DesignCanvas({
           )
         ))}
     </div>
+    </BoardLinksContext.Provider>
     </FocusHome>
   )
 }

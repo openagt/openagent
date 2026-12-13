@@ -1,9 +1,11 @@
 import { ArrowLeft, ChevronDown, Play, RotateCcw } from 'lucide-react'
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, MenuTick, Segmented, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
 import type { Board } from '../src/design.js'
+import { ALONE_BAR_H } from './lib/play.js'
 import type { AloneSize } from './lib/states.js'
 
-// The bar over a board shown alone, as claude.ai's canvas has it: the way back to all the boards,
+// The bar over a board shown alone, as claude.ai's canvas has it, a strip of its own across the
+// view's top, the board under it and never under the bar: the way back to all the boards,
 // the board's title, which lists the others to switch to, and Fit or Fill: all of the board in the
 // view, or as wide as the view, scrolled within. A design that is pages only has no canvas to go
 // back to, and no arrow. Play has the boards clicked through as a prototype (`lib/play.ts`): the
@@ -34,7 +36,7 @@ export function AloneBar({
   onBack?: () => void
 }) {
   return (
-    <div data-canvas-tools role="toolbar" aria-label={`${board.title}: alone`} className="absolute top-2 left-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-default items-center gap-1 rounded-lg bg-card p-1 text-xs shadow-sm ring-1 ring-hairline">
+    <div data-canvas-tools role="toolbar" aria-label={`${board.title}: alone`} className="absolute inset-x-0 top-0 z-10 flex cursor-default items-center justify-center gap-1 border-b border-hairline bg-card px-2 text-xs" style={{ height: ALONE_BAR_H }}>
       {onBack && (
         <Tooltip>
           <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Back to all boards" onClick={onBack} />}>

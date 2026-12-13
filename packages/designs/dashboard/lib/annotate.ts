@@ -104,6 +104,23 @@ export function pinAt(element: PickedElement | undefined, marks: readonly Mark[]
   return [Math.round(pressed[0]), Math.round(pressed[1])]
 }
 
+/**
+ * Where a card of `card`'s size stands beside a box on the screen, as claude.ai's canvas opens a
+ * comment: clear of what it is about, so it never covers it. At the box's right; else its left;
+ * else under it; else over it; and when none has room, under it, kept in the view. `view`: the room
+ * there is, less what a panel covers at its right and the stack at its foot.
+ */
+export function besideBox(box: Box, card: { w: number; h: number }, view: { w: number; h: number }, gap = 12): { left: number; top: number } {
+  const edge = 8
+  const across = (top: number) => Math.min(Math.max(edge, top), Math.max(edge, view.h - card.h - edge))
+  const along = (left: number) => Math.min(Math.max(edge, left), Math.max(edge, view.w - card.w - edge))
+  if (box.x + box.w + gap + card.w <= view.w - edge) return { left: box.x + box.w + gap, top: across(box.y) }
+  if (box.x - gap - card.w >= edge) return { left: box.x - gap - card.w, top: across(box.y) }
+  if (box.y + box.h + gap + card.h <= view.h - edge) return { left: along(box.x + box.w - card.w), top: box.y + box.h + gap }
+  if (box.y - gap - card.h >= edge) return { left: along(box.x + box.w - card.w), top: box.y - gap - card.h }
+  return { left: along(box.x + box.w - card.w), top: across(box.y + box.h + gap) }
+}
+
 /** How tall a board's title row is on the screen, its icons with it. */
 export const TITLE_H = 20
 

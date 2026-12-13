@@ -28,13 +28,14 @@ import { designsClient } from './lib/client.js'
 import { EXPORTS, downloadDesign } from './lib/export.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
+import { BoardLinksContext } from './lib/boardlinks.js'
 import { useComments } from './lib/comments.js'
 import { PANEL_ROOM, staysBeside } from './lib/panel.js'
 import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { PeopleHere } from './LivePeople.js'
-import { useReach } from './lib/reach.js'
+import { AN_AGENT, useReach } from './lib/reach.js'
 import { boardViewOf, statesOf, withBoardView, withStates, type BoardView } from './lib/states.js'
 import { designPath } from './lib/route.js'
 import { boardsWords, statusTone, writingBoard } from './lib/words.js'
@@ -84,6 +85,9 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
     host.adjustPage(undefined, withBoardView(window.location.search, view))
   }
   const [focused, setFocused] = useState<string | undefined>(comment)
+  // A board named in an answer of the page's list of asks, pressed: the canvas goes to it.
+  const [goTo, setGoTo] = useState<{ file: string; n: number } | undefined>(undefined)
+  const boardLinks = useMemo(() => ({ boards: made?.boards ?? [], go: (file: string) => setGoTo(was => ({ file, n: (was?.n ?? 0) + 1 })) }), [made?.boards])
   // What is open over the canvas's top right, under the bar's buttons: the list of comments, or every ask so far. One takes the other's place.
   const [panel, setPanel] = useState<'comments' | 'asks' | undefined>(undefined)
   // The comment whose row of the list is pointed at.
@@ -193,14 +197,21 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onSend={thread.send}
             onHand={(file, element, edit) => thread.hand(file, element, edit).then(done => (void reload(), done))}
             onBoards={boards}
+            onFirstBoard={kind => designsClient(host).addBoard(projectId, { folder, kind }).then(async done => (done.ok ? (await reload(), { ok: true as const }) : done))}
             work={work}
             reach={reach}
             room={room}
             start={boardView}
+            goTo={goTo}
+            followed={work ? (work.name === AN_AGENT ? 'the agent' : work.name) : working && agent ? sessionName(agent) : undefined}
             onView={onView}
             className="flex-1"
           />
-          {panel === 'asks' && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={openFrom} onClose={() => setPanel(undefined)} presses={presses} />}
+          {panel === 'asks' && (
+            <BoardLinksContext.Provider value={boardLinks}>
+              <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={openFrom} onClose={() => setPanel(undefined)} presses={presses} />
+            </BoardLinksContext.Provider>
+          )}
           {panel === 'comments' && (
             <CommentsList
               comments={thread.comments}

@@ -37,6 +37,9 @@ export interface AskWork {
   stop: () => Promise<{ ok: true } | { ok: false; error: string }>
 }
 
+/** What the agent at work is called while its session is not known yet (a new one starting). */
+export const AN_AGENT = 'The agent'
+
 /**
  * How long a fresh ask is on its way: its session not seen at work in that time, nobody is at work
  * on it, and it is not answered.
@@ -102,7 +105,7 @@ export function useReach(host: ModuleHost, projectId: string, design: Design | u
     if (done.ok) setTaken(asked)
     return done
   }, [host, projectId])
-  const name = asked === undefined || !(running || waking) ? undefined : agent ? sessionName(agent) : 'The agent'
+  const name = asked === undefined || !(running || waking) ? undefined : agent ? sessionName(agent) : AN_AGENT
   const work = useMemo((): AskWork | undefined => (name === undefined ? undefined : { name, ...(waking ? { waking: true as const } : {}), stop }), [name, waking, stop])
   return { session, agent, reach: agent === undefined && session !== undefined ? undefined : reachWords(agent), work }
 }

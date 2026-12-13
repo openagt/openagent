@@ -5,10 +5,10 @@ import type { Present } from './lib/live.js'
 // pointer is, with their name, and their pictures together in the header.
 
 /** Someone else's pointer on the canvas, at `x`, `y` of the canvas's box: an arrow in their colour and their name. */
-export function LiveCursor({ present, x, y }: { present: Present; x: number; y: number }) {
+export function LiveCursor({ present, x, y, agent = false }: { present: Pick<Present, 'person' | 'colour'>; x: number; y: number; agent?: boolean }) {
   const name = present.person.name ?? present.person.login
   return (
-    <div data-live-cursor={present.person.login} aria-hidden className="pointer-events-none absolute top-0 left-0 z-20 transition-transform duration-100 ease-linear" style={{ transform: `translate(${x}px, ${y}px)` }}>
+    <div {...(agent ? { 'data-agent-cursor': '' } : { 'data-live-cursor': present.person.login })} aria-hidden className="pointer-events-none absolute top-0 left-0 z-20 transition-transform duration-100 ease-linear" style={{ transform: `translate(${x}px, ${y}px)` }}>
       <svg width="16" height="18" viewBox="0 0 16 18" className="drop-shadow-sm">
         <path d="M1 1 L1 15 L5 11.5 L8 17 L10.5 16 L7.6 10.4 L13 10 Z" fill={present.colour} stroke="white" strokeWidth="1.25" strokeLinejoin="round" />
       </svg>
@@ -17,6 +17,14 @@ export function LiveCursor({ present, x, y }: { present: Present; x: number; y: 
       </span>
     </div>
   )
+}
+
+/** The colour of the agent's cursor: none of the people's. */
+export const AGENT_COLOUR = '#e8590c'
+
+/** The agent's cursor, as claude.ai's canvas draws Claude's: by the pin of the ask it works on, with its session's name. */
+export function AgentCursor({ name, x, y }: { name: string; x: number; y: number }) {
+  return <LiveCursor present={{ person: { login: 'agent', name }, colour: AGENT_COLOUR }} x={x} y={y} agent />
 }
 
 /** The most pictures shown before the rest are counted. */

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-libra
 import { forgetRemembered } from '@openagt/ui/module'
 import { renderWithHost } from '@openagt/ui/module/testing'
 import { DesignCanvas } from './DesignCanvas.js'
-import { filledPlace } from './lib/play.js'
+import { filledPlace, fillsByItself } from './lib/play.js'
 import { designsHost } from './test-host.js'
 import type { Comment } from '../src/thread.js'
 
@@ -152,28 +152,32 @@ describe('the boards played', () => {
     // A fixed board, 1280 wide in a view of 1000: scaled to it, its frame as tall as what the view shows of it.
     show({ start: { board: 'landing.html', size: 'fill', play: true } })
     const fixed = (await screen.findByTitle('Landing')) as HTMLIFrameElement
-    expect([px(alone()!.style.left), px(alone()!.style.top), px(alone()!.style.width), px(alone()!.style.height)]).toEqual([0, 48, 1000, 552])
+    expect([px(alone()!.style.left), px(alone()!.style.top), px(alone()!.style.width), px(alone()!.style.height)]).toEqual([0, 40, 1000, 560])
     expect(px(fixed.style.width)).toBe(1280)
-    expect(px(fixed.style.height)).toBeCloseTo(552 * 1.28, 3)
+    expect(px(fixed.style.height)).toBeCloseTo(560 * 1.28, 3)
     expect(fixed.style.transform).toBe('scale(0.78125)')
     // Fitted, it is as it is alone: all of it in the view.
     fireEvent.click(screen.getByRole('radio', { name: 'Fit' }))
-    expect(px(alone()!.style.width)).toBeCloseTo(1280 * (488 / 800), 1)
+    expect(px(alone()!.style.width)).toBeCloseTo(1280 * (480 / 800), 1)
     cleanup()
 
     // A page fills by itself: laid out at the view's width, not scaled.
     show({ start: { board: 'landing.html', play: true } }, { ...DESIGN, boards: [{ ...LANDING, page: true }, BOOKING] })
     const page = (await screen.findByTitle('Landing')) as HTMLIFrameElement
-    expect([px(alone()!.style.left), px(alone()!.style.width), px(alone()!.style.height)]).toEqual([0, 1000, 552])
-    expect([px(page.style.width), px(page.style.height), page.style.transform]).toEqual([1000, 552, ''])
+    expect([px(alone()!.style.left), px(alone()!.style.width), px(alone()!.style.height)]).toEqual([0, 1000, 560])
+    expect([px(page.style.width), px(page.style.height), page.style.transform]).toEqual([1000, 560, ''])
     // Not played, it has room around it.
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     expect([px(alone()!.style.left), px(alone()!.style.width)]).toEqual([24, 952])
   })
 
+  test('a page, and a desktop screen taller than wide, fill the view by themselves; any other board fits', () => {
+    expect([fillsByItself({ page: true, w: 1280, h: 800 }), fillsByItself({ w: 1280, h: 4200 }), fillsByItself({ w: 1280, h: 800 }), fillsByItself({ w: 390, h: 844 })]).toEqual([true, true, false, false])
+  })
+
   test('where a board played stands when it fills the view', () => {
-    expect(filledPlace({ ...LANDING, page: true }, { w: 1000, h: 600 }, [0, 120])).toEqual({ file: 'landing.html', left: 0, top: 48, w: 1000, h: 552, scale: 1, scrollX: 0, scrollY: 120 })
+    expect(filledPlace({ ...LANDING, page: true }, { w: 1000, h: 600 }, [0, 120])).toEqual({ file: 'landing.html', left: 0, top: 40, w: 1000, h: 560, scale: 1, scrollX: 0, scrollY: 120 })
     // A phone's board in a wide view: drawn bigger, its frame showing as much of it as the view has room for.
-    expect(filledPlace({ ...LANDING, w: 400, h: 800 }, { w: 1000, h: 600 }, [0, 0])).toEqual({ file: 'landing.html', left: 0, top: 48, w: 400, h: 220.8, scale: 2.5, scrollX: 0, scrollY: 0 })
+    expect(filledPlace({ ...LANDING, w: 400, h: 800 }, { w: 1000, h: 600 }, [0, 0])).toEqual({ file: 'landing.html', left: 0, top: 40, w: 400, h: 224, scale: 2.5, scrollX: 0, scrollY: 0 })
   })
 })
