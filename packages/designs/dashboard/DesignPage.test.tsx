@@ -218,9 +218,19 @@ describe("a design's comments", () => {
     fireEvent.pointerEnter(row)
     await waitFor(() => expect(document.querySelector('[data-marks="c1"]')).toBeTruthy())
     fireEvent.pointerLeave(row)
+    expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent, 'fitted: too small to read').toBe('34%')
     fireEvent.click(within(row).getByRole('button', { name: /Make the button green/ }))
     const thread = await screen.findByRole('region', { name: /^Thread: Make the button green/ })
-    expect(screen.queryByRole('region', { name: 'All comments' }), 'the list makes way for the thread').toBeNull()
+    // The list stays open, the comment's row marked; the canvas zooms in on its pin, left of the list, and its thread stands between the two.
+    expect(screen.getByRole('region', { name: 'All comments' })).toBe(list)
+    expect(row.getAttribute('aria-current')).toBe('true')
+    expect(list.querySelectorAll('[aria-current]')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('50%')
+    const pin = document.querySelector<HTMLElement>('[data-pin="c1"]')!
+    const [pinLeft, threadLeft] = [Number.parseFloat(pin.style.left), Number.parseFloat(thread.style.left)]
+    expect(pinLeft).toBeGreaterThan(0)
+    expect(threadLeft).toBeGreaterThan(pinLeft)
+    expect(threadLeft + 320, 'the thread ends where the list, 320 wide and 8 from the right of 1000, starts').toBeLessThanOrEqual(1000 - 328)
     expect(thread.textContent).toContain('Done: A2 has it green.')
     expect(thread.textContent).toContain('Cart page design')
     fireEvent.click(within(thread).getByRole('button', { name: 'Close the thread' }))
@@ -229,6 +239,18 @@ describe("a design's comments", () => {
     fireEvent.change(reply, { target: { value: 'Bolder still' } })
     fireEvent.keyDown(reply, { key: 'Enter' })
     await waitFor(() => expect(host.call).toHaveBeenCalledWith('p', 'reply', { folder: '2026-12-11_cart', id: 'c2', text: 'Bolder still' }))
+  })
+
+  test('on a canvas too narrow for the list and a thread side by side, the list makes way for the thread', async () => {
+    const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(560)
+    try {
+      const design = listed('2026-12-11_cart', { title: 'Cart page options', session: 'run-1' })
+      renderWithHost(<DesignPage projectId="p" folder="2026-12-11_cart" />, designsHost(name => (name === 'design' ? design : name === 'comments' ? [ASKED] : null)))
+      expect(await openThread(/Make the button green/)).toBeTruthy()
+      expect(screen.queryByRole('region', { name: 'All comments' })).toBeNull()
+    } finally {
+      width.mockRestore()
+    }
   })
 
   test('while the agent works on an ask: "Thinking…" over the toolbar, with Stop, which stops its session; in the thread that waits, a row of the agent’s, "Working…"; not working, the answer is owed', async () => {

@@ -640,13 +640,14 @@ describe('a thread open', () => {
     replies: [{ by: { name: 'Agent', session: 'run-1' }, at: '2026-12-12T10:02:00.000Z', text: 'Done: it is green.', agent: true, changed: ['a.html'] }],
   }
 
-  function opened(comment: Comment = ASKED) {
+  /** The canvas with one comment, open from the start; `closed`, not open yet. */
+  function opened(comment: Comment = ASKED, closed = false) {
     const onFocus = vi.fn()
     const onReply = vi.fn(async () => ({ ok: true as const, comment }))
     const presses = { onResolve: vi.fn(async () => ({ ok: true as const })), onEdit: vi.fn(async () => ({ ok: true as const })), onDelete: vi.fn(async () => ({ ok: true as const })), onUndo: vi.fn(async () => ({ ok: true as const })), onRethink: vi.fn(async () => ({ ok: true as const, comment })) }
     const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
     const canvas = (focused: string | undefined) => <DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[comment]} focused={focused} onFocus={onFocus} onSend={vi.fn()} onReply={onReply} presses={() => presses} />
-    const { rerender } = renderWithHost(canvas('c1'), host)
+    const { rerender } = renderWithHost(canvas(closed ? undefined : 'c1'), host)
     return { onFocus, onReply, presses, rerender, canvas }
   }
 
@@ -720,8 +721,7 @@ describe('a thread open', () => {
 
   test('its pin out of view, "More comments" says so, and goes to it; opened, the canvas moves to it', async () => {
     const far: Comment = { ...ASKED, at: [1270, 790] }
-    const { rerender, canvas, onFocus } = opened({ ...far })
-    rerender(canvas(undefined))
+    const { rerender, canvas, onFocus } = opened({ ...far }, true)
     await screen.findByTitle('A · Side')
     const pin = () => document.querySelector<HTMLElement>('[data-pin="c1"]')
     expect(Number.parseFloat(pin()!.style.left), 'fitted: in the canvas’s right part, where the thread has no room').toBeGreaterThan(1000 - 360)
@@ -732,6 +732,35 @@ describe('a thread open', () => {
     rerender(canvas('c1'))
     await waitFor(() => expect(Number.parseFloat(pin()!.style.left)).toBeLessThan(1000 - 360))
     expect(screen.queryByRole('button', { name: /^More comments/ })).toBeNull()
+  })
+
+  test('opened from beside the canvas (the page’s list, a link), its board too small to read, the canvas zooms in on its pin, and its thread stands clear of the page’s panel; opened by its own pin, the canvas stays as it is', async () => {
+    // A link opens the canvas on it: fitted at 34%, it zooms to 50% at once, the pin staying where it is.
+    const { rerender, canvas, onFocus } = opened()
+    const thread = () => screen.findByRole('region', { name: /^Thread: Make it green/ })
+    const percent = () => screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent
+    await thread()
+    expect(percent()).toBe('50%')
+    // Its own pin pressed: nothing zooms.
+    rerender(canvas(undefined))
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
+    expect(percent()).toBe('34%')
+    fireEvent.click(document.querySelector<HTMLElement>('[data-pin="c1"]')!)
+    expect(onFocus).toHaveBeenLastCalledWith('c1')
+    rerender(canvas('c1'))
+    await thread()
+    expect(percent()).toBe('34%')
+    cleanup()
+
+    // A panel of the page over the canvas's right 328: a pin under it is moved left of it, the thread between the two.
+    const under: Comment = { ...ASKED, at: [1200, 100] }
+    const host = designsHost((name, input) => (name === 'board' ? { html: `<p>${String(input['file'])}</p>` } : null))
+    renderWithHost(<DesignCanvas design={DESIGN} written={{ 'today.html': '1', 'a.html': '2' }} at={{ projectId: 'p', folder: '2026-12-11_cart' }} fitKey="cart" comments={[under]} focused="c1" aside={328} onFocus={vi.fn()} />, host)
+    const beside = await thread()
+    const pin = Number.parseFloat(document.querySelector<HTMLElement>('[data-pin="c1"]')!.style.left)
+    expect(pin).toBeLessThan(1000 - 328 - 320)
+    expect(Number.parseFloat(beside.style.left)).toBeGreaterThan(pin)
+    expect(Number.parseFloat(beside.style.left) + 320).toBeLessThanOrEqual(1000 - 328)
   })
 
   test('pins: the writer’s first letter, a dot while an answer is owed; near ones are one, with how many, which zooms in to them', async () => {

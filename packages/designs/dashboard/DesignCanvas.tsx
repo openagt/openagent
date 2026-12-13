@@ -86,7 +86,9 @@ import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM
 // it, a drag draws with the pen's look and opens the box beside what was drawn, which is taken back
 // if the box is closed unsent. Each comment is a pin on its board, its card on hover; its marks are
 // drawn while it is open or pointed at. The pins drawn are the ones the page lists (`pins`): unsaid,
-// the threads not resolved.
+// the threads not resolved. A comment opened from beside the canvas (the page's list of comments, its
+// asks, a link) is gone to: the canvas moves to its pin, zooming in if its board is too small to read,
+// and its thread opens beside it, clear of the page's panel (`aside`).
 
 /** Whose design it is: its project, and its folder. */
 export interface CanvasAt {
@@ -106,6 +108,9 @@ const BAR_H = 40
 
 /** Pins nearer than this on the screen are drawn as one, with how many. */
 const PIN_GAP = 22
+
+/** A board drawn smaller than this is too small to read what a comment is about: a comment opened from beside the canvas zooms in to it. */
+const READ_SCALE = 0.5
 
 /** How far a press may move and still be a click, not a drag. */
 const CLICK_SLOP = 3
@@ -185,6 +190,7 @@ export function DesignCanvas({
   focused,
   lit,
   onFocus,
+  aside = 0,
   states = {},
   onState,
   onSend,
@@ -221,6 +227,8 @@ export function DesignCanvas({
   /** The comment pointed at beside the canvas (its card in the comments panel): its marks drawn clearly. */
   lit?: string | undefined
   onFocus?: (id: string | undefined) => void
+  /** How much of the canvas's width a panel of the page covers, at its right (the list of comments, the asks): a thread opens clear of it. */
+  aside?: number
   /** The state each board starts in, by its file: a link's, or the open comment's. */
   states?: Readonly<Record<string, string>>
   /** A board said its state. */
@@ -588,8 +596,11 @@ export function DesignCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, entered, drawings, selectedMark, picked, focused, onFocus, onSend, tool, aloneFile, playing, pages, pageBoard, view, size.w, size.h, boundsKey, askOpen, pointing])
 
-  // A thread opened, its pin out of the way, the canvas moves to it: the pin left of the middle, the thread beside it.
+  // A thread opened, its pin out of the way, the canvas moves to it: the pin left of the middle of
+  // what a panel of the page leaves, the thread beside it. Opened from beside the canvas (the list of
+  // comments, the asks, a link), not by its own pin, its board too small to read, the canvas zooms in on the pin first.
   const pannedTo = useRef<string | undefined>(undefined)
+  const ownPin = useRef<string | undefined>(undefined)
   useEffect(() => {
     if (focused === undefined) pannedTo.current = undefined
     if (focused === undefined || pannedTo.current === focused || !view || pageBoard || !focusedComment) return
@@ -597,11 +608,13 @@ export function DesignCanvas({
     if (!where) return
     pannedTo.current = focused
     const [x, y] = toScreen(where, focusedComment.at)
-    const seen = x >= 24 && x <= size.w - 360 && y >= 40 && y <= size.h - 240
-    if (!seen) setView(panBy(view, Math.round(Math.min(size.w * 0.4, size.w - 360) - x), Math.round(size.h * 0.3 - y)))
-    // `view` is read as it is when a thread opens, not followed.
+    const free = size.w - aside
+    const seen = x >= 24 && x <= free - 360 && y >= 40 && y <= size.h - 240
+    const near = ownPin.current !== focused && view.scale < READ_SCALE ? zoomAt(view, x, y, READ_SCALE / view.scale) : view
+    if (!seen || near !== view) setView(seen ? near : panBy(near, Math.round(Math.min(free * 0.4, free - 360) - x), Math.round(size.h * 0.3 - y)))
+    // `view` is read as it is when a thread opens (once the canvas has one), not followed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focused, focusedComment, size.w, size.h])
+  }, [focused, focusedComment, size.w, size.h, aside, view === null])
 
   useEffect(() => {
     if (hint === null) return
@@ -1151,6 +1164,7 @@ export function DesignCanvas({
     )
     setSelectedMark(null)
     setTool('select')
+    ownPin.current = sent.comment.id
     onFocus?.(sent.comment.id)
     if (sent.warning !== undefined) setHint(sent.warning)
     return { ok: true }
@@ -1505,7 +1519,9 @@ export function DesignCanvas({
     if (!where) return undefined
     const [x, y] = toScreen(where, comment.at)
     const w = 320
-    const left = x + 20 + w <= size.w - 8 ? x + 20 : Math.max(8, x - 12 - w)
+    // Clear of a panel of the page at the canvas's right.
+    const free = size.w - aside
+    const left = x + 20 + w <= free - 8 ? x + 20 : Math.max(8, Math.min(x - 12 - w, free - 8 - w))
     // Its foot above the toolbar, and above the stack over it when there is one.
     const clear = Math.max(72, foot + 12)
     const top = Math.min(Math.max(8, y - 28), Math.max(8, size.h - clear - 188))
@@ -1744,7 +1760,10 @@ export function DesignCanvas({
             at={[group[0]!.x, group[0]!.y]}
             index={comments.findIndex(comment => comment.id === group[0]!.id) + 1}
             focused={group[0]!.id === focused}
-            onClick={() => onFocus?.(group[0]!.id === focused ? undefined : group[0]!.id)}
+            onClick={() => {
+              ownPin.current = group[0]!.id
+              onFocus?.(group[0]!.id === focused ? undefined : group[0]!.id)
+            }}
             onPointed={pointed => setPinLit(was => (pointed ? group[0]!.id : was === group[0]!.id ? undefined : was))}
           />
         ) : (

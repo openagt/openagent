@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import {
   Badge,
@@ -22,6 +22,7 @@ import {
 import { statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'
+import { PANEL_ROOM, staysBeside } from './lib/panel.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
 import { useReach } from './lib/reach.js'
@@ -92,7 +93,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
   )
 }
 
-/** The design shown, on its canvas with its tools; a comment opened from its pin shows its thread beside it. */
+/** The design shown, on its canvas with its tools; a comment opened from its pin, or from the list of comments, shows its thread beside its pin. */
 function PaneCanvas({ projectId, read, design, working, reload }: { projectId: string; read: DesignRead; design: Design; working: boolean; reload: () => unknown }) {
   const host = useModuleHost()
   const boards = useMemo(() => boardActs(host, projectId, read.folder, reload), [host, projectId, read.folder, reload])
@@ -107,9 +108,10 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
   const [listed, setListed] = useState(false)
   const [shown, setShown] = useState<Shown>('open')
   const [pins, setPins] = useState(true)
+  const canvas = useRef<HTMLDivElement>(null)
   const presses = (id: string) => ({ onResolve: (resolved: boolean) => thread.resolve(id, resolved), onEdit: (text: string) => thread.edit(id, text), onDelete: () => thread.remove(id), onUndo: (reply: number, undone: boolean) => thread.undo(id, reply, undone), onRethink: () => thread.rethink(id) })
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div ref={canvas} className="relative flex min-h-0 flex-1">
       <DesignCanvas
         design={design}
         written={read.written}
@@ -121,6 +123,7 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
         people={people}
         focused={focused}
         onFocus={setFocused}
+        aside={listed ? PANEL_ROOM : 0}
         read={thread.read}
         onReply={thread.reply}
         presses={presses}
@@ -147,7 +150,8 @@ function PaneCanvas({ projectId, read, design, working, reload }: { projectId: s
           onShown={setShown}
           onOpen={id => {
             setFocused(id)
-            setListed(false)
+            // The list stays open beside the thread where the tab is wide enough for both.
+            if (!staysBeside(canvas.current)) setListed(false)
           }}
           onResolve={thread.resolve}
           onClose={() => setListed(false)}

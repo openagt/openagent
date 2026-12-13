@@ -28,7 +28,8 @@ import { pictureOf, type People } from './lib/people.js'
 // A design's comments, as claude.ai's canvas lists them: the Comments button's menu (show all the
 // comments, hide their pins, resolve them all), and the list it opens over the canvas: a row for
 // each, who wrote it, when and on which board, its words and how many replies it has, the newest
-// first; a press on a row opens its thread beside its pin. The list says which it holds: the open
+// first; a press on a row opens its thread beside its pin, the list staying open, its row marked,
+// where the canvas is wide enough for both. The list says which it holds: the open
 // ones, the resolved, your own, or all; the canvas pins the ones listed.
 
 /** Which comments are listed, and pinned on the canvas: the open ones, the resolved, your own, or all. */

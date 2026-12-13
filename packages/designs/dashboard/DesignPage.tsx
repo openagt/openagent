@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Loader2, Share2 } from 'lucide-react'
 import {
   Badge,
@@ -29,6 +29,7 @@ import { EXPORTS, downloadDesign } from './lib/export.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { designAsks } from './lib/asks.js'
 import { useComments } from './lib/comments.js'
+import { PANEL_ROOM, staysBeside } from './lib/panel.js'
 import { GONE_SESSION, sessionName, useAgent } from './lib/list.js'
 import { usePeople } from './lib/people.js'
 import { useDesignRoom } from './lib/live.js'
@@ -46,7 +47,7 @@ const READ_EVERY_MS = 3_000
  * where it stands, the session that made it and how many boards it has, Comments, a Pick… of its
  * options, and Share: Copy link, and the design as a PNG, a PDF or its HTML files. Comments' menu shows all the comments in a list over the canvas (which
  * says which it lists, and the canvas pins), hides their pins, or resolves them all; a comment opens
- * as its thread beside its pin. An answer of the agent's that comes while the page is open is said at
+ * as its thread beside its pin, the canvas moved to it, the list staying open with its row marked. An answer of the agent's that comes while the page is open is said at
  * the canvas's foot, with Undo; the clock in the bar opens every ask so far under it, where the
  * list of comments opens too, each with its Undo. A
  * link to a comment opens the design on it. Read again every few seconds, so a design being written fills in, and the
@@ -84,6 +85,14 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
   const [panel, setPanel] = useState<'comments' | 'asks' | undefined>(undefined)
   // The comment whose row of the list is pointed at.
   const [lit, setLit] = useState<string | undefined>(undefined)
+  const canvas = useRef<HTMLDivElement>(null)
+  /** Open a comment from a panel: the panel stays open beside its thread, where the canvas is wide enough for both. */
+  const openFrom = (id: string) => {
+    setFocused(id)
+    if (staysBeside(canvas.current)) return
+    setPanel(undefined)
+    setLit(undefined)
+  }
   // Which comments the list holds and the canvas pins, and whether it pins any.
   const [shown, setShown] = useState<Shown>('open')
   const [pins, setPins] = useState(true)
@@ -159,7 +168,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
       }
     >
       {made ? (
-        <div className="relative flex min-w-0 flex-1">
+        <div ref={canvas} className="relative flex min-w-0 flex-1">
           <DesignCanvas
             design={made}
             written={read.written}
@@ -172,6 +181,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             focused={focused}
             lit={lit}
             onFocus={setFocused}
+            aside={panel !== undefined ? PANEL_ROOM : 0}
             read={thread.read}
             onReply={thread.reply}
             presses={presses}
@@ -187,7 +197,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
             onView={onView}
             className="flex-1"
           />
-          {panel === 'asks' && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={setFocused} onClose={() => setPanel(undefined)} presses={presses} />}
+          {panel === 'asks' && <AsksCard asks={asks} work={work} onAgain={(id, text) => void thread.reply(id, text)} onOpen={openFrom} onClose={() => setPanel(undefined)} presses={presses} />}
           {panel === 'comments' && (
             <CommentsList
               comments={thread.comments}
@@ -196,11 +206,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
               open={focused}
               shown={shown}
               onShown={setShown}
-              onOpen={id => {
-                setFocused(id)
-                setPanel(undefined)
-                setLit(undefined)
-              }}
+              onOpen={openFrom}
               onResolve={thread.resolve}
               onPointed={setLit}
               onClose={() => setPanel(undefined)}
