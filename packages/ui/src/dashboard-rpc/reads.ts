@@ -102,7 +102,7 @@ export async function onRunCheckout(projectId: string, agentId: string): Promise
 
 /**
  * The end of one run's events, as a page opens on it (`log-window.ts`): its last turn or so, as its
- * host says them, each call without what it was given whole and what it printed. An empty window
+ * host says them, each call without what it printed. An empty window
  * when the run or project is gone.
  */
 export async function onAgent(projectId: string, agentId: string): Promise<LogWindow> {
@@ -119,7 +119,7 @@ export async function onAgentBefore(projectId: string, agentId: string, before: 
   return windowBefore(await runEventsOf(projectId, agentId), before, upTo)
 }
 
-/** What one call of a run was given, whole, and what it printed: a page is sent neither until the call's row is opened. */
+/** What one call of a run printed: a page is not sent it until the call's row is opened. */
 export async function onCallDetail(projectId: string, agentId: string, callId: string): Promise<CallDetail> {
   return callDetail(await runEventsOf(projectId, agentId), String(callId))
 }

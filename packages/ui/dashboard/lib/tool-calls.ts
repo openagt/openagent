@@ -33,8 +33,6 @@ export interface Call {
   summary?: string
   id?: string
   output?: CallOutput
-  /** The page was sent the call without `whole`: the opened row reads it. */
-  held?: true
   /** When it was made. */
   at?: string
 }

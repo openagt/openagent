@@ -683,16 +683,16 @@ export type DriverEvent =
    * is not all of it (a command of several lines, or a long one); it is cut too, to the size limit
    * of an output. `id` is the call's own id in its CLI, the one its `output` event names.
    * `summary` is the coding agent's own few words for what the call does ("List project files"),
-   * when it gave some beside the detail. `held` is no driver's to set: a reader that hands the
-   * event on without its `whole` (a page that asks for it when the call is opened) says so with it.
+   * when it gave some beside the detail.
    */
-  | { type: 'action'; label: string; detail?: string; whole?: string; summary?: string; id?: string; subagent?: string; held?: true }
+  | { type: 'action'; label: string; detail?: string; whole?: string; summary?: string; id?: string; subagent?: string }
   /**
    * What a tool call gave back once it was over: `id` is its `action`'s, `text` is what it printed,
    * cut to a size limit (`cutOutput`). `failed` says the call failed; `exitCode` is the command's
    * exit code, for a CLI that reports one. `changed` is the files the call changed, as its CLI
    * reports them: an edit, a write, a patch. A call that gave nothing back and changed no file has
-   * no `output`. `held`, as on its `action`: the event was handed on without its `text`.
+   * no `output`. `held` is no driver's to set: a reader that hands the event on without its `text`
+   * (a page that asks for it when the call is opened) says so with it.
    *
    * `seen` is the images the call gave back to the agent, which its driver says; the session's log
    * keeps them and writes none of it in the diary. `images` is no driver's to set either: it is what

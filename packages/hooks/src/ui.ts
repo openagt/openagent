@@ -428,8 +428,8 @@ export interface ViewPlaces {
   /**
    * A card in a run's chat, under a row of the agent's steps: what the steps made, as the module's
    * own server part knows it (designs': a card of each design the agent put while they ran). A
-   * command's text says too little for it: the page holds one line of it, cut short. Drawn under
-   * every row with a step that gave back; a module with nothing to show there draws nothing.
+   * command's text says too little for it: a long one comes cut. Drawn under every row with a
+   * step that gave back; a module with nothing to show there draws nothing.
    */
   'chat.call': { entry: { id: string }; props: UiCallProps }
   /**

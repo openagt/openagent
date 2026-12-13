@@ -4,9 +4,8 @@ import { limitGoOn, type DriverEvent, type RunEvent } from '@openagt/hooks'
 // it, from its first line, before it showed anything waited longer the longer the run was: 1,800
 // lines and 1.2 MB for a session of two hours, most of it what its commands printed, behind rows
 // nobody had opened. So the page is sent the log's end (its last turn or so), the lines before
-// that a batch at a time as the person scrolls up to them, and what a call was given and printed
-// when its row is opened. Pure, and shared by the daemon, which cuts the windows, and the page,
-// which joins them.
+// that a batch at a time as the person scrolls up to them, and what a call printed when its row
+// is opened. Pure, and shared by the daemon, which cuts the windows, and the page, which joins them.
 
 /**
  * A run of a log's lines, by their places in the whole log, with what the page reads of the lines
@@ -94,19 +93,16 @@ export function olderFrom(events: readonly RunEvent[], before: number = events.l
 }
 
 /**
- * An event as a page is sent it: a call without the whole of what it was given, its output
- * without what it printed, each marked `held`. The page asks for them when the call's row is
- * opened ({@link callDetail}). A call with no id cannot be asked for, and keeps what it has.
+ * An event as a page is sent it: a call's output without what it printed, marked `held`. The page
+ * asks for it when the call's row is opened ({@link callDetail}). The call itself is sent as it
+ * is, with what it was given whole: the chat reads a turn's command lines with no row opened
+ * (a module's message, whether the agent answered it in the module's own place), and the one
+ * line a call's row shows is cut too short for that.
  */
 export function withoutLongTexts(event: RunEvent): RunEvent {
   if (event.kind !== 'driver') return event
   const driven = event.event
-  if (driven.type === 'output' && driven.text !== '') return { ...event, event: { ...driven, text: '', held: true } }
-  if (driven.type === 'action' && driven.whole !== undefined && driven.id !== undefined) {
-    const { whole: _whole, ...call } = driven
-    return { ...event, event: { ...call, held: true } }
-  }
-  return event
+  return driven.type === 'output' && driven.text !== '' ? { ...event, event: { ...driven, text: '', held: true } } : event
 }
 
 /** What a line before a window says that the page still reads: see {@link LogWindow.earlier}. `inTurn`: the line is of the turn the window cuts through. */
@@ -179,20 +175,14 @@ export function reachingBack(window: LogWindow, other: LogWindow | null | undefi
   return { from: other.from, turns: other.turns, earlier: other.earlier, sent: other.sent, events: [...other.events.slice(0, window.from - other.from), ...window.events] }
 }
 
-/** What a call was given, whole, and what it printed: what a page holds back until the call's row is opened. */
+/** What a call printed: what a page holds back until the call's row is opened. */
 export interface CallDetail {
-  whole?: string
   output?: string
 }
 
-/** What the call `id` of a log was given and gave back; nothing of a call the log does not hold. */
+/** What the call `id` of a log gave back; nothing of a call the log does not hold. */
 export function callDetail(events: readonly RunEvent[], id: string): CallDetail {
   const detail: CallDetail = {}
-  for (const event of events) {
-    if (event.kind !== 'driver') continue
-    const driven = event.event
-    if (driven.type === 'action' && driven.id === id && driven.whole !== undefined) detail.whole = driven.whole
-    else if (driven.type === 'output' && driven.id === id) detail.output = driven.text
-  }
+  for (const event of events) if (event.kind === 'driver' && event.event.type === 'output' && event.event.id === id) detail.output = event.event.text
   return detail
 }

@@ -143,7 +143,7 @@ describe('the feed of a long run', () => {
   })
 })
 
-const render = (ui: ReactElement, read?: (id: string, answered: boolean) => Promise<{ whole?: string; output?: string }>) =>
+const render = (ui: ReactElement, read?: (id: string) => Promise<{ output?: string }>) =>
   rendered(ui, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <ModulesContext.Provider value={mountedOf({})}>
@@ -290,27 +290,26 @@ describe('the chat of a long run', () => {
 })
 
 describe('a command of a long run', () => {
-  const held = { type: 'action' as const, label: 'Bash', detail: 'pnpm test', id: 't1', held: true as const, output: { text: '', held: true as const } }
+  const held = { type: 'action' as const, label: 'Bash', detail: 'pnpm test --run', whole: 'pnpm test\n  --run', id: 't1', output: { text: '', held: true as const } }
 
   test('what it printed is read when its row is opened, not before', async () => {
-    const read = vi.fn(async () => ({ whole: 'pnpm test\n  --run', output: '12 passed' }))
+    const read = vi.fn(async () => ({ output: '12 passed' }))
     render(<ToolCalls steps={[held]} />, read)
     expect(read).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
-    // Its one line shows at once, and a mark while the rest is read.
-    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
+    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test --run' }))
+    // Its command shows at once, whole, and a mark while what it printed is read.
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
     expect(screen.getByRole('status', { name: 'Loading the output' })).toBeTruthy()
     await waitFor(() => expect(screen.getByLabelText('Output').textContent).toBe('12 passed'))
-    expect(read).toHaveBeenCalledWith('t1', true)
-    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
+    expect(read).toHaveBeenCalledWith('t1')
     expect(screen.queryByRole('status', { name: 'Loading the output' })).toBeNull()
   })
 
-  test('a read that failed says so, and the row keeps its one line', async () => {
+  test('a read that failed says so, and the row keeps its command', async () => {
     render(<ToolCalls steps={[held]} />, async () => Promise.reject(new Error('gone')))
-    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ran pnpm test --run' }))
     await waitFor(() => expect(screen.getByText('Could not load what it printed.')).toBeTruthy())
-    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test')
+    expect(screen.getByLabelText('Command').textContent).toBe('pnpm test\n  --run')
   })
 
   test('a call sent whole is shown as it is, and nothing is read', () => {
