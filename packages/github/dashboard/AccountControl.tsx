@@ -69,12 +69,13 @@ function Silent({ say }: Pick<UiComposerControlProps, 'say'>) {
 
 const LOGO = (read: AccountsRead) => <PackageLogo svg={read.logo} className="size-4" />
 
+/** The account's picture and login, on one line wherever a row puts them: a session's said row lays out no line of its own. */
 function Login({ read, login }: { read: AccountsRead; login: string }) {
   return (
-    <>
+    <span className="flex min-w-0 items-center gap-1.5">
       <Avatar src={read.accounts.find(one => one.login === login)?.avatar} login={login} />
       <span className="truncate">@{login}</span>
-    </>
+    </span>
   )
 }
 
