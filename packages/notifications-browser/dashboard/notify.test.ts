@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import type { ActivityItem, ProjectionRead, WaitingItem } from '@openagt/ui/module'
@@ -74,7 +74,7 @@ describe('what waits on the person (#627)', () => {
     rerender({ items: read([item(1, 'https://h/1'), item(2, 'https://h/2')]) })
     expect(made.mock.calls[0]![1]?.icon).toBe(NOTIFICATION_ICON)
     expect(NOTIFICATION_ICON).toBe('/logo.png')
-    expect(existsSync(fileURLToPath(new URL('../../ui/dashboard/public/logo.png', import.meta.url)))).toBe(true)
+    expect(existsSync(join(import.meta.dirname, '..', '..', 'ui', 'dashboard', 'public', 'logo.png'))).toBe(true)
   })
 
   test('a question is told with its own tag, the same in every open tab, so the system shows it once', () => {
