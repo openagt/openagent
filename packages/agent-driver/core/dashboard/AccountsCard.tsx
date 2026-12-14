@@ -537,8 +537,8 @@ function AccountRow({
             })}
           </span>
         ) : firstReading ? (
-          // Its first reading under way: an arc turns round the ring, the words under it wider than the ring, so they end at its right edge, as the other rows' rings do.
-          <span title="Getting its usage" className="flex shrink-0 flex-col items-end self-center whitespace-nowrap">
+          // Its first reading under way: an arc turns round the ring, centered over the words under it, which are wider than the ring.
+          <span title="Getting its usage" className="flex shrink-0 flex-col items-center self-center whitespace-nowrap">
             <GaugeFace label="Getting usage…" share={undefined} busy />
           </span>
         ) : (
