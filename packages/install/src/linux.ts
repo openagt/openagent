@@ -128,12 +128,12 @@ Categories=Development;
 }
 
 /**
- * The logo in color (#2792), as openagent.build shows it, in the `@openagt/ui` the `dashboard` file
- * runs with, which stays as long as the install does. Not the tab's `logo.svg`, the gray knot of a
+ * The logo, in color as openagent.build shows it (#2792), in the `@openagt/ui` the `dashboard` file
+ * runs with, which stays as long as the install does. Not the tab's `logo-gray.svg`, the knot of a
  * dashboard where no agent runs, nor its `logo-animated.svg`, which KDE's menu could animate.
  */
 export function dashboardLogo(dashboard: string): string {
-  return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo-color.svg')
+  return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo.svg')
 }
 
 /** The nftables commands that send the address's port 443 to the dashboard's secure port, however often they run. */
