@@ -482,7 +482,7 @@ function AccountRow({
   busy: boolean
 }) {
   const limited = isLimited(account, now)
-  // No reading has named it yet, nor its last run anything: its first reading is under way, said so rather than a dash (#2796).
+  // No reading has named it yet, nor its last run anything: its first reading is under way, said under its ring rather than a dash (#2796).
   const firstReading = reads?.unread === true && reads.windows.length === 0
   // A full window keeps it out until it resets as a limit does, said so as one is (#2535).
   const full = fullWords(accountWindows(reads?.windows ?? []), now)
@@ -519,7 +519,7 @@ function AccountRow({
             <span className="min-w-0 truncate font-medium">{shown}</span>
             {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
           </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : (full ?? (firstReading ? 'reading its usage…' : source(account)))}</span>
+          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
         </span>
         <MoreHorizontal className={cn('size-4 shrink-0 self-center text-muted-foreground transition-opacity', isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} aria-hidden />
         {reading ? (
@@ -536,10 +536,15 @@ function AccountRow({
               )
             })}
           </span>
+        ) : firstReading ? (
+          // Its first reading under way: an arc turns round the ring, the words under it wider than the ring, so they end at its right edge, as the other rows' rings do.
+          <span title="Getting its usage" className="flex shrink-0 flex-col items-end self-center whitespace-nowrap">
+            <GaugeFace label="Getting usage…" share={undefined} busy />
+          </span>
         ) : (
-          // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number, an arc turns round it while it is read.
-          <span title={firstReading ? 'Reading its usage' : account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
-            <GaugeFace label="usage" share={undefined} busy={firstReading} />
+          // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number.
+          <span title={account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
+            <GaugeFace label="usage" share={undefined} />
           </span>
         )}
       </button>

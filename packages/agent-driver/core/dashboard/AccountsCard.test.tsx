@@ -533,14 +533,16 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('button', { name: 'Details of Fresh' }).querySelector('[title="Not used yet"]')).toBeTruthy()
   })
 
-  test('an account no reading has named yet, such as one just added, turns its ring and says its usage is being read, not a dash (#2796)', async () => {
+  test('an account no reading has named yet, such as one just added, turns its ring with "Getting usage…" under it, not a dash (#2796)', async () => {
     renderCard(listed([{ name: 'Fresh', own: false, added: '2026-12-14T11:00:00.000Z' }, { name: 'Read', own: false }]), { claude: [{ name: 'Fresh', windows: [], unread: true }, { name: 'Read', windows: [] }], codex: [] })
     const row = (name: string) => screen.getByRole('button', { name: `Details of ${name}` })
-    await waitFor(() => expect(row('Fresh').querySelector('[title="Reading its usage"]')).toBeTruthy())
-    expect(row('Fresh').querySelector('svg.animate-spin')).toBeTruthy()
-    expect(row('Fresh').textContent).toContain('reading its usage…')
+    await waitFor(() => expect(row('Fresh').querySelector('[title="Getting its usage"]')).toBeTruthy())
+    const ring = row('Fresh').querySelector('[title="Getting its usage"]')!
+    expect(ring.querySelector('svg.animate-spin')).toBeTruthy()
+    expect(ring.textContent).toBe('Getting usage…')
     expect(row('Fresh').textContent).not.toContain('–')
-    expect(row('Fresh').textContent).not.toContain('added')
+    // Where it comes from stays on its line.
+    expect(row('Fresh').textContent).toMatch(/added \w+ \d+|added \d+ \w+/)
     // Read with nothing to say: the dash, as before.
     expect(row('Read').querySelector('svg.animate-spin')).toBeNull()
     expect(row('Read').textContent).toContain('–')
