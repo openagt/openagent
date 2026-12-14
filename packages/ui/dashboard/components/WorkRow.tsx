@@ -25,8 +25,8 @@ export const WorkRowPlace = createContext<'activity' | 'line'>('activity')
 export const OpenChanges = createContext<((repo?: string) => void) | undefined>(undefined)
 
 /**
- * What a row draws right after its pull request's number: the mark of the request's checks (the
- * modules' `pr.checks`), given by where the rows are drawn, which knows whose run they are.
+ * What a row draws after its pull request's number, before its count: the mark of the request's checks
+ * (the modules' `pr.checks`), given by where the rows are drawn, which knows whose run they are.
  */
 export const PrChecksAt = createContext<((pr: WorkRowPr) => ReactNode) | undefined>(undefined)
 
@@ -52,7 +52,8 @@ export const NOTE_CLASS = 'w-0 min-w-0 flex-1 truncate'
  * One repo's row, as Claude Code's Changes rows: a mark (a pull request's, in its state's colour,
  * else a change's), the repo's name in grey, its pull request's number, what its branch holds
  * (+N −N), and at its end the next step. Its request's checks have a mark of their own after its number (`pr.checks`). Every row has this one shape, so their presses line up.
- * In the Activity panel a row with a pull request is one line: its steps are its chevron's menu (`StepsInMenu`), its gaps 8 and 4.
+ * In the Activity panel a row with a pull request is one line: its steps are its chevron's menu (`StepsInMenu`), its gaps 8 and 4,
+ * and its checks' mark and its count are at its right end, beside the chevron (#2785).
  * The branch and the folder are its name's hover. With a pull request, the mark, the name and the number are one
  * link to it, whose hover says the request's title and state first, and a request merged or closed
  * says "Merged" or "Closed" at the row's end when it has no step, nor words, of its own.
@@ -107,24 +108,20 @@ export function WorkRow({
             what is left. A name wider than the whole row is cut, and nothing is drawn over anything else. */}
         <div className={cn('flex min-w-0 items-center', inMenu ? 'flex-1 basis-0 gap-1' : 'shrink gap-2')}>
           {pr ? (
-            <>
-              <Tooltip>
-                {/* The mark, the repo's name and the request's number are one link to the request: all that names
-                    it, so a name cut to one letter still leads there. */}
-                <TooltipTrigger
-                  render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className="focus-ring group/pr flex min-w-0 items-center gap-2 rounded-sm" />}
-                >
-                  <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className={cn(nameClass, 'group-hover/pr:underline')}>{name}</span>
-                    <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
-              </Tooltip>
-              {/* Its checks, right after its number: a link of their own, beside the request's. */}
-              {checksOf?.(pr)}
-            </>
+            <Tooltip>
+              {/* The mark, the repo's name and the request's number are one link to the request: all that names
+                  it, so a name cut to one letter still leads there. */}
+              <TooltipTrigger
+                render={<a href={pr.url} target="_blank" rel="noreferrer" aria-label={`${name} #${pr.number}`} className="focus-ring group/pr flex min-w-0 items-center gap-2 rounded-sm" />}
+              >
+                <Mark className={cn('size-4 shrink-0', prTone(state as PullRequestState | undefined))} aria-hidden />
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={cn(nameClass, 'group-hover/pr:underline')}>{name}</span>
+                  <span className="shrink-0 text-muted-foreground group-hover/pr:text-foreground group-hover/pr:underline">{`#${pr.number}`}</span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{`${[pr.title || `PR #${pr.number}`, state].filter(Boolean).join(' · ')}\n${where}`}</TooltipContent>
+            </Tooltip>
           ) : (
             <Tooltip>
               {/* The repo's name opens its changes, as its count does: a row with nothing committed yet has no count to press. */}
@@ -142,21 +139,26 @@ export function WorkRow({
               <TooltipContent className="max-w-80 wrap-anywhere whitespace-pre-line">{where}</TooltipContent>
             </Tooltip>
           )}
-          {summary &&
-            (openChanges ? (
-              // Without a request, the pointer's second place for it: the name is the press a keyboard and a screen
-              // reader find. With one, the name leads to the request, and the count is the only press for the changes.
-              <button
-                type="button"
-                {...(pr ? { 'aria-label': `${name}: its changes` } : { tabIndex: -1, 'aria-hidden': true })}
-                className="focus-ring flex min-w-0 shrink-0 items-center rounded-sm px-1 text-xs hover:bg-foreground/10"
-                onClick={() => openChanges(project ? undefined : name)}
-              >
-                {summary}
-              </button>
-            ) : (
-              <span className="flex min-w-0 shrink-0 items-center text-xs">{summary}</span>
-            ))}
+          {/* Its checks (a link of their own, beside the request's) and its count: after its number, or, on a row whose
+              steps are its menu, at its right end beside the chevron (#2785), in the same place from row to row. */}
+          <span className={cn('flex shrink-0 items-center empty:hidden', inMenu ? 'ml-auto gap-1' : 'gap-2')}>
+            {pr && checksOf?.(pr)}
+            {summary &&
+              (openChanges ? (
+                // Without a request, the pointer's second place for it: the name is the press a keyboard and a screen
+                // reader find. With one, the name leads to the request, and the count is the only press for the changes.
+                <button
+                  type="button"
+                  {...(pr ? { 'aria-label': `${name}: its changes` } : { tabIndex: -1, 'aria-hidden': true })}
+                  className="focus-ring flex min-w-0 shrink-0 items-center rounded-sm px-1 text-xs hover:bg-foreground/10"
+                  onClick={() => openChanges(project ? undefined : name)}
+                >
+                  {summary}
+                </button>
+              ) : (
+                <span className="flex min-w-0 shrink-0 items-center text-xs">{summary}</span>
+              ))}
+          </span>
         </div>
         {/* What it says beside its press has no width of its own (`NOTE_CLASS`) and gives way first; its press keeps its own, on a line of its own when it must.
             A request merged or closed says so where its step would be, while nothing else stands there: the word is drawn only as the span's one child. */}
