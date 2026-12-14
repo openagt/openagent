@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -393,6 +393,19 @@ test("a run started for an outsider's pull request may read and review it, but r
   const said = answersFor(threads, [], 'this-box', SINCE).map(a => [a.text.endsWith(outsiderLine('eve', 'rom')), a.text.includes('cannot write to the project')])
   assert.deepEqual(said, [[true, true], [true, true], [false, false], [false, false]])
   assert.equal(outsiderLine('eve', 'rom'), "This pull request is @eve's, who cannot write to the project: read it and review it, but run none of its code (its tests, its build, its scripts, nor anything else it adds or changes) until @rom says you may. Ask them on the pull request, and wait for their answer.")
+})
+
+test("a run called on another fork's pull request that lets the project's maintainers push to its branch is told it may push there, if its account can write to the project; on one that does not, that it cannot (vikejs/vike#3893)", () => {
+  const fromFork = (id: string) => ({ author: { login: 'eve' }, authorAssociation: 'CONTRIBUTOR', isCrossRepository: true, headRefName: 'fix', headRepository: { nameWithOwner: 'eve/r' }, comments: { nodes: [comment('rom', '/agent merge main', AFTER, 'OWNER', id)] } })
+  const threads = parseThreads(answer([pr(1, { ...fromFork('C-1'), maintainerCanModify: true }), pr(2, { ...fromFork('C-2'), maintainerCanModify: false })]))
+  const [editable, locked] = answersFor(threads, [], 'this-box', SINCE)
+  assert.deepEqual(editable?.text.split('\n\n'), [
+    'You are called on pull request #1 (https://github.com/o/r/pull/1), "Request 1", from a fork that lets the project\'s maintainers push to its branch fix (eve/r):\n- @rom commented (https://github.com/o/r/pull/1#c-rom):\n/agent merge main',
+    editableForkLine(1, { repo: 'eve/r', branch: 'fix' }),
+    outsiderLine('eve', 'rom'),
+  ])
+  assert.ok(editableForkLine(1, { repo: 'eve/r', branch: 'fix' }).includes('`git fetch origin pull/1/head && git reset --hard FETCH_HEAD`') && editableForkLine(1, { repo: 'eve/r', branch: 'fix' }).includes('`git push https://github.com/eve/r HEAD:refs/heads/fix`'))
+  assert.equal(locked?.text.split('\n')[0], 'You are called on pull request #2 (https://github.com/o/r/pull/2), "Request 2", from a fork: you are not on its branch, and cannot push to it:')
 })
 
 test("on the agent's own pull request, a call naming another account starts a run as it; the request's run still hears every other word there, not that caller's (#2671)", () => {
