@@ -7,6 +7,7 @@ import { App } from './App.js'
 import { onPageSwap } from './components/ViewToggle.js'
 import { TeamSignInPage } from './components/TeamSignIn.js'
 import { missingFile } from './lib/build-watch.js'
+import { workAroundVimiumEscape } from './lib/vimium-escape.js'
 import { readTeamState, setDrawnSignedIn, TeamContext, useTeamState, type TeamState } from './lib/team.js'
 import type { ReactNode } from 'react'
 
@@ -28,6 +29,8 @@ addEventListener('pageswap', onPageSwap)
 addEventListener('vite:preloadError', event => {
   if (missingFile()) event.preventDefault()
 })
+// The Esc that Vimium keeps from a popup's field closes the popup all the same (#2804).
+workAroundVimiumEscape()
 
 const root = document.getElementById('root')
 if (!root) throw new Error('no #root in index.html')

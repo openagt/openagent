@@ -202,3 +202,60 @@ test("a letter typed on a no-project session's Repos starts its search and ticks
     await typedOnPicker(page, 'Repos', 'Search repos', button => button.textContent())
   })
 })
+
+/**
+ * A stand-in for the browser extension Vimium, put in the page before its scripts (#2804): an Esc in a
+ * text field leaves the field and never reaches the page, as Vimium leaves its insert mode.
+ */
+const VIMIUM = `addEventListener('keydown', event => {
+  const at = document.activeElement
+  if (event.key !== 'Escape' || !at || !(at.isContentEditable || at.matches('input, textarea'))) return
+  at.blur()
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}, true)`
+
+test("with Vimium, one Esc in the rail's Add a project closes it and gives the keyboard back", needsChrome, async () => {
+  await flow('vimium-add-project', async page => {
+    await page.addInitScript(VIMIUM)
+    await page.reload()
+    const add = page.getByRole('button', { name: 'Add a project' })
+    await add.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search repos'`)
+    await page.keyboard.type('bl')
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog', { name: 'Add a project' }).waitFor({ state: 'detached' })
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Add a project'`)
+  })
+})
+
+test("with Vimium, one Esc in the box's menu search shuts it and gives the keyboard back to its button", needsChrome, async () => {
+  await flow('vimium-box-menu', async page => {
+    await page.addInitScript(VIMIUM)
+    await page.reload()
+    const button = boxMenuButton(page)
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
+    await page.keyboard.type('bl')
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label')?.startsWith('Session setup') === true`)
+    assert.equal(await button.getAttribute('aria-expanded'), 'false', 'the menu is shut')
+  })
+})
+
+test('with Vimium, an Esc in the message box only leaves it, as Vimium does: no Esc reaches the page', needsChrome, async () => {
+  await flow('vimium-message-box', async page => {
+    await page.addInitScript(VIMIUM)
+    await page.reload()
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await page.evaluate(`window.escapes = 0; addEventListener('keydown', event => event.key === 'Escape' && window.escapes++, true)`)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate('window.escapes'), 0, 'no Esc pressed again outside a popup')
+    await page.evaluate('window.lostFocus = []')
+  })
+})
