@@ -502,6 +502,27 @@ describe('the jump', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
+  test('with Vimium, whose Esc only takes the keyboard out of the field, one Esc closes it all the same (#2804)', async () => {
+    const { workAroundVimiumEscape } = await import('../lib/vimium-escape.js')
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query === '(pointer: fine)' || matchMedia(query).matches })) as typeof window.matchMedia
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+    const undo = workAroundVimiumEscape()
+    try {
+      draw()
+      act(() => openJump())
+      const input = await screen.findByRole('combobox')
+      input.focus()
+      // Vimium's Esc: the field left, the key kept from the page.
+      act(() => input.blur())
+      await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+      expect(go).not.toHaveBeenCalled()
+    } finally {
+      undo()
+      window.matchMedia = matchMedia
+    }
+  })
+
   test('it never opens over a dialog that is open, nor for a key composing a character', () => {
     draw()
     const dialog = render(<Dialog open onOpenChange={() => {}} title="A dialog">Over the page</Dialog>)

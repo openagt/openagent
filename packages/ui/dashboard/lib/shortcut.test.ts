@@ -103,9 +103,9 @@ describe('the table holds every key the dashboard takes', () => {
     expect(reading).toEqual([])
   })
 
-  test('every key listened for on the whole page is matched against the table', () => {
+  test('every key listened for on the whole page is matched against the table; the Vimium workaround only notes an Esc that reached the page, and takes none', () => {
     const unmatched = Object.entries(SOURCES)
-      .filter(([, text]) => /addEventListener\(\s*['"]keydown['"]/.test(text) && !/\bpressed\(/.test(text))
+      .filter(([file, text]) => /addEventListener\(\s*['"]keydown['"]/.test(text) && !/\bpressed\(/.test(text) && file !== './vimium-escape.ts')
       .map(([file]) => file)
     expect(unmatched).toEqual([])
   })
