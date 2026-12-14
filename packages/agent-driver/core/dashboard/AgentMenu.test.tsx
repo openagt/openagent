@@ -214,9 +214,6 @@ const trigger = () => screen.findByRole('button', { name: /^Coding agent: / })
 const segments = (name: string) => screen.getByRole('radiogroup', { name })
 const pickedIn = (name: string) => within(segments(name)).getAllByRole('radio').find(radio => radio.getAttribute('aria-checked') === 'true')?.textContent
 
-/** Whether an account of the agent menu's list is ticked, as the one its runs take. */
-const ticked = (name: RegExp) => screen.getByRole('menuitem', { name }).querySelector('svg') !== null
-
 describe('the control under the message box', () => {
   test("in the launcher, rows of the menu's \"Agent\": the agent picked for every next run, its models and the model's levels, each one press; a pick is the next run's option, and every next run's on this computer", async () => {
     const { host, callComputer } = hostFor({ picked: { driver: 'codex', model: 'gpt-5.6' } })
@@ -396,16 +393,15 @@ describe('the control under the message box', () => {
     expect(await screen.findByText(why)).toBeTruthy()
   })
 
-  test("the agent's row of accounts says the one its runs take first; its list puts another first, or adds one", async () => {
+  test("the agent's Account row has its accounts in view, one press each with how full each is, the one its runs take first lit, and opens no list (#2797); a press puts another first, Add account opens Settings › Accounts", async () => {
     const { host, runComputerCommand } = hostFor()
     renderWithHost(<Box box="launcher" />, host)
-    const account = await screen.findByRole('button', { name: 'Account' })
-    await waitFor(() => expect(account.textContent).toBe('Ada·22%'))
-    await openMenu(account)
-    expect(screen.getAllByRole('menuitem').map(item => item.getAttribute('aria-label') ?? item.textContent)).toEqual(['Check the accounts again', 'Ada22%', 'Dani61%', 'Add account…'])
-    fireEvent.click(screen.getByRole('menuitem', { name: /Dani/ }))
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 22%', 'Dani 61%']))
+    expect(pickedIn('Account')).toBe('Ada 22%')
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
+    fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Add account…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add account' }))
     expect(host.openSettings).toHaveBeenCalledWith('accounts')
   })
 
@@ -426,12 +422,11 @@ describe('the control under the message box', () => {
     })
     renderWithHost(<Box box="launcher" />, { ...base.host, callComputer, runComputerCommand })
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna']))
-    await openMenu(await screen.findByRole('button', { name: 'Account' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: /Pro/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: /Pro/ }))
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6.2-Sol', '6-Luna', '5.6-Luna']))
   })
 
-  test("the launcher's list of accounts checks by hand whether one said limited still is: its press asks the agent, and the list says what it found, the menu still open; while a limit keeps the first out, the line and the tick name the one with room the run takes (#2762)", async () => {
+  test("the launcher's Account row checks by hand whether one said limited still is: its press asks the agent, and the row says what it found; while a limit keeps the first out, the line and the lit account name the one with room the run takes (#2762)", async () => {
     let limited = true
     const { host: base } = hostFor()
     const listed = () => ({ ...LISTED, claude: [{ ...LISTED.claude[0], ...(limited ? { limitedUntil: Date.now() + 2 * 60 * 60_000 } : {}) }, LISTED.claude[1]] })
@@ -441,21 +436,20 @@ describe('the control under the message box', () => {
       if (name === 'recheck') return new Promise(resolve => setTimeout(() => ((limited = false), resolve({ ok: true, output: USED })), 20))
       return base.callComputer(name, input)
     })
-    renderWithHost(<Box box="launcher" />, { ...base, callComputer })
-    const account = await screen.findByRole('button', { name: 'Account' })
-    await waitFor(() => expect(account.textContent).toBe('Dani·61%'))
-    await openMenu(account)
-    expect(screen.getByRole('menuitem', { name: /Ada/ }).textContent).toBe('Adalimited')
-    expect([ticked(/Ada/), ticked(/Dani/)]).toEqual([false, true])
-    const press = screen.getByRole('menuitem', { name: 'Check the accounts again' })
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani 61%'))
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 61% used')
+    expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada limited')
+    const press = screen.getByRole('button', { name: 'Check the accounts again' })
     fireEvent.click(press)
     await waitFor(() => expect(press.getAttribute('aria-busy')).toBe('true'))
     expect(callComputer).toHaveBeenCalledWith('recheck', {})
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: /Ada/ }).textContent).toBe('Ada22%'))
+    await waitFor(() => expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada 22%'))
     expect(press.getAttribute('aria-busy')).toBe('false')
     // Free again, the one put first is the one runs take.
-    expect(account.textContent).toBe('Ada·22%')
-    expect([ticked(/Ada/), ticked(/Dani/)]).toEqual([true, false])
+    expect(pickedIn('Account')).toBe('Ada 22%')
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 22% used')
   })
 
   test("the launcher's line names the account its run takes, with how full it is, one account too (#2776)", async () => {
@@ -468,7 +462,7 @@ describe('the control under the message box', () => {
     const alone = hostFor({ list: { ...LISTED, claude: LISTED.claude.slice(0, 1) }, usage: { ...USED, claude: USED.claude.slice(0, 1) } })
     const sayAlone = vi.fn()
     renderWithHost(<Box box="launcher" say={sayAlone} />, alone.host)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Account' }).textContent).toBe('Ada·22%'))
+    await waitFor(() => expect(pickedIn('Account')).toBe('Ada 22%'))
     await waitFor(() => expect(sayAlone).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
   })
 
@@ -480,8 +474,8 @@ describe('the control under the message box', () => {
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada", short: entries('Opus 5.5 Low', 'Ada') }))
     expect(say.mock.calls.flatMap(([said]) => (said ? [said.short] : []))).toEqual([entries('Opus 5.5 Low', 'Ada')])
-    // Its menu names the account, and says how full it is once that is read.
-    expect((await screen.findByRole('button', { name: 'Account' })).textContent).toBe('Ada')
+    // Its row names the account, and says how full it is once that is read.
+    await waitFor(() => expect(pickedIn('Account')).toBe('Ada'))
   })
 
   test("the launcher's accounts read hanging does not keep the agent from being picked: after a moment it draws the agent, model and effort without the account, and adds the account once it comes", async () => {
@@ -495,12 +489,12 @@ describe('the control under the message box', () => {
     await new Promise(resolve => setTimeout(resolve, 300))
     expect(screen.queryByRole('radiogroup', { name: 'Coding agent' })).toBeNull()
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: entries('Opus 5.5 Low') }), { timeout: 4_000 })
-    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Account' })).toBeNull()
     // Claude Code and Codex can be picked while the accounts are still out.
     expect(within(segments('Coding agent')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Claude Code', 'Codex'])
     answer({ ok: true, output: LISTED })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
-    expect((await screen.findByRole('button', { name: 'Account' })).textContent).toMatch(/^Ada/)
+    await waitFor(() => expect(pickedIn('Account')).toMatch(/^Ada/))
   })
 
   test("the launcher's accounts read failing draws the agent, model and effort without the account", async () => {
@@ -520,7 +514,7 @@ describe('the control under the message box', () => {
     expect(codex.hasAttribute('data-disabled')).toBe(true)
     expect(codex.getAttribute('title')).toBe('Codex is not installed.')
     await new Promise(resolve => setTimeout(resolve, 20))
-    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Account' })).toBeNull()
   })
 
   test('in a session it says the agent and model the record keeps, in words, and is no button; the button says it short', async () => {
