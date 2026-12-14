@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react'
  * its own. One that says another marks the page out of sync, and nothing more: the page goes on as
  * it is, and its next move to another page is a full page load into the new build (`use-route.ts`).
  * A file of the old build the page loads late and finds gone reloads it too (`missingFile`).
- * Settings › Updates says whether the page is in sync.
+ * Settings › Updates, the page about the update, loads the new build at once (#2810).
  */
 
 /** The header that carries the build OpenAgent serves. */

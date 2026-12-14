@@ -17,7 +17,7 @@ import { Switch } from './ui/switch.js'
  * line, 64 with two). No card and no line between them: the rows stand on the dialog's inset, and the
  * dialog is their frame. The entry's title is Settings' own, over it.
  */
-export function SettingsSection({ description, action, children }: { description?: ReactNode; action?: ReactNode; children: ReactNode }) {
+export function SettingsSection({ description, action, children }: { description?: ReactNode; action?: ReactNode; children?: ReactNode }) {
   return (
     <div className="space-y-6">
       {(description !== undefined || action !== undefined) && (
@@ -27,7 +27,7 @@ export function SettingsSection({ description, action, children }: { description
           {action !== undefined && <div className="shrink-0 sm:ml-auto">{action}</div>}
         </div>
       )}
-      <div className="flex flex-col gap-6">{children}</div>
+      {children !== undefined && <div className="flex flex-col gap-6">{children}</div>}
     </div>
   )
 }

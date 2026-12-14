@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
-import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle, RefreshCw } from 'lucide-react'
+import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle } from 'lucide-react'
 import {
   checkOpenAgentUpdate,
   onOpenAgentUpdate,
@@ -35,8 +35,9 @@ import { RowUpdateMark } from './UpdateMark.js'
 // Check again saying "Checking…", so the card does not jump each time the page opens. Under it, rows
 // say where updates come from and the owner's "Update automatically"; last, the latest updates, or those coming in the one
 // out. A commit of main is named by its place under main's newest (`main~3`). The page looks for an
-// update as it opens. Only a tab behind what OpenAgent serves (`lib/build-watch.ts`) has a Reload
-// notice, above the card.
+// update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
+// serves another one than it runs (`lib/build-watch.ts`, #2810): updated pressed here, in another
+// tab or automatically.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -65,13 +66,11 @@ export function UpdateSettings() {
   useEffect(() => {
     if (updatedFrom !== undefined && updatedTo !== undefined) notice.see()
   }, [updatedFrom, updatedTo, notice])
-  // A page that showed OpenAgent starting again into its update shows nothing but that: once the new one answers, it loads it.
+  // OpenAgent updated under the page: it loads the new build at once, where the update reads as it now stands.
   const outdated = useOutdatedPage()
-  const [restarted, setRestarted] = useState(false)
-  if (update?.state.step === 'restarting' && !restarted) setRestarted(true)
   useEffect(() => {
-    if (restarted && outdated) reloadPage()
-  }, [restarted, outdated])
+    if (outdated) reloadPage()
+  }, [outdated])
   const look = async (): Promise<void> => {
     await looking.run(() => checkOpenAgentUpdate(), 'Checking for updates ended without a word.')
     await reload()
@@ -80,12 +79,7 @@ export function UpdateSettings() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void look(), [])
   if (update === undefined) return null
-  if (update === null)
-    return (
-      <SettingsSection description="OpenAgent runs here with no package: there is nothing to update.">
-        <PageSync outdated={outdated} />
-      </SettingsSection>
-    )
+  if (update === null) return <SettingsSection description="OpenAgent runs here with no package: there is nothing to update." />
   const ownerLogin = team.on ? team.owner.login : undefined
   const owner = !team.on || (team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase())
   const press = async (): Promise<void> => {
@@ -99,7 +93,6 @@ export function UpdateSettings() {
   const main = update.from === 'main'
   return (
     <SettingsSection>
-      <PageSync outdated={outdated} />
       <StatusCard update={update} list={list} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
       {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
@@ -130,20 +123,6 @@ export function UpdateSettings() {
 /** A row's value, at its right. */
 function Value({ children }: { children: string }) {
   return <span className="text-sm text-muted-foreground">{children}</span>
-}
-
-/** Only in a tab behind what OpenAgent serves: it was updated under the page, which loads the new version at its next page, or now by Reload. */
-function PageSync({ outdated }: { outdated: boolean }) {
-  if (!outdated) return null
-  return (
-    <p role="status" className="flex items-center gap-2 text-sm">
-      <RefreshCw className="size-4 shrink-0 text-info" aria-hidden />
-      <span>OpenAgent was updated under this page: the next page you open loads the new version.</span>
-      <Button variant="link" size="sm" onClick={reloadPage}>
-        Reload
-      </Button>
-    </p>
-  )
 }
 
 /** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot while one is out, and after one until this entry is opened. */

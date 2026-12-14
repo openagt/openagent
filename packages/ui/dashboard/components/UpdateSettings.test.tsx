@@ -9,8 +9,8 @@ import { forgetRemembered } from '../lib/use-async.js'
 // Check again over how long ago it looked; rows say where
 // updates come from (GitHub main for a git checkout, npm's releases for an install from npm) and
 // "Update automatically", then the latest updates, or those coming in the one out. A commit of main
-// is named by its place under main's newest (`main~3`). The page looks for one as it opens. Only a tab behind what OpenAgent serves
-// (#2637) has a Reload notice.
+// is named by its place under main's newest (`main~3`). The page looks for one as it opens. A tab
+// OpenAgent was updated under (#2637) loads the new build at once (#2810).
 
 const update = vi.hoisted(() => ({
   onOpenAgentUpdate: vi.fn(),
@@ -249,20 +249,16 @@ test('the latest updates are listed, each its commit by its place under main (el
 })
 
 describe('whether this page runs the build OpenAgent serves (#2637)', () => {
-  test('in sync, it says nothing; OpenAgent updated under it, a notice above the card says the next page opened loads the new version, and Reload loads it now', async () => {
+  test('in sync, it stays; OpenAgent updated under it in another tab or automatically, it loads the new build at once (#2810)', async () => {
     const reload = vi.fn()
     reloadWith(reload)
     heardBuild('aaaa1111')
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'current', at: '2026-12-04T09:00:00Z' } })
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'idle' } })
     inTeam({ on: false })
-    await screen.findByText('Up to date')
-    expect(screen.queryByText(/This page runs the version/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull()
-    act(() => heardBuild('bbbb2222'))
-    const notice = screen.getByText('OpenAgent was updated under this page: the next page you open loads the new version.')
-    expect(notice.compareDocumentPosition(screen.getByText('Up to date')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await screen.findByText('Updates from')
+    heardBuild('aaaa1111')
     expect(reload).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
+    act(() => heardBuild('bbbb2222'))
     expect(reload).toHaveBeenCalledOnce()
   })
 
@@ -279,15 +275,16 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     expect(reload).toHaveBeenCalledOnce()
   })
 
-  test('a page that did not see that step does not reload for a new build', async () => {
+  test('with no package to update, it loads the new build at once too', async () => {
     const reload = vi.fn()
     reloadWith(reload)
     heardBuild('aaaa1111')
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'idle' } })
+    update.onOpenAgentUpdate.mockResolvedValue(null)
     inTeam({ on: false })
-    await screen.findByText('Updates from')
-    act(() => heardBuild('bbbb2222'))
+    await screen.findByText('OpenAgent runs here with no package: there is nothing to update.')
     expect(reload).not.toHaveBeenCalled()
+    act(() => heardBuild('bbbb2222'))
+    expect(reload).toHaveBeenCalledOnce()
   })
 })
 
