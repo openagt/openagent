@@ -27,9 +27,10 @@ async function whenCheck(): Promise<string> {
  * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists the issues `changed` and the
  * pull requests `merged` since the last import, and tickets with the given meta and list, and returns what it printed.
  * With no meta, `tickets` fails as a command the shell cannot find does. `answering` is what `github-auto-reply answering`
- * lists, or `'fails'` for a command that fails; with none, the project has no such command: one on this machine's PATH is left off it.
+ * lists, or `'fails'` for a command that fails, and `answered` what its `answered` lists; with neither, the project has no
+ * such command: one on this machine's PATH is left off it.
  */
-async function due(meta: object | undefined, tickets: object[], changed: object[] = [], merged: object[] = [], answering?: object[] | 'fails'): Promise<string> {
+async function due(meta: object | undefined, tickets: object[], changed: object[] = [], merged: object[] = [], answering?: object[] | 'fails', answered?: object[]): Promise<string> {
   const bin = await mkdtemp(join(tmpdir(), 'update-tickets-when-'))
   try {
     // The search the check asks for decides what `gh` finds: none since a time that is no time.
@@ -40,9 +41,9 @@ async function due(meta: object | undefined, tickets: object[], changed: object[
     const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
     await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
     await chmod(join(bin, 'tickets'), 0o755)
-    if (answering !== undefined) {
-      const listed = answering === 'fails' ? 'echo "the runs could not be read" >&2; exit 1' : `echo '${JSON.stringify(answering)}'`
-      await writeFile(join(bin, 'github-auto-reply'), `#!/bin/sh\ncase "$*" in\n  answering) ${listed} ;;\n  *) exit 2 ;;\nesac\n`)
+    if (answering !== undefined || answered !== undefined) {
+      const listed = answering === 'fails' ? 'echo "the runs could not be read" >&2; exit 1' : `echo '${JSON.stringify(answering ?? [])}'`
+      await writeFile(join(bin, 'github-auto-reply'), `#!/bin/sh\ncase "$*" in\n  answering) ${listed} ;;\n  answered) echo '${JSON.stringify(answered ?? [])}' ;;\n  *) exit 2 ;;\nesac\n`)
       await chmod(join(bin, 'github-auto-reply'), 0o755)
     }
     const path = (process.env.PATH ?? '').split(delimiter).filter(dir => !existsSync(join(dir, 'github-auto-reply')))
@@ -129,4 +130,17 @@ test('an issue an answer-issue run is answering is no change: its comments start
   // A project without the command counts every issue; one whose command fails is not told there is no work.
   assert.equal(await due(IMPORTED, [], changed.slice(0, 1)), 'An issue changed: #2804, "One Esc closes a popup" (https://github.com/o/r/issues/2804).\n')
   await assert.rejects(due(IMPORTED, [], changed.slice(0, 1), [], 'fails'), (err: { code?: number; stderr?: string }) => err.code !== 0 && /runs could not be read/.test(err.stderr ?? ''))
+})
+
+test("an issue an answer-issue run answered counts only once it changed after the run last ended: the run's own last comments start nothing (#2810)", async () => {
+  // The run answering #2810 ended at 17:39:07 after its last comments, and an update started 27 seconds later only to move the import time.
+  const issue = { number: 2810, title: 'Settings › Updates says Reload', url: 'https://github.com/o/r/issues/2810', state: 'OPEN', updatedAt: '2026-12-14T17:39:05Z' }
+  const answered = [{ for: issue.url, run: '2026-12-14T17-33-24-236Z', endedAt: '2026-12-14T17:39:07.287Z' }]
+  assert.equal(await due(IMPORTED, [], [issue], [], [], answered), '')
+  assert.equal(await due(IMPORTED, [], [{ ...issue, updatedAt: '2026-12-14T17:39:07Z' }], [], [], answered), '', 'in the second it ended: still its own')
+  // A person's comment after it counts, as it wakes the run; so does another issue, and one no run answered.
+  const said = 'An issue changed: #2810, "Settings › Updates says Reload" (https://github.com/o/r/issues/2810).\n'
+  assert.equal(await due(IMPORTED, [], [{ ...issue, updatedAt: '2026-12-14T17:52:00Z' }], [], [], answered), said)
+  assert.equal(await due(IMPORTED, [], [issue], [], [], [{ ...answered[0], for: 'https://github.com/o/r/issues/2811' }]), said)
+  assert.equal(await due(IMPORTED, [], [issue]), said, 'a project without the command counts every issue')
 })

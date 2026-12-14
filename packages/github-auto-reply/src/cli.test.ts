@@ -71,12 +71,15 @@ test('issues lists the open issues opened since --since, as the account the run 
   }
 })
 
-test('answering lists the issues an answer-issue run is answering now, from the project\'s run records: none in a project with no runs', async () => {
+test('answering lists the issues an answer-issue run is answering now, and answered the ones one answered, from the project\'s run records: none in a project with no runs', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-answering-'))
   try {
     const listed = await run(dir, ['answering'])
     assert.deepEqual([listed.code, listed.out], [0, []])
     assert.equal((await run(dir, ['answering', 'extra'])).code, 2)
+    const ended = await run(dir, ['answered'])
+    assert.deepEqual([ended.code, ended.out], [0, []])
+    assert.equal((await run(dir, ['answered', 'extra'])).code, 2)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
