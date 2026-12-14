@@ -65,30 +65,41 @@ test('a project whose tickets were never imported is due for an update, whether 
 })
 
 test('an issue changed since the last import is due; a check that cannot read the last import fails, never saying there is no work', async () => {
-  assert.equal(await due(IMPORTED, [], [{ number: 27, title: 'Say "hi"', url: 'https://github.com/o/r/issues/27' }]), 'An issue changed: #27, "Say "hi"" (https://github.com/o/r/issues/27).\n')
+  assert.equal(await due(IMPORTED, [], [{ number: 27, title: 'Say "hi"', url: 'https://github.com/o/r/issues/27', state: 'OPEN' }]), 'An issue changed: #27, "Say "hi"" (https://github.com/o/r/issues/27).\n')
   // With no `tickets` on its PATH, the check asked the tracker for what changed since no time, which is nothing: three days of new issues went unseen.
   await assert.rejects(due(undefined, []), (err: { code?: number; stderr?: string }) => err.code !== 0 && /tickets/.test(err.stderr ?? ''))
 })
 
-test('a pull request merged since the last import is due when it closes a ticket: its number, title, who merged it, and each ticket it closes by its title', async () => {
+test('a pull request merged since the last import is due when it closes an open ticket: its number, title, who merged it, and each open ticket it closes by its title', async () => {
   const merged = [
     { number: 2650, title: 'An open page stays put', url: 'https://github.com/o/r/pull/2650', body: 'Closes tickets/2026-12-09_frontend-deploy-sync.md\r\nCloses tickets/2026-12-01_gone.md', mergedBy: { login: 'suleimansh' } },
     { number: 2651, title: 'Typo', url: 'https://github.com/o/r/pull/2651', body: 'A typo.', mergedBy: { login: 'suleimansh' } },
     { number: 2652, title: 'By a bot', url: 'https://github.com/o/r/pull/2652', body: 'Closes tickets/2026-12-03_seat-map.md', mergedBy: null },
+    // Its ticket closed already, as the merge seen here closes it (#2810): nothing to do.
+    { number: 2811, title: 'Settings › Updates loads the new build at once', url: 'https://github.com/o/r/pull/2811', body: 'Closes tickets/2026-12-14_updates-page.md', mergedBy: { login: 'suleimansh' } },
   ]
   const tickets = [TICKET, { file: '2026-12-09_frontend-deploy-sync.md', title: 'Frontend deploy sync' }]
   assert.equal(
     await due(IMPORTED, tickets, [], merged),
     [
       'A pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.',
+      // A ticket no longer open is no work: left out.
       '- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).',
-      // A ticket no longer open is named by its file.
-      '- It closes the ticket "2026-12-01_gone.md" (tickets/2026-12-01_gone.md).',
       'A pull request merged: #2652, "By a bot" (https://github.com/o/r/pull/2652).',
       '- It closes the ticket "Venues with a seat map" (tickets/2026-12-03_seat-map.md).',
       '',
     ].join('\n'),
   )
+})
+
+test('a closed issue is due only while an open ticket still links it: one whose ticket closed, or that has none, is no work (#2810)', async () => {
+  // #2811 merged and closed #2810, whose ticket the merge closed too: an update started only to say so.
+  const closed = { number: 2810, title: 'Settings › Updates says Reload', url: 'https://github.com/o/r/issues/2810', state: 'CLOSED' }
+  const ticket = { file: '2026-12-14_updates-page.md', title: 'Settings › Updates loads the new build at once', issue: { label: '#2810', url: 'https://github.com/O/r/issues/2810' } }
+  assert.equal(await due(IMPORTED, [ticket], [closed]), 'An issue changed: #2810, "Settings › Updates says Reload" (https://github.com/o/r/issues/2810).\n', 'its ticket is still open: it closes')
+  assert.equal(await due(IMPORTED, [], [closed]), '')
+  assert.equal(await due(IMPORTED, [TICKET], [closed]), '', 'an open ticket that links another issue is not its')
+  assert.equal(await due(IMPORTED, [], [{ ...closed, state: 'OPEN' }]), 'An issue changed: #2810, "Settings › Updates says Reload" (https://github.com/o/r/issues/2810).\n', 'an open one may need a ticket')
 })
 
 test("the first update over tickets written here matches the tracker to them instead of refusing", async () => {
@@ -108,8 +119,8 @@ test('an issue an answer-issue run is answering gets no second ticket, nor its w
 test('an issue an answer-issue run is answering is no change: its comments start no update, until the run ends (#2804)', async () => {
   // Five updates started on #2804 while a run answered it, one per comment, and each only moved the import time.
   const changed = [
-    { number: 2804, title: 'One Esc closes a popup', url: 'https://github.com/o/r/issues/2804' },
-    { number: 2805, title: 'Another', url: 'https://github.com/o/r/issues/2805' },
+    { number: 2804, title: 'One Esc closes a popup', url: 'https://github.com/o/r/issues/2804', state: 'OPEN' },
+    { number: 2805, title: 'Another', url: 'https://github.com/o/r/issues/2805', state: 'OPEN' },
   ]
   const answering = [{ for: 'https://github.com/o/r/issues/2804', run: '2026-12-14T15-02-11-000Z' }]
   assert.equal(await due(IMPORTED, [], changed.slice(0, 1), [], answering), '')
