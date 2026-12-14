@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { homedir, release } from 'node:os'
 import { dirname, join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
@@ -109,6 +110,28 @@ WantedBy=default.target
 `
 }
 
+/**
+ * The entry that lists OpenAgent in the desktop's menu of applications (#2787), as the freedesktop
+ * desktop entry spec has it, which GNOME, KDE, XFCE and the others read: it opens the address,
+ * where the login's dashboard answers, with the dashboard's logo at `icon`, its absolute path.
+ */
+export function desktopEntry(icon: string): string {
+  return `[Desktop Entry]
+Type=Application
+Name=OpenAgent
+Comment=Autonomous AI programming, at https://${ADDRESS}
+Exec=xdg-open https://${ADDRESS}
+Icon=${icon}
+Terminal=false
+Categories=Development;
+`
+}
+
+/** The dashboard's logo, in the `@openagt/ui` the `dashboard` file runs with, which stays as long as the install does. */
+export function dashboardLogo(dashboard: string): string {
+  return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo.svg')
+}
+
 /** The nftables commands that send the address's port 443 to the dashboard's secure port, however often they run. */
 export function portRule(): string {
   return [
@@ -188,11 +211,14 @@ export async function certificateStores(home: string, opts: { withChrome: boolea
 /** Where the install keeps what it puts in the person's home. */
 function places(env: NodeJS.ProcessEnv) {
   const home = env.HOME || homedir()
-  const app = join(env.XDG_DATA_HOME || join(home, '.local', 'share'), 'openagent')
+  const data = env.XDG_DATA_HOME || join(home, '.local', 'share')
+  const app = join(data, 'openagent')
   return {
     home,
     // systemd's own folder for a person's services, which it reads whatever the terminal's variables say.
     unit: join(home, '.config', 'systemd', 'user', DASHBOARD_UNIT),
+    /** The desktop's menu of applications lists the entries of this folder. */
+    menuEntry: join(data, 'applications', 'openagent.desktop'),
     app,
     /** The packages the install put on this computer, which the uninstall leaves, and names. */
     packages: join(app, 'packages.json'),
@@ -283,12 +309,15 @@ export const linux: Platform = {
     await run('systemctl', user(['daemon-reload']))
     await run('systemctl', user(['enable', DASHBOARD_UNIT]))
     await run('systemctl', user(['restart', DASHBOARD_UNIT]))
+    await mkdir(dirname(place.menuEntry), { recursive: true })
+    await writeFile(place.menuEntry, desktopEntry(dashboardLogo(opts.dashboard)))
     return `\`journalctl --user -u ${DASHBOARD_UNIT}\``
   },
   openCommand: 'xdg-open',
   async removeDashboard(env) {
     await run('systemctl', user(['disable', '--now', DASHBOARD_UNIT])).catch(() => {})
     await rm(places(env).unit, { force: true })
+    await rm(places(env).menuEntry, { force: true })
     await run('systemctl', user(['daemon-reload'])).catch(() => {})
   },
   async untrust(_certFile, _io, env) {
