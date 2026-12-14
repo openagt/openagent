@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
+import { RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -246,6 +246,27 @@ test('a request set to merge by itself once its checks pass waits on no one: nei
   assert.deepEqual(
     items.map(item => item.detail),
     ['#2613'],
+  )
+})
+
+test('a request set to merge by itself waits on the person again with a red check or a conflict, said so; while its checks go or pass it waits on no one (#2800)', () => {
+  const pr = (number: number) => ({ number, title: `Request ${number}`, url: `https://github.com/o/r/pull/${number}`, isDraft: false, author: 'me-agent', armed: true as const })
+  const runs: RunSummary[] = [{ id: 'r1', host: 'here', status: 'done', startedAt: '2026-12-14T11:49:56Z', prompt: '', title: 'Browser notifications carry the mark in color', pr: { number: 2800, url: 'https://github.com/o/r/pull/2800' } }]
+  const check = (name: string, state: PullRequestCheck['state']): PullRequestCheck => ({ name, state })
+  const standing: Record<string, { checks: PullRequestCheck[]; conflictsWith?: string }> = {
+    // #2800: "agent packages tests" red, and "build", which needs it.
+    'https://github.com/o/r/pull/2800': { checks: [check('typecheck', 'passed'), check('agent packages tests', 'failed'), check('build', 'failed')] },
+    'https://github.com/o/r/pull/2801': { checks: [check('typecheck', 'passed'), check('build', 'running')] },
+    'https://github.com/o/r/pull/2802': { checks: [check('build', 'passed')], conflictsWith: 'main' },
+    'https://github.com/o/r/pull/2803': { checks: [check('build', 'passed'), check('lint', 'skipped')] },
+  }
+  const items = requestsWaiting([2800, 2801, 2802, 2803, 2804].map(pr), runs, ['me-agent'], new Map(), url => standing[url])
+  assert.deepEqual(
+    items.map(item => [item.words, item.detail, item.scope, item.run]),
+    [
+      ['Checks failed', '#2800', 'run', 'r1'],
+      ['Has conflicts', '#2802', 'project', undefined],
+    ],
   )
 })
 

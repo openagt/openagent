@@ -3,8 +3,8 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
-import { cachedChecks, cachedOpenPrs, cachedPrStates, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
+import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
@@ -67,6 +67,8 @@ export interface GithubDeps {
   agentLogins?: () => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
   requestStates?: (dir: string) => Promise<unknown>
+  /** The checks and the conflict of the open request at `url`, as the last read of them said ({@link checksRead}). */
+  standing?: Standing
   /** Read the checks of every open request of the project at `dir`. */
   requestChecks?: (dir: string, repo: undefined, options: { told: (prs: PullRequestRead[]) => void }) => Promise<unknown>
   /** What a run, its git and gh asked in `dir`, gets to work as OpenAgent's account `login`, else the one runs use; in words why not. */
@@ -182,7 +184,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         // A request a run just opened, which the listing does not have yet, is said as its page says it.
         const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
         const all = [...open, ...opened]
-        const items = [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf)), ...copyRequestsWaiting(runs, requestsRead())]
+        const items = [...requestsWaiting(all, runs, agents, await leftByWorkingRuns(all, runs, leftOf), deps.standing ?? checksRead), ...copyRequestsWaiting(runs, requestsRead())]
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, number: pr.number, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
@@ -380,12 +382,14 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
  * opened by hand with their own login, someone else's, another person's agent's, are left out, and
  * out of the count. A draft of no run is not asking for review, so it is left out; a draft on a run's
  * branch is not: the agent opened it as a draft so it does not ask reviewers, and nothing else would
- * say the work is there. A request set to merge by itself once its checks pass waits on no one (#2614): it is left
- * out, its run's with the rest.
+ * say the work is there. A request set to merge by itself once its checks pass waits on no one (#2614) while its checks
+ * are going or green: it is left out, its run's with the rest. With a red check or a conflict, as `standing` says it, it
+ * merges by itself no more, and waits on the person again, said so (#2800: auto-merge on, a red check, nothing moved it).
  */
-export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], agents: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map()): AttentionItem[] {
+export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSummary[], agents: readonly string[], left: ReadonlyMap<string, readonly string[]> = new Map(), standing: Standing = () => undefined): AttentionItem[] {
   return open.flatMap((pr): AttentionItem[] => {
-    if (pr.armed) return []
+    const stuck = pr.armed ? stuckWords(standing(pr.url)) : undefined
+    if (pr.armed && stuck === undefined) return []
     const run = runOfRequest(pr, runs, left)
     if (!run && (pr.isDraft || pr.author === undefined || !agents.some(login => sameLogin(login, pr.author ?? '')))) return []
     return [
@@ -393,7 +397,7 @@ export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSumma
         kind: 'waiting',
         ...(run ? { scope: 'run' as const, run: run.id } : { scope: 'project' as const }),
         id: pr.url,
-        words: 'Needs merge',
+        words: stuck ?? 'Needs merge',
         title: (run && runName(run, run.branch)) ?? pr.title,
         detail: `#${pr.number}`,
         mark: 'pull-request',
@@ -402,6 +406,15 @@ export function requestsWaiting(open: readonly OpenPr[], runs: readonly RunSumma
       },
     ]
   })
+}
+
+/** The checks and the conflict of the open request at `url`, as the last read of them said; none for one not read. */
+export type Standing = (url: string) => { checks: readonly PullRequestCheck[]; conflictsWith?: string } | undefined
+
+/** What stops a request set to merge by itself from merging, in a waiting item's words: a red check, else a conflict; none while its checks are going or green. */
+function stuckWords(read: ReturnType<Standing>): string | undefined {
+  if (read?.checks.some(check => check.state === 'failed')) return 'Checks failed'
+  return read?.conflictsWith !== undefined ? 'Has conflicts' : undefined
 }
 
 /** The run an open request is of, as {@link requestsWaiting} says it; none for a request no run opened. */
