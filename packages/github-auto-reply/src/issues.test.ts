@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { ISSUES_READ_EVERY_MS, answering, issuesArgs, listAnswering, listNewIssues, newIssues } from './issues.js'
+import { ISSUES_READ_EVERY_MS, answered, answering, issuesArgs, listAnswered, listAnswering, listNewIssues, newIssues } from './issues.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
 // run, an agent or a maintainer has already taken.
@@ -159,4 +159,23 @@ test('answering: the issues the running answer-issue runs are for, oldest run fi
     { for: 'https://github.com/o/r/issues/3', run: 'r3' },
   ])
   assert.deepEqual(await listAnswering('/repo', { runs: async () => cards }), answering(cards))
+})
+
+test("answered: each issue an answer-issue run ended on, with the run that ended last and when; a running run, another command's, or one for nothing is not (#2810)", async () => {
+  const run = (id: string, endedAt: string | undefined, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'done', intent: '/answer-issue', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...(endedAt !== undefined ? { endedAt } : {}), ...over })
+  const cards = [
+    run('r2', '2026-12-14T17:39:07.287Z', {}, 2810),
+    // An earlier run on #2810, and a later one that a person's comment woke, which ended again.
+    run('r1', '2026-12-14T16:00:00.000Z', {}, 2810),
+    run('r3', '2026-12-14T18:10:00.000Z', { status: 'waiting' }, 2810),
+    run('r4', undefined, { status: 'running' }, 4),
+    run('r5', '2026-12-14T17:00:00.000Z', { intent: '/reply' }, 5),
+    run('r6', '2026-12-14T17:00:00.000Z', { caller: {} }, 6),
+    run('r7', '2026-12-14T17:00:00.000Z', {}, 7),
+  ]
+  assert.deepEqual(answered(cards), [
+    { for: 'https://github.com/o/r/issues/2810', run: 'r3', endedAt: '2026-12-14T18:10:00.000Z' },
+    { for: 'https://github.com/o/r/issues/7', run: 'r7', endedAt: '2026-12-14T17:00:00.000Z' },
+  ])
+  assert.deepEqual(await listAnswered('/repo', { runs: async () => cards }), answered(cards))
 })

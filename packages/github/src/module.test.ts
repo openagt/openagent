@@ -1,13 +1,13 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
-import { fakeRun } from '@openagt/hooks/testing'
+import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COPY_READY_ENV } from '@openagt/git-branches'
 import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
-import { prStates } from './pulls.js'
+import { prStates, type GitHostRequest } from './pulls.js'
 
 // github as a module: the account a run works as, and the pull request a run's branch has, read
 // back into the run's facts.
@@ -611,4 +611,27 @@ test("the requests the agent noted as it opened them from a clone outside its se
     else process.env['XDG_CONFIG_HOME'] = before
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("a request seen merged since the app started has its tickets closed at once, GitHub's auto-merge's too, as Merge PR closes them; one merged before is update-tickets' (#2810)", async () => {
+  let listener: ((dir: string, request: GitHostRequest) => void) | undefined
+  const closed: [string, number][] = []
+  const lifecycle = githubModule({
+    merges: told => {
+      listener = told
+      return () => void (listener = undefined)
+    },
+    closeTickets: async (dir, number) => void closed.push([dir, number]),
+    now: () => Date.parse('2026-12-14T17:40:00Z'),
+  }).hooks['app.lifecycle']!
+  const merged = (number: number, mergedAt?: string): GitHostRequest => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'merged', title: 'T', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-14T17:00:00Z', ...(mergedAt !== undefined ? { mergedAt } : {}) })
+  assert.equal(listener, undefined, 'nothing listens before the app started')
+  await lifecycle.started!(fakeApp())
+  // #2811 armed to merge on green, merged by GitHub at 17:44:58, seen by the session's page.
+  listener!('/projects/openagent/.branches/agent-x', merged(2811, '2026-12-14T17:44:58Z'))
+  listener!(SHOP.dir, merged(2700, '2026-12-01T09:00:00Z'))
+  listener!(SHOP.dir, merged(2701))
+  assert.deepEqual(closed, [['/projects/openagent/.branches/agent-x', 2811]])
+  await lifecycle.stopping!()
+  assert.equal(listener, undefined, 'stopped with the app')
 })

@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { PullRequestRead } from '@openagt/hooks'
-import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksRead, pushedHead, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
+import { CHECKS_ENDED_MS, CHECKS_GOING_MS, cachedChecks, checksRead, pushedHead, requestsRead, cachedOpenPrs, cachedPrStates, cachedPrView, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, onPrMerged, onPrMoved, openPrOf, openPrs, prStates, prView, prsForBranch, prsForBranchOrThrow, type OpenPr } from './pulls.js'
 import type { GitHostFor, GitHostRequest, RequestsOutcome } from './pulls.js'
 
 // The dashboard's pull request reads (#1820), all through `github requests`: what is asked of it,
@@ -130,6 +130,32 @@ test("a request merged is merged everywhere at once: the session's own read and 
   } finally {
     stop()
   }
+})
+
+test('a request a read finds merged, which no read before it found merged, is told once with the folder it was read in, however it merged (#2810)', async () => {
+  const cwd = '/repo-auto-merged'
+  const url = 'https://github.com/o/r/pull/2811'
+  const request: GitHostRequest = { ...REQUEST, number: 2811, url, branch: 'agent-auto' }
+  const saying = (state: GitHostRequest['state']) => fakeGitHost({ ok: true, requests: [{ ...request, state, ...(state === 'merged' ? { mergedAt: '2026-12-14T17:44:58Z' } : {}) }] }).gitHost
+  const told: [string, number][] = []
+  const stop = onPrMerged((dir, merged) => told.push([dir, merged.number]))
+  try {
+    await prsForBranch(cwd, 'agent-auto', saying('open'))
+    assert.deepEqual(told, [], 'open: nothing to tell')
+    // GitHub's auto-merge lands it: the next read, the session's or the project's listing, sees it merged.
+    await prsForBranch(cwd, 'agent-auto', saying('merged'))
+    assert.deepEqual(told, [[cwd, 2811]])
+    await prStates(cwd, saying('merged'))
+    await openPrs(cwd, saying('merged'))
+    assert.deepEqual(told, [[cwd, 2811]], 'told once, whichever read sees it again')
+    // A request first read merged is told too: whoever listens decides how old a merge is still theirs.
+    await prStates('/repo-first-read', fakeGitHost({ ok: true, requests: [{ ...request, number: 9, url: 'https://github.com/o/r/pull/9', state: 'merged' }] }).gitHost)
+    assert.deepEqual(told, [[cwd, 2811], ['/repo-first-read', 9]])
+  } finally {
+    stop()
+  }
+  await prsForBranch(cwd, 'agent-auto', fakeGitHost({ ok: true, requests: [{ ...request, number: 10, url: 'https://github.com/o/r/pull/10', state: 'merged' }] }).gitHost)
+  assert.equal(told.length, 2, 'no more once the listener stopped')
 })
 
 test('an answer from a read asked before another is never newer than it, however late it comes', async () => {

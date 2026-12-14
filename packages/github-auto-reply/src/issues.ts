@@ -173,6 +173,35 @@ export async function listAnswering(repo: string, deps: { runs?: () => Promise<R
   return answering(await (deps.runs ?? (() => projectRuns(repo)))())
 }
 
+/** An issue an answer-issue run answered: the issue's address, the last such run that ended, and when it ended. */
+export interface Answered {
+  for: string
+  run: string
+  endedAt: string
+}
+
+/**
+ * The issues the answer-issue runs of `cards` that ended are for, each with the one that ended last,
+ * oldest run first. What changed on such an issue before its run ended is that run's own doing, its
+ * comments: update-tickets counts only a change after it (#2810). A person's comment after it wakes
+ * the run, as `reply` hands it the comments its caller writes next.
+ */
+export function answered(cards: readonly RunCard[]): Answered[] {
+  const last = new Map<string, Answered>()
+  for (const card of cards) {
+    const issue = card.caller?.['for']
+    if (card.status === 'running' || card.endedAt === undefined || card.intent === undefined || !ANSWER_ISSUE.test(card.intent) || typeof issue !== 'string') continue
+    const kept = last.get(issue)
+    if (kept === undefined || Date.parse(card.endedAt) > Date.parse(kept.endedAt)) last.set(issue, { for: issue, run: card.id, endedAt: card.endedAt })
+  }
+  return [...last.values()].sort((a, b) => a.run.localeCompare(b.run))
+}
+
+/** The issues of the repository at `repo` that an answer-issue run of its records answered, with when the last of them ended. */
+export async function listAnswered(repo: string, deps: { runs?: () => Promise<RunCard[]> } = {}): Promise<Answered[]> {
+  return answered(await (deps.runs ?? (() => projectRuns(repo)))())
+}
+
 /** The new issues of the repository at `repo` that a run answers, as the answer-issue row's check reads them. Throws when GitHub cannot answer. */
 export async function listNewIssues(
   repo: string,
