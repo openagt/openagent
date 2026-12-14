@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Plus, RefreshCw } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, cn } from '@openagt/ui/module'
+import { Plus, RefreshCw, UserRound } from 'lucide-react'
+import { Segmented, SetupRow, cn, useBoxMenu } from '@openagt/ui/module'
 import { accountUse, runAccounts, takenAccount, type AccountsView, type AccountWindow } from './accounts.js'
 
-// The accounts runs use, per coding agent, in the agent's part of the agent menu under the message
-// box: which one is first, and how full each is. The usage card draws each one's week (`Usage`);
+// The accounts runs use, per coding agent, in the launcher's Account row of the menu under the
+// message box: which one is first, and how full each is. The usage card draws each one's week (`Usage`);
 // adding and removing them is the accounts card's.
 
 /** How long until `until`: "12 min", "2 h 10 min", and from a day on, in days: "2 days". */
@@ -32,13 +32,16 @@ export function fullWords(windows: readonly AccountWindow[], now: number): strin
 }
 
 /**
- * An agent's accounts in its part of the agent menu, under its models: the one its runs take
- * first checked, the first with room as the launcher's line names it, how full each is, and adding
- * one. A pick keeps the menu open, so the check is seen to move. The small press beside the heading asks the agent again, now, whether an account
- * said limited still is: a limit can go before its time (a bigger plan). It turns while it asks.
+ * The launcher's Account row: the coding agent's accounts in the row, one press each, as the
+ * Coding agent, Model and Effort rows are (#2797: no dropdown inside the box's menu), each with how
+ * full it is, the one its runs take first lit (the first with room, as the launcher's line names
+ * it). After them a press that asks the agent again, now, whether an account said limited still is
+ * (a limit can go before its time: a bigger plan), turning while it asks, and one that adds an
+ * account in Settings › Accounts.
  */
-export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: AccountsView; onPick: (account: string) => void; onAdd: () => void; onRecheck: () => Promise<void> }) {
+export function AgentAccountsRow({ view, busy, onPick, onAdd, onRecheck }: { view: AccountsView; busy: boolean; onPick: (account: string) => void; onAdd: () => void; onRecheck: () => Promise<void> }) {
   const [checking, setChecking] = useState(false)
+  const menu = useBoxMenu()
   const taken = takenAccount(view)
   const recheck = (): void => {
     if (checking) return
@@ -48,27 +51,49 @@ export function AgentAccountItems({ view, onPick, onAdd, onRecheck }: { view: Ac
       .finally(() => setChecking(false))
   }
   return (
-    <>
-      <DropdownMenuSeparator />
-      <DropdownMenuGroup>
-        <div className="flex items-center justify-between">
-          <DropdownMenuLabel>Accounts</DropdownMenuLabel>
-          <DropdownMenuItem closeOnClick={false} onClick={recheck} aria-label="Check the accounts again" title="Check the accounts again: whether a limit is still there" aria-busy={checking} className="mr-1 w-auto shrink-0 p-1.5">
-            <RefreshCw className={cn('h-3.5 w-3.5 opacity-70', checking && 'animate-spin')} aria-hidden />
-          </DropdownMenuItem>
-        </div>
-        {runAccounts(view).map(account => (
-          <DropdownMenuItem key={account.id} closeOnClick={false} onClick={() => onPick(account.id)}>
-            <span className="flex-1 truncate">{account.name}</span>
-            <span className="text-xs text-muted-foreground">{accountUse(account).percent ?? ''}</span>
-            <MenuTick on={account.id === taken?.id} />
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuItem onClick={onAdd}>
-          <Plus className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
-          Add account…
-        </DropdownMenuItem>
-      </DropdownMenuGroup>
-    </>
+    <SetupRow icon={<UserRound aria-hidden />} label="Account">
+      {/* The presses stay beside the accounts: where the row is narrow, the accounts wrap among themselves, as the Model row's do. */}
+      <span className="flex min-w-0 items-center gap-1.5">
+        <Segmented
+          size="sm"
+          label="Account"
+          value={taken?.id ?? null}
+          disabled={busy}
+          className="min-w-0"
+          options={runAccounts(view).map(account => {
+            const { percent } = accountUse(account)
+            return {
+              value: account.id,
+              // A long name gives way, never how full the account is.
+              label: (
+                <span className="flex min-w-0 items-center gap-1">
+                  <span className="max-w-32 truncate">{account.name}</span>
+                  {percent !== undefined && <span className="shrink-0 font-normal text-muted-foreground">{` ${percent}`}</span>}
+                </span>
+              ),
+            }
+          })}
+          onChange={onPick}
+        />
+        <button type="button" onClick={recheck} aria-label="Check the accounts again" title="Check the accounts again: whether a limit is still there" aria-busy={checking} className={PRESS_CLASS}>
+          <RefreshCw className={cn('size-3.5', checking && 'animate-spin')} aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            menu.close()
+            onAdd()
+          }}
+          aria-label="Add account"
+          title="Add account, in Settings › Accounts"
+          className={PRESS_CLASS}
+        >
+          <Plus className="size-3.5" aria-hidden />
+        </button>
+      </span>
+    </SetupRow>
   )
 }
+
+/** An icon press beside the row's segments: as quiet as a segment not picked, the height of one. */
+const PRESS_CLASS = 'focus-ring inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:h-9 max-md:min-w-9'
