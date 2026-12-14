@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import type { ActivityItem, ProjectionRead, WaitingItem } from '@openagt/ui/module'
-import { ACTIVITY, WAITING, activityKey, useNewItemNotifications } from './notify.js'
+import { ACTIVITY, NOTIFICATION_ICON, WAITING, activityKey, useNewItemNotifications } from './notify.js'
 
 const made = vi.fn()
 /** Each notification made, to click. */
@@ -64,6 +66,15 @@ describe('what waits on the person (#627)', () => {
     rerender({ items: read([] as WaitingItem[]) })
     rerender({ items: read([item(1, 'u1'), item(2, 'u2')]) })
     expect(made.mock.calls.map(call => call[0])).toEqual(['2 items in your Human Queue'])
+  })
+
+  test('a notification carries OpenAgent’s mark in color, a PNG the dashboard serves', () => {
+    const { rerender } = render(true)
+    rerender({ items: read([item(1, 'https://h/1')]) })
+    rerender({ items: read([item(1, 'https://h/1'), item(2, 'https://h/2')]) })
+    expect(made.mock.calls[0]![1]?.icon).toBe(NOTIFICATION_ICON)
+    expect(NOTIFICATION_ICON).toBe('/logo.png')
+    expect(existsSync(fileURLToPath(new URL('../../ui/dashboard/public/logo.png', import.meta.url)))).toBe(true)
   })
 
   test('a question is told with its own tag, the same in every open tab, so the system shows it once', () => {
