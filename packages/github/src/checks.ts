@@ -152,7 +152,8 @@ export function conflictLine(base: string): string {
 }
 
 /** What `/reply`'s skill tells a run woken on a red check to do: the press says it too, for a run with no `/reply`. */
-export const FIX_CHECK_ASK = 'A red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.'
+export const FIX_CHECK_ASK =
+  'A red check: your pull request is yours until its checks are green. Read why it failed (`github check-log <its address>`). One your change made red: fix it and push. One that fails for a reason outside your change (a flaky test, the runner): re-run its failed jobs once, `gh run rerun <run id> --failed`, the run id in its address (`…/actions/runs/<run id>/job/…`), and wait for them: `gh run watch <run id> --exit-status`. Green, you are done. Red again: fix its cause and push, or, where you cannot, say so plainly, with why, and leave it for a person.'
 
 /** What `/reply`'s skill tells a run woken on a conflict to do, as the press says it too. */
 export const FIX_CONFLICT_ASK = 'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.'

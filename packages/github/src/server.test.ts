@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cachedChecks, cachedPrStates, cachedPrsForBranch } from './pulls.js'
+import { FIX_CHECK_ASK } from './checks.js'
 import { SCHEDULED_COMMANDS, type InboxLine } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { cliWiring } from './host-accounts.js'
@@ -201,7 +202,7 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
     assert.equal(line.kind, 'message')
     assert.equal(
       line.kind === 'message' ? line.text : '',
-      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\nA red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.`,
+      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}`,
     )
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: true }, 'its hover says it is on it')
 

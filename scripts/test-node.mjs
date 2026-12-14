@@ -4,7 +4,8 @@
 // - A throwaway config home, removed afterwards (#765). The machine-global state lives at
 //   `$XDG_CONFIG_HOME`: the registry, with the developer's own projects, preferences and saved
 //   machines. A test that read or wrote the real one would see their projects as its own, and
-//   change them.
+//   change them. Each test file has its own inside it (`test-file-home.mjs`): files run at once,
+//   and two runs of theirs with the same id shared a session's folder.
 // - None of the variables an OpenAgent run hands its agent (`OPENAGENT_*`, `AGENT_ID`). An agent
 //   that ran a project's tests passed its own skills on, so a test's empty project held tickets and
 //   a queue, and seven tests failed in every agent's checkout alone. Kept: `OPENAGENT_NETWORK_TESTS`,
@@ -61,10 +62,13 @@ const args = process.argv.slice(2)
 const files = args.some(arg => !arg.startsWith('-')) ? [] : ['dist-test/**/*.test.js']
 const reporter = process.stdout.isTTY ? 'spec' : 'dot'
 const summary = fileURLToPath(new URL('./test-summary.mjs', import.meta.url))
+const fileHome = new URL('./test-file-home.mjs', import.meta.url).href
 
 const child = spawn(
   process.execPath,
   [
+    '--import',
+    fileHome,
     '--test',
     '--test-timeout=60000',
     `--test-reporter=${reporter}`,

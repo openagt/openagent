@@ -119,7 +119,7 @@ test('a run stopped while its checkout is made is not started: the agent never r
     }
     const started = { yes: false }
     const outcome = await runCommand(repo, { prompt: '/work-queue', driver: unstarted(started), now: () => NOW, modules: testModules({ git: signalling }) })
-    assert.equal(outcome.status, 'stopped')
+    assert.equal(outcome.status, 'stopped', outcome.detail)
     assert.equal(outcome.detail, STOPPED_DETAIL)
     assert.equal(started.yes, false, 'the steps still to prepare the run, and its turns, are skipped')
     assert.deepEqual(outcome.checkout, { reclaimed: false, reason: 'next-message' })

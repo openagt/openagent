@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'
+import { FIX_CHECK_ASK, actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'
 
 // The checks of a repository's open pull requests and their conflicts, every one's in one read, and the words a red check and a conflict are told to a run in.
 
@@ -101,7 +101,7 @@ test("what a run is told to fix its request's failed checks: the request, each c
       '````',
       '- The check "vercel" failed (https://vercel.com/1).',
       '',
-      'A red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.',
+      FIX_CHECK_ASK,
     ].join('\n'),
   )
   assert.match(fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, false, { failed: [{ name: 'test' }] }), /^On pull request #12 /)
