@@ -533,6 +533,24 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('button', { name: 'Details of Fresh' }).querySelector('[title="Not used yet"]')).toBeTruthy()
   })
 
+  test('an account no reading has named yet, such as one just added, turns its ring with "Getting usage…" under it, not a dash (#2796)', async () => {
+    renderCard(listed([{ name: 'Fresh', own: false, added: '2026-12-14T11:00:00.000Z' }, { name: 'Read', own: false }]), { claude: [{ name: 'Fresh', windows: [], unread: true }, { name: 'Read', windows: [] }], codex: [] })
+    const row = (name: string) => screen.getByRole('button', { name: `Details of ${name}` })
+    await waitFor(() => expect(row('Fresh').querySelector('[title="Getting its usage"]')).toBeTruthy())
+    const ring = row('Fresh').querySelector('[title="Getting its usage"]')!
+    expect(ring.querySelector('svg.animate-spin')).toBeTruthy()
+    expect(ring.textContent).toBe('Getting usage…')
+    expect(row('Fresh').textContent).not.toContain('–')
+    // Where it comes from stays on its line.
+    expect(row('Fresh').textContent).toMatch(/added \w+ \d+|added \d+ \w+/)
+    // Read with nothing to say: the dash, as before.
+    expect(row('Read').querySelector('svg.animate-spin')).toBeNull()
+    expect(row('Read').textContent).toContain('–')
+    await openRow('Fresh')
+    const facts = Object.fromEntries([...row('Fresh').closest('li')!.querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
+    expect(facts).toMatchObject({ Usage: 'Reading…' })
+  })
+
   test('a sign-in found under way opens its dialog; Cancel stops it; why one did not go through while nobody watched is said in the card', async () => {
     const calls = renderAdding(() => ({ claude: { adding: { name: 'Dani' } }, codex: {} }))
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Add a Claude account' })).getByRole('button', { name: 'Cancel' }))

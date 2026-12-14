@@ -14,6 +14,8 @@ export interface AccountUsage {
   name: string
   windows: UsageWindow[]
   at?: number
+  /** No reading has named it yet (added or renamed since the last, or none taken since OpenAgent started): what its last run saw stands in until one does. */
+  unread?: true
 }
 
 /** The windows a person reads, shortest first; one gone past its reset is empty again. */
@@ -67,10 +69,11 @@ const lastReadings = new Map<string, { at: number; usage?: Record<string, Accoun
  */
 export async function usageNow(wiring: LoginWiring, key: string): Promise<UsageAnswer> {
   const last = lastReadings.get(key)
-  const old = last?.usage === undefined || wiring.now() - last.at >= USAGE_FRESH_MS
-  const taking = last?.taking ?? (old ? takeReading(wiring, key) : undefined)
   const recorded = await recordedUsage(wiring)
   const shown = last?.usage === undefined ? recorded : sameAccounts(last.usage, recorded)
+  // One no reading names, such as an account just added, is read at once, however fresh the last reading (#2796).
+  const old = last?.usage === undefined || wiring.now() - last.at >= USAGE_FRESH_MS || Object.values(shown).some(accounts => accounts.some(account => account.unread))
+  const taking = last?.taking ?? (old ? takeReading(wiring, key) : undefined)
   return taking ? ({ ...shown, reading: true } as UsageAnswer) : shown
 }
 
@@ -95,7 +98,7 @@ export function takeReading(wiring: LoginWiring, key: string, recheck = false): 
   return taking
 }
 
-/** What each account's last run saw, with when it was: what is known with no reading taken. */
+/** What each account's last run saw, with when it was: what is known with no reading taken, each said unread. */
 async function recordedUsage(wiring: LoginWiring): Promise<Record<string, AccountUsage[]>> {
   const all = await wiring.logins()
   const caller = callerFromEnv(wiring.env)
@@ -103,7 +106,7 @@ async function recordedUsage(wiring: LoginWiring): Promise<Record<string, Accoun
   return Object.fromEntries(
     all.map(logins => [
       logins.list,
-      accountsFor(readAccounts(wiring.path(logins.list)), caller).map(account => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) })),
+      accountsFor(readAccounts(wiring.path(logins.list)), caller).map((account): AccountUsage => ({ name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}), unread: true })),
     ]),
   )
 }

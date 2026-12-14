@@ -90,6 +90,8 @@ interface Usage {
   windows: { window: string; percentUsed: number; resetsAt?: number }[]
   /** When this is what its last run saw, rather than a reading now. */
   at?: number
+  /** No reading has named it yet, such as an account just added: one is being taken. */
+  unread?: true
 }
 
 /** How adding stands for one agent, as `account-rotation adding` prints it. Never kept in the browser: it may hold a page to sign in at. */
@@ -190,7 +192,7 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
       {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : `@${account.of}'s`, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
       <Fact name="Usage">
         {windows.length === 0 ? (
-          <span className="text-muted-foreground">{reading ? 'Reading…' : account.own ? 'No reading yet' : 'Not used yet'}</span>
+          <span className="text-muted-foreground">{reading || reads?.unread ? 'Reading…' : account.own ? 'No reading yet' : 'Not used yet'}</span>
         ) : (
           windows.map(window => (
             <span key={window.window} className="block">
@@ -480,6 +482,8 @@ function AccountRow({
   busy: boolean
 }) {
   const limited = isLimited(account, now)
+  // No reading has named it yet, nor its last run anything: its first reading is under way, said under its ring rather than a dash (#2796).
+  const firstReading = reads?.unread === true && reads.windows.length === 0
   // A full window keeps it out until it resets as a limit does, said so as one is (#2535).
   const full = fullWords(accountWindows(reads?.windows ?? []), now)
   // An added account whose login is gone: said, and signed in to again from its open row.
@@ -531,6 +535,11 @@ function AccountRow({
                 </span>
               )
             })}
+          </span>
+        ) : firstReading ? (
+          // Its first reading under way: an arc turns round the ring, centered over the words under it, which are wider than the ring.
+          <span title="Getting its usage" className="flex shrink-0 flex-col items-center self-center whitespace-nowrap">
+            <GaugeFace label="Getting usage…" share={undefined} busy />
           </span>
         ) : (
           // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number.
