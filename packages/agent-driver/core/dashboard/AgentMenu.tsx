@@ -37,7 +37,7 @@ import {
   fullWindowWords,
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
-import { AgentAccountItems } from './AgentAccounts.js'
+import { AgentAccountsRow } from './AgentAccounts.js'
 import { accountUse, firstAccount, useAccounts, useAllAccounts, type AccountRow, type AccountUse } from './accounts.js'
 import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
@@ -45,9 +45,9 @@ import { useAgentsOffered, useDefaults, usePicked } from './reads.js'
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
 // every choice in view, one press each. The models are the picked agent's own, so an incompatible
-// pair (Codex with a Claude model) can't be chosen, and the levels the picked model's own. Then the
-// agent's accounts on this computer, the one its runs take first: who runs it is picked where what
-// runs is. The menu's button says the model and the level ("Opus 5.5 Low"), then the account by a ring of how full it is.
+// pair (Codex with a Claude model) can't be chosen, and the levels the picked model's own. In the
+// launcher, a row of the agent's accounts on this computer after them, the one its runs take first
+// lit: who runs it is picked where what runs is. The menu's button says the model and the level ("Opus 5.5 Low"), then the account by a ring of how full it is.
 //
 // Never "Default" (his ask, 2026-12-01), which names nothing: where nothing is picked, the model and
 // the level the next run is on are lit, as its start reads them (`../src/in-force.ts`).
@@ -90,11 +90,11 @@ export function ModelWords({ logo, name, effort }: { logo?: string | undefined; 
   )
 }
 
-/** An agent of the menu, with what its row says of its accounts and its accounts' items. */
+/** An agent of the launcher's rows, with its accounts on this computer. */
 export interface MenuAgent extends AgentOption {
-  /** The account its runs take first on this computer, said on its row and on the box's line: a name and how full it is ("16%"). */
+  /** The account its runs take first on this computer, said on the box's line: a name and how full it is ("16%"). */
   account?: ({ name: string } & AccountUse) | undefined
-  /** Its accounts, under its models in its part: which one is first, and adding one. */
+  /** Its Account row, under its models: which one is first, and adding one. */
   accounts?: ReactNode
 }
 
@@ -201,20 +201,15 @@ export function AgentMenu({
           <DropdownMenuLabel>Coding agent</DropdownMenuLabel>
           {agents.map(a => (
             <DropdownMenuSub key={a.value}>
-              {/* The tick at the row's end, as every menu's (his pick, 2026-11-27): after the account, before the way into its models. */}
+              {/* The tick at the row's end, as every menu's (his pick, 2026-11-27): before the way into its models. */}
               <DropdownMenuSubTrigger>
                 {a.logo !== undefined && <PackageLogo svg={a.logo} className="size-4" />}
                 <span className="flex-1">{a.label}</span>
-                {/* A long name gives way, never how full the account is. */}
-                {a.account && (
-                  <Facts oneLine facts={[{ fact: a.account.name, className: 'not-last:shrink' }, a.account.percent !== undefined && { fact: a.account.percent, className: 'shrink-0' }]} className="max-w-48 text-muted-foreground" />
-                )}
                 <MenuTick on={a.value === picked} />
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="min-w-[15rem]">
                 {a.models.length === 0 && <DropdownMenuItem disabled>{a.modelsNote}</DropdownMenuItem>}
                 <ModelItems models={[...a.models, ...a.unoffered]} model={a.value === picked ? model : undefined} onModel={m => onChange(a.value, m)} />
-                {a.accounts}
               </DropdownMenuSubContent>
             </DropdownMenuSub>
           ))}
@@ -242,8 +237,8 @@ export function AgentMenu({
   )
 }
 
-/** The menu's agents, each with its accounts on this computer where it has a list of them: none for an agent not installed here, which has none to pick. */
-function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[]; known: boolean } {
+/** The launcher's agents, each with its accounts on this computer where it has a list of them: none for an agent not installed here, which has none to pick. */
+function useMenuAgents(agents: AgentOption[], on: boolean, busy: boolean): { agents: MenuAgent[]; known: boolean } {
   const host = useModuleHost()
   const { views, known, pick, recheck } = useAllAccounts(host, on, true)
   const menuAgents = agents.map(agent => {
@@ -252,7 +247,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean): { agents: MenuAgent[
     return {
       ...agent,
       account: firstAccount(view),
-      accounts: <AgentAccountItems view={view} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} onRecheck={recheck} />,
+      accounts: <AgentAccountsRow view={view} busy={busy} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} onRecheck={recheck} />,
     }
   })
   return { agents: menuAgents, known }
@@ -431,11 +426,7 @@ function AgentRows({ agents, current, model, effort, context, window, modelName,
         </SetupRow>
       )}
       <ContextRow pick={context ?? DEFAULT_CONTEXT_CAP} window={window} modelName={modelName} busy={busy} onPick={onContext} />
-      {current?.account && current.accounts && (
-        <SetupLine icon={<UserRound aria-hidden />} label="Account" value={<Facts oneLine facts={[{ fact: current.account.name, className: 'not-last:shrink' }, current.account.percent !== undefined && { fact: current.account.percent, className: 'shrink-0 text-muted-foreground' }]} />} disabled={busy} className="min-w-[15rem]">
-          {current.accounts}
-        </SetupLine>
-      )}
+      {current?.accounts}
     </>
   )
 }
@@ -501,7 +492,7 @@ function PickAgent({ in: box, projectId, options, onChange, busy, say }: UiCompo
   const offered = useAgentsOffered(host)
   const agents = agentOptions(offered)
   // Who runs it is picked where what runs is, in the launcher: a profile's accounts are its own ticks.
-  const { agents: withAccounts, known: accountsKnown } = useMenuAgents(agents, box === 'launcher')
+  const { agents: withAccounts, known: accountsKnown } = useMenuAgents(agents, box === 'launcher', busy)
   const { picked, pick } = usePicked(host)
   const switching = useAction()
   const currentOptions = useRef(options)

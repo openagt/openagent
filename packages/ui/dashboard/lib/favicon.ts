@@ -4,8 +4,8 @@ import { useEffect } from 'react'
 // brand's animated colour variant while an agent is working. The static shell emits the initial
 // `<link rel="icon">` (index.html), so the swap is a client-side href write.
 
-/** The mark as shipped: the neutral ramp, with its own dark-mode fills inside the file. */
-export const IDLE_FAVICON = '/logo.svg'
+/** The mark's gray knot: the neutral ramp, with its own dark-mode fills inside the file. `/logo.svg` is the mark in color (#2792). */
+export const IDLE_FAVICON = '/logo-gray.svg'
 
 /** The brand's animated variant, plain SVG `<animate>` so it needs no script of its own. */
 export const WORKING_FAVICON = '/logo-animated.svg'

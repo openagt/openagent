@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { CircleAlert, Loader2 } from 'lucide-react'
-import { Logo } from './Logo.js'
 import { Button, buttonVariants } from './ui/button.js'
 import { cn } from '../lib/utils.js'
 import { CopyButton } from './ui/copy-button.js'
@@ -30,7 +29,8 @@ export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-        <Logo className="size-9" />
+        {/* The mark in color (#2792), as openagent.build shows it: no agent works for whoever is not signed in yet, so not the dashboard's gray knot, which says so. */}
+        <img src="/logo.svg" alt="OpenAgent" className="size-9" />
         <SignInSteps
           turnOn={false}
           onDone={done}

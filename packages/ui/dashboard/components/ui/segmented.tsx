@@ -35,7 +35,7 @@ export function Segmented<T extends string>({
 }: {
   label: string
   value: T | null
-  options: readonly { value: T; label: string; /** Drawn before its word. */ icon?: ReactNode; /** Said on its hover. */ description?: string | undefined; disabled?: boolean | undefined }[]
+  options: readonly { value: T; /** Its words; more than words where a segment says a second thing quieter (an account's "98%"). */ label: ReactNode; /** Drawn before its words. */ icon?: ReactNode; /** Said on its hover. */ description?: string | undefined; disabled?: boolean | undefined }[]
   onChange: (next: T) => void
   disabled?: boolean | undefined
   size?: 'md' | 'sm'
