@@ -32,7 +32,7 @@ For each call, comment or review: do what it asks, answer it, or leave it, and s
 
 Answer each one where it was written, so its writer reads the answer there: a line comment (one said as on a file and a line) with a reply in its own thread, as your git host skill's comment command says, by the line comment's address as it is given below; a discussion's comment, or a reply to one, with a reply in its thread, by its address as it is given below, as the same command says; a comment or a review with a comment on the pull request or the issue. A question your work answered, such as whether something would work or what you found when you tried it, gets that answer there too, not only in your final message: nobody there reads that.
 
-A red check: read why it failed, fix it and push. One that fails for a reason outside your change: say so and leave it.
+A red check: your pull request is yours until its checks are green. Read why it failed (`github check-log <its address>`). One your change made red: fix it and push. One that fails for a reason outside your change (a flaky test, the runner): re-run its failed jobs once, `gh run rerun <run id> --failed`, the run id in its address (`…/actions/runs/<run id>/job/…`), and wait for them: `gh run watch <run id> --exit-status`. Green, you are done. Red again: fix its cause and push, or, where you cannot, say so plainly, with why, and leave it for a person.
 
 A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.
 

@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { FIX_CHECK_ASK } from '@openagt/github'
 import replies, { BRINGS_COMMENTS, seeIssue, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
@@ -163,4 +164,15 @@ test("#2770: a run woken by the reply row of another project, in its own project
   for (const step of await hooks.steps({ project: app, options })) await step.run(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
   assert.ok(leg.context.includes(BRINGS_COMMENTS), 'told how to clear one')
+})
+
+test("a red check on its own pull request is the agent's job until green: one not of its change is re-run once, one red again fixed or said plainly it cannot be; the skill and the press that asks for a fix say it in the same words (#2800)", async () => {
+  // #2800's agent read a flaky test's failure, said a re-run should let it merge, and stopped: auto-merge waited on a red check nobody re-ran.
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.ok(skill.includes(`\n${FIX_CHECK_ASK}\n`))
+  assert.match(FIX_CHECK_ASK, /yours until its checks are green/)
+  assert.match(FIX_CHECK_ASK, /outside your change[^.]*: re-run its failed jobs once, `gh run rerun <run id> --failed`/)
+  assert.match(FIX_CHECK_ASK, /`gh run watch <run id> --exit-status`/)
+  assert.match(FIX_CHECK_ASK, /Red again: fix its cause and push, or, where you cannot, say so plainly/)
+  assert.doesNotMatch(FIX_CHECK_ASK, /say so and leave it\./)
 })
