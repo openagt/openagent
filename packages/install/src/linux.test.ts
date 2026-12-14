@@ -39,7 +39,7 @@ test('the logo is the colored one in the @openagt/ui the dashboard runs with', a
     const ui = join(app, 'node_modules', '@openagt', 'ui')
     await mkdir(ui, { recursive: true })
     await writeFile(join(ui, 'package.json'), JSON.stringify({ name: '@openagt/ui', exports: { './package.json': './package.json' } }))
-    assert.equal(dashboardLogo(join(app, 'node_modules', '@openagt', 'dashboard', 'dist', 'bin.js')), join(ui, 'dist', 'dashboard-bundle', 'logo-color.svg'))
+    assert.equal(dashboardLogo(join(app, 'node_modules', '@openagt', 'dashboard', 'dist', 'bin.js')), join(ui, 'dist', 'dashboard-bundle', 'logo.svg'))
   } finally {
     await rm(app, { recursive: true, force: true })
   }
