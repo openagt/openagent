@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -1099,6 +1099,18 @@ test("a session with no project that worked on a copy of the project is the run 
       by: 'rom',
     },
   ])
+})
+
+test("on the run's own pull request, words that begin with @ and someone else are told as maybe not for it; the others, its own and those starting with its account, as for it (#2803)", () => {
+  const PR = 'https://github.com/o/r/pull/2802'
+  const on = (body: string) => answersFor(parseThreads(answer([pr(2802, { comments: { nodes: [comment('suleimansh', body, AFTER, 'MEMBER', 'IC_1')] } })])), [card('r1', 2802, { caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: 'suleimansh-agent' } })], 'this-box')
+  const toRom = on('@brillout Shall we land it as is?')
+  assert.deepEqual(told(toRom), [
+    { run: 'r1', text: `On your pull request #2802 (${PR}), since your last turn began:\n- @suleimansh commented (https://github.com/o/r/pull/1#c-suleimansh):\n@brillout Shall we land it as is?\n\n${ADDRESSED_TO_OTHERS}`, seen: ['IC_1'], as: 'suleimansh-agent', by: 'suleimansh' },
+  ])
+  assert.deepEqual(toRom[0]!.owed?.map(o => o.url), ['https://github.com/o/r/pull/1#c-suleimansh'], 'owed all the same: it clears one it leaves')
+  for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.'])
+    assert.ok(!on(body)[0]!.text.includes(ADDRESSED_TO_OTHERS), `${body}: for it`)
 })
 
 test("a word that lands on the run's own pull request while its turn works wakes it once that turn ends; what came before the turn began, it was handed or left, and wakes it no more (vikejs/vike#3841)", () => {

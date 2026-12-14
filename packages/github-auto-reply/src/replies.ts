@@ -906,6 +906,19 @@ export interface Accounts {
 export const MAYBE_NOT_FOR_YOU =
   'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`; when none is for you, clear them and end your turn.'
 
+/**
+ * What a run is told on its own pull request after words that begin with @ and someone else: written
+ * to them, they may not be for it (#2803: brillout's agent took a comment to brillout as its work
+ * and opened a draft pull request).
+ */
+export const ADDRESSED_TO_OTHERS =
+  'The words above that begin with @ and someone other than you are written to them: they may not be for you. Do not act on what they ask of that person; whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`.'
+
+/** The login words begin with, as `@login`: who they are written to. */
+function addressedTo(body: string): string | undefined {
+  return /^@([a-z\d](?:[a-z\d-]*[a-z\d])?)(?![\w-])/i.exec(body.trimStart())?.[1]
+}
+
 /** The most notes of other agents a wake lists: the last ones. */
 export const NOTES_LIMIT = 5
 
@@ -1009,14 +1022,20 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const of = { keys: came.map(keyOf), since: from, ...(run.as !== undefined ? { as: run.as } : {}) }
       // Elsewhere than on its own pull request, the words that do not call it may be people talking to each other, or to
       // themselves (#2588: whoever opened the issue, a note to self): they get their 👀 and are owed all the same, and the
-      // run is told it may leave one not for it, clearing it (#2770).
-      const maybe = (c: Came) => !mine && !calls.some(call => keyOf(call) === keyOf(c))
+      // run is told it may leave one not for it, clearing it (#2770). On its own pull request, so may words that begin with
+      // @ and someone else (#2803: "@brillout …", Rom's to brillout, set brillout's agent to work).
+      const called = (c: Came) => calls.some(call => keyOf(call) === keyOf(c))
+      const maybe = (c: Came) => !mine && !called(c)
+      const toOthers = (c: Came) => {
+        const to = mine && !called(c) && c.body !== undefined ? addressedTo(c.body) : undefined
+        return to !== undefined && !same(to, accountOfRun(run))
+      }
       const head = run.running ? `New on ${mine ? `your ${name}` : name}:` : `On ${mine ? `your ${name}` : name}, since your last turn began:`
       const words = toldOwing(head, came)
       // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
       const notes = run.running ? [] : notesOf(thread.replies, accountOfRun(run), run.turnStartedAt ?? from)
       const noted = notes.length > 0 ? [`Other agents wrote there since your last turn began (the last ${NOTES_LIMIT} at most, each by its first line):\n${notes.join('\n')}\n\n${OTHER_AGENTS_NOTES}`] : []
-      const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...noted]
+      const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(came.some(toOthers) ? [ADDRESSED_TO_OTHERS] : []), ...noted]
       const said = { ...words, text: [words.text, ...after].join('\n\n') }
       answers.push({ run: run.id, ...said, ...of, ...onePersons(came), ...(run.running ? { hand: true as const } : {}) })
     }
