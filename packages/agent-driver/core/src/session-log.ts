@@ -1,7 +1,7 @@
 import { appendFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
-import type { By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
+import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
 import { RunImages } from './run-images.js'
 
 /**
@@ -66,6 +66,8 @@ export class FileSessionLog implements SessionLog {
   private partial: { text: string; thought?: true } | undefined
   /** Whether the live file holds text that a whole message has not replaced yet. */
   private liveWritten = false
+  /** The agent's subagents, by every id their events name them by: in the background, they are its work, not commands it waits on. */
+  private readonly subagents = new Set<string>()
 
   constructor(
     private readonly dir: string,
@@ -123,11 +125,16 @@ export class FileSessionLog implements SessionLog {
       return this.queue(() => this.writeCard())
     }
     if (event.type === 'partial') return this.writePartial(event.thought ? { text: event.text, thought: true } : { text: event.text })
+    if (event.type === 'subagent') {
+      this.subagents.add(event.id)
+      if (event.task !== undefined) this.subagents.add(event.task)
+    }
     // The whole message or thought replaces its pieces: a write of them still queued is dropped. A
     // subagent's thought is none of the agent's pieces.
     const ownThought = event.type === 'thought' && event.subagent === undefined
     if (event.type === 'text' || ownThought) this.partial = undefined
     const line = { ...diaryLine(event), at: this.clock() }
+    if (event.type === 'background') this.idleOn(event.tasks, line.at)
     const cost = event.type === 'result' ? this.turnCost(event) : undefined
     if (cost !== undefined) this.card.cost = (this.card.cost ?? 0) + cost
     // How full the conversation is now, not a total: the newest turn's reading replaces the one before.
@@ -217,10 +224,21 @@ export class FileSessionLog implements SessionLog {
     })
   }
 
+  /**
+   * The card says since when the agent's turn is over and it waits, idle, on commands in the
+   * background (`backgroundSince`): from the first set its driver says as it goes idle, through the
+   * sets it says as they change, until it says none, awake again. Its subagents alone are its work.
+   */
+  private idleOn(tasks: readonly BackgroundTask[], at: string): void {
+    const commands = tasks.some(task => !this.subagents.has(task.id))
+    if (commands && this.card.backgroundSince === undefined) this.card = { ...this.card, backgroundSince: at }
+    if (!commands) this.card = withoutBackground(this.card)
+  }
+
   /** Close the log: the `ended` line and the card's status and end time. */
   end(status: LogEndStatus, detail?: string, by?: By): Promise<void> {
     const at = this.clock()
-    this.card = { ...this.card, status, endedAt: at }
+    this.card = { ...withoutBackground(this.card), status, endedAt: at }
     // A run stopped mid-message leaves its pieces unfinished: they go, like the message.
     this.partial = undefined
     return this.queue(async () => {
@@ -236,7 +254,7 @@ export class FileSessionLog implements SessionLog {
    * as a resumed run's are.
    */
   reopen(): Promise<void> {
-    const { endedAt: _endedAt, ...card } = this.card
+    const { endedAt: _endedAt, ...card } = withoutBackground(this.card)
     this.card = { ...card, status: 'running' }
     return this.queue(() => this.writeCard())
   }
@@ -255,6 +273,12 @@ export class FileSessionLog implements SessionLog {
   private writeCard(): Promise<void> {
     return writeFileWhole(this.cardPath, JSON.stringify(this.card, null, 2) + '\n')
   }
+}
+
+/** The card with no wait in the background on it. */
+function withoutBackground(card: WrittenCard): WrittenCard {
+  const { backgroundSince: _since, ...rest } = card
+  return rest
 }
 
 /** One event as a diary line. */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import type { RunEvent } from '@openagt/hooks'
 
 // The menu reads the daemon and has tests of its own: here it is a stand-in that says what it was
@@ -47,6 +47,18 @@ describe('AgentActionBar', () => {
     // The mark is drawn in the pill's own colour, the state's.
     expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-current')
     expect(container.querySelector('svg')!.parentElement!.className).toContain('text-info')
+  })
+
+  test('a session in the background says so, with how long it has waited there, counted on as it waits', () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-14T18:29:00.000Z'), toFake: ['Date', 'setInterval', 'clearInterval'] })
+    try {
+      const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" status="background" since="2026-12-14T18:10:00.000Z" />)
+      expect(container.textContent).toBe('[Dark mode ⌄]In background · 19m')
+      act(() => void vi.advanceTimersByTime(60_000))
+      expect(container.textContent).toBe('[Dark mode ⌄]In background · 20m')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('past the spacer, the count of errors and then the panes\' icons, where the "New agent session" page has them; no menu of the project\'s', () => {

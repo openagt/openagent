@@ -454,6 +454,12 @@ export interface RunSummary {
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the run's last turn. */
   contextWindow?: number
+  /**
+   * Working, since when its agent's turn is over and it waits, idle, on commands it runs in the
+   * background: no question of the person's, nor work of the agent's. Absent while the agent
+   * works, and on a run that ended.
+   */
+  backgroundSince?: string
   /** The most tokens of conversation its session holds before its agent compacts it ({@link contextCapOf}); none for the model's full window. */
   contextCap?: number
   /** The coding agent, its model and effort, and its latest recorded account. */

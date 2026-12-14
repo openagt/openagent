@@ -879,6 +879,12 @@ export interface LogCard {
   contextTokens?: number
   /** How much the model's context holds, as its CLI said at the last turn ({@link DriverUsage.contextWindow}). */
   contextWindow?: number
+  /**
+   * Since when the agent's turn is over and it waits, idle, on commands it runs in the background
+   * (ISO 8601): the first `background` event of that wait. Absent while it works, waits on its
+   * subagents alone, or once the session ended.
+   */
+  backgroundSince?: string
   caller?: Record<string, unknown>
 }
 

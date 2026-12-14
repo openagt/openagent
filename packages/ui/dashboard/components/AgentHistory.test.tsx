@@ -276,6 +276,18 @@ describe('AgentHistory (#785)', () => {
     expect(screen.getByLabelText('needs answer').getAttribute('data-state')).toBe('waiting')
   })
 
+  test('a running run whose agent ended its turn, idle on commands in the background, reads as in the background for so long: not working, nor needing an answer', () => {
+    // Read to the minute: 19 whole minutes before the minute it is.
+    const since = new Date(Math.floor(Date.now() / 60_000) * 60_000 - 19 * 60_000).toISOString()
+    const { container } = renderRail(
+      <AgentHistory projectId="p1" scope="p1" agents={[agent({ status: 'running', backgroundSince: since })]} selectedAgentId={null} onSelect={() => {}} />,
+    )
+    expect(screen.getByLabelText('in background · 19m').getAttribute('data-state')).toBe('idle')
+    expect(screen.queryByLabelText('working')).toBeNull()
+    expect(screen.queryByLabelText('needs answer')).toBeNull()
+    expect(container.querySelector('.motion-safe\\:animate-pulse')).toBeNull()
+  })
+
   test('an ended run the daemon marks saving reads as saving… (#1455)', () => {
     const { container } = renderRail(
       <AgentHistory projectId="p1" scope="p1" agents={[agent({ status: 'done', saving: true })]} selectedAgentId={null} onSelect={() => {}} />,

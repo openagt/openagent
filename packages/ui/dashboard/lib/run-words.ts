@@ -1,4 +1,5 @@
 import type { WorkState } from '../components/ui/state.js'
+import { formatDuration } from './format-date.js'
 
 // A run's state as every place says it, the one table of them: its word, how a sentence says it
 // stands, its mark (the look's hexagon, `StateCell`, in the state of work it is) and the colour of
@@ -22,6 +23,9 @@ const QUIET = 'text-muted-foreground'
 
 const RUN_STATES: Record<string, RunState> = {
   running: { word: 'working', said: 'working', cell: 'working', tone: 'text-info', line: QUIET },
+  // Running, its agent's turn over: it waits, idle, on commands it left in the background, and on
+  // nobody. Not working, nor waiting on the person: a leftover command kept a session "working".
+  background: { word: 'in background', said: 'waits on its commands in the background', cell: 'idle', tone: 'text-muted-foreground', line: QUIET },
   // A run parked on a question.
   waiting: { word: 'needs answer', said: 'waits on your answer', cell: 'waiting', tone: 'text-muted-foreground', line: 'text-warning' },
   saving: { word: 'saving…', said: 'saving', cell: 'working', tone: 'text-muted-foreground', line: QUIET },
@@ -51,16 +55,24 @@ export const runLineTone = (status: string): string => stateOf(status).line
 /** The state of work a run's mark draws. */
 export const runCell = (status: string): WorkState => stateOf(status).cell
 
+/** The word of a run in the background, with how long it has waited there: "in background · 19m". */
+export function inBackground(since: string, now: number = Date.now()): string {
+  const at = Date.parse(since)
+  return Number.isNaN(at) ? runWord('background') : `${runWord('background')} · ${formatDuration(now - at)}`
+}
+
 /**
  * How a run stands, as every row of it says it, the one rule for them: the state its mark draws
  * ({@link runCell}) and the word its line opens with. A run something waits on the person for (an
  * item of "Waiting on you": its question, its files to commit, its pull request to merge) waits, in
- * that item's words; else a run still going says so; else one whose pull request merged is merged,
- * however it ended; else it is as it ended.
+ * that item's words; else a run still going says so, in the background since when its agent's turn
+ * ended on commands it waits on there; else one whose pull request merged is merged, however it
+ * ended; else it is as it ended.
  */
-export function runState(run: { status: string; saving?: boolean | undefined; merged?: boolean | undefined }, need?: { words: string } | undefined): { state: string; word: string } {
-  const state = need || run.status === 'waiting' ? 'waiting' : run.saving ? 'saving' : run.status === 'running' ? 'running' : run.merged ? 'merged' : run.status
-  return { state, word: need?.words ?? runWord(state) }
+export function runState(run: { status: string; saving?: boolean | undefined; merged?: boolean | undefined; backgroundSince?: string | undefined }, need?: { words: string } | undefined, now?: number): { state: string; word: string } {
+  const background = run.status === 'running' && run.backgroundSince !== undefined ? run.backgroundSince : undefined
+  const state = need || run.status === 'waiting' ? 'waiting' : run.saving ? 'saving' : background !== undefined ? 'background' : run.status === 'running' ? 'running' : run.merged ? 'merged' : run.status
+  return { state, word: need?.words ?? (state === 'background' && background !== undefined ? inBackground(background, now) : runWord(state)) }
 }
 
 /** The groups a list of runs cut by state has, in their order. */

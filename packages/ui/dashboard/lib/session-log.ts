@@ -220,6 +220,24 @@ export function backgroundWait(events: readonly RunEvent[]): BackgroundTask[] | 
 }
 
 /**
+ * Since when the agent's turn is over and it waits, idle, on commands in the background (ISO 8601):
+ * the first of the sets its driver said as it went idle and since, until it woke, its subagents
+ * aside (they are its work). Nothing while it works, or with no time said.
+ */
+export function backgroundSince(events: readonly RunEvent[]): string | undefined {
+  const subagents = subagentTasks(events)
+  let since: string | undefined
+  for (let at = events.length - 1; at >= 0; at--) {
+    const e = events[at]!
+    if (isPrompt(e)) break
+    if (e.kind !== 'driver' || e.event.type !== 'background') continue
+    if (!e.event.tasks.some(task => !subagents.has(task.id))) break
+    since = e.at
+  }
+  return since
+}
+
+/**
  * How many of the commands the agent ran in the background in the turn going on have finished (they ended, or their ■
  * stopped them) while it waits on the others, or on none: the ones the driver listed as the agent waited, and lists no
  * more. None once the agent is awake again: the set is said only while it waits.

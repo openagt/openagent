@@ -23,7 +23,7 @@ const live = (): string | null => shownText(screen.getByRole('status'))
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
 const { EventList } = await import('./EventList.js')
-const { askedReplies, backgroundFinished, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')
+const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')
 
 // Every list here is in a page where ask is on, as the distribution starts it: its card asks a
 // question (a stand-in, which keeps what it was given), and the chat leaves its block out of the
@@ -2020,6 +2020,20 @@ describe('EventList an agent waiting on work in the background', () => {
     expect(backgroundWait([...waiting, subagent, both])?.map(task => task.id)).toEqual(['b1'])
     const onlySubagent: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:13:10.000Z' }] } }
     expect(backgroundWait([...waiting, subagent, onlySubagent])).toBeUndefined()
+  })
+
+  test('since when the agent waits in the background: the first set said in this wait, its subagents aside; none once it woke', () => {
+    const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
+    const subagent: RunEvent = { kind: 'driver', event: { type: 'subagent', id: 'toolu_a', status: 'working', name: 'Review the diff', task: 'aac4' } }
+    const onSubagent: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'aac4', since: '2026-11-21T19:10:00.000Z' }] }, at: '2026-11-21T19:10:00.000Z' }
+    const first: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', command: 'pnpm dev', since: '2026-11-21T19:12:00.000Z' }] }, at: '2026-11-21T19:13:00.000Z' }
+    const changed: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', command: 'pnpm dev', since: '2026-11-21T19:12:00.000Z' }, { id: 'b2', command: 'sleep 60', since: '2026-11-21T19:14:00.000Z' }] }, at: '2026-11-21T19:14:00.000Z' }
+    const woke: RunEvent = { kind: 'driver', event: { type: 'background', tasks: [] }, at: '2026-11-21T19:15:00.000Z' }
+    expect(backgroundSince([prompt, first, changed])).toBe('2026-11-21T19:13:00.000Z')
+    expect(backgroundSince([prompt, first, changed, woke])).toBeUndefined()
+    expect(backgroundSince([prompt, subagent, onSubagent])).toBeUndefined()
+    expect(backgroundSince([prompt, first, changed, woke, { kind: 'driver', event: { type: 'action', label: 'Bash' } }, changed])).toBe('2026-11-21T19:14:00.000Z')
+    expect(backgroundSince([first, prompt])).toBeUndefined()
   })
 
   test('the commands that finished while the agent waits are counted, also once none runs; none once the agent is awake', () => {

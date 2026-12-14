@@ -67,6 +67,8 @@ export interface RunCard {
   contextTokens?: number
   /** How much the model's context holds, as its coding agent said at the run's last turn. */
   contextWindow?: number
+  /** Since when its agent's turn is over and it waits, idle, on commands it runs in the background, while the run goes on. */
+  backgroundSince?: string
   /** The writer's own record, under one key: stored as given, never read. */
   caller?: Record<string, unknown>
   /**
@@ -174,7 +176,7 @@ export function personDir(email: string | undefined): string {
 }
 
 /** The fields this package knows; every other field on a card is the writer's and passes through. */
-const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'caller', 'projectDir']
+const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'backgroundSince', 'caller', 'projectDir']
 
 /**
  * A card read back from its file: the package's fields, each kept only when it has the right
@@ -196,7 +198,7 @@ export function parseRunCard(json: string): RunCard | undefined {
   const r = raw as Record<string, unknown>
   if (typeof r['id'] !== 'string' || !isRunId(r['id']) || typeof r['startedAt'] !== 'string' || !isStatus(r['status'])) return undefined
   const card: RunCard = { id: r['id'], startedAt: r['startedAt'], status: r['status'] }
-  for (const key of ['endedAt', 'turnStartedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'projectDir'] as const) {
+  for (const key of ['endedAt', 'turnStartedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'backgroundSince', 'projectDir'] as const) {
     if (typeof r[key] === 'string') card[key] = r[key]
   }
   if (typeof r['cost'] === 'number') card.cost = r['cost']
@@ -217,8 +219,8 @@ export function parseRunCard(json: string): RunCard | undefined {
  * pretty, one trailing newline.
  */
 export function formatRunCard(card: RunCard): string {
-  const { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, projectDir, caller, ...theirs } = card
-  const ordered = { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, projectDir, ...theirs, caller }
+  const { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, caller, ...theirs } = card
+  const ordered = { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, ...theirs, caller }
   return JSON.stringify(ordered, null, 2) + '\n'
 }
 

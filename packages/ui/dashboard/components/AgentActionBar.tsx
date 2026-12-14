@@ -5,7 +5,8 @@ import { AgentActionsMenu } from './AgentActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles, TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
-import { runCell, runWord } from '../lib/run-words.js'
+import { inBackground, runCell, runWord } from '../lib/run-words.js'
+import { useNow } from '../lib/use-now.js'
 import { capitalized } from '../lib/utils.js'
 import { StatePill } from './ui/state.js'
 import { Button } from './ui/button.js'
@@ -31,6 +32,7 @@ export function AgentActionBar({
   onToggle,
   ready = true,
   status,
+  since,
   onBack,
   resumeCommand,
   activity,
@@ -66,6 +68,8 @@ export function AgentActionBar({
   ready?: boolean
   /** The run's state as the run table names it (`shownStatus`), once it is known. */
   status?: string | undefined
+  /** In the background, since when its agent's turn ended on the commands it waits on there: the pill counts it, "In background · 19m". */
+  since?: string | undefined
   /** Given, a phone's bar starts with a back arrow that calls it: a phone's session page has no bar of pages. */
   onBack?: (() => void) | undefined
 }) {
@@ -97,7 +101,11 @@ export function AgentActionBar({
         />
         {/* The run's state after its name on a desktop; a phone's bar keeps its width for the name, and
             the first screenful shows the state (the failed end, the commits and their press, the question): a screen reader still hears it here. */}
-        {status !== undefined && <StatePill state={runCell(status)} className="max-md:sr-only">{capitalized(runWord(status))}</StatePill>}
+        {status !== undefined && (
+          <StatePill state={runCell(status)} className="max-md:sr-only">
+            {since !== undefined ? <WaitedWords since={since} /> : capitalized(runWord(status))}
+          </StatePill>
+        )}
         {/* The spacer grows but never shrinks (#1030), so a tight row takes its width from the name. */}
         <div className="grow shrink-0" />
         {/* What the agent could not get past (#1500): the log scrolls, this row does not. It sits
@@ -111,3 +119,9 @@ export function AgentActionBar({
 }
 
 /** A word as a label starts it: "Working". */
+
+/** How long the session has waited in the background, counted on as it waits: "In background · 19m". */
+function WaitedWords({ since }: { since: string }) {
+  const now = useNow(true)
+  return <>{capitalized(inBackground(since, now))}</>
+}
