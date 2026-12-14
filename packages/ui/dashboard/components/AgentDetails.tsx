@@ -2,6 +2,7 @@ import type { AgentMeta } from '../../src/index.js'
 import type { RunEvent } from '@openagt/hooks'
 import { agentOf, modelName, useAgents } from '../lib/agents.js'
 import { formatDateTimeShort } from '../lib/format-date.js'
+import { PackageLogo } from './Logins.js'
 
 // The session-details strip behind "Show details" in the session's menu (always available now, so the
 // chevron no longer pops in and out with the git/handoff data). It shows the "about this agent"
@@ -26,11 +27,15 @@ function spend(events: RunEvent[]): { costUsd?: number; turns: number } {
 /** What the strip reads off the run's card: the agent that ran it, the model it ran and when it started. */
 export type AgentDetailsCard = Pick<AgentMeta, 'driver' | 'model' | 'effort' | 'contextTokens' | 'contextWindow'> & Partial<Pick<AgentMeta, 'startedAt' | 'contextCap'>>
 
-function Fact({ label, value }: { label: string; value: string }) {
+/** A fact's label and its value; `logo`, an agent's mark, drawn before the value. */
+function Fact({ label, value, logo }: { label: string; value: string; logo?: string | undefined }) {
   return (
-    <span className="flex items-baseline gap-1.5">
+    <span className="flex items-center gap-1.5">
       <span className="text-muted-foreground/70">{label}</span>
-      <span className="tabular-nums text-foreground">{value}</span>
+      <span className="flex items-center gap-1 tabular-nums text-foreground">
+        {logo !== undefined && <PackageLogo svg={logo} className="size-3.5" />}
+        {value}
+      </span>
     </span>
   )
 }
@@ -43,7 +48,7 @@ export function AgentDetails({ events, card, pr }: { events: RunEvent[]; card?: 
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-4 py-2 text-xs">
-      {agent && <Fact label="Coding agent" value={agent} />}
+      {agent && <Fact label="Coding agent" value={agent} logo={ran?.logo} />}
       {model && <Fact label="Model" value={model} />}
       {card?.startedAt && <Fact label="Started" value={formatDateTimeShort(card.startedAt)} />}
       {costUsd !== undefined && <Fact label="Spent" value={`$${costUsd.toFixed(2)}`} />}

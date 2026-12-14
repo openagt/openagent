@@ -305,7 +305,17 @@ function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, sa
   const tip = 'A session keeps the coding agent and the model it started with'
   return (
     <>
-      <SetupSaid icon={<Bot aria-hidden />} label="Coding agent" value={agent.label} tip={tip} />
+      <SetupSaid
+        icon={<Bot aria-hidden />}
+        label="Coding agent"
+        value={
+          <span className="flex min-w-0 items-center gap-1.5">
+            {agent.logo !== undefined && <PackageLogo svg={agent.logo} className="size-4" />}
+            <span className="truncate">{agent.label}</span>
+          </span>
+        }
+        tip={tip}
+      />
       {name !== undefined && (
         <SetupSaid
           icon={<Sparkles aria-hidden />}
@@ -389,7 +399,12 @@ function AgentRows({ agents, current, model, effort, context, window, modelName,
   return (
     <>
       <SetupRow icon={<Bot aria-hidden />} label="Coding agent">
-        <Segmented size="sm" label="Coding agent" value={current?.value ?? null} disabled={busy} options={agents.map(agent => ({ value: agent.value, label: agent.label, ...(agent.missing ? { description: agent.modelsNote, disabled: true } : {}) }))} onChange={onAgent} />
+        <Segmented size="sm" label="Coding agent" value={current?.value ?? null} disabled={busy} options={agents.map(agent => ({
+            value: agent.value,
+            label: agent.label,
+            ...(agent.logo !== undefined ? { icon: <PackageLogo svg={agent.logo} className="size-3.5" /> } : {}),
+            ...(agent.missing ? { description: agent.modelsNote, disabled: true } : {}),
+          }))} onChange={onAgent} />
       </SetupRow>
       <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(current?.fewerNote !== undefined ? { note: current.fewerNote } : {})}>
         {current && current.models.length > 0 ? (

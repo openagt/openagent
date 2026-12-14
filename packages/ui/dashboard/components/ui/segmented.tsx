@@ -7,7 +7,7 @@ import { cn } from '../../lib/utils.js'
 /** A segment of a {@link Segmented} track, for a press beside its radios (`more`); lit, with `data-checked` on it. */
 export function segmentClass(size: 'md' | 'sm' = 'md'): string {
   return cn(
-    'focus-ring flex flex-1 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow] data-[disabled]:opacity-50',
+    'focus-ring flex flex-1 items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-[color,background-color,box-shadow] data-[disabled]:opacity-50',
     size === 'sm' ? 'h-6 flex-none px-2 text-xs max-md:h-9 max-md:flex-1 max-md:px-1.5' : 'h-7 px-3 text-sm max-md:h-10',
     'text-muted-foreground pointer-fine:hover:text-foreground data-[checked]:bg-card data-[checked]:text-foreground data-[checked]:shadow-sm data-[checked]:ring-1 data-[checked]:ring-hairline',
   )
@@ -20,6 +20,7 @@ export function segmentClass(size: 'md' | 'sm' = 'md'): string {
  * pinned). `sm` is the box's menu's: a step smaller, and the segments wrap where the row is narrow, filling each line on a phone.
  * `more` is a press at the track's end that holds the picks not in view, a menu's button drawn as a segment ({@link segmentClass});
  * `lead` one at its start, a pick of its own that a menu holds (the Context row's cap, before its full window).
+ * A segment may lead with its `icon` (an agent's mark), hidden from a screen reader: its name stays its word.
  */
 export function Segmented<T extends string>({
   label,
@@ -34,7 +35,7 @@ export function Segmented<T extends string>({
 }: {
   label: string
   value: T | null
-  options: readonly { value: T; /** Its words; more than words where a segment says a second thing quieter (an account's "98%"). */ label: ReactNode; /** Said on its hover. */ description?: string | undefined; disabled?: boolean | undefined }[]
+  options: readonly { value: T; /** Its words; more than words where a segment says a second thing quieter (an account's "98%"). */ label: ReactNode; /** Drawn before its words. */ icon?: ReactNode; /** Said on its hover. */ description?: string | undefined; disabled?: boolean | undefined }[]
   onChange: (next: T) => void
   disabled?: boolean | undefined
   size?: 'md' | 'sm'
@@ -59,6 +60,7 @@ export function Segmented<T extends string>({
           {...(option.description !== undefined ? { title: option.description } : {})}
           className={segmentClass(size)}
         >
+          {option.icon}
           {option.label}
         </Radio.Root>
       ))}

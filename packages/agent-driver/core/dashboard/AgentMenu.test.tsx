@@ -222,6 +222,10 @@ describe('the control under the message box', () => {
     renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
     await waitFor(() => expect(pickedIn('Coding agent')).toBe('Codex'))
     expect(pickedIn('Model')).toBe('GPT-5.6')
+    // Each agent's segment leads with its mark, hidden from a screen reader; an agent that has none (Codex here) shows its word alone.
+    const mark = (name: string) => within(segments('Coding agent')).getByRole('radio', { name }).querySelector('[aria-hidden]')
+    expect(mark('Claude Code')?.getAttribute('style')).toContain('mask-image')
+    expect(mark('Codex')).toBeNull()
     // The menu's button says the model short; its hover all of it.
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Codex · Model: GPT-5.6', short: [{ words: 'GPT-5.6' }] })
     // An agent picked alone runs on the model it has where none is picked, at its level: both lit, and no pick of its own.
@@ -524,7 +528,8 @@ describe('the control under the message box', () => {
     const said = await screen.findByText('Opus 5.5')
     expect(said.closest('button')).toBeNull()
     expect(screen.getByText('High').className).toContain('text-xs')
-    expect(screen.getByText('Claude Code')).toBeTruthy()
+    // The agent said with its mark before its name.
+    expect(screen.getByText('Claude Code').previousElementSibling?.getAttribute('aria-hidden')).toBe('true')
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High', short: entries('Opus 5.5 High') })
     cleanup()
     renderWithHost(<Box box="session" />, host)

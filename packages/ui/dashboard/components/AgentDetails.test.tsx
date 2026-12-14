@@ -33,6 +33,8 @@ describe('AgentDetails', () => {
     render(<AgentDetails events={[]} card={{ driver: 'claude-code', model: 'opus' }} />)
     await waitFor(() => expect(shown('Coding agent')).toBe('Claude Code'))
     await waitFor(() => expect(shown('Model')).toBe('Opus 5.5'))
+    // The agent's mark before its name; an agent without one (Codex here) is its name alone.
+    expect(screen.getByText('Coding agent').nextElementSibling?.querySelector('[aria-hidden]')).not.toBeNull()
     cleanup()
     // What a run's card holds once Claude Code named the model it ran.
     render(<AgentDetails events={[]} card={{ driver: 'claude-code', model: 'claude-opus-5-5' }} />)
@@ -40,6 +42,7 @@ describe('AgentDetails', () => {
     cleanup()
     render(<AgentDetails events={[]} card={{ driver: 'codex' }} />)
     await waitFor(() => expect(shown('Coding agent')).toBe('Codex'))
+    expect(screen.getByText('Coding agent').nextElementSibling?.querySelector('[aria-hidden]')).toBeNull()
     expect(screen.queryByText('Model')).toBeNull()
   })
 
