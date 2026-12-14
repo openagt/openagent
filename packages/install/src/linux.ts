@@ -113,7 +113,7 @@ WantedBy=default.target
 /**
  * The entry that lists OpenAgent in the desktop's menu of applications (#2787), as the freedesktop
  * desktop entry spec has it, which GNOME, KDE, XFCE and the others read: it opens the address,
- * where the login's dashboard answers, with the dashboard's logo at `icon`, its absolute path.
+ * where the login's dashboard answers, with the logo at `icon`, its absolute path.
  */
 export function desktopEntry(icon: string): string {
   return `[Desktop Entry]
@@ -127,9 +127,13 @@ Categories=Development;
 `
 }
 
-/** The dashboard's logo, in the `@openagt/ui` the `dashboard` file runs with, which stays as long as the install does. */
+/**
+ * The logo in color (#2792), as openagent.build shows it, in the `@openagt/ui` the `dashboard` file
+ * runs with, which stays as long as the install does. Not the tab's `logo.svg`, the gray knot of a
+ * dashboard where no agent runs, nor its `logo-animated.svg`, which KDE's menu could animate.
+ */
 export function dashboardLogo(dashboard: string): string {
-  return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo.svg')
+  return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo-color.svg')
 }
 
 /** The nftables commands that send the address's port 443 to the dashboard's secure port, however often they run. */
