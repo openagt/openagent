@@ -15,7 +15,7 @@ export function shortcut(key: string): string {
 export const SHORTCUT_PLACES = ['Anywhere', 'Jump', 'The message box', 'A working agent', 'A question', 'Saved prompts', 'Customizing the Overview', 'Settings'] as const
 
 interface Shortcut {
-  /** The keys that take it, exactly as `KeyboardEvent.key` names them (`k`, not `K`); `1-9` is any of those digits. The first is the one the list shows. */
+  /** The keys that take it, exactly as `KeyboardEvent.key` names them (`k`, not `K`); `1-9` is any of those digits. The first is the one the list shows, but arrows, which it shows together (← →). */
   keys: readonly string[]
   /** Held with ⌘ or Ctrl, either on any keyboard; Shift and Alt held with it change nothing, but a shortcut held with Shift too (`shift`). */
   mod?: true
@@ -35,6 +35,7 @@ export const SHORTCUTS = {
   changesTab: { keys: ['d'], mod: true, shift: true, where: 'Anywhere', does: 'Open Changes in the side panel' },
   filesTab: { keys: ['f'], mod: true, shift: true, where: 'Anywhere', does: 'Open Files in the side panel' },
   newTab: { keys: ['Enter'], mod: true, where: 'Jump', does: 'Open the marked place in a new tab' },
+  otherColumn: { keys: ['ArrowLeft', 'ArrowRight'], where: 'Jump', does: 'Mark the row beside it, in the other column' },
   send: { keys: ['Enter'], where: 'The message box', does: 'Send; to a working agent, read at its next step' },
   newLine: { keys: ['Enter'], shift: true, where: 'The message box', does: 'Start a new line' },
   sendLater: { keys: ['Enter'], mod: true, where: 'The message box', does: 'Queue: read by a working agent after its turn' },
@@ -78,12 +79,15 @@ export function typedCharacter(event: KeyPress): string | undefined {
   return event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey ? event.key : undefined
 }
 
+/** The arrows, as their caps write them. */
+const ARROWS: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }
+
 /** The keys of a shortcut as this keyboard writes them, one cap each: ⌘ K on a Mac, Ctrl K elsewhere. */
 export function shortcutKeys(id: ShortcutId): string[] {
   const shortcut: Shortcut = SHORTCUTS[id]
-  const first = shortcut.keys[0]!
-  const key = first === '1-9' ? '1–9' : first === 'Escape' ? 'Esc' : first === 'ArrowUp' ? '↑' : first === 'ArrowDown' ? '↓' : first.length === 1 ? first.toUpperCase() : first
-  return [...(shortcut.mod ? [MOD_KEY] : []), ...(shortcut.shift ? [MAC ? '⇧' : 'Shift'] : []), key]
+  const keys = shortcut.keys.every(key => key in ARROWS) ? shortcut.keys : shortcut.keys.slice(0, 1)
+  const cap = (key: string) => (key === '1-9' ? '1–9' : key === 'Escape' ? 'Esc' : (ARROWS[key] ?? (key.length === 1 ? key.toUpperCase() : key)))
+  return [...(shortcut.mod ? [MOD_KEY] : []), ...(shortcut.shift ? [MAC ? '⇧' : 'Shift'] : []), ...keys.map(cap)]
 }
 
 /**

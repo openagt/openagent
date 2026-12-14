@@ -31,6 +31,7 @@ describe('a shortcut as the keyboard in front of the person names it', () => {
     ['Win32', 'pick', ['1–9']],
     ['Win32', 'stop', ['Esc']],
     ['Win32', 'shortcuts', ['?']],
+    ['Win32', 'otherColumn', ['←', '→']],
   ] as const)('on %s, %s is written %j', async (platform, id, keys) => {
     const { shortcutKeys } = await onPlatform(platform)
     expect(shortcutKeys(id)).toEqual(keys)
@@ -60,6 +61,13 @@ describe('which key press is which shortcut', () => {
     expect(pressed(press({ key: 'Enter', ctrlKey: true }), 'send')).toBe(false)
     expect(pressed(press({ key: 'Enter', shiftKey: true }), 'newLine')).toBe(true)
     expect(pressed(press({ key: 'Enter', metaKey: true }), 'sendLater')).toBe(true)
+  })
+
+  test('← and → are the jump’s other column, but held with another key', () => {
+    expect(pressed(press({ key: 'ArrowLeft' }), 'otherColumn')).toBe(true)
+    expect(pressed(press({ key: 'ArrowRight' }), 'otherColumn')).toBe(true)
+    // Shift+← selects in the field, ⌘← and Alt+← go to its start or a word back, Ctrl+← too.
+    for (const held of ['shiftKey', 'metaKey', 'ctrlKey', 'altKey'] as const) expect(pressed(press({ key: 'ArrowLeft', [held]: true }), 'otherColumn')).toBe(false)
   })
 
   test('a key pressed to compose a character is no shortcut', () => {
