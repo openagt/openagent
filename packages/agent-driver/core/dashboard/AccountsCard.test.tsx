@@ -533,13 +533,15 @@ describe('AccountsCard', () => {
     expect(screen.getByRole('button', { name: 'Details of Fresh' }).querySelector('[title="Not used yet"]')).toBeTruthy()
   })
 
-  test('an account no reading has named yet, such as one just added, turns its ring with "Getting usage…" under it, not a dash (#2796)', async () => {
+  test('an account no reading has named yet, such as one just added, turns its ring in its usual place, "Getting usage…" its tooltip, not a dash (#2796)', async () => {
     renderCard(listed([{ name: 'Fresh', own: false, added: '2026-12-14T11:00:00.000Z' }, { name: 'Read', own: false }]), { claude: [{ name: 'Fresh', windows: [], unread: true }, { name: 'Read', windows: [] }], codex: [] })
     const row = (name: string) => screen.getByRole('button', { name: `Details of ${name}` })
-    await waitFor(() => expect(row('Fresh').querySelector('[title="Getting its usage"]')).toBeTruthy())
-    const ring = row('Fresh').querySelector('[title="Getting its usage"]')!
+    await waitFor(() => expect(row('Fresh').querySelector('[title="Getting usage…"]')).toBeTruthy())
+    const ring = row('Fresh').querySelector('[title="Getting usage…"]')!
     expect(ring.querySelector('svg.animate-spin')).toBeTruthy()
-    expect(ring.textContent).toBe('Getting usage…')
+    // In the ring's own column, under the name it goes by while nothing is read: the reading takes its place without a move.
+    expect(ring.className).toContain('w-8')
+    expect(ring.textContent).toBe('usage')
     expect(row('Fresh').textContent).not.toContain('–')
     // Where it comes from stays on its line.
     expect(row('Fresh').textContent).toMatch(/added \w+ \d+|added \d+ \w+/)
