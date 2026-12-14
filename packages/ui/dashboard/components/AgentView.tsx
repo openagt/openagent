@@ -3,7 +3,6 @@ import type { AgentMeta } from '../../src/index.js'
 import type { AgentCalls, ContextPick, RunEvent, RunOptions } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, isAgentActive, pendingChoices, shownStatus } from '../lib/live-state.js'
-import { personAsked } from '../../src/asks-person.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
 import type { StartPicks } from '../lib/started-from.js'
@@ -258,7 +257,7 @@ export function AgentView({
   const merged = card !== undefined && currentPr(card)?.state === 'merged'
   // A question stays in the log until the run's next turn starts: its answer on the way, it is asked no more.
   const status = ready
-    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
+    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && pendingChoices(shown).length > 0, outcome, merged)
     : live === false && card
       ? shownStatus(false, false, cardOutcome(card.status), merged)
       : undefined
