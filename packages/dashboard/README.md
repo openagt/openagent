@@ -164,7 +164,10 @@ so the code prefers being clean over being backward-compatible.
 Every push to `main` whose CI passed publishes OpenAgent to npm
 ([`release.yml`](../../.github/workflows/release.yml), [`scripts/release.mjs`](../../scripts/release.mjs)):
 every public package of the workspace, all at one version, the patch after this package's latest on npm
-(0.69.0, then 0.69.1, …), tagged `v<version>`. A push that changes nothing a package ships publishes
+(0.69.0, then 0.69.1, …), tagged `v<version>`. npm lists a new version a few minutes after it is
+published, and how many minutes differs from package to package. So `@openagt/install` and then this
+package are published last, each only once npm lists everything it depends on. That way an install
+never meets a version npm does not list yet. A push that changes nothing a package ships publishes
 nothing. A higher version committed in this package's `package.json` is taken as is: that is how the
 minor moves. Running the workflow by hand (Actions → Release → Run workflow) always releases `main`, once
 its CI passed.

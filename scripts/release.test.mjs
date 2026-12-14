@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { changedSince, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, publishRounds, repositoryOf, setVersions, waitUntil } from './release.mjs'
 import { hasTrust, isReleaseTrust, npmEnv, parseTrustList } from './release-init.mjs'
 
 const write = (path, text) => {
@@ -61,6 +61,26 @@ test('the public packages are found with the public packages they depend on, and
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('the packages people install are published last, each in a round of its own after npm lists the one before, and so is a package depending on one of them', () => {
+  const pkg = (name, ...deps) => ({ name, deps })
+  const packages = [
+    pkg('@openagt/dashboard', '@openagt/install', '@openagt/ui', '@openagt/tickets'),
+    pkg('@openagt/install', '@openagt/ui', '@openagt/hooks'),
+    pkg('@openagt/ui', '@openagt/hooks'),
+    pkg('@openagt/hooks'),
+    pkg('@openagt/tickets', '@openagt/hooks'),
+    pkg('@openagt/uses-install', '@openagt/install'),
+  ]
+  const rounds = publishRounds(packages).map(round => round.map(pkg => pkg.name))
+  assert.deepEqual(rounds, [['@openagt/hooks', '@openagt/ui', '@openagt/tickets'], ['@openagt/install'], ['@openagt/dashboard'], ['@openagt/uses-install']])
+  // Everything a round's package depends on came in a round before it
+  const roundOf = new Map(rounds.flatMap((round, i) => round.map(name => [name, i])))
+  for (const { name, deps } of packages.filter(pkg => roundOf.get(pkg.name) > 0)) for (const dep of deps) assert.ok(roundOf.get(dep) < roundOf.get(name), `${dep} before ${name}`)
+
+  // With only the packages people install, no empty round comes first
+  assert.deepEqual(publishRounds([pkg('@openagt/dashboard', '@openagt/install'), pkg('@openagt/install')]).map(round => round.map(pkg => pkg.name)), [['@openagt/install'], ['@openagt/dashboard']])
 })
 
 test('packages depending on each other in a cycle are refused', () => {
