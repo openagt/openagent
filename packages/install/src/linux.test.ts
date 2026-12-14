@@ -33,13 +33,13 @@ test('the menu’s entry opens the address with the dashboard’s logo, in no te
   assert.match(entry, /^Terminal=false$/m)
 })
 
-test('the logo is the one in the @openagt/ui the dashboard runs with', async () => {
+test('the logo is the colored one in the @openagt/ui the dashboard runs with', async () => {
   const app = await realpath(await mkdtemp(join(tmpdir(), 'install-app-')))
   try {
     const ui = join(app, 'node_modules', '@openagt', 'ui')
     await mkdir(ui, { recursive: true })
     await writeFile(join(ui, 'package.json'), JSON.stringify({ name: '@openagt/ui', exports: { './package.json': './package.json' } }))
-    assert.equal(dashboardLogo(join(app, 'node_modules', '@openagt', 'dashboard', 'dist', 'bin.js')), join(ui, 'dist', 'dashboard-bundle', 'logo.svg'))
+    assert.equal(dashboardLogo(join(app, 'node_modules', '@openagt', 'dashboard', 'dist', 'bin.js')), join(ui, 'dist', 'dashboard-bundle', 'logo-color.svg'))
   } finally {
     await rm(app, { recursive: true, force: true })
   }
