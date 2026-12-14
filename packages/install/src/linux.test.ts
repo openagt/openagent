@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
 import { LOOPBACK_ADDRESS } from './address.js'
-import { SYSTEM_STORE, adminInstallScript, adminUninstallScript, certificateStores, dashboardUnit, installPackagesLine, installPackagesScript, portRule, portUnit, unitWord } from './linux.js'
+import { SYSTEM_STORE, adminInstallScript, adminUninstallScript, certificateStores, dashboardLogo, dashboardUnit, desktopEntry, installPackagesLine, installPackagesScript, portRule, portUnit, unitWord } from './linux.js'
 
 test('a unit file word keeps quotes, backslashes, % and, on a command line, $ as they are', () => {
   assert.equal(unitWord('/a b/"c"\\d 100%'), '"/a b/\\"c\\"\\\\d 100%%"')
@@ -23,6 +23,26 @@ test('the dashboard service runs node on the dashboard, with the terminal’s va
   // The dashboard pauses the sessions at work before it ends (#2452): systemd's default would end their processes with it.
   assert.match(unit, /^KillMode=mixed$/m)
   assert.match(unit, /^WantedBy=default.target$/m)
+})
+
+test('the menu’s entry opens the address with the dashboard’s logo, in no terminal', () => {
+  const entry = desktopEntry('/home/a/my apps/logo.svg')
+  assert.match(entry, /^\[Desktop Entry\]\nType=Application\nName=OpenAgent\n/)
+  assert.match(entry, /^Exec=xdg-open https:\/\/openagent.build$/m)
+  assert.match(entry, /^Icon=\/home\/a\/my apps\/logo.svg$/m)
+  assert.match(entry, /^Terminal=false$/m)
+})
+
+test('the logo is the one in the @openagt/ui the dashboard runs with', async () => {
+  const app = await realpath(await mkdtemp(join(tmpdir(), 'install-app-')))
+  try {
+    const ui = join(app, 'node_modules', '@openagt', 'ui')
+    await mkdir(ui, { recursive: true })
+    await writeFile(join(ui, 'package.json'), JSON.stringify({ name: '@openagt/ui', exports: { './package.json': './package.json' } }))
+    assert.equal(dashboardLogo(join(app, 'node_modules', '@openagt', 'dashboard', 'dist', 'bin.js')), join(ui, 'dist', 'dashboard-bundle', 'logo.svg'))
+  } finally {
+    await rm(app, { recursive: true, force: true })
+  }
 })
 
 test('the port rule touches the address alone, in a table of its own, and loads again after the firewall’s', () => {
