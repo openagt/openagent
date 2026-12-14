@@ -335,7 +335,7 @@ const WORDS = 'id author { login } authorAssociation body createdAt lastEditedAt
 const ISSUE = `number title state ${WORDS} comments(last: 30) { nodes { ${WORDS} } }`
 
 /** A pull request's words and branch, as the query reads them: all a closed one needs. */
-const PULL_REQUEST = `number title state ${WORDS} headRefName isCrossRepository headRepository { nameWithOwner }
+const PULL_REQUEST = `number title state ${WORDS} headRefName isCrossRepository headRepository { nameWithOwner } maintainerCanModify
         comments(last: 30) { nodes { ${WORDS} } }
         reviews(last: ${REVIEWS_LIMIT}) {
           nodes {
@@ -459,8 +459,11 @@ export interface Thread {
   branch?: string
   /** Whether the pull request comes from another fork. */
   fork?: true
-  /** Another fork's pull request: the account that owns that fork, and the branch there. A run that worked as that account made it. */
-  head?: { owner: string; branch: string }
+  /**
+   * Another fork's pull request: the fork (`owner/name`), the account that owns it, and the branch there. A run that worked as
+   * that account made it. `editable`: the fork lets the project's maintainers push to the branch.
+   */
+  head?: { repo: string; owner: string; branch: string; editable?: true }
   /** A pull request's opening: when, and by whom, by GitHub login. */
   opened?: { at: string; by?: string }
   /** A pull request opened by someone who cannot write to the project, none of OpenAgent's accounts: its code is theirs, never run unasked. */
@@ -651,11 +654,12 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
   const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
   const owner = head?.split('/')[0]
+  const editable = pr['maintainerCanModify'] === true ? { editable: true as const } : {}
   const openedAt = text(pr['createdAt'])
   const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
   const opener = author(pr)?.toLowerCase()
   const outsider = !MAINTAINERS.has(String(pr['authorAssociation'])) && !agents.some(agent => agent.toLowerCase() === opener)
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(owner ? { head: { owner, branch: pr['headRefName'] } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [] }
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(head !== undefined && owner ? { head: { repo: head, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [] }
 }
 
 /** A check that ended red: its name, its page, and when it ended. */
@@ -748,6 +752,14 @@ export const REVIEW_LINE = [
  */
 export const outsiderLine = (opener: string | undefined, caller: string | undefined): string =>
   `This pull request is ${opener !== undefined ? `@${opener}'s` : "someone's"}, who cannot write to the project: read it and review it, but run none of its code (its tests, its build, its scripts, nor anything else it adds or changes) until ${caller !== undefined ? `@${caller}` : 'whoever called you'} says you may. Ask them on the pull request, and wait for their answer.`
+
+/**
+ * What a run started for another fork's pull request that lets the project's maintainers push to its branch is told after its
+ * calls: an account that can write to the project pushes there. Told it could not, a run left its merge of the base branch on
+ * its own fork, and the maintainer had to say it could push (vikejs/vike#3893).
+ */
+export const editableForkLine = (number: number, head: { repo: string; branch: string }): string =>
+  `You are not on its branch, but you can push to it if your account can write to the project (\`github may-merge\` says \`merge: true\`): before your first change, put your branch on its head (\`git fetch origin pull/${number}/head && git reset --hard FETCH_HEAD\`), and push your commits to it with \`git push https://github.com/${head.repo} HEAD:refs/heads/${head.branch}\`, never forcing. If your account cannot write to the project, you cannot push to it: answer, and say that you cannot change it.`
 
 /** What a run started for a discussion is told after its calls: how it answers there, which `github comment` takes the discussion's number for. */
 export const discussionLine = (number: number): string =>
@@ -1017,15 +1029,27 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const key = (accountOf(call) ?? (lead !== undefined ? accountOf(lead)! : '')).toLowerCase()
       groups.set(key, [...(groups.get(key) ?? []), call])
     }
-    const on = thread.branch !== undefined ? `, on its branch ${thread.branch}` : thread.fork ? ', from a fork: you are not on its branch, and cannot push to it' : ''
+    const editableHead = thread.head?.editable ? thread.head : undefined
+    const on =
+      thread.branch !== undefined
+        ? `, on its branch ${thread.branch}`
+        : editableHead !== undefined
+          ? `, from a fork that lets the project's maintainers push to its branch ${editableHead.branch} (${editableHead.repo})`
+          : thread.fork
+            ? ', from a fork: you are not on its branch, and cannot push to it'
+            : ''
     // Two agents a call named that work as one account are one run, told the call once.
     for (const came of [...groups.values()].map(once)) {
       // Whoever called first is whose run it is, as the account the last call naming one names: the run works as that account.
       const { by } = came[0]!
       const naming = [...came].reverse().find(call => call.named !== undefined)
       const words = toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came)
-      const after = thread.kind === 'discussion' ? discussionLine(thread.number) : thread.outsider ? outsiderLine(thread.opened?.by, by) : undefined
-      const said = after !== undefined ? { ...words, text: `${words.text}\n\n${after}` } : words
+      const after = [
+        ...(thread.kind === 'discussion' ? [discussionLine(thread.number)] : []),
+        ...(editableHead !== undefined ? [editableForkLine(thread.number, editableHead)] : []),
+        ...(thread.outsider ? [outsiderLine(thread.opened?.by, by)] : []),
+      ]
+      const said = { ...words, text: [words.text, ...after].join('\n\n') }
       answers.push({ for: thread.url, ...(thread.branch !== undefined ? { branch: thread.branch } : {}), ...said, ...(by !== undefined ? { by } : {}), ...(naming?.named !== undefined ? { named: naming.named } : {}) })
     }
   }

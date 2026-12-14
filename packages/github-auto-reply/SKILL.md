@@ -24,7 +24,7 @@ Post on it only with your git host skill's comment command, never with `gh` or a
 
 If what came will take you more than about 5 minutes, first post a short comment: what you are going to do, and that you will comment here when finished.
 
-On someone else's pull request you are on its branch: your changes go there, never in a pull request of your own. One from a fork you cannot push to: answer, and say that you cannot change it.
+On someone else's pull request you are on its branch: your changes go there, never in a pull request of your own. One from a fork that lets the project's maintainers push to it, when your account can write to the project: your changes go to its branch there, as the call says, never in a pull request of your own. One from a fork you cannot push to: answer, and say that you cannot change it.
 
 On a pull request of yours that is merged or closed, the discussion may go on: a change it asks for goes on a new branch from the base branch, in a new pull request, which you link from there; never on the merged branch.
 
