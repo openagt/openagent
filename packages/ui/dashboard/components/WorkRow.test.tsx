@@ -43,6 +43,28 @@ describe("a repo's row in the session's changes", () => {
     expect([step('with-pr'), step('without'), step('on-line')]).toEqual(['menu', 'press', 'press'])
   })
 
+  test("in the Activity panel a row with a pull request has its checks and its count at its right end, beside its chevron; a row with none, or on the line above the box, after its name", async () => {
+    const { PrChecksAt } = await import('./WorkRow.js')
+    const pr = { number: 3898, url: 'https://github.com/o/r/pull/3898', state: 'OPEN' }
+    const row = (name: string, withPr = true) => <WorkRow name={name} summary={<span>+6 −6</span>} {...(withPr ? { pr } : {})} actions={<button type="button">step</button>} />
+    render(
+      <PrChecksAt.Provider value={() => <span>checks</span>}>
+        {row('with-pr')}
+        {row('without', false)}
+        <WorkRowPlace.Provider value="line">{row('on-line')}</WorkRowPlace.Provider>
+      </PrChecksAt.Provider>,
+    )
+    const group = (name: string) => {
+      const count = within(screen.getByRole('group', { name: new RegExp(`^${name}`) })).getByText('+6 −6').parentElement!
+      return count.parentElement!
+    }
+    // The checks, then the count, one group pushed to the row's end: the left part fills the row up to the chevron.
+    expect([...group('with-pr').children].map(child => child.textContent)).toEqual(['checks', '+6 −6'])
+    expect(group('with-pr').classList.contains('ml-auto')).toBe(true)
+    expect(group('without').classList.contains('ml-auto')).toBe(false)
+    expect(group('on-line').classList.contains('ml-auto')).toBe(false)
+  })
+
   test("a row names one pull request, and is named by it: a session's requests of one repository are rows apart", () => {
     render(
       <>

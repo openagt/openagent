@@ -214,7 +214,9 @@ describe("the next step's card, on the message box", () => {
     // The row's mark, after its number, the run's.
     const mark = card().querySelector('[data-work-row] [data-checks-mark]')
     expect(mark?.textContent).toBe("checks of r1's #2633")
-    expect(mark?.previousElementSibling?.textContent).toContain('#2633')
+    // First of its checks and its count, right after the request's link: on the card the count stays beside the number.
+    expect(mark?.parentElement?.firstElementChild).toBe(mark)
+    expect(mark?.parentElement?.previousElementSibling?.textContent).toContain('#2633')
     // The label's own: the pointer on it leaves this card shut.
     const labelMark = document.createElement('a')
     labelMark.setAttribute('data-checks-mark', '')
