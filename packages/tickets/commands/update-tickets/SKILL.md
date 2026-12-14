@@ -4,13 +4,14 @@ description: Bring the project's tickets up to date with its issue tracker and i
 disable-model-invocation: true
 schedule:
   every: 5m
-  waits-for: when an issue changed or a pull request that closes a ticket merged since the last import, or nothing was imported yet
+  waits-for: when an issue no answer-issue run is answering changed or a pull request that closes a ticket merged since the last import, or nothing was imported yet
   when: |-
     meta=$(tickets meta) || exit; since=$(printf '%s\n' "$meta" | jq -r .lastImportedAt)
     issues=$(gh issue list --state all --limit 100 --json number,title,url --search "updated:>=$since") || exit
     merged=$(gh pr list --state merged --limit 100 --json number,title,url,body,mergedBy --search "merged:>=$since") || exit
     open=$(tickets list) || exit
-    printf '%s\n' "$issues" | jq -r '.[] | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
+    answering=$(if command -v github-auto-reply >/dev/null; then github-auto-reply answering; else echo '[]'; fi) || exit
+    printf '%s\n' "$issues" | jq -r --argjson answering "$answering" '.[] | select(.url as $url | $answering | all(.for != $url)) | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
     printf '%s\n' "$merged" | jq -r --argjson open "$open" '.[] | [.body | scan("(?m)^Closes tickets/(\\S+)") | .[0]] as $files | select($files | length > 0) | "A pull request merged: #\(.number), \"\(.title)\" (\(.url))\(if .mergedBy.login then ", merged by @\(.mergedBy.login)" else "" end).", ($files[] as $f | "- It closes the ticket \"\(first($open[] | select(.file == $f) | .title) // $f)\" (tickets/\($f)).")'
     printf '%s\n' "$meta" | jq -r 'select(.lastImportedAt == null) | "Nothing was imported yet: this is the first import."'
 ---
