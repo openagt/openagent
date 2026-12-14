@@ -28,7 +28,8 @@ import { Facts } from './ui/panel.js'
 
 // The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page, the
 // project or the repo meant. The recent sessions and the projects have short keys (#2628): `0`
-// and Enter is the newest session, `v` and Enter the project vike. What this page has read already
+// and Enter is the newest session, `v` and Enter the project vike, and so are the letters on its mark
+// in the rail, `vi` (#2782). What this page has read already
 // is searched in the frame of the key; every run of every project and every repo are read as it
 // opens, and what those reads add comes in under what is shown, so no row moves under a press. A
 // row goes somewhere, a link with its address, but for a repo that is no project: it offers to add it.
@@ -264,17 +265,16 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       name: page.label,
       to: page.segment ? { projectId: null, agentId: null, page: page.segment } : { projectId: null, agentId: null },
     }))
-    // Every project, the picked one too, so its key is the same wherever the jump opens; by the name its mark
+    // Every project, the picked one too, so its keys are the same wherever the jump opens; by the name its mark
     // is drawn from, so a key can be the letters on it.
     const hotkeys = projectHotkeys(projects.map(project => ({ id: project.id, name: label(project.id, project.name), addedAt: project.addedAt })))
     const projectRows = projects.map((project): Place => {
       const name = label(project.id, project.name)
-      const hotkey = hotkeys.get(project.id)
       return {
         key: `project:${project.id}`,
         mark: <ProjectMark project={{ ...project, name }} small />,
         name,
-        ...(hotkey !== undefined ? { hotkey } : {}),
+        ...hotkeys.get(project.id),
         to: { projectId: project.id, agentId: null },
       }
     })

@@ -125,6 +125,19 @@ describe('the jump', () => {
     expect(go).toHaveBeenLastCalledWith({ projectId: 'shop', agentId: 'r-two' })
   })
 
+  test('the letters on a project’s mark go to it too, though its row shows its first letter (#2782)', async () => {
+    const playground = { id: 'tp', path: '/tp', addedAt: '2026-01-01T00:00:00.000Z', name: 'telefunc-playground' }
+    draw({ waiting: [], projects: [SHOP, playground], runs: [] })
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    fireEvent.change(input, { target: { value: 'tp' } })
+    expect(shown()).toEqual({ Projects: ['telefunc-playground'] })
+    // Its row shows the key it has, not the letters typed.
+    expect(screen.getByRole('option', { name: /telefunc-playground/ }).querySelector('kbd kbd')?.textContent).toBe('t')
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(go).toHaveBeenCalledWith({ projectId: 'tp', agentId: null })
+  })
+
   test('a session keeps its key while the jump is open, whatever the page reads meanwhile', async () => {
     const view = draw({ waiting: [] })
     act(() => openJump())
