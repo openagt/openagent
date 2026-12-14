@@ -39,6 +39,14 @@ import { pausedFor } from './paused-for.js'
 /** How long naming a run from its report may hold its end up: the small model answers in a few seconds. Well within how long a restart waits for its runs to pause (`PAUSE_WAIT_MS`), which does not cut it. */
 const REPORT_NAMING_TIMEOUT_MS = 15_000
 
+/**
+ * What the run's agent is told of its waits in the background, in its framing: a command that waits
+ * with no end (a loop watching for a pull request's checks) kept its session running after its turn
+ * ended, for as long as it ran, while nobody was asked anything.
+ */
+export const BACKGROUND_WAITS =
+  'Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`, or a loop that gives up after a set time. A wait with none keeps your session running after your turn ends, until someone stops it.'
+
 /** The detail a stopped run's record carries. */
 export const STOPPED_DETAIL = 'stopped by a signal to its process'
 
@@ -188,6 +196,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       onEvent: event => told.heard(event),
       cwd: workspace,
       env,
+      system: BACKGROUND_WAITS,
       ...modelOf(leg.model),
       ...effortOf(leg.effort),
       signal: leg.killed,
