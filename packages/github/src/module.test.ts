@@ -405,6 +405,43 @@ test("a copy keeps every request its agent opened since it started, from any of 
   }
 })
 
+test("a copy on a contributor's pull request checked out with `gh pr checkout` and renamed has that request, by the name GitHub knows it by, when its head is one of the branch's commits (#2807)", async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, mkdir, rm } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const folder = await mkdtemp(join(tmpdir(), 'copy-prs-carried-'))
+  try {
+    const vike = join(folder, 'vike')
+    await mkdir(vike)
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: vike, encoding: 'utf8' }).trim()
+    git('init', '-q', '-b', 'main')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    const start = git('rev-parse', 'HEAD')
+    git('config', 'openagent.start', start)
+    // What `gh pr checkout 3893` leaves: a branch that pushes to the contributor's at their fork, by its address.
+    git('checkout', '-q', '-b', 'fix-hydration')
+    git('commit', '-q', '--allow-empty', '-m', 'theirs')
+    const theirs = git('rev-parse', 'HEAD')
+    git('config', 'branch.fix-hydration.remote', 'https://github.com/someone/vike.git')
+    git('config', 'branch.fix-hydration.merge', 'refs/heads/fix-hydration')
+    git('commit', '-q', '--allow-empty', '-m', 'merge main')
+    git('branch', '-m', 'agent-pr-3893-merge-main')
+    const PR_3893 = { number: 3893, url: 'https://github.com/vikejs/vike/pull/3893' }
+    const copies = { 'git-branches': { copies: { folder, branch: 'agent-session', made: [{ name: 'vike', from: '/repos/vike' }] } } }
+    const read = async (head: string) => {
+      const ctx = fakeRun({ facts: { ...copies } })
+      await stepOf('read the pull request back', { requestOfBranch: async (dir, branch) => (dir === vike && branch === 'fix-hydration' ? { ...PR_3893, head } : undefined) }).run(ctx)
+      return ctx.facts.github?.copyPrs
+    }
+    assert.deepEqual(await read(theirs), [{ repo: 'vike', ...PR_3893, branch: 'fix-hydration' }])
+    assert.equal(await read('0'.repeat(40)), undefined, 'a request of that name whose head the branch does not hold is not its')
+    assert.equal(await read(start), undefined, 'nor one whose head is in the commit the copy was made at')
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})
+
 test("a copy the agent brought into its session while it went on (Auto's `add`) has its request read too, though the run's facts name no copies", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')

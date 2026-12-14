@@ -2,8 +2,8 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { COPY_READY_ENV, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type ModuleDefinition, type PullRequest, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
+import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -43,8 +43,8 @@ export interface WorkingAs {
 
 /** What the module works with; the real one when absent. */
 export interface GithubDeps {
-  /** The newest pull request whose head is `branch` in the project at `dir`, open or closed; none when there is none, or GitHub cannot say. */
-  requestOfBranch?: (dir: string, branch: string) => Promise<PullRequest | undefined>
+  /** The newest pull request whose head is `branch` in the project at `dir`, open or closed, with its head commit; none when there is none, or GitHub cannot say. */
+  requestOfBranch?: (dir: string, branch: string) => Promise<(PullRequest & { head?: string }) | undefined>
   /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first, each with its branch; none where GitHub cannot say. */
   requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<(PullRequest & { branch?: string })[]>
   /** The branches the run `runId` worked on since a time, its checkout at `dir` (`left-branches.ts`). */
@@ -437,10 +437,10 @@ export function copyRequestsWaiting(runs: readonly RunSummary[], read: readonly 
 }
 
 /** The newest pull request of a branch on GitHub; none for a project that is not on GitHub. */
-async function branchRequest(dir: string, branch: string): Promise<PullRequest | undefined> {
+async function branchRequest(dir: string, branch: string): Promise<(PullRequest & { head?: string }) | undefined> {
   if ((await homeUrlFor(dir).catch(() => undefined)) === undefined) return undefined
   const [newest] = await listRequests(dir, { branch })
-  return newest ? { number: newest.number, url: newest.url } : undefined
+  return newest ? { number: newest.number, url: newest.url, ...(newest.head ? { head: newest.head } : {}) } : undefined
 }
 
 /** The requests of the project at `dir` opened since a time from any of these branches, oldest first; none for a project that is not on GitHub. */
@@ -527,7 +527,9 @@ type CopyRequest = PullRequest & { branch?: string }
  * address: a request whose branch is gone is still the session's. Each copy's are together, oldest
  * first (`keptByCopy`). The copies are the ones its session's
  * folder holds: the ones made as it started, and the ones the agent brought in while it went on
- * (`add`, Auto), which the run's facts never name.
+ * (`add`, Auto), which the run's facts never name. A branch with no request of its own name may
+ * carry one under another (`requestCarried`): a contributor's, checked out with `gh pr checkout`
+ * and renamed, that the session's commits were made for, though it could not push them (#2807).
  */
 async function readCopyRequests(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<void> {
   const git = nodeGitRunner()
@@ -542,10 +544,30 @@ async function readCopyRequests(ctx: RunContext, requestOfBranch: NonNullable<Gi
       const dir = join(folder, name)
       const branch = (await git(['branch', '--show-current'], dir).catch(() => '')).trim()
       const [pr, opened] = await Promise.all([branch ? requestOfBranch(dir, branch).catch(() => undefined) : undefined, openedInCopy(dir).catch(() => [])])
-      const current = pr ? [{ number: pr.number, url: pr.url, branch }] : []
+      const carried = !pr && branch ? await requestCarried(dir, branch, requestOfBranch, git).catch(() => undefined) : undefined
+      const current = pr ? [{ number: pr.number, url: pr.url, branch }] : carried ? [carried] : []
       return [...opened, ...current].map(({ number, url, branch }) => ({ repo: name, number, url, ...(branch !== undefined ? { branch } : {}) }))
     }),
   )
   const copyPrs = keptByCopy(before, read.flat())
   if (copyPrs.length > 0) ctx.facts.github = { ...(ctx.facts.github ?? {}), copyPrs }
+}
+
+/**
+ * The request a copy's branch carries under another name, by the name GitHub knows its head by: a
+ * branch made with `gh pr checkout` pushes to the contributor's branch at their fork, and keeps
+ * doing so when renamed. The request of that name is the branch's when its head is one of the
+ * branch's own commits: in the branch, and not in the commit the copy was made at. None for a
+ * branch that goes to origin, whose name there is its own, or to none.
+ */
+async function requestCarried(dir: string, branch: string, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, git: GitRunner): Promise<CopyRequest | undefined> {
+  const [remote, merge] = await Promise.all(['remote', 'merge'].map(key => git(['config', '--get', `branch.${branch}.${key}`], dir).then(out => out.trim(), () => '')))
+  const upstream = merge?.replace(/^refs\/heads\//, '')
+  if (!remote || remote === 'origin' || !upstream || upstream === branch) return undefined
+  const pr = await requestOfBranch(dir, upstream)
+  if (!pr?.head) return undefined
+  const within = (tip: string) => git(['merge-base', '--is-ancestor', pr.head!, tip], dir).then(() => true, () => false)
+  const start = await copyStart(dir, git)
+  if (!(await within(branch)) || (start !== undefined && (await within(start)))) return undefined
+  return { number: pr.number, url: pr.url, branch: upstream }
 }
