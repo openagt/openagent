@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { execFile } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
@@ -25,9 +26,10 @@ async function whenCheck(): Promise<string> {
 /**
  * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists the issues `changed` and the
  * pull requests `merged` since the last import, and tickets with the given meta and list, and returns what it printed.
- * With no meta, `tickets` fails as a command the shell cannot find does.
+ * With no meta, `tickets` fails as a command the shell cannot find does. `answering` is what `github-auto-reply answering`
+ * lists, or `'fails'` for a command that fails; with none, the project has no such command: one on this machine's PATH is left off it.
  */
-async function due(meta: object | undefined, tickets: object[], changed: object[] = [], merged: object[] = []): Promise<string> {
+async function due(meta: object | undefined, tickets: object[], changed: object[] = [], merged: object[] = [], answering?: object[] | 'fails'): Promise<string> {
   const bin = await mkdtemp(join(tmpdir(), 'update-tickets-when-'))
   try {
     // The search the check asks for decides what `gh` finds: none since a time that is no time.
@@ -38,7 +40,13 @@ async function due(meta: object | undefined, tickets: object[], changed: object[
     const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
     await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
     await chmod(join(bin, 'tickets'), 0o755)
-    const { stdout } = await promisify(execFile)('sh', ['-c', await whenCheck()], { env: { ...process.env, PATH: [bin, process.env.PATH].join(delimiter) } })
+    if (answering !== undefined) {
+      const listed = answering === 'fails' ? 'echo "the runs could not be read" >&2; exit 1' : `echo '${JSON.stringify(answering)}'`
+      await writeFile(join(bin, 'github-auto-reply'), `#!/bin/sh\ncase "$*" in\n  answering) ${listed} ;;\n  *) exit 2 ;;\nesac\n`)
+      await chmod(join(bin, 'github-auto-reply'), 0o755)
+    }
+    const path = (process.env.PATH ?? '').split(delimiter).filter(dir => !existsSync(join(dir, 'github-auto-reply')))
+    const { stdout } = await promisify(execFile)('sh', ['-c', await whenCheck()], { env: { ...process.env, PATH: [bin, ...path].join(delimiter) } })
     return stdout
   } finally {
     await rm(bin, { recursive: true, force: true })
@@ -95,4 +103,19 @@ test('an issue an answer-issue run is answering gets no second ticket, nor its w
   // On #2610 an update started 25 seconds after the answer-issue run, read the tickets before that run wrote its own, and made a second one and queued it.
   const text = await readFile(SKILL, 'utf8')
   assert.match(text, /an issue an answer-issue run is answering now, as `github-auto-reply answering` lists them[^\n]*, gets no ticket from you, nor its work queued: that run writes its ticket;/)
+})
+
+test('an issue an answer-issue run is answering is no change: its comments start no update, until the run ends (#2804)', async () => {
+  // Five updates started on #2804 while a run answered it, one per comment, and each only moved the import time.
+  const changed = [
+    { number: 2804, title: 'One Esc closes a popup', url: 'https://github.com/o/r/issues/2804' },
+    { number: 2805, title: 'Another', url: 'https://github.com/o/r/issues/2805' },
+  ]
+  const answering = [{ for: 'https://github.com/o/r/issues/2804', run: '2026-12-14T15-02-11-000Z' }]
+  assert.equal(await due(IMPORTED, [], changed.slice(0, 1), [], answering), '')
+  assert.equal(await due(IMPORTED, [], changed, [], answering), 'An issue changed: #2805, "Another" (https://github.com/o/r/issues/2805).\n')
+  assert.equal(await due(IMPORTED, [], changed.slice(0, 1), [], []), 'An issue changed: #2804, "One Esc closes a popup" (https://github.com/o/r/issues/2804).\n', 'the run ended: the issue counts again')
+  // A project without the command counts every issue; one whose command fails is not told there is no work.
+  assert.equal(await due(IMPORTED, [], changed.slice(0, 1)), 'An issue changed: #2804, "One Esc closes a popup" (https://github.com/o/r/issues/2804).\n')
+  await assert.rejects(due(IMPORTED, [], changed.slice(0, 1), [], 'fails'), (err: { code?: number; stderr?: string }) => err.code !== 0 && /runs could not be read/.test(err.stderr ?? ''))
 })
