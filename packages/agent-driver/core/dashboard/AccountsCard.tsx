@@ -482,7 +482,7 @@ function AccountRow({
   busy: boolean
 }) {
   const limited = isLimited(account, now)
-  // No reading has named it yet, nor its last run anything: its first reading is under way, said under its ring rather than a dash (#2796).
+  // No reading has named it yet, nor its last run anything: its first reading is under way, its ring turning rather than a dash (#2796).
   const firstReading = reads?.unread === true && reads.windows.length === 0
   // A full window keeps it out until it resets as a limit does, said so as one is (#2535).
   const full = fullWords(accountWindows(reads?.windows ?? []), now)
@@ -536,15 +536,11 @@ function AccountRow({
               )
             })}
           </span>
-        ) : firstReading ? (
-          // Its first reading under way: an arc turns round the ring, centered over the words under it, which are wider than the ring.
-          <span title="Getting its usage" className="flex shrink-0 flex-col items-center self-center whitespace-nowrap">
-            <GaugeFace label="Getting usage…" share={undefined} busy />
-          </span>
         ) : (
-          // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number.
-          <span title={account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
-            <GaugeFace label="usage" share={undefined} />
+          // Every row has its ring, so a row with nothing to say still lines up; a dash claims no number. While its first reading is
+          // under way an arc turns round it, where its usage then shows: nothing moves as the reading comes in (#2802).
+          <span title={firstReading ? 'Getting usage…' : account.own ? 'No reading of its usage yet' : 'Not used yet'} className="flex w-8 shrink-0 flex-col items-center self-center">
+            <GaugeFace label="usage" share={undefined} busy={firstReading} />
           </span>
         )}
       </button>
