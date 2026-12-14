@@ -82,19 +82,41 @@ export function onPrMoved(listener: () => void): () => void {
   return () => void moveListeners.delete(own)
 }
 
-/** Ask a project's git host for requests, and keep each one it answered as the newest word on it. */
-async function readRequests(source: GitHostSource, query: Parameters<GitHostSource['requests']>[0]): Promise<RequestsOutcome> {
+/** Who is told of each request a read here finds merged that no read before it found merged, with the folder of the project it was read in. */
+const mergeListeners = new Set<(cwd: string, request: GitHostRequest) => void>()
+
+/**
+ * Call `listener` with each request a read of a project's finds merged that no read before it
+ * found merged, however it merged (GitHub's auto-merge, a person on GitHub, a press here), and the
+ * folder it was read in, until the answer is called: once per request. A request read for the first
+ * time merged is told too, however long ago it merged.
+ */
+export function onPrMerged(listener: (cwd: string, request: GitHostRequest) => void): () => void {
+  const own = (cwd: string, request: GitHostRequest): void => listener(cwd, request)
+  mergeListeners.add(own)
+  return () => void mergeListeners.delete(own)
+}
+
+/**
+ * Ask a project's git host for requests, and keep each one it answered as the newest word on it.
+ * `cwd`, the folder of the project they are of, where there is one: the requests found merged are
+ * told ({@link onPrMerged}).
+ */
+async function readRequests(source: GitHostSource, query: Parameters<GitHostSource['requests']>[0], cwd?: string): Promise<RequestsOutcome> {
   const turn = ++turns
   const listed = await source.requests(query)
   if (!listed.ok) return listed
   let moved = false
+  const merged: GitHostRequest[] = []
   for (const request of listed.requests) {
     const before = newest.get(request.url)
     if (before && before.turn > turn) continue
     if (before && listedStateOf(before.request) !== listedStateOf(request)) moved = true
+    if (request.state === 'merged' && before?.request.state !== 'merged') merged.push(request)
     newest.set(request.url, { request, turn })
   }
   if (moved) for (const listener of [...moveListeners]) listener()
+  if (cwd !== undefined) for (const request of merged) for (const listener of [...mergeListeners]) listener(cwd, request)
   return listed
 }
 
@@ -427,7 +449,7 @@ export async function prsForBranch(cwd: string, branch: string, gitHost: GitHost
 export async function prsForBranchOrThrow(cwd: string, branch: string, gitHost: GitHostFor = projectGitHost): Promise<LinkedPr[]> {
   const source = await gitHost(cwd)
   if (!source) return []
-  const listed = await readRequests(source, { branch, state: 'all' })
+  const listed = await readRequests(source, { branch, state: 'all' }, cwd)
   if (!listed.ok) throw new Error(listed.error)
   return listed.requests.map(linkedPrOf)
 }
@@ -488,7 +510,7 @@ export interface PrStates {
 export async function prStates(cwd: string, gitHost: GitHostFor = projectGitHost): Promise<Map<string, ListedPr>> {
   const source = await gitHost(cwd)
   if (!source) return new Map()
-  const listed = await readRequests(source, { state: 'all' })
+  const listed = await readRequests(source, { state: 'all' }, cwd)
   if (!listed.ok) throw new Error(listed.error)
   return new Map(listed.requests.map(request => [request.url, { state: listedStateOf(request), title: request.title }]))
 }
@@ -641,7 +663,7 @@ export function pickAgentPr(prs: LinkedPr[], since?: string, order: 'first' | 'l
 export async function openPrs(cwd: string, gitHost: GitHostFor = projectGitHost): Promise<OpenPr[]> {
   const source = await gitHost(cwd)
   if (!source) return []
-  const listed = await readRequests(source, { state: 'open' })
+  const listed = await readRequests(source, { state: 'open' }, cwd)
   if (!listed.ok) throw new Error(listed.error)
   await readLeftOpen(cwd, source, listed.requests)
   return listed.requests.map(openPrOf)
@@ -663,7 +685,7 @@ async function readLeftOpen(cwd: string, source: GitHostSource, open: readonly R
   const branches = new Set(
     [...newest.values()].flatMap(({ request }) => (request.state === 'open' && request.branch && !still.has(request.url) && request.url.toLowerCase().startsWith(prefix) ? [request.branch] : [])),
   )
-  await Promise.all([...branches].map(branch => readRequests(source, { branch, state: 'all' }).catch(() => undefined)))
+  await Promise.all([...branches].map(branch => readRequests(source, { branch, state: 'all' }, cwd).catch(() => undefined)))
 }
 
 /** How old a project's list of open requests may be before it is read again, behind whoever asks. */

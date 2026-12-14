@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
 import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
-import { cachedChecks, cachedOpenPrs, cachedPrStates, mergeLookup, openedByAccount, requestsRead, runRequestsOpen, type OpenPr } from './pulls.js'
+import { cachedChecks, cachedOpenPrs, cachedPrStates, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
@@ -73,6 +73,11 @@ export interface GithubDeps {
   runAs?: (dir: string, login: string | undefined) => Promise<RunAccount | { ok: false; error: string }>
   /** The GitHub accounts behind these commit emails of the repository at `dir`. */
   people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
+  /** Who is told of each request a read here finds merged, with the folder it was read in ({@link onPrMerged}); the answer stops it. */
+  merges?: (listener: (dir: string, request: GitHostRequest) => void) => () => void
+  /** Close the tickets of the project at `dir` that its merged request `number` closes. */
+  closeTickets?: (dir: string, number: number) => Promise<unknown>
+  now?: () => number
 }
 
 /** Where a run's commits are made, and go as its account: its project's repository, or a session's own folder, with the copies of its repos. */
@@ -118,9 +123,29 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
     const author = ctx.facts.github?.account
     return requestsOpened(dir, { branches, since, ...(author !== undefined ? { author } : {}) }).catch(() => [])
   }
+  const merges = deps.merges ?? onPrMerged
+  const closeTickets = deps.closeTickets ?? ((dir: string, number: number) => cliAnswer(['close-tickets', String(number)], dir))
+  const now = deps.now ?? Date.now
+  let stopMerges: (() => void) | undefined
   return defineModule({
     name: 'github',
     hooks: {
+      // A request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): its tickets
+      // close the moment a read here sees it, as Merge PR closes them, not at the next update-tickets (#2810). One merged before
+      // the app started is update-tickets' to see, or every request the first listing finds merged would be read again.
+      'app.lifecycle': {
+        started: () => {
+          const since = now()
+          stopMerges?.()
+          stopMerges = merges((dir, request) => {
+            if (request.mergedAt !== undefined && Date.parse(request.mergedAt) >= since) void closeTickets(dir, request.number).catch(() => {})
+          })
+        },
+        stopping: () => {
+          stopMerges?.()
+          stopMerges = undefined
+        },
+      },
       'account.access': {
         git: async remote => (remoteHostOf(remote) === HOST ? reach() : undefined),
         hosts: hostAccounts,

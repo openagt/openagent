@@ -312,6 +312,40 @@ test("merge: a request merged at once brings the project's folder, clean and on 
   }
 })
 
+test("close-tickets: a request merged otherwise than by merge (GitHub's auto-merge) closes the tickets it closes, as merge does; one not merged is refused; watch's merge on green closes them too (#2810)", async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-close-tickets-')))
+  const git = nodeGitRunner()
+  try {
+    await git(['init', '-q', '-b', 'main', folder], folder)
+    const tickets = join(await projectDataDir(folder), 'tickets')
+    // The answer-issue run of #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
+    await writeFileWhole(join(tickets, '2026-12-14_updates-page-reloads.md'), '# Settings › Updates loads the new build at once\n')
+    await writeFileWhole(join(tickets, '2026-12-14_watched.md'), '# Watched\n')
+    await writeFileWhole(join(tickets, '2026-12-14_other.md'), '# Other\n')
+    let state = 'OPEN'
+    const views: Record<string, string> = { '2811': 'Closes tickets/2026-12-14_updates-page-reloads.md', '12': 'The fix.\n\nCloses tickets/2026-12-14_watched.md' }
+    const gh: GhRunner = async args => {
+      if (args[1] === 'view' && args.includes('state,statusCheckRollup')) return JSON.stringify({ state: 'OPEN', statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }] })
+      if (args[1] === 'view') return JSON.stringify({ state: args[2] === '12' ? 'MERGED' : state, url: `https://github.com/o/r/pull/${args[2]}`, body: views[args[2]!] })
+      if (args[1] === 'merge') return ''
+      throw new Error(`unexpected gh ${args.join(' ')}`)
+    }
+    const open = await run(folder, ['close-tickets', '2811'], { gh })
+    assert.equal(open.code, 1)
+    assert.deepEqual(open.out, { ok: false, reason: 'not-merged', number: 2811, state: 'OPEN' })
+    assert.equal(open.err, 'pull request 2811 is open, not merged')
+    state = 'MERGED'
+    assert.deepEqual((await run(folder, ['close-tickets', '2811'], { gh })).out, { ok: true, number: 2811, closedTickets: ['2026-12-14_updates-page-reloads.md'] })
+    assert.deepEqual((await run(folder, ['close-tickets', '2811'], { gh })).out, { ok: true, number: 2811, closedTickets: [] }, 'closed already: nothing to do')
+    // The merge-on-green watcher, where the repository allows no auto-merge, is OpenAgent's own merge: it closes them as merge does.
+    const watched = await run(folder, ['watch', '12'], { gh, env: {} })
+    assert.deepEqual(watched.out, { ok: true, number: 12, outcome: 'merged', closedTickets: ['2026-12-14_watched.md'] })
+    assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-14_other.md', 'closed'])
+  } finally {
+    await rm(folder, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test('close: a number, closed when open; not-open and close-failed are refusals with their detail', async () => {
   const calls: string[][] = []
   const gh = (view: unknown, close: () => Promise<string> = async () => ''): GhRunner => async args => {
