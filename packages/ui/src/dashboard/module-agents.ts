@@ -15,6 +15,8 @@ export interface ModuleAgent {
   startedAt: string
   /** ISO 8601, once it ended. */
   endedAt?: string
+  /** Running, since when its agent's turn is over and it waits, idle, on commands in the background (ISO 8601): it reads "In background". */
+  backgroundSince?: string
   /** Its short name, as a list of runs shows it. */
   title?: string
   /** Whose run it is, by the email its record is kept under. */
@@ -60,6 +62,7 @@ export function moduleAgentOf(agent: AgentMeta): ModuleAgent {
     ...(agent.branch ? { name: agent.branch } : {}),
     ...(agent.intent ? { ask: agent.intent } : {}),
     ...(agent.endedAt ? { endedAt: agent.endedAt } : {}),
+    ...(agent.backgroundSince !== undefined ? { backgroundSince: agent.backgroundSince } : {}),
     ...(agent.title ? { title: agent.title } : {}),
     ...(agent.person ? { person: agent.person } : {}),
     ...(agent.cost !== undefined ? { cost: agent.cost } : {}),

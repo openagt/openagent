@@ -92,6 +92,8 @@ export interface AgentMeta {
   contextWindow?: number
   /** The most tokens of conversation the session holds before its agent compacts it: the Context card's total where the model holds more. */
   contextCap?: number
+  /** Running, since when its agent's turn is over and it waits, idle, on commands it runs in the background: "In background", not working, nor waiting on the person. */
+  backgroundSince?: string
 }
 
 /** The origin's name a published branch it started from is kept under, which a page names the branch without. */
@@ -124,6 +126,7 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     ...(run.contextTokens !== undefined ? { contextTokens: run.contextTokens } : {}),
     ...(run.contextWindow !== undefined ? { contextWindow: run.contextWindow } : {}),
     ...(run.contextCap !== undefined ? { contextCap: run.contextCap } : {}),
+    ...(run.backgroundSince !== undefined && run.status === 'working' ? { backgroundSince: run.backgroundSince } : {}),
     ...(run.branch !== undefined ? { branch: run.branch } : {}),
     ...(run.pr ? { pr: run.pr } : {}),
     ...(run.earlierPrs ? { earlierPrs: run.earlierPrs } : {}),

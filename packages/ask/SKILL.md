@@ -5,7 +5,7 @@ description: Required for every question to the person: a question written as pl
 
 # Question
 
-Ask only when the choice is the person's to make and the work depends on it: which of two designs, which license, whether to drop a feature. Decide everything else yourself, and say what you decided. When your task says nobody will answer you, never ask: take the option you would recommend, and say so.
+Ask only when the choice is the person's to make and the work depends on it: which of two designs, which license, whether to drop a feature. Decide everything else yourself, and say what you decided. When you need the person to do something (log in, approve, enter a code), ask with this block too, never only in a message: a message does not tell them you wait on them, and nothing lists it as waiting. When your task says nobody will answer you, never ask: take the option you would recommend, and say so.
 
 Ask with the block as the whole of your reply, with nothing before it: not the question, not the choices, as the card shows both. End your reply there: do not go on, and do not pick for them. Their answer comes back to you as a message.
 

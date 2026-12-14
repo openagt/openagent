@@ -1,5 +1,19 @@
 import { describe, expect, test } from 'vitest'
-import { runState, stateGroupOf } from './run-words.js'
+import { inBackground, runState, stateGroupOf } from './run-words.js'
+
+describe('a run whose agent ended its turn and waits, idle, on commands in the background', () => {
+  test('is in the background, for how long it has waited there: not working, nor waiting on the person', () => {
+    const now = Date.parse('2026-12-14T18:29:30.000Z')
+    expect(runState({ status: 'running', backgroundSince: '2026-12-14T18:10:00.000Z' }, undefined, now)).toEqual({ state: 'background', word: 'in background · 19m' })
+    expect(inBackground('2026-12-14T18:29:00.000Z', now)).toBe('in background · 30s')
+    // A question it asked is the person's, whatever it runs; at work, or ended, it is as it is.
+    expect(runState({ status: 'running', backgroundSince: '2026-12-14T18:10:00.000Z' }, { words: 'Needs answer' }, now)).toEqual({ state: 'waiting', word: 'Needs answer' })
+    expect(runState({ status: 'running' }).state).toBe('running')
+    expect(runState({ status: 'done', backgroundSince: '2026-12-14T18:10:00.000Z' }).state).toBe('done')
+    // It goes on by itself: never in "Waiting on you".
+    expect(stateGroupOf('running')).toBe('Working')
+  })
+})
 
 describe('a run paused for an OpenAgent update (#2452)', () => {
   test('says it is paused for the update, stands with the runs at work, and is neither stopped nor failed', () => {

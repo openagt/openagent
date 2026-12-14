@@ -366,6 +366,8 @@ export function AgentHistory({
       show={show}
       glide={`${row.projectId}:${row.agent.id}`}
       saving={row.agent.saving === true}
+      // Its agent's turn over, idle on commands in the background: since when, and the minute it is read at, which "In background · 19m" counts to.
+      {...(row.agent.backgroundSince !== undefined ? { backgroundSince: row.agent.backgroundSince, now: Math.floor(Date.now() / 60_000) * 60_000 } : {})}
       intent={agentLabel(row.agent)}
       // A name is seconds away: the row holds the place rather than printing the whole prompt and
       // swapping it for the name a moment later.
@@ -1002,6 +1004,8 @@ function HistoryRow({
   base,
   standIn = false,
   saving = false,
+  backgroundSince,
+  now,
   host,
   startedOn,
   prs = [],
@@ -1045,6 +1049,10 @@ function HistoryRow({
   /** Ended clean, its process still saving its record and cleaning up its checkout (#1455): the row must
    *  not say "done" while the session's own pill says "saving…". */
   saving?: boolean
+  /** Running, since when its agent's turn is over and it waits, idle, on commands in the background: "In background", not working. */
+  backgroundSince?: string | undefined
+  /** The time it is read at, to the minute, which that wait counts to: given with it alone, so no other row is drawn again each minute. */
+  now?: number | undefined
   /** Runs on a host beside this computer's (`run.host`, #1263, #2394), by its id, a host of its project's: the row gets the host's glyph. */
   host?: { id: string; projectId: string | null } | undefined
   /** The computer whose daemon started the run, when that is another computer (#1648): a glyph names it. */
@@ -1077,7 +1085,7 @@ function HistoryRow({
   // The mark: the state's hexagon, by the rule every row of a run reads (`runState`, the Logs' too),
   // and the word that names it. A run that ended on its question waits on you (#785). Its pull
   // request merged is said by the request's own mark, beside it.
-  const { state: marked, word } = runState({ status, saving })
+  const { state: marked, word } = runState({ status, saving, backgroundSince }, undefined, now)
   const prWords = prs.map(pr => `#${pr.number}${pr.state ? ` ${PR_MARKS[pr.state].word}` : ''}`)
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
   // Work that never left the machine, in the Human Queue's words and icon, gray (his pick).

@@ -138,6 +138,40 @@ test('the card says how full the conversation is now, the newest reading replaci
   }
 })
 
+test('the card says since when the agent waits, idle, on commands in the background: from the first set said, until it wakes, the run ends or it waits on its subagents alone', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-background-'))
+  try {
+    // A minute on at each line written.
+    let minute = 0
+    const log = new FileSessionLog(dir, { id: 'r1', startedAt: '2026-12-14T17:00:00.000Z' }, false, () => `2026-12-14T18:${String(minute++).padStart(2, '0')}:00.000Z`)
+    await log.open()
+    const onCard = async () => JSON.parse(await readFile(log.cardPath, 'utf8')).backgroundSince
+    const watch = { id: 'b1', since: '2026-12-14T17:59:00.000Z', command: 'until gh pr checks 2800; do sleep 30; done' }
+    await log.record({ type: 'background', tasks: [watch] })
+    // A change of the set is the same wait: since its first.
+    await log.record({ type: 'background', tasks: [watch, { id: 'b2', since: '2026-12-14T18:04:00.000Z', command: 'pnpm dev' }] })
+    await log.settled()
+    assert.equal(await onCard(), '2026-12-14T18:00:00.000Z')
+    // Awake again: none.
+    await log.record({ type: 'background', tasks: [] })
+    await log.settled()
+    assert.equal(await onCard(), undefined)
+    // Its subagent alone in the background is its work.
+    await log.record({ type: 'subagent', id: 'call-1', task: 'a1', status: 'working', name: 'Explore' })
+    await log.record({ type: 'background', tasks: [{ id: 'a1', since: '2026-12-14T18:14:00.000Z' }] })
+    await log.settled()
+    assert.equal(await onCard(), undefined)
+    await log.record({ type: 'background', tasks: [watch] })
+    await log.settled()
+    assert.equal(await onCard(), '2026-12-14T18:05:00.000Z')
+    // Ended, it waits on nothing.
+    await log.end('done')
+    assert.equal(await onCard(), undefined)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('while a turn goes on, each reading of how full the conversation is goes on the card at once; the diary has no line of it', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-live-context-'))
   try {

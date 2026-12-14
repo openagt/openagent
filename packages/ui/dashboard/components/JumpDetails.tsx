@@ -72,7 +72,8 @@ export function JumpDetails({ about, runs, waiting, projectOf }: {
   if (about.kind === 'project') {
     const { project, name } = about
     const theirs = runs.filter(run => run.projectId === project.id)
-    const working = theirs.filter(run => run.agent.status === 'running').length
+    // One idle on commands in the background is not at work.
+    const working = theirs.filter(run => runState(run.agent).state === 'running').length
     const waits = waiting.filter(item => item.projectId === project.id).length
     const newest = [...theirs].sort((a, b) => b.agent.startedAt.localeCompare(a.agent.startedAt)).slice(0, NEWEST)
     return (

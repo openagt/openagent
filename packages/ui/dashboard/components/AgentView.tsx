@@ -3,7 +3,6 @@ import type { AgentMeta } from '../../src/index.js'
 import type { AgentCalls, ContextPick, RunEvent, RunOptions } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, isAgentActive, pendingChoices, shownStatus } from '../lib/live-state.js'
-import { personAsked } from '../../src/asks-person.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
 import type { StartPicks } from '../lib/started-from.js'
@@ -11,7 +10,7 @@ import type { ContextSet } from '../lib/use-context-set.js'
 import { AgentComposer } from './AgentComposer.js'
 import { QueuedBar } from './QueuedBar.js'
 import { onRunCheckout } from '../rpc/reads.js'
-import { backgroundFinished, backgroundWait, quotaNow } from '../lib/session-log.js'
+import { backgroundFinished, backgroundSince, backgroundWait, quotaNow } from '../lib/session-log.js'
 import { useOptionsAt } from './Places.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { AgentFeed } from './AgentFeed.js'
@@ -99,7 +98,7 @@ export function AgentView({
   /** Whether the agent is still running; `null` while the daemon's list of agents has not been read, so it is not known yet. */
   live: boolean | null
   /** What the run's card says, off the runs poll: what the feed cannot carry (the details strip's facts, how the agent was set up, whether its record is being saved). Absent until the card is listed. */
-  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under'>>) | undefined
+  card?: (AgentDetailsCard & Pick<AgentMeta, 'status' | 'intent' | 'saving' | 'workspace' | 'resumeCommand' | 'branch' | 'base' | 'host' | 'otherHost' | 'publish' | 'earlierPrs' | 'copyPrs' | 'pr' | 'prState' | 'prTitle' | 'prDiff' | 'prChecks' | 'prConflictsWith' | 'options' | 'codingAccount'> & Partial<Pick<AgentMeta, 'endedAt' | 'updatedAt' | 'under' | 'backgroundSince'>>) | undefined
   /** What the launcher said about this run as it started it: shown until the run's record says it. */
   picks?: StartPicks | undefined
   /** The session's own name — the same label the rail shows (#1030). It leads the action bar as
@@ -257,11 +256,15 @@ export function AgentView({
   // opened: one merged before it is not.
   const merged = card !== undefined && currentPr(card)?.state === 'merged'
   // A question stays in the log until the run's next turn starts: its answer on the way, it is asked no more.
-  const status = ready
-    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && (pendingChoices(shown).length > 0 || personAsked(shown) !== undefined), outcome, merged)
+  const standing = ready
+    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && pendingChoices(shown).length > 0, outcome, merged)
     : live === false && card
       ? shownStatus(false, false, cardOutcome(card.status), merged)
       : undefined
+  // Working, its agent's turn over and idle on commands it left in the background: "In background" since then, not
+  // working, nor waiting on the person. A message on its way wakes it.
+  const idleSince = useMemo(() => (feedLive ? (backgroundSince(shown) ?? (backgroundWait(shown) !== undefined ? card?.backgroundSince : undefined)) : undefined), [feedLive, shown, card?.backgroundSince])
+  const status = standing === 'running' && shownSending === undefined && idleSince !== undefined ? 'background' : standing
   // What the rows of the session's work are told: whether the run works, as its feed shows it (a
   // message just sent included: a turn that ends is ended at once, before the list of runs says
   // so), or has ended, and what the shell knows of it beside its work.
@@ -359,6 +362,7 @@ export function AgentView({
             onToggle={toggle}
             ready={ready}
             status={status}
+            {...(status === 'background' && idleSince !== undefined ? { since: idleSince } : {})}
             resumeCommand={card?.resumeCommand}
             activity={<ActivityButton>{activity}</ActivityButton>}
           />

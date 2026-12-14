@@ -8,7 +8,7 @@ import { findRun } from '../record-store.js'
 import { type GitRunner, createHooks, type Driver } from '@openagt/hooks'
 import { worktreePath } from '@openagt/git-branches'
 import { resumeRun, runCommand } from './run.js'
-import { STOPPED_DETAIL } from './session.js'
+import { BACKGROUND_WAITS, STOPPED_DETAIL } from './session.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 import { NOW, committingDriver, fakeGithub, testModules } from './run-test-support.js'
 
@@ -70,6 +70,20 @@ test("a run works as its account from its first step: its agent is handed the ac
   } finally {
     if (before === undefined) delete process.env['GH_TOKEN']
     else process.env['GH_TOKEN'] = before
+    await removeRepo(repo)
+  }
+})
+
+test("a run's agent is told, in its framing, to give every wait it leaves in the background a time limit: one with none kept its session running after its turn", async () => {
+  const repo = await testRepo()
+  try {
+    const framed: (string | undefined)[] = []
+    const driver: Driver = { id: 'fake', start: async opts => ((framed.push(opts.system), new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }).start(opts))) }
+    const run = await runCommand(repo, { prompt: 'fix it', driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.deepEqual(framed, [BACKGROUND_WAITS])
+    assert.match(BACKGROUND_WAITS, /^Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`/)
+  } finally {
     await removeRepo(repo)
   }
 })
