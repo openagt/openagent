@@ -27,12 +27,19 @@ export interface NotificationSpec<T> {
 /** Open a run of this dashboard in this tab. */
 type OpenAgent = (projectId: string, agentId: string) => void
 
+/**
+ * OpenAgent's mark in color (#2792), which the dashboard serves from `@openagt/ui`: a PNG, the
+ * website's `logo.svg` drawn once at 192px, because browsers don't all draw an SVG as a
+ * notification's icon. Without one, the system shows the browser's own icon or none.
+ */
+export const NOTIFICATION_ICON = '/logo.png'
+
 function fire<T>(items: T[], spec: NotificationSpec<T>, openAgent: OpenAgent): void {
   if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
   const first = items[0]
   if (!first) return
   // Every open tab of the dashboard fires its own: one tag per item, so the system shows one.
-  const notification = new Notification(spec.title(first, items.length), { body: items.map(spec.label).join('\n'), tag: spec.keyOf(first) })
+  const notification = new Notification(spec.title(first, items.length), { body: items.map(spec.label).join('\n'), tag: spec.keyOf(first), icon: NOTIFICATION_ICON })
   notification.onclick = () => {
     const opens = spec.opens(first)
     if (opens && 'url' in opens) window.open(opens.url, '_blank', 'noopener')
