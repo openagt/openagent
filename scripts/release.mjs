@@ -5,7 +5,8 @@
 //
 // The version: the dashboard's latest on npm with its patch bumped, or the dashboard's own version in
 // the repository when that is higher, which is how a person moves to a new minor. Every package gets
-// it, written into this checkout only: the repository keeps the version it had.
+// it, written into this checkout only: the repository keeps the version it had. The packages people
+// install by name are published last, each one once npm lists everything it depends on.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,6 +17,11 @@ import { fileURLToPath } from 'node:url'
 export const RELEASE_WORKFLOW = 'release.yml'
 /** The package whose version is the release's: the one OpenAgent is installed as. */
 export const MAIN_PACKAGE = '@openagt/dashboard'
+/**
+ * The packages people install by name (`npx @openagt/install`, `npx @openagt/dashboard`, the
+ * dashboard's update): npm lists each only once it lists every package it depends on (#2789).
+ */
+export const INSTALLED_PACKAGES = ['@openagt/install', MAIN_PACKAGE]
 /** What a release reaches: a push that changes none of these publishes nothing new. */
 export const RELEASED_PATHS = ['packages', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', 'tsconfig.base.json']
 
@@ -58,6 +64,21 @@ export function publishOrder(packages) {
   return ordered
 }
 
+/**
+ * `packages` in rounds, each published once npm lists the round before it. npm lists a new version
+ * minutes after it says it published it, and the delay differs from package to package. So a package
+ * published after its dependencies may still be listed before them, and an install of it would fail.
+ * The first round is every package that is neither one of `INSTALLED_PACKAGES` nor depends on one.
+ * After it, each of those comes in a round of its own, in publish order.
+ */
+export function publishRounds(packages) {
+  const ordered = publishOrder(packages)
+  const held = new Set()
+  for (const pkg of ordered) if (INSTALLED_PACKAGES.includes(pkg.name) || pkg.deps.some(dep => held.has(dep))) held.add(pkg.name)
+  const first = ordered.filter(pkg => !held.has(pkg.name))
+  return [...(first.length > 0 ? [first] : []), ...ordered.filter(pkg => held.has(pkg.name)).map(pkg => [pkg])]
+}
+
 const parse = version => {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version)
   if (!match) throw new Error(`Not a release version: ${version}`)
@@ -93,6 +114,13 @@ export async function packument(name) {
   if (answer.status === 404) return null
   if (!answer.ok) throw new Error(`npm's registry answered ${answer.status} for ${name}`)
   return await answer.json()
+}
+
+/** Whether npm lists `version` of the package `name` to installers: in its abbreviated document, the one `npm install` and pnpm read. */
+export async function listed(name, version) {
+  const answer = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}`, { headers: { accept: 'application/vnd.npm.install-v1+json' } })
+  if (!answer.ok) return false
+  return !!(await answer.json()).versions?.[version]
 }
 
 /** The workflow a version's provenance names (`{ repository, path }`), `null` when it has none. */
@@ -215,25 +243,26 @@ export async function release(root, { always, log = console.log }) {
 
   const tarballs = mkdtempSync(join(tmpdir(), 'openagent-release-'))
   try {
-    for (const pkg of publishOrder(packages)) {
-      // A run again of a release that stopped halfway: what it published already stays.
-      if (infos.get(pkg.name).versions?.[version]) {
-        log(`${pkg.name}@${version} is on npm already.`)
-        continue
+    for (const round of publishRounds(packages)) {
+      for (const pkg of round) {
+        // A run again of a release that stopped halfway: what it published already stays.
+        if (infos.get(pkg.name).versions?.[version]) {
+          log(`${pkg.name}@${version} is on npm already.`)
+          continue
+        }
+        const tarball = pack(pkg.dir, tarballs)
+        log(`Publishing ${pkg.name}@${version} (${relative(root, pkg.dir)})`)
+        // npm, not pnpm: npm's CLI trades the workflow's OIDC token for the right to publish, and
+        // attaches the provenance. A tarball's publish runs none of the package's scripts.
+        execFileSync('npm', ['publish', tarball, '--access', 'public'], { stdio: 'inherit' })
       }
-      const tarball = pack(pkg.dir, tarballs)
-      log(`Publishing ${pkg.name}@${version} (${relative(root, pkg.dir)})`)
-      // npm, not pnpm: npm's CLI trades the workflow's OIDC token for the right to publish, and
-      // attaches the provenance. A tarball's publish runs none of the package's scripts.
-      execFileSync('npm', ['publish', tarball, '--access', 'public'], { stdio: 'inherit' })
+      // npm lists a new version a few minutes after it says it published it.
+      const unlisted = await waitUntil(round, pkg => listed(pkg.name, version), { log })
+      if (unlisted.length > 0) throw new Error(`npm does not list ${version} of ${unlisted.map(pkg => pkg.name).join(', ')} after ${LISTING_TIMEOUT_MS / 60_000} minutes`)
     }
   } finally {
     rmSync(tarballs, { recursive: true, force: true })
   }
-
-  // npm lists a new version a few minutes after it says it published it.
-  const unlisted = await waitUntil(packages, async pkg => !!(await packument(pkg.name))?.versions?.[version], { log })
-  if (unlisted.length > 0) throw new Error(`npm does not list ${version} of ${unlisted.map(pkg => pkg.name).join(', ')} after ${LISTING_TIMEOUT_MS / 60_000} minutes`)
   return version
 }
 
