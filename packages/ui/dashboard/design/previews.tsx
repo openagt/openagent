@@ -924,7 +924,7 @@ export const PREVIEWS: Preview[] = [
     path: 'patterns/jump.html',
     group: 'Patterns',
     name: 'Jump',
-    subtitle: '⌘K or Ctrl+K: the recent sessions and the projects, each with its short key, what else waits on you, the pages, the repos',
+    subtitle: '⌘K or Ctrl+K, over the whole window in a blue frame: the projects and the repos, then the recent sessions, what else waits on you and the pages, the short keys on their rows; on a wide one the highlighted row\'s details on the right',
     width: 900,
     height: 560,
     node: <Jump />,

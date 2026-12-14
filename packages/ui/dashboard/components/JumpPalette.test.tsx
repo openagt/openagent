@@ -12,6 +12,7 @@ vi.mock('../lib/rpc.js', () => ({
 const { JumpPalette, openJump } = await import('./JumpPalette.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
 const { Dialog } = await import('./ui/dialog.js')
+const { phoneScreen } = await import('../test-utils.js')
 
 const run = (id: string, fields: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z', ...fields }) as AgentMeta
 const found = (projectId: string, id: string, title: string): FoundAgent => ({ projectId, projectName: projectId, agent: { id, status: 'done', title, startedAt: '2026-01-01T10:00:00Z' } })
@@ -51,6 +52,27 @@ function shown(): Record<string, string[]> {
       .getAllByRole('group')
       .map(group => [group.getAttribute('aria-labelledby') && document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent, within(group).queryAllByRole('option').map(option => option.querySelector('[data-name]')?.textContent)]),
   )
+}
+
+/** Each column's groups, by their headings, beyond a phone: the projects' on the left, the sessions' in the middle. */
+function columnsShown(): Record<string, (string | null)[]> {
+  return Object.fromEntries(
+    [...document.querySelectorAll<HTMLElement>('[data-column]')].map(column => [column.dataset.column, within(column).queryAllByRole('group').map(group => document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent ?? null)]),
+  )
+}
+
+/** The window as a wide screen lays it out: the projects' column at the left, the sessions' beside it, each row 40 under the one before. */
+function laidOut(): () => void {
+  const was = HTMLElement.prototype.getBoundingClientRect
+  HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+    const column = this.closest<HTMLElement>('[data-column]')
+    const left = column?.dataset.column === 'sessions' ? 400 : 0
+    const top = this.getAttribute('role') === 'option' && column ? [...column.querySelectorAll('[role="option"]')].indexOf(this) * 40 : 0
+    return { left, top, width: 400, height: 36, right: left + 400, bottom: top + 36, x: left, y: top, toJSON: () => ({}) } as DOMRect
+  }
+  return () => {
+    HTMLElement.prototype.getBoundingClientRect = was
+  }
 }
 
 beforeEach(() => {
@@ -251,7 +273,7 @@ describe('the jump', () => {
     expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, page: 'tickets', pagePath: ['seat.md'], scope: 'shop' })
   })
 
-  test('every repo is listed last: one in a project opens that project, one that is not is offered to be added, and once added the page goes to it', async () => {
+  test('every repo is listed under the projects, in their column: one in a project opens that project, one that is not is offered to be added, and once added the page goes to it', async () => {
     const repos = vi.fn(async () => ({
       repos: [
         { folder: '/code/notes', label: 'notes', address: 'github.com/me/notes' },
@@ -282,7 +304,7 @@ describe('the jump', () => {
     await screen.findByRole('listbox')
     // An address a project has, or a folder here has, is listed once.
     await waitFor(() => expect(shown().Repos).toEqual(['me/shop', 'vikejs/vike', 'notes', 'me/far']))
-    expect(Object.keys(shown()).at(-1)).toBe('Repos')
+    expect(columnsShown().places).toEqual(['Projects', 'Repos'])
     expect(screen.getByRole('option', { name: /vikejs\/vike/ }).getAttribute('href')).toBe('/shop')
     const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'vike' } })
@@ -363,6 +385,88 @@ describe('the jump', () => {
     // Nothing is awaited: the thousand are ranked in the key's own task, and twenty rows are drawn.
     expect(shown().Sessions).toHaveLength(20)
     expect(screen.getByText('980 more: keep typing')).toBeTruthy()
+  })
+
+  test('beyond a phone the projects and the repos are a column, the sessions and the pages another, the highlight on the first session; a project’s key typed puts its column first (#2781)', async () => {
+    draw()
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    expect(columnsShown()).toEqual({ sessions: ['Recent sessions', 'Pages'], places: ['Projects'] })
+    expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Cart page/ }).id)
+    fireEvent.change(input, { target: { value: 'b' } })
+    expect(Object.keys(columnsShown())).toEqual(['places', 'sessions'])
+    expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /^blog/ }).id)
+  })
+
+  test('← and → take the highlight to the row beside it in the other column; on a phone they move the caret (#2781)', async () => {
+    const undo = laidOut()
+    try {
+      draw()
+      act(() => openJump())
+      const input = await screen.findByRole('combobox')
+      const on = () => document.getElementById(input.getAttribute('aria-activedescendant') ?? '')?.querySelector('[data-name]')?.textContent
+      expect(on()).toBe('Cart page')
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(on()).toBe('shop')
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(on()).toBe('shop')
+      fireEvent.keyDown(input, { key: 'ArrowRight' })
+      expect(on()).toBe('Cart page')
+      // The second session's neighbour is the second project, at its height.
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+      fireEvent.keyDown(input, { key: 'ArrowLeft' })
+      expect(on()).toBe('blog')
+      const caret = fireEvent.keyDown(input, { key: 'ArrowRight' })
+      expect(caret).toBe(false)
+      cleanup()
+      const backToWide = phoneScreen()
+      try {
+        draw()
+        act(() => openJump())
+        const field = await screen.findByRole('combobox')
+        expect(fireEvent.keyDown(field, { key: 'ArrowLeft' })).toBe(true)
+        expect(document.getElementById(field.getAttribute('aria-activedescendant') ?? '')?.querySelector('[data-name]')?.textContent).toBe('Cart page')
+      } finally {
+        backToWide()
+      }
+    } finally {
+      undo()
+    }
+  })
+
+  test('the details say what the highlighted row is: a session’s state, project, branch, pull request, what it asks and what it was asked; a project’s newest sessions (#2781)', async () => {
+    const asking: Waiting = { ...WAITING, detail: 'Red or blue for the basket button?' }
+    draw({
+      waiting: [asking],
+      runs: [
+        { projectId: 'shop', projectName: 'shop', agent: run('r-cart', { title: 'Cart page', branch: 'feat/cart', pr: { number: 12, url: 'https://git.example/pr/12' }, prTitle: 'Keep the basket between visits', intent: 'Move the cart to a page of its own' }) },
+        { projectId: 'shop', projectName: 'shop', agent: run('r-ask', { title: 'Pick a colour', status: 'waiting' }) },
+      ],
+    })
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    const details = () => document.querySelector('[data-details]')?.textContent ?? ''
+    expect(details()).toContain('Cart page')
+    expect(details()).toContain('feat/cart')
+    expect(details()).toContain('#12 · Keep the basket between visits')
+    expect(details()).toContain('AskedMove the cart to a page of its own')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(details()).toContain('Needs answer')
+    expect(details()).toContain('Asks youRed or blue for the basket button?')
+    fireEvent.change(input, { target: { value: 'shop' } })
+    expect(details()).toContain('Newest sessions')
+    expect(details()).toContain('1 waiting on you')
+    expect(details()).toMatch(/Type\s*s\s*and Enter/)
+  })
+
+  test('the close beside the key that closes it closes it without going anywhere', async () => {
+    draw()
+    act(() => openJump())
+    await screen.findByRole('combobox')
+    expect([...document.querySelectorAll('kbd kbd')].some(key => key.textContent === 'Esc')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+    expect(go).not.toHaveBeenCalled()
   })
 
   test('arrows mark a row, Enter goes there and closes; the marked row is the one the pointer is on', async () => {
