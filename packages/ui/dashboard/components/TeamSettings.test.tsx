@@ -60,6 +60,11 @@ describe('the sign-in page', () => {
     expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: false })
   })
 
+  test('shows the mark in color, not the gray knot of a dashboard where no agent works', () => {
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
+    expect(screen.getByRole('img', { name: 'OpenAgent' }).getAttribute('src')).toBe('/logo.svg')
+  })
+
   test('cancelled, the server stops waiting on the code', async () => {
     answers['/sign-in'] = [{ ...CODE, interval: 60 }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
