@@ -736,10 +736,9 @@ describe('EventList, the session being set up', () => {
     expect(openSent()).toEqual([['Your message', 'Fix the typo'], ['Injected by OpenAgent', commit]])
   })
 
-  test('"Sent prompt" opens to all the agent was sent, in the order it read it, a plugin\'s part under its package, and apart from it the skills it was given; a prompt with none has no such line', () => {
-    const skills = [{ name: 'branches', description: 'Where your work goes.' }, { name: 'logs' }]
+  test('"Sent prompt" opens to all the agent was sent, in the order it read it, a plugin\'s part under its package; a prompt with nothing more has no such line', () => {
     const parts = [{ text: 'Your repos:\n\n/lib' }, { text: 'A person answers.', plugin: '@openagt/ask' }]
-    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix it', ...joinParts(parts), added: commit, skills } }
+    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix it', ...joinParts(parts), added: commit } }
     const { container } = render(<EventList events={[handed, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(container.textContent).not.toContain('A person answers')
     const opens = screen.getByRole('button', { name: 'Sent prompt' })
@@ -751,9 +750,24 @@ describe('EventList, the session being set up', () => {
       ['Injected by OpenAgent', commit],
     ])
     expect(opens.getAttribute('aria-expanded')).toBe('true')
-    expect(within(screen.getByRole('region', { name: 'Skills' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['branchesWhere your work goes.', 'logs'])
     fireEvent.click(opens)
     expect(container.querySelector('pre')).toBeNull()
+  })
+
+  test("under the prompt its agent's program said it loaded for, \"Sent prompt\" lists all of it, each said to be no part of the prompt: OpenAgent's words in the system prompt, the files, the skills (#2820)", () => {
+    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: ['AGENTS.md', '~/.claude/CLAUDE.md'], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+    const { container } = render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(container.textContent).not.toContain('AGENTS.md')
+    expect(openSent()).toEqual([['Your message', 'go'], ['Injected by OpenAgent', 'Give every wait a time limit.']])
+    const listed = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('listitem').map(item => item.textContent)
+    expect(listed('Files')).toEqual(['AGENTS.md', '~/.claude/CLAUDE.md'])
+    expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
+    expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual([
+      'Your message',
+      'Injected by OpenAgent (not part of the prompt, but of the system prompt)',
+      'Files (not part of the prompt, but read by the agent)',
+      'Skills (not part of the prompt, but the agent reads all descriptions)',
+    ])
   })
 
   test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {

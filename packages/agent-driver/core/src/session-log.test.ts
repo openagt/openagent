@@ -5,6 +5,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
+import { fromDiaryLine } from './reads/run-events.js'
+import type { AnyDiaryLine } from './record.js'
 
 const kinds = async (log: FileSessionLog): Promise<string[]> =>
   (await readFile(log.diaryPath, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line).kind)
@@ -187,6 +189,34 @@ test('while a turn goes on, each reading of how full the conversation is goes on
     assert.equal(JSON.parse(await readFile(log.cardPath, 'utf8')).contextTokens, 120_000)
     const lines = (await readFile(log.diaryPath, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
     assert.deepEqual(lines.map(line => line.kind), ['start'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the run too', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-'))
+  try {
+    const loaded = { type: 'loaded' as const, files: ['AGENTS.md'], skills: [{ name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' }
+    const first = new FileSessionLog(dir, { id: 'r1' })
+    await first.open()
+    await first.record({ type: 'start', prompt: 'go' })
+    await first.record(loaded)
+    await first.record({ type: 'start', prompt: 'more' })
+    await first.record(loaded)
+    await first.settled()
+    const second = new FileSessionLog(dir, first.card, true)
+    await second.open()
+    await second.record({ type: 'start', prompt: 'again' })
+    await second.record(loaded)
+    await second.settled()
+    assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start'])
+    await second.record({ ...loaded, files: ['AGENTS.md', 'web/AGENTS.md'] })
+    await second.settled()
+    assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start', 'loaded'])
+    const line = JSON.parse((await readFile(second.diaryPath, 'utf8')).trim().split('\n').at(-1)!) as AnyDiaryLine
+    assert.match(String(line['at']), /^\d{4}-/)
+    assert.deepEqual(fromDiaryLine(line), { kind: 'driver', event: { ...loaded, files: ['AGENTS.md', 'web/AGENTS.md'] }, at: line['at'] })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

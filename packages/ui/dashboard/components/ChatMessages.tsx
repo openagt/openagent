@@ -239,7 +239,7 @@ export function Prompt({ text, at, sent, images, fresh = false, from }: { text: 
       {from !== undefined && <SentBy by={from} />}
       <MessageImages images={images} />
       <MessageBox text={text} label={label} />
-      {sent !== undefined && sent.injected.length + sent.skills.length > 0 && <SentPromptLine sent={sent} label={label} />}
+      {sent !== undefined && (sent.injected.length > 0 || sent.loaded !== undefined) && <SentPromptLine sent={sent} label={label} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
       <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
@@ -289,7 +289,8 @@ function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: s
 /**
  * The text the agent was sent, exactly, as one block: the message's own words, then each part put after them, every
  * part under a line saying who put it there (#2820), which a selection of the text leaves out. `label`: whose the words
- * are. Under it, apart, the skills it was given: no part of the text, its program lists them to it. One rule of colour
+ * are. Under it, apart, all else the agent read, as its program said: OpenAgent's words in its system prompt, the
+ * instruction files, and the skills, whose descriptions alone it reads. One rule of colour
  * for all of it: who or what a part is in grey, what the agent was given in the text's colour, on one ground.
  */
 function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
@@ -303,10 +304,24 @@ function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
           <SentWords text={text} />
         </SentPart>
       ))}
-      {sent.skills.length > 0 && (
-        <SentPart label="Skills" note="not part of the text: the agent's program lists them to it">
+      {sent.loaded?.system !== undefined && (
+        <SentPart label="Injected by OpenAgent" note="not part of the prompt, but of the system prompt">
+          <SentWords text={sent.loaded.system} />
+        </SentPart>
+      )}
+      {sent.loaded !== undefined && sent.loaded.files.length > 0 && (
+        <SentPart label="Files" note="not part of the prompt, but read by the agent">
+          <ul className="flex flex-col gap-1 font-mono break-words">
+            {sent.loaded.files.map(file => (
+              <li key={file}>{file}</li>
+            ))}
+          </ul>
+        </SentPart>
+      )}
+      {sent.loaded !== undefined && sent.loaded.skills.length > 0 && (
+        <SentPart label="Skills" note="not part of the prompt, but the agent reads all descriptions">
           <ul className="flex flex-col gap-3">
-            {sent.skills.map(skill => (
+            {sent.loaded.skills.map(skill => (
               <li key={skill.name}>
                 <div className="font-mono font-medium">{skill.name}</div>
                 {skill.description !== undefined && <div className="mt-0.5">{skill.description}</div>}
@@ -325,7 +340,7 @@ function SentPart({ label, note, children }: { label: string; note?: string; chi
     <section aria-label={label} className="px-3 py-2">
       <h4 className="select-none">
         <span className="font-medium">{label}</span>
-        {note !== undefined && ` · ${note}`}
+        {note !== undefined && ` (${note})`}
       </h4>
       <div className="mt-1 text-foreground">{children}</div>
     </section>

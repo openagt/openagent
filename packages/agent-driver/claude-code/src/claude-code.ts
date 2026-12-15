@@ -8,7 +8,7 @@ import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvent, type Loaded, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverQuota, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Claude Code permission modes we pass through to the CLI. */
@@ -229,7 +229,8 @@ export class ClaudeCodeSession implements DriverSession {
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),
-        parser: talking(parser, promptSent(said, sent), sent.images),
+        // What it loaded is for the session's log: one that keeps none (naming a run) is not asked.
+        parser: talking(parser, promptSent(said, sent), sent.images, this.log && (loaded => loadedEvent(loaded, { cwd: this.cwd, system: this.startOpts.system }))),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
         ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent) } : {}),
@@ -365,8 +366,9 @@ export class ClaudeCodeSession implements DriverSession {
 /**
  * `claude` talked to over stdin rather than handed its prompt: the words go once they are known,
  * and stdin stays open for the answers to what the CLI asks during the turn, until its `result`.
+ * `sayLoaded`: the CLI is asked what it loaded too.
  */
-function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[]): AgentCliParser {
+function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[], sayLoaded?: (loaded: Loaded) => DriverEvent): AgentCliParser {
   const send = (io: CliIo, text: string): void => {
     for (const line of stdinLines(text, images).trimEnd().split('\n')) io.write(line)
   }
@@ -385,6 +387,7 @@ function talking(parser: StreamJsonParser, words: string | Promise<string>, imag
       // Words already known go at once, before any line of the CLI's is read.
       if (typeof words === 'string') send(io, words)
       else void words.then(text => send(io, text))
+      if (sayLoaded) parser.askLoaded(sayLoaded)
     },
   }
 }

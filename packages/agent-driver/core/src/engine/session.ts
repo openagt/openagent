@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { contextCapOf, sessionsHome, type ContextPick } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -180,12 +180,11 @@ function queued(line: PromptLine): Queued {
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
- * handed over with the first prompt this process sends, after the text the run was given to attach,
- * and the skills they linked where it works (`RunContext.linked`), said with that prompt: each part
- * the conversation was not told yet ({@link Told}). `copies` is the copies of repos the run has,
- * which its publish sentence names.
+ * handed over with the first prompt this process sends, after the text the run was given to attach:
+ * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
+ * run has, which its publish sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: { context?: readonly ToldPart[]; skills?: readonly ListedSkill[] } = {}, copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
@@ -233,8 +232,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     let fresh = resume && resumeSessionId === undefined
     // Handed over with the first prompt this process sends, each part the conversation does not have yet.
     const fromCheck = leg.attached !== undefined && leg.by !== undefined && isOpenAgent(leg.by) && leg.by.openagent === 'scheduler'
-    const parts: ToldPart[] = [...(leg.attached !== undefined ? [{ text: leg.attached, ...(fromCheck ? { plugin: SCHEDULER } : {}) }] : []), ...(given.context ?? [])]
-    const skills = given.skills ?? []
+    const parts: ToldPart[] = [...(leg.attached !== undefined ? [{ text: leg.attached, ...(fromCheck ? { plugin: SCHEDULER } : {}) }] : []), ...given]
     let first = true
     while (driverSession) {
       end = { status: 'done' }
@@ -266,10 +264,9 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           const extras = (): DriverPromptOptions => {
             const untold = opening ? told.newParts(parts) : []
             const handed = [...(from !== undefined ? [{ text: from }] : []), ...untold, ...(where !== undefined ? [{ text: where }] : [])]
-            const listed = opening ? told.newSkills(skills) : []
             // What the scheduler's check found goes first (no line says who for OpenAgent): its log names it apart too, for the page to show it alone.
             const found = fromCheck && untold[0] === parts[0] ? { found: leg.attached! } : {}
-            return { ...(handed.length > 0 ? { attached: handed } : {}), ...found, ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
+            return { ...(handed.length > 0 ? { attached: handed } : {}), ...found, ...level.added() }
           }
           const base = context.capped({
             ...(last ? { inbox, onInboxLine } : {}),

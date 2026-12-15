@@ -62,6 +62,8 @@ function formatDriverEvent(event: DriverEvent): string {
       return `  › prompt: ${truncate(event.prompt, 140)}`
     case 'steered':
       return `  › message: ${truncate(event.text, 140)}`
+    case 'loaded':
+      return `  loaded ${event.files.length} files and ${event.skills.length} skills`
     case 'queued':
       return `  › queued: ${truncate(event.text, 140)}`
     case 'unqueued':

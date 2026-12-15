@@ -112,7 +112,7 @@ export interface SteeredMessage {
 
 /**
  * How to run one agent-CLI invocation. What the caller says around the prompt ({@link PromptExtras}: the text it
- * hands over, the sentence after it, the skills, the images, who it is from) the `start` event names apart; the
+ * hands over, the sentence after it, the images, who it is from) the `start` event names apart; the
  * parser hands the images to the agent.
  */
 export interface RunCliSessionOptions extends PromptExtras {

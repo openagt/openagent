@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import { type CliIo, type Loaded, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
 import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
@@ -79,6 +79,21 @@ function callSummary(input: unknown): { summary?: string } {
   const summary = (input as Record<string, unknown>)['description']
   if (typeof summary !== 'string' || summary.trim() === '' || toolArgument(input) === summary) return {}
   return { summary: summary.replace(/\s+/g, ' ').trim() }
+}
+
+/** The id of the request for what the CLI loaded. */
+const LOADED_REQUEST = 'loaded'
+
+/** What the CLI answered it loaded: its `memoryFiles` by path, and the skills it lists to the agent, a built-in one with no path. Undefined for the answer to another request, or a refusal. */
+function loadedIn(response: unknown): Loaded | undefined {
+  const { request_id: id, response: said } = (response ?? {}) as Record<string, unknown>
+  if (id !== LOADED_REQUEST || typeof said !== 'object' || said === null) return undefined
+  const { memoryFiles, skills } = said as { memoryFiles?: unknown; skills?: { skillFrontmatter?: unknown } | null }
+  const listed = skills?.skillFrontmatter
+  return {
+    files: (Array.isArray(memoryFiles) ? memoryFiles : []).flatMap(file => (typeof file?.path === 'string' ? [file.path] : [])),
+    skills: (Array.isArray(listed) ? listed : []).flatMap(skill => (typeof skill?.name === 'string' ? [{ name: skill.name, ...(typeof skill.path === 'string' ? { path: skill.path } : {}) }] : [])),
+  }
 }
 
 /** The report in what an `Agent` call that ran in the foreground gave back: the CLI frames it and indents every line. */
@@ -184,6 +199,8 @@ export class StreamJsonParser {
   answered = false
   /** The CLI's stdin, while the turn is talked to: where its permission requests are answered. */
   private io: CliIo | undefined
+  /** What makes an event of what the CLI loaded, once it was asked ({@link askLoaded}). */
+  private sayLoaded: ((loaded: Loaded) => DriverEvent) | undefined
   /** The question the agent asked with AskUserQuestion, which the turn was stopped on. */
   private asked: Question | undefined
   /** The ids of the agent's AskUserQuestion calls: the question is the card, not a step. */
@@ -225,6 +242,12 @@ export class StreamJsonParser {
   /** Answer the CLI's requests on `io` from now on, and close it when the turn is over. */
   talk(io: CliIo): void {
     this.io = io
+  }
+
+  /** Ask the CLI what it loaded for the conversation (its `/context`, summed up with no call to the model), which `say` makes an event of. One too old to know the request refuses it, and nothing is said. */
+  askLoaded(say: (loaded: Loaded) => DriverEvent): void {
+    this.sayLoaded = say
+    this.control(LOADED_REQUEST, { subtype: 'get_context_usage', detail: 'summary' })
   }
 
   /**
@@ -468,6 +491,10 @@ export class StreamJsonParser {
     }
 
     if (type === 'control_request') return [...announced, ...this.handleRequest(obj)]
+    if (type === 'control_response') {
+      const loaded = this.sayLoaded && loadedIn(obj['response'])
+      return loaded ? [...announced, this.sayLoaded!(loaded)] : announced
+    }
 
     if (type === 'assistant' && obj['error'] === 'rate_limit') {
       this.stoppedByLimit = true

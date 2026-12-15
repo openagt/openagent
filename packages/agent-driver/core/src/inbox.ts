@@ -76,7 +76,7 @@ export function promptLines(lines: readonly InboxLine[]): PromptLine[] {
  * would be; and the caller's parts of it apart, for the `steered` event to name.
  */
 export async function steeredMessage(line: Extract<InboxLine, { kind: 'message' }>, sent: DriverPromptOptions): Promise<Pick<SteeredMessage, 'words' | 'attached' | 'attachedParts' | 'added'>> {
-  const { attached: _attached, skills: _skills, images: _images, by: _by, ...rest } = sent
+  const { attached: _attached, images: _images, by: _by, ...rest } = sent
   const further: DriverPromptOptions = sent.onInboxLine ? await sent.onInboxLine(line, rest) : rest
   return { words: promptSent(line.text, further), ...joinParts(further.attached), ...(further.added !== undefined ? { added: further.added } : {}) }
 }
@@ -118,7 +118,7 @@ export async function finishTurn(
   }
   let last = turn
   // What was handed over with the prompt went with it alone: a line from the inbox carries none of it, but its own images and who sent it.
-  const { attached: _attached, skills: _skills, images: _images, by: _by, ...rest } = opts
+  const { attached: _attached, images: _images, by: _by, ...rest } = opts
   let further: DriverPromptOptions = rest
   for (;;) {
     const [line, ...after] = promptLines(waiting)

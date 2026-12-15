@@ -37,6 +37,7 @@ import {
   replyFooters,
   replyImages,
   rowGroup,
+  loadedWith,
   sentPrompt,
   shownAsRow,
   steeredText,
@@ -125,6 +126,8 @@ interface ChatOfRows {
   restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
+  /** What the agent loaded as a prompt's turn began, by the prompt. */
+  loaded: ReturnType<typeof loadedWith>
   /** The rows of the turn the agent works on now: the modules' cards under their steps say so. */
   goingOn: ReadonlySet<RunEvent>
 }
@@ -137,13 +140,14 @@ interface ChatOfRows {
  */
 function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
-  if (answer) return <Answer {...answer} sent={sentPrompt(e)} />
+  const sent = sentPrompt(e, chat.loaded.get(e))
+  if (answer) return <Answer {...answer} sent={sent} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
-    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sentPrompt(e)} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
-        <Prompt text={message} at={e.at} sent={sentPrompt(e)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
+        <Prompt text={message} at={e.at} sent={sent} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
       </ModuleMessage>
     )
   }
@@ -348,6 +352,7 @@ export function EventList({
   const switches = useMemo(() => limitSwitches(events), [events])
   const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
   const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && (!subagentsOwn.has(e) || subagentStarted.has(e)))
+  const loaded = useMemo(() => loadedWith(events), [events])
   // Every event and the message just sent: what the turn going on is read off.
   const withSending = sendingRow === undefined ? events : [...events, sendingRow]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -570,6 +575,7 @@ export function EventList({
     byOther,
     restarts: restarts.stops,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
+    loaded,
     goingOn,
   }
 

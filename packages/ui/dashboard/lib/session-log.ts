@@ -1,4 +1,4 @@
-import { answeredQuestion, splitParts, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent, type ToldPart } from '@openagt/hooks'
+import { answeredQuestion, splitParts, type BackgroundTask, type By, type ChoiceRequest, type DriverEvent, type KeptImage, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import type { RailRow } from './prompt-rail.js'
 import { isOwnMessage } from './sent-messages.js'
@@ -173,22 +173,36 @@ export function replyImages(e: RunEvent): KeptImage[] | undefined {
 /**
  * The text the agent was sent as one message, part by part, in the order it read them (#2527, #2820): the message's
  * own words, then what was put after them (`injected`: what a plugin tells the agent, and OpenAgent's own, the last
- * how far to take the work); and the skills OpenAgent gave it where it works (`skills`), which are no part of the text.
+ * how far to take the work); and what the agent read beside it, as its program said (`loaded`), which is no part of the text.
  */
 export interface SentPrompt {
   words: string
   injected: ToldPart[]
-  skills: ListedSkill[]
+  loaded?: LoadedEvent | undefined
 }
 
-/** What a prompt's event says the agent was sent; none for an event that is no prompt. */
-export function sentPrompt(e: RunEvent): SentPrompt | undefined {
+/** What an agent's program said it loaded for its conversation. */
+export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
+
+/** The prompts whose turn began with the agent's program saying what it loaded, each with that: the first of a conversation, and one it had changed for. */
+export function loadedWith(events: readonly RunEvent[]): ReadonlyMap<RunEvent, LoadedEvent> {
+  const loaded = new Map<RunEvent, LoadedEvent>()
+  let prompt: RunEvent | undefined
+  for (const e of events) {
+    if (isPrompt(e)) prompt = e
+    else if (prompt && e.kind === 'driver' && e.event.type === 'loaded') loaded.set(prompt, e.event)
+  }
+  return loaded
+}
+
+/** What a prompt's event says the agent was sent, with what it `loaded` then; none for an event that is no prompt. */
+export function sentPrompt(e: RunEvent, loaded?: LoadedEvent): SentPrompt | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const event = e.event
   return {
     words: event.type === 'start' ? event.prompt : event.text,
     injected: [...(event.attached !== undefined ? splitParts(event.attached, event.attachedParts) : []), ...(event.added !== undefined ? [{ text: event.added }] : [])],
-    skills: (event.type === 'start' ? event.skills : undefined) ?? [],
+    loaded,
   }
 }
 
@@ -364,7 +378,7 @@ export function foldSteps(
  */
 export function shownAsRow(e: RunEvent): boolean {
   if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
-  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued')) return false
+  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued' || e.event.type === 'loaded')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true
 }

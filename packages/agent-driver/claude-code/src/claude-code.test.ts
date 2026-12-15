@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PassThrough, Readable, Writable } from 'node:stream'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
@@ -918,8 +918,9 @@ test('ClaudeCodeDriver reads the quota with the personal setup\'s environment sw
 })
 
 // A fake `claude` started before its words: it answers once the user's message reaches its stdin,
-// and does not exit after it, as the real one takes most of a second to.
-function waitingClaude(written: string[], spawned: { args: string[]; env: NodeJS.ProcessEnv }[]): SpawnLike {
+// and does not exit after it, as the real one takes most of a second to. `context`: how it answers
+// what it loaded (`get_context_usage`), which it does before its turn is over.
+function waitingClaude(written: string[], spawned: { args: string[]; env: NodeJS.ProcessEnv }[], context?: object): SpawnLike {
   return (_cmd, args, opts) => {
     spawned.push({ args: [...args], env: opts.env })
     const stdout = new PassThrough()
@@ -927,7 +928,10 @@ function waitingClaude(written: string[], spawned: { args: string[]; env: NodeJS
       write(chunk, _e, cb) {
         for (const line of String(chunk).split('\n').filter(Boolean)) {
           written.push(line)
-          if ((JSON.parse(line) as { type?: string }).type === 'user') {
+          const sent = JSON.parse(line) as { type?: string; request_id?: string; request?: { subtype?: string } }
+          const asked = sent.request?.subtype === 'get_context_usage'
+          if (asked) stdout.write(JSON.stringify({ type: 'control_response', response: { request_id: sent.request_id, ...context } }) + '\n')
+          if (context ? asked : sent.type === 'user') {
             stdout.write(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'n1' }) + '\n')
             stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Fix flaky login test', session_id: 'n1' }) + '\n')
           }
@@ -973,6 +977,43 @@ test('a ready prompt starts claude before its words, writes them when sent, and 
   assert.deepEqual(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2), ['--tools', ''])
   assert.equal(spawned[0]!.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1', 'no CLAUDE.md for a session with no tools')
   ready.cancel()
+})
+
+test('a session with a log says what claude loaded for it: the instruction files, the skills with what their SKILL.md says, and the words put in its system prompt', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'claude-loaded-'))
+  try {
+    mkdirSync(join(cwd, '.claude', 'skills', 'deploy'), { recursive: true })
+    writeFileSync(join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), '---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy\n')
+    const loadedWith = async (context: object | undefined, log: boolean): Promise<{ events: DriverEvent[]; asked: boolean }> => {
+      const written: string[] = []
+      const events: DriverEvent[] = []
+      const waiting = waitingClaude(written, [], context)
+      // It exits once its stdin is closed.
+      const spawn: SpawnLike = (...of) => {
+        const proc = waiting(...of)
+        ;(proc.stdin as Writable).on('finish', () => proc.kill())
+        return proc
+      }
+      const session = await new ClaudeCodeDriver({ spawn }).start({ cwd, system: 'Give every wait a time limit.', onEvent: e => void events.push(e), ...(log ? { log: { dir: join(cwd, '.log'), card: { id: 'r1' } } } : {}) })
+      assert.equal((await session.prompt('go')).text, 'Fix flaky login test')
+      return { events: events.filter(e => e.type === 'loaded'), asked: written.some(line => line.includes('get_context_usage')) }
+    }
+    const said = {
+      subtype: 'success',
+      response: {
+        memoryFiles: [{ path: join(cwd, 'AGENTS.md'), type: 'Project', tokens: 12 }],
+        skills: { skillFrontmatter: [{ name: 'deploy', source: 'projectSettings', path: join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), tokens: 9 }, { name: 'init', source: 'built-in', tokens: 4 }] },
+      },
+    }
+    assert.deepEqual(await loadedWith(said, true), {
+      events: [{ type: 'loaded', files: ['AGENTS.md'], skills: [{ name: 'deploy', description: 'Deploy the shop.' }, { name: 'init' }], system: 'Give every wait a time limit.' }],
+      asked: true,
+    })
+    assert.deepEqual(await loadedWith({ subtype: 'error', error: 'Unsupported control request subtype' }, true), { events: [], asked: true }, 'one too old to say it: nothing said, and the turn goes on')
+    assert.deepEqual(await loadedWith(undefined, false), { events: [], asked: false }, 'no log to keep it in: not asked')
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
 })
 
 test('a ready prompt goes on the account a turn would take first', async () => {

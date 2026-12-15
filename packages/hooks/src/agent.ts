@@ -299,7 +299,7 @@ export interface ReadyPrompt {
   cancel(): void
 }
 
-/** A skill a caller gave the agent where it works, as the agent's harness lists it: its name, and the line it decides to use it by. */
+/** A skill an agent's program lists to it: its name, and the line the agent decides to use it by, when the program says it. */
 export interface ListedSkill {
   name: string
   description?: string
@@ -359,12 +359,6 @@ export interface DriverPromptOptions {
    * modules hand every conversation after them. The agent reads it only in `attached`.
    */
   found?: string
-  /**
-   * The skills the caller gave the agent where it works, said with this one prompt: their files are
-   * in its folder, and its harness lists each by its name and description to the agent. Nothing of
-   * them goes in the prompt's text; the `start` event names them, so a reader shows them with it.
-   */
-  skills?: ListedSkill[]
   /**
    * The images the person's message goes with, by the names this computer keeps them under
    * (`@openagt/agent-driver`'s image store): the agent looks at them with this one prompt. No inbox
@@ -640,8 +634,15 @@ export type DriverEvent =
   | { type: 'queued'; id: string; text: string; images?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
-  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
+  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; by?: By }
+  /**
+   * What the agent reads beside its prompt, as its own program says it loaded it for the conversation (#2820):
+   * `files`, the instruction files (`AGENTS.md`, `~/.claude/CLAUDE.md`), each by the path a person reads; `skills`, the
+   * skills it lists to the agent; and `system`, the caller's own words in its system prompt. Said after the `start` of
+   * each process that keeps a log; the log keeps it when it changed.
+   */
+  | { type: 'loaded'; files: string[]; skills: ListedSkill[]; system?: string }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down

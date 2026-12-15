@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
 import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
-import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
+import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, loadedEvent, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Options for {@link CodexDriver}. */
@@ -292,6 +292,8 @@ export class CodexSession implements DriverSession {
       ...(framing ? { framing } : {}),
       ...(this.startOpts.model ? { model: this.startOpts.model } : {}),
       ...(resumeId !== undefined ? { resumeId } : {}),
+      // For the session's log: one that keeps none (naming a run) is not asked.
+      ...(this.log ? { sayLoaded: loaded => loadedEvent(loaded, { cwd: this.cwd, system: this.startOpts.system }) } : {}),
     })
   }
 

@@ -1,7 +1,7 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
-import { type AgentCliParser, type CliIo, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange } from '@openagt/hooks'
+import { type AgentCliParser, type CliIo, type Loaded, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedSkill } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
 // requests that open the conversation and start the turn, and what Codex sends back, turned into
@@ -146,6 +146,16 @@ export interface CodexTurnRequest {
   model?: string
   /** The conversation to continue; without it, a fresh one starts. */
   resumeId?: string
+  /** Makes an event of what Codex loaded for the conversation, which it is asked for then. */
+  sayLoaded?: (loaded: Loaded) => DriverEvent
+}
+
+/** The skills Codex lists to the agent, in its answer to `skills/list`: the ones switched on. */
+function skillsIn(result: Record<string, unknown>): ListedSkill[] {
+  const folders = Array.isArray(result['data']) ? result['data'] : []
+  return folders
+    .flatMap(folder => (Array.isArray(folder?.skills) ? folder.skills : []))
+    .flatMap(skill => (typeof skill?.name === 'string' && skill.enabled !== false ? [{ name: skill.name, ...(typeof skill.description === 'string' ? { description: skill.description } : {}) }] : []))
 }
 
 /**
@@ -413,6 +423,7 @@ export class CodexAppServerParser implements AgentCliParser {
     const start = (text: string) => this.request('turn/start', { threadId, input: userInput(text, this.turn.images) }, started => this.onTurn(started['turn']))
     if (typeof this.turn.text === 'string') start(this.turn.text)
     else void this.turn.text.then(start)
+    this.askLoaded(Array.isArray(result['instructionSources']) ? result['instructionSources'].filter(path => typeof path === 'string') : [])
     const events: DriverEvent[] = [{ type: 'session', sessionId: threadId }]
     // The model the conversation runs on, by Codex's own id, even when none was picked, and how
     // hard it thinks when that was set: picked, or in the person's config; none for the model's own.
@@ -420,6 +431,13 @@ export class CodexAppServerParser implements AgentCliParser {
     const effort = result['reasoningEffort']
     if (typeof model === 'string' && model !== '') events.push({ type: 'model', model, ...(typeof effort === 'string' && effort !== '' ? { effort } : {}) })
     return events
+  }
+
+  /** Ask Codex for its skills (`skills/list`), and say them with the instruction files it named as the conversation opened; the files alone when it refuses. */
+  private askLoaded(files: string[]): void {
+    const say = this.turn.sayLoaded
+    if (!say) return
+    this.request('skills/list', { cwds: [this.turn.cwd] }, result => [say({ files, skills: skillsIn(result) })], () => [say({ files, skills: [] })])
   }
 
   /** The turn this process runs, from whichever says it first: the answer to `turn/start`, or `turn/started`. */

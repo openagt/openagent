@@ -25,8 +25,8 @@ export function makeEmit(onEvent: ((event: DriverEvent) => void) | undefined, dr
   }
 }
 
-/** What a caller says around a prompt ({@link DriverPromptOptions}): the text handed over with it and what of it the scheduler's check found, the sentence added after it, the skills given with it, who it is from. */
-export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'found' | 'added' | 'skills' | 'images' | 'by'>
+/** What a caller says around a prompt ({@link DriverPromptOptions}): the text handed over with it and what of it the scheduler's check found, the sentence added after it, who it is from. */
+export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'found' | 'added' | 'images' | 'by'>
 
 /**
  * Of a prompt's options, what the caller says around it ({@link PromptExtras}), each one it gave: what a driver hands
@@ -37,7 +37,6 @@ export function promptExtras(opts: PromptExtras): PromptExtras {
     ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
     ...(opts.found !== undefined ? { found: opts.found } : {}),
     ...(opts.added !== undefined ? { added: opts.added } : {}),
-    ...(opts.skills !== undefined ? { skills: opts.skills } : {}),
     ...(opts.images !== undefined ? { images: opts.images } : {}),
     ...(opts.by !== undefined ? { by: opts.by } : {}),
   }
@@ -48,7 +47,7 @@ export function promptSent(prompt: string, extras: PromptExtras): string {
   return [prompt, ...(extras.attached ?? []).map(part => part.text), ...(extras.added !== undefined ? [extras.added] : [])].join('\n\n')
 }
 
-/** The `start` event of a prompt: the prompt as written, the attached text, who told each part of it and what of it the scheduler's check found, the added sentence, the skills and the images named apart, and who it is from. */
+/** The `start` event of a prompt: the prompt as written, the attached text, who told each part of it and what of it the scheduler's check found, the added sentence and the images named apart, and who it is from. */
 export function startEvent(prompt: string, extras: PromptExtras): Extract<DriverEvent, { type: 'start' }> {
   return {
     type: 'start',
@@ -56,7 +55,6 @@ export function startEvent(prompt: string, extras: PromptExtras): Extract<Driver
     ...joinParts(extras.attached),
     ...(extras.attached !== undefined && extras.found !== undefined ? { found: extras.found } : {}),
     ...(extras.added !== undefined ? { added: extras.added } : {}),
-    ...(extras.skills !== undefined && extras.skills.length > 0 ? { skills: extras.skills } : {}),
     ...(extras.images !== undefined && extras.images.length > 0 ? { images: extras.images } : {}),
     ...(extras.by !== undefined ? { by: extras.by } : {}),
   }
