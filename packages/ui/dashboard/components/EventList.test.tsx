@@ -750,31 +750,29 @@ describe('EventList, the session being set up', () => {
       ['Injected by OpenAgent', commit],
     ])
     expect(opens.getAttribute('aria-expanded')).toBe('true')
-    expect(screen.queryByRole('region', { name: 'Prompt' }), 'a prompt alone: no category over it').toBeNull()
+    expect(screen.queryByRole('region', { name: 'User prompt' }), 'a prompt alone: no category over it').toBeNull()
     fireEvent.click(opens)
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  test("under the prompt its agent's program said it loaded for, \"Sent prompt\" has two categories: the prompt, and all else the agent has, which is OpenAgent's words in the system prompt, the files, the ones read only if it works there, the MCP servers, the skills (#2820)", () => {
-    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: ['AGENTS.md', '~/.claude/CLAUDE.md'], later: ['web/CLAUDE.md'], servers: [{ name: 'chrome-devtools' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+  test("under the prompt its agent's program said it loaded for, \"Sent prompt\" has three categories: the user prompt, OpenAgent's words in the system prompt, and all else the agent has, which is the files, each with when it reads it, the MCP servers, the skills (#2820)", () => {
+    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'] }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
     const { container } = render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(container.textContent).not.toContain('AGENTS.md')
     expect(openSent()).toEqual([['Your message', 'go'], ['Injected by OpenAgent', 'Give every wait a time limit.']])
     const listed = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('listitem').map(item => item.textContent)
-    expect(listed('Files')).toEqual(['AGENTS.md', '~/.claude/CLAUDE.md'])
-    expect(listed('Optional files')).toEqual(['web/CLAUDE.md'])
-    expect(listed('MCP servers')).toEqual(['chrome-devtools', 'linear (no tools: it needs a login)', 'db (no tools: it failed to connect)'])
+    expect(listed('Files')).toEqual([
+      'AGENTS.md (agent always reads it)',
+      '~/.claude/CLAUDE.md (agent always reads it)',
+      'web/CLAUDE.md (agent reads it only if working inside web/)',
+      '.claude/rules/sql.md (agent reads it only if working on db/** or *.sql)',
+    ])
+    expect(listed('MCP servers')).toEqual(['chrome-devtools', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
     expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
     const parts = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading').map(heading => heading.textContent)
-    expect(parts('Prompt')).toEqual(['Prompt', 'Your message'])
-    expect(parts('Additional context')).toEqual([
-      'Additional context',
-      'Injected by OpenAgent (in the system prompt)',
-      'Files (read at the start)',
-      'Optional files (read if the agent works there)',
-      'MCP servers (the agent can use their tools)',
-      'Skills (the agent reads all descriptions)',
-    ])
+    expect(parts('User prompt')).toEqual(['User prompt', 'Your message'])
+    expect(parts('System prompt')).toEqual(['System prompt', "Injected by OpenAgent (after the agent's own, which is not shown)"])
+    expect(parts('Additional context')).toEqual(['Additional context', 'Files', 'MCP servers (agent always reads the instructions of all connected servers)', 'Skills (agent always reads the description of all skills)'])
   })
 
   test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {

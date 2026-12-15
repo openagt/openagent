@@ -1012,7 +1012,7 @@ test('a session with a log says what claude loaded for it: the instruction files
     }
     const refused = { subtype: 'error', error: 'Unsupported control request subtype' }
     const servers = { subtype: 'success', response: { mcpServers: [{ name: 'docs', status: 'connected' }, { name: 'slow', status: 'pending' }, { name: 'linear', status: 'needs-auth' }, { name: 'db', status: 'failed', error: 'ENOENT' }, { name: 'off', status: 'disabled' }] } }
-    const loaded = { type: 'loaded', files: ['AGENTS.md'], later: [], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }, { name: 'init' }], system: 'Give every wait a time limit.' }
+    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }, { name: 'init' }], system: 'Give every wait a time limit.' }
     assert.deepEqual(await loadedWith({ context, servers }, true), { events: [{ ...loaded, servers: [{ name: 'docs' }, { name: 'slow' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }] }], asked: true })
     assert.deepEqual(await loadedWith({ context, servers: refused }, true), { events: [loaded], asked: true }, 'its servers not said: the rest is')
     assert.deepEqual(await loadedWith({ context }, true), { events: [loaded], asked: true }, 'a turn over before they were')

@@ -8,6 +8,7 @@ import type { LoadedEvent, SentPrompt } from '../lib/session-log.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
 import { capitalized, cn } from '../lib/utils.js'
+import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
 import { GitHubMark } from './TeamSignIn.js'
@@ -287,11 +288,12 @@ function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: s
 }
 
 /**
- * What the agent was given for a message, in two categories (#2820). The prompt: the text it was sent, exactly, as one
- * block: the message's own words, then each part put after them, every part under a line saying who put it there, which
- * a selection of the text leaves out. `label`: whose the words are. Then all else it has, when its program said
- * (`loaded`). A prompt alone has no category over it: the line that opens it names it. One rule of colour for all of it:
- * who or what a part is in grey, what the agent was given in the text's colour, on one ground.
+ * What the agent was given for a message, in three categories (#2820). The user prompt: the text it was sent, exactly, as
+ * one block: the message's own words, then each part put after them, every part under a line saying who put it there,
+ * which a selection of the text leaves out. `label`: whose the words are. Then, when its program said (`loaded`), what
+ * OpenAgent put in its system prompt, and all else it has. A prompt alone has no category over it: the line that opens it
+ * names it. One rule of colour for all of it: who or what a part is in grey, what the agent was given, and the name of a
+ * thing ({@link Code}), in the text's colour, on one ground.
  */
 function SentText({ sent: { words, injected, loaded }, label }: { sent: SentPrompt; label: string }) {
   const prompt = (
@@ -300,7 +302,7 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
         <SentWords text={words} />
       </SentPart>
       {injected.map(({ text, plugin }, at) => (
-        <SentPart key={at} label={plugin !== undefined ? `Injected by plugin ${plugin}` : 'Injected by OpenAgent'}>
+        <SentPart key={at} {...(plugin !== undefined ? { label: 'Injected by plugin', name: plugin } : { label: 'Injected by OpenAgent' })}>
           <SentWords text={text} />
         </SentPart>
       ))}
@@ -312,58 +314,75 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
         prompt
       ) : (
         <>
-          <SentCategory name="Prompt">{prompt}</SentCategory>
-          <SentCategory name="Additional context">
-            <LoadedParts loaded={loaded} />
-          </SentCategory>
+          <SentCategory name="User prompt">{prompt}</SentCategory>
+          {loaded.system !== undefined && (
+            <SentCategory name="System prompt">
+              <SentPart label="Injected by OpenAgent" note="after the agent's own, which is not shown">
+                <SentWords text={loaded.system} />
+              </SentPart>
+            </SentCategory>
+          )}
+          {loaded.files.length + loaded.servers.length + loaded.skills.length > 0 && (
+            <SentCategory name="Additional context">
+              <LoadedParts loaded={loaded} />
+            </SentCategory>
+          )}
         </>
       )}
     </div>
   )
 }
 
-/**
- * All the agent has beside its prompt, as its program said: OpenAgent's words in its system prompt, the instruction
- * files, the ones it reads only if it works where they apply, its MCP servers, and the skills, whose descriptions alone
- * it reads.
- */
-function LoadedParts({ loaded: { system, files, later, servers, skills } }: { loaded: LoadedEvent }) {
+/** All the agent has beside its prompts, as its program said: the instruction files, each with when it reads it, its MCP servers, and the skills. */
+function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEvent }) {
   return (
     <>
-      {system !== undefined && (
-        <SentPart label="Injected by OpenAgent" note="in the system prompt">
-          <SentWords text={system} />
-        </SentPart>
-      )}
       {files.length > 0 && (
-        <SentPart label="Files" note="read at the start">
-          <SentFiles files={files} />
-        </SentPart>
-      )}
-      {later.length > 0 && (
-        <SentPart label="Optional files" note="read if the agent works there">
-          <SentFiles files={later} />
+        <SentPart label="Files">
+          <ul className="flex flex-col gap-1">
+            {files.map(({ path, only }) => (
+              <li key={path}>
+                <Code>{path}</Code>
+                <span className="text-muted-foreground">
+                  {only === undefined ? (
+                    ' (agent always reads it)'
+                  ) : (
+                    <>
+                      {` (agent reads it only if working ${only.every(place => place.endsWith('/')) ? 'inside' : 'on'} `}
+                      {only.map((place, at) => (
+                        <Fragment key={place}>
+                          {at > 0 && ' or '}
+                          <Code>{place}</Code>
+                        </Fragment>
+                      ))}
+                      )
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
         </SentPart>
       )}
       {servers.length > 0 && (
-        <SentPart label="MCP servers" note="the agent can use their tools">
-          <ul className="flex flex-col gap-1 break-words">
+        <SentPart label="MCP servers" note="agent always reads the instructions of all connected servers">
+          <ul className="flex flex-col gap-1">
             {servers.map(({ name, without }) => (
               <li key={name}>
-                <span className="font-mono">{name}</span>
-                {without !== undefined && <span className="text-muted-foreground"> ({without === 'login' ? 'no tools: it needs a login' : 'no tools: it failed to connect'})</span>}
+                <Code>{name}</Code>
+                {without !== undefined && <span className="text-muted-foreground"> ({without === 'login' ? 'not connected: it needs a login' : 'it failed to connect'})</span>}
               </li>
             ))}
           </ul>
         </SentPart>
       )}
       {skills.length > 0 && (
-        <SentPart label="Skills" note="the agent reads all descriptions">
+        <SentPart label="Skills" note="agent always reads the description of all skills">
           <ul className="flex flex-col gap-3">
-            {skills.map(skill => (
-              <li key={skill.name}>
-                <div className="font-mono font-medium">{skill.name}</div>
-                {skill.description !== undefined && <div className="mt-0.5">{skill.description}</div>}
+            {skills.map(({ name, description }) => (
+              <li key={name}>
+                <Code>{name}</Code>
+                {description !== undefined && <div className="mt-0.5">{description}</div>}
               </li>
             ))}
           </ul>
@@ -373,7 +392,7 @@ function LoadedParts({ loaded: { system, files, later, servers, skills } }: { lo
   )
 }
 
-/** One of the two categories of what the agent was given, its name staying in view while its parts scroll under it. */
+/** One of the categories of what the agent was given, its name staying in view while its parts scroll under it. */
 function SentCategory({ name, children }: { name: string; children: ReactNode }) {
   return (
     <section aria-label={name} className="divide-y divide-border">
@@ -383,27 +402,22 @@ function SentCategory({ name, children }: { name: string; children: ReactNode })
   )
 }
 
-/** One part of what the agent was given, under who put it there, or what it is (`note`: more on that). */
-function SentPart({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
+/** One part of what the agent was given, under who put it there (`name`: its package), or what it is (`note`: more on that). */
+function SentPart({ label, name, note, children }: { label: string; name?: string; note?: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="px-3 py-2">
+    <section aria-label={name !== undefined ? `${label} ${name}` : label} className="px-3 py-2">
       <h5 className="select-none">
         <span className="font-medium">{label}</span>
+        {name !== undefined && (
+          <>
+            {' '}
+            <Code>{name}</Code>
+          </>
+        )}
         {note !== undefined && ` (${note})`}
       </h5>
       <div className="mt-1 text-foreground">{children}</div>
     </section>
-  )
-}
-
-/** Instruction files, by their paths. */
-function SentFiles({ files }: { files: readonly string[] }) {
-  return (
-    <ul className="flex flex-col gap-1 font-mono break-words">
-      {files.map(file => (
-        <li key={file}>{file}</li>
-      ))}
-    </ul>
   )
 }
 

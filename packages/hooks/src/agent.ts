@@ -305,6 +305,15 @@ export interface ListedSkill {
   description?: string
 }
 
+/**
+ * An instruction file of an agent's, by the path a person reads (`AGENTS.md`, `~/.claude/CLAUDE.md`). `only`: the folder
+ * (`web/`) or the globs (`*.css`) it is for, when the agent reads it only once it works there; none for one it always reads.
+ */
+export interface ListedFile {
+  path: string
+  only?: string[]
+}
+
 /** An MCP server an agent's program has: its name, and why it gives the agent no tools, when it does not: it needs the person's login, or it failed to connect. */
 export interface ListedServer {
   name: string
@@ -644,12 +653,11 @@ export type DriverEvent =
   | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; by?: By }
   /**
    * What the agent reads beside its prompt, as its own program says it loaded it for the conversation (#2820):
-   * `files`, the instruction files (`AGENTS.md`, `~/.claude/CLAUDE.md`), each by the path a person reads; `later`, the
-   * project's other ones, which the agent reads only if it works where they apply (`web/CLAUDE.md`); `servers`, its MCP
-   * servers; `skills`, the skills it lists to the agent; and `system`, the caller's own words in its system prompt. Said
-   * once by each process that keeps a log, after its `start`; the log keeps it when it changed.
+   * `files`, the instruction files, with the project's other ones, which the agent reads only if it works where they
+   * apply; `servers`, its MCP servers; `skills`, the skills it lists to the agent; and `system`, the caller's own words in
+   * its system prompt. Said once by each process that keeps a log, after its `start`; the log keeps it when it changed.
    */
-  | { type: 'loaded'; files: string[]; later: string[]; servers: ListedServer[]; skills: ListedSkill[]; system?: string }
+  | { type: 'loaded'; files: ListedFile[]; servers: ListedServer[]; skills: ListedSkill[]; system?: string }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down

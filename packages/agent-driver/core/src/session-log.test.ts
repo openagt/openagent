@@ -197,7 +197,7 @@ test('while a turn goes on, each reading of how full the conversation is goes on
 test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the run too', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-'))
   try {
-    const loaded = { type: 'loaded' as const, files: ['AGENTS.md'], later: [], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' }
+    const loaded = { type: 'loaded' as const, files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' }
     const first = new FileSessionLog(dir, { id: 'r1' })
     await first.open()
     await first.record({ type: 'start', prompt: 'go' })
@@ -211,12 +211,12 @@ test('what the agent loaded is a line of the diary once, and again only when it 
     await second.record(loaded)
     await second.settled()
     assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start'])
-    await second.record({ ...loaded, files: ['AGENTS.md', 'web/AGENTS.md'] })
+    await second.record({ ...loaded, files: [{ path: 'AGENTS.md' }, { path: 'web/AGENTS.md', only: ['web/'] }] })
     await second.settled()
     assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start', 'loaded'])
     const line = JSON.parse((await readFile(second.diaryPath, 'utf8')).trim().split('\n').at(-1)!) as AnyDiaryLine
     assert.match(String(line['at']), /^\d{4}-/)
-    assert.deepEqual(fromDiaryLine(line), { kind: 'driver', event: { ...loaded, files: ['AGENTS.md', 'web/AGENTS.md'] }, at: line['at'] })
+    assert.deepEqual(fromDiaryLine(line), { kind: 'driver', event: { ...loaded, files: [{ path: 'AGENTS.md' }, { path: 'web/AGENTS.md', only: ['web/'] }] }, at: line['at'] })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

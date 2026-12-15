@@ -23,29 +23,37 @@ test("what an agent loaded reads as a person says it: a file of its folder from 
       },
       { cwd, system: 'Give every wait a time limit.', later: [] },
     )
-    assert.deepEqual(files.slice(0, 3), ['AGENTS.md', join('web', 'AGENTS.md'), join('~', 'no-such-folder', 'CLAUDE.md')])
-    assert.match(files[3]!, /rules\.md$/)
+    assert.deepEqual(files.slice(0, 3), [{ path: 'AGENTS.md' }, { path: join('web', 'AGENTS.md') }, { path: join('~', 'no-such-folder', 'CLAUDE.md') }])
+    assert.match(files[3]!.path, /rules\.md$/)
     assert.deepEqual(skills, [{ name: 'said', description: 'By the program.' }, { name: 'deploy', description: 'Deploy the shop.' }, { name: 'gone' }, { name: 'built-in' }])
     assert.equal(system, 'Give every wait a time limit.')
-    assert.deepEqual(loadedEvent({ files: [], servers: [{ name: 'docs' }], skills: [] }, { cwd, later: ['**/CLAUDE.md'] }), { type: 'loaded', files: [], later: [], servers: [{ name: 'docs' }], skills: [] }, 'no repository: no file of its to read later; no words of the caller in its system prompt: none said')
+    assert.deepEqual(loadedEvent({ files: [], servers: [{ name: 'docs' }], skills: [] }, { cwd, later: ['**/CLAUDE.md'] }), { type: 'loaded', files: [], servers: [{ name: 'docs' }], skills: [] }, 'no repository: no file of its to read later; no words of the caller in its system prompt: none said')
   } finally {
     rmSync(base, { recursive: true, force: true })
   }
 })
 
-test('the instruction files an agent reads only once it works where they apply are the ones the project keeps in git, less the ones read already', () => {
+test('the instruction files an agent reads only once it works where they apply are the ones the project keeps in git, less the ones read already, each with where that is; one for the whole project that was not read is left out', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'loaded-later-'))
   try {
     const git = (...args: string[]) => execFileSync('git', args, { cwd, stdio: 'ignore' })
     git('init', '-q')
-    for (const file of ['CLAUDE.md', 'web/CLAUDE.md', 'web/.claude/rules/css.md', 'web/README.md', 'out/CLAUDE.md']) {
+    const write = (file: string, text = 'Be brief.\n') => {
       mkdirSync(join(cwd, file, '..'), { recursive: true })
-      writeFileSync(join(cwd, file), 'Be brief.\n')
+      writeFileSync(join(cwd, file), text)
     }
-    git('add', 'CLAUDE.md', 'web')
-    const { files, later } = loadedEvent({ files: [join(cwd, 'CLAUDE.md')], servers: [], skills: [] }, { cwd, later: ['**/CLAUDE.md', '**/.claude/rules/**/*.md'] })
-    assert.deepEqual(files, ['CLAUDE.md'])
-    assert.deepEqual(later, ['web/.claude/rules/css.md', 'web/CLAUDE.md'])
+    for (const file of ['CLAUDE.md', '.claude/CLAUDE.md', 'web/CLAUDE.md', 'web/app/.claude/rules/look/css.md', 'web/README.md', 'out/CLAUDE.md']) write(file)
+    write('.claude/rules/sql.md', '---\npaths: ["db/**", "*.sql"]\n---\n\nNo joins.\n')
+    write('.claude/rules/types.md', '---\npaths: src/**/*.ts\n---\n\nNo any.\n')
+    git('add', 'CLAUDE.md', '.claude', 'web')
+    const { files } = loadedEvent({ files: [join(cwd, 'CLAUDE.md')], servers: [], skills: [] }, { cwd, later: ['**/CLAUDE.md', '**/.claude/rules/**/*.md'] })
+    assert.deepEqual(files, [
+      { path: 'CLAUDE.md' },
+      { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] },
+      { path: '.claude/rules/types.md', only: ['src/**/*.ts'] },
+      { path: 'web/CLAUDE.md', only: ['web/'] },
+      { path: 'web/app/.claude/rules/look/css.md', only: ['web/app/'] },
+    ])
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }

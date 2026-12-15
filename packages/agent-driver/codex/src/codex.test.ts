@@ -975,7 +975,7 @@ test('Codex is asked for its skills once its conversation opened, and says them 
   const result = { data: [{ cwd: '/ws', skills: [{ name: 'deploy', description: 'Deploy the shop.', enabled: true }, { name: 'off', description: 'Switched off.', enabled: false }] }] }
   const opened = (reply: (id: unknown) => object) => {
     const written: Record<string, unknown>[] = []
-    const parser = new CodexAppServerParser({ text: 'go', cwd: '/ws', sandbox: 'workspace-write', sayLoaded: loaded => ({ type: 'loaded', later: [], ...loaded }) })
+    const parser = new CodexAppServerParser({ text: 'go', cwd: '/ws', sandbox: 'workspace-write', sayLoaded: ({ files, ...loaded }) => ({ type: 'loaded', files: files.map(path => ({ path })), ...loaded }) })
     parser.converse({ write: line => void written.push(JSON.parse(line) as Record<string, unknown>), end: () => {} })
     const idOf = (method: string) => written.find(m => m['method'] === method)!['id']
     parser.push(JSON.stringify({ id: idOf('initialize'), result: {} }))
@@ -993,8 +993,8 @@ test('Codex is asked for its skills once its conversation opened, and says them 
     return events
   }
   const servers = [{ name: 'docs' }, { name: 'db', without: 'connection' }, { name: 'linear', without: 'login' }, { name: 'slow' }]
-  assert.deepEqual(opened(id => ({ id, result })), [{ type: 'loaded', files: ['/ws/AGENTS.md'], later: [], servers, skills: [{ name: 'deploy', description: 'Deploy the shop.' }] }])
-  assert.deepEqual(opened(id => ({ id, error: { code: -32601, message: 'no such method' } })), [{ type: 'loaded', files: ['/ws/AGENTS.md'], later: [], servers, skills: [] }])
+  assert.deepEqual(opened(id => ({ id, result })), [{ type: 'loaded', files: [{ path: '/ws/AGENTS.md' }], servers, skills: [{ name: 'deploy', description: 'Deploy the shop.' }] }])
+  assert.deepEqual(opened(id => ({ id, error: { code: -32601, message: 'no such method' } })), [{ type: 'loaded', files: [{ path: '/ws/AGENTS.md' }], servers, skills: [] }])
   assert.equal(talkedParser().written.some(m => m['method'] === 'skills/list'), false, 'not asked when nothing is to be said of it')
 })
 

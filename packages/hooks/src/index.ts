@@ -55,6 +55,7 @@ export {
   type SignInSaid,
   type UsageWindow,
   type WrittenCard,
+  type ListedFile,
   type ListedServer,
   type ListedSkill,
 } from './agent.js'

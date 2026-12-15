@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { frontMatter } from '@openagt/skills'
-import type { DriverEvent, ListedServer, ListedSkill } from '@openagt/hooks'
+import type { DriverEvent, ListedFile, ListedServer, ListedSkill } from '@openagt/hooks'
 
 /** What an agent's program says it loaded for a conversation: its instruction files, its MCP servers, and its skills, each with its description or with the `SKILL.md` that says it. */
 export interface Loaded {
@@ -21,8 +21,7 @@ export function loadedEvent({ files, servers, skills }: Loaded, { cwd, system, l
   const read = files.map(file => readablePath(file, cwd))
   return {
     type: 'loaded',
-    files: read,
-    later: committed(later, cwd).filter(file => !read.includes(file)),
+    files: [...read.map(path => ({ path })), ...committed(later, cwd).flatMap(path => (read.includes(path) ? [] : readLater(path, cwd)))],
     servers,
     skills: skills.map(({ name, description, path }) => {
       const said = description ?? (path !== undefined ? descriptionIn(path) : undefined)
@@ -51,10 +50,27 @@ function committed(globs: readonly string[], cwd: string): string[] {
   return (listed ?? '').split('\0').filter(Boolean)
 }
 
+/**
+ * A file the agent reads only once it works where it applies: in the folder it is in, or its `.claude` is; a rule of the
+ * project's whole (`.claude/rules`), on what its front matter's `paths` match. One for the whole project that its program
+ * did not read is none of the agent's.
+ */
+function readLater(path: string, cwd: string): ListedFile[] {
+  const folder = dirname(path).replace(/(^|\/)\.claude(\/rules(\/.*)?)?$/, '')
+  if (folder !== '' && folder !== '.') return [{ path, only: [`${folder}/`] }]
+  const only = [frontMatterOf(join(cwd, path))['paths']].flat().filter(glob => typeof glob === 'string')
+  return only.length > 0 ? [{ path, only }] : []
+}
+
 /** The description a `SKILL.md` gives its skill; none for one that cannot be read. */
 function descriptionIn(path: string): string | undefined {
-  const description = frontMatter(attempt(() => readFileSync(path, 'utf8')) ?? '')['description']
+  const description = frontMatterOf(path)['description']
   return typeof description === 'string' ? description : undefined
+}
+
+/** The front matter of a Markdown file; empty for one that cannot be read. */
+function frontMatterOf(path: string): Record<string, unknown> {
+  return frontMatter(attempt(() => readFileSync(path, 'utf8')) ?? '')
 }
 
 function attempt<T>(read: () => T): T | undefined {
