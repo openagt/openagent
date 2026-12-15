@@ -114,7 +114,7 @@ test("owed lists what the run owes, and owed done clears one by its address, say
   }
 })
 
-test("owed working puts 🚀 on a comment the run owes, by its id on GitHub, as the run's account, and clears nothing; one it does not owe, or handed with no id, is refused", async () => {
+test("working puts 🚀, as the run's account, on a comment the run owes, by its id on GitHub, clearing nothing, or on an issue, by its address; a comment it does not owe, or handed with no id, is refused", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-working-'))
   try {
     const path = join(dir, 'r1.github-owed.json')
@@ -127,20 +127,29 @@ test("owed working puts 🚀 on a comment the run owes, by its id on GitHub, as 
     ])
     const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
     const gh: GhRunner = async (args, _cwd, env) => (asked.push({ args, env }), '{}')
-    const working = await run(dir, ['owed', 'working', call], { gh, env })
+    const working = await run(dir, ['working', call], { gh, env })
     assert.deepEqual([working.code, working.out], [0, { ok: true }])
     assert.deepEqual(asked.map(one => one.args), [workingArgs('IC_2')])
     assert.equal(workingArgs('IC_2').at(-1), 'query=mutation { addReaction(input: { subjectId: "IC_2", content: ROCKET }) { clientMutationId } }')
     assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
     assert.equal((await readOwed(path)).filter(line => line.done !== undefined).length, 0, 'still owed: the answer comes later')
 
-    const none = await run(dir, ['owed', 'working', `${call}0`], { gh, env })
+    // The new issue an answer-issue run fixes: owed or not, by its address.
+    asked.length = 0
+    const issue = await run(dir, ['working', 'https://github.com/o/r/issues/77'], { gh, env: {} })
+    assert.deepEqual([issue.code, issue.out], [0, { ok: true }])
+    assert.deepEqual(asked.map(one => one.args), [['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/77/reactions', '-f', 'content=rocket']])
+    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR)
+
+    asked.length = 0
+    const none = await run(dir, ['working', `${call}0`], { gh, env })
     assert.deepEqual([none.code, none.out], [1, { ok: false, reason: 'not-owed', owed: [old, call] }])
-    const noId = await run(dir, ['owed', 'working', old], { gh, env })
+    const noId = await run(dir, ['working', old], { gh, env })
     assert.deepEqual([noId.code, noId.out], [1, { ok: false, reason: 'no-id' }])
-    assert.equal(asked.length, 1)
-    assert.equal((await run(dir, ['owed', 'working', call, '--how', 'x'], { gh, env })).code, 2)
-    const failed = await run(dir, ['owed', 'working', call], { gh: async () => { throw new Error('gh: HTTP 403') }, env })
+    assert.deepEqual(asked, [])
+    assert.equal((await run(dir, ['working'], { gh, env })).code, 2)
+    assert.equal((await run(dir, ['owed', 'working', call], { gh, env })).code, 2, 'owed only lists and clears')
+    const failed = await run(dir, ['working', call], { gh: async () => { throw new Error('gh: HTTP 403') }, env })
     assert.deepEqual([failed.code, failed.out], [1, { ok: false, reason: 'git-host-failed', detail: 'gh: HTTP 403' }])
   } finally {
     await rm(dir, { recursive: true, force: true })

@@ -15,7 +15,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run. Each comment and review it hands a run
  * gets 👀 as it is handed, so who wrote sees at once that OpenAgent saw it; the agent's 🚀 says
- * it works on it (`owed working`), and its answer comes later, a comment of its own. The words that do not call it too, on a thread it was
+ * it works on it (`working`), and its answer comes later, a comment of its own. The words that do not call it too, on a thread it was
  * called on or on a new issue it answered: they may be people talking to each other (#2692), or
  * whoever opened the issue to themselves (#2588), so whether to answer them is the agent's call,
  * but the 👀 says an agent has them (#2770: "The 👀 should always be real feedback"); one it leaves,
@@ -1287,6 +1287,17 @@ export function seenArgs(ids: string[]): string[] {
 /** The gh command line of the 🚀 of whoever runs it on the words `id`, by GitHub's id: an agent works on them. */
 export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
+}
+
+/** An issue's address on its git host: the host, the repository's owner and name, and its number. */
+export const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
+
+/** The gh command line of the 🚀 of whoever runs it on the issue at `url`, its address: an agent works on it, such as the fix of a new issue. None for another address. */
+export function issueWorkingArgs(url: string): string[] | undefined {
+  const issue = ISSUE_URL.exec(url)
+  if (issue === null) return undefined
+  const [, host, owner, repo, number] = issue
+  return ['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', 'content=rocket']
 }
 
 /** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: a call they took and could not start a run for. */

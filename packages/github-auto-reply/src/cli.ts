@@ -1,7 +1,7 @@
 import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLine, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage } from '@openagt/git-branches'
 import { ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
-import { listReplies, workingArgs } from './replies.js'
+import { issueWorkingArgs, listReplies, workingArgs } from './replies.js'
 import { listAnswered, listAnswering, listNewIssues } from './issues.js'
 import { clear, open, OWED_ENV, readOwed, updateOwed } from './owed.js'
 
@@ -21,7 +21,7 @@ ${helpRows([
   ['answering', `the issues an answer-issue run of this machine is answering now, read from the project's run records: [{ for, run }], the issue's address and the run's id. Such an issue is that run's to ticket: update-tickets makes none for it`],
   ['answered', `the issues an answer-issue run of this machine answered, read from the project's run records: [{ for, run, endedAt }], the issue's address, and the id of the last such run that ended and when it ended. What changed on such an issue before then is that run's doing, its own comments: update-tickets counts only a change after it`],
   ['owed', `in a run: the comments OpenAgent handed the run, the words not calling it among them, that are not cleared yet, [{ url, said, handed }]`],
-  ['owed working <address>', `in a run: put 🚀 on the comment at <address> (its address on GitHub, as the run was handed it), as the run's GitHub account, beside OpenAgent's 👀: you decided to work on it, and its writer sees so with no comment that says it`],
+  ['working <address>', `put 🚀 on what is at <address>, as the run's GitHub account, beside OpenAgent's 👀: you decided to work on it, and its writer sees so with no comment that says it. <address> is a comment the run owes (its address on GitHub, as the run was handed it), or an issue (https://github.com/<owner>/<name>/issues/<number>), such as the new issue an answer-issue run fixes`],
   ['owed done <address> [--how <text>]', `in a run: clear the comment at <address> (its address on GitHub, as the run was handed it): it is answered, or what it asks is done, or it is not for you and you leave it; --how says how, when no reply of yours links to it. A reply of yours in its thread, or one that links to it or quotes it, clears it by itself`],
 ])}
 
@@ -82,7 +82,22 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     parseCommandArgs(args, {}, 0)
     return await listAnswered(cwd)
   },
-  owed: async (args, { cwd, gh, env }) => {
+  working: async (args, { cwd, gh, env }) => {
+    const [url] = parseCommandArgs(args, {}, 1).positionals as [string]
+    // A comment the run owes, by its id on GitHub; else an issue, by its address.
+    const owed = env[OWED_ENV] ? open(await readOwed(env[OWED_ENV])) : []
+    const line = owed.find(one => one.url === url)
+    const put = line?.id !== undefined ? workingArgs(line.id) : issueWorkingArgs(url)
+    if (put === undefined && line !== undefined) throw new Refused({ ok: false, reason: 'no-id' }, `the comment at ${url} was handed with no id on GitHub to put 🚀 on: go on without it`)
+    if (put === undefined) {
+      const urls = owed.map(one => one.url)
+      throw new Refused({ ok: false, reason: 'not-owed', owed: urls }, `${url} is no comment you owe${urls.length > 0 ? ` (these are: ${urls.join(', ')})` : ''}, nor an issue`)
+    }
+    // As the run's own account, as every 👀 of OpenAgent's is: never a person's.
+    await (await workingGh({ gh, cwd, env }))(put, cwd)
+    return { ok: true }
+  },
+  owed: async (args, { env }) => {
     const { values, positionals } = parseCommandArgs(args, { how: { type: 'string' } }, 0, 2)
     const path = owedFile(env)
     if (positionals.length === 0) {
@@ -90,19 +105,10 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       return open(await readOwed(path)).map(({ url, said, handed }) => ({ url, said, handed }))
     }
     const [what, url] = positionals
-    if ((what !== 'done' && what !== 'working') || url === undefined) throw new UsageError('owed done <address> or owed working <address>: the comment\'s address, as you were handed it')
-    if (what === 'working' && values.how !== undefined) throw new UsageError('--how goes with owed done')
-    const owed = open(await readOwed(path))
-    const line = owed.find(one => one.url === url)
-    if (line === undefined) {
-      const urls = owed.map(one => one.url)
-      throw new Refused({ ok: false, reason: 'not-owed', owed: urls }, urls.length > 0 ? `no open comment is at ${url}; these are: ${urls.join(', ')}` : `no open comment is at ${url}: nothing is owed`)
-    }
-    if (what === 'working') {
-      if (line.id === undefined) throw new Refused({ ok: false, reason: 'no-id' }, `the comment at ${url} was handed with no id on GitHub to put 🚀 on: go on without it`)
-      // As the run's own account, as every 👀 of OpenAgent's is: never a person's.
-      await (await workingGh({ gh, cwd, env }))(workingArgs(line.id), cwd)
-      return { ok: true }
+    if (what !== 'done' || url === undefined) throw new UsageError('owed done <address>: the comment\'s address, as you were handed it')
+    if (!open(await readOwed(path)).some(line => line.url === url)) {
+      const owed = open(await readOwed(path)).map(line => line.url)
+      throw new Refused({ ok: false, reason: 'not-owed', owed }, owed.length > 0 ? `no open comment is at ${url}; these are: ${owed.join(', ')}` : `no open comment is at ${url}: nothing is owed`)
     }
     const lines = await updateOwed(path, lines => clear(lines, url, new Date().toISOString(), values.how ?? 'done'))
     return { ok: true, open: open(lines).length }

@@ -10,7 +10,7 @@ import { waitingPath } from '@openagt/agent-driver'
  * comment, and clears it once the run's account answered it there: a reply in a line comment's own
  * thread, or a comment that links to it or quotes it. The agent clears one itself when it did what
  * the comment asks and no reply says so (`github-auto-reply owed done <url>`). Once it decides to
- * work on one, it puts 🚀 on it (`github-auto-reply owed working <url>`), beside OpenAgent's 👀, so
+ * work on one, it puts 🚀 on it (`github-auto-reply working <url>`), beside OpenAgent's 👀, so
  * whoever wrote it sees the agent took it on, with no comment that says so. A run that ends with
  * a line open is woken for it, once. The session's page shows the list.
  *
@@ -24,7 +24,7 @@ export interface OwedLine {
   url: string
   /** It, on one line, as the run was handed it: "@brillout on #3841, src/a.ts line 3: Why?". */
   said: string
-  /** Its id on GitHub: what the agent's 🚀 goes on once it works on it (`owed working`). */
+  /** Its id on GitHub: what the agent's 🚀 goes on once it works on it (`working`). */
   id?: string
   /** When it was handed. */
   handed: string
