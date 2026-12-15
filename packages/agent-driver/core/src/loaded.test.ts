@@ -27,7 +27,7 @@ test("what an agent loaded reads as a person says it: a file of its folder from 
     assert.match(files[3]!.path, /rules\.md$/)
     assert.deepEqual(skills, [{ name: 'said', description: 'By the program.' }, { name: 'deploy', description: 'Deploy the shop.' }, { name: 'gone' }, { name: 'built-in' }])
     assert.equal(system, 'Give every wait a time limit.')
-    assert.deepEqual(loadedEvent({ files: [], servers: [{ name: 'docs' }], skills: [] }, { cwd, later: ['**/CLAUDE.md'] }), { type: 'loaded', files: [], servers: [{ name: 'docs' }], skills: [] }, 'no repository: no file of its to read later; no words of the caller in its system prompt: none said')
+    assert.deepEqual(loadedEvent({ files: [], servers: [{ name: 'web' }, { name: 'docs' }], skills: [] }, { cwd, later: ['**/CLAUDE.md'] }), { type: 'loaded', files: [], servers: [{ name: 'docs' }, { name: 'web' }], skills: [] }, 'the servers by name; no repository: no file of its to read later; no words of the caller in its system prompt: none said')
   } finally {
     rmSync(base, { recursive: true, force: true })
   }

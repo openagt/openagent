@@ -22,13 +22,31 @@ export function loadedEvent({ files, servers, skills }: Loaded, { cwd, system, l
   return {
     type: 'loaded',
     files: [...read.map(path => ({ path })), ...committed(later, cwd).flatMap(path => (read.includes(path) ? [] : readLater(path, cwd)))],
-    servers,
+    // By name: a program names them as they start, in no order, and the log would keep each order as a change.
+    servers: [...servers].sort((a, b) => a.name.localeCompare(b.name)),
     skills: skills.map(({ name, description, path }) => {
       const said = description ?? (path !== undefined ? descriptionIn(path) : undefined)
       return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}) }
     }),
     ...(system !== undefined && system !== '' ? { system } : {}),
   }
+}
+
+/** `servers`, each with the instructions of it the agent read, as `said` has them by its name. */
+export function withInstructions(servers: readonly ListedServer[], said: (name: string) => string | undefined): ListedServer[] {
+  return servers.map(server => {
+    const instructions = said(server.name)?.trim()
+    return { ...server, ...(instructions !== undefined && instructions !== '' ? { instructions } : {}) }
+  })
+}
+
+/**
+ * The lines with `word` in the file a coding agent's program keeps a conversation in (JSON, one object a line). Its
+ * format is the program's own, and may change: a reader takes what it knows, and none of a file that cannot be read.
+ */
+export function conversationLines(path: string, word: string): Record<string, unknown>[] {
+  const lines = (attempt(() => readFileSync(path, 'utf8')) ?? '').split('\n').filter(line => line.includes(word))
+  return lines.flatMap(line => attempt(() => [JSON.parse(line) as Record<string, unknown>]) ?? [])
 }
 
 /** A file's path as a person reads it: from the folder the agent works in, else the file it links to, from their home (`~/.claude/CLAUDE.md`). */

@@ -262,7 +262,7 @@ export function backgroundFinished(events: readonly RunEvent[]): number {
     const ids = e.event.tasks.map(task => task.id)
     if (last === undefined) {
       // The agent woke after it: what it waits on is not known.
-      if (ids.length === 0 && events.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued'].includes(after.event.type))) return 0
+      if (ids.length === 0 && events.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued', 'loaded'].includes(after.event.type))) return 0
       last = new Set(ids)
     }
     for (const id of ids) seen.add(id)

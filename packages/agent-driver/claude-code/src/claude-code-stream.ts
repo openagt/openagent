@@ -210,10 +210,11 @@ export class StreamJsonParser {
   answered = false
   /** The CLI's stdin, while the turn is talked to: where its permission requests are answered. */
   private io: CliIo | undefined
-  /** What makes an event of what the CLI loaded, once it was asked ({@link askLoaded}) and until it is said. */
-  private sayLoaded: ((loaded: Loaded) => DriverEvent) | undefined
-  /** What the CLI answered it loaded, until its MCP servers are known too. */
+  /** What makes an event of what the CLI loaded, once it was asked ({@link askLoaded}). */
+  private sayLoaded: ((loaded: Loaded, sessionId: string | undefined) => DriverEvent) | undefined
+  /** What the CLI answered it loaded, and its MCP servers. */
   private loaded: Omit<Loaded, 'servers'> | undefined
+  private servers: ListedServer[] = []
   /** Whether the CLI was asked for its MCP servers. */
   private askedServers = false
   /** The question the agent asked with AskUserQuestion, which the turn was stopped on. */
@@ -264,17 +265,14 @@ export class StreamJsonParser {
    * makes an event of. One too old to know the request refuses it, and nothing is said. Its MCP servers it is asked
    * for as the model begins to answer: it knows them all only about half a second in, once it fetched the account's.
    */
-  askLoaded(say: (loaded: Loaded) => DriverEvent): void {
+  askLoaded(say: (loaded: Loaded, sessionId: string | undefined) => DriverEvent): void {
     this.sayLoaded = say
     this.control(LOADED_REQUEST, { subtype: 'get_context_usage', detail: 'summary' })
   }
 
-  /** What the CLI loaded, said once: with its MCP servers, or with none when the turn ended before it named them. */
-  private saidLoaded(servers: ListedServer[]): DriverEvent[] {
-    if (!this.sayLoaded || !this.loaded) return []
-    const said = this.sayLoaded({ ...this.loaded, servers })
-    this.sayLoaded = undefined
-    return [said]
+  /** What the CLI loaded: said once its MCP servers are known, and as the turn ends, for what a server slow to connect had to tell the agent. */
+  private saidLoaded(): DriverEvent[] {
+    return this.sayLoaded && this.loaded ? [this.sayLoaded({ ...this.loaded, servers: this.servers }, this.sessionId)] : []
   }
 
   /**
@@ -521,7 +519,9 @@ export class StreamJsonParser {
     if (type === 'control_response') {
       const { request_id: id, response: said } = (obj['response'] ?? {}) as Record<string, unknown>
       if (id === LOADED_REQUEST) this.loaded = loadedIn(said)
-      return id === SERVERS_REQUEST ? [...announced, ...this.saidLoaded(serversIn(said))] : announced
+      if (id !== SERVERS_REQUEST) return announced
+      this.servers = serversIn(said)
+      return [...announced, ...this.saidLoaded()]
     }
     if ((type === 'assistant' || type === 'stream_event') && this.sayLoaded && !this.askedServers) {
       this.askedServers = true
@@ -568,7 +568,7 @@ export class StreamJsonParser {
       // that work and answers its note itself, with no model call, before it reads the prompt: that
       // result is not this turn's, which would end here, stdin closed, and take no Stop.
       if (obj['num_turns'] === 0 && originOf(obj) === 'task-notification') return announced
-      announced.push(...this.saidLoaded([]))
+      announced.push(...this.saidLoaded())
       const result = obj['result']
       if (typeof result === 'string') this.finalText = result
       const usage = parseUsage(obj)

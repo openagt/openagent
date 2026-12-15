@@ -287,7 +287,7 @@ async function recorded(id: string): Promise<RunCard> {
 async function loadedIn(checkout: string): Promise<DriverEvent> {
   const skills = join(checkout, '.claude', 'skills')
   const names = (await readdir(skills).catch(() => [])).filter(name => existsSync(join(skills, name, 'SKILL.md')))
-  return loadedEvent({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) }, { cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })
+  return loadedEvent({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) }, { cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })
 }
 
 /** One session of the run in `checkout`: the prompt, the log, the inbox, the record, the reclaim. */

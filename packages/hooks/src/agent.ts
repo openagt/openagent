@@ -314,10 +314,15 @@ export interface ListedFile {
   only?: string[]
 }
 
-/** An MCP server an agent's program has: its name, and why it gives the agent no tools, when it does not: it needs the person's login, or it failed to connect. */
+/**
+ * An MCP server an agent's program has: its name; why it gives the agent no tools, when it does not: it needs the
+ * person's login, or it failed to connect; and what the agent always reads of the server's own `instructions`, when it
+ * has some and the program keeps them.
+ */
 export interface ListedServer {
   name: string
   without?: 'login' | 'connection'
+  instructions?: string
 }
 
 /** Per-prompt overrides. */
@@ -655,7 +660,8 @@ export type DriverEvent =
    * What the agent reads beside its prompt, as its own program says it loaded it for the conversation (#2820):
    * `files`, the instruction files, with the project's other ones, which the agent reads only if it works where they
    * apply; `servers`, its MCP servers; `skills`, the skills it lists to the agent; and `system`, the caller's own words in
-   * its system prompt. Said once by each process that keeps a log, after its `start`; the log keeps it when it changed.
+   * its system prompt. Said by each process that keeps a log once its agent is at work, and again as its
+   * turn ends, an MCP server having maybe connected between; the log keeps it when it changed.
    */
   | { type: 'loaded'; files: ListedFile[]; servers: ListedServer[]; skills: ListedSkill[]; system?: string }
   /**

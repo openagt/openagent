@@ -984,11 +984,12 @@ test('a ready prompt starts claude before its words, writes them when sent, and 
   ready.cancel()
 })
 
-test('a session with a log says what claude loaded for it: the instruction files, its MCP servers, the skills with what their SKILL.md says, and the words put in its system prompt', async () => {
+test('a session with a log says what claude loaded for it: the instruction files, its MCP servers with what the agent read of their instructions, the skills with what their SKILL.md says, and the words put in its system prompt', async () => {
   const cwd = mkdtempSync(join(tmpdir(), 'claude-loaded-'))
   try {
     mkdirSync(join(cwd, '.claude', 'skills', 'deploy'), { recursive: true })
     writeFileSync(join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), '---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy\n')
+    const home = join(cwd, 'home')
     const loadedWith = async (said: { context: object; servers?: object } | undefined, log: boolean): Promise<{ events: DriverEvent[]; asked: boolean }> => {
       const written: string[] = []
       const events: DriverEvent[] = []
@@ -999,9 +1000,9 @@ test('a session with a log says what claude loaded for it: the instruction files
         ;(proc.stdin as Writable).on('finish', () => proc.kill())
         return proc
       }
-      const session = await new ClaudeCodeDriver({ spawn }).start({ cwd, system: 'Give every wait a time limit.', onEvent: e => void events.push(e), ...(log ? { log: { dir: join(cwd, '.log'), card: { id: 'r1' } } } : {}) })
+      const session = await new ClaudeCodeDriver({ spawn, env: { HOME: home } }).start({ cwd, system: 'Give every wait a time limit.', onEvent: e => void events.push(e), ...(log ? { log: { dir: join(cwd, '.log'), card: { id: 'r1' } } } : {}) })
       assert.equal((await session.prompt('go')).text, 'Fix flaky login test')
-      return { events: events.filter(e => e.type === 'loaded'), asked: written.some(line => line.includes('get_context_usage') || line.includes('mcp_status')) }
+      return { events: events.filter(e => e.type === 'loaded').slice(-1), asked: written.some(line => line.includes('get_context_usage') || line.includes('mcp_status')) }
     }
     const context = {
       subtype: 'success',
@@ -1013,7 +1014,10 @@ test('a session with a log says what claude loaded for it: the instruction files
     const refused = { subtype: 'error', error: 'Unsupported control request subtype' }
     const servers = { subtype: 'success', response: { mcpServers: [{ name: 'docs', status: 'connected' }, { name: 'slow', status: 'pending' }, { name: 'linear', status: 'needs-auth' }, { name: 'db', status: 'failed', error: 'ENOENT' }, { name: 'off', status: 'disabled' }] } }
     const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }, { name: 'init' }], system: 'Give every wait a time limit.' }
-    assert.deepEqual(await loadedWith({ context, servers }, true), { events: [{ ...loaded, servers: [{ name: 'docs' }, { name: 'slow' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }] }], asked: true })
+    const conversations = join(home, '.claude', 'projects', '-ws')
+    mkdirSync(conversations, { recursive: true })
+    writeFileSync(join(conversations, 'n1.jsonl'), JSON.stringify({ type: 'attachment', attachment: { type: 'mcp_instructions_delta', addedNames: ['docs'], addedBlocks: ['## docs\nSearch first.'], removedNames: [] } }) + '\n')
+    assert.deepEqual(await loadedWith({ context, servers }, true), { events: [{ ...loaded, servers: [{ name: 'db', without: 'connection' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'slow' }] }], asked: true })
     assert.deepEqual(await loadedWith({ context, servers: refused }, true), { events: [loaded], asked: true }, 'its servers not said: the rest is')
     assert.deepEqual(await loadedWith({ context }, true), { events: [loaded], asked: true }, 'a turn over before they were')
     assert.deepEqual(await loadedWith({ context: refused }, true), { events: [], asked: true }, 'one too old to say it: nothing said, and the turn goes on')

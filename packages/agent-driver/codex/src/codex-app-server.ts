@@ -1,6 +1,6 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
-import { type AgentCliParser, type CliIo, type Loaded, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
+import { type AgentCliParser, type CliIo, type Loaded, conversationLines, withInstructions, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
 import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedServer, ListedSkill } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
@@ -153,6 +153,22 @@ export interface CodexTurnRequest {
 /** The instruction files Codex has the agent look for once it works where they apply: a subfolder's. */
 export const CODEX_LATER_FILES = ['**/AGENTS.md', '**/AGENTS.override.md']
 
+/**
+ * What Codex put before the agent of its MCP servers' own instructions, by the name it gives each one's tools
+ * (`mcp__docs`): their first line, which it lists the tools of most models by. It says it nowhere but in the file it
+ * keeps the conversation in (`world_state`), whole, then what changed, a server gone as null. A model it hands every tool
+ * to reads the instructions with them, whole, and the file has none.
+ */
+function serverInstructions(conversation: string | undefined): Record<string, string | undefined> {
+  let said: Record<string, string | undefined> = {}
+  for (const { type, payload } of conversation !== undefined ? conversationLines(conversation, 'world_state') : []) {
+    if (type !== 'world_state') continue
+    const tools = Object.entries(field(field(payload, 'state'), 'tools') ?? {}).map(([name, text]) => [name, typeof text === 'string' ? text : undefined] as const)
+    said = { ...(field(payload, 'full') === true ? {} : said), ...Object.fromEntries(tools) }
+  }
+  return said
+}
+
 /** The skills Codex lists to the agent, in its answer to `skills/list`: the ones switched on. */
 function skillsIn(result: Record<string, unknown>): ListedSkill[] {
   const folders = Array.isArray(result['data']) ? result['data'] : []
@@ -276,6 +292,11 @@ export class CodexAppServerParser implements AgentCliParser {
   private readonly subThreads = new Map<string, SubThread>()
   /** The MCP servers Codex started for the conversation, by name. */
   private readonly servers = new Map<string, ListedServer>()
+  /** What Codex loaded beside them, once it answered, and whether it was said. */
+  private loaded: Omit<Loaded, 'servers'> | undefined
+  private toldLoaded = false
+  /** The file Codex keeps the conversation in. */
+  private conversation: string | undefined
   /** The sub agents' turns this process saw start: the ones whose tokens are this session's. */
   private readonly subTurns = new Set<string>()
   /** The agent's turn completed while sub agents worked: it waits for their reports to wake it. */
@@ -428,6 +449,8 @@ export class CodexAppServerParser implements AgentCliParser {
     const start = (text: string) => this.request('turn/start', { threadId, input: userInput(text, this.turn.images) }, started => this.onTurn(started['turn']))
     if (typeof this.turn.text === 'string') start(this.turn.text)
     else void this.turn.text.then(start)
+    const path = field(result['thread'], 'path')
+    if (typeof path === 'string') this.conversation = path
     this.askLoaded(Array.isArray(result['instructionSources']) ? result['instructionSources'].filter(path => typeof path === 'string') : [])
     const events: DriverEvent[] = [{ type: 'session', sessionId: threadId }]
     // The model the conversation runs on, by Codex's own id, even when none was picked, and how
@@ -438,12 +461,22 @@ export class CodexAppServerParser implements AgentCliParser {
     return events
   }
 
-  /** Ask Codex for its skills (`skills/list`), and say them with the instruction files and the MCP servers it named as the conversation opened; those alone when it refuses. */
+  /** Ask Codex for its skills (`skills/list`), to be said with the instruction files it named as the conversation opened; those alone when it refuses. */
   private askLoaded(files: string[]): void {
-    const say = this.turn.sayLoaded
-    if (!say) return
-    const said = (skills: ListedSkill[]): DriverEvent[] => [say({ files, servers: [...this.servers.values()], skills })]
-    this.request('skills/list', { cwds: [this.turn.cwd] }, result => said(skillsIn(result)), () => said([]))
+    if (!this.turn.sayLoaded) return
+    const loaded = (skills: ListedSkill[]): DriverEvent[] => {
+      this.loaded = { files, skills }
+      return []
+    }
+    this.request('skills/list', { cwds: [this.turn.cwd] }, result => loaded(skillsIn(result)), () => loaded([]))
+  }
+
+  /** What Codex loaded: said once the agent is at work, what it read of its MCP servers written down by then, and as the turn ends, for a server slow to start. */
+  private saidLoaded(): DriverEvent[] {
+    if (!this.turn.sayLoaded || !this.loaded) return []
+    this.toldLoaded = true
+    const instructions = serverInstructions(this.conversation)
+    return [this.turn.sayLoaded({ ...this.loaded, servers: withInstructions([...this.servers.values()], name => instructions[`mcp__${name.replace(/\W/g, '_')}`]) })]
   }
 
   /** An MCP server of the conversation's, as Codex starts it, then as that went. */
@@ -469,6 +502,12 @@ export class CodexAppServerParser implements AgentCliParser {
   private onNotification(method: string, params: Record<string, unknown>): DriverEvent[] {
     const sub = this.subThreadOf(params)
     if (sub !== undefined) return this.onSubNotification(sub, method, params)
+    const loaded = method === 'turn/completed' || (method.startsWith('item/') && !this.toldLoaded) ? this.saidLoaded() : []
+    return [...loaded, ...this.onOwnNotification(method, params)]
+  }
+
+  /** What the agent's own thread says. */
+  private onOwnNotification(method: string, params: Record<string, unknown>): DriverEvent[] {
     switch (method) {
       case 'mcpServer/startupStatus/updated':
         this.onServer(params)

@@ -309,15 +309,15 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
     </>
   )
   return (
-    <div className="mt-1 max-h-96 w-full divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
+    <div className="mt-1 max-h-96 w-full overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
       {loaded === undefined ? (
-        prompt
+        <div className="divide-y divide-border">{prompt}</div>
       ) : (
         <>
           <SentCategory name="User prompt">{prompt}</SentCategory>
           {loaded.system !== undefined && (
             <SentCategory name="System prompt">
-              <SentPart label="Injected by OpenAgent" note="after the agent's own, which is not shown">
+              <SentPart label="Injected by OpenAgent" note="after the agent's built-in system prompt">
                 <SentWords text={loaded.system} />
               </SentPart>
             </SentCategory>
@@ -365,19 +365,20 @@ function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEve
         </SentPart>
       )}
       {servers.length > 0 && (
-        <SentPart label="MCP servers" note="agent always reads the instructions of all connected servers">
-          <ul className="flex flex-col gap-1">
-            {servers.map(({ name, without }) => (
+        <SentPart label="MCP servers" {...(servers.some(server => server.instructions !== undefined) ? { note: 'agent always reads the following server instructions' } : {})}>
+          <ul className="flex flex-col gap-3">
+            {servers.map(({ name, without, instructions }) => (
               <li key={name}>
                 <Code>{name}</Code>
                 {without !== undefined && <span className="text-muted-foreground"> ({without === 'login' ? 'not connected: it needs a login' : 'it failed to connect'})</span>}
+                {instructions !== undefined && <div className="mt-0.5 wrap-anywhere whitespace-pre-wrap">{instructions}</div>}
               </li>
             ))}
           </ul>
         </SentPart>
       )}
       {skills.length > 0 && (
-        <SentPart label="Skills" note="agent always reads the description of all skills">
+        <SentPart label="Skills" note="agent always reads the following skill descriptions">
           <ul className="flex flex-col gap-3">
             {skills.map(({ name, description }) => (
               <li key={name}>
@@ -392,12 +393,12 @@ function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEve
   )
 }
 
-/** One of the categories of what the agent was given, its name staying in view while its parts scroll under it. */
+/** One of the categories of what the agent was given: its name on a band, which stays in view while its parts scroll under it, and room between it and the one before. */
 function SentCategory({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <section aria-label={name} className="divide-y divide-border">
-      <h4 className="sticky top-0 bg-background px-3 py-2 text-sm font-semibold select-none">{name}</h4>
-      {children}
+    <section aria-label={name} className="group/category not-first:mt-4">
+      <h4 className="sticky top-0 border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground select-none group-not-first/category:border-t">{name}</h4>
+      <div className="divide-y divide-border">{children}</div>
     </section>
   )
 }
