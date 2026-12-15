@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import { appendFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { PassThrough, Readable } from 'node:stream'
 import { CodexDriver, codexReady, parseCodexModels } from './codex.js'
-import { CodexAppServerParser, codexQuestion, parseCodexUsage } from './codex-app-server.js'
+import { CodexAppServerParser, codexAsyncQuestion, codexQuestion, parseCodexUsage } from './codex-app-server.js'
 import { defaultCodexHome } from './codex-home.js'
 import { AgentExitError, ConversationGoneError, keepImage, type SpawnLike, type SpawnedProcess } from '@openagt/agent-driver'
 import type { Driver, DriverEvent, DriverPromptOptions } from '@openagt/hooks'
@@ -951,6 +951,91 @@ test('the parser itself says a turn stopped on the agent’s question did not fa
   parser.push(JSON.stringify(completed('interrupted')))
   assert.equal(parser.failure(), undefined)
   assert.deepEqual(parser.result().question, QUESTION)
+})
+
+// The message codex-cli 0.177.4 says when its agent calls request_user_input_async, as read off a real
+// turn on gpt-6.3-astra (#2825), cut to two questions: Codex answered the call `{"accepted":true}` at
+// once, and the agent went on with its own picks.
+const ASKED_ASYNC = {
+  type: 'agentMessage',
+  id: 'call_297a',
+  text: 'Should Plot Twist have its own look or borrow from an existing design in this project?\n- Give Plot Twist its own look (Recommended)\n- Borrow from Bean There\n\nWhat should the simple landing page help readers do first?\n- Find the shop and plan a visit (Recommended)\n- Browse the booksellers’ picks',
+  phase: 'final_answer',
+  delivery: 'async',
+  questions: [
+    { title: 'Should Plot Twist have its own look or borrow from an existing design in this project?', options: ['Give Plot Twist its own look (Recommended)', 'Borrow from Bean There'] },
+    { title: 'What should the simple landing page help readers do first?', options: ['Find the shop and plan a visit (Recommended)', 'Browse the booksellers’ picks'] },
+  ],
+}
+const ASYNC_QUESTION = {
+  title: 'Should Plot Twist have its own look or borrow from an existing design in this project?',
+  options: [
+    { id: 'opt:0', label: 'Give Plot Twist its own look' },
+    { id: 'opt:1', label: 'Borrow from Bean There' },
+  ],
+  recommended: 'opt:0',
+  next: [
+    {
+      title: 'What should the simple landing page help readers do first?',
+      options: [
+        { id: 'opt:0', label: 'Find the shop and plan a visit' },
+        { id: 'opt:1', label: 'Browse the booksellers’ picks' },
+      ],
+      recommended: 'opt:0',
+    },
+  ],
+}
+
+test('the agent’s request_user_input_async is the turn’s question too: the turn is stopped on it, over and not failed, its questions on the card and not said as a message', async () => {
+  let seen: Seen | undefined
+  const events: DriverEvent[] = []
+  const turn: unknown[] = [
+    note('turn/started', { threadId: 'thread-1', turn: { id: 'turn-1', items: [], status: 'inProgress' } }),
+    item(false, { type: 'agentMessage', id: 'msg_1', text: 'I’ll use the ask skill to group those choices together.', phase: 'commentary' }),
+    item(true, ASKED_ASYNC),
+    item(false, ASKED_ASYNC),
+  ]
+  const session = await new CodexDriver({ spawn: fakeAppServer({ turn, interrupted: [completed('interrupted')] }, s => (seen = s)) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const result = await session.prompt('Design a simple landing page for a small bookshop called Plot Twist')
+  assert.deepEqual(result.question, ASYNC_QUESTION)
+  assert.equal(result.text, 'I’ll use the ask skill to group those choices together.')
+  assert.deepEqual(events.filter(e => e.type === 'question'), [{ type: 'question', question: ASYNC_QUESTION }])
+  assert.deepEqual(events.filter(e => e.type === 'text'), [{ type: 'text', text: 'I’ll use the ask skill to group those choices together.' }], 'the questions written out are the card’s, not a message')
+  assert.ok(!events.some(e => e.type === 'error'))
+  assert.deepEqual(requests(seen!).at(-1), { method: 'turn/interrupt', params: { threadId: 'thread-1', turnId: 'turn-1' } })
+})
+
+test('an async question only words answer is no card’s: it stays the agent’s message, and the turn goes on', async () => {
+  const events: DriverEvent[] = []
+  const asked = { ...ASKED_ASYNC, text: 'What is the shop’s address?', questions: [{ title: 'What is the shop’s address?', options: null }] }
+  const turn: unknown[] = [REAL_TURN[0], item(false, asked), ...REAL_TURN.slice(1)]
+  const session = await new CodexDriver({ spawn: fakeAppServer({ turn }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const result = await session.prompt('go')
+  assert.equal(result.question, undefined)
+  assert.equal(result.text, 'Created hello.txt')
+  assert.ok(events.some(e => e.type === 'text' && e.text === 'What is the shop’s address?'))
+})
+
+test('the turn is stopped once, on the first async question: one asked before the stop lands is said as the agent’s message', () => {
+  const { parser, written } = talkedParser()
+  parser.push(JSON.stringify(item(false, ASKED_ASYNC)))
+  const second = { ...ASKED_ASYNC, id: 'call_2', text: 'And the opening hours?\n- 9 to 5', questions: [{ title: 'And the opening hours?', options: ['9 to 5'] }] }
+  assert.deepEqual(parser.push(JSON.stringify(item(false, second))), [{ type: 'text', text: 'And the opening hours?\n- 9 to 5' }])
+  assert.equal(written.filter(m => m['method'] === 'turn/interrupt').length, 1)
+  parser.push(JSON.stringify(completed('interrupted')))
+  assert.equal(parser.failure(), undefined)
+  assert.deepEqual(parser.result().question, ASYNC_QUESTION)
+})
+
+test('an async question is read off the agent message’s questions: every one, the option marked recommended, else the first', () => {
+  assert.deepEqual(codexAsyncQuestion(ASKED_ASYNC.questions), ASYNC_QUESTION)
+  const colours = (options: string[]) => codexAsyncQuestion([{ title: 'Which colour?', options }])
+  const asked = { title: 'Which colour?', options: [{ id: 'opt:0', label: 'Cream' }, { id: 'opt:1', label: 'Blue' }] }
+  assert.deepEqual(colours(['Cream', 'Blue (Recommended)']), { ...asked, recommended: 'opt:1' })
+  assert.deepEqual(colours(['Cream', 'Blue']), { ...asked, recommended: 'opt:0' }, 'the tool puts the one it recommends first')
+  assert.equal(codexAsyncQuestion([ASKED_ASYNC.questions[0], { title: 'And the address?' }]), undefined, 'one only words answer: none is put on a card')
+  assert.equal(codexAsyncQuestion([]), undefined)
+  assert.equal(codexAsyncQuestion(null), undefined, 'a message that asks nothing')
 })
 
 /** A parser talked to as Codex's app-server would: what it wrote, and a way to answer it. */

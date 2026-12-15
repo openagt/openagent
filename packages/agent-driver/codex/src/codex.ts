@@ -385,7 +385,9 @@ export class CodexSession implements DriverSession {
     // is: its tools and the rest ride on its feature flags, so they go off one by one.
     if (this.startOpts.noTools) for (const feature of SPARE_FEATURES) args.push('-c', `features.${feature}=false`)
     // Codex's own tool for asking the person, request_user_input: off by default, under development
-    // on codex-cli 0.166.0. On, the agent asks with it, and the turn stops on its question.
+    // on codex-cli 0.166.0 and still on 0.177.4. On, the agent asks with it, and the turn stops on its
+    // question. A model may be given request_user_input_async beside it, whatever the features say:
+    // its question stops the turn too (`codex-app-server.ts`).
     else args.push('-c', `features.${ASK_FEATURE}=true`)
     if (this.config.extraArgs) args.push(...this.config.extraArgs)
     return args

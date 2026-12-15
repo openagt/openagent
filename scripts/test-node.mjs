@@ -17,7 +17,7 @@
 //   quota source) would start the person's real agent, with its MCP servers and its login: one run
 //   of the ui tests started `claude -p /usage` 177 times, 60 at once, on a computer people share. A
 //   test that means the real one says so in the agent's environment, `OPENAGENT_TEST_REAL_AGENT=1`:
-//   the wire test of Claude Code's questions, which runs only with `OPENAGENT_NETWORK_TESTS`.
+//   the wire tests (`*-wire.test.ts`), which run only with `OPENAGENT_NETWORK_TESTS`.
 // - Outside a terminal, where an agent or CI reads it: a dot per test and every failure in full.
 //   Then, last, one line that names the package and its counts, so a failure in a whole-workspace
 //   run says where it is.
