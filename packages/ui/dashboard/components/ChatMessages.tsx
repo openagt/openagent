@@ -233,12 +233,13 @@ export function WaitingPrompt({ text, waiting, images }: { text: string; waiting
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture.
 export function Prompt({ text, at, sent, images, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentWith | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
+  const label = from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {from !== undefined && <SentBy by={from} />}
       <MessageImages images={images} />
-      <MessageBox text={text} label={from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'} />
-      {sent !== undefined && <SentWithMessage sent={sent} />}
+      <MessageBox text={text} label={label} />
+      {sent !== undefined && <SentWithMessage sent={sent} message={label} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
       <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
@@ -274,7 +275,8 @@ export interface WaitingMessage extends Waiting {
 // What OpenAgent sent the agent with a message, after it, folded, since it can be long; opened,
 // the text after the person's words as the agent read it, then the skills it was given, each by the
 // name and the line its harness lists it by.
-function SentWithMessage({ sent, className }: { sent: SentWith; className?: string }) {
+// `message`: what the message is called, for its place over that text ({@link SentText}).
+function SentWithMessage({ sent, message, className }: { sent: SentWith; message?: string; className?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={cn('mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground', className)}>
@@ -282,25 +284,34 @@ function SentWithMessage({ sent, className }: { sent: SentWith; className?: stri
         <span>Sent with this message</span>
         <OpenChevron open={open} className="h-3.5 w-3.5 shrink-0" />
       </button>
-      {open && <SentText sent={sent} />}
+      {open && <SentText sent={sent} message={message} />}
     </div>
   )
 }
 
-/** What was sent the agent, opened: its text as the agent read it, then the skills it was given. */
-function SentText({ sent }: { sent: SentWith }) {
+/**
+ * What was sent the agent, opened: its text as the agent read it, then, under a line, the skills it was given.
+ * `message`: what the message the text went after is called, a small bubble in its place over the text (#2820);
+ * none when the text holds the message itself (an answer's, the scheduler's).
+ */
+function SentText({ sent, message }: { sent: SentWith; message?: string | undefined }) {
   const text = sentText(sent)
   return (
-    <div className="mt-1 flex max-h-80 w-full flex-col gap-2 overflow-auto rounded-lg border border-border px-3 py-2 text-left text-xs text-muted-foreground">
-      {text !== '' && <pre className="whitespace-pre-wrap break-words font-mono text-foreground">{text}</pre>}
+    <div className="mt-1 flex max-h-96 w-full flex-col divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
+      {text !== '' && (
+        <div className="flex flex-col gap-2 p-3">
+          {message !== undefined && <div className="self-start rounded-md bg-(--sent) px-2 py-1 text-foreground">{message}</div>}
+          <pre className="whitespace-pre-wrap break-words font-mono text-foreground">{text}</pre>
+        </div>
+      )}
       {sent.skills !== undefined && (
-        <section aria-label="Skills">
-          <h4 className="font-medium text-foreground">Skills</h4>
-          <ul className="mt-0.5 flex flex-col gap-1">
+        <section aria-label="Skills" className="p-3">
+          <h4 className="text-sm font-medium text-foreground">Skills</h4>
+          <ul className="mt-2 flex flex-col gap-3">
             {sent.skills.map(skill => (
               <li key={skill.name}>
-                <span className="font-mono text-foreground">{skill.name}</span>
-                {skill.description !== undefined && <span>: {skill.description}</span>}
+                <div className="font-mono text-foreground">{skill.name}</div>
+                {skill.description !== undefined && <div className="mt-0.5">{skill.description}</div>}
               </li>
             ))}
           </ul>

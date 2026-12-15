@@ -744,9 +744,25 @@ describe('EventList, the session being set up', () => {
     fireEvent.click(opens[0]!)
     expect(opens[0]!.getAttribute('aria-expanded')).toBe('true')
     expect(container.querySelector('pre')?.textContent).toBe(`${found}\n\n${added}`)
-    expect(within(screen.getByRole('region', { name: 'Skills' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['branches: Where your work goes.', 'logs'])
+    expect(within(screen.getByRole('region', { name: 'Skills' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['branchesWhere your work goes.', 'logs'])
     fireEvent.click(opens[0]!)
     expect(container.querySelector('pre')).toBeNull()
+  })
+
+  test('"Sent with this message" names the message in its place, over the text the agent read after it; nothing where no text went after it (#2820)', () => {
+    const added = 'When you finish, if you changed any file, commit your work.'
+    const skills = [{ name: 'logs' }]
+    const opened = (event: { added?: string; skills?: { name: string }[]; by?: { login: string; name: string } }) => {
+      const { container, unmount } = render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', ...event } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
+      const over = container.querySelector('pre')?.previousElementSibling?.textContent
+      const yours = screen.queryByText('Your message') !== null
+      unmount()
+      return { over, yours }
+    }
+    expect(opened({ added, skills })).toEqual({ over: 'Your message', yours: true })
+    expect(opened({ added, by: { login: 'brillout', name: 'Rom' } })).toEqual({ over: 'Message from Rom', yours: false })
+    expect(opened({ skills })).toEqual({ over: undefined, yours: false })
   })
 
   test('a message read mid-turn says what went with it too: the sentence after it', () => {
@@ -763,6 +779,8 @@ describe('EventList, the session being set up', () => {
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
     fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
     expect(container.querySelector('pre')?.textContent).toBe(`${words}\n\n${added}`)
+    // Those words hold the answer: nothing names its place.
+    expect(container.querySelector('pre')?.previousElementSibling).toBeNull()
   })
 
   test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {
