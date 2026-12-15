@@ -772,7 +772,7 @@ describe('EventList, the session being set up', () => {
     const parts = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading').map(heading => heading.textContent)
     expect(parts('User prompt')).toEqual(['User prompt', 'Your message'])
     expect(parts('System prompt')).toEqual(['System prompt', "Injected by OpenAgent (after the agent's built-in system prompt)"])
-    expect(parts('Additional context')).toEqual(['Additional context', 'Files', 'MCP servers (agent always reads the following server instructions)', 'Skills (agent always reads the following skill descriptions)'])
+    expect(parts('Additional context')).toEqual(['Additional context', 'Files', 'MCP servers (agent always reads the following MCP descriptions)', 'Skills (agent always reads the following skill descriptions)'])
   })
 
   test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {

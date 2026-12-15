@@ -365,7 +365,7 @@ function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEve
         </SentPart>
       )}
       {servers.length > 0 && (
-        <SentPart label="MCP servers" {...(servers.some(server => server.instructions !== undefined) ? { note: 'agent always reads the following server instructions' } : {})}>
+        <SentPart label="MCP servers" {...(servers.some(server => server.instructions !== undefined) ? { note: 'agent always reads the following MCP descriptions' } : {})}>
           <ul className="flex flex-col gap-3">
             {servers.map(({ name, without, instructions }) => (
               <li key={name}>
