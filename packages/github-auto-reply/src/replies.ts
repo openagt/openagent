@@ -32,10 +32,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *
  * What it hands is kept, with the words' ids, in its cache ({@link Handed}). A scheduler may not go
  * on with it at once: its row's cap is held by another run, the quota is out, the coding agent is
- * not ready. So the next look, which finds no run took it (none working on it, or ended since, nor
- * one started for the thread), takes its 👀 back: the 👀 says an agent has it, and none has. While
- * something handed is not taken, every look hands it again, with no 👀, until it is, and the look
- * that finds it taken puts its 👀 again: as it was told, when nothing changed on GitHub since, else read anew.
+ * not ready. Its 👀 stays: while something handed is not taken, every look hands it again, until
+ * it is, so it is read in the end (taking it back while it waits made it flicker): as it was told,
+ * when nothing changed on GitHub since, else read anew, with no second 👀.
  *
  * OpenAgent acts on GitHub only as an agent's account, never as a person's: a 👀 is put as the
  * account of the run the thread is handed to, the one its record names, and for a new run the
@@ -202,16 +201,14 @@ interface KeptDiscussion {
 /**
  * What a look handed for a run to go on with, and when: the run, or what a new run is for, as the
  * scheduler was told it (`told`), which a look that finds nothing changed tells it again; the words
- * among it, by GitHub's ids, that get 👀, and the account that puts them (none: the account runs
- * use, as a run with no account of its own works as).
+ * among it, by GitHub's ids, that got 👀 as it was told, and the account that put them (none: the
+ * account runs use, as a run with no account of its own works as).
  */
 interface Handed {
   run?: string
   for?: string
   told: Told
   seen: string[]
-  /** The words of `seen` whose 👀 is on: put as they were handed, taken back at the next look when no run took them. */
-  shown?: string[]
   as?: string
   at: number
   /** What a run is given by it once it is taken ({@link Given}), and from when its window counts. */
@@ -1209,7 +1206,7 @@ function isGiven(value: unknown): value is Given {
 function isHanded(value: unknown): value is Handed {
   const h = value as Partial<Handed> | null
   return (
-    typeof h === 'object' && h !== null && (typeof h.run === 'string' || typeof h.for === 'string') && typeof h.told?.text === 'string' && Array.isArray(h.seen) && h.seen.every(id => typeof id === 'string') && (h.shown === undefined || (Array.isArray(h.shown) && h.shown.every(id => typeof id === 'string'))) && typeof h.at === 'number' && (h.as === undefined || typeof h.as === 'string') &&
+    typeof h === 'object' && h !== null && (typeof h.run === 'string' || typeof h.for === 'string') && typeof h.told?.text === 'string' && Array.isArray(h.seen) && h.seen.every(id => typeof id === 'string') && typeof h.at === 'number' && (h.as === undefined || typeof h.as === 'string') &&
     (h.keys === undefined || (Array.isArray(h.keys) && h.keys.every(key => typeof key === 'string'))) && (h.since === undefined || typeof h.since === 'string') &&
     (h.wake === undefined || (Array.isArray(h.wake) && h.wake.every(url => typeof url === 'string')))
   )
@@ -1263,9 +1260,11 @@ export function takenElsewhere(output: unknown): string[] {
  * anyone but their writer for a call that names none. A call naming two agents is a call of each:
  * one's 👀, its run here or elsewhere, takes nothing from the other. Asked in one call, of the
  * words not known taken yet (`known`); left when GitHub cannot say: better two answers than none.
+ * A 👀 this machine put as it told a call that waits for a run (`ours`, as `<id> <login>`, or `<id>`
+ * alone when it cannot tell whose account put it) is its own, and takes nothing.
  * And the 👀 known now, on the words still called.
  */
-async function leftToOthers(answers: Answer[], known: readonly string[], gh: GhRunner, repo: string, accountOf: (answer: Answer) => string | undefined): Promise<{ left: Answer[]; elsewhere: string[] }> {
+async function leftToOthers(answers: Answer[], known: readonly string[], gh: GhRunner, repo: string, accountOf: (answer: Answer) => string | undefined, ours: readonly string[] = []): Promise<{ left: Answer[]; elsewhere: string[] }> {
   const calls = answers.filter(answer => 'for' in answer)
   const takes = (eyes: readonly string[], answer: Answer): boolean => {
     const account = accountOf(answer)?.toLowerCase()
@@ -1274,7 +1273,8 @@ async function leftToOthers(answers: Answer[], known: readonly string[], gh: GhR
   const ask = [...new Set(calls.filter(answer => !takes(known, answer)).flatMap(answer => answer.seen))]
   const now = ask.length === 0 ? [] : await gh(eyesArgs(ask), repo).then(answered => takenElsewhere(JSON.parse(answered) as unknown), () => [])
   const ids = new Set(calls.flatMap(answer => answer.seen))
-  const elsewhere = [...new Set([...known, ...now])].filter(eye => ids.has(eye.split(' ')[0]!))
+  const own = (eye: string): boolean => ours.includes(eye) || ours.includes(eye.split(' ')[0]!)
+  const elsewhere = [...new Set([...known, ...now])].filter(eye => ids.has(eye.split(' ')[0]!) && !own(eye))
   return { left: answers.filter(answer => !('for' in answer) || !takes(elsewhere, answer)), elsewhere }
 }
 
@@ -1289,7 +1289,7 @@ export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
 }
 
-/** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: words handed that no run could take. */
+/** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: a call they took and could not start a run for. */
 export function unseenArgs(ids: string[]): string[] {
   const reactions = ids.map((id, i) => `r${i}: removeReaction(input: { subjectId: ${JSON.stringify(id)}, content: EYES }) { clientMutationId }`)
   return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
@@ -1316,14 +1316,6 @@ async function markSeen(repo: string, ids: string[], as: string | undefined, act
     .catch(() => undefined)
 }
 
-/** Take the 👀 of the account `as` (none: the account runs use) back off the words of `ids`, in one call; one that cannot be taken is left. */
-async function markUnseen(repo: string, ids: string[], as: string | undefined, actAs: (login: string | undefined) => Promise<GhRunner>): Promise<void> {
-  if (ids.length === 0) return
-  await actAs(as)
-    .then(gh => gh(unseenArgs(ids), repo))
-    .catch(() => undefined)
-}
-
 /**
  * The branches the working run `card` worked on since it started: its checkout's (`folder`, where
  * its card names one), and the ones it made beside it (`branchesWorked`), and every branch of its
@@ -1338,9 +1330,9 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
 /**
  * What came on the project's open issues and pull requests for this machine's agents, and the calls
  * on the ones closed last, as a scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
- * since then too. What it tells the scheduler gets its 👀 as it is told, each as its run's account
- * (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs use); what an
- * earlier look told and no run took has it taken back first, and what a run took since without it gets it. A working run is read as it stands, its live card over its record. What came for a run that
+ * since then too. What it tells the scheduler gets its 👀 as it is first told, each as its run's
+ * account (`actAs`: `gh` acting as one of OpenAgent's accounts, none for the account runs use), and
+ * keeps it while it waits for a run. A working run is read as it stands, its live card over its record. What came for a run that
  * works is not told the scheduler: it is handed to the run at once (`hand`), in its turn under way,
  * owed and given its 👀 as it is; what is told the scheduler for an ended run is owed as it is told.
  * A whole read clears what a run's account answered of what it owes ({@link answeredBy}); a run that
@@ -1409,20 +1401,16 @@ export async function listReplies(
     const handed = new Date(at).toISOString()
     await updateOwed(owedOf(run), lines => owe(lines, owed.map(line => ({ ...line, handed }))).map(line => (wake.includes(line.url) ? { ...line, woken: true as const } : line)))
   }
-  // What was handed and is taken now is the run's, and has its 👀. What no run took (its row's cap is held, the quota is out) has its
-  // 👀 taken back, as no agent has it, and is read again below, and handed again, with no 👀 until a run takes it.
+  // What was handed and is taken now is the run's, its 👀 put as it was told. What no run took (its row's cap is held, the quota is out)
+  // keeps its 👀, and is read again below, and handed again, until a run takes it.
   // What was given a run no record names any more is forgotten.
   const waiting: Handed[] = []
   let given = (looked.given ?? []).filter(g => cards.some(card => card.id === g.run))
   for (const handed of looked.handed ?? []) {
-    const shown = handed.shown ?? []
     if (!taken(handed, cards)) {
-      await markUnseen(repo, shown, handed.as, actAs)
-      const { shown: _shown, ...unseen } = handed
-      waiting.push(unseen)
+      waiting.push(handed)
       continue
     }
-    await markSeen(repo, handed.seen.filter(id => !shown.includes(id)), handed.as, actAs)
     if (handed.run === undefined) continue
     if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, handed.keys)
     await oweTo(handed.run, [], handed.at, handed.wake)
@@ -1482,7 +1470,9 @@ export async function listReplies(
   // A thread no run of this machine is on, whose call an agent elsewhere took already, its 👀 on it, is that agent's (#2665).
   // A call naming an agent is taken by that agent's 👀 alone: a call naming two is two calls, and one's run takes nothing from the other.
   const accountOfNew = (answer: Answer): string | undefined => (answer.named === undefined ? undefined : (resolved.get(`${(answer.by ?? 'ghost').toLowerCase()} ${answer.named.toLowerCase()}`) ?? answer.named))
-  const { left: toScheduler, elsewhere } = await leftToOthers(found.filter(answer => !answer.hand), looked.elsewhere ?? [], gh, repo, accountOfNew)
+  // The 👀 this machine put on the calls told before that wait for a run are its own: they take nothing.
+  const ours = waiting.filter(handed => handed.for !== undefined).flatMap(handed => handed.seen.map(id => ((handed.as ?? runsAs) !== undefined ? `${id} ${(handed.as ?? runsAs)!.toLowerCase()}` : id)))
+  const { left: toScheduler, elsewhere } = await leftToOthers(found.filter(answer => !answer.hand), looked.elsewhere ?? [], gh, repo, accountOfNew, ours)
   // What this machine's runs owe: what their account answered since is cleared; a run that ended with a comment open is woken for it, once.
   const comments = threads.flatMap(thread => [...thread.calls, ...thread.talk].map(came => ({ came, thread })))
   const replies = threads.flatMap(thread => thread.replies)
@@ -1522,17 +1512,15 @@ export async function listReplies(
       await oweTo(answer.run, answer.owed ?? [], now)
       } else if (answer.owed !== undefined) await updateOwed(owedForOf(answer.for, answer.gitAccount), lines => owe(lines, answer.owed!.map(line => ({ ...line, handed: new Date(now).toISOString() }))))
   }
-  // What is told the scheduler gets its 👀 now, as it is seen: but what was told before and no run took, which waits for one with no 👀.
+  // What is told the scheduler gets its 👀 now, as it is seen: but what was told before and waits for a run, which has it.
   const waited = new Set(waiting.flatMap(handed => handed.seen))
-  const shown = answers.map(answer => answer.seen.filter(id => !waited.has(id)))
-  for (const [i, answer] of answers.entries()) await markSeen(repo, shown[i]!, answer.as, actAs)
+  for (const answer of answers) await markSeen(repo, answer.seen.filter(id => !waited.has(id)), answer.as, actAs)
   const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }): Told => answer)
   const handed = answers.map(
     (a, i): Handed => ({
       ...('run' in a ? { run: a.run } : { for: a.for }),
       told: told[i]!,
       seen: a.seen,
-      ...(shown[i]!.length > 0 ? { shown: shown[i]! } : {}),
       ...(a.as !== undefined ? { as: a.as } : {}),
       at: now,
       ...(a.keys !== undefined ? { keys: a.keys } : {}),

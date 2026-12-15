@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere, unseenArgs } from './replies.js'
+import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -462,7 +462,7 @@ test("a collaborator on no team starts a run that is theirs as its guest, as the
   }
 })
 
-test("a new run is not started for a call an agent elsewhere took already, someone else's 👀 on it since it was written; whoever wrote it, or a 👀 from before an edit, takes nothing; known taken, it is not asked again (#2665)", async () => {
+test("a new run is not started for a call an agent elsewhere took already, someone else's 👀 on it since it was written; whoever wrote it, a 👀 from before an edit, or this machine's own 👀 on a call it told and that waits for a run, takes nothing; known taken, it is not asked again (#2665)", async () => {
   const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
   const words = (id: string, over: Record<string, unknown>) => ({ id, author: { login: 'brillout' }, createdAt: AFTER, lastEditedAt: null, ...over })
   assert.deepEqual(
@@ -484,26 +484,33 @@ test("a new run is not started for a call an agent elsewhere took already, someo
   const dir = await mkdtemp(join(tmpdir(), 'replies-elsewhere-'))
   try {
     const asked: string[][] = []
+    const ours: string[] = []
     const call = (number: number) => issue(number, { id: `I_${number}`, author: { login: 'brillout' }, body: '/agent fix it', createdAt: AFTER })
     const gh: GhRunner = async args => {
       if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
-      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:35Z'])), words('I_2', eyes())] } }))
+      if (args[3]!.startsWith('query=mutation')) return (ours.push(...[...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!)), '{}')
+      if (args[3]!.includes('nodes(ids:')) return (asked.push(args), JSON.stringify({ data: { nodes: [words('I_1', eyes(['suleimansh-agent', '2026-10-19T11:00:35Z'])), words('I_2', eyes(...(ours.includes('I_2') ? [['octo-agent', '2026-10-19T11:00:40Z'] as [string, string]] : [])))] } }))
       return JSON.stringify(answer([], [call(1), call(2)]))
     }
     let now = 1_000_000
-    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => [], people: async () => [], calledAs: async () => undefined })
+    const look = () => listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => [], people: async () => [], calledAs: async () => undefined, runsAs: () => 'octo-agent' })
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
     assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_1', 'I_2']).at(-1)])
+    assert.deepEqual(ours, ['I_2'], 'its 👀 as it is told, as the account runs use')
+    // No run took it: its 👀 stays, and is this machine's own, which takes nothing.
     now += WHOLE_READ_EVERY_MS
     asked.length = 0
     assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'])
     assert.deepEqual(asked.map(args => args.at(-1)), [eyesArgs(['I_2']).at(-1)], 'the one taken elsewhere is known')
+    assert.deepEqual(ours, ['I_2'], 'no second 👀')
+    now += WHOLE_READ_EVERY_MS
+    assert.deepEqual(who(await look()), ['new: https://github.com/o/r/issues/2'], 'still its own, never known as taken elsewhere')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test("words naming two agents, one of which has a run on the thread: that run's 👀 takes nothing from the other's new run; the other's own 👀 elsewhere does, and is not asked again", async () => {
+test("words naming two agents, one of which has a run on the thread: that run's 👀 takes nothing from the other's new run; the other's own 👀 elsewhere does, and is not asked again, but on the machine that told the call and waits for a run, whose own it is", async () => {
   const eyes = (...on: [string, string][]) => ({ reactions: { nodes: on.map(([login, createdAt]) => ({ user: { login }, createdAt })) } })
   const dir = await mkdtemp(join(tmpdir(), 'replies-two-named-'))
   try {
@@ -519,16 +526,18 @@ test("words naming two agents, one of which has a run on the thread: that run's 
     }
     let now = 1_000_000
     const runs = async () => [forThreadAs('rb', url, 'brillout-agent')]
-    const look = () => listReplies(dir, { gh, host: 'this-box', runs, cache: join(dir, 'look.json'), since: SINCE, now: () => now, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named })
+    const look = (cache = 'look.json') => listReplies(dir, { gh, host: 'this-box', runs, cache: join(dir, cache), since: SINCE, now: () => now, agents: () => ['brillout-agent', 'suleimansh-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named })
     assert.deepEqual(who(await look()), ['rb', `new: ${url}`], "brillout-agent's 👀 is its own run's, here or elsewhere")
-    // suleimansh-agent's own 👀, an agent elsewhere took its call: no run starts here, and it is known, never asked again.
+    // suleimansh-agent's 👀 now: on a machine that told the call and waits for a run, it is that machine's own, and takes nothing.
     on = [...on, ['suleimansh-agent', '2026-10-19T11:00:35Z']]
-    const started = async () => (await look()).flatMap(one => ('for' in one ? [one.for] : []))
+    const started = async (cache?: string) => (await look(cache)).flatMap(one => ('for' in one ? [one.for] : []))
     now += WHOLE_READ_EVERY_MS
-    assert.deepEqual(await started(), [])
+    assert.deepEqual(await started(), [url])
+    // On a machine that never told it, an agent elsewhere took its call: no run starts there, and it is known, never asked again.
+    assert.deepEqual(await started('elsewhere.json'), [])
     now += WHOLE_READ_EVERY_MS
     asked.length = 0
-    assert.deepEqual(await started(), [])
+    assert.deepEqual(await started('elsewhere.json'), [])
     assert.deepEqual(asked, [])
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -826,7 +835,7 @@ test('a look asks first whether anything changed, then reads every issue and pul
   }
 })
 
-test("a 👀 is put as what came is told, as its run's account, never the account that reads; one no run took by the next look (its row's cap held by another run) has it taken back, and is handed again, with no 👀, though nothing changed on GitHub, as it was told, read from no GitHub, until a run takes it, which puts it again (vikejs/vike#3820)", async () => {
+test("a 👀 is put as what came is told, as its run's account, never the account that reads; one no run took (its row's cap held by another run) keeps it, and is handed again, though nothing changed on GitHub, as it was told, read from no GitHub, until a run takes it, with no second 👀 (vikejs/vike#3820)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-handed-'))
   try {
     const cache = join(dir, 'replies.json')
@@ -851,43 +860,30 @@ test("a 👀 is put as what came is told, as its run's account, never the accoun
     assert.deepEqual(who(first), ['r1'])
     assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['PRRC_1']) }], 'seen: its 👀 at once, as the account of the run it goes to')
     assert.ok(read.every(args => !args[3]?.startsWith('query=mutation')), 'the account that reads puts nothing')
-    // The scheduler could not go on with it: another run holds the row's cap. The next look, 15 seconds on, takes the 👀 back and hands it again.
+    // The scheduler could not go on with it: another run holds the row's cap. The next look, 15 seconds on, hands it again; its 👀 stays, as it is read in the end.
     now += 15_000
     read.length = 0
     reacted.length = 0
     assert.deepEqual(await look(), first)
     assert.ok(read.every(args => args[1] !== 'graphql'), 'nothing changed on GitHub: told again as it was, not read again')
-    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: unseenArgs(['PRRC_1']) }], 'no agent has it: its 👀 taken back')
-    // Still held: handed again, its 👀 not put nor taken back again.
-    now += 15_000
-    reacted.length = 0
-    assert.deepEqual(await look(), first)
-    assert.deepEqual(reacted, [])
-    // A whole read, every few minutes, hands it again read anew: still no 👀 for it while no run takes it.
+    assert.deepEqual(reacted, [], 'its 👀 neither taken back nor put again')
+    // A whole read, every few minutes, hands it again read anew: no second 👀.
     now += WHOLE_READ_EVERY_MS
     assert.deepEqual(await look(), first)
     assert.deepEqual(reacted, [])
-    // Now it goes on: the next look puts the 👀 again, and hands nothing.
+    // Now it goes on: the next look hands nothing, and puts nothing.
     now += 15_000
     runs = [{ ...ended, status: 'running' }]
     assert.deepEqual(await look(), [])
-    assert.deepEqual(reacted, [{ as: 'brillout-agent', args: seenArgs(['PRRC_1']) }])
-    // Once only.
-    now += 15_000
-    assert.deepEqual(await look(), [])
-    assert.equal(reacted.length, 1)
+    assert.deepEqual(reacted, [])
 
-    // A run that went on and ended before the next look took it, its 👀 put as it was told and kept; one with no account of its own puts it as the account runs use.
+    // One with no account of its own puts it as the account runs use.
     const quick = join(dir, 'quick.json')
-    reacted.length = 0
     runs = [card('r1', 1)]
-    await listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
-    runs = [card('r1', 1, { endedAt: new Date(now + 5_000).toISOString() })]
-    now += 15_000
     await listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: quick, now: () => now })
     assert.deepEqual(reacted, [{ as: undefined, args: seenArgs(['PRRC_1']) }])
 
-    // A new word on a thread whose earlier one waits for a run: the new one gets its 👀 as it is told, the one that waits none.
+    // A new word on a thread whose earlier one waits for a run: the new one gets its 👀 as it is told, the one that waits has it already.
     const held = join(dir, 'held.json')
     runs = [ended]
     await listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: held, now: () => now })
@@ -939,12 +935,12 @@ test("on a machine shared by a team, a new run is whoever called first's and wor
     assert.deepEqual(first.map(one => ('for' in one ? [one.for, one.gitAccount, one.by] : [])), [['https://github.com/o/r/issues/5', 'dani-agent', 'dani'], ['https://github.com/o/r/issues/6', undefined, 'jo']])
     assert.deepEqual(written, [], 'nothing put as the account that reads')
     assert.deepEqual(reacted, [{ as: 'dani-agent', args: seenArgs(['C-1', 'C-2']) }, { as: undefined, args: seenArgs(['C-3']) }], "each call's 👀 as it is told, as the account its run will work as: #6's, with none, as the account runs use")
-    // The scheduler started the run for #5, and none for #6: #5 keeps its 👀; #6's is taken back.
+    // The scheduler started the run for #5, and none for #6: each keeps its 👀, put once.
     const url = 'https://github.com/o/r/issues/5'
     runs = [forThread('r5', url, { status: 'running', caller: { host: 'this-box', for: url, gitAccount: 'Dani-Agent', runner: { host: 'this-box', for: url } } })]
     reacted.length = 0
     await look()
-    assert.deepEqual(reacted, [{ as: undefined, args: unseenArgs(['C-3']) }])
+    assert.deepEqual(reacted, [])
     assert.deepEqual(written, [])
     // Once jo added an account, their call starts a run as it.
     accounts['jo'] = 'jo-agent'
