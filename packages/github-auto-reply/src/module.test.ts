@@ -6,6 +6,7 @@ import { FIX_CHECK_ASK } from '@openagt/github'
 import replies, { BRINGS_COMMENTS, seeIssue, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
+import { unheardPrompt } from './unheard.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -41,6 +42,15 @@ test("its skill tells a woken agent to answer every comment of its own pull requ
 test('its row lets 4 runs work at once, each on a thread of its own: one busy thread holds up no other', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: 4\n/m)
+})
+
+test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this machine's projects (#2821's \"On it\" comments)", async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
+  for (const told of [skill, unheard]) {
+    assert.doesNotMatch(told, /first post a short comment|when finished/)
+    assert.match(told, /Post no comment that only says you are on it: put 🚀 on [^,]+, `github-auto-reply owed working <its address>`/)
+  }
 })
 
 test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
