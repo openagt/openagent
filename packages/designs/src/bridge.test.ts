@@ -1,5 +1,11 @@
 import { strict as assert } from 'node:assert'
+import { execFile } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { resolveChromePath } from '@openagt/browser'
 import { boardSays, handOf, MAX_STATE, MAX_WORDS, pickedElement, withBridge } from './bridge.js'
 
 test('the bridge goes first in the head, after the doctype, so the page keeps its mode and its scripts find designs.state', () => {
@@ -55,4 +61,24 @@ test("what a board says of an element for editing it by hand is checked too: its
   assert.deepEqual(boardSays({ designs: 'words', path: [0, 1], html: '<b>'.repeat(MAX_WORDS), was: 'Old' }), { designs: 'words', path: [0, 1] })
   assert.equal(boardSays({ designs: 'words', path: 'body', text: 'x' }), undefined)
   assert.equal(boardSays({ designs: 'place', ask: 2 }), undefined)
+})
+
+test("drawn by a real Chrome: the wheel scrolls a board right away, though its page scrolls smoothly", { skip: resolveChromePath(process.env) === undefined ? 'no Chrome on this computer' : false }, async () => {
+  // A tall page that asks for smooth scrolling, as many an agent writes. Twenty quick steps of the
+  // wheel, as the canvas sends them, then where the page is, read at once: each step taken in full,
+  // none started smoothly and cut off by the next.
+  const page = withBridge(`<!doctype html><html style="scroll-behavior:smooth"><head></head><body style="margin:0"><div style="height:5000px"></div><script>
+    for (var i = 0; i < 20; i++) window.dispatchEvent(new MessageEvent('message', { data: { designs: 'scroll-by', dx: 0, dy: 50 }, source: window }));
+    document.title = 'at ' + window.scrollY;
+  </script></body></html>`, undefined)
+  const dir = await mkdtemp(join(tmpdir(), 'designs-wheel-'))
+  try {
+    await writeFile(join(dir, 'board.html'), page)
+    const dom = await new Promise<string>((resolve, reject) => {
+      execFile(resolveChromePath(process.env)!, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--window-size=800,600', `--user-data-dir=${join(dir, 'profile')}`, '--dump-dom', pathToFileURL(join(dir, 'board.html')).href], { timeout: 30_000 }, (err, out) => (err ? reject(err) : resolve(out)))
+    })
+    assert.equal(/<title>(.*?)<\/title>/.exec(dom)?.[1], 'at 1000')
+  } finally {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
+  }
 })

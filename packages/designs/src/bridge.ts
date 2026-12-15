@@ -462,7 +462,11 @@ export function bridgeScript(state: string | undefined): string {
         up(moved).insertBefore(holder(moved), others[asked.to] ? holder(others[asked.to]) : null);
       }
       answer(asked.ask, moved);
-    } else if (asked.designs === 'scroll-by') window.scrollBy(asked.dx, asked.dy);
+    } else if (asked.designs === 'scroll-by') {
+      // The wheel, turned over the canvas: the page goes as far at once, though it asks for smooth
+      // scrolling, or each quick step would start a smooth scroll the next one cuts short.
+      window.scrollBy({ left: asked.dx, top: asked.dy, behavior: 'instant' });
+    }
   });
   // A link pressed. Whatever the page's own handlers do with the press, the frame stays on its
   // board: its address is the dashboard's, so a link followed (to a file, to a place of the page,
