@@ -4,7 +4,7 @@ import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from '
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useImageStore } from '../lib/box-images.js'
 import { formatClock } from '../lib/format-date.js'
-import type { SentPrompt } from '../lib/session-log.js'
+import type { LoadedEvent, SentPrompt } from '../lib/session-log.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
 import { capitalized, cn } from '../lib/utils.js'
@@ -287,43 +287,68 @@ function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: s
 }
 
 /**
- * The text the agent was sent, exactly, as one block: the message's own words, then each part put after them, every
- * part under a line saying who put it there (#2820), which a selection of the text leaves out. `label`: whose the words
- * are. Under it, apart, all else the agent has, as its program said: OpenAgent's words in its system prompt, the
- * instruction files, the ones it reads only if it works where they apply, its MCP servers, and the skills, whose
- * descriptions alone it reads. One rule of colour for all of it: who or what a part is in grey, what the agent was
- * given in the text's colour, on one ground.
+ * What the agent was given for a message, in two categories (#2820). The prompt: the text it was sent, exactly, as one
+ * block: the message's own words, then each part put after them, every part under a line saying who put it there, which
+ * a selection of the text leaves out. `label`: whose the words are. Then all else it has, when its program said
+ * (`loaded`). A prompt alone has no category over it: the line that opens it names it. One rule of colour for all of it:
+ * who or what a part is in grey, what the agent was given in the text's colour, on one ground.
  */
-function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
-  return (
-    <div className="mt-1 max-h-96 w-full divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
+function SentText({ sent: { words, injected, loaded }, label }: { sent: SentPrompt; label: string }) {
+  const prompt = (
+    <>
       <SentPart label={label}>
-        <SentWords text={sent.words} />
+        <SentWords text={words} />
       </SentPart>
-      {sent.injected.map(({ text, plugin }, at) => (
+      {injected.map(({ text, plugin }, at) => (
         <SentPart key={at} label={plugin !== undefined ? `Injected by plugin ${plugin}` : 'Injected by OpenAgent'}>
           <SentWords text={text} />
         </SentPart>
       ))}
-      {sent.loaded?.system !== undefined && (
-        <SentPart label="Injected by OpenAgent" note="not part of the prompt, but of the system prompt">
-          <SentWords text={sent.loaded.system} />
+    </>
+  )
+  return (
+    <div className="mt-1 max-h-96 w-full divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
+      {loaded === undefined ? (
+        prompt
+      ) : (
+        <>
+          <SentCategory name="Prompt">{prompt}</SentCategory>
+          <SentCategory name="Additional context">
+            <LoadedParts loaded={loaded} />
+          </SentCategory>
+        </>
+      )}
+    </div>
+  )
+}
+
+/**
+ * All the agent has beside its prompt, as its program said: OpenAgent's words in its system prompt, the instruction
+ * files, the ones it reads only if it works where they apply, its MCP servers, and the skills, whose descriptions alone
+ * it reads.
+ */
+function LoadedParts({ loaded: { system, files, later, servers, skills } }: { loaded: LoadedEvent }) {
+  return (
+    <>
+      {system !== undefined && (
+        <SentPart label="Injected by OpenAgent" note="in the system prompt">
+          <SentWords text={system} />
         </SentPart>
       )}
-      {sent.loaded !== undefined && sent.loaded.files.length > 0 && (
-        <SentPart label="Files" note="not part of the prompt, but read by the agent">
-          <SentFiles files={sent.loaded.files} />
+      {files.length > 0 && (
+        <SentPart label="Files" note="read at the start">
+          <SentFiles files={files} />
         </SentPart>
       )}
-      {sent.loaded !== undefined && sent.loaded.later.length > 0 && (
-        <SentPart label="Optional files" note="not part of the prompt, but read if the agent works there">
-          <SentFiles files={sent.loaded.later} />
+      {later.length > 0 && (
+        <SentPart label="Optional files" note="read if the agent works there">
+          <SentFiles files={later} />
         </SentPart>
       )}
-      {sent.loaded !== undefined && sent.loaded.servers.length > 0 && (
-        <SentPart label="MCP servers" note="not part of the prompt, but the agent can use their tools">
+      {servers.length > 0 && (
+        <SentPart label="MCP servers" note="the agent can use their tools">
           <ul className="flex flex-col gap-1 break-words">
-            {sent.loaded.servers.map(({ name, without }) => (
+            {servers.map(({ name, without }) => (
               <li key={name}>
                 <span className="font-mono">{name}</span>
                 {without !== undefined && <span className="text-muted-foreground"> ({without === 'login' ? 'no tools: it needs a login' : 'no tools: it failed to connect'})</span>}
@@ -332,10 +357,10 @@ function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
           </ul>
         </SentPart>
       )}
-      {sent.loaded !== undefined && sent.loaded.skills.length > 0 && (
-        <SentPart label="Skills" note="not part of the prompt, but the agent reads all descriptions">
+      {skills.length > 0 && (
+        <SentPart label="Skills" note="the agent reads all descriptions">
           <ul className="flex flex-col gap-3">
-            {sent.loaded.skills.map(skill => (
+            {skills.map(skill => (
               <li key={skill.name}>
                 <div className="font-mono font-medium">{skill.name}</div>
                 {skill.description !== undefined && <div className="mt-0.5">{skill.description}</div>}
@@ -344,18 +369,28 @@ function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
           </ul>
         </SentPart>
       )}
-    </div>
+    </>
   )
 }
 
-/** One part of what the agent was sent, under who put it there, or what it is (`note`: more on that). */
+/** One of the two categories of what the agent was given, its name staying in view while its parts scroll under it. */
+function SentCategory({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <section aria-label={name} className="divide-y divide-border">
+      <h4 className="sticky top-0 bg-background px-3 py-2 text-sm font-semibold select-none">{name}</h4>
+      {children}
+    </section>
+  )
+}
+
+/** One part of what the agent was given, under who put it there, or what it is (`note`: more on that). */
 function SentPart({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (
     <section aria-label={label} className="px-3 py-2">
-      <h4 className="select-none">
+      <h5 className="select-none">
         <span className="font-medium">{label}</span>
         {note !== undefined && ` (${note})`}
-      </h4>
+      </h5>
       <div className="mt-1 text-foreground">{children}</div>
     </section>
   )
