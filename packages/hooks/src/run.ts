@@ -3,6 +3,7 @@ import type { By } from './by.js'
 import type { DriverReadiness, ListedSkill, InboxLine, Question, RunAgent } from './agent.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
+import type { ToldPart } from './told-part.js'
 import type { Settings } from './settings.js'
 import type { Store } from './store.js'
 
@@ -328,8 +329,8 @@ export interface RunContext {
   workspace?: string
   /** The skills the run's modules give it (`run.skills`), the plugins it goes without left out: linked where it works at `RunOrder.SKILLS`. */
   readonly skills: readonly RunSkill[]
-  /** What the steps before `RunOrder.RUN` tell the agent: handed over with the first prompt the run's process sends, after an empty line each. */
-  readonly context: string[]
+  /** What the steps before `RunOrder.RUN` tell the agent: handed over with the first prompt the run's process sends, after an empty line each. A step gives the text; the pipeline says the plugin it is of. */
+  readonly context: ToldPart[]
   /**
    * The skills OpenAgent linked where the agent works at `RunOrder.SKILLS` (the modules', not the
    * project's own nor its copies' of other repos): said with the first prompt the run's process

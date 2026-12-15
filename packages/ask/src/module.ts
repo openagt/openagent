@@ -27,7 +27,7 @@ export const PERSON_ANSWERS =
 /** The run asks the person: a turn that ends on a question, its agent's tool's or the block's, ends the run waiting. Its agent is told a person answers. */
 function asks(ctx: RunContext): void {
   ctx.asking = { questionIn: parseQuestion }
-  ctx.context.push(PERSON_ANSWERS)
+  ctx.context.push({ text: PERSON_ANSWERS })
 }
 
 /** What waits on the person in the project: each run waiting on a question, by the one it asks now. */

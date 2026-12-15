@@ -1,4 +1,4 @@
-import { answeredQuestion, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent } from '@openagt/hooks'
+import { answeredQuestion, splitParts, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import type { RailRow } from './prompt-rail.js'
 import { isOwnMessage } from './sent-messages.js'
@@ -171,29 +171,25 @@ export function replyImages(e: RunEvent): KeptImage[] | undefined {
 }
 
 /**
- * What OpenAgent sent the agent with a message besides the person's words (#2527): its own words for
- * an answer (`said`); the text it handed over with it (`attached`: where the pushes go, what a
- * scheduled run's check printed, where copied repos are); the sentence it put after it (`added`: how
- * far to take the work); and the skills it gave the agent where it works (`skills`).
+ * The text the agent was sent as one message, part by part, in the order it read them (#2527, #2820): the message's
+ * own words, then what was put after them (`injected`: what a plugin tells the agent, and OpenAgent's own, the last
+ * how far to take the work); and the skills OpenAgent gave it where it works (`skills`), which are no part of the text.
  */
-export interface SentWith {
-  said?: string | undefined
-  attached?: string | undefined
-  added?: string | undefined
-  skills?: ListedSkill[] | undefined
+export interface SentPrompt {
+  words: string
+  injected: ToldPart[]
+  skills: ListedSkill[]
 }
 
-/** What a prompt's event says OpenAgent sent with it; none when it sent nothing but the words. */
-export function sentWith(e: RunEvent, answered: boolean): SentWith | undefined {
+/** What a prompt's event says the agent was sent; none for an event that is no prompt. */
+export function sentPrompt(e: RunEvent): SentPrompt | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const event = e.event
-  const sent: SentWith = {
-    ...(answered && event.type === 'start' ? { said: event.prompt } : {}),
-    ...(event.attached !== undefined ? { attached: event.attached } : {}),
-    ...(event.added !== undefined ? { added: event.added } : {}),
-    ...(event.type === 'start' && event.skills !== undefined && event.skills.length > 0 ? { skills: event.skills } : {}),
+  return {
+    words: event.type === 'start' ? event.prompt : event.text,
+    injected: [...(event.attached !== undefined ? splitParts(event.attached, event.attachedParts) : []), ...(event.added !== undefined ? [{ text: event.added }] : [])],
+    skills: (event.type === 'start' ? event.skills : undefined) ?? [],
   }
-  return Object.keys(sent).length > 0 ? sent : undefined
 }
 
 /** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */

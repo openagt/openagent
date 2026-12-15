@@ -381,7 +381,7 @@ test("a fresh session with no project is told the names of the projects it may b
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-folder-')))
   const fresh: RunContext = fakeRun({ id: 'run11', options: given, workspace: folder })
   await projects.run(fresh)
-  assert.deepEqual(fresh.context, [projectsLine(['shop'])])
+  assert.deepEqual(fresh.context, [{ text: projectsLine(['shop']) }])
   // Nothing is linked in its folder: its agent has the `branches` command on its PATH (the skills module's step).
   assert.equal(await exists(join(folder, 'node_modules')), false)
   await rm(folder, { recursive: true, force: true })

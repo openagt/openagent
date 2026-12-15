@@ -67,7 +67,7 @@ async function cloned(ctx: RunContext, git: GitRunner): Promise<void> {
 function told(ctx: RunContext): void {
   const copies = ctx.facts['git-branches']?.copies
   if (!copies || copies.made.length === 0 || (!ctx.project && !ctx.resume)) return
-  ctx.context.push(copiesLine(copies.folder, copies.branch, copies.made))
+  ctx.context.push({ text: copiesLine(copies.folder, copies.branch, copies.made) })
 }
 
 /** The line a run in a project is handed about the copies just made for it. */

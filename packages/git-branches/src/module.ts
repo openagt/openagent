@@ -152,7 +152,7 @@ async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   ctx.env[SESSION_ENV] = ctx.id
   if (ctx.project || ctx.resume) return
   const offered = projects.filter(project => !(options.repos ?? []).some(repo => repo.from === project.dir))
-  if (offered.length > 0) ctx.context.push(projectsLine(offered.map(project => project.name)))
+  if (offered.length > 0) ctx.context.push({ text: projectsLine(offered.map(project => project.name)) })
 }
 
 /** The projects on this computer's list (`projects.list`), by the names the dashboard shows and their folders: the ones whose folder is here. */

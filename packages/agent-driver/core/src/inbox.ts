@@ -1,8 +1,9 @@
 import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { byField, byOf, contextPickOf, continuationPrompt } from '@openagt/hooks'
+import { byField, byOf, contextPickOf, continuationPrompt, joinParts } from '@openagt/hooks'
 import { promptSent } from './session-support.js'
 import { isAgentImage } from './images.js'
+import type { SteeredMessage } from './cli-session.js'
 import type { ContextPick, DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from '@openagt/hooks'
 
 /**
@@ -74,10 +75,10 @@ export function promptLines(lines: readonly InboxLine[]): PromptLine[] {
  * it goes with ({@link DriverPromptOptions.onInboxLine}), as the same message sent after the turn
  * would be; and the caller's parts of it apart, for the `steered` event to name.
  */
-export async function steeredMessage(line: Extract<InboxLine, { kind: 'message' }>, sent: DriverPromptOptions): Promise<{ words: string; attached?: string; added?: string }> {
+export async function steeredMessage(line: Extract<InboxLine, { kind: 'message' }>, sent: DriverPromptOptions): Promise<Pick<SteeredMessage, 'words' | 'attached' | 'attachedParts' | 'added'>> {
   const { attached: _attached, skills: _skills, images: _images, by: _by, ...rest } = sent
   const further: DriverPromptOptions = sent.onInboxLine ? await sent.onInboxLine(line, rest) : rest
-  return { words: promptSent(line.text, further), ...(further.attached !== undefined ? { attached: further.attached } : {}), ...(further.added !== undefined ? { added: further.added } : {}) }
+  return { words: promptSent(line.text, further), ...joinParts(further.attached), ...(further.added !== undefined ? { added: further.added } : {}) }
 }
 
 /** The images an inbox line goes with, as a prompt's options name them: none for a line without. */

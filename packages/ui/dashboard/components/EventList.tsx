@@ -37,7 +37,7 @@ import {
   replyFooters,
   replyImages,
   rowGroup,
-  sentWith,
+  sentPrompt,
   shownAsRow,
   steeredText,
   stopPressed,
@@ -137,13 +137,13 @@ interface ChatOfRows {
  */
 function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
-  if (answer) return <Answer {...answer} sent={sentWith(e, true)} />
+  if (answer) return <Answer {...answer} sent={sentPrompt(e)} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
-    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={{ said: message, ...sentWith(e, false) }} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sentPrompt(e)} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
-        <Prompt text={message} at={e.at} sent={sentWith(e, false)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
+        <Prompt text={message} at={e.at} sent={sentPrompt(e)} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
       </ModuleMessage>
     )
   }

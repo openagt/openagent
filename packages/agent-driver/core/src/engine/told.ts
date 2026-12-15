@@ -1,4 +1,4 @@
-import type { DriverEvent, ListedSkill } from '@openagt/hooks'
+import type { DriverEvent, ListedSkill, ToldPart } from '@openagt/hooks'
 import type { AnyDiaryLine } from '../record.js'
 
 /**
@@ -56,8 +56,8 @@ export class Told {
   }
 
   /** Of `parts`, the ones the conversation was not handed yet, word for word. */
-  newParts(parts: readonly string[]): string[] {
-    return parts.filter(part => !this.texts.some(text => text.includes(part)))
+  newParts(parts: readonly ToldPart[]): ToldPart[] {
+    return parts.filter(part => !this.texts.some(text => text.includes(part.text)))
   }
 
   /** Whether the conversation was told a publish sentence: one taken away is said then. */

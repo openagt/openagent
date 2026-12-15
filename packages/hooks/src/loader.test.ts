@@ -135,6 +135,17 @@ test("a question of every module's rows reads each scope's settings once, and on
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
+test("what a step tells the agent is its plugin's, by its package; a core module's is OpenAgent's own", async () => {
+  const tells = (text: string): RunStep => ({ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push({ text }) })
+  const hooks = hooksOf([
+    { module: defineModule({ name: 'projects', hooks: { 'run.step': [tells('Your repos are here.')] } }), package: '@openagt/projects' },
+    { module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: { 'run.step': [tells('A person answers.')] } }), package: '@openagt/ask', on: true },
+  ])
+  const ctx = fakeRun({ project: P1, store: hooks.store })
+  await hooks.run(ctx)
+  assert.deepEqual(ctx.context, [{ text: 'Your repos are here.' }, { text: 'A person answers.', plugin: '@openagt/ask' }])
+})
+
 test('a run goes without the plugins its options name: none of their steps, skills or items; a core module named there stays on', async () => {
   const done: string[] = []
   const hooks = hooksOf([

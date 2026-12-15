@@ -55,7 +55,7 @@ export default defineModule({
   // A plugin has a switch in Settings › Plugins; this one is kept per project.
   plugin: { scope: 'project', label: 'Hello', about: 'Asks every agent to say hello first.' },
   hooks: {
-    'run.step': [{ order: RunOrder.CONTEXT, name: 'ask for a hello', run: ctx => void ctx.context.push('Say hello first.') }],
+    'run.step': [{ order: RunOrder.CONTEXT, name: 'ask for a hello', run: ctx => void ctx.context.push({ text: 'Say hello first.' }) }],
   },
 })
 ```

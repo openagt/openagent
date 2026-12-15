@@ -6,7 +6,7 @@ import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { appendDiary, findRun, readDiary } from '../record-store.js'
 import { promptSent } from '../session-support.js'
-import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
+import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, splitParts, type Driver, type DriverSession, type DriverStartOptions, type PartLength } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
@@ -358,7 +358,7 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
     assert.equal(second.status, 'done')
     const pointer = earlierWorkLine(first.id, { url: 'https://example.com/x/y/pull/12' })
     assert.equal(pointer, "Your earlier conversation in this run is gone, so this one starts without it. Before anything else, read what you did before: this run's record, `logs show 2026-09-16T14-01-00-000Z`, and the whole thread of its pull request, https://example.com/x/y/pull/12.")
-    assert.deepEqual(sent, [promptSent('/reply a comment came', { attached: pointer })], 'one prompt reached the agent: the words, then where its earlier work is')
+    assert.deepEqual(sent, [promptSent('/reply a comment came', { attached: [{ text: pointer }] })], 'one prompt reached the agent: the words, then where its earlier work is')
 
     const after = await readUntimedDiary(repo, first.id)
     const resumed = after.slice(after.findIndex(l => l.kind === 'ended') + 1)
@@ -369,6 +369,20 @@ test('a resumed run whose conversation its coding agent no longer has goes on in
     const card = await findRun(repo, first.id)
     assert.equal(card?.caller?.['sessionId'], 's-2', 'the next resume continues the fresh conversation')
     assert.equal(card?.pr?.number, 12)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test('a conversation that starts afresh is told where its earlier work is, then each part it was told before: the record says each apart', async () => {
+  const repo = await testRepo()
+  try {
+    const tells = defineModule({ name: 'tells', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) }] } })
+    const modules = () => testModules({ also: [tells] })
+    const first = await runCommand(repo, { prompt: 'Fix the typo', driver: new FakeDriver({ turns: [{ text: 'Done.' }], sessionId: 's-1' }), now: () => NOW, modules: modules() })
+    await resumeRun(repo, { id: first.id, text: 'Go on', driver: new FakeDriver({ turns: [{ text: 'Done again.' }], sessionId: 's-2', gone: ['s-1'] }), now: () => NOW, modules: modules() })
+    const start = (await readUntimedDiary(repo, first.id)).filter(l => l.kind === 'start').at(-1)!
+    assert.deepEqual(splitParts(start['attached'] as string, start['attachedParts'] as PartLength[]), [{ text: earlierWorkLine(first.id, undefined) }, { text: 'OpenAgent brings you new comments.' }])
   } finally {
     await removeRepo(repo)
   }
@@ -396,7 +410,7 @@ test('a resumed run whose record names no conversation goes on in a fresh one th
     const second = await resumeRun(repo, { id: first.id, text: 'one more thing', driver: fresh, now: () => NOW, modules: testModules() })
     assert.equal(second.status, 'done')
     assert.equal(resumedWith, undefined)
-    assert.deepEqual(sent, [promptSent('one more thing', { attached: earlierWorkLine(first.id, undefined) })])
+    assert.deepEqual(sent, [promptSent('one more thing', { attached: [{ text: earlierWorkLine(first.id, undefined) }] })])
     const diary = await readUntimedDiary(repo, first.id)
     assert.deepEqual(diary.filter(l => l.kind === 'notice').map(l => l['message']), [AFRESH_NOTICE])
   } finally {
@@ -540,13 +554,15 @@ test("a run a scheduler's row starts is the scheduler's, for whose comment calle
   const repo = await testRepo()
   try {
     const found = 'The scheduler starts this command when its check prints something.\nYou are called on issue #7:\n- @brillout commented:\nFix it.\n\nPlease.'
-    const told = defineModule({ name: 'tells', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push('OpenAgent brings you new comments.') }] } })
+    const told = defineModule({ name: 'tells', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'tell', run: ctx => void ctx.context.push({ text: 'OpenAgent brings you new comments.' }) }] } })
     const outcome = await runCommand(repo, { prompt: '/reply', attached: found, row: 'reply', calledBy: 'brillout', driver: new FakeDriver({ turns: [{ text: 'Replied.' }] }), now: () => NOW, modules: testModules({ also: [told] }) })
     await resumeRun(repo, { id: outcome.id, text: 'New on your pull request', row: 'reply', driver: new FakeDriver({ turns: [{ text: 'Done.' }] }), now: () => NOW, modules: testModules() })
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
     assert.deepEqual(starts.map(l => l['by']), [{ openagent: 'scheduler', row: 'reply', for: 'brillout' }, { openagent: 'scheduler', row: 'reply' }])
     // What its check found is named apart from what the modules hand the agent after it: the page shows it alone.
     assert.deepEqual(starts.map(l => [l['attached'], l['found']]), [[`${found}\n\nOpenAgent brings you new comments.`, found], [undefined, undefined]])
+    // And who told each part: the scheduler's plugin its check's, OpenAgent a core module's.
+    assert.deepEqual(splitParts(starts[0]!['attached'] as string, starts[0]!['attachedParts'] as PartLength[]), [{ text: found, plugin: '@openagt/scheduled-agents' }, { text: 'OpenAgent brings you new comments.' }])
   } finally {
     await removeRepo(repo)
   }
@@ -590,7 +606,7 @@ test("the agent is told who a message is from when that is not the session's per
     const starts = (await readUntimedDiary(repo, outcome.id)).filter(l => l.kind === 'start')
     assert.deepEqual(starts.map(l => l['by']), [{ login: 'suleimansh', name: 'Suleiman Shahbari' }, rom], "the run's first prompt is its person's, the next Rom's")
     assert.deepEqual(starts.map(l => l['attached']), [undefined, from], "the agent is told Rom's is not its person's")
-    assert.equal(sent[1], promptSent('also add a test', { attached: from }))
+    assert.equal(sent[1], promptSent('also add a test', { attached: [{ text: from }] }))
 
     // Rom pressed Stop on the run's last turn (its host wrote so, `RunHost.stop`); Suleiman goes on with it.
     await appendDiary(repo, outcome.id, [{ kind: 'act', act: 'Stopped', by: rom, at: NOW.toISOString() }, { kind: 'ended', status: 'stopped', at: NOW.toISOString() }])

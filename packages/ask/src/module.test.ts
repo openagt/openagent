@@ -31,7 +31,7 @@ test("its step tells the agent a person answers it: its own program's \"non-inte
   const [step] = ask.hooks['run.step']!
   const ctx = fakeRun()
   await step!.run(ctx)
-  assert.deepEqual(ctx.context, [PERSON_ANSWERS])
+  assert.deepEqual(ctx.context, [{ text: PERSON_ANSWERS }])
   assert.match(PERSON_ANSWERS, /^A person reads this session and answers your questions, unless your task says nobody will answer you\./)
   assert.match(PERSON_ANSWERS, /non-interactively: that is how OpenAgent runs it, and does not mean nobody answers\./)
   // What it needs the person to do is a question too: a message that asks it is in no list.

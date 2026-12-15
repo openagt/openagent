@@ -1,9 +1,10 @@
 import type { RunContext, RunOutcome, RunStep } from './run.js'
 import { FOR_RESTART } from './agent.js'
 
-/** A step, with the module it comes from. */
+/** A step, with the module it comes from, and its package when that is a plugin. */
 export interface OrderedStep extends RunStep {
   readonly module: string
+  readonly plugin?: string
 }
 
 /** A step that threw: its module, its name, what it threw. */
@@ -40,7 +41,9 @@ export async function runPipeline(steps: readonly OrderedStep[], ctx: RunContext
       break
     }
     try {
+      const before = ctx.context.length
       await step.run(ctx)
+      if (step.plugin !== undefined) for (const part of ctx.context.slice(before)) part.plugin = step.plugin
     } catch (error) {
       errors.push({ module: step.module, step: step.name, error })
       ended = { status: 'failed', error: `${step.name}: ${messageOf(error)}` }

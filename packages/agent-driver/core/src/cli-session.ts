@@ -3,7 +3,7 @@ import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent, type PromptExtras } from './session-support.js'
 import { appendInbox, imagesOf, takeInbox } from './inbox.js'
-import { FOR_RESTART, byField, type By, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, byField, type By, type DriverEvent, type DriverTurn, type InboxLine, type PartLength, type PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
 // process group, stream its output through a parser, and gate the turn on its exit. Each
@@ -96,7 +96,7 @@ export interface CliIo {
 /**
  * A message handed to the agent while its turn runs: `words` is what it is sent, `text` the person's
  * own part of it, `attached` and `added` the caller's (what it handed over with it, the sentence it
- * put after it), `id` its name, `by` who sent it.
+ * put after it), `attachedParts` who told each part of `attached`, `id` its name, `by` who sent it.
  */
 export interface SteeredMessage {
   id: string
@@ -104,6 +104,7 @@ export interface SteeredMessage {
   words: string
   images?: string[]
   attached?: string
+  attachedParts?: PartLength[]
   added?: string
   /** Who sent it: its `steered` event says so. */
   by?: By
@@ -138,7 +139,7 @@ export interface RunCliSessionOptions extends PromptExtras {
    */
   inbox?: string
   /** What a message read from the inbox is sent as, and what of it is the caller's. Default its text alone. */
-  steered?: (line: Extract<InboxLine, { kind: 'message' }>) => Promise<Pick<SteeredMessage, 'words' | 'attached' | 'added'>>
+  steered?: (line: Extract<InboxLine, { kind: 'message' }>) => Promise<Pick<SteeredMessage, 'words' | 'attached' | 'attachedParts' | 'added'>>
 }
 
 /**

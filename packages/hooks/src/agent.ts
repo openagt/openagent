@@ -7,6 +7,7 @@
 import type { AgentCalls } from './calls.js'
 import type { RunOptions } from './run.js'
 import type { TeamCaller } from './team.js'
+import type { PartLength, ToldPart } from './told-part.js'
 import type { By } from './by.js'
 
 /**
@@ -346,11 +347,12 @@ export interface DriverPromptOptions {
    */
   added?: string
   /**
-   * A text the caller hands the agent with this one prompt: the agent reads it after the prompt
+   * What the caller hands the agent with this one prompt, part by part: the agent reads them after the prompt
    * and before the added sentence, each after an empty line. No inbox line this prompt goes on to
-   * send carries it. The `start` event names it apart from the prompt, like the added sentence.
+   * send carries them. The `start` event names them apart from the prompt, like the added sentence, as one
+   * text and who told each part of it ({@link joinParts}).
    */
-  attached?: string
+  attached?: ToldPart[]
   /**
    * What the scheduler's check found that started the run, as {@link attached} begins with it: the
    * `start` event names it apart too, so a reader shows the scheduler's words without what the run's
@@ -626,9 +628,10 @@ export type DriverEvent =
    * A message the person sent while the agent worked reached it now, between two of its steps:
    * `id` is the one its inbox line carried. The agent read it with what it was doing, in the same
    * turn, so a reader shows it here, where it landed. `attached` and `added` are what the caller
-   * handed over with it and put after it, as a `start` event names them, and `by` who sent it.
+   * handed over with it and put after it, as a `start` event names them, `attachedParts` who told
+   * each part of `attached`, and `by` who sent it.
    */
-  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; added?: string; by?: By }
+  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: By }
   /**
    * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
@@ -637,8 +640,8 @@ export type DriverEvent =
   | { type: 'queued'; id: string; text: string; images?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
-  | { type: 'start'; prompt: string; attached?: string; found?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
+  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down

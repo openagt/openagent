@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
 import { updatePreferences } from '../lib/preferences.js'
-import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt, joinParts, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
 import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -721,66 +721,52 @@ describe('EventList, the session being set up', () => {
   const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
   const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
 
-  test('a prompt with a sentence added after it shows the person\'s words alone, and "Sent with this message" under them opens to the sentence (#2527)', () => {
-    const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: 'When you finish, if you changed any file, commit your work.' } }
+  const commit = 'When you finish, if you changed any file, commit your work.'
+  /** Open the one "Sent prompt" of the chat: each part of the text the agent was sent, under who put it there. */
+  const openSent = (): (string | undefined)[][] => {
+    fireEvent.click(screen.getByRole('button', { name: 'Sent prompt' }))
+    return [...document.querySelectorAll('pre')].map(pre => [pre.closest('section')?.getAttribute('aria-label') ?? undefined, pre.textContent ?? undefined])
+  }
+
+  test('a prompt with a sentence added after it shows the person\'s words alone, and "Sent prompt" under them opens to the whole text, each part under who put it there (#2527, #2820)', () => {
+    const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: commit } }
     const { container } = render(<EventList events={[told, { kind: 'driver', event: { type: 'text', text: 'Fixed.' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByText('Fix the typo')).toBeTruthy()
     expect(container.textContent).not.toContain('When you finish')
-    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-    expect(container.querySelector('pre')?.textContent).toBe('When you finish, if you changed any file, commit your work.')
+    expect(openSent()).toEqual([['Your message', 'Fix the typo'], ['Injected by OpenAgent', commit]])
   })
 
-  test('"Sent with this message" opens to all OpenAgent sent after the person\'s words, in the order the agent read it, and the skills it gave the agent; a prompt with none has no such line', () => {
-    const found = 'What the check printed is below.\n[{"url":"https://example.test/1"}]'
-    const added = 'When you finish, if you changed any file, commit your work.'
+  test('"Sent prompt" opens to all the agent was sent, in the order it read it, a plugin\'s part under its package, and apart from it the skills it was given; a prompt with none has no such line', () => {
     const skills = [{ name: 'branches', description: 'Where your work goes.' }, { name: 'logs' }]
-    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: '/answer-comments', attached: found, added, skills } }
+    const parts = [{ text: 'Your repos:\n\n/lib' }, { text: 'A person answers.', plugin: '@openagt/ask' }]
+    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix it', ...joinParts(parts), added: commit, skills } }
     const { container } = render(<EventList events={[handed, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    expect(screen.getByText('/answer-comments')).toBeTruthy()
-    expect(container.textContent).not.toContain('What the check printed')
-    const opens = screen.getAllByRole('button', { name: 'Sent with this message' })
-    expect(opens.length).toBe(1)
-    expect(opens[0]!.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(opens[0]!)
-    expect(opens[0]!.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('pre')?.textContent).toBe(`${found}\n\n${added}`)
+    expect(container.textContent).not.toContain('A person answers')
+    const opens = screen.getByRole('button', { name: 'Sent prompt' })
+    expect(opens.getAttribute('aria-expanded')).toBe('false')
+    expect(openSent()).toEqual([
+      ['Your message', 'Fix it'],
+      ['Injected by OpenAgent', 'Your repos:\n\n/lib'],
+      ['Injected by plugin @openagt/ask', 'A person answers.'],
+      ['Injected by OpenAgent', commit],
+    ])
+    expect(opens.getAttribute('aria-expanded')).toBe('true')
     expect(within(screen.getByRole('region', { name: 'Skills' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['branchesWhere your work goes.', 'logs'])
-    fireEvent.click(opens[0]!)
+    fireEvent.click(opens)
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  test('"Sent with this message" names the message in its place, over the text the agent read after it; nothing where no text went after it (#2820)', () => {
-    const added = 'When you finish, if you changed any file, commit your work.'
-    const skills = [{ name: 'logs' }]
-    const opened = (event: { added?: string; skills?: { name: string }[]; by?: { login: string; name: string } }) => {
-      const { container, unmount } = render(<EventList events={[{ kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', ...event } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-      fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-      const over = container.querySelector('pre')?.previousElementSibling?.textContent
-      const yours = screen.queryByText('Your message') !== null
-      unmount()
-      return { over, yours }
-    }
-    expect(opened({ added, skills })).toEqual({ over: 'Your message', yours: true })
-    expect(opened({ added, by: { login: 'brillout', name: 'Rom' } })).toEqual({ over: 'Message from Rom', yours: false })
-    expect(opened({ skills })).toEqual({ over: undefined, yours: false })
-  })
-
-  test('a message read mid-turn says what went with it too: the sentence after it', () => {
-    const added = 'When you finish, if you changed any file, commit your work.'
-    const { container } = render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', added } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-    expect(container.querySelector('pre')?.textContent).toBe(added)
+  test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {
+    const by = { login: 'brillout', name: 'Rom' }
+    render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', attached: 'This message is from Rom.', added: commit, by } }]} person="suleimansh" setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(openSent()).toEqual([['Message from Rom', 'And the footer'], ['Injected by OpenAgent', 'This message is from Rom.'], ['Injected by OpenAgent', commit]])
   })
 
   test("an answer to the agent's question says OpenAgent's own words for it, and what went after them", () => {
     const words = continuationPrompt('Which way?', 'Left')
-    const added = 'When you finish, if you changed any file, commit your work.'
-    const { container } = render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added: commit } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
-    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-    expect(container.querySelector('pre')?.textContent).toBe(`${words}\n\n${added}`)
-    // Those words hold the answer: nothing names its place.
-    expect(container.querySelector('pre')?.previousElementSibling).toBeNull()
+    expect(openSent()).toEqual([["Your answer, in OpenAgent's words", words], ['Injected by OpenAgent', commit]])
   })
 
   test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {

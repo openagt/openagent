@@ -125,6 +125,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
   const modules = entries.map(entry => entry.module)
   const byName = new Map(modules.map(module => [module.name, module]))
   const byPackage = new Map(entries.flatMap(entry => (entry.package !== undefined ? [[entry.package, entry.module]] : [])))
+  const packageOf = new Map([...byPackage].map(([name, module]) => [module, name]))
   const switches = new Map<string, Setting<boolean>>()
   for (const { module, on } of entries) {
     if (!module.plugin) continue
@@ -305,7 +306,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
 
   const steps = async (run: { project?: ProjectRef; options: RunOptions }): Promise<OrderedStep[]> => {
     const all = (await onModules(run.project, run.options, 'run.step')).flatMap(module =>
-      (module.hooks['run.step'] ?? []).map(step => ({ order: step.order, name: step.name, module: module.name, run: (ctx: RunContext) => step.run(ctx) })),
+      (module.hooks['run.step'] ?? []).map(step => ({ order: step.order, name: step.name, module: module.name, ...(module.plugin ? { plugin: packageOf.get(module) ?? module.name } : {}), run: (ctx: RunContext) => step.run(ctx) })),
     )
     // A stable sort: at the same order, the distribution's order and each module's own stay.
     return all.sort((a, b) => a.order - b.order)

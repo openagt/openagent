@@ -131,10 +131,10 @@ test('a text attached to a prompt goes with that prompt alone: an inbox line it 
     const events: DriverEvent[] = []
     const session = await new FakeDriver({ turns: [{ text: 'Done.' }, { text: 'Tested.' }] }).start({ cwd: dir, onEvent: e => events.push(e) })
     await appendInbox(inbox, { kind: 'message', text: 'Also add a test.' })
-    await session.prompt('/work-queue', { inbox, attached: 'Found:\n["one entry"]', added: 'Commit your work.' })
+    await session.prompt('/work-queue', { inbox, attached: [{ text: 'Found:\n["one entry"]' }], added: 'Commit your work.' })
     assert.deepEqual(session.prompts, ['/work-queue\n\nFound:\n["one entry"]\n\nCommit your work.', 'Also add a test.\n\nCommit your work.'])
     assert.deepEqual(events.filter(e => e.type === 'start'), [
-      { type: 'start', prompt: '/work-queue', attached: 'Found:\n["one entry"]', added: 'Commit your work.' },
+      { type: 'start', prompt: '/work-queue', attached: 'Found:\n["one entry"]', attachedParts: [{ length: 20 }], added: 'Commit your work.' },
       { type: 'start', prompt: 'Also add a test.', added: 'Commit your work.' },
     ])
   } finally {

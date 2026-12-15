@@ -4,7 +4,7 @@ import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from '
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useImageStore } from '../lib/box-images.js'
 import { formatClock } from '../lib/format-date.js'
-import type { SentWith } from '../lib/session-log.js'
+import type { SentPrompt } from '../lib/session-log.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
 import { capitalized, cn } from '../lib/utils.js'
@@ -160,8 +160,8 @@ function MessageImages({ images }: { images: string[] | undefined }) {
 // with: a box as wide as the question's card was, the question and the answer under it in grey, as
 // Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
 // The questions answered with it (`next`) follow it in the same box, each with its answer.
-// `sent`: what OpenAgent sent the agent with it, its own words for the answer first (#2527).
-export function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentWith | undefined }) {
+// `sent`: the text the agent was sent, OpenAgent's own words for the answer first (#2527).
+export function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentPrompt | undefined }) {
   const box = (
     <div role="group" aria-label="Your answer" className="flex w-full max-w-140 flex-col gap-0.5 rounded-lg px-4 py-2 font-sans text-sm ring-1 ring-border">
       {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
@@ -176,7 +176,7 @@ export function Answer({ question, answer, next = [], sent }: QuestionAnswered &
   return (
     <div className="flex w-full min-w-0 flex-col items-start">
       {box}
-      <SentWithMessage sent={sent} className="items-start" />
+      <SentPromptLine sent={sent} label="Your answer, in OpenAgent's words" className="items-start" />
     </div>
   )
 }
@@ -225,21 +225,21 @@ export function WaitingPrompt({ text, waiting, images }: { text: string; waiting
 // whose it is; the place and the box do. A long one is cut short with "Show more" under it. The
 // time it was sent and its copy sit under the box and show while the pointer is on the message;
 // their line is always there, so nothing moves when they show.
-// `sent`: what OpenAgent sent the agent with this message besides the person's words, folded under the box.
+// `sent`: the text the agent was sent, folded under the box when it is more than the person's words.
 // `images`: the images it went with, by their names, as tiles in a row over the box, at its right;
 // shown from the module that keeps them; one this computer no longer keeps (a record from another
 // computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture.
-export function Prompt({ text, at, sent, images, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentWith | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
+export function Prompt({ text, at, sent, images, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentPrompt | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
   const label = from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {from !== undefined && <SentBy by={from} />}
       <MessageImages images={images} />
       <MessageBox text={text} label={label} />
-      {sent !== undefined && <SentWithMessage sent={sent} message={label} />}
+      {sent !== undefined && sent.injected.length + sent.skills.length > 0 && <SentPromptLine sent={sent} label={label} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
           message, and always to a finger. */}
       <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
@@ -272,41 +272,36 @@ export interface WaitingMessage extends Waiting {
   images?: string[] | undefined
 }
 
-// What OpenAgent sent the agent with a message, after it, folded, since it can be long; opened,
-// the text after the person's words as the agent read it, then the skills it was given, each by the
-// name and the line its harness lists it by.
-// `message`: what the message is called, for its place over that text ({@link SentText}).
-function SentWithMessage({ sent, message, className }: { sent: SentWith; message?: string; className?: string }) {
+// The text the agent was sent for a message, folded, since it can be long ({@link SentText}).
+function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: string; className?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className={cn('mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground', className)}>
       <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1 hover:text-foreground">
-        <span>Sent with this message</span>
+        <span>Sent prompt</span>
         <OpenChevron open={open} className="h-3.5 w-3.5 shrink-0" />
       </button>
-      {open && <SentText sent={sent} message={message} />}
+      {open && <SentText sent={sent} label={label} />}
     </div>
   )
 }
 
 /**
- * What was sent the agent, opened: its text as the agent read it, then, under a line, the skills it was given.
- * `message`: what the message the text went after is called, a small bubble in its place over the text (#2820);
- * none when the text holds the message itself (an answer's, the scheduler's).
+ * The text the agent was sent, exactly, as one block: the message's own words, then each part put after them, every
+ * part under a line saying who put it there (#2820), which a selection of the text leaves out. `label`: whose the words
+ * are. Under it, apart, the skills it was given: no part of the text, its program lists them to it.
  */
-function SentText({ sent, message }: { sent: SentWith; message?: string | undefined }) {
-  const text = sentText(sent)
+function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
   return (
-    <div className="mt-1 flex max-h-96 w-full flex-col divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
-      {text !== '' && (
-        <div className="flex flex-col gap-2 p-3">
-          {message !== undefined && <div className="self-start rounded-md bg-(--sent) px-2 py-1 text-foreground">{message}</div>}
-          <pre className="whitespace-pre-wrap break-words font-mono text-foreground">{text}</pre>
-        </div>
-      )}
-      {sent.skills !== undefined && (
+    <div className="mt-1 max-h-96 w-full divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
+      <SentPart label={label} text={sent.words} className="bg-(--sent)" />
+      {sent.injected.map(({ text, plugin }, at) => (
+        <SentPart key={at} label={plugin !== undefined ? `Injected by plugin ${plugin}` : 'Injected by OpenAgent'} text={text} />
+      ))}
+      {sent.skills.length > 0 && (
         <section aria-label="Skills" className="p-3">
           <h4 className="text-sm font-medium text-foreground">Skills</h4>
+          <p>Not part of the text: the agent's program lists them to it.</p>
           <ul className="mt-2 flex flex-col gap-3">
             {sent.skills.map(skill => (
               <li key={skill.name}>
@@ -321,7 +316,18 @@ function SentText({ sent, message }: { sent: SentWith; message?: string | undefi
   )
 }
 
-const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.added].filter(part => part !== undefined).join('\n\n')
+/** One part of the sent text, under who put it there. */
+function SentPart({ label, text, className }: { label: string; text: string; className?: string }) {
+  return (
+    <section aria-label={label} className={cn('px-3 py-2', className)}>
+      <h4 className="font-medium select-none">{label}</h4>
+      <pre className="mt-1 font-mono break-words whitespace-pre-wrap text-foreground">{text}</pre>
+    </section>
+  )
+}
+
+/** The text the agent was sent, whole. */
+const sentText = (sent: SentPrompt): string => [sent.words, ...sent.injected.map(part => part.text)].join('\n\n')
 
 // The scheduler's message: a comment, a red check, a conflict or a new issue from GitHub, as it started the session,
 // went on with an ended one, or was handed to one at work. In its bubble each thing it brought
@@ -335,7 +341,7 @@ const sentText = (sent: SentWith): string => [sent.said, sent.attached, sent.add
 // the bubble: the session's Owed on GitHub list names them. A wake for them alone has no bubble, and its line says so:
 // "Scheduler reminded about a comment still owed".
 
-export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentWith; command: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
+export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentPrompt | undefined; command: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState(false)
   const items = news?.items.filter(item => item.kind !== 'owed') ?? []
   const owed = (news?.items.length ?? 0) - items.length
@@ -355,7 +361,7 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
       <div className="mt-1 flex h-6 max-w-full items-center gap-2 pr-1 text-muted-foreground">
         <div className="flex items-center gap-2 opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
           {at !== undefined && <SaidAt at={at} />}
-          <CopyMessage text={sentText(sent)} />
+          {sent !== undefined && <CopyMessage text={sentText(sent)} />}
         </div>
         <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} title="The whole text the agent was sent" className="flex items-center gap-1.5 text-xs whitespace-nowrap hover:text-foreground">
           <CalendarClock aria-hidden className="size-3.5 shrink-0" />
@@ -375,9 +381,9 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
           <OpenChevron open={open} className="size-3.5 shrink-0" />
         </button>
       </div>
-      {open && (
+      {open && sent !== undefined && (
         <div className="flex w-full max-w-[85%] min-w-0">
-          <SentText sent={sent} />
+          <SentText sent={sent} label="Message from the scheduler" />
         </div>
       )}
     </div>
