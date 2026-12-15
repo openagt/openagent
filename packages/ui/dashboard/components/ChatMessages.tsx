@@ -289,41 +289,52 @@ function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: s
 /**
  * The text the agent was sent, exactly, as one block: the message's own words, then each part put after them, every
  * part under a line saying who put it there (#2820), which a selection of the text leaves out. `label`: whose the words
- * are. Under it, apart, the skills it was given: no part of the text, its program lists them to it.
+ * are. Under it, apart, the skills it was given: no part of the text, its program lists them to it. One rule of colour
+ * for all of it: who or what a part is in grey, what the agent was given in the text's colour, on one ground.
  */
 function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
   return (
     <div className="mt-1 max-h-96 w-full divide-y divide-border overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
-      <SentPart label={label} text={sent.words} className="bg-(--sent)" />
+      <SentPart label={label}>
+        <SentWords text={sent.words} />
+      </SentPart>
       {sent.injected.map(({ text, plugin }, at) => (
-        <SentPart key={at} label={plugin !== undefined ? `Injected by plugin ${plugin}` : 'Injected by OpenAgent'} text={text} />
+        <SentPart key={at} label={plugin !== undefined ? `Injected by plugin ${plugin}` : 'Injected by OpenAgent'}>
+          <SentWords text={text} />
+        </SentPart>
       ))}
       {sent.skills.length > 0 && (
-        <section aria-label="Skills" className="p-3">
-          <h4 className="text-sm font-medium text-foreground">Skills</h4>
-          <p>Not part of the text: the agent's program lists them to it.</p>
-          <ul className="mt-2 flex flex-col gap-3">
+        <SentPart label="Skills" note="not part of the text: the agent's program lists them to it">
+          <ul className="flex flex-col gap-3">
             {sent.skills.map(skill => (
               <li key={skill.name}>
-                <div className="font-mono text-foreground">{skill.name}</div>
+                <div className="font-mono font-medium">{skill.name}</div>
                 {skill.description !== undefined && <div className="mt-0.5">{skill.description}</div>}
               </li>
             ))}
           </ul>
-        </section>
+        </SentPart>
       )}
     </div>
   )
 }
 
-/** One part of the sent text, under who put it there. */
-function SentPart({ label, text, className }: { label: string; text: string; className?: string }) {
+/** One part of what the agent was sent, under who put it there, or what it is (`note`: more on that). */
+function SentPart({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className={cn('px-3 py-2', className)}>
-      <h4 className="font-medium select-none">{label}</h4>
-      <pre className="mt-1 font-mono break-words whitespace-pre-wrap text-foreground">{text}</pre>
+    <section aria-label={label} className="px-3 py-2">
+      <h4 className="select-none">
+        <span className="font-medium">{label}</span>
+        {note !== undefined && ` · ${note}`}
+      </h4>
+      <div className="mt-1 text-foreground">{children}</div>
     </section>
   )
+}
+
+/** The words of a part, as they were sent. */
+function SentWords({ text }: { text: string }) {
+  return <pre className="font-mono break-words whitespace-pre-wrap">{text}</pre>
 }
 
 /** The text the agent was sent, whole. */
