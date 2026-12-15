@@ -102,7 +102,7 @@ test("a teammate's ping on a repository no project here reads gets the account's
     assert.equal(f.started[0]!.prompt, unheardPrompt({ repo: 'nitedani/slopzero', number: 2, url: THREAD, kind: 'issue' }, 'brillout', 'brillout-agent'))
     assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C1'] }])
     // The session owes the call from its start: it waits under the thread's address and the account.
-    assert.deepEqual((await readOwed(f.deps.owedFor(THREAD, 'brillout-agent'))).map(line => line.url), [`${THREAD}#issuecomment-C1`])
+    assert.deepEqual((await readOwed(f.deps.owedFor(THREAD, 'brillout-agent'))).map(line => [line.url, line.id]), [[`${THREAD}#issuecomment-C1`, 'C1']], 'with its id on GitHub, for the 🚀 of the agent that works on it')
     // Heard once: the next look starts nothing more.
     await f.again()
     assert.equal(f.started.length, 1)
@@ -259,7 +259,7 @@ test("the caller's next words reach the thread's session: handed while it works,
       [`On nitedani/slopzero#2 (${THREAD}):`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\nWithout tests`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', MAYBE_NOT_FOR_YOU].join('\n'),
     )
     assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C2', 'C3'] }])
-    assert.deepEqual((await readOwed(f.owedOf('s1'))).map(line => line.url), [`${THREAD}#issuecomment-C2`, `${THREAD}#issuecomment-C3`])
+    assert.deepEqual((await readOwed(f.owedOf('s1'))).map(line => [line.url, line.id]), [[`${THREAD}#issuecomment-C2`, 'C2'], [`${THREAD}#issuecomment-C3`, 'C3']])
   } finally {
     await f.done()
   }

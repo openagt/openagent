@@ -6,6 +6,7 @@ import { FIX_CHECK_ASK } from '@openagt/github'
 import replies, { BRINGS_COMMENTS, seeIssue, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
+import { unheardPrompt } from './unheard.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,7 +44,22 @@ test('its row lets 4 runs work at once, each on a thread of its own: one busy th
   assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: 4\n/m)
 })
 
-test("each leg says that OpenAgent brings the run its pull requests' comments and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
+test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this machine's projects (#2821's \"On it\" comments)", async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
+  for (const told of [skill, unheard]) {
+    assert.doesNotMatch(told, /first post a short comment|when finished/)
+    assert.match(told, /Post no comment that only says you are on it: put 🚀 on [^,]+, `github-auto-reply working <its address>`/)
+  }
+})
+
+test("an answer-issue run that fixes a new issue itself, a quick win, puts 🚀 on the issue first; one that makes a ticket or asks back does not", async () => {
+  const answering = await readFile(new URL('../commands/answer-issue/SKILL.md', import.meta.url), 'utf8')
+  assert.match(answering, /^7\. A quick win: put 🚀 on the issue, `github-auto-reply working <its address>`, so whoever opened it sees you are fixing it; claim its ticket/m)
+  assert.equal(answering.match(/🚀/g)?.length, 2, 'the quick win alone, and the one thing it may do on GitHub besides its answer')
+})
+
+test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
   const [step] = replies.hooks['run.step']!
   const leg = (resume?: RunContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as RunContext
   const first = leg()
@@ -52,6 +68,7 @@ test("each leg says that OpenAgent brings the run its pull requests' comments an
   assert.equal(first.env[OWED_ENV], owedPath('/projects/p', 'r1'))
   assert.match(BRINGS_COMMENTS, /do not look for new ones on GitHub yourself/)
   assert.match(BRINGS_COMMENTS, /`github-auto-reply owed done <its address>`/)
+  assert.match(BRINGS_COMMENTS, /When you decide to work on one, put 🚀 on it before you start, so its writer sees you took it on: `github-auto-reply working <its address>`/)
   const resumed = leg({ text: 'go on' })
   await step!.run(resumed)
   assert.deepEqual(resumed.context, [{ text: BRINGS_COMMENTS }], 'said again: the session drops it where the conversation has it, and a fresh conversation gets it')

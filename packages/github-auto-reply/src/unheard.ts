@@ -152,7 +152,7 @@ export function unheardPrompt(heard: Pick<Heard, 'repo' | 'number' | 'url' | 'ki
     '',
     `Then do what the call asks. For work on the code, clone the repository into your session's folder (\`gh repo clone ${heard.repo}\`) and work there${heard.kind === 'pull request' ? `, on the pull request's branch (\`gh pr checkout ${heard.number}\`) when the call is about changing it` : ', on a branch of your own'}. Push with \`branches push\`; a push refused for want of permission: \`github fork\`, then push again. Open a pull request with \`github open\`, its body with \`Closes #${heard.number}\` when it fixes this issue.`,
     '',
-    `Post on the ${heard.kind} only with \`github comment ${heard.number} --body "<text>"\`, run inside your clone, never with \`gh\`, each time a new comment; a line comment's call is answered in its own thread (\`--reply-to <its address>\`). If the work will take more than about 5 minutes, first post a short comment: what you are going to do, and that you will comment there when finished. When you are done, answer there: what you did, or why you did not.`,
+    `Post on the ${heard.kind} only with \`github comment ${heard.number} --body "<text>"\`, run inside your clone, never with \`gh\`, each time a new comment; a line comment's call is answered in its own thread (\`--reply-to <its address>\`). Post no comment that only says you are on it: put 🚀 on the call instead, \`github-auto-reply working <its address>\`. When you are done, answer there: what you did, or why you did not.`,
     '',
     `OpenAgent brings you what @${by} or a teammate of theirs writes there next, as messages, as they come: do not look for new ones on GitHub yourself.`,
   ].join('\n')
@@ -337,7 +337,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], fou
     const owedAt = new Date().toISOString()
     const owedFor = deps.owedFor(on.url, account)
     const urls = calls.map(word => word.url)
-    await updateOwed(owedFor, lines => owe(lines, calls.map(word => ({ url: word.url, said: said(word, on), handed: owedAt }))))
+    await updateOwed(owedFor, lines => owe(lines, calls.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed: owedAt }))))
     try {
       await deps.start({ for: on.url, account, by, prompt: unheardPrompt(on, by, account), attached: calls.map(word => wordLine(word, on)).join('\n') })
     } catch (err) {
@@ -361,7 +361,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], fou
   // Only now, the session has them: the 👀 says so, on every word, and each is owed. Whether to answer is the agent's (#2770).
   await gh(seenArgs(words.map(word => word.id)), homedir()).catch(() => undefined)
   const handed = new Date().toISOString()
-  await updateOwed(deps.owed(session), lines => owe(lines, words.map(word => ({ url: word.url, said: said(word, on), handed }))))
+  await updateOwed(deps.owed(session), lines => owe(lines, words.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
   return []
 }
 
