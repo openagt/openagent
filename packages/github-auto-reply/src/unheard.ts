@@ -337,7 +337,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], fou
     const owedAt = new Date().toISOString()
     const owedFor = deps.owedFor(on.url, account)
     const urls = calls.map(word => word.url)
-    await updateOwed(owedFor, lines => owe(lines, calls.map(word => ({ url: word.url, said: said(word, on), handed: owedAt }))))
+    await updateOwed(owedFor, lines => owe(lines, calls.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed: owedAt }))))
     try {
       await deps.start({ for: on.url, account, by, prompt: unheardPrompt(on, by, account), attached: calls.map(word => wordLine(word, on)).join('\n') })
     } catch (err) {
@@ -361,7 +361,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], fou
   // Only now, the session has them: the 👀 says so, on every word, and each is owed. Whether to answer is the agent's (#2770).
   await gh(seenArgs(words.map(word => word.id)), homedir()).catch(() => undefined)
   const handed = new Date().toISOString()
-  await updateOwed(deps.owed(session), lines => owe(lines, words.map(word => ({ url: word.url, said: said(word, on), handed }))))
+  await updateOwed(deps.owed(session), lines => owe(lines, words.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
   return []
 }
 

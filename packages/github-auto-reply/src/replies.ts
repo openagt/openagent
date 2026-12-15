@@ -787,8 +787,8 @@ export type Told = { run: string; text: string; by?: string } | { for: string; b
  */
 export type Answer = Told & { seen: string[]; by?: string; named?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; wake?: string[] }
 
-/** A comment a run owes once it is handed it: its address, and it on one line. */
-export type Owing = Pick<OwedLine, 'url' | 'said'>
+/** A comment a run owes once it is handed it: its address, it on one line, and its id on GitHub. */
+export type Owing = Pick<OwedLine, 'url' | 'said' | 'id'>
 
 /**
  * What a run was given of what came on its threads, as the look keeps it in its cache: from `since`
@@ -880,7 +880,7 @@ function onBranchOf(thread: Thread, run: Ran, branch: string): boolean {
 }
 
 /** The comments among what came, that the run owes once it has them: a person's words, with their address. */
-const owing = (came: Came[]): Owing[] => came.flatMap(c => (c.seen !== undefined && c.url !== undefined ? [{ url: c.url, said: c.short }] : []))
+const owing = (came: Came[]): Owing[] => came.flatMap(c => (c.seen !== undefined && c.url !== undefined ? [{ url: c.url, said: c.short, id: c.seen }] : []))
 
 /** The words a run is told, and the comments among them it will owe. */
 const toldOwing = (head: string, came: Came[]): { text: string; seen: string[]; owed?: Owing[] } => {
@@ -1282,6 +1282,11 @@ async function leftToOthers(answers: Answer[], known: readonly string[], gh: GhR
 export function seenArgs(ids: string[]): string[] {
   const reactions = ids.map((id, i) => `r${i}: addReaction(input: { subjectId: ${JSON.stringify(id)}, content: EYES }) { clientMutationId }`)
   return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
+}
+
+/** The gh command line of the 🚀 of whoever runs it on the words `id`, by GitHub's id: an agent works on them. */
+export function workingArgs(id: string): string[] {
+  return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
 }
 
 /** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: words handed that no run could take. */

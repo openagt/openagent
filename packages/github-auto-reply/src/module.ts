@@ -10,7 +10,7 @@ import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type Unhe
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its callers' and their teammates' next words where it was called, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
-  'OpenAgent brings you new comments on your pull requests, and what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, as messages, as they come: do not look for new ones on GitHub yourself. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+  'OpenAgent brings you new comments on your pull requests, and what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, as messages, as they come: do not look for new ones on GitHub yourself. When you decide to work on one, put 🚀 on it before you start, so its writer sees you took it on: `github-auto-reply owed working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
 
 /**
  * The run's agent is handed where its owed list is, for the command that clears a line of it, and

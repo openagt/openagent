@@ -9,7 +9,9 @@ import { waitingPath } from '@openagt/agent-driver'
  * is the agent's call, and one it leaves it clears), and whether each is answered. The check adds a line as it hands a
  * comment, and clears it once the run's account answered it there: a reply in a line comment's own
  * thread, or a comment that links to it or quotes it. The agent clears one itself when it did what
- * the comment asks and no reply says so (`github-auto-reply owed done <url>`). A run that ends with
+ * the comment asks and no reply says so (`github-auto-reply owed done <url>`). Once it decides to
+ * work on one, it puts 🚀 on it (`github-auto-reply owed working <url>`), beside OpenAgent's 👀, so
+ * whoever wrote it sees the agent took it on, with no comment that says so. A run that ends with
  * a line open is woken for it, once. The session's page shows the list.
  *
  * One file per run, beside the lines that wait for its next leg, in the folder its runs are kept in:
@@ -22,6 +24,8 @@ export interface OwedLine {
   url: string
   /** It, on one line, as the run was handed it: "@brillout on #3841, src/a.ts line 3: Why?". */
   said: string
+  /** Its id on GitHub: what the agent's 🚀 goes on once it works on it (`owed working`). */
+  id?: string
   /** When it was handed. */
   handed: string
   /** Answered or done: when, and how, the reply's address or what the agent said it did. */
@@ -70,7 +74,7 @@ export async function readOwed(path: string): Promise<OwedLine[]> {
 
 function isOwedLine(value: unknown): value is OwedLine {
   const v = value as Partial<OwedLine> | null
-  if (typeof v !== 'object' || v === null || typeof v.url !== 'string' || typeof v.said !== 'string' || typeof v.handed !== 'string') return false
+  if (typeof v !== 'object' || v === null || typeof v.url !== 'string' || typeof v.said !== 'string' || typeof v.handed !== 'string' || (v.id !== undefined && typeof v.id !== 'string')) return false
   return (v.done === undefined || (typeof v.done === 'object' && v.done !== null && typeof v.done.at === 'string' && typeof v.done.how === 'string')) && (v.woken === undefined || v.woken === true)
 }
 
