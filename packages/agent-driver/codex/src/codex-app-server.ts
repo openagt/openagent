@@ -282,7 +282,7 @@ export class CodexAppServerParser implements AgentCliParser {
   private windows: DriverRateWindow[] | undefined
   /** Whether the account's usage limit is what ended the turn. */
   private stoppedByLimit = false
-  /** The question the agent asked with request_user_input, which the turn was stopped on. */
+  /** The question the agent asked with request_user_input or request_user_input_async, which the turn was stopped on. */
   private asked: Question | undefined
   /** The person asked for the turn to end ({@link stop}): an interrupted end is that stop. */
   private stopping = false
@@ -413,9 +413,8 @@ export class CodexAppServerParser implements AgentCliParser {
         this.send({ id, error: { code: -32601, message: 'agent-driver answers no requests' } })
         return []
       }
-      this.asked = question
       const turnId = field(msg['params'], 'turnId')
-      this.request('turn/interrupt', { threadId: this.sessionId, turnId: typeof turnId === 'string' ? turnId : this.turnId }, () => [])
+      this.stopOn(question, typeof turnId === 'string' ? turnId : this.turnId)
       return []
     }
     const params = msg['params']
@@ -688,6 +687,14 @@ export class CodexAppServerParser implements AgentCliParser {
       if (!completed || typeof text !== 'string') return []
       // A sub agent's message is its own, never the agent's answer.
       if (subagent !== undefined) return [{ type: 'text', text, subagent }]
+      // The agent's call of request_user_input_async, which Codex answers at once and says as a
+      // message holding its questions written out: the card asks them, and the turn stops on them,
+      // as on request_user_input. The answer comes back as the next message, as that tool says.
+      const question = this.asked === undefined ? codexAsyncQuestion(item['questions']) : undefined
+      if (question !== undefined) {
+        this.stopOn(question, this.turnId)
+        return []
+      }
       // Codex narrates in several messages; the last is its answer, and the
       // rest are progress. Keep the last as the turn, stream them all.
       this.text = text
@@ -731,6 +738,12 @@ export class CodexAppServerParser implements AgentCliParser {
     const failed = typeof exitCode === 'number' && exitCode !== 0
     if (text === '' && !failed) return []
     return [{ type: 'output', id, text, ...(failed ? { failed: true as const } : {}), ...(typeof exitCode === 'number' ? { exitCode } : {}), ...by }]
+  }
+
+  /** The agent's question, asked: the card shows it, and the turn is stopped on it as the person's Stop stops it. */
+  private stopOn(question: Question, turnId: string | undefined): void {
+    this.asked = question
+    this.request('turn/interrupt', { threadId: this.sessionId, turnId }, () => [])
   }
 
   private onResponse(id: number, msg: Record<string, unknown>): DriverEvent[] {
@@ -787,6 +800,27 @@ export function codexQuestion(params: unknown): Question | undefined {
   const questions = field(params, 'questions')
   if (Array.isArray(questions) && questions.some(question => field(question, 'isSecret') === true)) return undefined
   return toolQuestions(questions)
+}
+
+/**
+ * The questions a request_user_input_async call asks, from the agent message Codex says the call as
+ * (codex-cli 0.177.4): `[{title, options}]`, each option a label alone, "the recommended answer
+ * first". Read as request_user_input's are: the first, with the others as its `next`; the option
+ * whose label ends "(Recommended)" is the recommended one, else the first. None when any has nothing
+ * to pick, a question only words answer: no card asks it.
+ */
+export function codexAsyncQuestion(questions: unknown): Question | undefined {
+  if (!Array.isArray(questions)) return undefined
+  const asked = toolQuestions(
+    questions.map(one => {
+      const options = field(one, 'options')
+      return { question: field(one, 'title'), options: Array.isArray(options) ? options.map(label => ({ label })) : [] }
+    }),
+  )
+  if (asked === undefined) return undefined
+  const firstRecommended = (question: Question): Question => ({ ...question, recommended: question.recommended ?? question.options[0]!.id })
+  const { next, ...first } = asked
+  return { ...firstRecommended(first), ...(next !== undefined ? { next: next.map(firstRecommended) } : {}) }
 }
 
 /** Two token readings added up. */

@@ -171,3 +171,14 @@ test("a sub agent's question is refused, never asked of the person, and its word
   assert.equal(parser.result().question, undefined)
   assert.equal(io.ended, false)
 })
+
+test("a sub agent's async question is its own message: never asked of the person, and no turn is stopped on it", () => {
+  const { parser, io, events, push } = started()
+  push(spawned)
+  const written = io.written.length
+  const text = 'Which flows?\n- All (Recommended)\n- Login only'
+  push(item(SUB, 'sub-turn-1', { type: 'agentMessage', id: 'call_sub', text, phase: 'final_answer', delivery: 'async', questions: [{ title: 'Which flows?', options: ['All (Recommended)', 'Login only'] }] }))
+  assert.deepEqual(events.filter(e => e.type === 'text'), [{ type: 'text', text, subagent: SUB }])
+  assert.equal(io.written.length, written, 'nothing is asked of Codex')
+  assert.equal(parser.result().question, undefined)
+})
