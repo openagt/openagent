@@ -255,6 +255,26 @@ test('a checkout with commits of its own past origin’s main is up to date: nei
   }
 })
 
+test('a checkout with commits of its own that main lacks, main moved on: an automatic update says it is out and leaves it, as its launcher would start the checkout again and not the build', async () => {
+  const { root, home, push } = await repos()
+  try {
+    execFileSync('sh', ['-c', 'echo mine > mine'], { cwd: home })
+    git(home, 'add', '.')
+    git(home, 'commit', '-q', '-m', 'mine')
+    const second = push('second')
+    let runs = 0
+    let restarted = 0
+    const updater = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS, exec: async () => void runs++, now: () => new Date('2026-12-04T09:00:00Z') })
+    assert.deepEqual(await updater.update({ auto: true }), { step: 'available', to: second, behind: 1, at: '2026-12-04T09:00:00.000Z' })
+    assert.equal(runs, 0)
+    assert.equal(restarted, 0, 'else it would start again at every look, into what it ran')
+    assert.equal(await pointedBuild(home), undefined)
+    assert.equal(await runningFolder(home), home)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test("the commits an update brought, newest first, each linked on GitHub to the pull request its title names last, else to itself; nothing for what is no commit", async () => {
   const { root, home, push } = await repos()
   try {

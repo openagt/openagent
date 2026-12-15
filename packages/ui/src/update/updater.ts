@@ -61,7 +61,8 @@ export interface Updater {
   check(): Promise<UpdateStep>
   /**
    * Start an update, unless one is under way: resolves with its step once it settled. An automatic
-   * one (`auto-update.ts`) does not try again the one that failed: it waits for the next.
+   * one (`auto-update.ts`) does not try again the one that failed: it waits for the next. Nor does
+   * it start again what would not run the update (`diverged`): it says the update is out.
    */
   update(how?: { auto?: boolean }): Promise<UpdateStep>
   /** The updates from `from` to `to`, newest first: none when either is unknown. */
@@ -129,6 +130,7 @@ export function updater(opts: UpdaterOptions): Updater {
       to = newest.to
       if (newest.behind === 0) return set({ step: 'current', at: now().toISOString() })
       if (auto && to === broken) return set(before)
+      if (auto && newest.diverged) return set({ step: 'available', to, behind: newest.behind, at: now().toISOString() })
       const folder = await source.folder(to)
       if (!existsSync(join(folder, READY_MARK))) {
         set({ step: 'building', to, since: now().toISOString() })

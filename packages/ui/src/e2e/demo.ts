@@ -175,6 +175,9 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     return (text ? (JSON.parse(text) as { ret?: T }).ret : undefined) as T
   }
 
+  // The updates it shows stay out until one is pressed, rather than go in by themselves after a minute.
+  if (options.install) await call('setUpdateAutomatically', false)
+
   const id = projectId(resolve(shop))
   const project: DemoProject = { name: 'shop', cwd: shop, id }
 

@@ -70,16 +70,16 @@ test('the owner, or anyone on a machine with no team, starts the update; a teamm
   assert.deepEqual(await asCaller(teammate, () => onOpenAgentUpdate()), { from: 'main', running: 'a'.repeat(40), state: { step: 'checking' } })
 })
 
-test('updating automatically: off until the owner switches it, null with nothing to update, and no teammate switches it', async () => {
+test('updating automatically: on until the owner switches it off, null with nothing to update, and no teammate switches it', async () => {
   setDashboardContext(testDashboardContext())
   assert.equal(await onUpdateAutomatically(), null)
   setDashboardContext(testDashboardContext({ openAgentUpdate: updater() }))
-  assert.equal(await onUpdateAutomatically(), false)
+  assert.equal(await onUpdateAutomatically(), true)
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(true)), /Only the machine's owner updates OpenAgent/)
-  assert.equal(await onUpdateAutomatically(), false)
-  await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => setUpdateAutomatically(true))
-  assert.equal(await asCaller(teammate, () => onUpdateAutomatically()), true, "the machine's, the same for all")
-  await setUpdateAutomatically(false)
-  assert.equal(await onUpdateAutomatically(), false)
+  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(false)), /Only the machine's owner updates OpenAgent/)
+  assert.equal(await onUpdateAutomatically(), true)
+  await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => setUpdateAutomatically(false))
+  assert.equal(await asCaller(teammate, () => onUpdateAutomatically()), false, "the machine's, the same for all")
+  await setUpdateAutomatically(true)
+  assert.equal(await onUpdateAutomatically(), true)
 })

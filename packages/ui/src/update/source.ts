@@ -29,6 +29,8 @@ export interface UpdateChange {
 export interface Newest {
   to: string
   behind: number
+  /** What OpenAgent was installed as has changes of its own that `to` lacks: its launcher starts it as it is, never `to`. */
+  diverged?: boolean
 }
 
 export interface UpdateSource {
