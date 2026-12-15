@@ -1,7 +1,7 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
 import { type AgentCliParser, type CliIo, type Loaded, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedSkill } from '@openagt/hooks'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedServer, ListedSkill } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
 // requests that open the conversation and start the turn, and what Codex sends back, turned into
@@ -150,6 +150,9 @@ export interface CodexTurnRequest {
   sayLoaded?: (loaded: Loaded) => DriverEvent
 }
 
+/** The instruction files Codex has the agent look for once it works where they apply: a subfolder's. */
+export const CODEX_LATER_FILES = ['**/AGENTS.md', '**/AGENTS.override.md']
+
 /** The skills Codex lists to the agent, in its answer to `skills/list`: the ones switched on. */
 function skillsIn(result: Record<string, unknown>): ListedSkill[] {
   const folders = Array.isArray(result['data']) ? result['data'] : []
@@ -271,6 +274,8 @@ export class CodexAppServerParser implements AgentCliParser {
   private interrupted = false
   /** The agent's sub agents, by their threads. */
   private readonly subThreads = new Map<string, SubThread>()
+  /** The MCP servers Codex started for the conversation, by name. */
+  private readonly servers = new Map<string, ListedServer>()
   /** The sub agents' turns this process saw start: the ones whose tokens are this session's. */
   private readonly subTurns = new Set<string>()
   /** The agent's turn completed while sub agents worked: it waits for their reports to wake it. */
@@ -433,11 +438,19 @@ export class CodexAppServerParser implements AgentCliParser {
     return events
   }
 
-  /** Ask Codex for its skills (`skills/list`), and say them with the instruction files it named as the conversation opened; the files alone when it refuses. */
+  /** Ask Codex for its skills (`skills/list`), and say them with the instruction files and the MCP servers it named as the conversation opened; those alone when it refuses. */
   private askLoaded(files: string[]): void {
     const say = this.turn.sayLoaded
     if (!say) return
-    this.request('skills/list', { cwds: [this.turn.cwd] }, result => [say({ files, skills: skillsIn(result) })], () => [say({ files, skills: [] })])
+    const said = (skills: ListedSkill[]): DriverEvent[] => [say({ files, servers: [...this.servers.values()], skills })]
+    this.request('skills/list', { cwds: [this.turn.cwd] }, result => said(skillsIn(result)), () => said([]))
+  }
+
+  /** An MCP server of the conversation's, as Codex starts it, then as that went. */
+  private onServer({ name, status, failureReason }: Record<string, unknown>): void {
+    if (typeof name !== 'string') return
+    const without = failureReason === 'reauthenticationRequired' ? 'login' : status === 'failed' || status === 'cancelled' ? 'connection' : undefined
+    this.servers.set(name, { name, ...(without !== undefined ? { without } : {}) })
   }
 
   /** The turn this process runs, from whichever says it first: the answer to `turn/start`, or `turn/started`. */
@@ -457,6 +470,9 @@ export class CodexAppServerParser implements AgentCliParser {
     const sub = this.subThreadOf(params)
     if (sub !== undefined) return this.onSubNotification(sub, method, params)
     switch (method) {
+      case 'mcpServer/startupStatus/updated':
+        this.onServer(params)
+        return []
       case 'turn/started': {
         // The agent woke on its sub agents' reports: this turn is the one the session waits on now.
         if (!this.idle) return this.onTurn(params['turn'])

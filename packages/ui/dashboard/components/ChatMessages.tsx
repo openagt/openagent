@@ -289,9 +289,10 @@ function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: s
 /**
  * The text the agent was sent, exactly, as one block: the message's own words, then each part put after them, every
  * part under a line saying who put it there (#2820), which a selection of the text leaves out. `label`: whose the words
- * are. Under it, apart, all else the agent read, as its program said: OpenAgent's words in its system prompt, the
- * instruction files, and the skills, whose descriptions alone it reads. One rule of colour
- * for all of it: who or what a part is in grey, what the agent was given in the text's colour, on one ground.
+ * are. Under it, apart, all else the agent has, as its program said: OpenAgent's words in its system prompt, the
+ * instruction files, the ones it reads only if it works where they apply, its MCP servers, and the skills, whose
+ * descriptions alone it reads. One rule of colour for all of it: who or what a part is in grey, what the agent was
+ * given in the text's colour, on one ground.
  */
 function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
   return (
@@ -311,9 +312,22 @@ function SentText({ sent, label }: { sent: SentPrompt; label: string }) {
       )}
       {sent.loaded !== undefined && sent.loaded.files.length > 0 && (
         <SentPart label="Files" note="not part of the prompt, but read by the agent">
-          <ul className="flex flex-col gap-1 font-mono break-words">
-            {sent.loaded.files.map(file => (
-              <li key={file}>{file}</li>
+          <SentFiles files={sent.loaded.files} />
+        </SentPart>
+      )}
+      {sent.loaded !== undefined && sent.loaded.later.length > 0 && (
+        <SentPart label="Optional files" note="not part of the prompt, but read if the agent works there">
+          <SentFiles files={sent.loaded.later} />
+        </SentPart>
+      )}
+      {sent.loaded !== undefined && sent.loaded.servers.length > 0 && (
+        <SentPart label="MCP servers" note="not part of the prompt, but the agent can use their tools">
+          <ul className="flex flex-col gap-1 break-words">
+            {sent.loaded.servers.map(({ name, without }) => (
+              <li key={name}>
+                <span className="font-mono">{name}</span>
+                {without !== undefined && <span className="text-muted-foreground"> ({without === 'login' ? 'no tools: it needs a login' : 'no tools: it failed to connect'})</span>}
+              </li>
             ))}
           </ul>
         </SentPart>
@@ -344,6 +358,17 @@ function SentPart({ label, note, children }: { label: string; note?: string; chi
       </h4>
       <div className="mt-1 text-foreground">{children}</div>
     </section>
+  )
+}
+
+/** Instruction files, by their paths. */
+function SentFiles({ files }: { files: readonly string[] }) {
+  return (
+    <ul className="flex flex-col gap-1 font-mono break-words">
+      {files.map(file => (
+        <li key={file}>{file}</li>
+      ))}
+    </ul>
   )
 }
 

@@ -971,23 +971,30 @@ test('a message handed over mid-turn is turn/steer on the turn under way, and ha
   assert.deepEqual(answer({}), [{ type: 'steered', text: 'Also the README.', id: 'm1', added: 'Commit your work.' }])
 })
 
-test('Codex is asked for its skills once its conversation opened, and says them with the instruction files it named then; the files alone when it refuses', () => {
+test('Codex is asked for its skills once its conversation opened, and says them with the instruction files and the MCP servers it named then; those alone when it refuses', () => {
   const result = { data: [{ cwd: '/ws', skills: [{ name: 'deploy', description: 'Deploy the shop.', enabled: true }, { name: 'off', description: 'Switched off.', enabled: false }] }] }
   const opened = (reply: (id: unknown) => object) => {
     const written: Record<string, unknown>[] = []
-    const parser = new CodexAppServerParser({ text: 'go', cwd: '/ws', sandbox: 'workspace-write', sayLoaded: ({ files, skills }) => ({ type: 'loaded', files, skills }) })
+    const parser = new CodexAppServerParser({ text: 'go', cwd: '/ws', sandbox: 'workspace-write', sayLoaded: loaded => ({ type: 'loaded', later: [], ...loaded }) })
     parser.converse({ write: line => void written.push(JSON.parse(line) as Record<string, unknown>), end: () => {} })
     const idOf = (method: string) => written.find(m => m['method'] === method)!['id']
     parser.push(JSON.stringify({ id: idOf('initialize'), result: {} }))
     parser.push(JSON.stringify({ id: idOf('thread/start'), result: { thread: { id: 'thread-1' }, instructionSources: ['/ws/AGENTS.md'] } }))
     assert.deepEqual(written.find(m => m['method'] === 'skills/list')!['params'], { cwds: ['/ws'] })
+    const server = (name: string, status: string, more: object = {}) => parser.push(JSON.stringify({ method: 'mcpServer/startupStatus/updated', params: { threadId: 'thread-1', name, status, error: null, failureReason: null, ...more } }))
+    for (const name of ['docs', 'db', 'linear', 'slow']) server(name, 'starting')
+    server('docs', 'ready')
+    server('db', 'failed', { error: 'No such file or directory' })
+    server('linear', 'failed', { failureReason: 'reauthenticationRequired' })
+    server('theirs', 'ready', { threadId: 'a-subagents' })
     const events = parser.push(JSON.stringify(reply(idOf('skills/list'))))
     parser.push(JSON.stringify(completed('completed')))
     assert.equal(parser.failure(), undefined, 'a refusal is not the turn’s failure')
     return events
   }
-  assert.deepEqual(opened(id => ({ id, result })), [{ type: 'loaded', files: ['/ws/AGENTS.md'], skills: [{ name: 'deploy', description: 'Deploy the shop.' }] }])
-  assert.deepEqual(opened(id => ({ id, error: { code: -32601, message: 'no such method' } })), [{ type: 'loaded', files: ['/ws/AGENTS.md'], skills: [] }])
+  const servers = [{ name: 'docs' }, { name: 'db', without: 'connection' }, { name: 'linear', without: 'login' }, { name: 'slow' }]
+  assert.deepEqual(opened(id => ({ id, result })), [{ type: 'loaded', files: ['/ws/AGENTS.md'], later: [], servers, skills: [{ name: 'deploy', description: 'Deploy the shop.' }] }])
+  assert.deepEqual(opened(id => ({ id, error: { code: -32601, message: 'no such method' } })), [{ type: 'loaded', files: ['/ws/AGENTS.md'], later: [], servers, skills: [] }])
   assert.equal(talkedParser().written.some(m => m['method'] === 'skills/list'), false, 'not asked when nothing is to be said of it')
 })
 

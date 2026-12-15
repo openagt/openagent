@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { readClaudeQuota } from './claude-code-quota.js'
 import { contextWindowOf, readClaudeModels } from './claude-code-models.js'
 import { claudeSaved } from './claude-settings.js'
-import { StreamJsonParser } from './claude-code-stream.js'
+import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
 import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvent, type Loaded, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
@@ -230,7 +230,7 @@ export class ClaudeCodeSession implements DriverSession {
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),
         // What it loaded is for the session's log: one that keeps none (naming a run) is not asked.
-        parser: talking(parser, promptSent(said, sent), sent.images, this.log && (loaded => loadedEvent(loaded, { cwd: this.cwd, system: this.startOpts.system }))),
+        parser: talking(parser, promptSent(said, sent), sent.images, this.log && (loaded => loadedEvent(loaded, { cwd: this.cwd, system: this.startOpts.system, later: CLAUDE_LATER_FILES }))),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
         ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent) } : {}),

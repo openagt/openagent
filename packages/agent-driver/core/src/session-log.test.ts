@@ -197,7 +197,7 @@ test('while a turn goes on, each reading of how full the conversation is goes on
 test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the run too', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-'))
   try {
-    const loaded = { type: 'loaded' as const, files: ['AGENTS.md'], skills: [{ name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' }
+    const loaded = { type: 'loaded' as const, files: ['AGENTS.md'], later: [], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' }
     const first = new FileSessionLog(dir, { id: 'r1' })
     await first.open()
     await first.record({ type: 'start', prompt: 'go' })

@@ -55,6 +55,7 @@ export {
   type SignInSaid,
   type UsageWindow,
   type WrittenCard,
+  type ListedServer,
   type ListedSkill,
 } from './agent.js'
 export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWords, type SaidCall } from './calls.js'

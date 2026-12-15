@@ -283,11 +283,11 @@ async function recorded(id: string): Promise<RunCard> {
   }
 }
 
-/** What the scripted agent's program says it loaded: the project's AGENTS.md, and the skills in the checkout, the project's and the one linked in. */
+/** What the scripted agent's program says it loaded: the project's AGENTS.md, two MCP servers, one of them with no login, and the skills in the checkout, the project's and the one linked in. */
 async function loadedIn(checkout: string): Promise<DriverEvent> {
   const skills = join(checkout, '.claude', 'skills')
   const names = (await readdir(skills).catch(() => [])).filter(name => existsSync(join(skills, name, 'SKILL.md')))
-  return loadedEvent({ files: [join(checkout, 'AGENTS.md')], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) }, { cwd: checkout, system: BACKGROUND_WAITS })
+  return loadedEvent({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) }, { cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })
 }
 
 /** One session of the run in `checkout`: the prompt, the log, the inbox, the record, the reclaim. */

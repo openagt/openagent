@@ -754,18 +754,22 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  test("under the prompt its agent's program said it loaded for, \"Sent prompt\" lists all of it, each said to be no part of the prompt: OpenAgent's words in the system prompt, the files, the skills (#2820)", () => {
-    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: ['AGENTS.md', '~/.claude/CLAUDE.md'], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+  test("under the prompt its agent's program said it loaded for, \"Sent prompt\" lists all of it, each said to be no part of the prompt: OpenAgent's words in the system prompt, the files, the ones read only if it works there, the MCP servers, the skills (#2820)", () => {
+    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: ['AGENTS.md', '~/.claude/CLAUDE.md'], later: ['web/CLAUDE.md'], servers: [{ name: 'chrome-devtools' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
     const { container } = render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(container.textContent).not.toContain('AGENTS.md')
     expect(openSent()).toEqual([['Your message', 'go'], ['Injected by OpenAgent', 'Give every wait a time limit.']])
     const listed = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('listitem').map(item => item.textContent)
     expect(listed('Files')).toEqual(['AGENTS.md', '~/.claude/CLAUDE.md'])
+    expect(listed('Optional files')).toEqual(['web/CLAUDE.md'])
+    expect(listed('MCP servers')).toEqual(['chrome-devtools', 'linear (no tools: it needs a login)', 'db (no tools: it failed to connect)'])
     expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
     expect(screen.getAllByRole('heading', { level: 4 }).map(heading => heading.textContent)).toEqual([
       'Your message',
       'Injected by OpenAgent (not part of the prompt, but of the system prompt)',
       'Files (not part of the prompt, but read by the agent)',
+      'Optional files (not part of the prompt, but read if the agent works there)',
+      'MCP servers (not part of the prompt, but the agent can use their tools)',
       'Skills (not part of the prompt, but the agent reads all descriptions)',
     ])
   })
