@@ -55,6 +55,8 @@ export {
   type SignInSaid,
   type UsageWindow,
   type WrittenCard,
+  type ListedFile,
+  type ListedServer,
   type ListedSkill,
 } from './agent.js'
 export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWords, type SaidCall } from './calls.js'
@@ -144,5 +146,6 @@ export type { GitAccess, AccountAccess, GitAccounts, HostAccounts, HostPerson, P
 export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
 export type { AutomationLimit, AutomationLimitArgs, AutomationRoom } from './automation.js'
 export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'
+export { joinParts, splitParts, type ToldPart, type PartLength } from './told-part.js'
 export { runPipeline, type OrderedStep, type StepError, type PipelineResult } from './pipeline.js'
 export { createHooks, loadModules, loadDistribution, loadHandedDown, distributionItems, packageDirOf, DISTRIBUTION_ENV, type DistributionEntry, type DistributionPackage, type DistributionItem, type HandlerError, type HooksOptions, type GivenSkill, type Hooks } from './loader.js'

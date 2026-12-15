@@ -5,10 +5,11 @@ import { dirname, join } from 'node:path'
 import { readClaudeQuota } from './claude-code-quota.js'
 import { contextWindowOf, readClaudeModels } from './claude-code-models.js'
 import { claudeSaved } from './claude-settings.js'
-import { StreamJsonParser } from './claude-code-stream.js'
+import { serverInstructions } from './claude-code-instructions.js'
+import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvent, withInstructions, type Loaded, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverQuota, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Claude Code permission modes we pass through to the CLI. */
@@ -218,18 +219,24 @@ export class ClaudeCodeSession implements DriverSession {
    */
   private turnOn(said: string, sent: DriverPromptOptions, parser: StreamJsonParser, env: NodeJS.ProcessEnv, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
     const resumeId = sent.resume ? this.lastSessionId : undefined
+    const turnEnv = this.envOf(env)
+    const sayLoaded = (loaded: Loaded, sessionId: string | undefined): DriverEvent => {
+      const instructions = serverInstructions(sessionId, turnEnv)
+      return loadedEvent({ ...loaded, servers: withInstructions(loaded.servers, name => instructions.get(name)) }, { cwd: this.cwd, system: this.startOpts.system, later: CLAUDE_LATER_FILES })
+    }
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'claude',
         args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), resumeId, sent.contextCap),
         cwd: this.cwd,
-        env: this.envOf(env),
+        env: turnEnv,
         prompt: said,
         ...promptExtras(sent),
         spawn: this.config.spawn ?? (nodeSpawn as unknown as SpawnLike),
         emit: emitFn,
         signals: combineSignals(this.startOpts.signal, sent.signal),
-        parser: talking(parser, promptSent(said, sent), sent.images),
+        // What it loaded is for the session's log: one that keeps none (naming a run) is not asked.
+        parser: talking(parser, promptSent(said, sent), sent.images, this.log && sayLoaded),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
         ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent) } : {}),
@@ -365,8 +372,9 @@ export class ClaudeCodeSession implements DriverSession {
 /**
  * `claude` talked to over stdin rather than handed its prompt: the words go once they are known,
  * and stdin stays open for the answers to what the CLI asks during the turn, until its `result`.
+ * `sayLoaded`: the CLI is asked what it loaded too.
  */
-function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[]): AgentCliParser {
+function talking(parser: StreamJsonParser, words: string | Promise<string>, images?: readonly string[], sayLoaded?: (loaded: Loaded, sessionId: string | undefined) => DriverEvent): AgentCliParser {
   const send = (io: CliIo, text: string): void => {
     for (const line of stdinLines(text, images).trimEnd().split('\n')) io.write(line)
   }
@@ -385,6 +393,7 @@ function talking(parser: StreamJsonParser, words: string | Promise<string>, imag
       // Words already known go at once, before any line of the CLI's is read.
       if (typeof words === 'string') send(io, words)
       else void words.then(text => send(io, text))
+      if (sayLoaded) parser.askLoaded(sayLoaded)
     },
   }
 }

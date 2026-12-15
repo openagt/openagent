@@ -1,17 +1,16 @@
-import type { DriverEvent, ListedSkill } from '@openagt/hooks'
+import type { DriverEvent, ToldPart } from '@openagt/hooks'
 import type { AnyDiaryLine } from '../record.js'
 
 /**
  * What the agent's conversation was told besides the person's words (#2527): the texts handed over
- * with its messages (where its pushes go, that OpenAgent brings it its comments), the publish
- * sentence it was told last, and the skills it was given. Each goes once: a later message, a resume
- * of the same conversation too, carries a part again only when it changed, as a new "When it
- * finishes" pick. A conversation that starts afresh has been told nothing.
+ * with its messages (where its pushes go, that OpenAgent brings it its comments), and the publish
+ * sentence it was told last. Each goes once: a later message, a resume of the same conversation too,
+ * carries a part again only when it changed, as a new "When it finishes" pick. A conversation that
+ * starts afresh has been told nothing.
  */
 export class Told {
   private readonly texts: string[] = []
   private sentence: string | undefined
-  private readonly skills = new Set<string>()
 
   /**
    * What the conversation `sessionId` was told in the record's earlier messages: each message is
@@ -45,19 +44,17 @@ export class Told {
   private take(line: AnyDiaryLine): void {
     if (typeof line['attached'] === 'string') this.texts.push(line['attached'])
     if (typeof line['added'] === 'string') this.sentence = line['added']
-    if (line.kind === 'start' && Array.isArray(line['skills'])) for (const skill of line['skills'] as ListedSkill[]) this.skills.add(skillKey(skill))
   }
 
   /** A fresh conversation: it was told nothing. */
   forget(): void {
     this.texts.length = 0
     this.sentence = undefined
-    this.skills.clear()
   }
 
   /** Of `parts`, the ones the conversation was not handed yet, word for word. */
-  newParts(parts: readonly string[]): string[] {
-    return parts.filter(part => !this.texts.some(text => text.includes(part)))
+  newParts(parts: readonly ToldPart[]): ToldPart[] {
+    return parts.filter(part => !this.texts.some(text => text.includes(part.text)))
   }
 
   /** Whether the conversation was told a publish sentence: one taken away is said then. */
@@ -69,11 +66,4 @@ export class Told {
   newSentence(line: string | undefined): string | undefined {
     return line !== this.sentence ? line : undefined
   }
-
-  /** Of `skills`, the ones the conversation was not given yet, or not with that description. */
-  newSkills(skills: readonly ListedSkill[]): ListedSkill[] {
-    return skills.filter(skill => !this.skills.has(skillKey(skill)))
-  }
 }
-
-const skillKey = (skill: ListedSkill): string => `${skill.name}\n${skill.description ?? ''}`

@@ -119,6 +119,7 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   fireEvent.click(screen.getByRole('button', { name: 'Scheduler started this session with /reply' }))
   expect(container.textContent).toContain('The scheduler starts this command')
   expect(container.textContent).toContain('OpenAgent brings you new comments.')
+  expect(screen.getByRole('region', { name: 'Message from the scheduler' }).textContent).toContain('/reply')
 })
 
 test("under each of the scheduler's messages its automation's command, a working session's too", () => {

@@ -1,4 +1,4 @@
-import { appendFile, mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
 import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
@@ -64,6 +64,8 @@ export class FileSessionLog implements SessionLog {
   private opened = false
   /** The newest partial text not yet written, when a write of it is queued. */
   private partial: { text: string; thought?: true } | undefined
+  /** What the diary's last line on it says the agent loaded, once read. */
+  private loaded: string | undefined
   /** Whether the live file holds text that a whole message has not replaced yet. */
   private liveWritten = false
   /** The agent's subagents, by every id their events name them by: in the background, they are its work, not commands it waits on. */
@@ -124,6 +126,7 @@ export class FileSessionLog implements SessionLog {
       this.card.contextTokens = event.tokens
       return this.queue(() => this.writeCard())
     }
+    if (event.type === 'loaded') return this.queue(() => this.writeLoaded(event))
     if (event.type === 'partial') return this.writePartial(event.thought ? { text: event.text, thought: true } : { text: event.text })
     if (event.type === 'subagent') {
       this.subagents.add(event.id)
@@ -194,6 +197,20 @@ export class FileSessionLog implements SessionLog {
       await writeFile(`${this.livePath}.next`, JSON.stringify(newest))
       await rename(`${this.livePath}.next`, this.livePath)
     })
+  }
+
+  /** What the agent loaded, when that is not what the diary's last such line says, an earlier leg's too: each process an agent runs in says it. */
+  private async writeLoaded(event: Extract<DriverEvent, { type: 'loaded' }>): Promise<void> {
+    const line = diaryLine(event)
+    if (this.loaded === undefined) {
+      const last = (await readFile(this.diaryPath, 'utf8')).split('\n').filter(one => one.startsWith('{"kind":"loaded"')).at(-1)
+      const { at: _at, ...was } = last !== undefined ? (JSON.parse(last) as { at?: string }) : {}
+      this.loaded = JSON.stringify(was)
+    }
+    const now = JSON.stringify(line)
+    if (now === this.loaded) return
+    this.loaded = now
+    await appendFile(this.diaryPath, JSON.stringify({ ...line, at: this.clock() }) + '\n')
   }
 
   private async clearLive(): Promise<void> {

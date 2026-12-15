@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
+import { type CliIo, type Loaded, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import type { AccountReading, BackgroundTask, ListedServer, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
 // What Claude Code says on its `stream-json` output, read: one JSON object per line, turned into the
@@ -79,6 +79,32 @@ function callSummary(input: unknown): { summary?: string } {
   const summary = (input as Record<string, unknown>)['description']
   if (typeof summary !== 'string' || summary.trim() === '' || toolArgument(input) === summary) return {}
   return { summary: summary.replace(/\s+/g, ' ').trim() }
+}
+
+/** The ids of the requests for what the CLI loaded, and for its MCP servers. */
+const LOADED_REQUEST = 'loaded'
+const SERVERS_REQUEST = 'servers'
+
+/** The instruction files Claude Code reads only once the agent opens a file they apply to: a subfolder's, and the rules for some paths. */
+export const CLAUDE_LATER_FILES = ['**/CLAUDE.md', '**/CLAUDE.local.md', '**/.claude/rules/**/*.md']
+
+/** What the CLI answered it loaded: its `memoryFiles` by path, and the skills it lists to the agent, a built-in one with no path. Undefined for a refusal. */
+function loadedIn(said: unknown): Omit<Loaded, 'servers'> | undefined {
+  if (typeof said !== 'object' || said === null) return undefined
+  const { memoryFiles, skills } = said as { memoryFiles?: unknown; skills?: { skillFrontmatter?: unknown } | null }
+  const listed = skills?.skillFrontmatter
+  return {
+    files: (Array.isArray(memoryFiles) ? memoryFiles : []).flatMap(file => (typeof file?.path === 'string' ? [file.path] : [])),
+    skills: (Array.isArray(listed) ? listed : []).flatMap(skill => (typeof skill?.name === 'string' ? [{ name: skill.name, ...(typeof skill.path === 'string' ? { path: skill.path } : {}) }] : [])),
+  }
+}
+
+/** The MCP servers the CLI answered it has, the ones switched off left out; none for a refusal. */
+function serversIn(said: unknown): ListedServer[] {
+  const { mcpServers } = (said ?? {}) as { mcpServers?: unknown }
+  return (Array.isArray(mcpServers) ? mcpServers : []).flatMap(({ name, status }) =>
+    typeof name !== 'string' || status === 'disabled' ? [] : [{ name, ...(status === 'needs-auth' ? { without: 'login' as const } : status === 'failed' ? { without: 'connection' as const } : {}) }],
+  )
 }
 
 /** The report in what an `Agent` call that ran in the foreground gave back: the CLI frames it and indents every line. */
@@ -184,6 +210,13 @@ export class StreamJsonParser {
   answered = false
   /** The CLI's stdin, while the turn is talked to: where its permission requests are answered. */
   private io: CliIo | undefined
+  /** What makes an event of what the CLI loaded, once it was asked ({@link askLoaded}). */
+  private sayLoaded: ((loaded: Loaded, sessionId: string | undefined) => DriverEvent) | undefined
+  /** What the CLI answered it loaded, and its MCP servers. */
+  private loaded: Omit<Loaded, 'servers'> | undefined
+  private servers: ListedServer[] = []
+  /** Whether the CLI was asked for its MCP servers. */
+  private askedServers = false
   /** The question the agent asked with AskUserQuestion, which the turn was stopped on. */
   private asked: Question | undefined
   /** The ids of the agent's AskUserQuestion calls: the question is the card, not a step. */
@@ -225,6 +258,21 @@ export class StreamJsonParser {
   /** Answer the CLI's requests on `io` from now on, and close it when the turn is over. */
   talk(io: CliIo): void {
     this.io = io
+  }
+
+  /**
+   * Ask the CLI what it loaded for the conversation (its `/context`, summed up with no call to the model), which `say`
+   * makes an event of. One too old to know the request refuses it, and nothing is said. Its MCP servers it is asked
+   * for as the model begins to answer: it knows them all only about half a second in, once it fetched the account's.
+   */
+  askLoaded(say: (loaded: Loaded, sessionId: string | undefined) => DriverEvent): void {
+    this.sayLoaded = say
+    this.control(LOADED_REQUEST, { subtype: 'get_context_usage', detail: 'summary' })
+  }
+
+  /** What the CLI loaded: said once its MCP servers are known, and as the turn ends, for what a server slow to connect had to tell the agent. */
+  private saidLoaded(): DriverEvent[] {
+    return this.sayLoaded && this.loaded ? [this.sayLoaded({ ...this.loaded, servers: this.servers }, this.sessionId)] : []
   }
 
   /**
@@ -468,6 +516,17 @@ export class StreamJsonParser {
     }
 
     if (type === 'control_request') return [...announced, ...this.handleRequest(obj)]
+    if (type === 'control_response') {
+      const { request_id: id, response: said } = (obj['response'] ?? {}) as Record<string, unknown>
+      if (id === LOADED_REQUEST) this.loaded = loadedIn(said)
+      if (id !== SERVERS_REQUEST) return announced
+      this.servers = serversIn(said)
+      return [...announced, ...this.saidLoaded()]
+    }
+    if ((type === 'assistant' || type === 'stream_event') && this.sayLoaded && !this.askedServers) {
+      this.askedServers = true
+      this.control(SERVERS_REQUEST, { subtype: 'mcp_status' })
+    }
 
     if (type === 'assistant' && obj['error'] === 'rate_limit') {
       this.stoppedByLimit = true
@@ -509,6 +568,7 @@ export class StreamJsonParser {
       // that work and answers its note itself, with no model call, before it reads the prompt: that
       // result is not this turn's, which would end here, stdin closed, and take no Stop.
       if (obj['num_turns'] === 0 && originOf(obj) === 'task-notification') return announced
+      announced.push(...this.saidLoaded())
       const result = obj['result']
       if (typeof result === 'string') this.finalText = result
       const usage = parseUsage(obj)

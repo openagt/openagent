@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { contextCapOf, sessionsHome, type ContextPick } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
-import { FOR_RESTART, byField, isOpenAgent, type By, type ListedSkill, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
+import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
@@ -46,6 +46,9 @@ const REPORT_NAMING_TIMEOUT_MS = 15_000
  */
 export const BACKGROUND_WAITS =
   'Give every wait you leave in the background a time limit, so it ends by itself: `timeout 20m <command>`, or a loop that gives up after a set time. A wait with none keeps your session running after your turn ends, until someone stops it.'
+
+/** The plugin whose check finds what a run of the scheduler's is handed, by its package. */
+const SCHEDULER = '@openagt/scheduled-agents'
 
 /** The detail a stopped run's record carries. */
 export const STOPPED_DETAIL = 'stopped by a signal to its process'
@@ -177,12 +180,11 @@ function queued(line: PromptLine): Queued {
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
- * handed over with the first prompt this process sends, after the text the run was given to attach,
- * and the skills they linked where it works (`RunContext.linked`), said with that prompt: each part
- * the conversation was not told yet ({@link Told}). `copies` is the copies of repos the run has,
- * which its publish sentence names.
+ * handed over with the first prompt this process sends, after the text the run was given to attach:
+ * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
+ * run has, which its publish sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: { context?: readonly string[]; skills?: readonly ListedSkill[] } = {}, copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
@@ -229,8 +231,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // A continued run whose record names no conversation it had has none to go on with: it starts afresh.
     let fresh = resume && resumeSessionId === undefined
     // Handed over with the first prompt this process sends, each part the conversation does not have yet.
-    const parts = [...(leg.attached !== undefined ? [leg.attached] : []), ...(given.context ?? [])]
-    const skills = given.skills ?? []
+    const fromCheck = leg.attached !== undefined && leg.by !== undefined && isOpenAgent(leg.by) && leg.by.openagent === 'scheduler'
+    const parts: ToldPart[] = [...(leg.attached !== undefined ? [{ text: leg.attached, ...(fromCheck ? { plugin: SCHEDULER } : {}) }] : []), ...given]
     let first = true
     while (driverSession) {
       end = { status: 'done' }
@@ -261,11 +263,10 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
           const from = fromLine(by, leg.mark.startedFor)
           const extras = (): DriverPromptOptions => {
             const untold = opening ? told.newParts(parts) : []
-            const handed = [...(from !== undefined ? [from] : []), ...untold, ...(where !== undefined ? [where] : [])].join('\n\n') || undefined
-            const listed = opening ? told.newSkills(skills) : []
+            const handed = [...(from !== undefined ? [{ text: from }] : []), ...untold, ...(where !== undefined ? [{ text: where }] : [])]
             // What the scheduler's check found goes first (no line says who for OpenAgent): its log names it apart too, for the page to show it alone.
-            const found = leg.attached !== undefined && untold[0] === leg.attached && by !== undefined && isOpenAgent(by) && by.openagent === 'scheduler' ? { found: leg.attached } : {}
-            return { ...(handed !== undefined ? { attached: handed, ...found } : {}), ...(listed.length > 0 ? { skills: listed } : {}), ...level.added() }
+            const found = fromCheck && untold[0] === parts[0] ? { found: leg.attached! } : {}
+            return { ...(handed.length > 0 ? { attached: handed } : {}), ...found, ...level.added() }
           }
           const base = context.capped({
             ...(last ? { inbox, onInboxLine } : {}),
@@ -455,9 +456,9 @@ function publishLevel(
     onInboxLine: async (line, sent) => {
       if (line.kind === 'message') await take(line.publish)
       const where = givenRepos(line).length > 0 ? await repos.add(givenRepos(line)) : undefined
-      const attached = [fromLine(line.by, leg.mark.startedFor), where].filter(part => part !== undefined).join('\n\n')
+      const attached = [fromLine(line.by, leg.mark.startedFor), where].flatMap(text => (text !== undefined ? [{ text }] : []))
       const { added: _was, attached: _attached, ...rest } = sent
-      return { ...rest, ...added(), ...(attached !== '' ? { attached } : {}) }
+      return { ...rest, ...added(), ...(attached.length > 0 ? { attached } : {}) }
     },
   }
 }
@@ -570,5 +571,5 @@ export function earlierWorkLine(id: string, pr: { url: string } | undefined): st
 async function afresh(session: DriverSession, leg: Leg, prompt: string, sent: DriverPromptOptions): Promise<DriverTurn> {
   await session.log?.record({ type: 'notice', message: AFRESH_NOTICE })
   // What this process had to hand over (the copies made for it now) still goes, after the line on the earlier work.
-  return session.prompt(prompt, { ...sent, resume: false, attached: [earlierWorkLine(leg.id, leg.card.pr), ...(sent.attached !== undefined ? [sent.attached] : [])].join('\n\n') })
+  return session.prompt(prompt, { ...sent, resume: false, attached: [{ text: earlierWorkLine(leg.id, leg.card.pr) }, ...(sent.attached ?? [])] })
 }

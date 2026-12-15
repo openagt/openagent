@@ -90,6 +90,7 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
     }
     case 'act':
       return typeof line['act'] === 'string' && line['act'] !== '' ? { kind: 'act', act: line['act'], ...byField(byOf(line['by'])) } : undefined
+    case 'loaded':
     case 'queued':
     case 'unqueued':
     case 'action':

@@ -19,8 +19,10 @@ export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
   const open = new Map<string, ChoiceRequest>()
   for (const event of events) {
     if (event.kind === 'choice-resolved') open.delete(event.id)
-    else if (event.kind === 'driver') open.clear()
-    else if (event.kind === 'end') {
+    else if (event.kind === 'driver') {
+      // What its program loaded is no step of the agent: it may be said late, after a quick question.
+      if (event.event.type !== 'loaded') open.clear()
+    } else if (event.kind === 'end') {
       if (event.waiting !== true) open.clear()
     } else if (event.kind === 'choice') {
       const { kind: _kind, ...request } = event as ChoiceEvent

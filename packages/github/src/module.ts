@@ -286,11 +286,11 @@ async function pushToFork(ctx: RunContext, onGithub: (dir: string) => Promise<bo
 /** The agent is told, with its prompt, where its branch goes, or why it cannot go to a fork: of the project's checkout, or of its copy `copy`. */
 function tellWhereTo(ctx: RunContext, target: PushTarget, copy?: string): void {
   const its = copy !== undefined ? `${copy}, your copy of a repo` : 'this project'
-  if (!target.ok) ctx.context.push(`Where your pushes ${copy !== undefined ? `from ${copy} ` : ''}go could not be settled: ${target.error}.`)
+  if (!target.ok) ctx.context.push({ text: `Where your pushes ${copy !== undefined ? `from ${copy} ` : ''}go could not be settled: ${target.error}.` })
   else if (target.fork !== undefined) {
-    ctx.context.push(`Your GitHub account cannot write to ${its}: your pushes ${copy !== undefined ? 'from it ' : ''}go to its fork ${target.fork}, and your pull request goes from there into the ${copy !== undefined ? 'repository' : 'project'}.`)
+    ctx.context.push({ text: `Your GitHub account cannot write to ${its}: your pushes ${copy !== undefined ? 'from it ' : ''}go to its fork ${target.fork}, and your pull request goes from there into the ${copy !== undefined ? 'repository' : 'project'}.` })
     // A fork left behind: said with why, its push refused until it is brought up.
-    if (target.behind !== undefined) ctx.context.push(needsWorkflowScope(target.behind) ? `Your push to it will be refused: ${forkBehindLine(target.fork, ctx.env['GH_CONFIG_DIR'])}.` : `The fork could not be brought up to the ${copy !== undefined ? 'repository' : 'project'}: ${target.behind}.`)
+    if (target.behind !== undefined) ctx.context.push({ text: needsWorkflowScope(target.behind) ? `Your push to it will be refused: ${forkBehindLine(target.fork, ctx.env['GH_CONFIG_DIR'])}.` : `The fork could not be brought up to the ${copy !== undefined ? 'repository' : 'project'}: ${target.behind}.` })
   }
 }
 

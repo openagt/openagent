@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PassThrough, Readable, Writable } from 'node:stream'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
@@ -283,10 +283,10 @@ test('ClaudeCodeDriver asks for thinking text, then sends the prompt, both as st
   written = ''
   const handed: DriverEvent[] = []
   const given = await new ClaudeCodeDriver({ spawn }).start({ cwd: process.cwd(), onEvent: e => handed.push(e) })
-  await given.prompt('/answer-comments', { attached: 'Found:\n[1]\n\nBrings comments.', found: 'Found:\n[1]', added: 'Commit your work.' })
+  await given.prompt('/answer-comments', { attached: [{ text: 'Found:\n[1]', plugin: '@openagt/scheduled-agents' }, { text: 'Brings comments.' }], found: 'Found:\n[1]', added: 'Commit your work.' })
   assert.deepEqual(JSON.parse(written.trim().split('\n')[1]!).message, { role: 'user', content: '/answer-comments\n\nFound:\n[1]\n\nBrings comments.\n\nCommit your work.' })
   // What the scheduler's check found, named apart as well: the agent reads it only in the attached text.
-  assert.deepEqual(handed.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', found: 'Found:\n[1]', added: 'Commit your work.' })
+  assert.deepEqual(handed.find(e => e.type === 'start'), { type: 'start', prompt: '/answer-comments', attached: 'Found:\n[1]\n\nBrings comments.', attachedParts: [{ length: 10, plugin: '@openagt/scheduled-agents' }, { length: 16 }], found: 'Found:\n[1]', added: 'Commit your work.' })
 })
 
 test('a prompt with images goes as image blocks, then its words; the start event names the images, and one no longer kept is said in words', async () => {
@@ -918,8 +918,10 @@ test('ClaudeCodeDriver reads the quota with the personal setup\'s environment sw
 })
 
 // A fake `claude` started before its words: it answers once the user's message reaches its stdin,
-// and does not exit after it, as the real one takes most of a second to.
-function waitingClaude(written: string[], spawned: { args: string[]; env: NodeJS.ProcessEnv }[]): SpawnLike {
+// and does not exit after it, as the real one takes most of a second to. `said`: how it answers
+// what it loaded (`get_context_usage`), then, once the model answers, what its MCP servers are
+// (`mcp_status`); its turn is over after those answers, or before it names the servers when none are given.
+function waitingClaude(written: string[], spawned: { args: string[]; env: NodeJS.ProcessEnv }[], said?: { context: object; servers?: object }): SpawnLike {
   return (_cmd, args, opts) => {
     spawned.push({ args: [...args], env: opts.env })
     const stdout = new PassThrough()
@@ -927,8 +929,15 @@ function waitingClaude(written: string[], spawned: { args: string[]; env: NodeJS
       write(chunk, _e, cb) {
         for (const line of String(chunk).split('\n').filter(Boolean)) {
           written.push(line)
-          if ((JSON.parse(line) as { type?: string }).type === 'user') {
+          const sent = JSON.parse(line) as { type?: string; request_id?: string; request?: { subtype?: string } }
+          const asked = sent.request?.subtype
+          const answer = asked === 'get_context_usage' ? said?.context : asked === 'mcp_status' ? said?.servers : undefined
+          if (answer) stdout.write(JSON.stringify({ type: 'control_response', response: { request_id: sent.request_id, ...answer } }) + '\n')
+          if (said ? asked === 'get_context_usage' : sent.type === 'user') {
             stdout.write(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'n1' }) + '\n')
+            if (said) stdout.write(JSON.stringify({ type: 'assistant', message: { id: 'm1', content: [{ type: 'text', text: 'Fix flaky login test' }] }, session_id: 'n1' }) + '\n')
+          }
+          if (said ? asked === (said.servers ? 'mcp_status' : 'get_context_usage') : sent.type === 'user') {
             stdout.write(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Fix flaky login test', session_id: 'n1' }) + '\n')
           }
         }
@@ -973,6 +982,49 @@ test('a ready prompt starts claude before its words, writes them when sent, and 
   assert.deepEqual(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2), ['--tools', ''])
   assert.equal(spawned[0]!.env['CLAUDE_CODE_DISABLE_CLAUDE_MDS'], '1', 'no CLAUDE.md for a session with no tools')
   ready.cancel()
+})
+
+test('a session with a log says what claude loaded for it: the instruction files, its MCP servers with what the agent read of their instructions, the skills with what their SKILL.md says, and the words put in its system prompt', async () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'claude-loaded-'))
+  try {
+    mkdirSync(join(cwd, '.claude', 'skills', 'deploy'), { recursive: true })
+    writeFileSync(join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), '---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy\n')
+    const home = join(cwd, 'home')
+    const loadedWith = async (said: { context: object; servers?: object } | undefined, log: boolean): Promise<{ events: DriverEvent[]; asked: boolean }> => {
+      const written: string[] = []
+      const events: DriverEvent[] = []
+      const waiting = waitingClaude(written, [], said)
+      // It exits once its stdin is closed.
+      const spawn: SpawnLike = (...of) => {
+        const proc = waiting(...of)
+        ;(proc.stdin as Writable).on('finish', () => proc.kill())
+        return proc
+      }
+      const session = await new ClaudeCodeDriver({ spawn, env: { HOME: home } }).start({ cwd, system: 'Give every wait a time limit.', onEvent: e => void events.push(e), ...(log ? { log: { dir: join(cwd, '.log'), card: { id: 'r1' } } } : {}) })
+      assert.equal((await session.prompt('go')).text, 'Fix flaky login test')
+      return { events: events.filter(e => e.type === 'loaded').slice(-1), asked: written.some(line => line.includes('get_context_usage') || line.includes('mcp_status')) }
+    }
+    const context = {
+      subtype: 'success',
+      response: {
+        memoryFiles: [{ path: join(cwd, 'AGENTS.md'), type: 'Project', tokens: 12 }],
+        skills: { skillFrontmatter: [{ name: 'deploy', source: 'projectSettings', path: join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), tokens: 9 }, { name: 'init', source: 'built-in', tokens: 4 }] },
+      },
+    }
+    const refused = { subtype: 'error', error: 'Unsupported control request subtype' }
+    const servers = { subtype: 'success', response: { mcpServers: [{ name: 'docs', status: 'connected' }, { name: 'slow', status: 'pending' }, { name: 'linear', status: 'needs-auth' }, { name: 'db', status: 'failed', error: 'ENOENT' }, { name: 'off', status: 'disabled' }] } }
+    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }, { name: 'init' }], system: 'Give every wait a time limit.' }
+    const conversations = join(home, '.claude', 'projects', '-ws')
+    mkdirSync(conversations, { recursive: true })
+    writeFileSync(join(conversations, 'n1.jsonl'), JSON.stringify({ type: 'attachment', attachment: { type: 'mcp_instructions_delta', addedNames: ['docs'], addedBlocks: ['## docs\nSearch first.'], removedNames: [] } }) + '\n')
+    assert.deepEqual(await loadedWith({ context, servers }, true), { events: [{ ...loaded, servers: [{ name: 'db', without: 'connection' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'slow' }] }], asked: true })
+    assert.deepEqual(await loadedWith({ context, servers: refused }, true), { events: [loaded], asked: true }, 'its servers not said: the rest is')
+    assert.deepEqual(await loadedWith({ context }, true), { events: [loaded], asked: true }, 'a turn over before they were')
+    assert.deepEqual(await loadedWith({ context: refused }, true), { events: [], asked: true }, 'one too old to say it: nothing said, and the turn goes on')
+    assert.deepEqual(await loadedWith(undefined, false), { events: [], asked: false }, 'no log to keep it in: not asked')
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
 })
 
 test('a ready prompt goes on the account a turn would take first', async () => {

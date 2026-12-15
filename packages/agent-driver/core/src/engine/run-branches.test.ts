@@ -123,7 +123,7 @@ test('a run with a publish level: its agent is told the sentence, the record kee
   }
 })
 
-test('what OpenAgent hands over besides the words goes once in a conversation (#2527): the skills, the text, the sentence with its first message, none with a resume of it, all again in a conversation that starts afresh', async () => {
+test('what OpenAgent hands over besides the words goes once in a conversation (#2527): the text, the sentence with its first message, none with a resume of it, all again in a conversation that starts afresh', async () => {
   const repo = await testRepo()
   try {
     const prompts: string[] = []
@@ -131,19 +131,14 @@ test('what OpenAgent hands over besides the words goes once in a conversation (#
     const found = 'The check printed:\n[{"url":"https://example.test/1"}]'
     const first = await runCommand(repo, { prompt: 'Fix the typo', attached: found, publish: 'commit', driver: listening(QUESTION), host: 'this-box', pid: 4242, now: ticking(), modules: testModules() })
     assert.equal(first.status, 'waiting')
-    assert.deepEqual(prompts, [`Fix the typo\n\n${found}\n\n${PUBLISH_LINES.commit}`], 'the skills are no words of the prompt')
+    assert.deepEqual(prompts, [`Fix the typo\n\n${found}\n\n${PUBLISH_LINES.commit}`])
     await resumeRun(repo, { id: first.id, text: 'Go on.', driver: listening(QUESTION), host: 'this-box', pid: 4243, now: ticking(), modules: testModules() })
     assert.equal(prompts[1], 'Go on.')
     // Its agent no longer has the conversation: the fresh one is told all of it, after where its earlier work is.
     await resumeRun(repo, { id: first.id, text: 'And this.', driver: listening('Done.', { sessionId: 's-2', gone: ['s-1'] }), host: 'this-box', pid: 4244, now: ticking(), modules: testModules() })
     assert.equal(prompts.at(-1), `And this.\n\n${earlierWorkLine(first.id, undefined)}\n\n${PUBLISH_LINES.commit}`, 'the text was the first prompt\'s own: what the steps said goes again')
     const starts = (await readDiary(repo, first.id))?.filter(line => line.kind === 'start') ?? []
-    const skillsOf = (start: { [key: string]: unknown } | undefined) => (start?.['skills'] as { name: string; description?: string }[] | undefined)?.map(skill => skill.name)
-    assert.ok(skillsOf(starts[0])?.includes('branches'), 'the branches skill of every checkout')
-    assert.match((starts[0]?.['skills'] as { description?: string }[])[0]?.description ?? '', /\S/, 'with the line its harness lists it by')
-    assert.equal(starts[1]?.['skills'], undefined, 'a resume of the conversation is not given them again')
     assert.equal(starts[1]?.['added'], undefined)
-    assert.deepEqual(skillsOf(starts[2]), skillsOf(starts[0]), 'a fresh conversation is')
     assert.equal(starts[2]?.['added'], PUBLISH_LINES.commit)
   } finally {
     await removeRepo(repo)

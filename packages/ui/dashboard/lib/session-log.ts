@@ -1,4 +1,4 @@
-import { answeredQuestion, type BackgroundTask, type By, type ChoiceRequest, type KeptImage, type ListedSkill, type RunEvent } from '@openagt/hooks'
+import { answeredQuestion, splitParts, type BackgroundTask, type By, type ChoiceRequest, type DriverEvent, type KeptImage, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import type { RailRow } from './prompt-rail.js'
 import { isOwnMessage } from './sent-messages.js'
@@ -171,29 +171,39 @@ export function replyImages(e: RunEvent): KeptImage[] | undefined {
 }
 
 /**
- * What OpenAgent sent the agent with a message besides the person's words (#2527): its own words for
- * an answer (`said`); the text it handed over with it (`attached`: where the pushes go, what a
- * scheduled run's check printed, where copied repos are); the sentence it put after it (`added`: how
- * far to take the work); and the skills it gave the agent where it works (`skills`).
+ * The text the agent was sent as one message, part by part, in the order it read them (#2527, #2820): the message's
+ * own words, then what was put after them (`injected`: what a plugin tells the agent, and OpenAgent's own, the last
+ * how far to take the work); and what the agent read beside it, as its program said (`loaded`), which is no part of the text.
  */
-export interface SentWith {
-  said?: string | undefined
-  attached?: string | undefined
-  added?: string | undefined
-  skills?: ListedSkill[] | undefined
+export interface SentPrompt {
+  words: string
+  injected: ToldPart[]
+  loaded?: LoadedEvent | undefined
 }
 
-/** What a prompt's event says OpenAgent sent with it; none when it sent nothing but the words. */
-export function sentWith(e: RunEvent, answered: boolean): SentWith | undefined {
+/** What an agent's program said it loaded for its conversation. */
+export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
+
+/** The prompts whose turn began with the agent's program saying what it loaded, each with that: the first of a conversation, and one it had changed for. */
+export function loadedWith(events: readonly RunEvent[]): ReadonlyMap<RunEvent, LoadedEvent> {
+  const loaded = new Map<RunEvent, LoadedEvent>()
+  let prompt: RunEvent | undefined
+  for (const e of events) {
+    if (isPrompt(e)) prompt = e
+    else if (prompt && e.kind === 'driver' && e.event.type === 'loaded') loaded.set(prompt, e.event)
+  }
+  return loaded
+}
+
+/** What a prompt's event says the agent was sent, with what it `loaded` then; none for an event that is no prompt. */
+export function sentPrompt(e: RunEvent, loaded?: LoadedEvent): SentPrompt | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const event = e.event
-  const sent: SentWith = {
-    ...(answered && event.type === 'start' ? { said: event.prompt } : {}),
-    ...(event.attached !== undefined ? { attached: event.attached } : {}),
-    ...(event.added !== undefined ? { added: event.added } : {}),
-    ...(event.type === 'start' && event.skills !== undefined && event.skills.length > 0 ? { skills: event.skills } : {}),
+  return {
+    words: event.type === 'start' ? event.prompt : event.text,
+    injected: [...(event.attached !== undefined ? splitParts(event.attached, event.attachedParts) : []), ...(event.added !== undefined ? [{ text: event.added }] : [])],
+    loaded,
   }
-  return Object.keys(sent).length > 0 ? sent : undefined
 }
 
 /** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */
@@ -252,7 +262,7 @@ export function backgroundFinished(events: readonly RunEvent[]): number {
     const ids = e.event.tasks.map(task => task.id)
     if (last === undefined) {
       // The agent woke after it: what it waits on is not known.
-      if (ids.length === 0 && events.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued'].includes(after.event.type))) return 0
+      if (ids.length === 0 && events.slice(at + 1).some(after => after.kind === 'driver' && !['notice', 'background', 'queued', 'unqueued', 'loaded'].includes(after.event.type))) return 0
       last = new Set(ids)
     }
     for (const id of ids) seen.add(id)
@@ -368,7 +378,7 @@ export function foldSteps(
  */
 export function shownAsRow(e: RunEvent): boolean {
   if (e.kind === 'session-update' || e.kind === 'usage' || e.kind === 'title' || isStopAct(e)) return false
-  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued')) return false
+  if (e.kind === 'driver' && (e.event.type === 'result' || e.event.type === 'tokens' || e.event.type === 'thinking' || e.event.type === 'background' || e.event.type === 'queued' || e.event.type === 'unqueued' || e.event.type === 'loaded')) return false
   if (e.kind === 'driver' && e.event.type === 'rate-limit') return e.event.limit.status !== 'allowed'
   return true
 }

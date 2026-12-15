@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
 import { updatePreferences } from '../lib/preferences.js'
-import { answersPrompt, continuationPrompt, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
+import { answersPrompt, continuationPrompt, joinParts, restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice } from '@openagt/hooks'
 import { formatClock, formatResetMoment } from '../lib/format-date.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../test-utils.js'
@@ -721,48 +721,71 @@ describe('EventList, the session being set up', () => {
   const prompt: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'go' } }
   const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Hello.' } }
 
-  test('a prompt with a sentence added after it shows the person\'s words alone, and "Sent with this message" under them opens to the sentence (#2527)', () => {
-    const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: 'When you finish, if you changed any file, commit your work.' } }
+  const commit = 'When you finish, if you changed any file, commit your work.'
+  /** Open the one "Sent prompt" of the chat: each part of the text the agent was sent, under who put it there. */
+  const openSent = (): (string | undefined)[][] => {
+    fireEvent.click(screen.getByRole('button', { name: 'Sent prompt' }))
+    return [...document.querySelectorAll('pre')].map(pre => [pre.closest('section')?.getAttribute('aria-label') ?? undefined, pre.textContent ?? undefined])
+  }
+
+  test('a prompt with a sentence added after it shows the person\'s words alone, and "Sent prompt" under them opens to the whole text, each part under who put it there (#2527, #2820)', () => {
+    const told: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix the typo', added: commit } }
     const { container } = render(<EventList events={[told, { kind: 'driver', event: { type: 'text', text: 'Fixed.' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByText('Fix the typo')).toBeTruthy()
     expect(container.textContent).not.toContain('When you finish')
-    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-    expect(container.querySelector('pre')?.textContent).toBe('When you finish, if you changed any file, commit your work.')
+    expect(openSent()).toEqual([['Your message', 'Fix the typo'], ['Injected by OpenAgent', commit]])
   })
 
-  test('"Sent with this message" opens to all OpenAgent sent after the person\'s words, in the order the agent read it, and the skills it gave the agent; a prompt with none has no such line', () => {
-    const found = 'What the check printed is below.\n[{"url":"https://example.test/1"}]'
-    const added = 'When you finish, if you changed any file, commit your work.'
-    const skills = [{ name: 'branches', description: 'Where your work goes.' }, { name: 'logs' }]
-    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: '/answer-comments', attached: found, added, skills } }
+  test('"Sent prompt" opens to all the agent was sent, in the order it read it, a plugin\'s part under its package; a prompt with nothing more has no such line', () => {
+    const parts = [{ text: 'Your repos:\n\n/lib' }, { text: 'A person answers.', plugin: '@openagt/ask' }]
+    const handed: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Fix it', ...joinParts(parts), added: commit } }
     const { container } = render(<EventList events={[handed, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    expect(screen.getByText('/answer-comments')).toBeTruthy()
-    expect(container.textContent).not.toContain('What the check printed')
-    const opens = screen.getAllByRole('button', { name: 'Sent with this message' })
-    expect(opens.length).toBe(1)
-    expect(opens[0]!.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(opens[0]!)
-    expect(opens[0]!.getAttribute('aria-expanded')).toBe('true')
-    expect(container.querySelector('pre')?.textContent).toBe(`${found}\n\n${added}`)
-    expect(within(screen.getByRole('region', { name: 'Skills' })).getAllByRole('listitem').map(item => item.textContent)).toEqual(['branches: Where your work goes.', 'logs'])
-    fireEvent.click(opens[0]!)
+    expect(container.textContent).not.toContain('A person answers')
+    const opens = screen.getByRole('button', { name: 'Sent prompt' })
+    expect(opens.getAttribute('aria-expanded')).toBe('false')
+    expect(openSent()).toEqual([
+      ['Your message', 'Fix it'],
+      ['Injected by OpenAgent', 'Your repos:\n\n/lib'],
+      ['Injected by plugin @openagt/ask', 'A person answers.'],
+      ['Injected by OpenAgent', commit],
+    ])
+    expect(opens.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.queryByRole('region', { name: 'User prompt' }), 'a prompt alone: no category over it').toBeNull()
+    fireEvent.click(opens)
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  test('a message read mid-turn says what went with it too: the sentence after it', () => {
-    const added = 'When you finish, if you changed any file, commit your work.'
-    const { container } = render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', added } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-    expect(container.querySelector('pre')?.textContent).toBe(added)
+  test("under the prompt its agent's program said it loaded for, \"Sent prompt\" has three categories: the user prompt, OpenAgent's words in the system prompt, and all else the agent has, which is the files, each with when it reads it, the MCP servers, the skills (#2820)", () => {
+    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'] }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+    const { container } = render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(container.textContent).not.toContain('AGENTS.md')
+    expect(openSent()).toEqual([['Your message', 'go'], ['Injected by OpenAgent', 'Give every wait a time limit.']])
+    const listed = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('listitem').map(item => item.textContent)
+    expect(listed('Files')).toEqual([
+      'AGENTS.md (agent always reads it)',
+      '~/.claude/CLAUDE.md (agent always reads it)',
+      'web/CLAUDE.md (agent reads it only if working inside web/)',
+      '.claude/rules/sql.md (agent reads it only if working on db/** or *.sql)',
+    ])
+    expect(listed('MCP servers')).toEqual(['chrome-devtools', 'docsSearch first.', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
+    expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
+    const parts = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading').map(heading => heading.textContent)
+    expect(parts('User prompt')).toEqual(['User prompt', 'Your message'])
+    expect(parts('System prompt')).toEqual(['System prompt', "Injected by OpenAgent (after the agent's built-in system prompt)"])
+    expect(parts('Additional context')).toEqual(['Additional context', 'Files', 'MCP servers (agent always reads the following MCP descriptions)', 'Skills (agent always reads the following skill descriptions)'])
+  })
+
+  test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {
+    const by = { login: 'brillout', name: 'Rom' }
+    render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', attached: 'This message is from Rom.', added: commit, by } }]} person="suleimansh" setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(openSent()).toEqual([['Message from Rom', 'And the footer'], ['Injected by OpenAgent', 'This message is from Rom.'], ['Injected by OpenAgent', commit]])
   })
 
   test("an answer to the agent's question says OpenAgent's own words for it, and what went after them", () => {
     const words = continuationPrompt('Which way?', 'Left')
-    const added = 'When you finish, if you changed any file, commit your work.'
-    const { container } = render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added: commit } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
-    fireEvent.click(screen.getByRole('button', { name: 'Sent with this message' }))
-    expect(container.querySelector('pre')?.textContent).toBe(`${words}\n\n${added}`)
+    expect(openSent()).toEqual([["Your answer, in OpenAgent's words", words], ['Injected by OpenAgent', commit]])
   })
 
   test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {

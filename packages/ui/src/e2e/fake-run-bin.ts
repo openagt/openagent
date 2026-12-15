@@ -39,18 +39,18 @@
 //             message): the coding agent puts a board answering it, beside the one asked about,
 //             and answers in the comment's thread, with the real designs command. Asked for
 //             another try at it ("Rethink this"), it does the same in another colour.
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { execFile, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { FakeDriver, Told, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { BACKGROUND_WAITS, FakeDriver, Told, loadedEvent, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
-import { agentBranchName, attachCheckout, createCheckout, openScratch, OWN_SKILL, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
-import { givenSkills } from '@openagt/skills'
+import { agentBranchName, attachCheckout, createCheckout, openScratch, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { CART_DESIGN, designJsonOf } from './demo-designs.js'
 
 /** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */
@@ -283,6 +283,13 @@ async function recorded(id: string): Promise<RunCard> {
   }
 }
 
+/** What the scripted agent's program says it loaded: the project's AGENTS.md, two MCP servers, one of them with no login, and the skills in the checkout, the project's and the one linked in. */
+async function loadedIn(checkout: string): Promise<DriverEvent> {
+  const skills = join(checkout, '.claude', 'skills')
+  const names = (await readdir(skills).catch(() => [])).filter(name => existsSync(join(skills, name, 'SKILL.md')))
+  return loadedEvent({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) }, { cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })
+}
+
 /** One session of the run in `checkout`: the prompt, the log, the inbox, the record, the reclaim. */
 async function session(id: string, checkout: string, prompt: string, card: Omit<RunCard, 'status'>, continued: boolean): Promise<void> {
   const dir = join(checkout, OPENAGENT_DIR)
@@ -298,13 +305,12 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   pausable(stop)
 
   const { id: _id, ...startCard } = card
-  // The sentence its level adds, and the skills linked in its checkout, as agent-runner hands them: what the conversation does not have yet.
+  // The sentence its level adds, as agent-runner hands it: when the conversation does not have it yet.
   const told = Told.from(continued ? ((await readDiary(repo, id)) ?? []) : [], FAKE_SESSION)
   const publish = card.caller?.['publish']
   const level = addedLine(isPublish(publish) ? publish : undefined)
   const added = told.newSentence(level)
-  const skills = told.newSkills(await givenSkills(checkout, [OWN_SKILL]))
-  const extras = { ...(added !== undefined ? { added } : {}), ...(skills.length > 0 ? { skills } : {}) }
+  const extras = added !== undefined ? { added } : {}
   // It answers the person's words: what OpenAgent sent after them is not theirs.
   const words = (said: string): string => (level !== undefined && said.endsWith(`\n\n${level}`) ? said.slice(0, -level.length - 2) : said)
   const driver = new FakeDriver({
@@ -315,6 +321,10 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   })
   const driverSession = await driver.start({ cwd: checkout, signal: stop.signal, log: { dir, card: { id, ...startCard }, continue: continued } })
   const log = driverSession.log!
+  // Its program says what it loaded after each prompt, as a real one does.
+  const record = log.record.bind(log)
+  const loaded = await loadedIn(checkout)
+  log.record = async event => void (await Promise.all([record(event), ...(event.type === 'start' ? [record(loaded)] : [])]))
   // The name its starter asked for, taken beside the first turn as agent-runner takes it: the page
   // shows it for a while from the starter, and for good once the run's record has it. The scripted
   // agent asks no name of its own when the starter got none.

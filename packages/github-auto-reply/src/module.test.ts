@@ -48,13 +48,13 @@ test("each leg says that OpenAgent brings the run its pull requests' comments an
   const leg = (resume?: RunContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as RunContext
   const first = leg()
   await step!.run(first)
-  assert.deepEqual(first.context, [BRINGS_COMMENTS])
+  assert.deepEqual(first.context, [{ text: BRINGS_COMMENTS }])
   assert.equal(first.env[OWED_ENV], owedPath('/projects/p', 'r1'))
   assert.match(BRINGS_COMMENTS, /do not look for new ones on GitHub yourself/)
   assert.match(BRINGS_COMMENTS, /`github-auto-reply owed done <its address>`/)
   const resumed = leg({ text: 'go on' })
   await step!.run(resumed)
-  assert.deepEqual(resumed.context, [BRINGS_COMMENTS], 'said again: the session drops it where the conversation has it, and a fresh conversation gets it')
+  assert.deepEqual(resumed.context, [{ text: BRINGS_COMMENTS }], 'said again: the session drops it where the conversation has it, and a fresh conversation gets it')
   assert.equal(resumed.env[OWED_ENV], owedPath('/projects/p', 'r1'))
 })
 
@@ -163,7 +163,7 @@ test("#2770: a run woken by the reply row of another project, in its own project
   const leg = { id, project: app, options, env: {}, context: [], resume: { text: '/reply' } } as unknown as RunContext
   for (const step of await hooks.steps({ project: app, options })) await step.run(leg)
   assert.equal(leg.env[OWED_ENV], owedPath(app.dir, id), "its owed list, in its own project's, where the check writes it")
-  assert.ok(leg.context.includes(BRINGS_COMMENTS), 'told how to clear one')
+  assert.ok(leg.context.some(part => part.text === BRINGS_COMMENTS), 'told how to clear one')
 })
 
 test("a red check on its own pull request is the agent's job until green: one not of its change is re-run once, one red again fixed or said plainly it cannot be; the skill and the press that asks for a fix say it in the same words (#2800)", async () => {

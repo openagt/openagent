@@ -23,7 +23,7 @@ export const BRINGS_COMMENTS =
 async function bringsComments(ctx: RunContext): Promise<void> {
   const dir = ctx.project?.dir ?? sessionsHome()
   ctx.env[OWED_ENV] = owedPath(dir, ctx.id)
-  ctx.context.push(BRINGS_COMMENTS)
+  ctx.context.push({ text: BRINGS_COMMENTS })
   if (ctx.resume === undefined && ctx.for !== undefined) {
     // Kept by the account the check started it as; with none, the account runs use, which the run's profile may have named since.
     const account = ctx.options.github?.account

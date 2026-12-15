@@ -76,7 +76,7 @@ test("the agent is told where the copies of its repos made for this start are, i
   const facts = (copied: typeof made) => ({ 'git-branches': { copies: { folder: '/sessions/s1', branch: 'agent-s1', made: copied } } }) as unknown as RunContext['facts']
   const ctx = run({ project, facts: facts(made) })
   await told(ctx)
-  assert.deepEqual(ctx.context, ['Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.'])
+  assert.deepEqual(ctx.context, [{ text: 'Context: this session has its own copy of a repo, on the branch agent-s1: /sessions/s1/lib (copied from /repos/lib). Read and change it there, not in the folder copied from.' }])
   for (const none of [run({ project, facts: facts([]) }), run({ facts: facts(made) }), run({ project })]) {
     await told(none)
     assert.deepEqual(none.context, [])

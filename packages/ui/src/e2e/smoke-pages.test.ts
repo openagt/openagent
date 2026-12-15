@@ -128,7 +128,7 @@ test("the demo's project holds its own files alone, and its commits are its pers
   // Its origin stands outside its folder: listed among its files, a bare repository's own (HEAD, config, hooks/…) were offered by the message box's #.
   const files = await demo().call<string[]>('onProjectFiles', demo().project.id)
   assert.ok(files.includes('README.md'), 'its files are listed')
-  assert.deepEqual(files.filter(file => file !== 'README.md' && !file.startsWith('.claude/')), [])
+  assert.deepEqual(files.filter(file => !['README.md', 'AGENTS.md', 'checkout/AGENTS.md'].includes(file) && !file.startsWith('.claude/')), [])
   // A commit by anyone else is one more member on the Overview's card.
   const authors = (await git(demo().project.cwd, 'log', '--format=%an <%ae>', 'main')).trim().split('\n')
   assert.deepEqual([...new Set(authors)], ['Demo <demo@example.invalid>'])

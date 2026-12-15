@@ -5,6 +5,7 @@ export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyO
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
 // What an adapter package builds its driver with: the event stream, the framing and stop
 // signals, and reading a file back (the log and the end of a turn are exported above).
+export { conversationLines, loadedEvent, withInstructions, type Loaded } from './loaded.js'
 export { makeEmit, promptExtras, promptSent, startEvent, type PromptExtras, combineFraming, combineSignals, readWorkspaceFile, oneLine, cutOutput, callArgument, lineCount, patchSize, hunkLines, OUTPUT_MAX } from './session-support.js'
 export { ConversationGoneError, continuingTurn } from './gone.js'
 export { readyPrompt } from './ready-prompt.js'
@@ -76,7 +77,7 @@ export { AGENT_ID_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isS
 // The models a coding agent offers, as its adapter asks it once per account.
 export { modelsAskedOnce, modelsOnAccounts, modelsAccountOf, firstAccountOf, modelsOf, type AgentModels, type ModelsAccount, type ModelsAsked, type ModelsRead } from './models.js'
 export { NAME_FILE_ENV, givenName, nameHandOver } from './engine/title.js'
-export { addedLine } from './engine/session.js'
+export { addedLine, BACKGROUND_WAITS } from './engine/session.js'
 export { Told } from './engine/told.js'
 // The coding agents' accounts and their rotation (#2394): the lists, the order runs take them in,
 // the limits, and the next free one taking over a turn at a usage limit.

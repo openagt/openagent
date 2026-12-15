@@ -1,4 +1,5 @@
 import { cn } from '../lib/utils.js'
+import { Code } from './Code.js'
 import { MiddleCut } from './MiddleCut.js'
 
 /**
@@ -10,10 +11,10 @@ export function PathStrip({ path, className }: { path: string; className?: strin
   const head = cut > 0 ? path.slice(0, cut) : ''
   const tail = cut > 0 ? path.slice(cut) : path
   return (
-    <code title={path} className={cn('inline-flex max-w-full min-w-0 rounded-sm bg-muted px-1 align-bottom font-mono text-xs text-foreground', className)}>
+    <Code title={path} className={cn('inline-flex max-w-full min-w-0 align-bottom', className)}>
       {/* The folders take the whole shortage before the name gives any. */}
       <span className="min-w-0 shrink-[1000000] truncate">{head}</span>
       <MiddleCut text={tail} />
-    </code>
+    </Code>
   )
 }

@@ -16,6 +16,10 @@ test('a question closes when the agent goes on, and a later one opens again', ()
   assert.equal(pendingChoices([ASK, SAID, { ...ASK, title: 'And now?' } as RunEvent]).at(-1)?.title, 'And now?')
 })
 
+test('what the agent’s program loaded, said late, leaves the question open (#2820)', () => {
+  assert.equal(pendingChoices([ASK, { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [] } }, { kind: 'end', ok: false, waiting: true }]).length, 1)
+})
+
 test('a run that ends for good takes its question with it: nobody would read the pick (#1359)', () => {
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: false, stopped: true }]), [])
   assert.deepEqual(pendingChoices([ASK, { kind: 'end', ok: true }]), [])

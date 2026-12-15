@@ -7,6 +7,7 @@
 import type { AgentCalls } from './calls.js'
 import type { RunOptions } from './run.js'
 import type { TeamCaller } from './team.js'
+import type { PartLength, ToldPart } from './told-part.js'
 import type { By } from './by.js'
 
 /**
@@ -298,10 +299,30 @@ export interface ReadyPrompt {
   cancel(): void
 }
 
-/** A skill a caller gave the agent where it works, as the agent's harness lists it: its name, and the line it decides to use it by. */
+/** A skill an agent's program lists to it: its name, and the line the agent decides to use it by, when the program says it. */
 export interface ListedSkill {
   name: string
   description?: string
+}
+
+/**
+ * An instruction file of an agent's, by the path a person reads (`AGENTS.md`, `~/.claude/CLAUDE.md`). `only`: the folder
+ * (`web/`) or the globs (`*.css`) it is for, when the agent reads it only once it works there; none for one it always reads.
+ */
+export interface ListedFile {
+  path: string
+  only?: string[]
+}
+
+/**
+ * An MCP server an agent's program has: its name; why it gives the agent no tools, when it does not: it needs the
+ * person's login, or it failed to connect; and what the agent always reads of the server's own `instructions`, when it
+ * has some and the program keeps them.
+ */
+export interface ListedServer {
+  name: string
+  without?: 'login' | 'connection'
+  instructions?: string
 }
 
 /** Per-prompt overrides. */
@@ -346,23 +367,18 @@ export interface DriverPromptOptions {
    */
   added?: string
   /**
-   * A text the caller hands the agent with this one prompt: the agent reads it after the prompt
+   * What the caller hands the agent with this one prompt, part by part: the agent reads them after the prompt
    * and before the added sentence, each after an empty line. No inbox line this prompt goes on to
-   * send carries it. The `start` event names it apart from the prompt, like the added sentence.
+   * send carries them. The `start` event names them apart from the prompt, like the added sentence, as one
+   * text and who told each part of it ({@link joinParts}).
    */
-  attached?: string
+  attached?: ToldPart[]
   /**
    * What the scheduler's check found that started the run, as {@link attached} begins with it: the
    * `start` event names it apart too, so a reader shows the scheduler's words without what the run's
    * modules hand every conversation after them. The agent reads it only in `attached`.
    */
   found?: string
-  /**
-   * The skills the caller gave the agent where it works, said with this one prompt: their files are
-   * in its folder, and its harness lists each by its name and description to the agent. Nothing of
-   * them goes in the prompt's text; the `start` event names them, so a reader shows them with it.
-   */
-  skills?: ListedSkill[]
   /**
    * The images the person's message goes with, by the names this computer keeps them under
    * (`@openagt/agent-driver`'s image store): the agent looks at them with this one prompt. No inbox
@@ -626,9 +642,10 @@ export type DriverEvent =
    * A message the person sent while the agent worked reached it now, between two of its steps:
    * `id` is the one its inbox line carried. The agent read it with what it was doing, in the same
    * turn, so a reader shows it here, where it landed. `attached` and `added` are what the caller
-   * handed over with it and put after it, as a `start` event names them, and `by` who sent it.
+   * handed over with it and put after it, as a `start` event names them, `attachedParts` who told
+   * each part of `attached`, and `by` who sent it.
    */
-  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; added?: string; by?: By }
+  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: By }
   /**
    * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
@@ -637,8 +654,16 @@ export type DriverEvent =
   | { type: 'queued'; id: string; text: string; images?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `added` the sentence the caller put after it ({@link DriverPromptOptions.added}), `skills` the skills it gave the agent with it ({@link DriverPromptOptions.skills}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
-  | { type: 'start'; prompt: string; attached?: string; found?: string; added?: string; skills?: ListedSkill[]; images?: string[]; by?: By }
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
+  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; by?: By }
+  /**
+   * What the agent reads beside its prompt, as its own program says it loaded it for the conversation (#2820):
+   * `files`, the instruction files, with the project's other ones, which the agent reads only if it works where they
+   * apply; `servers`, its MCP servers; `skills`, the skills it lists to the agent; and `system`, the caller's own words in
+   * its system prompt. Said by each process that keeps a log once its agent is at work, and again as its
+   * turn ends, an MCP server having maybe connected between; the log keeps it when it changed.
+   */
+  | { type: 'loaded'; files: ListedFile[]; servers: ListedServer[]; skills: ListedSkill[]; system?: string }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down
