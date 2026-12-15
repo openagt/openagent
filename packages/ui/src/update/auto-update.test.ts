@@ -43,7 +43,7 @@ test('off, it looks a while after the start and every so often, and updates noth
   await new Promise(resolve => setTimeout(resolve, 5))
   assert.equal(seen.ticks, 0, 'not while it starts')
   await until(() => seen.ticks > LOOKS_EVERY)
-  assert.deepEqual(seen.updates, [], 'off by default')
+  assert.deepEqual(seen.updates, [], 'none while off')
   assert.ok(seen.checks >= 2, 'looked at its first tick, and again')
   assert.ok(seen.checks <= Math.ceil(seen.ticks / LOOKS_EVERY), 'not at every tick')
   seen.on = true

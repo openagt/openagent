@@ -4,14 +4,14 @@ import type { Updater } from './updater.js'
 /**
  * OpenAgent looks for its updates by itself (#2452): a minute after it starts and every hour after,
  * so the Settings gear's dot says one is out; and with the owner's switch on, every few minutes, updating itself once one is, its
- * sessions pausing and going on as for an update pressed. The switch is off by default.
+ * sessions pausing and going on as for an update pressed. The switch is on until the owner turns it off (#2823).
  */
 
 /** The owner's switch, of this computer: "Update automatically". */
 export const UPDATE_AUTOMATICALLY = defineSetting<boolean>({
   key: 'openagent.update-automatically',
   scope: 'computer',
-  default: false,
+  default: true,
   parse: value => (typeof value === 'boolean' ? value : undefined),
 })
 

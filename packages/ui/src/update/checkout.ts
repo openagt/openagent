@@ -179,7 +179,8 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
       const to = await git(opts.home, ['rev-parse', `refs/remotes/origin/${MAIN}`])
       // What runs lacks none of main's commits when it runs main, or main and commits of its own past it.
       const behind = Number(await git(opts.home, ['rev-list', '--count', `${await headOf(opts.running)}..${to}`]))
-      return { to, behind }
+      // The launcher starts a checkout with commits of its own as it is, whatever is built (`runningFolder`).
+      return { to, behind, diverged: !(await isAncestor(opts.home, await headOf(opts.home), to)) }
     },
     async folder(to) {
       return buildFolder(await buildsOf(opts.home), to)
