@@ -269,6 +269,15 @@ function drivenProcess() {
 
 const tick = (ms = 20) => new Promise(resolvePromise => setTimeout(resolvePromise, ms))
 
+/**
+ * Waits until `done` holds, at most `ms`. A turn reads its inbox every 250 ms, later on a busy
+ * computer: a test waits for what the read does, never for a fixed time (a CI runner read nothing
+ * in 400 ms).
+ */
+async function until(done: () => boolean, ms = 5000): Promise<void> {
+  for (const end = Date.now() + ms; !done() && Date.now() < end; ) await tick()
+}
+
 test('a stop the agent can be asked for ends the turn as stopped, not failed, and kills nothing', async () => {
   const agent = drivenProcess()
   let asked = 0
@@ -380,7 +389,8 @@ test('the inbox is read while the turn runs: a message goes to the agent at once
   // Queued after the Send now: nobody asked for it before the turn's end.
   await appendInbox(inbox, { kind: 'message', text: 'After.', id: 'b', later: true })
   await appendInbox(inbox, { kind: 'stop-task', task: 'b6pgvzpj0' })
-  await tick(400)
+  // The task's ■ is the inbox's last line: once it went, every line before it was read.
+  await until(() => stoppedTasks.length > 0)
   assert.deepEqual(steered.map(m => m.id), ['a', 'c', 'd'], 'every message not for later went to the agent')
   assert.deepEqual(steered[0], { id: 'a', text: 'Now.', words: 'Now.\n\nCommit your work.', added: 'Commit your work.', by: { login: 'brillout', name: 'Rom' } }, 'the sentence after it is named apart, and who sent it, for the parser to say when it landed')
   assert.deepEqual(withdrawn, ['c'])
@@ -420,17 +430,18 @@ test('Send now on a message queued for after the turn hands that one to the agen
   await appendInbox(inbox, { kind: 'message', text: 'Also after.', id: 'r', later: true })
   await appendInbox(inbox, { kind: 'message', text: 'Not this one.', id: 'x', later: true })
   await appendInbox(inbox, { kind: 'cancel', id: 'x' })
-  await tick(400)
+  await until(() => queue().length === 4)
   assert.deepEqual(steered, [], 'queued: they wait for the turn to end')
   assert.deepEqual(queue(), ['queued q: After the turn.', 'queued r: Also after.', 'queued x: Not this one.', 'unqueued x'], 'each is said as it is held, and the one taken back as it goes: its page reads them from the log')
   await appendInbox(inbox, { kind: 'now' })
-  await tick(400)
+  await until(() => hurried === 1)
   assert.deepEqual(steered, [], 'a Send now of the others hands no queued one over')
   await appendInbox(inbox, { kind: 'now', id: 'q' })
   await appendInbox(inbox, { kind: 'now', id: 'q' })
   await appendInbox(inbox, { kind: 'now', id: 'x' })
   await appendInbox(inbox, { kind: 'message', text: 'Plain Enter.', id: 'enter' })
-  await tick(400)
+  // Enter is the last line, and the second message to go: once it went, every Send now before it was read.
+  await until(() => steered.length === 2)
   assert.deepEqual(steered, [
     { id: 'q', words: 'After the turn. (steered)' },
     { id: 'enter', words: 'Plain Enter. (steered)' },
