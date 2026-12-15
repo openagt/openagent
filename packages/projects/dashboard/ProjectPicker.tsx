@@ -486,7 +486,7 @@ type Source = 'github' | 'url' | 'folder' | 'new'
 const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plus }[] = [
   { source: 'github', label: 'GitHub repository', detail: 'Your repos, and the accounts shared with you', Icon: Github },
   { source: 'url', label: 'Git URL', detail: 'Clone from any address', Icon: Link2 },
-  { source: 'folder', label: 'Folder on this machine', detail: 'A repo that\u2019s already here', Icon: FolderOpen },
+  { source: 'folder', label: 'Folder on this machine', detail: 'Code that\u2019s already here', Icon: FolderOpen },
   { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
 ]
 
@@ -518,7 +518,11 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
   useEffect(() => inputRef.current?.focus(), [view])
   useEffect(() => () => opener.current?.focus(), [opener])
 
-  const repoGroups = choices.groups.filter(group => (view === 'github' ? group.value !== HERE : view === 'folder' ? group.value === HERE : true))
+  // "Folder on this machine" lists folders: each by its path, where the lists that mix them with a host's repos say its address (#2817).
+  const repoGroups =
+    view === 'folder'
+      ? choices.groups.filter(group => group.value === HERE).map(group => ({ ...group, label: 'Folders with a Git repo', items: group.items.map(row => (row.pick.kind === 'repo' ? { ...row, detail: row.pick.path } : row)) }))
+      : choices.groups.filter(group => view !== 'github' || group.value !== HERE)
   const groups: DialogGroup[] =
     view === 'start' && !typed.trim() ? [{ value: 'sources', label: 'Start from', items: SOURCES.map(one => ({ value: `source:${one.source}`, label: one.label, source: one.source })) }] : asDialog(repoGroups)
   const back = () => {
@@ -596,10 +600,10 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
                 >
                   <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
                     <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <Combobox.Input ref={inputRef} aria-label="Search repos" placeholder={view === 'folder' ? 'Search the repos on this machine' : 'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    <Combobox.Input ref={inputRef} aria-label={view === 'folder' ? 'Search folders' : 'Search repos'} placeholder={view === 'folder' ? 'Search the folders on this machine' : 'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                   </div>
                   <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
-                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">No repo by that name. Paste its address to add it.</Combobox.Empty>
+                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">{view === 'folder' ? 'No folder by that name.' : 'No repo by that name. Paste its address to add it.'}</Combobox.Empty>
                     <Combobox.List>
                       {(group: DialogGroup) => (
                         <Combobox.Group key={group.value} items={group.items}>
@@ -633,16 +637,17 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
                       choices.where
                         .filter(one => (view === 'folder' ? `where:${one.key}` === HERE : `where:${one.key}` !== HERE))
                         .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
-                    {view === 'folder' && (
-                      <div className="mt-1 border-t border-hairline pt-1">
-                        <button type="button" onClick={() => choices.addProject()} className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}>
-                          <FolderOpen className="size-4 shrink-0" aria-hidden />
-                          <span>Choose a folder…</span>
-                        </button>
-                        <AddFolder choices={choices} />
-                      </div>
-                    )}
                   </div>
+                  {/* Under the list, not at its end: any folder can be picked, however many are listed. */}
+                  {view === 'folder' && (
+                    <div className="border-t border-hairline p-1.5">
+                      <button type="button" onClick={() => choices.addProject()} className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}>
+                        <FolderOpen className="size-4 shrink-0" aria-hidden />
+                        <span>Choose a folder…</span>
+                      </button>
+                      <AddFolder choices={choices} />
+                    </div>
+                  )}
                   <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
                     <span>
                       <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
