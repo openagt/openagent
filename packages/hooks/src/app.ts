@@ -190,6 +190,11 @@ export interface AttentionItem {
   mark?: AttentionMark
   fix?: AttentionFix
   /**
+   * An item about the run to start that says, with its press, a line of that run's host's check
+   * (`RunReadiness.problems`) in its own words: that line, which the box then leaves out.
+   */
+  problem?: string
+  /**
    * A `note` about this computer that is an update of something on it (a coding agent's newer
    * version): the shell says it on the Settings gear, as OpenAgent's own, a dot while it is out and
    * a badge while it installs (`updating`). Its `fix` opens the Settings entry its press is in.

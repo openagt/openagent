@@ -30,7 +30,8 @@ import { SetupItemsLine } from './Attention.js'
 // (#2394). The editor + control row are the shared Composer (#721); this form owns the submit.
 // What would stop the run (a coding agent not installed or logged out) is said before the Start,
 // from the check of the host the run goes to: this computer's, or the one picked in "Runs on". The
-// line a press fixes is said with its press inside: logging the agent in here. All of it is said
+// line a press fixes is said with its press inside: logging the agent in here, or, as a module's
+// item about the run says it in the check's place, connecting GitHub. All of it is said
 // above the box, over the page, where the Start's own line is: the box does not move when it
 // comes or goes.
 // The Context picker (#439/#314) gives the run files to look at: the picked files ride the prompt as
@@ -109,7 +110,9 @@ export function StartAgentForm({
   const host = hostTarget(useRunHosts(noProject ? null : projectId), useSelectedHost())
   // What would stop a run these picks start on this computer, as the modules say it (`app.attention`):
   // said above the box, each with its fix. A host beside this computer says what stops a run there itself, in its check.
-  const attention = useAttention(projectId, host ? undefined : options)
+  // Asked again at once when one of their presses ran (an account added), not at the next poll.
+  const [fixed, setFixed] = useState(0)
+  const attention = useAttention(projectId, host ? undefined : options, fixed)
   // A project with no remote can publish nothing: its picks stop at the commit.
   const remote = launcher?.remote ?? true
   // The project as a place is given it, once the launcher is read: whether it has a remote is what a
@@ -123,6 +126,8 @@ export function StartAgentForm({
   // fixed: the host's own check says what is still in the way. Not as the modules' word first comes
   // in, which only found what stops it: the check was asked twice on every load.
   const runItems = (attention ?? []).filter(item => item.scope === 'run').length
+  // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
+  const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'run' && item.problem !== undefined ? [item.problem] : [])))
   const fixes = useTimesFewer(runItems)
   const readiness = useLoaded(() => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, options)), null, [projectId, JSON.stringify(options), fixes, host?.id])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
@@ -212,11 +217,11 @@ export function StartAgentForm({
             {error && !readiness?.problems.length && <Refusal {...said(error)} />}
             {/* What the host's check says its agent's own fix is for, a module's item about the run says, with its press. */}
             {readiness?.problems
-              .filter(problem => !(problem === readiness.fix?.problem && runItems > 0))
+              .filter(problem => !(problem === readiness.fix?.problem && runItems > 0) && !answered.has(problem))
               .map(problem => (
                 <Refusal key={problem} {...said(problem)} />
               ))}
-            <SetupItemsLine items={attention ?? []} projectId={projectId} />
+            <SetupItemsLine items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
             {readiness?.warnings.map(warning => (
               <p key={warning} role="alert" className="flex items-start gap-2 rounded-lg bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--color-background))] px-3 py-2 text-sm text-foreground">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
