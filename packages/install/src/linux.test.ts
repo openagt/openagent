@@ -6,8 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
 import { LOOPBACK_ADDRESS } from './address.js'
-import { SYSTEM_STORE, adminInstallScript, adminUninstallScript, certificateStores, dashboardLogo, dashboardUnit, desktopEntry, portRule, portUnit, unitWord } from './linux.js'
-import { installPackagesLine, installPackagesScript } from './packages.js'
+import { SYSTEM_STORE, adminInstallScript, adminUninstallScript, certificateStores, dashboardLogo, dashboardUnit, desktopEntry, installPackagesLine, installPackagesScript, portRule, portUnit, unitWord } from './linux.js'
 
 test('a unit file word keeps quotes, backslashes, % and, on a command line, $ as they are', () => {
   assert.equal(unitWord('/a b/"c"\\d 100%'), '"/a b/\\"c\\"\\\\d 100%%"')
@@ -49,10 +48,10 @@ test('the logo is the colored one in the @openagt/ui the dashboard runs with', a
 test('the port rule touches the address alone, in a table of its own, and loads again after the firewall’s', () => {
   assert.equal(
     portRule(),
-    `add table ip openagent; flush table ip openagent; add chain ip openagent output { type nat hook output priority -100 ; }; add rule ip openagent output ip daddr ${LOOPBACK_ADDRESS} tcp dport 443 redirect to :${SECURE_PORT}; add rule ip openagent output ip daddr ${LOOPBACK_ADDRESS} tcp dport 80 dnat to ${LOOPBACK_ADDRESS}:4200`,
+    `add table ip openagent; flush table ip openagent; add chain ip openagent output { type nat hook output priority -100 ; }; add rule ip openagent output ip daddr ${LOOPBACK_ADDRESS} tcp dport 443 redirect to :${SECURE_PORT}`,
   )
   const unit = portUnit()
-  assert.match(unit, new RegExp(`^ExecStart=nft "add table ip openagent; .*redirect to :${SECURE_PORT}; .* dnat to ${LOOPBACK_ADDRESS}:4200"$`, 'm'))
+  assert.match(unit, new RegExp(`^ExecStart=nft "add table ip openagent; .*redirect to :${SECURE_PORT}"$`, 'm'))
   assert.match(unit, /^ExecStop=nft "delete table ip openagent"$/m)
   assert.match(unit, /^After=nftables.service firewalld.service$/m)
   assert.match(unit, /^PartOf=nftables.service$/m)

@@ -5,7 +5,7 @@ import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { copyHome, findCopiedRun, findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { callerEnv, guestOf, originUrl, readSecurity, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
+import { callerEnv, guestOf, originUrl, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
 import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
@@ -98,7 +98,6 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
   const host = hostname()
   return {
     state,
-    paused: readSecurity().automationsPaused === true,
     schedule,
     host,
     now,
@@ -292,7 +291,7 @@ export async function stopScheduler(repo: string, opts: { unlessKeepAlive?: bool
 export type StatusCommand = ListedCommand & { lastRun?: LastRun; untracked?: true; notOn?: string }
 
 /** What `status` answers: the state, whether its process is alive, the schedule as the project's files say it now, and each coding agent's accounts on this computer by name, which a command's runs can be picked to start on. */
-export type Status = State & { running: boolean; /** The computer's automations are paused, its VM being on ({@link PAUSED}). */ paused?: true; schedule: StatusCommand[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
+export type Status = State & { running: boolean; schedule: StatusCommand[]; unreadable: Unlisted[]; codingAccounts: Record<AgentName, string[]> }
 
 /**
  * `status`: the state, whether its process is alive, and the schedule read now, each command with
@@ -316,7 +315,7 @@ export async function schedulerStatus(repo: string, git: GitRunner, settings?: S
     })),
   )
   const codingAccounts = Object.fromEntries(AGENTS.map(agent => [agent, agentAccounts(agent).map(account => account.name)])) as Record<AgentName, string[]>
-  return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), ...(readSecurity().automationsPaused ? { paused: true as const } : {}), schedule: commands, unreadable: schedule.unreadable, codingAccounts }
+  return { ...state, running: state.pid !== undefined && isPidAlive(state.pid), schedule: commands, unreadable: schedule.unreadable, codingAccounts }
 }
 
 function describe(record: TickRecord): string[] {

@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { TLSSocket } from 'node:tls'
-import { hostnameFromHostHeader, isOwnHost } from '../loopback-host.js'
+import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
 import { certificateNames } from '@openagt/hooks/secure-address'
 import { setDashboardContext, type DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS, RPC_EVENT_STREAM } from '../dashboard-rpc/index.js'
@@ -15,25 +15,32 @@ import { somethingChanged } from './kept-reads.js'
 /**
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
  * header to every cross-site request, so we reject any POST whose Origin is not this
- * same server — otherwise a page on `evil.com` could `fetch()` the localhost dashboard and start or
- * steer a run, and so could a page another program serves on this computer: an app an agent made,
- * in the VM or beside it, on another port of `localhost` or another address of this computer's. An
- * absent Origin means a non-browser caller (curl, the test suite) with no ambient session to abuse,
- * so it passes. Lives here beside the mount, its only caller.
+ * same server (or a loopback host) — otherwise a page on `evil.com` could `fetch()` the
+ * localhost dashboard and start or steer a run. An absent Origin means a non-browser caller
+ * (curl, the test suite) with no ambient session to abuse, so it passes. Lives here beside
+ * the mount, its only caller.
  */
 export function isSameOriginRequest(req: IncomingMessage): boolean {
   const origin = req.headers.origin
   if (!origin) return true
   const host = req.headers.host
-  return host !== undefined && (origin === `http://${host}` || origin === `https://${host}`)
+  if (host && (origin === `http://${host}` || origin === `https://${host}`)) return true
+  let hostname: string
+  try {
+    hostname = new URL(origin).hostname
+  } catch {
+    return false // malformed Origin: treat as cross-origin
+  }
+  return isLoopbackHost(hostname)
 }
 
 /**
- * The third guard: a call says its body is JSON. A browser sends another origin's POST without
+ * The third guard: a call says its body is JSON. {@link isSameOriginRequest} lets every loopback
+ * origin pass, whatever its port, so a page another program serves on this computer (an app an
+ * agent previews, a dev server) is let through it. A browser sends such a page's POST without
  * asking only while its content type is one a plain form can have, and JSON is none of them:
  * with JSON it asks first, this server never says yes, and the call is not sent. So a call that
- * is not JSON is refused, and no page of another origin can make one, not even from a browser that
- * says no Origin.
+ * is not JSON is refused, and no page of another origin can make one, not even blind.
  */
 export function isJsonRequest(req: IncomingMessage): boolean {
   return /^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')
@@ -47,8 +54,8 @@ export function isJsonRequest(req: IncomingMessage): boolean {
  *
  * The `Host` header is what still gives the attacker away: it carries the name the browser was
  * asked for (`evil.com`), not the address it resolved to. The dashboard listens on this
- * computer's own address only, so the only `Host` a real user's browser can send is one of its own
- * names ({@link isOwnHost}) — anything else is a rebound name and is rejected. An absent `Host` is rejected too:
+ * computer's own address only, so the only `Host` a real user's browser can send is a loopback
+ * one — anything else is a rebound name and is rejected. An absent `Host` is rejected too:
  * HTTP/1.1 requires it, and every browser sends it.
  *
  * The one other name let in is the secure address's (#1919), and only over its HTTPS: a rebound
@@ -59,7 +66,7 @@ export function isExpectedHost(req: IncomingMessage): boolean {
   const header = req.headers.host
   if (header === undefined || header === '') return false
   const name = hostnameFromHostHeader(header)
-  return isOwnHost(name) || ownCertificateNames(req).includes(name)
+  return isLoopbackHost(name) || ownCertificateNames(req).includes(name)
 }
 
 /** Whether this request came to the secure address (#1919): over its HTTPS, by its name. */

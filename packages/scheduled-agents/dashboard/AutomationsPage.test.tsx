@@ -2663,10 +2663,3 @@ describe('a row with each', () => {
     }
   })
 })
-
-test("while the computer's automations are paused, the page says so over its projects, and each row that is on says why it does not start", async () => {
-  const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, paused: true } }))
-  show(host, [GEMSTACK, OTHER])
-  expect((await screen.findAllByRole('note')).length).toBe(1)
-  expect(screen.getAllByText('Does not start: automations are paused on this computer').length).toBe(2)
-})

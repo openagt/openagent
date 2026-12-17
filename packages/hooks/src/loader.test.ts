@@ -274,35 +274,6 @@ test('a second skill, coding agent or host of one name is left out and told; a h
   ])
 })
 
-test('the warnings are the modules\' in order, each with who said it; one that could not look says the read is not whole, and "Check again" is told', async () => {
-  const errors: HandlerError[] = []
-  const asked: unknown[] = []
-  let broken = false
-  const hooks = hooksOf(
-    [
-      { module: defineModule({ name: 'github', hooks: { 'app.warnings': args => (asked.push(args), [{ id: 'gh', critical: true, words: '@ann is signed in with gh' }]) } }) },
-      {
-        module: defineModule({
-          name: 'security',
-          hooks: {
-            'app.warnings': async () => {
-              if (broken) throw new Error('no looking today')
-              return [{ id: 'vm', words: 'agents run here' }]
-            },
-          },
-        }),
-      },
-    ],
-    errors,
-  )
-  const github = { id: 'gh', critical: true, words: '@ann is signed in with gh', module: 'github' }
-  assert.deepEqual(await hooks.warnings(), { items: [github, { id: 'vm', words: 'agents run here', module: 'security' }], whole: true })
-  broken = true
-  assert.deepEqual(await hooks.warnings({ again: true }), { items: [github], whole: false })
-  assert.deepEqual(asked, [{}, { again: true }])
-  assert.deepEqual(messages(errors), ['security app.warnings: no looking today'])
-})
-
 test("the routes are the modules' on, a plugin's only while it is: a second route at a path is left out and told", async () => {
   const errors: HandlerError[] = []
   const bridge = { path: '/_bridge', handle: () => {} }

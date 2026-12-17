@@ -51,8 +51,6 @@ test('a port opens on the name the dashboard is reached at, unless it is in a ne
   expect(openAddress({ ports: [{ address: '127.0.0.1', port: 3000 }], ownNetwork: false }, tailnet)).toBeUndefined()
   expect(openAddress({ ports: [{ address: '127.0.0.1', port: 3000 }], ownNetwork: false }, { protocol: 'http:', hostname: 'localhost' })).toBe('http://localhost:3000/')
   expect(openAddress({ ports: [], ownNetwork: false }, tailnet)).toBeUndefined()
-  // OpenAgent in a VM: each server is at the VM's address, whichever of its own the dashboard is opened at.
-  expect(openAddress({ ports: [{ address: '127.0.0.1', port: 3000 }], ownNetwork: false }, { protocol: 'https:', hostname: 'openagent.build' }, '127.42.0.0')).toBe('http://127.42.0.0:3000/')
 })
 
 test('a command is said short: its leading programs without their folders, a shell running a script left out, on one line', () => {

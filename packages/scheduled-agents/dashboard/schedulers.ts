@@ -188,8 +188,6 @@ export interface SchedulerRow {
   keepAlive: boolean
   /** Whether the scheduler's own process is alive on this machine. */
   running: boolean
-  /** Nothing starts on this computer while its VM is on, until the person says so ({@link PausedNote}). */
-  paused?: true
   lastTick?: { at: string; decisions: TickDecision[]; note?: string }
   /** The scheduled commands; empty where no skill of the project schedules one. */
   commands: SchedulerCommand[]
@@ -313,7 +311,6 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
     on: state['on'] === true,
     keepAlive: state['keepAlive'] === true,
     running: state['running'] === true,
-    ...(state['paused'] === true ? { paused: true as const } : {}),
     ...(typeof tick['at'] === 'string' ? { lastTick: { at: tick['at'], decisions, ...(typeof tick['note'] === 'string' ? { note: tick['note'] } : {}) } } : {}),
     commands,
     unreadable: (Array.isArray(state['unreadable']) ? (state['unreadable'] as unknown[]) : []).flatMap((item): UnreadableSchedule[] => {
@@ -636,9 +633,8 @@ export function startsNext(command: SchedulerCommand, now: Date = new Date()): s
 }
 
 /** Why nothing starts by itself in a project though rows are switched on, in a sentence; nothing while its scheduler is on and running. */
-export function schedulerStopped(row: Pick<SchedulerRow, 'on' | 'running' | 'paused'>): string | undefined {
+export function schedulerStopped(row: Pick<SchedulerRow, 'on' | 'running'>): string | undefined {
   if (!row.on) return 'The scheduler is off'
-  if (row.paused) return 'Automations are paused on this computer'
   if (!row.running) return 'The scheduler is on, but not running'
   return undefined
 }
@@ -659,10 +655,9 @@ export function nextWords(when: Date, now: Date): string {
 }
 
 /** The one word a scheduler's row leads with, and its colour. */
-export function schedulerStatus(row: Pick<SchedulerRow, 'error' | 'on' | 'running' | 'paused'>): { label: string; tone: string } {
+export function schedulerStatus(row: Pick<SchedulerRow, 'error' | 'on' | 'running'>): { label: string; tone: string } {
   if (row.error !== undefined) return { label: 'not readable', tone: 'text-danger' }
   if (!row.on) return { label: 'off', tone: 'text-muted-foreground' }
-  if (row.paused) return { label: 'paused', tone: 'text-warning' }
   if (!row.running) return { label: 'on, not running', tone: 'text-warning' }
   return { label: 'on', tone: 'text-success' }
 }
