@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { FIX_CHECK_ASK } from '@openagt/github'
-import replies, { BRINGS_COMMENTS, seeIssue, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
+import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun, workOnIssue } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
@@ -49,14 +49,14 @@ test("no run is told to post a comment that only says it is on it, the 🚀 says
   const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
   for (const told of [skill, unheard]) {
     assert.doesNotMatch(told, /first post a short comment|when finished/)
-    assert.match(told, /Post no comment that only says you are on it: put 🚀 on [^,]+, `github-auto-reply working <its address>`/)
+    assert.match(told, /Put 🚀 on [^:]+ before you start[^:]*: `github-auto-reply working <its address>`\. It says you are on it: post no comment that only says so/)
   }
 })
 
-test("an answer-issue run that fixes a new issue itself, a quick win, puts 🚀 on the issue first; one that makes a ticket or asks back does not", async () => {
+test("an answer-issue run's agent puts no reaction on its issue itself, whatever its answer: OpenAgent put the 🚀 as the run started (#2829)", async () => {
   const answering = await readFile(new URL('../commands/answer-issue/SKILL.md', import.meta.url), 'utf8')
-  assert.match(answering, /^7\. A quick win: put 🚀 on the issue, `github-auto-reply working <its address>`, so whoever opened it sees you are fixing it; claim its ticket/m)
-  assert.equal(answering.match(/🚀/g)?.length, 2, 'the quick win alone, and the one thing it may do on GitHub besides its answer')
+  assert.match(answering, /OpenAgent put 🚀 on the issue as you started/)
+  assert.doesNotMatch(answering, /github-auto-reply working/)
 })
 
 test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
@@ -68,7 +68,7 @@ test("each leg says that OpenAgent brings the run its pull requests' comments, h
   assert.equal(first.env[OWED_ENV], owedPath('/projects/p', 'r1'))
   assert.match(BRINGS_COMMENTS, /do not look for new ones on GitHub yourself/)
   assert.match(BRINGS_COMMENTS, /`github-auto-reply owed done <its address>`/)
-  assert.match(BRINGS_COMMENTS, /When you decide to work on one, put 🚀 on it before you start, so its writer sees you took it on: `github-auto-reply working <its address>`/)
+  assert.match(BRINGS_COMMENTS, /Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`/)
   const resumed = leg({ text: 'go on' })
   await step!.run(resumed)
   assert.deepEqual(resumed.context, [{ text: BRINGS_COMMENTS }], 'said again: the session drops it where the conversation has it, and a fresh conversation gets it')
@@ -103,22 +103,22 @@ test('a run started for a thread takes, as it starts, the comments that waited u
   }
 })
 
-test("an answer-issue run puts 👀 on its issue as it starts, as the run's account; a resume, another command's run, or one with no account of OpenAgent's puts none", async () => {
+test("an answer-issue run puts 🚀 on its issue as it starts, as the run's account, whatever its answer will be (#2829); a resume, another command's run, or one with no account of OpenAgent's puts none", async () => {
   const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
   const gh = async (args: string[], _cwd: string, env?: Record<string, string>) => (asked.push({ args, env }), '{}')
   const account = { GH_TOKEN: 'gho_octo', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
   const run = (over: Record<string, unknown> = {}) => ({ id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/9', env: { ...account }, context: [], ...over }) as unknown as RunContext
-  await seeIssue(run(), gh)
-  assert.deepEqual(asked, [{ args: ['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/9/reactions', '-f', 'content=eyes'], env: account }])
+  await workOnIssue(run(), gh)
+  assert.deepEqual(asked, [{ args: ['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/9/reactions', '-f', 'content=rocket'], env: account }])
   asked.length = 0
-  await seeIssue(run({ resume: { text: 'go on' } }), gh)
-  await seeIssue(run({ prompt: '/reply' }), gh)
-  await seeIssue(run({ env: {} }), gh)
-  await seeIssue(run({ for: 'https://github.com/o/r/pull/9' }), gh)
+  await workOnIssue(run({ resume: { text: 'go on' } }), gh)
+  await workOnIssue(run({ prompt: '/reply' }), gh)
+  await workOnIssue(run({ env: {} }), gh)
+  await workOnIssue(run({ for: 'https://github.com/o/r/pull/9' }), gh)
   assert.deepEqual(asked, [])
   // GitHub saying no leaves the run going.
-  await seeIssue(run(), async () => { throw new Error('HTTP 403') })
-  assert.ok(replies.hooks['run.step']!.some(step => step.name.includes('👀')))
+  await workOnIssue(run(), async () => { throw new Error('HTTP 403') })
+  assert.ok(replies.hooks['run.step']!.some(step => step.name.includes('🚀')))
 })
 
 test("the watcher of pings off this machine's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
