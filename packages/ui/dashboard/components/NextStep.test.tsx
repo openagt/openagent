@@ -301,7 +301,7 @@ describe("the next step's card, on the message box", () => {
 })
 
 describe('the card after a press', () => {
-  /** A run whose next step is one press, `label`, which says `said` and leaves nothing to press after it. */
+  /** A run whose next step is one press, `pressed`, which says `said` and leaves nothing to press after it; and that press's run. */
   function pressing(pressed: string, said: string) {
     let merged = false
     const run = vi.fn(async () => {
@@ -312,15 +312,39 @@ describe('the card after a press', () => {
     const Row = (props: UiWorkProps) => <WorkRow name="ticket-platform" branch="agent-x" pr={props.pr} actions={<HandoffOffers projectId={props.projectId} agentId={props.agentId} again={props.pr?.state} />} />
     const row: MountedView<'chat.work'> = { place: 'chat.work', id: 'row', View: Row, package: '@openagt/git-branches', projects: ['p1'] }
     const modules = mountedOf({ views: { 'chat.work': [row], 'chat.labels': [labels] }, actions: { 'chat.handoff': [merge] } })
-    return (props: UiWorkProps = work, prs: Prs = []) => (
+    const page = (props: UiWorkProps = work, prs: Prs = []) => (
       <ModulesContext.Provider value={modules}>
         <Step work={props} prs={prs} />
       </ModulesContext.Provider>
     )
+    return { page, run }
   }
 
+  test('with one repo waiting, its words are its press: one click opens the pull request, with no card to press it on again', async () => {
+    const { page, run } = pressing('Open PR', 'Opened PR #3.')
+    render(page())
+    fireEvent.click(await screen.findByRole('button', { name: 'Next step: Open PR' }))
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Open PR/ })).toBeNull())
+  })
+
+  test('with more repos waiting, the words open the card, whose rows say which repo each press is for', async () => {
+    steps = { 'oa-newuser': 'Open PR', 'recipe-box': 'Open PR' }
+    const pressed = vi.fn()
+    const Rows = () => Object.entries(steps).map(([name, step]) => <WorkRow key={name} name={name} branch="b" actions={<button type="button" data-next-step onClick={pressed}>{step}</button>} />)
+    render(
+      <ModulesContext.Provider value={mountedOf({ views: { 'chat.work': [{ ...rows, View: Rows }] } })}>
+        <Step work={work} prs={[]} />
+      </ModulesContext.Provider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Next step: Open PR' }))
+    expect(pressed).not.toHaveBeenCalled()
+    expect(shown()).toBe(true)
+    expect(shownRows()).toEqual(['oa-newuser: its work'])
+  })
+
   test('a press that leaves nothing to press says what it did where its row was, the card still open under the pointer', async () => {
-    const page = pressing('Merge', 'Merged into main.')
+    const { page } = pressing('Merge', 'Merged into main.')
     render(page())
     fireEvent.pointerEnter(await screen.findByRole('button', { name: 'Next step: Merge' }))
     fireEvent.pointerEnter(card())
@@ -331,7 +355,7 @@ describe('the card after a press', () => {
   })
 
   test("what is now waiting is said on its request's row, until the request moves on: merged, the row says so", async () => {
-    const page = pressing('Merge PR', 'PR #4 merges when its checks pass.')
+    const { page } = pressing('Merge PR', 'PR #4 merges when its checks pass.')
     const open = { ...work, agentId: 'r5', pr: { number: 4, url: 'u4', state: 'open' as const } }
     const { rerender } = render(page(open, [{ number: 4, url: 'u4', state: 'open' }]))
     fireEvent.pointerOver(screen.getByRole('link', { name: '#4' }))
