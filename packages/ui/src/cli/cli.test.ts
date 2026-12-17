@@ -80,6 +80,21 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.match(without.err.join('\n'), /unknown option/)
 })
 
+test("`openagent vm` hands the words after it to the distribution's VM command, and the help names it only where there is one", async () => {
+  const handed: string[][] = []
+  const vm = async (argv: string[]): Promise<number> => (handed.push(argv), 5)
+  const { io, out } = capture()
+  assert.equal(await runCli(['vm'], { distribution: DISTRIBUTION, io, vm }), 5)
+  assert.equal(await runCli(['vm', 'resize', '--memory', '8'], { distribution: DISTRIBUTION, io, vm }), 5)
+  assert.deepEqual(handed, [[], ['resize', '--memory', '8']])
+  assert.equal(await runCli(['--help'], { distribution: DISTRIBUTION, io, vm }), 0)
+  assert.match(out.join('\n'), /openagent vm +The virtual machine your agents run in/)
+  const without = capture()
+  assert.equal(await cli(['--help'], without.io), 0)
+  assert.doesNotMatch(without.out.join('\n'), /openagent vm/)
+  assert.equal(await cli(['vm'], without.io), 2, 'a distribution with no VM has no vm')
+})
+
 test('parseArgs flags unknown options and bad values', () => {
   assert.match(parseArgs(['--nope']).error!, /unknown option/)
   assert.match(parseArgs(['--port', '-1']).error!, /--port/)

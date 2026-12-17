@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { GitAccess, GitAccounts } from './account.js'
-import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
+import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle, type WarningsArgs, type WarningsRead } from './app.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
@@ -102,6 +102,8 @@ export interface Hooks {
    * With no project, a plugin kept per project is asked where it is on in every project, or in one ({@link AppAttention}).
    */
   attention(args: AttentionArgs): Promise<AttentionRead>
+  /** What agents can reach of the person's on this computer, every module's warnings in the distribution's order, and whether every module could look. */
+  warnings(args?: WarningsArgs): Promise<WarningsRead>
   /**
    * The app started: each module on starts its own work, its signal aborting when the app stops.
    * From then on, a plugin kept per person or per computer starts when it is switched on, and
@@ -466,6 +468,19 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
             return (await hook(args, appContext(module))).map(item => ({ ...item, module: module.name }))
           } catch (error) {
             report(module.name, 'app.attention', error)
+            return undefined
+          }
+        }),
+      )
+      return { items: said.flatMap(items => items ?? []), whole: said.every(items => items !== undefined) }
+    },
+    async warnings(args = {}) {
+      const said = await Promise.all(
+        (await onModules(undefined, undefined, 'app.warnings')).map(async module => {
+          try {
+            return (await module.hooks['app.warnings']!(args, appContext(module))).map(item => ({ ...item, module: module.name }))
+          } catch (error) {
+            report(module.name, 'app.warnings', error)
             return undefined
           }
         }),

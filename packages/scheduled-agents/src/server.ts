@@ -1,5 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
-import { PICKED_GITHUB_ACCOUNT, PROFILES, profileOf } from '@openagt/hooks'
+import { PICKED_GITHUB_ACCOUNT, PROFILES, changeSecurity, profileOf } from '@openagt/hooks'
 import { act, read } from '@openagt/hooks/rpc'
 import { shownAutomation, whyRefused, type ShownAutomation } from './automation.js'
 import { schedulerStatus, type Status } from './scheduler.js'
@@ -13,6 +13,12 @@ import { schedulerStatus, type Status } from './scheduler.js'
  * files say it now, each command with its last run.
  */
 export const status = read((host, _input: object): Promise<Status> => schedulerStatus(host.root, nodeGitRunner(), host.settings))
+
+/** Let this computer's automations start again, though its VM is on. */
+export const resumePaused = act(async (_host, _input: object): Promise<{ ok: true }> => {
+  changeSecurity({ automationsPaused: undefined })
+  return { ok: true }
+})
 
 /**
  * An automation saved with `add`, as `show` says it: what its file says, the file, and its version,

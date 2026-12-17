@@ -24,18 +24,19 @@ const defaultIO: CliIO = {
   err: line => process.stderr.write(line + '\n'),
 }
 
-/** The command's help; with `--uninstall` where the distribution takes OpenAgent off the computer. */
-const helpOf = (uninstall: boolean): string => `OpenAgent — autonomous AI programming, with a coding agent.
+/** The command's help; with `openagent vm` and `--uninstall` where the distribution has them. */
+const helpOf = (opts: Pick<CliOptions, 'uninstall' | 'vm'>): string => `OpenAgent — autonomous AI programming, with a coding agent.
 
 ${helpRows([
   'Usage:',
   ['openagent', "Serve the dashboard in the foreground. Ctrl+C stops it; the server logs stream to this terminal. Typed inside a Git repository, it adds that repository to the dashboard's projects and opens its page. With the dashboard running already, it hands the repository to that one."],
+  ...(opts.vm ? [['openagent vm', 'The virtual machine your agents run in: say how it is, set it up, start, stop, resize or delete it. `openagent vm --help` says how.'] as [string, string]] : []),
   'Options:',
   ['--port <n>', 'Dashboard port (default: 4200).'],
   ['--update', "Update OpenAgent: a git checkout to GitHub's main, an install from npm to the latest release. Made ready beside the one that runs, which then starts again into it, its working sessions going on by themselves. The dashboard on --port does it when one runs there."],
   ['-h, --help', 'Show this help.'],
   ['-v, --version', 'Print the version.'],
-  ...(uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
+  ...(opts.uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
 ])}
 
 ${helpText('The dashboard listens on this computer only.')}
@@ -112,6 +113,11 @@ export interface CliOptions {
    */
   uninstall?: (argv: string[]) => Promise<number>
   /**
+   * What `openagent vm` runs, handed the words typed after `vm`: the virtual machine agents run in,
+   * from a terminal (#2828). Absent, the command has no `vm`.
+   */
+  vm?: (argv: string[]) => Promise<number>
+  /**
    * Started as the `openagent` command, from the script `launch` names: bare `openagent` serves the
    * dashboard under its launcher (`update/launcher.ts`), which starts it again into an update.
    * Absent, it serves in this process.
@@ -133,13 +139,14 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
   handDownDistribution(process.env, opts.distribution)
   const at = argv.indexOf('--uninstall')
   if (at !== -1 && opts.uninstall) return opts.uninstall(argv.filter((_, i) => i !== at))
+  if (argv[0] === 'vm' && opts.vm) return opts.vm(argv.slice(1))
   const args = parseArgs(argv)
   if (args.error) {
     io.err(usageError('openagent', args.error))
     return 2
   }
   if (args.help) {
-    io.out(helpOf(opts.uninstall !== undefined))
+    io.out(helpOf(opts))
     return 0
   }
   if (args.version) {
