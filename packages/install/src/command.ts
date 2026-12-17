@@ -1,5 +1,9 @@
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
+import { installInVm } from './in-vm.js'
 import { defaultIO, install, uninstall, type InstallIO } from './install.js'
+
+/** What the install is given in OpenAgent's VM, by the computer's OpenAgent that made it: no one else has a use for it, so no help says it. */
+export const IN_VM = '--in-vm'
 
 const OPTIONS = helpRows(['Options:', ['-h, --help', 'Show this help.']])
 
@@ -24,6 +28,7 @@ ${OPTIONS}`,
  * command does, and any other argument is refused before anything is touched.
  */
 export async function runCommand(command: 'install' | 'uninstall', argv: string[], io: InstallIO = defaultIO): Promise<number> {
+  if (command === 'install' && argv.length === 1 && argv[0] === IN_VM) return installInVm(io)
   const unknown = argv.find(arg => arg !== '--help' && arg !== '-h')
   if (unknown !== undefined) {
     io.err(usageError(command === 'install' ? 'npx @openagt/install' : 'openagent --uninstall', unknownWord(unknown)))

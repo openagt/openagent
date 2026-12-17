@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
-import { ADDRESS, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
+import { ADDRESS, DASHBOARD_PORT, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
 import { addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
 import type { Platform } from './platform.js'
 import { run, succeeds } from './run.js'
@@ -27,7 +27,7 @@ export const PORT_ANCHOR = 'com.apple/openagent'
 export const PORT_RULE_FILE = '/etc/pf.anchors/build.openagent'
 
 /** One value in a launchd property list. */
-type PlistValue = string | boolean | PlistValue[] | { [key: string]: PlistValue }
+type PlistValue = string | number | boolean | PlistValue[] | { [key: string]: PlistValue }
 
 function escapeXml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -35,6 +35,7 @@ function escapeXml(text: string): string {
 
 function plistValue(value: PlistValue, indent: string): string {
   if (typeof value === 'string') return `${indent}<string>${escapeXml(value)}</string>`
+  if (typeof value === 'number') return `${indent}<integer>${value}</integer>`
   if (typeof value === 'boolean') return `${indent}<${value}/>`
   if (Array.isArray(value)) return [`${indent}<array>`, ...value.map(item => plistValue(item, indent + '  ')), `${indent}</array>`].join('\n')
   return [`${indent}<dict>`, ...Object.entries(value).flatMap(([key, item]) => [`${indent}  <key>${escapeXml(key)}</key>`, plistValue(item, indent + '  ')]), `${indent}</dict>`].join('\n')
@@ -70,9 +71,10 @@ export function dashboardPlist(opts: { node: string; dashboard: string; home: st
   })
 }
 
-/** The rule that sends the address's port 443 to the dashboard's secure port. */
+/** The rules that send the address's port 443 to the dashboard's secure port, and its port 80 to the OpenAgent in this Mac's VM. */
 export function portRule(): string {
-  return `rdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port 443 -> 127.0.0.1 port ${SECURE_PORT}\n`
+  const rule = (port: number, to: string) => `rdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port ${port} -> ${to}\n`
+  return rule(443, `127.0.0.1 port ${SECURE_PORT}`) + rule(80, `${LOOPBACK_ADDRESS} port ${DASHBOARD_PORT}`)
 }
 
 /**

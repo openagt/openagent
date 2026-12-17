@@ -1,0 +1,277 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { ChevronRight, RefreshCw } from 'lucide-react'
+import { Badge, Button, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, useAttentionFixes, useModuleHost, usePolled, useWarnings, type ComputerWarnings } from '@openagt/ui/module'
+import type { SaidWarning } from '@openagt/hooks'
+import { server, type VmRead } from './calls.js'
+import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
+import { DOING_WORDS, STEP_WORDS } from './steps.js'
+
+// The page `/secure`: how this computer stands, the two switches (Secure Mode, the VM), then every
+// warning, the critical ones first, each with how to end it, and "Check again".
+
+/** How often the VM is read again: often while something is done with it. */
+const VM_BUSY_MS = 1_500
+const VM_MS = 10_000
+
+export function SecurePage() {
+  const host = useModuleHost()
+  const { read, looking, look } = useWarnings()
+  const [vmEvery, setVmEvery] = useState(VM_MS)
+  const vm = usePolled<VmRead | null>(() => server(host).vm({}), null, vmEvery, [], { remember: 'security:vm' })
+  const busy = vm.value?.doing !== undefined
+  useEffect(() => setVmEvery(busy ? VM_BUSY_MS : VM_MS), [busy])
+  // Opened once: the first steps hint at it no more.
+  useEffect(() => {
+    if (read && !read.seen) void server(host).opened({}).catch(() => {})
+  }, [read, host])
+  const inVm = read?.vm === 'inside'
+  return (
+    <Page title="Security" description="What your agents can reach on this computer, and what keeps them out.">
+      <div className="flex flex-col gap-8">
+        <Status read={read} />
+        <PanelGroup title="Protection">
+          <Panel>
+            <SecureModeRow read={read} onSwitched={look} />
+            {inVm ? <InVmRow /> : <VmRow vm={vm.value} reload={vm.reload} />}
+          </Panel>
+        </PanelGroup>
+        <Warnings read={read} looking={looking} look={look} />
+      </div>
+    </Page>
+  )
+}
+
+/** How the computer stands, in one line at the top. */
+function Status({ read }: { read: ComputerWarnings | null }) {
+  if (!read) return <p className="h-6" aria-hidden />
+  const critical = read.items.filter(item => item.critical).length
+  const others = read.items.length - critical
+  const [mark, words, tone] =
+    critical > 0
+      ? ['🛑', `${critical} critical warning${critical === 1 ? '' : 's'}`, 'text-danger']
+      : others > 0
+        ? ['⚠️', `${others} warning${others === 1 ? '' : 's'}`, 'text-warning']
+        : !read.secureMode
+          ? ['⚪', 'Secure Mode is off: nothing is checked', 'text-muted-foreground']
+          : read.whole
+            ? ['✅', 'No warnings', 'text-success']
+            : ['⚠️', 'Not everything could be checked', 'text-warning']
+  return (
+    <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
+      <span aria-hidden>{mark}</span>
+      {words}
+    </p>
+  )
+}
+
+/** A row of the switches: what it is and does, its switch at the right, and what it holds under it. */
+function SwitchRow({ label, description, checked, disabled, onChange, under }: { label: string; description: ReactNode; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; under?: ReactNode }) {
+  return (
+    <li aria-label={label} className="relative px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-sm font-medium">{label}</p>
+          <div className="text-sm text-muted-foreground">{description}</div>
+        </div>
+        <Switch checked={checked} disabled={disabled ?? false} onCheckedChange={next => onChange(next === true)} aria-label={label} className="mt-0.5" />
+      </div>
+      {under}
+    </li>
+  )
+}
+
+function SecureModeRow({ read, onSwitched }: { read: ComputerWarnings | null; onSwitched: () => Promise<void> }) {
+  const host = useModuleHost()
+  const [saving, setSaving] = useState<boolean>()
+  const [failed, setFailed] = useState<string>()
+  const switchTo = async (on: boolean) => {
+    setSaving(on)
+    setFailed(undefined)
+    const done = await server(host).setSecureMode({ on }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    if (!done.ok) setFailed(done.error)
+    // Switched on, everything is looked at now, SSH too.
+    await onSwitched()
+    setSaving(undefined)
+  }
+  return (
+    <SwitchRow
+      label="Secure Mode"
+      description="Only GitHub accounts ending in -agent can be added and used, connectors (Gmail, Drive…) are off for Claude and Codex, and you're warned of what your agents can reach."
+      checked={saving ?? read?.secureMode ?? false}
+      disabled={read === null || saving !== undefined}
+      onChange={on => void switchTo(on)}
+      under={failed !== undefined && <p role="alert" className="mt-2 text-xs text-danger">{failed}</p>}
+    />
+  )
+}
+
+function InVmRow() {
+  return (
+    <li aria-label="VM" className="relative px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
+      <p className="text-sm font-medium">VM</p>
+      <p className="mt-1 text-sm text-muted-foreground">This OpenAgent runs in a VM: your agents here can't reach the files, the logins or the programs of the computer it runs on.</p>
+    </li>
+  )
+}
+
+/** The VM: its switch, how it stands, and its presses. */
+function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> }) {
+  const host = useModuleHost()
+  const [dialog, setDialog] = useState<'set up' | 'resize' | 'delete'>()
+  const [failed, setFailed] = useState<string>()
+  const press = async (go: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    setFailed(undefined)
+    const done = await go().catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    if (!done.ok) setFailed(done.error)
+    await reload()
+  }
+  const has = vm !== null && vm.vm !== 'none'
+  const doing = vm?.doing
+  const on = vm?.vm === 'on'
+  const switchTo = (next: boolean) => (has ? void press(() => (next ? server(host).start({}) : server(host).stop({}))) : next && setDialog('set up'))
+  const shown = doing?.what === 'set up' || dialog === 'set up'
+  return (
+    <SwitchRow
+      label="VM"
+      description={
+        <>
+          <p>👉 Run your agents in a Virtual Machine to protect your personal data.</p>
+          <p className="mt-1 text-xs">Not needed if this computer is only for your agents.</p>
+        </>
+      }
+      checked={on || shown}
+      disabled={vm === null || doing !== undefined}
+      onChange={switchTo}
+      under={
+        <>
+          {has && <VmLine vm={vm} />}
+          {has && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" disabled={doing !== undefined} onClick={() => void press(() => (on ? server(host).stop({}) : server(host).start({})))}>
+                {on ? 'Stop' : 'Start'}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={doing !== undefined} onClick={() => setDialog('resize')}>
+                Resize
+              </Button>
+              <Button size="sm" variant="ghost" className="text-danger" disabled={doing !== undefined} onClick={() => setDialog('delete')}>
+                Delete
+              </Button>
+            </div>
+          )}
+          {(failed ?? (vm?.failed && vm.failed.what !== 'set up' ? vm.failed.words : undefined)) !== undefined && (
+            <p role="alert" className="mt-2 text-xs text-danger">
+              {failed ?? vm?.failed?.words}
+            </p>
+          )}
+          {vm && <SetUpVmDialog open={shown} vm={vm} reload={reload} onClose={() => setDialog(undefined)} />}
+          {vm?.size && dialog === 'resize' && <ResizeVmDialog vm={vm} size={vm.size} reload={reload} onClose={() => setDialog(undefined)} />}
+          {dialog === 'delete' && <DeleteVmDialog reload={reload} onClose={() => setDialog(undefined)} />}
+        </>
+      }
+    />
+  )
+}
+
+/** How the VM stands, in a line. */
+function VmLine({ vm }: { vm: VmRead }) {
+  const size = vm.size && `${vm.size.cpus} CPU${vm.size.cpus === 1 ? '' : 's'}, ${vm.size.memory} GB of memory, up to ${vm.size.disk} GB of disk`
+  const [tone, words] =
+    vm.doing !== undefined
+      ? ['info' as const, vm.doing.step ? STEP_WORDS[vm.doing.step] : DOING_WORDS[vm.doing.what]]
+      : vm.vm === 'off'
+        ? ['neutral' as const, 'Stopped']
+        : vm.answers
+          ? ['success' as const, 'Running']
+          : ['warning' as const, 'Starting, or not answering']
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <Badge tone={tone}>{words}</Badge>
+      {size && <span>{size}</span>}
+      {vm.vm === 'on' && vm.answers && (
+        <a href="https://openagent.build" target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
+          Open the VM
+        </a>
+      )}
+    </div>
+  )
+}
+
+/** Every warning, the critical ones first, and "Check again". */
+function Warnings({ read, looking, look }: { read: ComputerWarnings | null; looking: boolean; look: () => Promise<void> }) {
+  const items = [...(read?.items ?? [])].sort((a, b) => Number(b.critical === true) - Number(a.critical === true))
+  return (
+    <PanelGroup
+      title="Warnings"
+      action={
+        <Button size="sm" variant="ghost" loading={looking} onClick={() => void look()}>
+          {!looking && <RefreshCw className="size-3.5" aria-hidden />}
+          Check again
+        </Button>
+      }
+    >
+      {items.length === 0 ? (
+        <p className="px-4 py-3 text-sm text-muted-foreground">
+          {read === null ? 'Reading…' : !read.secureMode ? 'Switch Secure Mode on to check this computer.' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
+        </p>
+      ) : (
+        <Panel>
+          {items.map(item => (
+            <WarningRow key={`${item.module}\n${item.id}`} item={item} />
+          ))}
+        </Panel>
+      )}
+    </PanelGroup>
+  )
+}
+
+function WarningRow({ item }: { item: SaidWarning }) {
+  const [open, setOpen] = useState(false)
+  const { fixOf, pending, overlay } = useAttentionFixes(undefined)
+  const fix = fixOf(item)
+  return (
+    <PanelRow
+      aria-label={item.words}
+      title={
+        <span className="flex flex-wrap items-center gap-2 whitespace-normal">
+          {item.critical && <Badge tone="danger">Critical</Badge>}
+          <span className="min-w-0">
+            <InlineMarkdown text={item.words} />
+          </span>
+        </span>
+      }
+      under={
+        <>
+          {item.detail !== undefined && (
+            <span className="mt-1 block text-muted-foreground">
+              <InlineMarkdown text={item.detail} />
+            </span>
+          )}
+          {item.list && item.list.length > 0 && (
+            <>
+              <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-1 inline-flex items-center gap-1 text-muted-foreground hover:text-foreground">
+                <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} aria-hidden />
+                {open ? 'Hide' : `Show ${item.list.length === 1 ? 'it' : `all ${item.list.length}`}`}
+              </button>
+              {open && (
+                <ul className="mt-1 ml-5 list-disc font-mono">
+                  {item.list.map(name => (
+                    <li key={name}>{name}</li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+          {overlay}
+        </>
+      }
+      actionsAtRest
+      actions={
+        fix && item.fix ? (
+          <Button size="sm" variant="secondary" loading={pending} onClick={fix}>
+            {item.fix.label}
+          </Button>
+        ) : undefined
+      }
+    />
+  )
+}

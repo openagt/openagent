@@ -1,10 +1,11 @@
 import { strict as assert } from 'node:assert'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { ISSUES_READ_EVERY_MS, answered, answering, issuesArgs, listAnswered, listAnswering, listNewIssues, newIssues } from './issues.js'
+import { ISSUES_READ_EVERY_MS, LOOKING_MS, answered, answering, issuesArgs, listAnswered, listAnswering, listNewIssues, newIssues } from './issues.js'
+import { lastLook } from './replies.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
 // run, an agent or a maintainer has already taken.
@@ -213,7 +214,42 @@ test('answering: the issues the running answer-issue runs are for, oldest run fi
     { for: 'https://github.com/o/r/issues/1', run: 'r1' },
     { for: 'https://github.com/o/r/issues/3', run: 'r3' },
   ])
-  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards }), answering(cards))
+  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards, look: async () => ({ handedTo: [] }) }), answering(cards))
+})
+
+test('answering: an ended answer-issue run the reply look handed words to is answering, as it goes on with them in a moment (#2828)', async () => {
+  // Rom's comment on #2828 came as its run had ended: the look handed it, and the run went on 12 seconds later.
+  const run = (id: string, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'done', endedAt: LATER, intent: '/answer-issue', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...over })
+  const cards = [run('r1', {}, 2828), run('r2', {}, 2), run('r3', { intent: '/reply' }, 3)]
+  assert.deepEqual(answering(cards, ['r1', 'r3']), [{ for: 'https://github.com/o/r/issues/2828', run: 'r1' }], "another command's run is not answering an issue")
+  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards, look: async () => ({ handedTo: ['r1'] }) }), [{ for: 'https://github.com/o/r/issues/2828', run: 'r1' }])
+})
+
+test("lastLook: when the reply look last read every thread, and the runs it handed words to that have not gone on with them", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'last-look-'))
+  try {
+    const cache = join(dir, 'replies.json')
+    assert.deepEqual(await lastLook(dir, [], cache), { handedTo: [] }, 'no look yet')
+    const at = Date.parse('2026-12-17T16:47:50Z')
+    const told = { run: 'x', text: 'New' }
+    const handed = [
+      { run: 'r1', told, seen: [], at },
+      // Went on with it since, and is running or ended again.
+      { run: 'r2', told, seen: [], at },
+      { run: 'r3', told, seen: [], at },
+      // A new run for a thread is no run's yet.
+      { for: 'https://github.com/o/r/issues/4', told, seen: [], at },
+    ]
+    await writeFile(cache, JSON.stringify({ etags: {}, wholeAt: at, handed }))
+    const cards: RunCard[] = [
+      { id: 'r1', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:29:50Z' },
+      { id: 'r2', startedAt: LATER, status: 'running' },
+      { id: 'r3', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:49:47Z' },
+    ]
+    assert.deepEqual(await lastLook(dir, cards, cache), { at, handedTo: ['r1'] })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("answered: each issue an answer-issue run ended on, with the run that ended last and when; a running run, another command's, or one for nothing is not (#2810)", async () => {
@@ -232,5 +268,17 @@ test("answered: each issue an answer-issue run ended on, with the run that ended
     { for: 'https://github.com/o/r/issues/2810', run: 'r3', endedAt: '2026-12-14T18:10:00.000Z' },
     { for: 'https://github.com/o/r/issues/7', run: 'r7', endedAt: '2026-12-14T17:00:00.000Z' },
   ])
-  assert.deepEqual(await listAnswered('/repo', { runs: async () => cards }), answered(cards))
+  assert.deepEqual(await listAnswered('/repo', { runs: async () => cards, look: async () => ({ handedTo: [] }) }), answered(cards))
+})
+
+test('answered: with when the reply look last read every thread, while it looks; a look long gone, or none, says no time (#2828)', async () => {
+  const cards: RunCard[] = [{ id: 'r1', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:29:50.706Z', intent: '/answer-issue', caller: { for: 'https://github.com/o/r/issues/2828' } }]
+  const at = Date.parse('2026-12-17T16:47:50.000Z')
+  const ended = { for: 'https://github.com/o/r/issues/2828', run: 'r1', endedAt: '2026-12-17T16:29:50.706Z' }
+  const list = (now: number, look: { at?: number; handedTo: string[] }) => listAnswered('/repo', { runs: async () => cards, look: async () => look, now: () => now })
+  assert.deepEqual(await list(at + 60_000, { at, handedTo: [] }), [{ ...ended, lookedAt: '2026-12-17T16:47:50.000Z' }])
+  assert.deepEqual(await list(at + LOOKING_MS - 1, { at, handedTo: [] }), [{ ...ended, lookedAt: '2026-12-17T16:47:50.000Z' }], 'nothing changed: it reads every thread every five minutes')
+  // Its row is off, or its reads fail: no change reaches the run by it, and every one after the run ended counts.
+  assert.deepEqual(await list(at + LOOKING_MS, { at, handedTo: [] }), [ended])
+  assert.deepEqual(await list(at, { handedTo: [] }), [ended])
 })

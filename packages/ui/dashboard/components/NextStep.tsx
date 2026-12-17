@@ -12,7 +12,8 @@ import { WorkRowPlace } from './WorkRow.js'
 // none, the step that waits by its press's words. While the session works the modules' labels are
 // drawn with no request too: they read its requests, and so find one it opens on the way. Its card opens on the box itself, at the box's
 // right edge, while the pointer or the keyboard is on the label or on the card, and at a tap of the
-// label on a touch screen. It shows one repo's row as the Activity panel says it (the modules'
+// label on a touch screen. The step's words are its press as well while one repo alone waits: Open PR
+// is one press, not a card with Open PR again in it; with more, they open the card. It shows one repo's row as the Activity panel says it (the modules'
 // `chat.work` rows): a pull request's label opens its own request's row (`data-pr-url`), with its
 // step's press while one waits, and "Merged" in place of a press once it merged; the step's words
 // open the first row with a step waiting. "N more" says the other rows waiting that no label leads
@@ -137,6 +138,13 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     onKeyDown: (event: KeyboardEvent) => void (event.key === 'Escape' && shown && (event.stopPropagation(), setOpen(false))),
   }
   const words = now.step.split('\n')[1] ?? ''
+  // One repo waits: the step's words press its step (Open PR), unless it cannot be pressed now (busy, or greyed with its hover saying why), which the card shows.
+  const oneStep = labels.prs.length === 0 && now.count === 1
+  const pressStep = () => {
+    const step = oneStep && rows ? waiting(rows)[0]?.querySelector<HTMLElement>('[data-next-step]') : undefined
+    if (step && !step.matches(':disabled, [aria-disabled="true"]')) step.click()
+    else stay()
+  }
   const label = (
     <span
       ref={labelEl}
@@ -163,9 +171,9 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
         tappedOpen.current = shown && url === aim
         if (url !== null) setAim(url)
       }}
-      // On a touch screen a label's first tap opens its card, where its link is again; the next one is the label's own.
+      // On a touch screen a label's first tap opens its card, where its link is again; the next one is the label's own. The step's words of one repo press at once.
       onClickCapture={event => {
-        if (!touched.current || tappedOpen.current || !holds || onChecks(event.target)) return
+        if (!touched.current || tappedOpen.current || !holds || oneStep || onChecks(event.target)) return
         event.preventDefault()
         event.stopPropagation()
         stay()
@@ -174,7 +182,7 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       {/* Drawn while the session works, with no request yet: the modules' labels read its requests, and so find one it opens. */}
       {(labels.prs.length > 0 || labels.working) && <ViewsAt place="chat.labels" projectId={labels.projectId} props={labels} label="session labels" />}
       {labels.prs.length === 0 && now.count > 0 && (
-        <button type="button" aria-label={`Next step: ${words}`} aria-expanded={shown} className={LABEL} onClick={stay}>
+        <button type="button" aria-label={`Next step: ${words}`} aria-expanded={oneStep ? undefined : shown} className={LABEL} onClick={pressStep}>
           {words}
         </button>
       )}

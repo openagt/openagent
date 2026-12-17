@@ -29,12 +29,18 @@ describe('the canvas’s pan and zoom', () => {
     expect(fitView({ x: 100, y: 100, w: 200, h: 100 }, 1000, 600, 1, 0).x).toBe(300)
   })
 
-  test('a pinch and a mouse’s wheel zoom; a trackpad’s two fingers pan', () => {
-    expect('zoom' in wheelAsk(wheel(-10, { ctrlKey: true })) && (wheelAsk(wheel(-10, { ctrlKey: true })) as { zoom: number }).zoom).toBeGreaterThan(1)
-    expect((wheelAsk(wheel(100)) as { zoom: number }).zoom).toBeLessThan(1)
-    expect((wheelAsk(wheel(3, { deltaMode: 1 })) as { zoom: number }).zoom).toBeLessThan(1)
+  test('only a pinch or Ctrl/Cmd + the wheel zooms; the wheel alone pans, a mouse’s or a trackpad’s', () => {
+    const zoom = (ask: ReturnType<typeof wheelAsk>) => (ask as { zoom: number }).zoom
+    expect(zoom(wheelAsk(wheel(-10, { ctrlKey: true })))).toBeGreaterThan(1)
+    expect(zoom(wheelAsk(wheel(10, { metaKey: true })))).toBeLessThan(1)
+    // A mouse's notch with Ctrl held zooms as far as a press of + or −, no further.
+    expect(zoom(wheelAsk(wheel(100, { ctrlKey: true })))).toBeCloseTo(1 / 1.25)
+    expect(zoom(wheelAsk(wheel(-3, { deltaMode: 1, ctrlKey: true })))).toBeCloseTo(1.25)
+    // A mouse's notches, in pixels or in lines, and a trackpad's fast swipe as straight and as big: a pan.
+    expect(wheelAsk(wheel(100))).toEqual({ pan: { dx: -0, dy: -100 } })
+    expect(wheelAsk(wheel(3, { deltaMode: 1 }))).toEqual({ pan: { dx: -0, dy: -99 } })
     expect(wheelAsk(wheel(12.5, { deltaX: 4 }))).toEqual({ pan: { dx: -4, dy: -12.5 } })
-    expect(wheelAsk(wheel(30))).toEqual({ pan: { dx: -0, dy: -30 } })
+    expect(wheelAsk(wheel(0, { deltaX: 120 }))).toEqual({ pan: { dx: -120, dy: -0 } })
   })
 
   test('the toolbar says the zoom in whole percents', () => {

@@ -70,19 +70,26 @@ export interface WheelLike {
   metaKey: boolean
 }
 
+/** The pixels a line and a page of a wheel's step stand for, as Firefox counts a mouse's notches in lines. */
+const LINE_PIXELS = 33
+const PAGE_PIXELS = 800
+
 /**
  * What a wheel event asks of the canvas: a pinch (the control key, as browsers send one) or a
- * mouse's wheel (whole notches, in lines or of 50 pixels or more, straight up or down) zooms at the
- * cursor; a trackpad's two fingers (small steps, in pixels, often sideways too) pan.
+ * wheel with Ctrl or Cmd held zooms at the cursor, a notch no more than a press of + or −; any
+ * other wheel, a mouse's or a trackpad's two fingers, pans. A mouse's notches and a trackpad's
+ * swipe can't be told apart for sure (a fast swipe sends steps as big and as straight), so the
+ * wheel alone never zooms.
  */
 export function wheelAsk(event: WheelLike): WheelAsk {
-  if (event.ctrlKey || event.metaKey) return { zoom: Math.exp(-event.deltaY * 0.01) }
-  const notched = event.deltaMode !== 0 || (event.deltaX === 0 && Math.abs(event.deltaY) >= 50 && Number.isInteger(event.deltaY))
-  if (notched) {
-    const pixels = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaMode === 2 ? event.deltaY * 800 : event.deltaY
-    return { zoom: Math.exp(-pixels * 0.002) }
+  const unit = event.deltaMode === 1 ? LINE_PIXELS : event.deltaMode === 2 ? PAGE_PIXELS : 1
+  const dx = event.deltaX * unit
+  const dy = event.deltaY * unit
+  if (event.ctrlKey || event.metaKey) {
+    const most = Math.log(ZOOM_STEP)
+    return { zoom: Math.exp(Math.min(most, Math.max(-most, -dy * 0.01))) }
   }
-  return { pan: { dx: -event.deltaX, dy: -event.deltaY } }
+  return { pan: { dx: -dx, dy: -dy } }
 }
 
 /** A scale as the toolbar says it: "62%". */

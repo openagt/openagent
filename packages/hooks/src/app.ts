@@ -190,6 +190,11 @@ export interface AttentionItem {
   mark?: AttentionMark
   fix?: AttentionFix
   /**
+   * An item about the run to start that says, with its press, a line of that run's host's check
+   * (`RunReadiness.problems`) in its own words: that line, which the box then leaves out.
+   */
+  problem?: string
+  /**
    * A `note` about this computer that is an update of something on it (a coding agent's newer
    * version): the shell says it on the Settings gear, as OpenAgent's own, a dot while it is out and
    * a badge while it installs (`updating`). Its `fix` opens the Settings entry its press is in.
@@ -243,5 +248,50 @@ export interface Attention extends AttentionItem {
  */
 export interface AttentionRead {
   items: Attention[]
+  whole: boolean
+}
+
+/**
+ * Something of the person's that agents can reach on this computer, as the page `/secure` lists it:
+ * a login of theirs, a repository an agent's account was given. Where an {@link AttentionItem} waits
+ * on the person, a warning holds until what it says is no longer so: nothing dismisses it.
+ */
+export interface Warning {
+  /** Which of the module's warnings this is: the same thing found again keeps its id. */
+  id: string
+  /** Agents reach an account of the person's own, or run where they reach their files: a red bar on every page, until it is fixed. */
+  critical?: true
+  /** What agents can reach, in a sentence's words: "@ann is signed in with `gh` on this computer". */
+  words: string
+  /** How to end it, or what it means: one of a few words, with a command in backticks where one does it. */
+  detail?: string
+  /** What it counts, by name: the repositories an account can read. */
+  list?: readonly string[]
+  fix?: AttentionFix
+  /** What the red bar says, with the fix as its press, in place of how many critical warnings there are: markdown's bold alone. */
+  bar?: string
+}
+
+/** What a module is asked for its warnings with. */
+export interface WarningsArgs {
+  /**
+   * The person pressed "Check again", or just switched Secure Mode on: look now, rather than answer
+   * what was found before, and look also where a look may ask them something (an SSH key held by a
+   * password manager asks at each use).
+   */
+  again?: true
+}
+
+/** What agents can reach of the person's on this computer, as one module sees it. */
+export type AppWarnings = (args: WarningsArgs, app: AppContext) => Warning[] | Promise<Warning[]>
+
+/** A warning, with the module that said it: the one whose `ui.action` its fix names. */
+export interface SaidWarning extends Warning {
+  module: string
+}
+
+/** What every module on warns of, in the distribution's order, and whether each one could look: without it, "no warnings" is not said. */
+export interface WarningsRead {
+  items: SaidWarning[]
   whole: boolean
 }
