@@ -31,7 +31,8 @@ test('the launch agent and the launch daemon are property lists macOS reads', on
 })
 
 test('the port rule touches the address alone, not all of 127.0.0.1', () => {
-  assert.equal(portRule(), `rdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port 443 -> 127.0.0.1 port ${SECURE_PORT}\n`)
+  // 443 to this Mac's dashboard, 80 to its VM's, at the VM's own address.
+  assert.equal(portRule(), `rdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port 443 -> 127.0.0.1 port ${SECURE_PORT}\nrdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port 80 -> ${LOOPBACK_ADDRESS} port 4200\n`)
 })
 
 test('the administrator scripts are whole shell scripts, the openagent command among what they put and take off', () => {

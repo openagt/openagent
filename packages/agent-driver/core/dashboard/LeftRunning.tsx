@@ -19,6 +19,7 @@ import {
   useModuleHost,
   usePolled,
   useProjects,
+  useVmAddress,
   type ModuleHost,
   type UiCardProps,
   type UiRunProps,
@@ -60,7 +61,7 @@ function useLeftRunning(host: ModuleHost, agentId?: string) {
 
 /** Its Open: the server's page in a new tab, where this browser can reach it. */
 function OpenLeft({ left }: { left: LeftProcess }) {
-  const address = openAddress(left, globalThis.location ?? { protocol: 'http:', hostname: 'localhost' })
+  const address = openAddress(left, globalThis.location ?? { protocol: 'http:', hostname: 'localhost' }, useVmAddress())
   if (address === undefined) return null
   return (
     <a href={address} target="_blank" rel="noreferrer" onClick={event => event.stopPropagation()} className="focus-ring shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium text-muted-foreground hover:bg-foreground/10 hover:text-foreground">

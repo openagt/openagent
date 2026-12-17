@@ -384,6 +384,11 @@ export { PathStrip } from '../components/PathStrip.js'
 export { Dialog, BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '../components/ui/dialog.js'
 // A question that is a dialog of its own, drawn as the module draws it: the same Base UI as the dashboard's confirmations.
 export { AlertDialog } from '@base-ui/react/alert-dialog'
+// What agents reach of the person's on this computer (`app.warnings`), with "Check again", and the press that fixes one.
+export { useWarnings, type ComputerWarnings } from '../lib/use-warnings.js'
+export { useAttentionFixes } from '../components/Attention.js'
+// An address an agent gave, as the browser opens it where OpenAgent runs in a VM.
+export { atVm, useVmAddress } from '../lib/vm-address.js'
 export { useCodingAgents, type CodingAgent } from '../lib/agents.js'
 export { effortLabel } from '../lib/effort.js'
 export { FocusHome } from '../lib/focus-home.js'

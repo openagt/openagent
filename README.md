@@ -23,6 +23,8 @@ npx @openagt/install
 
 From then on, https://openagent.build opens your dashboard, on this computer, and on Linux so does OpenAgent in your desktop's menu of applications. It starts when you log in, and `openagent` runs the same copy in a terminal. `openagent --uninstall` takes it off again.
 
+Agents run as you: they can use your logins and read your files. The Security page (https://openagent.build/secure) lists what they can reach and has two switches to keep them out: Secure Mode, which lets them use only GitHub accounts whose name ends in `-agent`, and a VM, a Linux virtual machine on this computer that OpenAgent sets up and installs itself in, where they reach none of your files, logins or programs. `openagent vm` does the same in a terminal.
+
 Or try it once, with nothing installed, in your project's folder:
 
 ```bash

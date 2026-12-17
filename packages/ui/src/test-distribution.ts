@@ -6,7 +6,8 @@ import type { DashboardDistribution, DashboardPackage } from './distribution-pac
 
 /**
  * The packages `@openagt/dashboard`'s distribution lists, but agent-driver, whose module a demo
- * gives a run host of its own: what this package's demo and tests run, resolved from this
+ * gives a run host of its own, and security, which is built on the install, itself built on this
+ * package: what this package's demo and tests run, resolved from this
  * package's install (its devDependencies), with whose each is, and which plugin starts on, as the
  * dashboard says it.
  */

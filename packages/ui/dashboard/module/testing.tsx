@@ -5,6 +5,8 @@ import { vi, type Mock } from 'vitest'
 import { PaneHeaderContext } from '../components/PaneHeader.js'
 import { SidebarProvider, useSidebar } from '../components/ui/sidebar.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
+import { VmAddressContext } from '../lib/vm-address.js'
+import { VM_ADDRESS } from '@openagt/hooks'
 import { ModulesContext, mountedOf, type Mounted, type MountedModules } from '../lib/use-modules.js'
 import { settingsPath } from '../lib/route.js'
 export { mountedOf } from '../lib/use-modules.js'
@@ -125,6 +127,11 @@ export function renderWithHost(ui: ReactElement, host: ModuleHost, modules: Moun
 /** Render `children` as the dashboard does while OpenAgent is not answering: `useOpenAgentDown()` is true inside. */
 export function OpenAgentDown({ children }: { children: ReactNode }) {
   return <DaemonDown.Provider value>{children}</DaemonDown.Provider>
+}
+
+/** Render `children` as the dashboard of the OpenAgent that runs in a VM does: `useVmAddress()` is the VM's address inside. */
+export function InVm({ children }: { children: ReactNode }) {
+  return <VmAddressContext.Provider value={VM_ADDRESS}>{children}</VmAddressContext.Provider>
 }
 
 /** Render `children` as the dashboard does once the person hid the sidebar: an empty "Sidebar" navigation stands for it while it shows. */
