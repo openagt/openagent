@@ -14,7 +14,6 @@ import { SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import { TEAM_PREFIX, type TeamGate } from '../team/team-gate.js'
 import { asCaller } from '../team/caller.js'
 import { makeLiveMount } from './live-serve.js'
-import { vmAddress, type VmAddress } from './vm-address.js'
 
 /** Options for {@link startDashboard}. */
 export interface DashboardOptions {
@@ -49,8 +48,6 @@ export interface DashboardOptions {
    * this computer for `name`. Absent serves plain HTTP only.
    */
   secure?: SecureAddress & { port: number }
-  /** What answers the secure address once this computer has had a VM (vm-address.ts); as this computer's security file says by default. */
-  vm?: VmAddress
   /**
    * The website's copy (#1919), served on the secure address beside the dashboard: its landing
    * page at `/` when the person picks it, and its other pages at their own paths.
@@ -204,13 +201,11 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
     void serveClientBundle(req, res, clientBundleDir)
   }
   const server = createServer(handle)
-  // Once this computer has had a VM, its secure address is the VM's: this dashboard answers nothing there.
-  const vm = opts.vm ?? vmAddress()
-  const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, (req, res) => void (vm.handle(req, res) || handle(req, res))) : undefined
+  const secureServer = opts.secure ? createSecureServer({ key: opts.secure.key, cert: opts.secure.cert }, handle) : undefined
   // The live rooms (live-serve.ts): a page's request turned into a WebSocket.
   const live = makeLiveMount(team)
   server.on('upgrade', live.upgrade)
-  secureServer?.on('upgrade', (req, socket, head) => void (vm.upgrade(req, socket, head) || live.upgrade(req, socket, head)))
+  secureServer?.on('upgrade', live.upgrade)
   const close = async () => {
     await live.close()
     await Promise.all([closeServer(server), secureServer ? closeServer(secureServer) : undefined])

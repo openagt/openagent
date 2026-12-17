@@ -5,7 +5,6 @@ import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
 import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
-import { PausedNote } from './PausedNote.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
 import { TICK_MS } from '../src/names.js'
 import { atOnce, atOnceWords, switchedOnWords, cannotRun, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
@@ -202,9 +201,8 @@ export function AutomationsPage({ projects }: UiPageProps) {
         }
         className="space-y-8"
       >
-        {rows => [
-          rows.some(row => row.paused) && <PausedNote key="paused" onResumed={reload} />,
-          ...rows.map(row => {
+        {rows =>
+          rows.map(row => {
             const groups: [title: string, commands: SchedulerCommand[]][] = [
               ['Your automations', row.commands.filter(isOwn)],
               ["From the project's skills", row.commands.filter(c => !isOwn(c) && c.plugin === undefined)],
@@ -426,8 +424,8 @@ export function AutomationsPage({ projects }: UiPageProps) {
                 )}
               </section>
             )
-          }),
-        ]}
+          })
+        }
       </Slot>
     </Page>
   )

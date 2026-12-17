@@ -18,16 +18,14 @@ function onLoopback(hostname: string): boolean {
  * The address a process's server opens at in this browser: its first port, on the name the
  * dashboard itself is opened at (`location.hostname`, this computer's as the browser reaches it),
  * when the browser can reach it there: never one in a network of its own (`netns-run`), and one on
- * the loopback alone only from a dashboard opened on it. In the OpenAgent that runs in a VM, every
- * port opens at the VM's address (`vm`).
+ * the loopback alone only from a dashboard opened on it.
  */
-export function openAddress(left: Pick<LeftProcess, 'ports' | 'ownNetwork'>, location: { protocol: string; hostname: string }, vm?: string): string | undefined {
+export function openAddress(left: Pick<LeftProcess, 'ports' | 'ownNetwork'>, location: { protocol: string; hostname: string }): string | undefined {
   if (left.ownNetwork) return undefined
-  const hostname = vm ?? location.hostname
-  const reachable = left.ports.find(port => !LOOPBACK.test(port.address) || onLoopback(hostname))
+  const reachable = left.ports.find(port => !LOOPBACK.test(port.address) || onLoopback(location.hostname))
   if (reachable === undefined) return undefined
   // A secure dashboard opens its servers as plain http: few of them speak TLS.
-  return `http://${hostname}:${reachable.port}/`
+  return `http://${location.hostname}:${reachable.port}/`
 }
 
 /** Whether something left running is old: it started over {@link OLD_MS} ago, or its session ended that long ago. */

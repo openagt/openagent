@@ -4,9 +4,8 @@ import { createRequire } from 'node:module'
 import { homedir, release } from 'node:os'
 import { dirname, join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
-import { ADDRESS, DASHBOARD_PORT, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
+import { ADDRESS, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
 import { addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
-import { PACKAGE_MANAGERS, installPackagesScript, packageManager, type PackageManager } from './packages.js'
 import type { Platform } from './platform.js'
 import { asAdmin, installed, run, succeeds } from './run.js'
 
@@ -32,6 +31,15 @@ export const NSS_NICKNAME = `OpenAgent (${ADDRESS})`
  */
 export const NSS_TRUST = 'CP,,'
 
+/** The package managers the install knows: how each installs packages, and how a person removes them again. */
+const PACKAGE_MANAGERS = {
+  'apt-get': { install: 'DEBIAN_FRONTEND=noninteractive apt-get install -y', remove: 'apt-get remove' },
+  dnf: { install: 'dnf install -y', remove: 'dnf remove' },
+  pacman: { install: 'pacman -S --needed --noconfirm', remove: 'pacman -R' },
+  zypper: { install: 'zypper --non-interactive install', remove: 'zypper remove' },
+}
+export type PackageManager = keyof typeof PACKAGE_MANAGERS
+
 /** The commands the install runs that a Linux computer may lack: what each does for the install, and the package that has it, by package manager. */
 export const TOOLS: Record<'openssl' | 'certutil' | 'nft', { does: string; package: Record<PackageManager, string> }> = {
   openssl: { does: 'makes the certificate', package: { 'apt-get': 'openssl', dnf: 'openssl', pacman: 'openssl', zypper: 'openssl' } },
@@ -39,6 +47,20 @@ export const TOOLS: Record<'openssl' | 'certutil' | 'nft', { does: string; packa
   nft: { does: 'sends port 443 to the dashboard', package: { 'apt-get': 'nftables', dnf: 'nftables', pacman: 'nftables', zypper: 'nftables' } },
 }
 export type Tool = keyof typeof TOOLS
+
+/** The shell line that installs `packages` with `manager`. An `apt-get` that knows no package yet reads the list of packages first. */
+export function installPackagesLine(manager: PackageManager, packages: string[]): string {
+  const line = `${PACKAGE_MANAGERS[manager].install} ${packages.map(quoted).join(' ')}`
+  return manager === 'apt-get' ? `${line} || { apt-get update && ${line}; }` : line
+}
+
+/** The script that installs `packages` with `manager`, and says what the package manager said only when it fails. */
+export function installPackagesScript(manager: PackageManager, packages: string[]): string {
+  return `said=$(mktemp)
+if ! { ${installPackagesLine(manager, packages)}; } >"$said" 2>&1; then cat "$said" >&2; rm -f "$said"; exit 1; fi
+rm -f "$said"
+`
+}
 
 /**
  * The system's own store of trusted certificates, which `curl` and other tools read, where it takes
@@ -114,18 +136,13 @@ export function dashboardLogo(dashboard: string): string {
   return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo.svg')
 }
 
-/**
- * The nftables commands that send the address's port 443 to the dashboard's secure port, and its
- * port 80 to the OpenAgent in this computer's VM, however often they run. The second keeps the
- * address (`dnat`): `redirect` goes to `127.0.0.1`, where this computer's own dashboard answers.
- */
+/** The nftables commands that send the address's port 443 to the dashboard's secure port, however often they run. */
 export function portRule(): string {
   return [
     `add table ${PORT_TABLE}`,
     `flush table ${PORT_TABLE}`,
     `add chain ${PORT_TABLE} output { type nat hook output priority -100 ; }`,
     `add rule ${PORT_TABLE} output ip daddr ${LOOPBACK_ADDRESS} tcp dport 443 redirect to :${SECURE_PORT}`,
-    `add rule ${PORT_TABLE} output ip daddr ${LOOPBACK_ADDRESS} tcp dport 80 dnat to ${LOOPBACK_ADDRESS}:${DASHBOARD_PORT}`,
   ].join('; ')
 }
 
@@ -136,7 +153,7 @@ export function portRule(): string {
  */
 export function portUnit(): string {
   return `[Unit]
-Description=OpenAgent: ports 443 and 80 of ${ADDRESS}, to the dashboard and the VM's
+Description=OpenAgent: port 443 of ${ADDRESS}, to the dashboard
 After=nftables.service firewalld.service
 PartOf=nftables.service
 
@@ -223,6 +240,11 @@ async function missingTools(env: NodeJS.ProcessEnv): Promise<Tool[]> {
   const missing: Tool[] = []
   for (const tool of Object.keys(TOOLS) as Tool[]) if (!(await installed(tool, env.PATH))) missing.push(tool)
   return missing
+}
+
+async function packageManager(env: NodeJS.ProcessEnv): Promise<PackageManager | undefined> {
+  for (const manager of Object.keys(PACKAGE_MANAGERS) as PackageManager[]) if (await installed(manager, env.PATH)) return manager
+  return undefined
 }
 
 const user = (args: string[]) => ['--user', ...args]

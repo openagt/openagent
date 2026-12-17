@@ -27,8 +27,6 @@ import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelI
 
 export interface TickDeps {
   state: State
-  /** The computer's automations are paused, its agents having moved into its VM (`readSecurity`): nothing is asked and nothing starts, whatever is switched on. */
-  paused?: boolean
   schedule: Schedule
   host: string
   now: () => Date
@@ -76,9 +74,6 @@ export interface TickDeps {
   log?: (line: string) => void
 }
 
-/** What a look says while the computer's automations are paused. */
-export const PAUSED = 'paused: your agents run in the VM now'
-
 export async function tick(deps: TickDeps): Promise<TickRecord> {
   const at = deps.now().toISOString()
   // A schedule that cannot be read is named on every tick, on or off: nothing else says why a skill's commands are missing.
@@ -86,7 +81,6 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
   const record: TickRecord = { at, decisions: unreadable, schedule: deps.schedule.commands.map(listed) }
   await deps.sweep()
   if (!deps.state.on) return { ...record, note: 'off' }
-  if (deps.paused) return { ...record, note: PAUSED }
   if (record.decisions.length === 0 && deps.schedule.commands.length === 0) return { ...record, note: 'no skill of this project schedules a command' }
 
   const held: Readings = { readiness: {}, accounts: {} }
@@ -100,7 +94,7 @@ export async function tick(deps: TickDeps): Promise<TickRecord> {
  * which the minute's tick does. Their decisions are no record: the next tick writes every row's.
  */
 export async function glance(deps: TickDeps, due: (command: ScheduledCommand) => boolean): Promise<TickDecision[]> {
-  if (!deps.state.on || deps.paused) return []
+  if (!deps.state.on) return []
   const held: Readings = { readiness: {}, accounts: {} }
   const decided: TickDecision[] = []
   for (const command of deps.schedule.commands) {
