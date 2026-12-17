@@ -4,7 +4,7 @@ description: Bring the project's tickets up to date with its issue tracker and i
 disable-model-invocation: true
 schedule:
   every: 5m
-  waits-for: when an issue no answer-issue run is answering changed since its last such run ended, open or with an open ticket, or a pull request that closes an open ticket merged since the last import, or nothing was imported yet
+  waits-for: when an issue no answer-issue run is answering changed since its last such run ended, in a change the replies look read and handed no run, open or with an open ticket, or a pull request that closes an open ticket merged since the last import, or nothing was imported yet
   when: |-
     meta=$(tickets meta) || exit; since=$(printf '%s\n' "$meta" | jq -r .lastImportedAt)
     issues=$(gh issue list --state all --limit 100 --json number,title,url,state,updatedAt --search "updated:>=$since") || exit
@@ -12,7 +12,7 @@ schedule:
     open=$(tickets list) || exit
     answering=$(if command -v github-auto-reply >/dev/null; then github-auto-reply answering; else echo '[]'; fi) || exit
     answered=$(if command -v github-auto-reply >/dev/null; then github-auto-reply answered; else echo '[]'; fi) || exit
-    printf '%s\n' "$issues" | jq -r --argjson answering "$answering" --argjson answered "$answered" --argjson open "$open" 'def t: sub("\\.[0-9]+"; "") | fromdateiso8601; .[] | select(.url as $url | $answering | all(.for != $url)) | select(.updatedAt as $at | .url as $url | $answered | all(.for != $url or ($at | t) > (.endedAt | t))) | select(.state == "OPEN" or ((.url | ascii_downcase) as $url | $open | any((.issue.url // "" | ascii_downcase) == $url))) | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
+    printf '%s\n' "$issues" | jq -r --argjson answering "$answering" --argjson answered "$answered" --argjson open "$open" 'def t: sub("\\.[0-9]+"; "") | fromdateiso8601; .[] | select(.url as $url | $answering | all(.for != $url)) | select(.updatedAt as $at | .url as $url | $answered | all(.for != $url or (($at | t) > (.endedAt | t) and (.lookedAt == null or ($at | t) < (.lookedAt | t))))) | select(.state == "OPEN" or ((.url | ascii_downcase) as $url | $open | any((.issue.url // "" | ascii_downcase) == $url))) | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
     printf '%s\n' "$merged" | jq -r --argjson open "$open" '.[] | [.body | scan("(?m)^Closes tickets/(\\S+)") | .[0] | select(. as $f | $open | any(.file == $f))] as $files | select($files | length > 0) | "A pull request merged: #\(.number), \"\(.title)\" (\(.url))\(if .mergedBy.login then ", merged by @\(.mergedBy.login)" else "" end).", ($files[] as $f | "- It closes the ticket \"\(first($open[] | select(.file == $f) | .title))\" (tickets/\($f)).")'
     printf '%s\n' "$meta" | jq -r 'select(.lastImportedAt == null) | "Nothing was imported yet: this is the first import."'
 ---
