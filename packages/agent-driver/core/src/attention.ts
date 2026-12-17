@@ -49,6 +49,10 @@ function either(states: readonly AgentState[]): string {
 function runItem(state: AgentState): AttentionItem {
   const id = agentItem(state.agent)
   if (state.fixing) return { kind: 'setup', scope: 'run', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
+  // Logged out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
+  if (loggedOut(state) && state.list !== undefined) {
+    return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label} to start a session`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
+  }
   const fix = notInstalled(state) && state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined
   const words = agentWords(state)
   // The command an install runs is said under its words, so the person sees what is done on their computer; why the last one failed, after it.
@@ -58,7 +62,7 @@ function runItem(state: AgentState): AttentionItem {
 
 /**
  * What the coding agents need of the person: with no coding agent that can run here, one to
- * connect (about this computer); with run options asked (the launcher's), what stops the agent they
+ * connect (about this computer, asked with no project); with run options asked (the launcher's), what stops the agent they
  * would run on: the one they name, else the one picked for every next run, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
  */
@@ -67,7 +71,8 @@ export async function agentAttention(args: AttentionArgs, settings: Pick<Setting
   const [all, newer] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
   const items: AttentionItem[] = newer.map(updateNote)
   if (all.length === 0) return items
-  if (!all.some(state => state.ready)) {
+  // The step of this computer's, asked about it: a project's pages say what stops a run there by the item about the run to start.
+  if (args.project === undefined && !all.some(state => state.ready)) {
     items.push({
       kind: 'setup',
       scope: 'computer',
