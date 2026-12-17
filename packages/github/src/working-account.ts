@@ -65,8 +65,11 @@ export async function accountToken(cwd: string, user: string | undefined, gh: Gh
   return { login, token: await tokenOf(login, dir, cwd, gh) }
 }
 
+/** Why a command finds no account to work as, OpenAgent having none: the line a run's check says (`runAccountMissing` says it with its press). */
+export const NO_ACCOUNT = "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"
+
 function noAccount(): Refused {
-  return new Refused({ ok: false, reason: 'no-account' }, `OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts`)
+  return new Refused({ ok: false, reason: 'no-account' }, NO_ACCOUNT)
 }
 
 /**

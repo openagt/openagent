@@ -7,6 +7,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path'
 import { COPY_READY_ENV } from '@openagt/git-branches'
 import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
+import { ADD_ACCOUNT } from './ids.js'
+import { NO_ACCOUNT } from './working-account.js'
 import { prStates, type GitHostRequest } from './pulls.js'
 
 // github as a module: the account a run works as, and the pull request a run's branch has, read
@@ -351,6 +353,35 @@ test("an open request of a session's copy of another repository waits on the per
   assert.deepEqual(copyRequestsWaiting([run], read), [
     { kind: 'waiting', scope: 'run', run: 'r1', id: 'https://github.com/me/oa-newuser/pull/11', words: 'Needs merge', title: 'Add PR-flow test lines', detail: 'oa-newuser #11', mark: 'pull-request', since: '2026-11-26T16:05:00Z', fix: { label: 'Open PR #11', href: 'https://github.com/me/oa-newuser/pull/11' } },
   ])
+})
+
+test("above the box that would start a run in a project on GitHub, OpenAgent with no GitHub account is a step with its press, \"Connect GitHub\", in place of the check's line to read", async () => {
+  // The project's requests are read as one of OpenAgent's accounts: with none, those reads refuse, and the step is said all the same.
+  const attention = (accounts: { login: string; ok: boolean }[]) =>
+    githubModule({
+      onGithub: async () => true,
+      openRequests: async () => (accounts.length > 0 ? [] : Promise.reject(new Error(NO_ACCOUNT))),
+      requestStates: async () => undefined,
+      runRequests: async () => [],
+      agentLogins: async () => [],
+      accounts: async () => ({ installed: true, accounts }) as never,
+    }).hooks['app.attention']!
+  const app = { runs: async () => [] } as never
+  const [item, ...rest] = await attention([])({ project: SHOP, options: {} } as never, app)
+  assert.deepEqual(rest, [])
+  assert.deepEqual(item, {
+    kind: 'setup',
+    scope: 'run',
+    id: 'run-account',
+    words: 'Connect GitHub to start a session',
+    detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
+    fix: { label: 'Connect GitHub', action: ADD_ACCOUNT },
+    problem: NO_ACCOUNT,
+  })
+  // With an account, nothing; nor on the project's own pages, which start no run; nor for an account the session names, which the check says by its name.
+  assert.deepEqual(await attention([{ login: 'octo-agent', ok: true }])({ project: SHOP, options: {} } as never, app), [])
+  await assert.rejects(async () => attention([])({ project: SHOP } as never, app), new RegExp(NO_ACCOUNT))
+  await assert.rejects(async () => attention([])({ project: SHOP, options: { github: { account: 'octo-agent' } } } as never, app), new RegExp(NO_ACCOUNT))
 })
 
 test("a session with no project waits on the request it opened from its copy of a project, as its own", async () => {

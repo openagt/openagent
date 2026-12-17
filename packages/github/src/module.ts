@@ -21,7 +21,7 @@ import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
 import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { pushAsAccount } from './publish.js'
-import { accountNamed, tokenOf } from './working-account.js'
+import { NO_ACCOUNT, accountNamed, tokenOf } from './working-account.js'
 import { githubWarnings, type WarningsDeps } from './warnings.js'
 
 /**
@@ -173,6 +173,10 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           return [...accountsMissing(missing), ...copyRequestsWaiting(runs, requestsRead())]
         }
         if (!(await onGithub(args.project.dir))) return []
+        // Asked about the run a box would start: with no account of OpenAgent's, what stops it, with its press, and nothing else,
+        // since the project's requests are read as one of its accounts: those reads would refuse, and take the step down with them.
+        const toStart = args.options === undefined ? [] : await accounts().then(read => runAccountMissing(args.options?.github?.account, read), (): AttentionItem[] => [])
+        if (toStart.length > 0) return toStart
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.
         const [open, runs, agents] = await Promise.all([
@@ -371,6 +375,27 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
   const words = !installed ? 'gh, the tool for GitHub, is not installed.' : accounts.length === 0 ? 'OpenAgent pushes and opens pull requests with an account of its own, never your own login.' : 'GitHub no longer takes a login: add it again.'
   const label = !installed ? 'Install gh' : accounts.length === 0 ? 'Add a GitHub account' : 'Add your GitHub account again'
   return [{ kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', detail: words, fix: { label, action: ADD_ACCOUNT } }]
+}
+
+/**
+ * What stops a run the box would start in a project on GitHub, with no account named for it: OpenAgent
+ * has no GitHub account to push and open its pull request as. Said as a step, its press the dialog
+ * that adds one, where the run's check said it as a line to read (`problem`, left out where this is
+ * said). An account the session names is the check's to say, by its name.
+ */
+export function runAccountMissing(named: string | undefined, { accounts }: Pick<GithubAccounts, 'accounts'>): AttentionItem[] {
+  if (named !== undefined || accounts.length > 0) return []
+  return [
+    {
+      kind: 'setup',
+      scope: 'run',
+      id: 'run-account',
+      words: 'Connect GitHub to start a session',
+      detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
+      fix: { label: 'Connect GitHub', action: ADD_ACCOUNT },
+      problem: NO_ACCOUNT,
+    },
+  ]
 }
 
 /**

@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render as renderPage, screen, waitFor, within 
 import type { ReactElement } from 'react'
 import { forgetRemembered } from '../lib/use-async.js'
 import { MARKDOWN_RENDER } from '../test-utils.js'
-import { ModulesContext, mountedOf, type MountedOption } from '../lib/use-modules.js'
+import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '../lib/use-modules.js'
 import { keepDraft, keepDraftImages, keptDraft, keptDraftImages, takePendingDraft } from '../lib/draft-handoff.js'
 import { resetRunHostsForTest, selectHost } from '../lib/run-hosts.js'
 
@@ -489,6 +489,29 @@ describe('StartAgentForm (#1774)', () => {
     onAttention.mockResolvedValue({ items: [], whole: true })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('then start again'))
+  })
+
+  test("a check's line a module's item says again, by `problem`, is left out: a new user reads \"Connect GitHub\" with its press, not a line with nothing to press; once the press ran, the items are asked again at once", async () => {
+    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    const line = "OpenAgent has no GitHub account: add one in OpenAgent's Settings › Accounts"
+    onStartCheck.mockResolvedValue({ problems: [line], warnings: [] })
+    const run = vi.fn(async () => ({ ok: true as const, said: '@octo-agent is added.' }))
+    const connect: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'add-account', label: 'Add a GitHub account', run, package: '@openagt/github', module: 'github', projects: [] }
+    const item = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub to start a session', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
+    onAttention.mockResolvedValue({ items: [item], whole: true })
+    render(
+      <ModulesContext.Provider value={{ ...AUTO, actions: { ...AUTO.actions, 'attention.fix': [connect] } }}>
+        <StartAgentForm {...props} />
+      </ModulesContext.Provider>,
+    )
+    const press = await screen.findByRole('button', { name: 'Connect GitHub' })
+    await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
+    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual(['Connect GitHub to start a session' + 'Connect GitHub'])
+    const asked = onAttention.mock.calls.length
+    onAttention.mockResolvedValue({ items: [], whole: true })
+    fireEvent.click(press)
+    await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(onAttention.mock.calls.length).toBeGreaterThan(asked))
   })
 
   test("where the session works is the projects module's control, before the row's own: the launcher's box lets it move the launcher to another project, or to none, the typed prompt taken along", () => {
