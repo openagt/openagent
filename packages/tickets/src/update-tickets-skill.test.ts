@@ -144,3 +144,18 @@ test("an issue an answer-issue run answered counts only once it changed after th
   assert.equal(await due(IMPORTED, [], [issue], [], [], [{ ...answered[0], for: 'https://github.com/o/r/issues/2811' }]), said)
   assert.equal(await due(IMPORTED, [], [issue]), said, 'a project without the command counts every issue')
 })
+
+test('a change on an issue an answer-issue run answered that the reply look has not read yet counts at no check: the look hands it to the run, and the run goes on with it (#2828)', async () => {
+  // Rom's comments on #2828 came after its run had ended: twice an update started, seconds before the look handed one to the run, to do nothing.
+  const issue = { number: 2828, title: 'Secure Mode', url: 'https://github.com/o/r/issues/2828', state: 'OPEN', updatedAt: '2026-12-17T16:48:02Z' }
+  const ended = { for: issue.url, run: '2026-12-17T12-18-09-661Z', endedAt: '2026-12-17T16:29:50.706Z' }
+  const said = 'An issue changed: #2828, "Secure Mode" (https://github.com/o/r/issues/2828).\n'
+  assert.equal(await due(IMPORTED, [], [issue], [], [], [{ ...ended, lookedAt: '2026-12-17T16:47:50.000Z' }]), '', 'the look has not read it yet')
+  assert.equal(await due(IMPORTED, [], [issue], [], [], [{ ...ended, lookedAt: '2026-12-17T16:48:02.400Z' }]), '', 'in the second the look read: it may not have had it')
+  // Read and handed the run, which goes on with it: answering lists it, as it ends later than the change.
+  assert.equal(await due(IMPORTED, [], [issue], [], [{ for: issue.url, run: ended.run }], [{ ...ended, lookedAt: '2026-12-17T16:48:10.000Z' }]), '')
+  // Read and handed no run: someone else's words, or the issue closed. It counts.
+  assert.equal(await due(IMPORTED, [], [issue], [], [], [{ ...ended, lookedAt: '2026-12-17T16:48:10.000Z' }]), said)
+  // No look looks (its row is off): every change after the run ended counts.
+  assert.equal(await due(IMPORTED, [], [issue], [], [], [ended]), said)
+})

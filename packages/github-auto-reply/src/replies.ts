@@ -1310,10 +1310,21 @@ export function unseenArgs(ids: string[]): string[] {
  * Whether what a look handed was taken: the run it named goes on with it, or went on and ended since;
  * or a run was started for the thread it named, as the account it named: a thread has a run of each account called there.
  */
-function taken(handed: Handed, cards: RunCard[]): boolean {
+function taken(handed: Handed, cards: readonly RunCard[]): boolean {
   if (handed.for !== undefined) return cards.some(card => card.caller?.['for'] === handed.for && sameAccount(card.caller?.['gitAccount'], handed.as))
   const card = cards.find(one => one.id === handed.run)
   return card !== undefined && (card.status === 'running' || (card.endedAt !== undefined && Date.parse(card.endedAt) > handed.at))
+}
+
+/**
+ * What the look of the repository at `repo` last knew, as its cache keeps it: when it last read every thread whole
+ * (`at`, none before its first), and the ended runs of `cards` it handed words to that have not gone on with them yet.
+ * What changed on a thread after that read, the look has not seen: it may be words it hands a run at its next look.
+ */
+export async function lastLook(repo: string, cards: readonly RunCard[], cache?: string): Promise<{ at?: number; handedTo: string[] }> {
+  const looked = await readLooked(cache ?? (await lookedPath(repo)))
+  const handedTo = (looked.handed ?? []).flatMap(handed => (handed.run !== undefined && !taken(handed, cards) ? [handed.run] : []))
+  return { ...(looked.wholeAt !== undefined ? { at: looked.wholeAt } : {}), handedTo }
 }
 
 /** Whether two accounts, as records keep them, are one: none and none too. */
