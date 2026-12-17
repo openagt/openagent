@@ -85,11 +85,13 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
     }
   }
   const empty = !p.installed || p.accounts.length === 0
+  // The ones nothing uses while Secure Mode is on come last, to be removed: each is an account of the person's agents could use.
+  const rows: (AccountsRead['accounts'][number] & { unused?: true })[] = [...p.accounts, ...(p.unused ?? []).map(account => ({ ...account, ok: true, runs: false, unused: true as const }))]
   return (
     <FocusHome as="section" aria-label={p.name}>
-      {p.accounts.length > 0 && (
+      {rows.length > 0 && (
         <Panel>
-          {p.accounts.map(account => {
+          {rows.map(account => {
             const busy = pending?.login === account.login
             return (
               <PanelRow
@@ -100,7 +102,9 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                 meta={[
                   // On a machine shared by a team, whose it is first, and whether it is shared.
                   account.of !== undefined && <span>{account.mine ? 'yours' : `@${account.of}'s`}</span>,
-                  <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
+                  <span className={cn((!account.ok || account.unused) && 'text-warning')}>
+                    {account.unused ? 'Not used: in Secure Mode, its name must end in -agent' : !account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}
+                  </span>,
                   account.runs && <span className="text-success">Runs use this</span>,
                 ]}
                 under={
@@ -131,12 +135,12 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-44">
-                      {!account.runs && (
+                      {!account.runs && !account.unused && (
                         <DropdownMenuItem disabled={!account.ok} onClick={() => void act(account.login, 'use', () => server(host).useForRuns(NO_PROJECT, { login: account.login }))}>
                           Use for runs
                         </DropdownMenuItem>
                       )}
-                      {account.of !== undefined && account.mine && (
+                      {account.of !== undefined && account.mine && !account.unused && (
                         <DropdownMenuItem onClick={() => void act(account.login, 'share', () => server(host).share(NO_PROJECT, { login: account.login, on: !account.shared }))}>
                           {account.shared ? 'Stop sharing' : 'Share with the team'}
                         </DropdownMenuItem>

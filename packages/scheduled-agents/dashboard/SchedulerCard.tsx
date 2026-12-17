@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
 import { CodeWords } from './CodeWords.js'
+import { PausedNote } from './PausedNote.js'
 import { cannotRun, heldBy, notAsked, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Overview's Automations card: what starts by itself in every project that has this package,
@@ -65,6 +66,8 @@ export function SchedulerCard({ projects }: UiCardProps) {
       >
         {() => (
           // A project to a row of one card, 16 in from its edges, a hairline from inset to inset between them.
+          <>
+          {rows.some(row => row.paused) && <PausedNote onResumed={reload} className="mb-3" />}
           <Panel>
             {rows.map(row => {
               const status = schedulerStatus(row)
@@ -90,7 +93,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
                   {row.error !== undefined && <p className="mt-1 text-xs text-muted-foreground">{row.error}</p>}
                   {/* Why the last look decided nothing; a scheduler that is stopped says that itself, above. */}
                   {row.lastTick?.note && stopped === undefined && <p className="mt-1 text-xs text-muted-foreground">Its last look: {row.lastTick.note}</p>}
-                  {stopped !== undefined && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">Nothing starts by itself. {toPage('How to start it')}</p>}
+                  {stopped !== undefined && !row.paused && row.error === undefined && on.length > 0 && <p className="mt-1 text-xs text-warning">Nothing starts by itself. {toPage('How to start it')}</p>}
                   {row.error === undefined && row.commands.length === 0 && row.unreadable.length === 0 && <p className="mt-1 text-xs text-muted-foreground">Nothing is scheduled here. {toPage('New automation')}</p>}
                   {on.length > 0 && (
                     <ul className="mt-2">
@@ -113,6 +116,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
               )
             })}
           </Panel>
+          </>
         )}
       </Slot>
     </PanelGroup>

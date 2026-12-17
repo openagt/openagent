@@ -51,6 +51,10 @@ import { useActiveAgents } from './lib/use-working.js'
 import { workingInProjects } from './components/ProjectRail.js'
 import { useFavicon } from './lib/favicon.js'
 import { DaemonDown, INSTALLED_RESTARTS, useDaemonHealth } from './lib/use-daemon-health.js'
+import { useWarnings } from './lib/use-warnings.js'
+import { VmAddressContext } from './lib/vm-address.js'
+import { VM_ADDRESS } from '@openagt/hooks'
+import { CriticalStrip } from './components/CriticalStrip.js'
 import { UpdateNoticeContext, useUpdateNoticeOf } from './lib/update-notice.js'
 import { useContextSet } from './lib/use-context-set.js'
 import { TriangleAlert } from 'lucide-react'
@@ -518,6 +522,9 @@ export function App() {
   const healthy = daemon === 'answering'
   // An update of OpenAgent, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
   const updateNotice = useUpdateNoticeOf(!healthy)
+  // What agents reach of the person's here (`app.warnings`): a critical one is a red bar on every page, under nothing but the daemon's own.
+  const warnings = useWarnings().read
+  const critical = healthy ? (warnings?.items.filter(warning => warning.critical) ?? []) : []
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
   const pagesIn = (within: string | null) => {
@@ -755,12 +762,13 @@ export function App() {
     <ProjectLabelsContext.Provider value={labels}>
     <ShellProjectsContext.Provider value={projects}>
     <DaemonDown.Provider value={!healthy}>
+    <VmAddressContext.Provider value={warnings?.vm === 'inside' ? VM_ADDRESS : undefined}>
     <UpdateNoticeContext.Provider value={updateNotice}>
     {/* As tall as what the screen shows, never taller: a phone's 100vh reaches under its browser's
         bars, and the page then scrolled around the column that scrolls. */}
-    {/* `--top-banner`: the height of the daemon's banner while it shows, which a page that scrolls
+    {/* `--top-banner`: the height of the banner across the top while one shows (the daemon's, else the critical warnings'), which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
-    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
+    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && critical.length === 0 ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
       {!healthy && (
@@ -786,6 +794,7 @@ export function App() {
           </div>
         </TopStrip>
       )}
+      {critical.length > 0 && <CriticalStrip critical={critical} pinned={pageScrolls} onOpen={hostServices.openPage} />}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
           must never scroll. overflow-hidden clips any stray horizontal bleed (no page X-scroll).
           `relative` is load-bearing (#904): overflow only clips a descendant this box is the
@@ -917,6 +926,7 @@ export function App() {
       />
     </SidebarProvider>
     </UpdateNoticeContext.Provider>
+    </VmAddressContext.Provider>
     </DaemonDown.Provider>
     </ShellProjectsContext.Provider>
     </ProjectLabelsContext.Provider>

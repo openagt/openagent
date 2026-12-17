@@ -19,6 +19,7 @@ test("the distribution's modules load from its own install, the store's and the 
     'agent-driver',
     'agent-driver-claude-code',
     'agent-driver-codex',
+    'security',
     'notifications-command',
     'notifications-browser',
     'discover',
