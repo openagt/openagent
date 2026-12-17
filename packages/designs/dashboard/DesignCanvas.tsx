@@ -45,8 +45,8 @@ import { AgentCursor, LiveCursor } from './LivePeople.js'
 import type { DesignRoom, Pointer } from './lib/live.js'
 import { FIT_PADDING, fitView, MAX_SCALE, panBy, percent, wheelAsk, zoomAt, ZOOM_STEP, type View } from './lib/viewport.js'
 
-// A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, a
-// trackpad's two fingers pan, a pinch or a mouse's wheel zooms at the cursor, and the foot's − / %
+// A design's boards on a dotted canvas, panned and zoomed as a design tool's: a drag pans, the
+// wheel pans (a mouse's or a trackpad's two fingers), a pinch or Ctrl/Cmd + the wheel zooms at the cursor, and the foot's − / %
 // / + / Fit zoom at the middle. Each board's title stands above it, and the option picked has a
 // green ring. A board the design lists and nobody wrote yet is a grey board in its place, at once
 // (`Unwritten`): "Writing <title>…" while the design's session works. One written, its page on its

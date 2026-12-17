@@ -61,7 +61,7 @@ describe('the canvas', () => {
     expect(screen.getByRole('button', { name: /^Zoom \d+%/ }).textContent).toBe('34%')
   })
 
-  test('− and + zoom, the percent goes to 100%, Fit fits again, and the wheel zooms', async () => {
+  test('− and + zoom, the percent goes to 100%, Fit fits again, and Ctrl + the wheel zooms where the wheel alone pans', async () => {
     show()
     const percent = await screen.findByRole('button', { name: /^Zoom \d+%/ })
     fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
@@ -70,9 +70,13 @@ describe('the canvas', () => {
     expect(percent.textContent).toBe('100%')
     fireEvent.click(screen.getByRole('button', { name: 'Fit' }))
     expect(percent.textContent).toBe('34%')
-    act(() => {
-      screen.getByRole('application').dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true }))
-    })
+    const canvas = screen.getByRole('application')
+    const world = () => (canvas.querySelector(':scope > .origin-top-left') as HTMLElement).style.transform
+    const before = world()
+    act(() => void canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, clientX: 500, clientY: 300, bubbles: true, cancelable: true })))
+    expect(percent.textContent).toBe('34%')
+    expect(world()).not.toBe(before)
+    act(() => void canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 300, bubbles: true, cancelable: true })))
     expect(Number.parseInt(percent.textContent!)).toBeGreaterThan(34)
   })
 
