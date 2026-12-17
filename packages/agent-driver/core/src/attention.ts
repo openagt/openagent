@@ -80,7 +80,8 @@ export async function agentAttention(args: AttentionArgs, settings: Pick<Setting
   if (args.options !== undefined) {
     const named = args.options['agent-driver']?.driver ?? (await settings.get(PICKED_AGENT).catch(() => ({}) as { driver?: string })).driver
     const state = all.find(one => one.agent === named) ?? all[0]!
-    if (!state.ready) items.push(runItem(state))
+    // With no agent that can run, it is the step of connecting one, said again.
+    if (!state.ready) items.push({ ...runItem(state), ...(all.some(one => one.ready) ? {} : { step: CONNECT_ITEM }) })
   }
   return items
 }

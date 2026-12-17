@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { RunOptions } from '@openagt/hooks'
+import type { Attention, RunOptions } from '@openagt/hooks'
 import type { ProjectSummary } from '../../src/index.js'
 import { onStartCheck } from '../rpc/projects.js'
 import { usePreferences, updatePreferences } from '../lib/preferences.js'
@@ -21,7 +21,7 @@ import { useIsMobile } from '../lib/use-mobile.js'
 import { InlineMarkdown } from './Markdown.js'
 import { cn } from '../lib/utils.js'
 import { useAttention } from '../lib/use-attention.js'
-import { SetupItemsLine } from './Attention.js'
+import { SetupItemsLine, attentionKey } from './Attention.js'
 
 
 
@@ -33,7 +33,8 @@ import { SetupItemsLine } from './Attention.js'
 // line a press fixes is said with its press inside: logging the agent in here, or, as a module's
 // item about the run says it in the check's place, connecting GitHub. All of it is said
 // above the box, over the page, where the Start's own line is: the box does not move when it
-// comes or goes.
+// comes or goes. On the Overview it is said under the box's row, in the page's flow, so it hides
+// none of the cards under it; and a step the "Set up OpenAgent" card above shows is said there alone.
 // The Context picker (#439/#314) gives the run files to look at: the picked files ride the prompt as
 // one `Context:` line at its end.
 // Under the box, one button opens one menu (BoxMenu.tsx): where the session works (the projects
@@ -221,7 +222,11 @@ export function StartAgentForm({
               .map(problem => (
                 <Refusal key={problem} {...said(problem)} />
               ))}
-            <SetupItemsLine items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+            {onOverview && !preferences.onboardingDismissed ? (
+              <OverviewItemsLine items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+            ) : (
+              <SetupItemsLine items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+            )}
             {readiness?.warnings.map(warning => (
               <p key={warning} role="alert" className="flex items-start gap-2 rounded-lg bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--color-background))] px-3 py-2 text-sm text-foreground">
                 <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
@@ -237,6 +242,19 @@ export function StartAgentForm({
       />
     </form>
   )
+}
+
+/**
+ * The items about the run to start, on the Overview while its "Set up OpenAgent" card is there: a
+ * step the card shows (one of its items about this computer) is said there, with its press, so the
+ * item about the run that says it again ("Connect GitHub to start a session", by its `step`) is left out.
+ */
+function OverviewItemsLine({ items, ...line }: { items: readonly Attention[]; projectId: string; onFixed: () => void }) {
+  const card = useAttention(null)
+  const steps = new Set((card ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'computer' ? [attentionKey(item)] : [])))
+  // Until the card has read its steps, as it draws none, one that may be among them waits too, rather than come and go.
+  const shown = items.filter(item => item.step === undefined || (card !== null && !steps.has(attentionKey({ ...item, id: item.step }))))
+  return <SetupItemsLine items={shown} {...line} />
 }
 
 /**

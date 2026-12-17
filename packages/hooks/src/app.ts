@@ -195,6 +195,12 @@ export interface AttentionItem {
    */
   problem?: string
   /**
+   * An item about the run to start that is a step of this computer's too: the id of the module's
+   * `setup` item about this computer that says it ("Connect GitHub to start a session" is
+   * "Connect GitHub"). Where the onboarding card shows that step, the box under it leaves this out.
+   */
+  step?: string
+  /**
    * A `note` about this computer that is an update of something on it (a coding agent's newer
    * version): the shell says it on the Settings gear, as OpenAgent's own, a dot while it is out and
    * a badge while it installs (`updating`). Its `fix` opens the Settings entry its press is in.

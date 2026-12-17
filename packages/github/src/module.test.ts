@@ -377,6 +377,8 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
     detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
     fix: { label: 'Connect GitHub', action: ADD_ACCOUNT },
     problem: NO_ACCOUNT,
+    // The onboarding card's step it says again: the Overview, which shows the card, leaves it out under the box.
+    step: 'no-account',
   })
   // With an account, nothing; nor on the project's own pages, which start no run; nor for an account the session names, which the check says by its name.
   assert.deepEqual(await attention([{ login: 'octo-agent', ok: true }])({ project: SHOP, options: {} } as never, app), [])

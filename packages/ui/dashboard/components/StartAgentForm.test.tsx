@@ -258,6 +258,22 @@ describe('StartAgentForm (#1774)', () => {
     await waitFor(() => expect(composerProps.current.notesUnder).toBe(false))
   })
 
+  test('on the Overview, a step its "Set up OpenAgent" card shows is said there alone: the item about the run that says it again is left out under the box; with the card hidden, it is said', async () => {
+    onCommands.mockResolvedValue({ commands: [], gitHost: true })
+    const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
+    const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub to start a session', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
+    const other = { module: 'agent-driver', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.' }
+    onAttention.mockImplementation(async (projectId: string | null) => ({ items: projectId === null ? [step] : [again, other], whole: true }))
+    const { unmount } = render(<StartAgentForm {...props} onOverview />)
+    await screen.findByText('Codex is not logged in.')
+    expect(screen.queryByText('Connect GitHub to start a session')).toBeNull()
+    unmount()
+    // The card's ✕ took it off: the box says the step.
+    prefs.current = { onboardingDismissed: true }
+    render(<StartAgentForm {...props} onOverview />)
+    await screen.findByText('Connect GitHub to start a session')
+  })
+
   test('a loaded prompt is said above the box, over the page, so the box does not move', async () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: true })
     render(<StartAgentForm {...props} />)

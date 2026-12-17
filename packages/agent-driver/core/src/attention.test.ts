@@ -49,6 +49,13 @@ test("an agent whose program is missing is installed by its package's command, s
   assert.equal(failed[0]?.detail, '`curl -fsSL https://claude.ai/install.sh | bash` curl: (6) Could not resolve host')
 })
 
+test('with no coding agent that can run, the item about the run to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
+  const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'run'))
+  assert.equal(item?.step, 'connect')
+  const [alone] = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES)
+  assert.equal(alone?.step, undefined, 'with another agent that can run, the card has no such step')
+})
+
 test('asked about this computer alone, each agent with a newer version out is a note that is an update, opening Settings › Coding agent; updating while it installs; never asked with a project or picks', async () => {
   const codex = { agent: 'codex', label: 'Codex', installed: '0.171.0', latest: '0.172.0', command: 'codex update' }
   const asked: string[] = []
