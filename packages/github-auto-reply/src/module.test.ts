@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { FIX_CHECK_ASK } from '@openagt/github'
+import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from '@openagt/github'
 import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun, workOnIssue } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
@@ -235,6 +235,16 @@ test("a red check on its own pull request is the agent's job until green: one no
   assert.match(FIX_CHECK_ASK, /yours until its checks are green/)
   assert.match(FIX_CHECK_ASK, /outside your change[^.]*: re-run its failed jobs once, `gh run rerun <run id> --failed`/)
   assert.match(FIX_CHECK_ASK, /`gh run watch <run id> --exit-status`/)
-  assert.match(FIX_CHECK_ASK, /Red again: fix its cause and push, or, where you cannot, say so plainly/)
-  assert.doesNotMatch(FIX_CHECK_ASK, /say so and leave it\./)
+  assert.match(FIX_CHECK_ASK, /Red again: fix its cause and push, or, where you cannot, leave it for a person\./)
+})
+
+test("a conflict or a red check being fixed is said on the pull request in one comment as it starts, written anew in one line with how it ended; the skill and the press say it in the same words (#2887)", async () => {
+  // #2887's conflict came at 15:52; the agent's only comment, four paragraphs, came at 16:03 as it was done.
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  for (const ask of [FIX_CONFLICT_ASK, FIX_COMMENT_ASK]) assert.ok(skill.includes(`\n${ask}\n`))
+  assert.match(FIX_COMMENT_ASK, /As you start: `github comment <its number> --body "Fixing the conflict with <the base branch> now\."`, or "Fixing the red check now\."/)
+  assert.match(FIX_COMMENT_ASK, /`github comment --edit <its url> --body "Merged main in to fix the conflict; tests pass\."`/)
+  assert.match(FIX_COMMENT_ASK, /Only when you had to choose something[^.]*, add one line saying what you chose\./)
+  assert.match(FIX_COMMENT_ASK, /One you cannot fix: that line says what is stuck and that it is left for a person\./)
+  assert.match(skill, /never an edit of an earlier one[^\n]*The one exception is the comment you say a fix of a conflict or a red check in/)
 })

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cachedChecks, cachedPrStates, cachedPrsForBranch } from './pulls.js'
-import { FIX_CHECK_ASK } from './checks.js'
+import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from './checks.js'
 import { SCHEDULED_COMMANDS, type InboxLine } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { cliWiring } from './host-accounts.js'
@@ -202,7 +202,7 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
     assert.equal(line.kind, 'message')
     assert.equal(
       line.kind === 'message' ? line.text : '',
-      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}`,
+      `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}\n${FIX_COMMENT_ASK}`,
     )
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: true }, 'its hover says it is on it')
 
@@ -212,7 +212,7 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
     const conflict = said[1]!
     assert.equal(
       conflict.kind === 'message' ? conflict.text : '',
-      `On your pull request #7 (${conflicting}):\n- It conflicts with main, which moved since.\n\nA conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.`,
+      `On your pull request #7 (${conflicting}):\n- It conflicts with main, which moved since.\n\n${FIX_CONFLICT_ASK}\n${FIX_COMMENT_ASK}`,
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })

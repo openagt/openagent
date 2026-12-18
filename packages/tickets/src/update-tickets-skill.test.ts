@@ -24,8 +24,8 @@ async function whenCheck(): Promise<string> {
 }
 
 /**
- * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists the issues `changed` and the
- * pull requests `merged` since the last import, and tickets with the given meta and list, and returns what it printed.
+ * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists the issues `changed` (each as
+ * GitHub's GraphQL answers it) and the pull requests `merged` since the last import, and tickets with the given meta and list, and returns what it printed.
  * With no meta, `tickets` fails as a command the shell cannot find does. `answering` is what `github-auto-reply answering`
  * lists, or `'fails'` for a command that fails, and `answered` what its `answered` lists; with neither, the project has no
  * such command: one on this machine's PATH is left off it.
@@ -34,9 +34,9 @@ async function due(meta: object | undefined, tickets: object[], changed: object[
   const bin = await mkdtemp(join(tmpdir(), 'update-tickets-when-'))
   try {
     // The search the check asks for decides what `gh` finds: none since a time that is no time.
-    await writeFile(join(bin, 'changed.json'), JSON.stringify(changed))
+    await writeFile(join(bin, 'changed.json'), JSON.stringify({ data: { repository: { issues: { nodes: changed } } } }))
     await writeFile(join(bin, 'merged.json'), JSON.stringify(merged))
-    await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'issue list'*'updated:>=20'*) cat '${join(bin, 'changed.json')}' ;;\n  *'pr list'*'merged:>=20'*) cat '${join(bin, 'merged.json')}' ;;\n  *) echo '[]' ;;\nesac\n`)
+    await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'api graphql'*'since=20'*) cat '${join(bin, 'changed.json')}' ;;\n  *'pr list'*'merged:>=20'*) cat '${join(bin, 'merged.json')}' ;;\n  *) echo '[]' ;;\nesac\n`)
     await chmod(join(bin, 'gh'), 0o755)
     const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
     await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
@@ -158,4 +158,38 @@ test('a change on an issue an answer-issue run answered that the reply look has 
   assert.equal(await due(IMPORTED, [], [issue], [], [], [{ ...ended, lookedAt: '2026-12-17T16:48:10.000Z' }]), said)
   // No look looks (its row is off): every change after the run ended counts.
   assert.equal(await due(IMPORTED, [], [issue], [], [], [ended]), said)
+})
+
+test("an issue whose only change since the last import is comments of OpenAgent's agents is no change: a person's word, an edit, a closing, a new title count", async () => {
+  // #2861's session commented on it, from no answer-issue run: an update started 14 seconds later, and found nothing to do.
+  const agents = (said: string): string => `${said}\n\n<!-- openagent -->`
+  const issue = {
+    number: 2861,
+    title: 'Back and forward in the browser',
+    url: 'https://github.com/o/r/issues/2861',
+    state: 'OPEN',
+    createdAt: '2026-12-02T11:44:12Z',
+    updatedAt: '2026-12-03T10:08:54Z',
+    lastEditedAt: null,
+    timelineItems: { nodes: [] },
+    comments: {
+      nodes: [
+        { body: 'Still nothing.', createdAt: '2026-12-02T12:00:00Z', lastEditedAt: null },
+        { body: agents('Does Back still do nothing for you?'), createdAt: '2026-12-03T10:08:54Z', lastEditedAt: null },
+      ],
+    },
+  }
+  const said = 'An issue changed: #2861, "Back and forward in the browser" (https://github.com/o/r/issues/2861).\n'
+  assert.equal(await due(IMPORTED, [], [issue]), '')
+  // An agent edited its own comment from before: still its own words.
+  const comments = issue.comments.nodes
+  assert.equal(await due(IMPORTED, [], [{ ...issue, comments: { nodes: [comments[0], { ...comments[1], createdAt: '2026-12-03T09:00:00Z', lastEditedAt: '2026-12-03T10:08:54Z' }] } }]), '')
+  // A person's comment beside the agent's, or theirs edited since; the issue opened, edited, closed or renamed since: each counts.
+  assert.equal(await due(IMPORTED, [], [{ ...issue, comments: { nodes: [...comments, { body: 'It does.', createdAt: '2026-12-03T10:09:30Z', lastEditedAt: null }] } }]), said)
+  assert.equal(await due(IMPORTED, [], [{ ...issue, comments: { nodes: [{ ...comments[0], lastEditedAt: '2026-12-03T10:05:00Z' }, comments[1]] } }]), said)
+  assert.equal(await due(IMPORTED, [], [{ ...issue, createdAt: '2026-12-03T10:01:00Z' }]), said)
+  assert.equal(await due(IMPORTED, [], [{ ...issue, lastEditedAt: '2026-12-03T10:05:00Z' }]), said)
+  assert.equal(await due(IMPORTED, [], [{ ...issue, timelineItems: { nodes: [{ __typename: 'RenamedTitleEvent' }] } }]), said)
+  // A change no comment explains (a comment deleted) counts, as before.
+  assert.equal(await due(IMPORTED, [], [{ ...issue, comments: { nodes: comments.slice(0, 1) } }]), said)
 })

@@ -43,6 +43,14 @@ To answer a line comment of a pull request (a reviewer's comment on a file and a
 github comment <pull request number> --reply-to <the line comment's url, …#discussion_r<id>, or its id> --body "<text>"
 ```
 
+To write one of your comments on an issue or a pull request anew, such as one that said you were starting a fix, now saying how it ended:
+
+```
+github comment --edit <the comment's url, …#issuecomment-<id>, or its id> --body "<text>"
+```
+
+It keeps the first line and the mark a new comment has. An edit reaches nobody by email: say anything new in a new comment.
+
 `<number>` may be a discussion's (GitHub Discussions): the comment goes there. To answer a comment of a discussion, or a reply to one, in its thread, where its writer reads it:
 
 ```
