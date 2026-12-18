@@ -128,7 +128,7 @@ export function SkillsControl(props: UiComposerControlProps) {
   useEffect(() => say(words === undefined ? undefined : { words }), [say, words])
   if (!choices || names === undefined) return null
   if (props.in === 'session') return <SessionSkills names={names} tip={`This session got ${skillPicksSaid(got, choices)}`} />
-  return <SkillsMenu {...props} choices={choices} picks={picks} under={under} count={names.length} />
+  return <SkillsMenu {...props} choices={choices} picks={picks} under={under} />
 }
 
 /** How many of a session's skills its row names in view: past it, the first ones, the rest behind "+N more" (Rom's rule for the menu's rows, #2797). */
@@ -189,7 +189,7 @@ function profileWords(picks: Picks, plugins: SkillChoices['plugins']): string {
  * Settings and the Skills page. A pick is written whole where it says something the run would not
  * get otherwise: what it starts from (the profile's) is no pick.
  */
-function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under, count }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: SkillChoices['profile']; count: number }) {
+function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: SkillChoices['profile'] }) {
   const host = useModuleHost()
   const editor = where === 'profile'
   const held = choices.project
@@ -235,8 +235,9 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
           </SetupChip>
         ))
       : undefined
+  // Its press says what it does, or what a profile picked: how many skills a run gets matches nothing in the row nor in the list.
   return (
-    <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={<span className="tabular-nums">{where === 'launcher' ? `${count} skill${count === 1 ? '' : 's'}` : count}</span>} disabled={busy} className="min-w-[16rem]">
+    <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={editor ? <span className="truncate">{profileWords(picks, choices.plugins)}</span> : 'Choose'} disabled={busy} className="min-w-[16rem]">
       <DropdownMenuGroup>
         <DropdownMenuLabel>{editor ? 'Plugins, this profile' : 'Plugins, this session'}</DropdownMenuLabel>
         {choices.plugins.length === 0 ? (

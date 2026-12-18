@@ -47,13 +47,14 @@ function draw({ projectId = 'p1', ...props }: Partial<Omit<UiComposerControlProp
   const view = renderWithHost(<GearMenu lines={<SkillsControl {...all} />} />, host)
   return { onChange, view }
 }
-/** The menu's "Skills" row's pick, once it counts `count`. */
+/** The menu's "Skills" row's pick, once what it says for the gear's hover counts `count`: the pick itself says what it does, no number (#2853). */
 const counting = async (count: number): Promise<HTMLElement> => {
   await openMenu(gear())
   return await waitFor(() => {
     const pick = document.querySelector<HTMLElement>('[data-setup-line="Skills"] button[aria-haspopup]')
     const said = `${count} skill${count === 1 ? '' : 's'}`
-    if (pick?.textContent !== said) throw new Error(`no "Skills: ${said}" row`)
+    if (say.mock.lastCall?.[0]?.words !== said) throw new Error(`"${said}" is not said`)
+    if (pick?.textContent !== 'Choose') throw new Error('no "Choose" in the Skills row')
     return pick
   })
 }
@@ -269,6 +270,8 @@ describe("a profile's own skills, in its editor", () => {
     const line = await linePress('Skills')
     expect(call).toHaveBeenCalledWith('session', 'skillChoices', { every: true })
     expect(say).toHaveBeenLastCalledWith({ words: 'Without Readability · Every project skill' })
+    // The row says the same: what is picked, not how many skills that makes.
+    expect(line.textContent).toBe('Without Readability · Every project skill')
     await openMenu(line)
     expect(screen.getByText('Plugins, this profile')).toBeTruthy()
     expect(['Ask', 'Readability', 'Notify'].map(checked)).toEqual(['true', 'false', 'true'])
