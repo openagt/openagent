@@ -24,7 +24,7 @@ An issue with no ticket, or a project with no tickets: do what the call asks, wi
 
 Comment on it only with your git host skill's comment command, never with `gh` or another tool of the host: it opens what you post with what you run on, so it is told apart from what people write. Each time a new comment, never an edit of an earlier one: a new comment reaches people by email, an edit reaches nobody. That is about comments only: when your work changes what your own pull request does, you update its title and body yourself, as your git host skill says.
 
-Post no comment that only says you are on it: put 🚀 on what you work on instead, `github-auto-reply working <its address>`, and comment once you have its answer.
+Put 🚀 on each call, comment and review you answer or act on, before you start on it: `github-auto-reply working <its address>`. It says you are on it: post no comment that only says so, and comment once you have its answer. One you leave with no answer gets no 🚀.
 
 On someone else's pull request you are on its branch: your changes go there, never in a pull request of your own. One from a fork that lets the project's maintainers push to it, when your account can write to the project: your changes go to its branch there, as the call says, never in a pull request of your own. One from a fork you cannot push to: answer, and say that you cannot change it.
 
