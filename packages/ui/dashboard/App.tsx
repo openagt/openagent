@@ -912,7 +912,7 @@ export function App() {
         <PagesBar
           pages={sidebarPages}
           activePage={pageSegment}
-          overviewActive={projectId === null && pageSegment === null}
+          overviewActive={route.settings === undefined && projectId === null && pageSegment === null}
           overviewHref={hrefOf({ projectId: null, agentId: null })}
           onOverview={showDashboard}
           pageHref={segment => hrefOf({ projectId: null, agentId: null, page: segment })}

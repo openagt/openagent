@@ -1615,6 +1615,8 @@ describe('the shell on a phone', () => {
       fireEvent.click(within(await screen.findByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
       expect(await screen.findByText("the settings page on ''")).toBeTruthy()
       await waitFor(() => expect(screen.queryByRole('link', { name: 'New agent session' })).toBeNull())
+      // Settings is none of the bar's pages: the Overview is not marked as the one open.
+      expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull()
 
       // The launcher has a top row of its own: no bar names it, and the bar of pages stays at its foot.
       fireEvent.click(screen.getByRole('button', { name: 'More' }))
