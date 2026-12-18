@@ -1,5 +1,5 @@
 import { MODULE_NAME } from './module.js'
-import { contextPickOf, type AgentDriverOptions, type RunOptions } from './run.js'
+import { contextPickOf, installedPicksOf, type AgentDriverOptions, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
@@ -175,7 +175,10 @@ function checkedSlice(module: string, slice: Record<string, unknown>): Record<st
     keep('claude', names)
     keep('codex', names)
   }
-  if (module === 'skills') keep('project', value => (value === 'all' || value === 'none' ? value : names(value)))
+  if (module === 'skills') {
+    keep('project', value => (value === 'all' || value === 'none' ? value : names(value)))
+    keep('installed', installedPicksOf)
+  }
   if (module === 'plugins') {
     keep('without', value => {
       const plugins = names(value)?.filter(one => MODULE_NAME.test(one))

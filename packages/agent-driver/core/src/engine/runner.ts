@@ -16,7 +16,7 @@ import { publishChange, runnerMark, type NO_PUBLISH, type Publish } from './reco
 import { acquireRunLock, handOverRunLock, isPidAlive, releaseRunLock, runStderrPath } from './run-lock.js'
 import { accountRotation } from '../accounts/rotation.js'
 import { accountsPath, hasAddedAccount, readAccounts } from '../accounts/accounts.js'
-import { AGENT_ID_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { AGENT_ID_ENV, INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 
 /**
  * The tool's process side: a run in this process, the same run detached in its own process and
@@ -330,6 +330,7 @@ export async function runProject(repo: string, opts: ProjectRun, deps: { modules
     ...(asked !== undefined ? { gitAccount: asked } : {}),
     ...(picks.without !== undefined ? { pluginsWithout: picks.without } : {}),
     ...(picks.project !== undefined ? { projectSkills: picks.project } : {}),
+    ...(picks.installed !== undefined ? { installedSkills: picks.installed } : {}),
   })
 }
 
@@ -434,7 +435,7 @@ export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<RunAge
  * its checkout (a dashboard to try its change) would take them for its own runs' picks, and
  * refuse to continue any of them.
  */
-export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, PROFILE_ENV, PLUGINS_WITHOUT_ENV, PROJECT_SKILLS_ENV, NAME_FILE_ENV, CALLER_ENV]
+export const RUN_PICKS_ENV: readonly string[] = [ACCOUNT_ENV, GIT_ACCOUNT_ENV, PROFILE_ENV, PLUGINS_WITHOUT_ENV, PROJECT_SKILLS_ENV, INSTALLED_SKILLS_ENV, NAME_FILE_ENV, CALLER_ENV]
 
 /**
  * The driver of a run on `agent`, as the agent builds it for a run: unrestricted, as nobody is

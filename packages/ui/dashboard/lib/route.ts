@@ -11,7 +11,7 @@
 //
 // Settings is `/settings/<entry>`, and a page inside an entry `/settings/<entry>/<item>` (#2638): it
 // names no project and no page under it, whichever it was opened from (#2639). An item that is a
-// project, a project's tab (`/settings/skills/gemstack`), is written as its address too (#2846).
+// project, a project's tab (`/settings/plugins/gemstack`), is written as its address too (#2846).
 //
 // A project's address is its folder's name, or its id where the name cannot be one: the rule is
 // `src/project-address.ts`, shared with the server, which prints it for the project `openagent` opens.

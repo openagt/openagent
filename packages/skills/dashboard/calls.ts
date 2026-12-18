@@ -1,10 +1,10 @@
 import { NO_PROJECT, rpcClient, type ModuleHost } from '@openagt/ui/module'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project each
-// is about, or with none in {@link NO_PROJECT}. Each throws the reason a call failed, so a polled
-// read keeps the last answer it had.
+// is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's.
+// Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { ListedSkill, PluginChoice, ProjectSkills, SkillChoices } from '../src/server.js'
+export type { Installed, InstalledChoice, InstalledSkill, ListedSkill, PluginChoice, ProjectSkills, SkillChoices } from '../src/server.js'
 
 const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
@@ -20,3 +20,18 @@ export const readSkillChoices = (host: ModuleHost, projectId: string | undefined
 
 /** The commands the message box offers in the project. */
 export const readCommands = (host: Pick<ModuleHost, 'call'>, projectId: string) => server(host).commands(projectId, {})
+
+/** The skills installed on the computer. */
+export const readInstalled = (host: ModuleHost) => server(host).installedSkills(NO_PROJECT, {})
+
+/** Install a skill from its address on GitHub, or its `SKILL.md` pasted; every run getting it by default (`on`), or none. */
+export const sendInstall = (host: ModuleHost, ask: ({ address: string } | { text: string }) & { on: boolean }) => server(host).installSkill(NO_PROJECT, ask)
+
+/** Update an installed skill from where it came from. */
+export const sendUpdate = (host: ModuleHost, name: string) => server(host).updateSkill(NO_PROJECT, { name })
+
+/** Remove an installed skill. */
+export const sendRemove = (host: ModuleHost, name: string) => server(host).removeSkill(NO_PROJECT, { name })
+
+/** Switch whether every run gets an installed skill by default. */
+export const sendSwitch = (host: ModuleHost, name: string, on: boolean) => server(host).switchSkill(NO_PROJECT, { name, on })

@@ -1,0 +1,195 @@
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { defineSetting, installedPicksOf, isSkillName, type GitRunner, type Settings } from '@openagt/hooks'
+import { foldersOf } from '@openagt/store-filesystem'
+import { fetchSkillFolder, MAX_SKILL_BYTES, MAX_SKILL_FILES, type FetchedFolder } from './fetch-skill.js'
+import { frontMatter } from './project-skills.js'
+
+/**
+ * The skills installed on this computer (#2847, Rom's design): a skill added once, on the
+ * `/skills` page, from the address of its `SKILL.md` or its folder on GitHub, or pasted, which
+ * every run of every project can get without the project keeping it. Installing asks whether it
+ * applies to every agent by default (`on`); a profile, and a session, turn each on or off over that
+ * (`SkillsOptions.installed`). The list is a setting of the computer's; each skill's files are a
+ * folder in the computer's own OpenAgent folder, which the skills module links into a run where it
+ * works, as it links the modules' skills. A copy changes only when the person updates it: a push
+ * to where it came from changes no run unseen.
+ */
+
+/** A skill installed on this computer. */
+export interface InstalledSkill {
+  /** What a coding agent lists it by: its `SKILL.md`'s `name`, and its folder's. */
+  name: string
+  /** Its `SKILL.md`'s `description`: the line an agent reads to decide when to use it. */
+  description: string
+  /** Every run gets it unless its profile or its session turns it off (`true`); none does unless one turns it on (`false`). */
+  on: boolean
+  /** Where it was copied from, and the commit it was copied at; none for one pasted. */
+  source?: { address: string; commit: string }
+  /** When it was installed, or last updated, ISO. */
+  at: string
+}
+
+/** The skills installed on this computer, by name. */
+export const INSTALLED_SKILLS = defineSetting<InstalledSkill[]>({
+  key: 'skills.installed',
+  scope: 'computer',
+  default: [],
+  parse: value => (Array.isArray(value) ? value.flatMap(item => installedSkillOf(item) ?? []) : undefined),
+})
+
+function installedSkillOf(value: unknown): InstalledSkill | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { name, description, on, source, at } = value as Record<string, unknown>
+  if (!isSkillName(name) || typeof description !== 'string' || typeof on !== 'boolean' || typeof at !== 'string') return undefined
+  const from = typeof source === 'object' && source !== null ? (source as Record<string, unknown>) : undefined
+  const kept = from && typeof from['address'] === 'string' && typeof from['commit'] === 'string' ? { address: from['address'], commit: from['commit'] } : undefined
+  return { name, description, on, ...(kept ? { source: kept } : {}), at }
+}
+
+/** Where the installed skills' folders are: `skills` in the computer's own OpenAgent folder (`~/.openagent-computer`). */
+export function installedSkillsFolder(env: NodeJS.ProcessEnv = process.env): string {
+  return join(foldersOf(env).computer, 'skills')
+}
+
+/** The installed skills a run gets: each one its pick names on, and each it does not name that is on by default. */
+export function installedInForce(installed: readonly InstalledSkill[], picks: Record<string, boolean> | undefined): InstalledSkill[] {
+  return installed.filter(skill => installedPicksOf(picks)?.[skill.name] ?? skill.on)
+}
+
+/** What installing, or updating, answered: the skill as it is now installed, or in words why not. */
+export type Installed = { ok: true; skill: InstalledSkill } | { ok: false; error: string }
+
+/** How a skill is installed: from an address, or its `SKILL.md` pasted; and whether every run gets it by default. */
+export type InstallAsk = ({ address: string } | { text: string }) & { on: boolean }
+
+/** What installing needs besides what is asked: the settings, the folder, git, and the names OpenAgent's own skills have. */
+export interface InstallDeps {
+  settings: Settings
+  /** Git as it reaches the address's host, with the computer's account there when it has one. */
+  git: GitRunner
+  /** The names of OpenAgent's own skills, which no installed skill takes. */
+  reserved: readonly string[]
+  folder?: string
+  now?: () => Date
+}
+
+/**
+ * Install a skill: its folder fetched from the address (or its `SKILL.md` written from the text),
+ * its name and description read off that `SKILL.md`, then kept beside the others under its name.
+ * Refused for a name OpenAgent's own skill has, and for one already installed: an install never
+ * replaces one in silence.
+ */
+export async function installSkill(ask: InstallAsk, deps: InstallDeps): Promise<Installed> {
+  const folder = deps.folder ?? installedSkillsFolder()
+  return staged(folder, async stage => {
+    const from = 'address' in ask ? await fetchSkillFolder(ask.address, stage, deps.git) : await pasted(ask.text, stage)
+    const read = await readStaged(from, deps.reserved)
+    if (!read.ok) return read
+    const installed = await deps.settings.get(INSTALLED_SKILLS)
+    if (installed.some(skill => skill.name === read.name)) return { ok: false, error: `A skill named ${read.name} is installed already: update it, or remove it first.` }
+    const skill: InstalledSkill = { name: read.name, description: read.description, on: ask.on, ...(from.commit !== undefined && 'address' in ask ? { source: { address: ask.address.trim(), commit: from.commit } } : {}), at: (deps.now ?? (() => new Date()))().toISOString() }
+    await putInPlace(from.dir, join(folder, skill.name))
+    await deps.settings.set(INSTALLED_SKILLS, [...(await deps.settings.get(INSTALLED_SKILLS)).filter(one => one.name !== skill.name), skill])
+    return { ok: true, skill }
+  })
+}
+
+/** Update an installed skill from where it was copied: fetched again, as the address names it now. One pasted has nowhere to update from. */
+export async function updateSkill(name: string, deps: InstallDeps): Promise<Installed> {
+  const folder = deps.folder ?? installedSkillsFolder()
+  const skill = (await deps.settings.get(INSTALLED_SKILLS)).find(one => one.name === name)
+  if (!skill) return { ok: false, error: `No skill named ${name} is installed.` }
+  if (!skill.source) return { ok: false, error: `${name} was pasted: it has nowhere to update from. Remove it, and paste it again.` }
+  const { address } = skill.source
+  return staged(folder, async stage => {
+    const from = await fetchSkillFolder(address, stage, deps.git)
+    const read = await readStaged(from, deps.reserved)
+    if (!read.ok) return read
+    if (read.name !== name) return { ok: false, error: `${address} names the skill ${read.name} now, not ${name}: remove ${name}, and install ${read.name}.` }
+    const updated: InstalledSkill = { ...skill, description: read.description, source: { address, commit: from.commit ?? skill.source!.commit }, at: (deps.now ?? (() => new Date()))().toISOString() }
+    await putInPlace(from.dir, join(folder, name))
+    await deps.settings.set(INSTALLED_SKILLS, (await deps.settings.get(INSTALLED_SKILLS)).map(one => (one.name === name ? updated : one)))
+    return { ok: true, skill: updated }
+  })
+}
+
+/** Remove an installed skill: off the list, its folder gone. A run that has it linked keeps a link to nothing. */
+export async function removeSkill(name: string, deps: Pick<InstallDeps, 'settings' | 'folder'>): Promise<void> {
+  await deps.settings.set(INSTALLED_SKILLS, (await deps.settings.get(INSTALLED_SKILLS)).filter(one => one.name !== name))
+  if (isSkillName(name)) await rm(join(deps.folder ?? installedSkillsFolder(), name), { recursive: true, force: true })
+}
+
+/** Switch whether every run gets an installed skill by default. */
+export async function switchSkill(name: string, on: boolean, settings: Settings): Promise<{ ok: true } | { ok: false; error: string }> {
+  const installed = await settings.get(INSTALLED_SKILLS)
+  if (!installed.some(one => one.name === name)) return { ok: false, error: `No skill named ${name} is installed.` }
+  await settings.set(INSTALLED_SKILLS, installed.map(one => (one.name === name ? { ...one, on } : one)))
+  return { ok: true }
+}
+
+/** `work` in a folder of its own beside the installed skills, which it may leave anything in: gone after. What it throws is said as the answer. */
+async function staged(folder: string, work: (stage: string) => Promise<Installed>): Promise<Installed> {
+  await mkdir(folder, { recursive: true })
+  // A name no skill can have (`isSkillName`): never taken for one.
+  const stage = await mkdtemp(join(folder, '.install-'))
+  try {
+    return await work(stage)
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  } finally {
+    await rm(stage, { recursive: true, force: true })
+  }
+}
+
+/** A pasted `SKILL.md`, written into a folder of its own in the stage. */
+async function pasted(text: string, stage: string): Promise<FetchedFolder> {
+  if (!text.trim()) throw new Error('Paste the text of a SKILL.md.')
+  const dir = join(stage, 'pasted')
+  await mkdir(dir)
+  await writeFile(join(dir, 'SKILL.md'), text.endsWith('\n') ? text : `${text}\n`)
+  return { dir }
+}
+
+/** A staged skill's name and description, as its `SKILL.md` says them; in words why it is no skill to install. */
+async function readStaged(from: FetchedFolder, reserved: readonly string[]): Promise<{ ok: true; name: string; description: string } | { ok: false; error: string }> {
+  const text = await readFile(join(from.dir, 'SKILL.md'), 'utf8').catch(() => undefined)
+  if (text === undefined) return { ok: false, error: 'There is no SKILL.md there.' }
+  const front = frontMatter(text)
+  // The folder's name where the text names none: the name a coding agent lists the skill by. Pasted, it has no folder of its own.
+  const name = front['name'] ?? from.named
+  if (!isSkillName(name)) return { ok: false, error: `The SKILL.md names no skill: its name, ${JSON.stringify(name)}, is not lowercase letters, digits and dashes.` }
+  const description = typeof front['description'] === 'string' ? front['description'].trim() : ''
+  if (!description) return { ok: false, error: `${name} has no description in its SKILL.md: a coding agent reads it to know when to use the skill.` }
+  if (reserved.includes(name)) return { ok: false, error: `${name} is the name of one of OpenAgent's own skills: an installed skill never takes its place.` }
+  const size = await folderSize(from.dir)
+  if (size.files > MAX_SKILL_FILES || size.bytes > MAX_SKILL_BYTES) return { ok: false, error: `${name}'s folder holds ${size.files} files, ${Math.ceil(size.bytes / 1024)} KB: a skill holds at most ${MAX_SKILL_FILES} files, ${MAX_SKILL_BYTES / 1024 / 1024} MB.` }
+  return { ok: true, name, description }
+}
+
+/** How many files a folder holds, and how many bytes, everything under it counted. */
+async function folderSize(dir: string): Promise<{ files: number; bytes: number }> {
+  let files = 0
+  let bytes = 0
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue
+    files += 1
+    bytes += (await lstat(join(entry.parentPath, entry.name))).size
+  }
+  return { files, bytes }
+}
+
+/** `from` put at `to`, in place of what was there: copied beside it first, links left out, so a run never finds it half written. */
+async function putInPlace(from: string, to: string): Promise<void> {
+  const next = `${to}.next`
+  const old = `${to}.old`
+  await rm(next, { recursive: true, force: true })
+  // A link in a skill's folder could lead anywhere on this computer: only its files are kept.
+  await cp(from, next, { recursive: true, filter: async source => !(await lstat(source)).isSymbolicLink() })
+  await rm(old, { recursive: true, force: true })
+  await rename(to, old).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  await rename(next, to)
+  await rm(old, { recursive: true, force: true })
+}
