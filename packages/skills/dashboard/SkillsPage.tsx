@@ -57,17 +57,17 @@ export function SkillsPage({ projects }: UiPageProps) {
             <InstallForm again={installed.reload} />
           </div>
         </Section>
-        {projects.length === 1 ? (
-          <Section title={`${projects[0]!.name}’s own`}>
-            <ProjectSkillList project={projects[0]!} installed={names} />
-          </Section>
-        ) : (
-          projects.map(project => (
-            <Section key={project.id} title={`${project.name}’s own`}>
+        {projects.map(project => (
+          // Where they come from in its heading, and the line under it says the rest (#2884).
+          <Section key={project.id} title={`In ${project.name}’s repository`}>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                The skills {project.name} keeps in <Code>.claude/skills</Code> or <Code>.agents/skills</Code>. Its runs get them, unless a profile or a session leaves one out; OpenAgent never changes them.
+              </p>
               <ProjectSkillList project={project} installed={names} />
-            </Section>
-          ))
-        )}
+            </div>
+          </Section>
+        ))}
       </div>
     </Page>
   )
@@ -260,9 +260,7 @@ function ProjectSkillList({ project, installed }: { project: UiProject; installe
             The skills of {project.name} could not be read: {answer.error}
           </p>
         ) : answer.skills.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {project.name} keeps no skills of its own. A project keeps them under <Code>.agents/skills</Code> or <Code>.claude/skills</Code>; OpenAgent never adds or changes them.
-          </p>
+          <p className="text-sm text-muted-foreground">{project.name} keeps none yet.</p>
         ) : (
           <SettingsItems aria-label={`Skills of ${project.name}`}>
             {answer.skills.map(skill => {
