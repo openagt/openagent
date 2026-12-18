@@ -114,7 +114,7 @@ One sentence saying what this file holds.
 
 ## Problems [optional: what is uncertain to implement, and why]
 
-## Solutions [optional: ways to solve each problem, shortcuts included]
+## Solutions [optional: ways to solve each problem, shortcuts included, and the one recommended, with why]
 
 ## Considerations [optional: everything to weigh, edge cases included]
 
