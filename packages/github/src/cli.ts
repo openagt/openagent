@@ -8,6 +8,7 @@ import { listRequests } from './requests.js'
 import { failedLogTail, listChecks } from './checks.js'
 import { mayWrite, pushTarget } from './fork.js'
 import { openRequest, type OpenOutcome } from './open.js'
+import { closingOnlyOnOwnLines } from './closing.js'
 import { closeRequest, mergeRequest, outsidersIssues, type OutsidersIssue, type WatchStarter } from './merge.js'
 import { spawnMergeWatch, watchAndMerge } from './merge-watch.js'
 import { GIT_HOST_NAME, homeUrlFor } from './home.js'
@@ -46,7 +47,7 @@ ${helpRows([
   ['check-log <url>', `the end of the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }, none for a check of another app or a log GitHub no longer has`],
   ['comment --edit <comment> --body <text>', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended`],
   ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then each ticket the text names (a line \`Ticket: tickets/<file>\`, then left out of the text) as a link to its page, with its plan's effort and uncertainty (effort=…, uncertainty=…), and a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
-  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with, then each ticket the body closes (a line \`Closes tickets/<file>\`) as a link to its page on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200), and whether an automation or a person's session started the run, a link to that run; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused); or where a ticket it closes (a line \`Closes tickets/<file>\`) has a plan that rates the uncertainty above 1: then it is opened for review, its body ending with why it waits, or a comment saying so on one open already (merge-unsure). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
+  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with, then each ticket the body closes (a line \`Closes tickets/<file>\`) as a link to its page on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200), and whether an automation or a person's session started the run, a link to that run; it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused); or where a ticket it closes (a line \`Closes tickets/<file>\`) has a plan that rates the uncertainty above 1: then it is opened for review, its body ending with why it waits, or a comment saying so on one open already (merge-unsure). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
   ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is (for uncertainty, with a comment on it saying why it waits)`],
   ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
@@ -413,12 +414,15 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { ok: true, ...comment }
   }),
 
-  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer }) => {
+  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer, stderr }) => {
     const { values } = parseCommandArgs(args, { branch: { type: 'string' }, fork: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, merge: { type: 'boolean' }, draft: { type: 'boolean' } }, 0)
     if (values.fork !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.fork)) throw new UsageError('--fork names a repository as owner/repo')
     if (!values.title?.trim()) throw new UsageError('--title is required: one line naming what the change does')
     if (values.branch !== undefined && !values.branch.trim()) throw new UsageError('--branch names a branch')
     if (values.base !== undefined && !values.base.trim()) throw new UsageError('--base names a branch')
+    // "This does not close #12" would close #12: only a line of its own closes an issue. The title too, which the squashed commit may take.
+    const title = closingOnlyOnOwnLines(values.title.trim())
+    const body = closingOnlyOnOwnLines(values.body?.trim() ?? '')
     // Opened with what wrote it, as a comment is: the request is posted with a person's account.
     const first = await firstLine(writer, env, cwd, git, namedInBody(values.body))
     // In an agent's run, only a sure fix merges by itself: a request whose tickets' plans rate the work above it is opened for review, and says why.
@@ -426,8 +430,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const outcome = await openRequest(cwd, {
       ...(values.branch ? { branch: values.branch } : {}),
       ...(values.fork ? { fork: values.fork } : {}),
-      title: values.title.trim(),
-      body: [first.line, values.body?.trim(), held.length > 0 ? waitsLine(held) : undefined].filter(Boolean).join('\n\n'),
+      title: title.text,
+      body: [first.line, body.text, held.length > 0 ? waitsLine(held) : undefined].filter(Boolean).join('\n\n'),
       ...(values.base ? { base: values.base.trim() } : {}),
       ...(values.merge && held.length === 0 ? { merge: true } : {}),
       ...(values.draft ? { draft: true } : {}),
@@ -436,6 +440,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       git,
       watch,
     })
+    const changed = [...title.changed, ...body.changed]
+    if (outcome.ok && !outcome.existing && changed.length > 0) stderr(`in a sentence, GitHub would close the issue whatever the sentence says, so "issue" was put before its number in: ${changed.join(', ')}. For the pull request to close an issue, its body needs a line of its own: Closes #<number>`)
     if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfRun(writer, env, outcome.request, outcome.branch)
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
     if (held.length > 0) {

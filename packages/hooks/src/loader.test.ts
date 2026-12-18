@@ -622,3 +622,25 @@ test('a plugin switched on brings the plugins it needs on with it, where it is, 
   await hooks.setEnabled('github-auto-reply', false, P1)
   assert.equal(await hooks.enabled('scheduled-agents', P1), true)
 })
+
+test('a project added tells the modules on in it of each plugin on there, as its switch does, after the project itself; a plugin that is off is not told of', async () => {
+  const told: string[] = []
+  const P3: ProjectRef = { id: 'p3', name: 'Three', dir: '/projects/three' }
+  const hooks = hooksOf([
+    {
+      module: defineModule({
+        name: 'scheduled-agents',
+        plugin: { scope: 'project' },
+        hooks: { 'app.lifecycle': { projectAdded: project => void told.push(`added ${project.id}`), pluginSwitchedOn: (name, project) => void told.push(`${name} in ${project?.id ?? 'every project'}`) } },
+      }),
+    },
+    { module: defineModule({ name: 'github-auto-reply', plugin: { scope: 'project', needs: ['scheduled-agents'] }, hooks: {} }) },
+    { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) },
+    { module: defineModule({ name: 'github', hooks: {} }) },
+  ])
+  await hooks.setEnabled('github-auto-reply', true)
+  await hooks.setEnabled('tickets', true, P1)
+  told.length = 0
+  await hooks.projectAdded(P3)
+  assert.deepEqual(told, ['added p3', 'github-auto-reply in p3'])
+})

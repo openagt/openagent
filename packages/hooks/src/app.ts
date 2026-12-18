@@ -40,7 +40,7 @@ export interface AppContext {
  * app: the others start their work in a project added, and clean up after one removed.
  */
 export interface ProjectsLifecycle {
-  /** `project` was added to the list: the modules on in it are told (`AppLifecycle.projectAdded`). */
+  /** `project` was added to the list: the modules on in it are told (`AppLifecycle.projectAdded`), and of each plugin on in it (`AppLifecycle.pluginSwitchedOn`). */
   added(project: ProjectRef): Promise<void>
   /** Why `project` may not be taken off the list now, in words, as the first module that refuses it says (`AppLifecycle.refuseRemoval`: an agent at work in it); nothing when it may. */
   refusal(project: ProjectRef): Promise<string | undefined>
@@ -99,8 +99,9 @@ export interface AppLifecycle {
    */
   stopping?(how?: AppStopping): void | Promise<void>
   /**
-   * The plugin `name` was switched on, in `project`, else in every project or for everyone: called for the modules on
-   * there after it, so one it works through takes it up at once (its scheduled rows switched on, its scheduler started).
+   * The plugin `name` came on, in `project`, else in every project or for everyone: it was switched on, or `project`
+   * was added where it is on already (after `projectAdded`). Called for the modules on there, so one it works through
+   * takes it up at once (its scheduled rows switched on, its scheduler started).
    */
   pluginSwitchedOn?(name: string, project: ProjectRef | undefined, app: AppContext): void | Promise<void>
   /** A project was added: called for the modules that are on in it. */
