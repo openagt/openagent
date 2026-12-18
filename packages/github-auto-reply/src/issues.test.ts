@@ -22,9 +22,9 @@ const numbers = (found: { for: string }[]): number[] => found.map(item => Number
 
 test("a new issue is told as what its run is for, with who opened it; only someone who can write to the project starts a run: an outsider's issue starts nothing", () => {
   assert.deepEqual(newIssues(answer([issue(9), issue(10, { author: { login: 'rom' }, authorAssociation: 'OWNER', title: 'Dark mode' }), issue(11, { author: null }), issue(12, { author: { login: 'eve' }, authorAssociation: 'NONE' }), issue(13, { authorAssociation: 'CONTRIBUTOR' })]), [], SINCE), [
-    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani' },
-    { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.', by: 'rom' },
-    { for: 'https://github.com/o/r/issues/11', text: 'A new issue: #11, "Issue 11" (https://github.com/o/r/issues/11), opened by someone, who can write to the project.' },
+    { for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', comments: [] },
+    { for: 'https://github.com/o/r/issues/10', text: 'A new issue: #10, "Dark mode" (https://github.com/o/r/issues/10), opened by @rom, who can write to the project.', by: 'rom', comments: [] },
+    { for: 'https://github.com/o/r/issues/11', text: 'A new issue: #11, "Issue 11" (https://github.com/o/r/issues/11), opened by someone, who can write to the project.', comments: [] },
   ])
 })
 
@@ -166,6 +166,38 @@ test("a new issue gets 👀 as it is first told, as its run's account, and is to
     // An agent elsewhere took one while it waited here: its 👀 is not the check's.
     open = [issue(4), issue(1, eyes('suleimansh-agent'))]
     assert.deepEqual(numbers(await look()), [4])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("whoever opened an issue adding to it in comments gets 👀 on each, with the issue's or at the first look after, once: the run reads them with it (#2886)", async () => {
+  // #2886: the check put 👀 on Rom's issue at 15:17:08; his two comments came at 15:17:15 and 15:17:46, and its run started
+  // at 15:22, reading them with the issue: they got neither 👀 nor 🚀.
+  const dir = await mkdtemp(join(tmpdir(), 'issues-heard-'))
+  try {
+    const rom = (...comments: Record<string, unknown>[]) => issue(1, { author: { login: 'brillout' }, authorAssociation: 'MEMBER', comments: { nodes: comments } })
+    const said = (id: string, login = 'brillout', authorAssociation = 'MEMBER') => ({ id, ...comment(login, `Words ${id}.`, authorAssociation) })
+    let open = [rom()]
+    const put: string[] = []
+    const actAs = async (login: string | undefined) => async (args: string[]) => (put.push(`${login ?? 'runs'} ${args[1] === 'graphql' ? [...args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`).join(', ') : args.slice(5).join(' ')}`), '{}')
+    const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
+    const look = () =>
+      listNewIssues(dir, { since: SINCE, gh, actAs, runs: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json') })
+    assert.deepEqual(numbers(await look()), [1])
+    assert.deepEqual(put, ['brillout-agent repos/o/r/issues/1/reactions -f content=eyes'])
+    // Its run waits for a free one; meanwhile he adds two comments, and an outsider one.
+    put.length = 0
+    open = [rom(said('c1'), said('c2'), said('c3', 'eve', 'NONE'))]
+    const told = await look()
+    assert.deepEqual(told, [{ for: 'https://github.com/o/r/issues/1', text: told[0]!.text, by: 'brillout', gitAccount: 'brillout-agent' }], 'told as before: what it is for, not its comments')
+    assert.deepEqual(put, ['brillout-agent c1 EYES, c2 EYES'], "only the opener's, in one call, as the issue's account; the issue has its 👀")
+    put.length = 0
+    await look()
+    assert.deepEqual(put, [], 'no second 👀')
+    open = [rom(said('c1'), said('c2'), said('c4'))]
+    await look()
+    assert.deepEqual(put, ['brillout-agent c4 EYES'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
