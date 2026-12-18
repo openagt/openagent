@@ -196,8 +196,8 @@ export interface AttentionItem {
   problem?: string
   /**
    * An item about the run to start that is a step of this computer's too: the id of the module's
-   * `setup` item about this computer that says it ("Connect GitHub to start a session" is
-   * "Connect GitHub"). Where the onboarding card shows that step, the box under it leaves this out.
+   * `setup` item about this computer that says it (GitHub's "Connect GitHub" before a run is
+   * the card's "Connect GitHub"). Where the onboarding card shows that step, the box under it leaves this out.
    */
   step?: string
   /**

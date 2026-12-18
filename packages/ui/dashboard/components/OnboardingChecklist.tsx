@@ -5,7 +5,7 @@ import { onDashboard } from '../rpc/reads.js'
 import { usePolled } from '../lib/use-async.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
-import { Panel, PanelGroup, StepNumber } from './ui/panel.js'
+import { Panel, PanelGroup, STEP_ROW, StepNumber } from './ui/panel.js'
 import { Skeleton } from './ui/skeleton.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
@@ -177,6 +177,3 @@ export function OnboardingChecklist() {
     </>
   )
 }
-
-/** A step's row, as a panel's: 16 in from every edge, its mark on the title's line, a hairline from inset to inset over every row but the first. */
-const STEP_ROW = 'relative flex items-start gap-3 px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline'

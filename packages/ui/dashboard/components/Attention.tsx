@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react'
-import { Check, CircleAlert, Info } from 'lucide-react'
+import { Check, Info } from 'lucide-react'
 import type { Attention } from '@openagt/hooks'
 import type { UiActionResult } from '../module/index.js'
 import { useMountedModules } from '../lib/use-modules.js'
@@ -7,6 +7,8 @@ import { useAttention } from '../lib/use-attention.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Button } from './ui/button.js'
+import { cardSurface } from './ui/card.js'
+import { STEP_ROW, StepNumber } from './ui/panel.js'
 import { NOTICE, NOTICE_MARK } from './ProjectErrorLines.js'
 import { InlineMarkdown } from './Markdown.js'
 import { useRunOffer, type Offered } from './Places.js'
@@ -14,7 +16,7 @@ import { useRunOffer, type Offered } from './Places.js'
 // What needs the person (`app.attention`), as the shell's own chrome draws it: each item's words,
 // what it is about, and the press that fixes it — one of the module's own actions
 // (`attention.fix`), a page to open, or an entry of Settings. The shell says nothing of its own here. Where each kind is
-// drawn: the onboarding card the `setup` items about this computer, the line above the message box
+// drawn: the onboarding card the `setup` items about this computer, the steps above the message box
 // those about the run it would start (`scope: 'run'`, asked with the picks), the lines under the
 // launcher's box those about the project, and the Settings gear the notes that are an update
 // (`update-notice.ts`).
@@ -65,41 +67,55 @@ export function useAttentionFixes(projectId: string | undefined, onFixed?: (resu
 }
 
 /**
- * The `setup` items about the run a box would start (`scope: 'run'`), in the line above it: what
- * stops that run, as the modules say it for the picks made there, each with its fix, over the page.
+ * The `setup` items about the run a box would start (`scope: 'run'`), over the page above it: what
+ * stops that run, as the modules say it for the picks made there, said as the steps to take before
+ * it starts, numbered in one card as the Overview's "Set up OpenAgent" steps are (his pick A,
+ * 2026-12-18): not as errors. Each with its fix, the first step's the page's main press.
  */
-export function SetupItemsLine({ items, projectId, onFixed }: { items: readonly Attention[]; projectId?: string | undefined; onFixed?: () => void }) {
+export function RunSetupSteps({ items, projectId, onFixed }: { items: readonly Attention[]; projectId?: string | undefined; onFixed?: () => void }) {
   const { fixOf, pending, overlay } = useAttentionFixes(projectId, onFixed)
+  const steps = items.filter(item => item.kind === 'setup' && item.scope === 'run')
+  if (steps.length === 0) return overlay
+  const said = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} to start a session`
   return (
     <>
-      {items
-        .filter(item => item.kind === 'setup' && item.scope === 'run')
-        .map(item => {
-          const fix = fixOf(item)
-          const detail = attentionDetail(item)
-          return (
-            <div key={attentionKey(item)} role="alert" className="flex items-start gap-2 rounded-lg bg-[color-mix(in_oklab,var(--color-danger)_8%,var(--color-background))] px-3 py-2 text-foreground">
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
-              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <p className="text-sm font-medium">
-                  <InlineMarkdown text={item.words} />
-                </p>
-                {detail !== undefined && (
-                  <p className="mt-0.5 text-xs">
-                    <InlineMarkdown text={detail} />
-                  </p>
-                )}
-                {fix && item.fix && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-foreground max-md:[&_button]:h-11">
-                    <Button size="sm" variant="outline" loading={pending} onClick={fix}>
-                      {item.fix.label}
-                    </Button>
+      <section aria-label={said} className={cardSurface}>
+        <p aria-hidden className="px-4 pt-3 text-xs font-medium text-muted-foreground">
+          {said}
+        </p>
+        <ol>
+          {steps.map((item, at) => {
+            const fix = fixOf(item)
+            const detail = attentionDetail(item)
+            return (
+              <li key={attentionKey(item)} className={STEP_ROW}>
+                <StepNumber at={at} current={at === 0} />
+                {/* The press goes under the words until it fits whole beside them with the words 16rem wide or more. */}
+                <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3 gap-y-2 [overflow-wrap:anywhere]">
+                  <div className="min-w-0 flex-[1_1_16rem] space-y-0.5">
+                    <p className="text-sm font-medium">
+                      <InlineMarkdown text={item.words} />
+                    </p>
+                    {detail !== undefined && (
+                      <p className="text-xs text-muted-foreground">
+                        <InlineMarkdown text={detail} />
+                      </p>
+                    )}
                   </div>
-                )}
-              </div>
-            </div>
-          )
-        })}
+                  {/* Its press is a finger's 44 on a phone, as every press there is. */}
+                  {fix && item.fix && (
+                    <div className="flex max-w-full shrink-0 self-center max-md:[&_button]:h-11">
+                      <Button size="sm" variant={at === 0 ? 'default' : 'outline'} loading={pending} onClick={fix}>
+                        {item.fix.label}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+      </section>
       {overlay}
     </>
   )

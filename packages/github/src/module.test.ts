@@ -373,7 +373,7 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
     kind: 'setup',
     scope: 'run',
     id: 'run-account',
-    words: 'Connect GitHub to start a session',
+    words: 'Connect GitHub',
     detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
     fix: { label: 'Connect GitHub', action: ADD_ACCOUNT },
     problem: NO_ACCOUNT,

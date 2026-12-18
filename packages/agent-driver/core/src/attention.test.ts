@@ -35,7 +35,7 @@ test("asked with the launcher's picks, what stops the agent they would run on is
   const states = async () => [CLAUDE, CODEX_OUT]
   assert.deepEqual(await agentAttention({ options: {} }, settings, states), [], 'the first can run')
   // Logged out, one step with the press that takes it in the app, not the command the check would have typed.
-  const codex = { kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Connect Codex to start a session', detail: 'Sessions run on Codex, with your own account.', fix: { label: 'Connect Codex', action: 'connect' } }
+  const codex = { kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Connect Codex', detail: 'Sessions run on Codex, with your own account.', fix: { label: 'Connect Codex', action: 'connect' } }
   assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, settings, states), [codex])
   await settings.set(PICKED_AGENT, { driver: 'codex' })
   assert.deepEqual(await agentAttention({ options: {} }, settings, states), [codex])

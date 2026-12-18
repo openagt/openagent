@@ -51,7 +51,7 @@ function runItem(state: AgentState): AttentionItem {
   if (state.fixing) return { kind: 'setup', scope: 'run', id, words: `Installing ${state.label}…`, ...(state.fix ? { detail: `\`${state.fix.command}\`` } : {}) }
   // Logged out, it is one step, said as the press that takes it: connecting the agent here, in the app, not a command to type.
   if (loggedOut(state) && state.list !== undefined) {
-    return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label} to start a session`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
+    return { kind: 'setup', scope: 'run', id, words: `Connect ${state.label}`, detail: `Sessions run on ${state.label}, with your own account.`, fix: { label: `Connect ${state.label}`, action: 'connect' } }
   }
   const fix = notInstalled(state) && state.fix?.kind === 'install' ? { label: `Install ${state.label}`, action: 'install' } : state.list !== undefined && !notInstalled(state) ? { label: 'Add account', action: 'connect' } : undefined
   const words = agentWords(state)

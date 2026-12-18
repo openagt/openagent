@@ -261,17 +261,18 @@ describe('StartAgentForm (#1774)', () => {
   test('on the Overview, a step its "Set up OpenAgent" card shows is said there alone: the item about the run that says it again is left out under the box; with the card hidden, it is said', async () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: true })
     const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
-    const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub to start a session', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
+    const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
     const other = { module: 'agent-driver', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.' }
     onAttention.mockImplementation(async (projectId: string | null) => ({ items: projectId === null ? [step] : [again, other], whole: true }))
     const { unmount } = render(<StartAgentForm {...props} onOverview />)
-    await screen.findByText('Codex is not logged in.')
-    expect(screen.queryByText('Connect GitHub to start a session')).toBeNull()
+    await screen.findByRole('region', { name: '1 step to start a session' })
+    expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Codex is not logged in.')
     unmount()
     // The card's ✕ took it off: the box says the step.
     prefs.current = { onboardingDismissed: true }
     render(<StartAgentForm {...props} onOverview />)
-    await screen.findByText('Connect GitHub to start a session')
+    await screen.findByRole('region', { name: '2 steps to start a session' })
+    expect(screen.getByText('An account of its own.')).toBeTruthy()
   })
 
   test('a loaded prompt is said above the box, over the page, so the box does not move', async () => {
@@ -496,10 +497,12 @@ describe('StartAgentForm (#1774)', () => {
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(<StartAgentForm {...props} />)
     const press = await screen.findByRole('button', { name: 'Add account' })
-    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(1))
-    const [said] = screen.getAllByRole('alert')
-    expect(said!.contains(press)).toBe(true)
-    expect(said!.textContent).not.toContain('then start again')
+    await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+    // The item, a step with its press; the check's line, which it says, not at all.
+    expect(screen.getByRole('region', { name: '1 step to start a session' }).contains(press)).toBe(true)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/then start again/)).toBeNull()
     cleanup()
     forgetRemembered()
     onAttention.mockResolvedValue({ items: [], whole: true })
@@ -513,7 +516,7 @@ describe('StartAgentForm (#1774)', () => {
     onStartCheck.mockResolvedValue({ problems: [line], warnings: [] })
     const run = vi.fn(async () => ({ ok: true as const, said: '@octo-agent is added.' }))
     const connect: MountedAction<'attention.fix'> = { place: 'attention.fix', id: 'add-account', label: 'Add a GitHub account', run, package: '@openagt/github', module: 'github', projects: [] }
-    const item = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub to start a session', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
+    const item = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', fix: { label: 'Connect GitHub', action: 'add-account' }, problem: line }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(
       <ModulesContext.Provider value={{ ...AUTO, actions: { ...AUTO.actions, 'attention.fix': [connect] } }}>
@@ -522,7 +525,9 @@ describe('StartAgentForm (#1774)', () => {
     )
     const press = await screen.findByRole('button', { name: 'Connect GitHub' })
     await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
-    expect(screen.getAllByRole('alert').map(alert => alert.textContent)).toEqual(['Connect GitHub to start a session' + 'Connect GitHub'])
+    // Said as a step to take, numbered in a card with its press, not as an error.
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('region', { name: '1 step to start a session' }).textContent).toBe('1 step to start a session' + '1' + 'Connect GitHub' + 'Connect GitHub')
     const asked = onAttention.mock.calls.length
     onAttention.mockResolvedValue({ items: [], whole: true })
     fireEvent.click(press)

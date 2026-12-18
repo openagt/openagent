@@ -21,7 +21,7 @@ import { useIsMobile } from '../lib/use-mobile.js'
 import { InlineMarkdown } from './Markdown.js'
 import { cn } from '../lib/utils.js'
 import { useAttention } from '../lib/use-attention.js'
-import { SetupItemsLine, attentionKey } from './Attention.js'
+import { RunSetupSteps, attentionKey } from './Attention.js'
 
 
 
@@ -29,9 +29,10 @@ import { SetupItemsLine, attentionKey } from './Attention.js'
 // commands, and Start (posted over `sendStart`), which the daemon hands to the computer's run host
 // (#2394). The editor + control row are the shared Composer (#721); this form owns the submit.
 // What would stop the run (a coding agent not installed or logged out) is said before the Start,
-// from the check of the host the run goes to: this computer's, or the one picked in "Runs on". The
-// line a press fixes is said with its press inside: logging the agent in here, or, as a module's
-// item about the run says it in the check's place, connecting GitHub. All of it is said
+// from the check of the host the run goes to: this computer's, or the one picked in "Runs on". What
+// a press fixes is a step, as a module's item about the run says it in the check's place (connecting
+// GitHub, connecting the agent), numbered in one card with its press (his pick A, 2026-12-18), not
+// a red error; what no press fixes, a line of its own. All of it is said
 // above the box, over the page, where the Start's own line is: the box does not move when it
 // comes or goes. On the Overview it is said under the box's row, in the page's flow, so it hides
 // none of the cards under it; and a step the "Set up OpenAgent" card above shows is said there alone.
@@ -223,9 +224,9 @@ export function StartAgentForm({
                 <Refusal key={problem} {...said(problem)} />
               ))}
             {onOverview && !preferences.onboardingDismissed ? (
-              <OverviewItemsLine items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+              <OverviewSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
             ) : (
-              <SetupItemsLine items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+              <RunSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
             )}
             {readiness?.warnings.map(warning => (
               <p key={warning} role="alert" className="flex items-start gap-2 rounded-lg bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--color-background))] px-3 py-2 text-sm text-foreground">
@@ -247,14 +248,14 @@ export function StartAgentForm({
 /**
  * The items about the run to start, on the Overview while its "Set up OpenAgent" card is there: a
  * step the card shows (one of its items about this computer) is said there, with its press, so the
- * item about the run that says it again ("Connect GitHub to start a session", by its `step`) is left out.
+ * item about the run that says it again ("Connect GitHub", by its `step`) is left out.
  */
-function OverviewItemsLine({ items, ...line }: { items: readonly Attention[]; projectId: string; onFixed: () => void }) {
+function OverviewSetupSteps({ items, ...line }: { items: readonly Attention[]; projectId: string; onFixed: () => void }) {
   const card = useAttention(null)
   const steps = new Set((card ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'computer' ? [attentionKey(item)] : [])))
   // Until the card has read its steps, as it draws none, one that may be among them waits too, rather than come and go.
   const shown = items.filter(item => item.step === undefined || (card !== null && !steps.has(attentionKey({ ...item, id: item.step }))))
-  return <SetupItemsLine items={shown} {...line} />
+  return <RunSetupSteps items={shown} {...line} />
 }
 
 /**
