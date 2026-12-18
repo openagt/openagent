@@ -144,6 +144,7 @@ export function LeftPart({ agentId }: UiRunProps) {
           end={
             <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
               {portsSaid(left) !== undefined && <span>{portsSaid(left)}</span>}
+              {portsSaid(left) !== undefined && <span aria-hidden>·</span>}
               <span className="tabular-nums">{formatAge(left.startedAt)}</span>
               <OpenLeft left={left} />
               <StopLeft agentId={agentId} left={left} onStopped={() => void reload()} />
