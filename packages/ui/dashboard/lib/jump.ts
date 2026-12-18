@@ -5,6 +5,9 @@
 // project vike, #2628; `vr` vike-react, the letters on its mark, #2689): typed whole, it is the first
 // row, its group first, the search's under it. A project's mark letters, as the rail shows them, are a
 // key of it too where its row shows another (`tp` for telefunc-playground, whose key is `t`, #2782).
+// A word typed with a slip of one letter finds a name it nearly spells (`skilhub` skillhub, #2863),
+// under every row the words find as typed: in its group, and a group that only nearly finds goes after
+// every group that finds as typed (`appea` was the run "app asks" over Settings' Appearance, #2878).
 
 import { projectInitials } from '@openagt/hooks'
 
@@ -46,36 +49,71 @@ function found(text: string, word: string): number {
   return at === 0 ? 3 : /[^\p{L}\p{N}]/u.test(text[at - 1]!) ? 2 : 1
 }
 
-/** How well a row matches the typed words, 0 when a word is in none of its texts: its name counts twice what else finds it. */
-export function matchScore(row: JumpRow, words: readonly string[]): number {
-  let score = 0
-  for (const word of words) {
-    const best = Math.max(2 * found(row.name, word), ...(row.also ?? []).map(text => found(text, word)))
-    if (best === 0) return 0
-    score += best
-  }
-  return score
+/** How long a word is found with a slip of one letter too: a shorter one would nearly be in most names. */
+const NEAR_FROM = 5
+
+/** Whether `text` from `from` to `to` is `word` but for one edit at most: a letter left out, added or changed, or two side by side swapped. */
+function oneEdit(text: string, from: number, to: number, word: string): boolean {
+  if (Math.abs(to - from - word.length) > 1) return false
+  let start = 0
+  while (from + start < to && start < word.length && text[from + start] === word[start]) start++
+  let end = 0
+  while (to - end > from + start && word.length - end > start && text[to - end - 1] === word[word.length - end - 1]) end++
+  const left = to - from - start - end
+  const right = word.length - start - end
+  if (left <= 1 && right <= 1) return true
+  return left === 2 && right === 2 && text[from + start] === word[start + 1] && text[from + start + 1] === word[start]
 }
 
-/** The rows that match, best first; a tie keeps the rows' own order. */
-function ranked<R extends JumpRow>(rows: readonly R[], words: readonly string[]): R[] {
-  if (words.length === 0) return [...rows]
+/** Where `word`, of {@link NEAR_FROM} letters or more, is in `text` but for one edit, the first place of its own length first. */
+function nearly(text: string, word: string): [number, number] | undefined {
+  if (word.length < NEAR_FROM) return undefined
+  const lower = text.toLowerCase()
+  for (const length of [word.length, word.length - 1, word.length + 1]) {
+    for (let at = 0; at + length <= lower.length; at++) if (oneEdit(lower, at, at + length, word)) return [at, at + length]
+  }
+  return undefined
+}
+
+/**
+ * How well a row matches the typed words, none when a word is in none of its texts nor nearly in its
+ * name: `score`, what the words found score, its name counting twice what else finds it; `near`, how
+ * many words its name only nearly has.
+ */
+function match(row: JumpRow, words: readonly string[]): { score: number; near: number } | undefined {
+  let score = 0
+  let near = 0
+  for (const word of words) {
+    const best = Math.max(2 * found(row.name, word), ...(row.also ?? []).map(text => found(text, word)))
+    if (best > 0) score += best
+    else if (nearly(row.name, word)) near++
+    else return undefined
+  }
+  return { score, near }
+}
+
+/** The rows that match, best first, each with how many words it only nearly has: fewer such words first, then the higher score; a tie keeps the rows' own order. */
+function ranked<R extends JumpRow>(rows: readonly R[], words: readonly string[]): { row: R; near: number }[] {
+  if (words.length === 0) return rows.map(row => ({ row, near: 0 }))
   return rows
-    .map((row, at) => ({ row, at, score: matchScore(row, words) }))
-    .filter(scored => scored.score > 0)
-    .sort((a, b) => b.score - a.score || a.at - b.at)
-    .map(scored => scored.row)
+    .flatMap((row, at) => {
+      const matched = match(row, words)
+      return matched ? [{ row, at, ...matched }] : []
+    })
+    .sort((a, b) => a.near - b.near || b.score - a.score || a.at - b.at)
 }
 
 /**
  * The groups the jump shows for `query`, in the order given, empty ones left out; the row whose
- * short key is typed first, in its group, first.
+ * short key is typed first, in its group, first; a group whose rows only nearly have the words
+ * after every group with a row that has them as typed.
  */
 export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidates<R>[], query: string): JumpGroup<R>[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const typed = words.join(' ')
   const placed = new Set<string>()
   const groups: JumpGroup<R>[] = []
+  const nearOnly = new Set<JumpGroup<R>>()
   let keyed: JumpGroup<R> | undefined
   for (const { label, rows, later = [], limit, typedOnly } of candidates) {
     const own = (list: readonly R[]) => list.filter(row => !placed.has(row.key) && placed.add(row.key))
@@ -83,13 +121,16 @@ export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidate
     const read = own(later)
     if (typedOnly && words.length === 0) continue
     const hit = typed === '' ? undefined : [...mine, ...read].find(row => row.hotkey === typed || row.markKey === typed)
-    const matched = [...(hit ? [hit] : []), ...[...ranked(mine, words), ...ranked(read, words)].filter(row => row !== hit)]
+    const scored = [...ranked(mine, words), ...ranked(read, words)]
+    const matched = [...(hit ? [hit] : []), ...scored.map(({ row }) => row).filter(row => row !== hit)]
     if (matched.length === 0) continue
     const group = { label, items: matched.slice(0, limit), more: Math.max(0, matched.length - limit) }
     if (hit) keyed = group
+    else if (scored.every(({ near }) => near > 0)) nearOnly.add(group)
     groups.push(group)
   }
-  return keyed ? [keyed, ...groups.filter(group => group !== keyed)] : groups
+  const rest = groups.filter(group => group !== keyed)
+  return [...(keyed ? [keyed] : []), ...rest.filter(group => !nearOnly.has(group)), ...rest.filter(group => nearOnly.has(group))]
 }
 
 /**
@@ -124,14 +165,19 @@ export function projectHotkeys(projects: readonly { id: string; name: string; ad
   return keys
 }
 
-/** A name cut into what the typed words found in it and the rest, in order: each word's first place, the places never overlapping. */
+/**
+ * A name cut into what the typed words found in it and the rest, in order: each word's first place, else
+ * where it nearly is, the places never overlapping.
+ */
 export function foundParts(name: string, query: string): { text: string; found: boolean }[] {
   const lower = name.toLowerCase()
   const spans: [number, number][] = []
+  const free = ([start, end]: [number, number]) => !spans.some(([from, to]) => start < to && end > from)
   for (const word of query.toLowerCase().split(/\s+/).filter(Boolean)) {
     let at = lower.indexOf(word)
-    while (at >= 0 && spans.some(([from, to]) => at < to && at + word.length > from)) at = lower.indexOf(word, at + 1)
-    if (at >= 0) spans.push([at, at + word.length])
+    while (at >= 0 && !free([at, at + word.length])) at = lower.indexOf(word, at + 1)
+    const span: [number, number] | undefined = at >= 0 ? [at, at + word.length] : nearly(name, word)
+    if (span && free(span)) spans.push(span)
   }
   spans.sort((a, b) => a[0] - b[0])
   const parts: { text: string; found: boolean }[] = []

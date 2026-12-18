@@ -24,7 +24,10 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, cal
  *   someone other than whoever opened it put 👀 on it, as this check does (#2665);
  * - one an agent opened: one of OpenAgent's accounts, whatever its body says. A person may write
  *   🤖 or paste an agent's words in their own issue, and it is still theirs to be answered;
- * - one a maintainer commented on before any look saw it: a person took it.
+ * - one a maintainer other than whoever opened it commented on before its run started: a person took it.
+ *   Whoever opened it adding to it in a comment takes nothing, it is more of the report (#2877: #2848
+ *   waited for a free run, its opener commented twice meanwhile, and no look listed it again), unless
+ *   the comment calls the agent: `reply` starts that run, as for a call in the issue's text.
  *
  * Each issue it tells gets 👀 as it is first told, as the account its run works as, so whoever opened
  * it sees at once that OpenAgent saw it, also while it waits for a run (the row's cap is held, no
@@ -145,7 +148,7 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[]): bool
 /**
  * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since` by
  * someone who can write to the project, none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
- * accounts opened or an agent answered or took, or that a maintainer commented on. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
+ * accounts opened or an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing.
  */
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): NewIssue[] {
@@ -157,9 +160,12 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const at = text(issue['createdAt'])
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
-    if (!maintainer(issue) || byAgent(issue, agents) || takenElsewhere(issue, url, ours) || callIn(body, callable(agents, people)) !== undefined) return []
-    if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || maintainer(comment))) return []
+    const calls = (words: string): boolean => callIn(words, callable(agents, people)) !== undefined
+    if (!maintainer(issue) || byAgent(issue, agents) || takenElsewhere(issue, url, ours) || calls(body)) return []
     const by = author(issue)
+    const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
+    const taker = (comment: Node): boolean => (opener(comment) ? calls(text(comment['body'])) : maintainer(comment))
+    if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || taker(comment))) return []
     return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project.`, ...(by !== undefined ? { by } : {}) }]
   })
 }

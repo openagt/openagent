@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { jumpGroups, projectHotkeys, type JumpRow } from './jump.js'
+import { foundParts, jumpGroups, projectHotkeys, type JumpRow } from './jump.js'
 
 const project = (id: string, name: string, addedAt: string) => ({ id, name, addedAt })
 
@@ -81,5 +81,57 @@ describe('jumpGroups', () => {
 
   test('nothing typed, the groups keep their order', () => {
     expect(jumpGroups(candidates, '').map(group => group.label)).toEqual(['Recent', 'Projects'])
+  })
+
+  describe('a word typed with a slip of one letter (#2863)', () => {
+    const found = (rows: JumpRow[], query: string) => jumpGroups([{ label: 'All', rows, limit: 10 }], query).flatMap(group => group.items.map(item => item.key))
+    const named = [row('sk', 'skillhub'), row('repo', 'brillout/skillhub'), row('vike', 'vike'), row('tf', 'telefunc')]
+
+    test('finds the names it nearly spells: a letter left out, added, changed, or two swapped', () => {
+      expect(found(named, 'skilhub')).toEqual(['sk', 'repo'])
+      expect(found(named, 'skilllhub')).toEqual(['sk', 'repo'])
+      expect(found(named, 'skilkhub')).toEqual(['sk', 'repo'])
+      expect(found(named, 'skilhlub')).toEqual(['sk', 'repo'])
+      expect(found(named, 'telfunc')).toEqual(['tf'])
+    })
+
+    test('lists them under every row the words find as typed', () => {
+      const rows = [row('near', 'telefunc'), { ...row('also', 'a session'), also: ['fix-telefnuc'] }, row('exact', 'telefnuc docs')]
+      expect(found(rows, 'telefnuc')).toEqual(['exact', 'also', 'near'])
+      // The near row's `docs` scores more than the exact one's words, found inside what else finds it.
+      expect(found([row('near', 'docs of telefunc'), { ...row('exact', 'api'), also: ['fix-telefnuc', 'olddocs'] }], 'telefnuc docs')).toEqual(['exact', 'near'])
+    })
+
+    test('a group that only nearly finds the words goes after every group that finds them as typed: `appea` is Appearance, not the run "app asks" (#2878)', () => {
+      const candidates = [
+        { label: 'Sessions', rows: [row('a1', 'app asks')], limit: 5 },
+        { label: 'Settings', rows: [row('appearance', 'Appearance'), row('accounts', 'Accounts')], limit: 5 },
+        { label: 'Projects', rows: [row('app', 'app')], limit: 5 },
+      ]
+      expect(jumpGroups(candidates, 'appea').map(group => [group.label, group.items.map(item => item.key)])).toEqual([
+        ['Settings', ['appearance']],
+        ['Sessions', ['a1']],
+      ])
+      // Its short key typed, a group still comes first, whatever the others find.
+      expect(jumpGroups([...candidates, { label: 'Keyed', rows: [{ ...row('k', 'kept'), hotkey: 'appea' }], limit: 5 }], 'appea').map(group => group.label)).toEqual(['Keyed', 'Settings', 'Sessions'])
+    })
+
+    test('needs a word of 5 letters, and two slips find nothing', () => {
+      expect(found(named, 'vkie')).toEqual([])
+      expect(found(named, 'sklhb')).toEqual([])
+      expect(found(named, 'skilhab')).toEqual([])
+    })
+
+    test('looks in the name only, not in what else finds a row, such as a session’s prompt', () => {
+      expect(found([{ ...row('run', 'Fix the rail'), also: ['agent-fix-rail', 'Make the telefunc page load'] }], 'telfunc')).toEqual([])
+    })
+
+    test('the name marks where the word nearly is', () => {
+      expect(foundParts('brillout/skillhub', 'skilhub')).toEqual([
+        { text: 'brillout/', found: false },
+        { text: 'skillhub', found: true },
+      ])
+      expect(foundParts('vike', 'vkie')).toEqual([{ text: 'vike', found: false }])
+    })
   })
 })
