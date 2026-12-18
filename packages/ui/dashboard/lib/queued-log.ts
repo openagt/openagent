@@ -1,10 +1,12 @@
 import type { RunEvent } from '@openagt/hooks'
+import { attachmentsOf } from './attachments.js'
 
 /** A message queued for after the turn, as the run's log says it: what its page shows over the box. */
 export interface LoggedQueued {
   id: string
   text: string
-  images?: string[]
+  /** The images and files it goes with (`attachments.ts`). */
+  attachments?: string[]
 }
 
 /**
@@ -29,7 +31,7 @@ export function queuedInLog(events: readonly RunEvent[]): { queued: LoggedQueued
     const event = e.event
     if (event.type === 'queued') {
       said.add(event.id)
-      held.set(event.id, { id: event.id, text: event.text, ...(event.images !== undefined && event.images.length > 0 ? { images: event.images } : {}) })
+      held.set(event.id, { id: event.id, text: event.text, ...(attachmentsOf(event) !== undefined ? { attachments: attachmentsOf(event)! } : {}) })
     } else if (event.type === 'unqueued') {
       said.add(event.id)
       held.delete(event.id)

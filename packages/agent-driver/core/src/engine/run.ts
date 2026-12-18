@@ -5,7 +5,7 @@ import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
-import { appendInbox, givenContext, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
+import { appendInbox, attachments, givenContext, givenRepos, attachmentsOf, promptLines, takeInbox } from '../inbox.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
@@ -75,6 +75,8 @@ export interface RunRequest {
   attached?: string
   /** The images the prompt goes with, by their names in this computer's image store (`run --image`): the agent looks at them with it. */
   images?: string[]
+  /** The files the prompt goes with, by their names in this computer's file store (`run --file`): the agent is told where each is. */
+  files?: string[]
   /** The branch the run's fresh branch starts from (`run --base`); origin's default branch when absent. */
   base?: string
   /** The branch the run's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
@@ -186,7 +188,7 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         // The run's first prompt is from the scheduler's row that started it, else from the person it was started for.
         ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
-        ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}),
+        ...attachments(opts),
         ...(opts.marked ? { marked: true } : {}),
         ...(named ? { named } : {}),
         mark,
@@ -204,6 +206,8 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   text?: string
   /** The images the words go with, by their names in this computer's image store. */
   images?: string[]
+  /** The files the words go with, by their names in this computer's file store. */
+  files?: string[]
   /** The chosen label or labels, answering the question the run's last turn asked. */
   answer?: string
   /** How far the run takes its work from here on: a level, or `null` for none; the level its record names when absent. */
@@ -295,7 +299,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
-      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...imagesOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...publishOf(first), ...byField(first.by) }
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...publishOf(first), ...byField(first.by) }
     }
 
     // A resume its scheduler's row asks for is the scheduler's.
@@ -313,7 +317,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       // then has it waiting first, as it was given (`parkForRestart`): it goes alone.
       const untaken = card.intent !== undefined && card.status !== 'paused' && !diary.some(line => line.kind === 'start')
       prompt = untaken ? `${card.intent}\n\n${opts.text}` : opts.text
-      resume = { text: opts.text, ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}), ...byField(opts.by) }
+      resume = { text: opts.text, ...attachments(opts), ...byField(opts.by) }
     } else {
       throw new Error('a text or an answer is needed to resume a run')
     }
@@ -340,7 +344,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         prompt,
         ...byField(opts.by),
         ...(queued.length > 0 ? { queued } : {}),
-        ...(resume.images !== undefined ? { images: resume.images } : {}),
+        ...attachments(resume),
         earlier: { diary, ...(sessionId !== undefined ? { sessionId } : {}) },
         mark,
         card,
@@ -357,7 +361,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
  */
 function untakenPrompt(leg: Leg): PromptLine | undefined {
   if (leg.recorded === undefined || leg.recorded.diary.some(line => line.kind === 'start')) return undefined
-  return { kind: 'message', text: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...byField(leg.by) }
+  return { kind: 'message', text: leg.prompt, ...attachments(leg), ...byField(leg.by) }
 }
 
 /** The scheduler's row `row` as who did something to a run, for `calledBy`'s words when someone's called for it. */

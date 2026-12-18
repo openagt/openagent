@@ -79,12 +79,21 @@ describe("the launcher's Skills line", () => {
     expect(['Ask', 'Readability', 'Notify', 'tickets', 'plan'].map(checked)).toEqual(['true', 'true', 'true', 'true', 'true'])
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByText('Installed skills')).toBeNull()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Install or see skills…' }))
+    // Each a link to where it goes: a Ctrl+click is the browser's, a new tab; a plain click goes there and closes the menu.
+    const skills = screen.getByRole('menuitem', { name: 'Install or see skills…' })
+    expect([skills.tagName, skills.getAttribute('href')]).toEqual(['A', '/p1/skills'])
+    fireEvent.click(skills)
     expect(host.openPage).toHaveBeenCalledWith('skills', [], 'p1')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     await openSetupLine('Skills')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Plugins in Settings…' }))
+    const plugins = screen.getByRole('menuitem', { name: 'Plugins in Settings…' })
+    expect(plugins.getAttribute('href')).toBe('/settings/plugins/p1')
+    fireEvent.click(plugins)
     expect(host.openSettings).toHaveBeenLastCalledWith('plugins', 'p1')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await openSetupLine('Skills')
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Install or see skills…' }), { ctrlKey: true })
+    expect(host.openPage).toHaveBeenCalledTimes(1)
   })
 
   test("each plugin is a chip of the row too, one press on or off", async () => {

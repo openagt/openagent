@@ -66,6 +66,10 @@ test('run --detach --resume spawns the resume of a recorded run and answers its 
     const images = [`${'a'.repeat(64)}.png`, `${'b'.repeat(64)}.jpg`]
     assert.deepEqual(resumeArgs({ id: 'r1', text: 'and these?', images }), ['run', '--resume', 'r1', 'and these?', '--image', images[0], '--image', images[1]])
     assert.deepEqual(runArgs({ id: 'r1', prompt: 'what does it say?', images }), ['run', 'what does it say?', '--id', 'r1', '--image', images[0], '--image', images[1]])
+    // And the files, each by its name in the file store.
+    const files = [`${'c'.repeat(64)}/spec.pdf`]
+    assert.deepEqual(resumeArgs({ id: 'r1', text: 'and this?', images, files }), ['run', '--resume', 'r1', 'and this?', '--image', images[0], '--image', images[1], '--file', files[0]])
+    assert.deepEqual(runArgs({ id: 'r1', prompt: 'read it', files }), ['run', 'read it', '--id', 'r1', '--file', files[0]])
   } finally {
     await removeRepo(repo)
   }

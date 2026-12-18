@@ -119,12 +119,12 @@ describe('the first steps on the Overview', () => {
     expect(within(row('Add your first project')).getByText(/A git repo your agents work in/)).toBeTruthy()
     // Numbers, not boxes: a box invites a click that can tick nothing.
     expect(within(row('Connect GitHub')).getByText('2')).toBeTruthy()
-    expect(within(row('Connect GitHub')).queryByRole('button', { name: 'Add a GitHub account' })).toBeNull()
+    expect(within(row('Connect GitHub')).queryByRole('link', { name: 'Add a GitHub account' })).toBeNull()
 
     await openStep('Connect GitHub')
     expect(row('Connect GitHub').getAttribute('aria-current')).toBe('step')
     expect(within(row('Connect GitHub')).getByText(/an account of its own, never your own login/)).toBeTruthy()
-    expect(within(row('Connect GitHub')).getByRole('button', { name: 'Add a GitHub account' })).toBeTruthy()
+    expect(within(row('Connect GitHub')).getByRole('link', { name: 'Add a GitHub account' })).toBeTruthy()
     expect(within(row('Add your first project')).queryByText(/A git repo your agents work in/)).toBeNull()
   })
 
@@ -141,7 +141,12 @@ describe('the first steps on the Overview', () => {
     expect(screen.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Connect a coding agent', 'Connect GitHub'])
     const step = within(row('Connect a coding agent'))
     expect(step.getByText('Sessions run on a coding agent, with your own account.')).toBeTruthy()
-    fireEvent.click(step.getByRole('button', { name: 'Connect a coding agent…' }))
+    // A fix that opens a page is a link to it: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
+    const fix = step.getByRole('link', { name: 'Connect a coding agent…' })
+    expect(fix.getAttribute('href')).toBe('/accounts')
+    fireEvent.click(fix, { ctrlKey: true })
+    expect(openPage).not.toHaveBeenCalled()
+    fireEvent.click(fix)
     expect(openPage).toHaveBeenCalledWith('accounts', [])
   })
 
@@ -156,7 +161,7 @@ describe('the first steps on the Overview', () => {
     )
     await waitFor(() => expect(row('Populate the tickets').getAttribute('aria-current')).toBe('step'))
     expect(within(row('Populate the tickets')).getByText('The bigger things to work on.')).toBeTruthy()
-    fireEvent.click(within(row('Populate the tickets')).getByRole('button', { name: 'Open the Tickets' }))
+    fireEvent.click(within(row('Populate the tickets')).getByRole('link', { name: 'Open the Tickets' }))
     expect(openPage).toHaveBeenCalledWith('tickets', [])
     // Asked with no project: what this computer needs.
     expect(onAttention).toHaveBeenCalledWith(null, undefined)

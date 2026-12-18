@@ -31,7 +31,9 @@ describe('the Designs tab beside a session', () => {
   test('on a project’s own page, it leads to the Designs page', () => {
     const host = designsHost(() => null)
     renderWithHost(<DesignsPane projectId="p" context={context} />, host)
-    fireEvent.click(screen.getByRole('button', { name: 'Open Designs' }))
+    const open = screen.getByRole('link', { name: 'Open Designs' })
+    expect(open.getAttribute('href')).toBe('/p/designs')
+    fireEvent.click(open)
     expect(host.openPage).toHaveBeenCalledWith('designs', [], 'p')
   })
 

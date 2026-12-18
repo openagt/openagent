@@ -81,10 +81,10 @@ const givenBack: string[] = []
 /** Why each of those was given back, as the box says it. */
 const givenWhy: string[] = []
 vi.mock('./AgentComposer.js', () => ({
-  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, ranOn, step, overBox, publish }: { publish?: string; ranOn?: ReactNode; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, images: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
+  AgentComposer: ({ live, asked, options, context, onSending, onQueued, editInBox, giveBack, ranOn, step, overBox, publish }: { publish?: string; ranOn?: ReactNode; step?: { label: ReactNode; card: ReactNode }; overBox?: ReactNode; live: boolean; asked?: boolean; options?: { skills?: { project?: 'all' | 'none' | string[] } }; context?: ReactNode; onSending?: (text: string | null) => void; onQueued?: (message: { id: string; text: string; later: boolean }) => void; editInBox?: { current: ((text: string) => void) | null }; giveBack?: { current: ((text: string, attachments: string[] | undefined, why: string) => void) | null }; row?: ReactNode }) => {
     if (editInBox) editInBox.current = text => void edited.push(text)
     if (giveBack)
-      giveBack.current = (text, _images, why) => {
+      giveBack.current = (text, _attachments, why) => {
         givenBack.push(text)
         givenWhy.push(why)
       }

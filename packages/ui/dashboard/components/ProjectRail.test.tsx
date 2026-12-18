@@ -46,7 +46,7 @@ function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {
 describe('ProjectRail', () => {
   test('Home first, then each project by its letters, the one shown lit; a press picks it', () => {
     const { rail, onProject, onHome } = renderRail({ scope: 'app-1' })
-    const links = rail.getAllByRole('link')
+    const links = rail.getAllByRole('link').slice(0, -1)
     expect(links.map(link => link.getAttribute('aria-label'))).toEqual(['Home: every project', 'app', 'my-site'])
     expect(links.slice(1).map(link => link.textContent)).toEqual(['AP', 'MS'])
     expect(links.map(link => link.getAttribute('aria-current'))).toEqual([null, 'page', null])
@@ -96,7 +96,7 @@ describe('ProjectRail', () => {
     const { rail } = renderRail({ scope: 'app-1', tips: false, onPoint, onPointSettings })
     fireEvent.pointerEnter(rail.getByRole('link', { name: 'my-site' }))
     fireEvent.pointerEnter(rail.getByRole('link', { name: 'Home: every project' }))
-    fireEvent.pointerEnter(rail.getByRole('button', { name: 'Settings' }))
+    fireEvent.pointerEnter(rail.getByRole('link', { name: 'Settings' }))
     expect([onPoint.mock.calls, onPointSettings.mock.calls.length]).toEqual([[['site-2'], [null]], 1])
     fireEvent.focus(rail.getByRole('link', { name: 'my-site' }))
     fireEvent.focus(rail.getByRole('button', { name: 'Search' }))
@@ -111,20 +111,34 @@ describe('ProjectRail', () => {
 
   test('Settings shown, no project is lit and its press has no bar: it is no project\'s', () => {
     const { rail } = renderRail({ scope: 'app-1', settingsShown: true })
-    expect([rail.getByRole('link', { name: 'app' }).getAttribute('aria-current'), rail.getByRole('button', { name: 'Settings' }).getAttribute('aria-current')]).toEqual([null, 'page'])
-    expect(rail.getByRole('button', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
+    expect([rail.getByRole('link', { name: 'app' }).getAttribute('aria-current'), rail.getByRole('link', { name: 'Settings' }).getAttribute('aria-current')]).toEqual([null, 'page'])
+    expect(rail.getByRole('link', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
   })
 
   test('Add a project under the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
     const { rail, onSettings } = renderRail({ scope: 'app-1' })
     expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
-    expect(rail.getAllByRole('button').slice(-3).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Search', 'Settings', 'the person'])
-    fireEvent.click(rail.getByRole('button', { name: 'Settings' }))
+    const foot = [...screen.getByRole('navigation', { name: 'Projects' }).querySelectorAll('a, button')].slice(-3)
+    expect(foot.map(press => press.getAttribute('aria-label') ?? press.textContent)).toEqual(['Search', 'Settings', 'the person'])
+    fireEvent.click(rail.getByRole('link', { name: 'Settings' }))
     expect(onSettings).toHaveBeenCalledWith('project', 'app-1')
     cleanup()
     const home = renderRail()
-    fireEvent.click(home.rail.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(home.rail.getByRole('link', { name: 'Settings' }))
     expect(home.onSettings).toHaveBeenCalledWith()
+  })
+
+  test("the gear is a link to where it goes: Settings, on a project's pages its own; a Ctrl+click or a ⌘+click is the browser's, a new tab", () => {
+    const { rail, onSettings } = renderRail({ scope: 'app-1' })
+    const gear = rail.getByRole('link', { name: 'Settings' })
+    expect(gear.getAttribute('href')).toBe('/settings/project/app-1')
+    expect(fireEvent.click(gear, { ctrlKey: true })).toBe(true)
+    expect(fireEvent.click(gear, { metaKey: true })).toBe(true)
+    expect(onSettings).not.toHaveBeenCalled()
+    expect(fireEvent.click(gear)).toBe(false)
+    expect(onSettings).toHaveBeenCalledWith('project', 'app-1')
+    cleanup()
+    expect(renderRail().rail.getByRole('link', { name: 'Settings' }).getAttribute('href')).toBe('/settings')
   })
 })
 
@@ -169,7 +183,8 @@ describe("ProjectRail's presses of modules (`rail.press`)", () => {
 
   test('over Search and Settings, each its icon, named by its label; each view mounted, closed, until pressed', () => {
     const rail = renderWithPresses([press('report', 'Report a bug'), press('notes', 'Notes')])
-    expect(rail.getAllByRole('button').slice(-5).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Report a bug', 'Notes', 'Search', 'Settings', 'the person'])
+    expect(rail.getAllByRole('button').slice(-4).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Report a bug', 'Notes', 'Search', 'the person'])
+    expect(rail.getByRole('link', { name: 'Settings' })).toBeTruthy()
     expect(rail.getByRole('button', { name: 'Report a bug' }).querySelector('svg.lucide-bug')).not.toBeNull()
     expect(rail.getAllByText('draft kept')).toHaveLength(2)
   })
@@ -203,13 +218,13 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
 
   test('no update: the gear alone', () => {
     withNotice({ updating: false, see: () => {}, others: [] })
-    const gear = screen.getByRole('button', { name: 'Settings' })
+    const gear = screen.getByRole('link', { name: 'Settings' })
     expect(gear.querySelector('[data-update-mark]')).toBeNull()
   })
 
   test('while OpenAgent updates, a blue badge with an up arrow that bobs; its hover says the sessions are paused and go on', async () => {
     withNotice({ updating: true, see: () => {}, others: [] })
-    const gear = screen.getByRole('button', { name: 'Settings, Updating OpenAgent' })
+    const gear = screen.getByRole('link', { name: 'Settings, Updating OpenAgent' })
     const badge = gear.querySelector('[data-update-mark="updating"]')!
     expect(badge.classList.contains('update-bob')).toBe(true)
     expect(badge.classList.contains('bg-info')).toBe(true)
@@ -221,7 +236,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
 
   test('while an update of OpenAgent is out, the still blue dot; its hover says it: the one place it shows', async () => {
     withNotice({ updating: false, out: 'OpenAgent 0.69.7 is out', see: () => {}, others: [] })
-    const gear = screen.getByRole('button', { name: 'Settings, OpenAgent 0.69.7 is out' })
+    const gear = screen.getByRole('link', { name: 'Settings, OpenAgent 0.69.7 is out' })
     expect(gear.querySelector('[data-update-mark="updated"]')).toBeTruthy()
     fireEvent.focus(gear)
     expect((await screen.findByRole('tooltip')).textContent).toBe('OpenAgent 0.69.7 is out')
@@ -231,7 +246,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     const { updateChanges } = await import('../rpc/update.js')
     vi.mocked(updateChanges).mockResolvedValueOnce([{ id: 'f8c9db516590c68ca548d5fc22b003349a238f92', name: 'main', title: 'A picked project links its own settings (#2641)', url: 'https://github.com/openagt/openagent/pull/2641' }])
     withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {}, others: [] })
-    const gear = screen.getByRole('button', { name: 'Settings, OpenAgent updated to f8c9db5' })
+    const gear = screen.getByRole('link', { name: 'Settings, OpenAgent updated to f8c9db5' })
     const dot = gear.querySelector('[data-update-mark="updated"]')!
     expect(dot.classList.contains('update-bob')).toBe(false)
     expect(dot.classList.contains('bg-info')).toBe(true)
@@ -250,20 +265,22 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
   test("a coding agent's newer version is the gear's too: the dot, its hover line opening Settings › Coding agent; installing, the badge", async () => {
     const onSettings = vi.fn()
     const { unmount } = withNotice({ updating: false, see: () => {}, others: [codex(false)] }, onSettings)
-    const gear = screen.getByRole('button', { name: 'Settings, Codex 0.172.0 is out' })
+    const gear = screen.getByRole('link', { name: 'Settings, Codex 0.172.0 is out' })
     expect(gear.querySelector('[data-update-mark="updated"]')).toBeTruthy()
     fireEvent.focus(gear)
     const tip = await screen.findByRole('tooltip')
-    fireEvent.click(within(tip).getByRole('button', { name: 'Codex 0.172.0 is out' }))
+    const line = within(tip).getByRole('link', { name: 'Codex 0.172.0 is out' })
+    expect(line.getAttribute('href')).toBe('/settings/agent')
+    fireEvent.click(line)
     expect(onSettings).toHaveBeenCalledWith('agent')
     unmount()
     withNotice({ updating: false, see: () => {}, others: [codex(true)] })
-    expect(screen.getByRole('button', { name: 'Settings, Updating Codex…' }).querySelector('[data-update-mark="updating"]')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Settings, Updating Codex…' }).querySelector('[data-update-mark="updating"]')).toBeTruthy()
   })
 
   test("with OpenAgent's update not seen and an agent's out, the gear says both, OpenAgent's first", async () => {
     withNotice({ updating: false, updated: { from: 'b429fa098393e8369e5735ae3f767d8c0a063027', to: 'f8c9db516590c68ca548d5fc22b003349a238f92' }, see: () => {}, others: [codex(false)] })
-    const gear = screen.getByRole('button', { name: 'Settings, OpenAgent updated to f8c9db5, Codex 0.172.0 is out' })
+    const gear = screen.getByRole('link', { name: 'Settings, OpenAgent updated to f8c9db5, Codex 0.172.0 is out' })
     expect(gear.querySelectorAll('[data-update-mark]')).toHaveLength(1)
   })
 })

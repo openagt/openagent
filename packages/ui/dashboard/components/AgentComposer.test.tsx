@@ -23,20 +23,20 @@ vi.mock('../lib/use-project-launcher.js', () => ({ useProjectLauncher: () => ({ 
 
 // The Composer is exercised by its own tests; here it only has to hand back a submit and report
 // the props this component sets on it.
-const box = vi.hoisted(() => ({ clear: vi.fn((): unknown => ({ text: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hello' }] }] }, images: [] })), restore: vi.fn(), focus: vi.fn(), edit: vi.fn(), append: vi.fn() }))
+const box = vi.hoisted(() => ({ clear: vi.fn((): unknown => ({ text: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'hello' }] }] }, attachments: [] })), restore: vi.fn(), focus: vi.fn(), edit: vi.fn(), append: vi.fn() }))
 vi.mock('./Composer.js', async () => {
   const { forwardRef, useImperativeHandle } = await import('react')
   const Composer = forwardRef((props: any, ref: any) => {
     useImperativeHandle(ref, () => box)
     return (
     <div>
-      <button type="button" disabled={props.busy} onClick={() => props.onSubmit('hello', { later: false, images: [] })}>
+      <button type="button" disabled={props.busy} onClick={() => props.onSubmit('hello', { later: false, attachments: [] })}>
         submit
       </button>
-      <button type="button" disabled={props.busy} onClick={() => props.onSubmit('hello', { later: true, images: [] })}>
+      <button type="button" disabled={props.busy} onClick={() => props.onSubmit('hello', { later: true, attachments: [] })}>
         submit later
       </button>
-      <button type="button" disabled={props.busy} onClick={() => props.onSubmit('and this?', { later: false, images: [`${'a'.repeat(64)}.png`] })}>
+      <button type="button" disabled={props.busy} onClick={() => props.onSubmit('and this?', { later: false, attachments: [`${'a'.repeat(64)}.png`] })}>
         submit with image
       </button>
       {props.notes}
@@ -464,7 +464,7 @@ describe('AgentComposer, ended (#720, #1774)', () => {
     renderComposer({ onQueued })
     fireEvent.click(screen.getByText('submit with image'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'and this?', 'run-1', null, { id: expect.any(String), images: [shot] }))
-    await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id: expect.any(String), text: 'and this?', later: false, images: [shot] }))
+    await waitFor(() => expect(onQueued).toHaveBeenCalledWith({ id: expect.any(String), text: 'and this?', later: false, attachments: [shot] }))
     cleanup()
     sendMessage.mockClear()
     const onSending = vi.fn()

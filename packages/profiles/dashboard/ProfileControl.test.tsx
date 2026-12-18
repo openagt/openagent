@@ -49,7 +49,9 @@ describe("the launcher's Profile line", () => {
     await waitFor(async () => expect((await setupLine('Profile')).textContent).toBe('Profile: Reviewer'))
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Reviewer' })
     await openSetupLine('Profile')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Manage profiles…' }))
+    const manage = screen.getByRole('menuitem', { name: 'Manage profiles…' })
+    expect(manage.getAttribute('href')).toBe('/settings/profiles')
+    fireEvent.click(manage)
     expect(host.openSettings).toHaveBeenCalledWith('profiles')
   })
 

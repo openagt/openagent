@@ -57,17 +57,17 @@ export function SkillsPage({ projects }: UiPageProps) {
             <InstallForm again={installed.reload} />
           </div>
         </Section>
-        {projects.length === 1 ? (
-          <Section title={`${projects[0]!.name}’s own`}>
-            <ProjectSkillList project={projects[0]!} installed={names} />
-          </Section>
-        ) : (
-          projects.map(project => (
-            <Section key={project.id} title={`${project.name}’s own`}>
+        {projects.map(project => (
+          // Where they come from in its heading, and the line under it says the rest (#2884).
+          <Section key={project.id} title={`In ${project.name}’s repository`}>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                The skills {project.name} keeps in <Code>.claude/skills</Code> or <Code>.agents/skills</Code>. Its runs get them, unless a profile or a session leaves one out; OpenAgent never changes them.
+              </p>
               <ProjectSkillList project={project} installed={names} />
-            </Section>
-          ))
-        )}
+            </div>
+          </Section>
+        ))}
       </div>
     </Page>
   )
@@ -75,7 +75,7 @@ export function SkillsPage({ projects }: UiPageProps) {
 
 /** The installed skills, a row each: what it says of itself, where it came from, its default switch, Update and Remove. */
 function InstalledList({ skills, again }: { skills: InstalledSkill[]; again: () => Promise<void> }) {
-  if (skills.length === 0) return <p className="text-sm text-muted-foreground">No skill is installed yet. Install one from its address on GitHub, or paste its SKILL.md.</p>
+  if (skills.length === 0) return <p className="text-sm text-muted-foreground">No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.</p>
   return (
     <SettingsItems aria-label="Installed skills">
       {skills.map(skill => (
@@ -90,7 +90,7 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
   const switching = useAction()
   const updating = useAction()
   const from = skill.source ? sourceSaid(skill.source.address) : undefined
-  const facts = [skill.source ? `From ${from} at ${skill.source.commit.slice(0, 7)}` : 'Pasted', `${skill.source ? 'Updated' : 'Installed'} ${formatRelative(skill.at)}`, ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []), ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : [])]
+  const facts = [skill.source ? `From ${from} at ${skill.source.commit.slice(0, 7)}` : 'Pasted', `${skill.source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`, ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []), ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : [])]
   return (
     <SettingsItem
       icon={Puzzle}
@@ -180,12 +180,12 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       return answer
     })
   return (
-    <form onSubmit={submit} aria-label="Install a skill" className="space-y-3 rounded-lg border border-border p-4">
+    <form onSubmit={submit} aria-label="Add a skill" className="space-y-3 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Install a skill</h3>
+        <h3 className="text-sm font-semibold">Add a skill</h3>
         <Segmented
           size="sm"
-          label="Install from"
+          label="Add from"
           value={how}
           onChange={setHow}
           options={[
@@ -196,10 +196,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       </div>
       {how === 'address' ? (
         <>
-          <label htmlFor="install-skill-address" className="block text-sm text-muted-foreground">
-            The address of its SKILL.md, or of its folder. It is copied as it is now; Update fetches it again.
-          </label>
-          <Input id="install-skill-address" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://github.com/you/skills/blob/main/skills/style/SKILL.md" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
+          <Input aria-label="The address of its SKILL.md, or of its folder" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://github.com/you/skills/blob/main/skills/style/SKILL.md" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </>
       ) : (
         <>
@@ -211,7 +208,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       )}
       <div className="flex justify-end">
         <Button type="submit" disabled={!given}>
-          Install…
+          Add
         </Button>
       </div>
       <AlertDialog.Root open={asking} onOpenChange={open => !installing.busy && setAsking(open)}>
@@ -229,7 +226,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
                 No, only where turned on
               </Button>
               <Button loading={installing.busy} onClick={() => install(true)}>
-                {installing.busy ? 'Installing…' : 'Yes, every agent'}
+                {installing.busy ? 'Adding…' : 'Yes, every agent'}
               </Button>
             </div>
           </AlertDialog.Popup>
@@ -263,9 +260,7 @@ function ProjectSkillList({ project, installed }: { project: UiProject; installe
             The skills of {project.name} could not be read: {answer.error}
           </p>
         ) : answer.skills.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {project.name} keeps no skills of its own. A project keeps them under <Code>.agents/skills</Code> or <Code>.claude/skills</Code>; OpenAgent never adds or changes them.
-          </p>
+          <p className="text-sm text-muted-foreground">{project.name} keeps none yet.</p>
         ) : (
           <SettingsItems aria-label={`Skills of ${project.name}`}>
             {answer.skills.map(skill => {

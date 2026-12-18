@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import {
   ACCOUNTS_SETTINGS,
   Button,
+  ButtonLink,
   Card,
   MAX_SPEND_OFFSET,
   ModuleSlot,
@@ -378,13 +379,13 @@ function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onCh
 }
 
 /** Where the person's runs have no account to take: adding one. */
-function NoAccounts({ onAdd }: { onAdd: () => void }) {
+function NoAccounts({ href, onAdd }: { href: string; onAdd: () => void }) {
   return (
     <div className="flex flex-col items-center py-4 text-center">
       <p className="text-sm font-medium">No accounts of yours here</p>
-      <Button variant="secondary" className="mt-3" onClick={onAdd}>
+      <ButtonLink variant="secondary" className="mt-3" href={href} onGo={onAdd}>
         Add an account
-      </Button>
+      </ButtonLink>
     </div>
   )
 }
@@ -419,7 +420,7 @@ export function Usage({ projects }: UiCardProps) {
           {views => {
             if (!views) return null
             const rows = poolRows(views)
-            if (rows.length === 0) return <NoAccounts onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} />
+            if (rows.length === 0) return <NoAccounts href={host.settingsHref(ACCOUNTS_SETTINGS)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} />
             // Each list's rows are counted from its own read; the lists are read together.
             const now = Math.max(...Object.values(views).map(view => view.now))
             return (

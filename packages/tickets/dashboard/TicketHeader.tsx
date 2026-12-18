@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
   PriorityBadge,
   cn,
+  inPlace,
   useAction,
   useModuleHost,
   useOpenAgentDown,
@@ -100,6 +101,7 @@ export function TicketHeader({
   }
   // The other tab is a page of the same ticket: a return from it goes where this one came from.
   const openTab = (path: string[]) => host.openPage('tickets', path, projectId, { beside: true })
+  const tabPath = (name: 'ticket' | 'plan') => (name === 'ticket' ? [ticket.file] : [ticket.file, 'plan'])
   const more = onEdit ? [{ label: 'Edit ticket', Icon: Pencil, onSelect: onEdit }] : []
   const priority = parsePriority(ticket.priority)
   const stage = ticketStage(ticket)
@@ -185,21 +187,22 @@ export function TicketHeader({
       {/* The ticket's two pages, as tabs: what it asks, and how it will be done. */}
       <div role="tablist" className="mt-6 mb-6 flex gap-6 border-b border-hairline text-sm">
         {(['ticket', 'plan'] as const).map(name => (
-          <button
+          <a
             key={name}
-            type="button"
+            // Each a link to its page: a Ctrl+click opens it in a new tab.
+            href={host.pageHref('tickets', tabPath(name), projectId)}
             role="tab"
             aria-selected={tab === name}
             // A plan not written yet is said, not drawn.
             aria-label={name === 'plan' && !ticket.planned ? 'Plan, none yet' : undefined}
-            onClick={() => tab !== name && openTab(name === 'ticket' ? [ticket.file] : [ticket.file, 'plan'])}
+            onClick={inPlace(() => tab !== name && openTab(tabPath(name)))}
             className={cn(
               'focus-ring -mb-px flex h-9 items-center rounded-t-sm border-b-2 font-medium transition-colors max-md:h-11',
               tab === name ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground pointer-fine:hover:text-foreground',
             )}
           >
             {name === 'ticket' ? 'Ticket' : 'Plan'}
-          </button>
+          </a>
         ))}
       </div>
     </div>
@@ -237,9 +240,13 @@ export function TicketFacts({
         {ticket.locked && holder && (
           <Fact name="Claimed by">
             {ticket.lockedByAgent ? (
-              <button type="button" className="focus-ring min-w-0 truncate rounded-sm text-left pointer-fine:hover:underline" onClick={() => host.openAgent(projectId, ticket.lockedByAgent!.id)}>
+              <a
+                href={host.agentHref(projectId, ticket.lockedByAgent.id)}
+                className="focus-ring min-w-0 truncate rounded-sm text-left pointer-fine:hover:underline"
+                onClick={inPlace(() => host.openAgent(projectId, ticket.lockedByAgent!.id))}
+              >
                 {holder}
-              </button>
+              </a>
             ) : (
               <span className="min-w-0 truncate">{holder}</span>
             )}
@@ -297,7 +304,7 @@ export function TicketFacts({
       {sessions.length > 0 && (
         <div className="mt-4 border-t border-hairline pt-4">
           <h2 className="mb-2 text-xs font-medium text-faint-foreground">Runs on this ticket</h2>
-          <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} onOpen={agentId => host.openAgent(projectId, agentId)} />
+          <TicketSessions sessions={sessions} planned={Boolean(ticket.planned)} hrefOf={agentId => host.agentHref(projectId, agentId)} onOpen={agentId => host.openAgent(projectId, agentId)} />
         </div>
       )}
     </aside>

@@ -3,6 +3,7 @@ import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Load
 import {
   Badge,
   Button,
+  inPlace,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -227,11 +228,7 @@ export function DesignPage({ projectId, folder, comment }: { projectId: string; 
                       from the session{' '}
                       <a
                         href={host.agentHref(projectId, maker)}
-                        onClick={event => {
-                          if (event.metaKey || event.ctrlKey || event.shiftKey) return
-                          event.preventDefault()
-                          host.openAgent(projectId, maker)
-                        }}
+                        onClick={inPlace(() => host.openAgent(projectId, maker))}
                         className="text-foreground underline underline-offset-2 hover:text-primary"
                       >
                         {sessionName(agent)}

@@ -385,6 +385,13 @@ export interface DriverPromptOptions {
    * line this prompt goes on to send carries them; a line brings its own. The `start` event names them.
    */
   images?: string[]
+  /**
+   * The files the person's message goes with, of any kind, by the names this computer keeps them
+   * under (`@openagt/agent-driver`'s file store, `<sha256>/<file name>`): the agent is told where each
+   * is, after the prompt, and reads it from there as it needs it. Like {@link images}, this prompt's
+   * alone; the `start` event names them.
+   */
+  files?: string[]
   /** Who the prompt is from: a person, or OpenAgent itself. The `start` event names them; the agent is told only what the caller hands over. */
   by?: By
   /**
@@ -645,17 +652,17 @@ export type DriverEvent =
    * handed over with it and put after it, as a `start` event names them, `attachedParts` who told
    * each part of `attached`, and `by` who sent it.
    */
-  | { type: 'steered'; text: string; id?: string; images?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: By }
+  | { type: 'steered'; text: string; id?: string; images?: string[]; files?: string[]; attached?: string; attachedParts?: PartLength[]; added?: string; by?: By }
   /**
    * A message queued for after the turn (its inbox line's `later`) is held by the run now, as `id`,
    * its inbox line's: what the session's page shows waiting over its box, wherever it was queued
    * from.
    */
-  | { type: 'queued'; id: string; text: string; images?: string[] }
+  | { type: 'queued'; id: string; text: string; images?: string[]; files?: string[] }
   /** The queued message `id` is no longer waiting for the turn's end: taken back, or sent at the agent's next step. */
   | { type: 'unqueued'; id: string }
-  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) and `images` the images it went with ({@link DriverPromptOptions.images}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
-  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; by?: By }
+  /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) `images` the images it went with ({@link DriverPromptOptions.images}) and `files` the files ({@link DriverPromptOptions.files}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
+  | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; files?: string[]; by?: By }
   /**
    * What the agent reads beside its prompt, as its own program says it loaded it for the conversation (#2820):
    * `files`, the instruction files, with the project's other ones, which the agent reads only if it works where they
@@ -846,14 +853,15 @@ export type InboxLine =
    * `nothing`): a driver sends the words alone. `id` names the message for the lines that act on
    * it and for the `steered` event that says it landed. `later` keeps it for after the turn, as
    * Claude Code's ⌘Enter does, rather than handing it to the agent while it works. `images` are the
-   * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}).
+   * images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}),
+   * and `files` the files ({@link DriverPromptOptions.files}).
    * `options` are what the session box's controls changed for it and the messages after it, one
    * slice per module: a repo given to the session, say, which the tool that runs it copies into the
    * session's folder before the message is sent, handing the agent the line saying where. `by` is
    * who sent it: a person signed in, on a machine shared by a team, or OpenAgent itself; the
    * `start` or `steered` event it becomes says so.
    */
-  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; options?: RunOptions; by?: By }
+  | { kind: 'message'; text: string; publish?: string; id?: string; later?: true; images?: string[]; files?: string[]; options?: RunOptions; by?: By }
   /** The user's answer to the question the agent stopped on: the question's title and the chosen label or labels. `by` as on a message. */
   | { kind: 'answer'; question: string; answer: string; by?: By }
   /** Take back the message `id`, which has not reached the agent yet: the person edits it instead. */

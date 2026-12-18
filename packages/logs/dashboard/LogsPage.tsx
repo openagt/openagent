@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Empty, isUnreachable, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, personSaid, rpcClient, runName, runLineTone, runState, waitingTone, useCodingAgents, usePeople, useIsMobile, runsAgain, runWord, useModuleHost, usePolled, useWaiting, type CodingAgent, type ModuleAgent, type ModuleHostPerson, type UiPageProps, type UiProject, type ReadState, type WaitingItem } from '@openagt/ui/module'
+import { Button, ButtonLink, Empty, isUnreachable, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, personSaid, rpcClient, runName, runLineTone, runState, waitingTone, useCodingAgents, usePeople, useIsMobile, runsAgain, runWord, useModuleHost, usePolled, useWaiting, type CodingAgent, type ModuleAgent, type ModuleHostPerson, type UiPageProps, type UiProject, type ReadState, type WaitingItem } from '@openagt/ui/module'
 import type { RunCard } from '@openagt/agent-driver'
 
 /** How many runs each project lists: the command's own default page is 20; the page shows more. */
@@ -365,9 +365,16 @@ export function LogsPage({ projects }: UiPageProps) {
                           ? {}
                           : {
                               actions: (
-                                <Button variant={asks(card) ? 'default' : 'secondary'} size="sm" className="relative" aria-label={`${pressOf(card)}: ${runName(card) ?? card.id}`} onClick={() => host.openAgent(home ?? project.id, card.id)}>
+                                <ButtonLink
+                                  variant={asks(card) ? 'default' : 'secondary'}
+                                  size="sm"
+                                  className="relative"
+                                  aria-label={`${pressOf(card)}: ${runName(card) ?? card.id}`}
+                                  href={host.agentHref(home ?? project.id, card.id)}
+                                  onGo={() => host.openAgent(home ?? project.id, card.id)}
+                                >
                                   {pressOf(card)}
-                                </Button>
+                                </ButtonLink>
                               ),
                             })}
                       />

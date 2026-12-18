@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react'
 import {
   Badge,
   Button,
+  ButtonLink,
   Checkbox,
   Empty,
   Panel,
@@ -11,6 +12,7 @@ import {
   cn,
   formatDateTime,
   formatRelative,
+  inPlace,
   useAction,
   useIsMobile,
   rpcClient,
@@ -93,9 +95,9 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   // Its next step on the queue: said beside a held row's stage, and on a phone, where no row offers its menu, on every row.
   const queued = useQueuedAsk(projectId, ticket)
   const said = claimSaid(ticket)
-  // A claim by one of the project's runs opens that run (#1748); any other narrows the list to claimed (#1144).
+  // A claim by one of the project's runs opens that run (#1748), a link to it; any other narrows the list to claimed (#1144).
   const run = ticket.lockedByAgent
-  const claimPress = ticket.locked ? (run ? () => host.openAgent(projectId, run.id) : onClaimed) : undefined
+  const claimLabel = holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'
   const startProps = {
     projectId,
     ticket,
@@ -145,14 +147,18 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
             {!offered && queued && <QueuedMark />}
             {showStage && (
               <span className="flex w-36">
-                {claimPress ? (
-                  <button
-                    type="button"
-                    aria-label={holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'}
-                    title={run ? `Claimed by ${holder}: open its run` : `Claimed${holder ? ` by ${holder}` : ''}: show the claimed tickets`}
-                    onClick={claimPress}
+                {ticket.locked && run ? (
+                  <a
+                    href={host.agentHref(projectId, run.id)}
+                    aria-label={claimLabel}
+                    title={`Claimed by ${holder}: open its run`}
+                    onClick={inPlace(() => host.openAgent(projectId, run.id))}
                     className={cn(QUIET_PRESS, '-mx-1 px-1')}
                   >
+                    {stage}
+                  </a>
+                ) : ticket.locked && onClaimed ? (
+                  <button type="button" aria-label={claimLabel} title={`Claimed${holder ? ` by ${holder}` : ''}: show the claimed tickets`} onClick={onClaimed} className={cn(QUIET_PRESS, '-mx-1 px-1')}>
                     {stage}
                   </button>
                 ) : (
@@ -262,9 +268,9 @@ export function ProjectTicketsPresses({ projectId, primary = true }: { projectId
         onConfigure={() => host.configureRun(projectId, UPDATE_TICKETS_PROMPT)}
         lastImportedAt={meta.lastImportedAt}
       />
-      <Button variant={primary ? 'default' : 'ghost'} className={cn(!primary && '-mr-3')} onClick={() => host.openPage('tickets', [NEW_TICKET], projectId)}>
+      <ButtonLink variant={primary ? 'default' : 'ghost'} className={cn(!primary && '-mr-3')} href={host.pageHref('tickets', [NEW_TICKET], projectId)} onGo={() => host.openPage('tickets', [NEW_TICKET], projectId)}>
         <Plus className="size-4" aria-hidden /> New ticket
-      </Button>
+      </ButtonLink>
     </>
   )
 }

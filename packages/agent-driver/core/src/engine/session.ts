@@ -1,6 +1,6 @@
 import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
-import { appendInbox, givenContext, givenRepos, imagesOf, promptLines, promptOf, takeInbox } from '../inbox.js'
+import { appendInbox, attachments, givenContext, givenRepos, attachmentsOf, promptLines, promptOf, takeInbox } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
@@ -157,6 +157,8 @@ interface Queued {
   context?: ContextPick
   /** The images it goes with, by their names in the image store. */
   images?: string[]
+  /** The files it goes with, by their names in the file store. */
+  files?: string[]
   /** The line it is made of: what waits again for the run, when a restart pauses it before it was sent. None for the leg's own prompt. */
   line?: PromptLine
   /** Who it is from. */
@@ -171,7 +173,7 @@ function queued(line: PromptLine): Queued {
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
     ...(givenContext(line) !== undefined ? { context: givenContext(line)! } : {}),
-    ...imagesOf(line),
+    ...attachmentsOf(line),
     ...byField(line.by),
   }
 }
@@ -226,7 +228,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...(leg.images !== undefined && leg.images.length > 0 ? { images: leg.images } : {}), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
     // A continued run whose agent never took a prompt had no conversation: it begins one, as a fresh run does.
     let resume = continued && (resumeSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
     // A continued run whose record names no conversation it had has none to go on with: it starts afresh.
@@ -247,7 +249,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, repos: given, context: pick, by }] of queue.entries()) {
+        for (const [i, { prompt, publish, images, files, repos: given, context: pick, by }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
@@ -273,6 +275,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
             ...(last ? { inbox, onInboxLine } : {}),
             ...(resume ? { resume: true } : {}),
             ...(images !== undefined ? { images } : {}),
+            ...(files !== undefined ? { files } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...byField(by),
           })

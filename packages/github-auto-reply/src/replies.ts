@@ -21,6 +21,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   the run that answers it starts (`module.ts`); on a comment the agent does, before it starts on it
  *   (`working`), as only it can tell one that needs no answer, which gets none.
  *
+ * The comments whoever opened a new issue wrote in it before its run started are read with it, so they
+ * get the issue's reactions: 👀 as the check lists the issue, 🚀 as its run starts (#2886: Rom's two
+ * comments, a few seconds after the issue, got neither).
+ *
  * The answer comes later, a comment of its own. The words that do not call it too, on a thread it was
  * called on or on a new issue it answered: they may be people talking to each other (#2692), or
  * whoever opened the issue to themselves (#2588), so whether to answer them is the agent's call,
@@ -1327,8 +1331,35 @@ export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
 }
 
+/** The gh command line of 👀 and 🚀 of whoever runs it on each of the words `ids`, by GitHub's ids, in one call: OpenAgent saw them, and an agent works on them. */
+export function seenWorkingArgs(ids: string[]): string[] {
+  const reactions = ids.flatMap((id, i) => [`e${i}: addReaction(input: { subjectId: ${JSON.stringify(id)}, content: EYES }) { clientMutationId }`, `r${i}: addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId }`])
+  return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
+}
+
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
 const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
+
+/** The gh command line that reads whoever opened the issue at `url`, its address, and its comments, each with its id and writer. None for another address. */
+export function issueCommentsArgs(url: string): string[] | undefined {
+  const issue = ISSUE_URL.exec(url)
+  if (issue === null) return undefined
+  const [, host, owner, repo, number] = issue
+  const query = 'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { author { login } comments(first: 100) { nodes { id author { login } } } } } }'
+  return ['api', '--hostname', host!, 'graphql', '-f', `owner=${owner}`, '-f', `name=${repo}`, '-F', `number=${number}`, '-f', `query=${query}`]
+}
+
+/** The ids of the comments whoever opened the issue wrote in it, of GitHub's answer to {@link issueCommentsArgs}. */
+export function openerComments(output: unknown): string[] {
+  const issue = ((output as { data?: { repository?: { issue?: unknown } } } | null)?.data?.repository?.issue ?? null) as { author?: { login?: unknown } | null; comments?: { nodes?: unknown } } | null
+  const opener = issue?.author?.login
+  const comments = issue?.comments?.nodes
+  if (typeof opener !== 'string' || !Array.isArray(comments)) return []
+  return comments.flatMap(comment => {
+    const { id, author } = (comment ?? {}) as { id?: unknown; author?: { login?: unknown } | null }
+    return typeof id === 'string' && typeof author?.login === 'string' && author.login.toLowerCase() === opener.toLowerCase() ? [id] : []
+  })
+}
 
 /** The gh command line of a reaction of whoever runs it on the issue at `url`, its address: 👀 (`eyes`) or 🚀 (`rocket`). None for another address. */
 export function issueReactionArgs(url: string, content: 'eyes' | 'rocket'): string[] | undefined {

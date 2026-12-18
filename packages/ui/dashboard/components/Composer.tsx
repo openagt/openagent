@@ -28,7 +28,7 @@ import { rowClass, rowLeftClass } from './ui/row-item.js'
 import { Skeleton } from './ui/skeleton.js'
 import { Slot } from './ui/slot.js'
 import { ImageTiles } from './ImageTiles.js'
-import { imageFiles, imageNames, imagesHold, useBoxImages, useImageStore } from '../lib/box-images.js'
+import { attachmentNames, attachmentsHold, droppedFiles, useBoxAttachments, useFileStore, useImageStore } from '../lib/box-attachments.js'
 
 /**
  * The message box, as Claude Code's (DECISIONS.md, his pick): a thin edge and a wide soft shadow
@@ -58,17 +58,17 @@ export function ComposerShape() {
   )
 }
 
-/** What a box held, its text with its chips and its images, as `clear` hands it back for `restore`. */
+/** What a box held, its text with its chips and its images and files, as `clear` hands it back for `restore`. */
 export interface ComposerDraft {
   text: PromptDraft | undefined
-  /** Its images, by the names the dashboard kept them under. */
-  images: string[]
+  /** Its images and files, by the names the dashboard kept them under (`attachments.ts`). */
+  attachments: string[]
 }
 
 export interface ComposerHandle {
-  /** Empty the box. Returns what it held, chips and images and all, for `restore`. */
+  /** Empty the box. Returns what it held, chips and images and files and all, for `restore`. */
   clear: () => ComposerDraft
-  /** Put back a draft `clear` returned, after what is typed there, the caret left where it is; its images before those added since. */
+  /** Put back a draft `clear` returned, after what is typed there, the caret left where it is; its images and files before those added since. */
   restore: (draft: ComposerDraft) => void
   focus: () => void
   /** Put `text` in the box to edit, after what is typed there, and focus it. */
@@ -114,8 +114,8 @@ export const Composer = forwardRef<ComposerHandle, {
   onDetach?: ((path: string) => void) | undefined
   /** Inside a session: how full its context is, at the right of the row under the box, after the controls there. */
   sessionContext?: ReactNode
-  /** Run the composed text; `later` when it was sent with Cmd/Ctrl+Enter, which a working agent reads after its turn; `images`, the names of the images it goes with. */
-  onSubmit: (text: string, sent: { later: boolean; images: string[] }) => void | Promise<void>
+  /** Run the composed text; `later` when it was sent with Cmd/Ctrl+Enter, which a working agent reads after its turn; `attachments`, the names of the images and files it goes with (`attachments.ts`). */
+  onSubmit: (text: string, sent: { later: boolean; attachments: string[] }) => void | Promise<void>
   /** Mirror the live prompt out, so the launcher can drive its note. */
   onPromptChange?: ((prompt: string) => void) | undefined
   /** A command or a saved prompt was loaded (so the launcher can flag it in its note);
@@ -187,27 +187,28 @@ export const Composer = forwardRef<ComposerHandle, {
   const selectedHostId = useSelectedHost()
   // OpenAgent is not answering: nothing typed can be sent, and the box keeps it.
   const down = useContext(DaemonDown)
-  // The images dropped or pasted into the box, kept as they come by the module that keeps them, and with its draft.
+  // The images and files dropped, pasted or picked into the box, kept as they come by the modules that keep them, and with its draft.
   const imageStore = useImageStore()
-  const images = useBoxImages(draftKey, imageStore)
+  const fileStore = useFileStore()
+  const attachments = useBoxAttachments(draftKey, { images: imageStore, files: fileStore })
   // Words about what was dropped or pasted, above the box until the next drop or send.
-  const [imageNote, setImageNote] = useState<string | null>(null)
+  const [attachNote, setAttachNote] = useState<string | null>(null)
   // What holds a send, whatever the box holds: the one list the arrow and the keyboard both read.
-  // An image still being kept holds it too, and one that could not be, until it is taken out.
-  const imageHold = imagesHold(images.images)
+  // An image or a file still being kept holds it too, and one that could not be, until it is taken out.
+  const attachHold = attachmentsHold(attachments.attachments)
   // A session's message goes while OpenAgent is not answering, and reaches it once it is back (`AgentComposer`): a launch waits.
-  const held = busy || (down && !inAgent) || imageHold !== undefined
+  const held = busy || (down && !inAgent) || attachHold !== undefined
 
   useImperativeHandle(ref, () => ({
     clear: () => {
       const text = editorRef.current?.clear()
       setPrompt('')
-      setImageNote(null)
-      return { text, images: images.clear() }
+      setAttachNote(null)
+      return { text, attachments: attachments.clear() }
     },
     restore: draft => {
       if (draft.text) editorRef.current?.restore(draft.text)
-      images.restore(draft.images)
+      attachments.restore(draft.attachments)
     },
     focus: () => editorRef.current?.focus(),
     edit: text => {
@@ -279,7 +280,7 @@ export const Composer = forwardRef<ComposerHandle, {
     submittingRef.current = true
     // Where there is no Queue press, a Cmd/Ctrl+Enter spins the send.
     setSendingLater(later && queueLabel !== undefined)
-    void Promise.resolve(onSubmit(text, { later, images: imageNames(images.images) })).finally(() => {
+    void Promise.resolve(onSubmit(text, { later, attachments: attachmentNames(attachments.attachments) })).finally(() => {
       submittingRef.current = false
     })
   }
@@ -301,26 +302,28 @@ export const Composer = forwardRef<ComposerHandle, {
     onPromptChange?.(value)
   }
 
-  // An image dropped or pasted anywhere on the box goes with the message, above its text. A paste of
-  // words stays the editor's, as does a drop of anything else; the launcher's box takes none while it
-  // starts, and no box takes one where no module keeps images.
-  const takesImages = imageStore !== undefined && !(busy && !inAgent)
-  const addImages = (files: File[]) => {
-    const left = images.add(files)
-    setImageNote(left > 0 ? `${imageStore?.option.perMessage ?? 0} images go with one message at most: ${left === 1 ? 'one was' : `${left} were`} left out.` : null)
+  // An image or any other file dropped or pasted anywhere on the box goes with the message, above its
+  // text. A paste of words stays the editor's; the launcher's box takes none while it starts, and no
+  // box takes one where no module keeps it.
+  const takesFiles = (imageStore !== undefined || fileStore !== undefined) && !(busy && !inAgent)
+  const addFiles = (files: File[]) => {
+    const { past, refused } = attachments.add(files)
+    // Refused only where no module keeps files: a box with one takes any.
+    const most = [...(imageStore ? [`${imageStore.option.perMessage} images`] : []), ...(fileStore ? [`${fileStore.option.perMessage} files`] : [])].join(' and ')
+    setAttachNote(refused > 0 ? 'Only images go with a message.' : past > 0 ? `${most} go with one message at most: ${past === 1 ? 'one was' : `${past} were`} left out.` : null)
     editorRef.current?.focus()
   }
   const [dragging, setDragging] = useState(false)
   const onPaste = (event: ClipboardEvent) => {
-    const files = imageFiles(event.clipboardData, { pasted: true })
-    if (files.length === 0 || !takesImages) return
+    const files = droppedFiles(event.clipboardData, { pasted: true })
+    if (files.length === 0 || !takesFiles) return
     event.preventDefault()
     event.stopPropagation()
-    addImages(files)
+    addFiles(files)
   }
   const carriesFiles = (event: DragEvent) => event.dataTransfer.types.includes('Files')
   const onDragOver = (event: DragEvent) => {
-    if (!carriesFiles(event) || !takesImages) return
+    if (!carriesFiles(event) || !takesFiles) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
     setDragging(true)
@@ -331,13 +334,12 @@ export const Composer = forwardRef<ComposerHandle, {
   const onDrop = (event: DragEvent) => {
     setDragging(false)
     if (!carriesFiles(event)) return
-    // A file that is no image is not dropped into the text either.
+    // A file is never dropped into the text.
     event.preventDefault()
     event.stopPropagation()
-    if (!takesImages) return
-    const files = imageFiles(event.dataTransfer)
-    if (files.length > 0) addImages(files)
-    else setImageNote('Only images go with a message.')
+    if (!takesFiles) return
+    const files = droppedFiles(event.dataTransfer)
+    if (files.length > 0) addFiles(files)
   }
 
   const editorEl = (
@@ -367,8 +369,8 @@ export const Composer = forwardRef<ComposerHandle, {
   // Commands and saved prompts get a visible surface (#948): load, save and delete in one menu,
   // instead of loading only behind typing `/`.
   // `+` is also where anything goes with the message, as Claude Code on the web's: files or photos from this
-  // computer (the images a module keeps), and a file of the project (its `#` menu).
-  const imageInput = useRef<HTMLInputElement>(null)
+  // computer (the images and files the modules keep), and a file of the project (its `#` menu).
+  const fileInput = useRef<HTMLInputElement>(null)
   const projectName = projects.find(project => project.id === activeProjectId)?.name
   const commandsEl = (
     <CommandsMenu
@@ -378,7 +380,7 @@ export const Composer = forwardRef<ComposerHandle, {
       onLoad={loadFromMenu}
       onNew={savePrompt}
       onDelete={prompt => void prompts.remove(prompt)}
-      onAddImages={takesImages ? () => imageInput.current?.click() : undefined}
+      onAddFiles={takesFiles ? () => fileInput.current?.click() : undefined}
       onAddFile={addContext && files.length > 0 ? { project: projectName ?? 'this project', add: () => setTimeout(() => editorRef.current?.type('#'), 0) } : undefined}
     />
   )
@@ -404,7 +406,7 @@ export const Composer = forwardRef<ComposerHandle, {
   // it does ("Start agent" on the launcher).
   const hasPrompt = !!prompt.trim()
   // What holds the presses back, said on both in place of what they do.
-  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : imageHold
+  const heldTip = busy ? submitBusyLabel : down ? (inAgent ? 'OpenAgent is not answering: a message sent goes once it is back' : 'OpenAgent is not answering') : attachHold
   // Beside Queue, the send says what "now" means.
   const submitTip = heldTip ?? `${submitLabel}${queueLabel ? ': the agent reads it at its next step' : ''}  (Enter · Shift+Enter for a new line)`
   const queueTip = heldTip ?? `${queueLabel}: the agent reads it when its turn ends  (${shortcut('Enter')})`
@@ -466,7 +468,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const notesEl = (
     <div className={cn('flex flex-col gap-3 empty:hidden', notesUnder ? 'pt-2' : 'pb-3')}>
       {notes}
-      {imageNote !== null && <p role="status" className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{imageNote}</p>}
+      {attachNote !== null && <p role="status" className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{attachNote}</p>}
     </div>
   )
 
@@ -496,7 +498,7 @@ export const Composer = forwardRef<ComposerHandle, {
             line tall when empty, growing with what is typed. The editor is borderless: the edge is the box's.
             The two stand 5 from the box's edges on every side, their corners following its corner (IN_BOX);
             on a touch screen, where the text's line is 24 high, 7, so they sit on its middle. */}
-        {/* The images it goes with stand in a row above the text, inside the box; a drop anywhere on the
+        {/* The images and files it goes with stand in a row above the text, inside the box; a drop anywhere on the
             box, or a paste into it, adds one. Files dragged over it light its edge in the primary colour: a place to drop, which focus is not. */}
         <div
           ref={surface}
@@ -509,7 +511,7 @@ export const Composer = forwardRef<ComposerHandle, {
           onMouseDown={onBoxPress}
           {...mod.handlers}
         >
-          <ImageTiles tiles={images.images.map(image => ({ key: image.key, src: image.src, going: image.name === undefined && image.error === undefined, error: image.error }))} onRemove={images.remove} className="px-2 pt-2" />
+          <ImageTiles tiles={attachments.attachments.map(one => ({ key: one.key, src: one.src, going: one.name === undefined && one.error === undefined, error: one.error, ...(one.file ? { file: one.file } : {}) }))} onRemove={attachments.remove} className="px-2 pt-2" />
           {/* The files that go with it, a chip each, as the images do: seen without opening a menu. */}
           {shownAttached && shownAttached.length > 0 && (
             <ul aria-label="Files" className="flex flex-wrap gap-1.5 px-2 pt-2">
@@ -532,15 +534,15 @@ export const Composer = forwardRef<ComposerHandle, {
             <div className="flex shrink-0 items-center gap-1 p-1 pointer-coarse:p-1.5 pointer-coarse:pl-1">{slotEl}</div>
           </div>
           <input
-            ref={imageInput}
+            ref={fileInput}
             type="file"
-            accept="image/*"
+            {...(fileStore ? {} : { accept: 'image/*' })}
             multiple
             hidden
             onChange={event => {
               const picked = [...(event.target.files ?? [])]
               event.target.value = ''
-              if (picked.length > 0) addImages(picked)
+              if (picked.length > 0) addFiles(picked)
             }}
           />
           {onBox}
