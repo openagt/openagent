@@ -425,9 +425,11 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
   const AddPanel = adder?.option.Panel
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  // ← and → take the highlight to the row beside it in the other column, as ↓ and ↑ pressed as many
-  // times would, so the list moves it, and shows it, as it does for them; each press drawn before the
-  // next, as the list starts each from the row it has drawn. On a phone, one column: they move the caret.
+  // ← and → take the highlight to the row beside it in the other column, as ↓ and ↑ pressed until it
+  // is there would, so the list moves it, and shows it, as it does for them; each press drawn before
+  // the next, as the list starts each from the row it has drawn. On a phone, one column: they move the caret.
+  // The list scrolls each row it passes into view: the column left keeps the scroll it had, so the
+  // way back finds the row it came from (#2861).
   const across = (event: KeyboardEvent<HTMLInputElement>) => {
     if (!pressed(event, 'otherColumn') || list.current === null || input.current === null || isMobileScreen()) return
     const to = beside(list.current, event.key === 'ArrowRight' ? 1 : -1)
@@ -435,9 +437,11 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     event.preventDefault()
     const options = [...list.current.querySelectorAll<HTMLElement>('[role="option"]')]
     const from = options.findIndex(option => option.hasAttribute('data-highlighted'))
-    const steps = options.indexOf(to) - from
-    const key = steps > 0 ? 'ArrowDown' : 'ArrowUp'
-    for (let step = 0; step < Math.abs(steps); step++) flushSync(() => input.current?.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+    const key = options.indexOf(to) > from ? 'ArrowDown' : 'ArrowUp'
+    const scrolls = [...list.current.querySelectorAll<HTMLElement>('[data-column]')].map(column => [column, column.scrollTop] as const)
+    for (let step = 0; step < options.length && !to.hasAttribute('data-highlighted'); step++)
+      flushSync(() => input.current?.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
+    for (const [column, top] of scrolls) if (!column.contains(to)) column.scrollTop = top
   }
   const projectOf = (id: string) => {
     const project = projects.find(one => one.id === id)
