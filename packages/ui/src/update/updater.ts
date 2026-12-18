@@ -5,8 +5,8 @@ import { errorMessage } from '../error-message.js'
 import { READY_MARK, short, type UpdateChange, type UpdateFrom, type UpdateSource } from './source.js'
 
 /**
- * The update of OpenAgent (#2452), from where it follows (`source.ts`): GitHub main for a git
- * checkout, npm's releases for an install from npm. The newest is looked at and, when it is past
+ * The update of OpenAgent (#2452), from where it follows (`source.ts`): GitHub main, or the branch
+ * its owner picked, for a git checkout; npm's releases for an install from npm. The newest is looked at and, when it is past
  * what runs, made ready in a folder of its own (built, or installed), never in the one the running
  * server serves from; then OpenAgent points at it, and starts again into it. One that fails changes
  * nothing: the server goes on as it was, and the failure is said with the end of its log.
@@ -34,6 +34,8 @@ export type UpdateStep =
 /** OpenAgent's update as the page and the command read it: what it follows, what runs, and the update's step. */
 export interface OpenAgentUpdate {
   from: UpdateFrom
+  /** The branch of origin a checkout follows: `main`, unless its owner picked another. */
+  branch?: string
   /** The commit that runs, or the version. */
   running: string
   state: UpdateStep
@@ -69,6 +71,8 @@ export interface Updater {
   changes(from: string, to: string): Promise<UpdateChange[]>
   /** What Settings lists. */
   list(): Promise<UpdateList>
+  /** A checkout follows `branch` of origin from now on, or main again: refused while an update is under way, for an install from npm, or for a branch origin lacks. */
+  follow(branch: string): Promise<void>
 }
 
 export interface UpdaterOptions {
@@ -159,7 +163,8 @@ export function updater(opts: UpdaterOptions): Updater {
 
   return {
     async read() {
-      return { from: source.from, running: await source.running(), state }
+      const branch = await source.branch?.()
+      return { from: source.from, ...(branch !== undefined ? { branch } : {}), running: await source.running(), state }
     },
     check() {
       if (job || state.step === 'restarting') return Promise.resolve(state)
@@ -191,6 +196,14 @@ export function updater(opts: UpdaterOptions): Updater {
         job = undefined
       })
       return job
+    },
+    async follow(branch) {
+      if (!source.follow) throw new Error('An install from npm follows npm’s releases: it has no branch to pick.')
+      if (job || state.step === 'restarting') throw new Error('An update is under way: pick the branch once it is done.')
+      await source.follow(branch)
+      // What was said of the branch followed before says nothing of this one.
+      broken = undefined
+      set({ step: 'idle' })
     },
   }
 }

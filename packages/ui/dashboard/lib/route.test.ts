@@ -154,7 +154,6 @@ describe('formatRoute', () => {
       { projectId: 'app-a1', agentId: null, scope: 'app-a1' },
       { projectId: 'app-a1', agentId: '1-run', scope: 'app-a1' },
       { projectId: 'app-a1', agentId: '1-run' },
-      { projectId: 'app-a1', agentId: null },
       { projectId: 'shop-2def', agentId: '1-run', scope: 'shop-2def' },
       { projectId: 'a b-1', agentId: '1/d', scope: 'a b-1' },
       { projectId: null, agentId: null, settings: '' },
@@ -172,12 +171,15 @@ describe('formatRoute', () => {
 })
 
 describe('the picked project (#1513)', () => {
-  it("on a project's own page, the picked project is that project unless `?all` says every project shows", () => {
+  it("on a project's agent page, the picked project is that project unless `?all` says every project shows", () => {
     expect(parse('/app/1-run?all')).toEqual({ projectId: 'app-a1', agentId: '1-run' })
-    expect(parse('/app/new?all')).toEqual({ projectId: 'app-a1', agentId: null })
-    expect(format({ projectId: 'app-a1', agentId: null, scope: 'shop-1abc' })).toBe('/app/new')
     expect(format({ projectId: 'app-a1', agentId: '1-run' })).toBe('/app/1-run?all')
-    expect(format({ projectId: 'app-a1', agentId: null })).toBe('/app/new?all')
+  })
+
+  it('a project\'s New agent session page always picks its project, `?all` or not (#2865)', () => {
+    expect(parse('/app/new?all')).toEqual({ projectId: 'app-a1', agentId: null, scope: 'app-a1' })
+    expect(format({ projectId: 'app-a1', agentId: null })).toBe('/app/new')
+    expect(format({ projectId: 'app-a1', agentId: null, scope: 'shop-1abc' })).toBe('/app/new')
   })
 
   it('has no `?all` anywhere else, and no `?project=`', () => {
@@ -189,8 +191,8 @@ describe('the picked project (#1513)', () => {
   it("keeps what a page mirrored into the query, and drops what is the route's own", () => {
     expect(keepPageQuery('/app/tickets', '?q=races')).toBe('/app/tickets?q=races')
     expect(keepPageQuery('/', '?all')).toBe('/')
-    // A project's own page says "every project" with a bare word, and drops it when one is picked.
-    expect(keepPageQuery('/app/new?all', '?q=races')).toBe('/app/new?q=races&all')
-    expect(keepPageQuery('/app/new', '?all&q=races')).toBe('/app/new?q=races')
+    // A project's agent page says "every project" with a bare word, and drops it when one is picked.
+    expect(keepPageQuery('/app/1-run?all', '?q=races')).toBe('/app/1-run?q=races&all')
+    expect(keepPageQuery('/app/1-run', '?all&q=races')).toBe('/app/1-run?q=races')
   })
 })

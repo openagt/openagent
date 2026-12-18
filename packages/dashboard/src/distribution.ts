@@ -22,7 +22,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/git-branches' },
   // github: the run's account and pull request; its skill is in every run of a project on GitHub.
   { package: '@openagt/github' },
-  // skills: a run's skills linked where it works, and Settings › Skills, each project's own skills, listed.
+  // skills: a run's skills linked where it works, and the Skills page: the skills installed on the computer, and each project's own, listed.
   { package: '@openagt/skills' },
   // agent-driver: this computer's host, the agent's turns and the run's record, and the coding
   // agents' accounts with their rotation. This computer's: the accounts are its person's, and its
@@ -45,9 +45,6 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/user-info', for: 'computer' },
   // The agent profiles: their page, the profile every next run is on, and Default.
   { package: '@openagt/profiles', for: 'computer' },
-  // security: the page /secure, what every module warns of, Secure Mode and the VM agents run in
-  // (#2828). This computer's: its switches and its VM are.
-  { package: '@openagt/security', for: 'computer' },
   // notifications-command, a plugin that starts off: the person's command, run when a run on this
   // computer needs them.
   { package: '@openagt/notifications-command', for: 'computer' },
@@ -63,7 +60,7 @@ const DISTRIBUTION: DashboardDistribution = [
   // host-claude-web, a plugin that starts off: "Run on" offers Claude Code on the web beside this
   // computer, in a project on GitHub, through the browser extension it brings.
   { package: '@openagt/host-claude-web', for: 'computer' },
-  // usage-limit, an experimental plugin that starts off: where the runs automations start by
+  // usage-limit, a beta plugin that starts off: where the runs automations start by
   // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
   { package: '@openagt/usage-limit', for: 'computer' },
@@ -71,7 +68,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/ask', on: true },
   { package: '@openagt/logs' },
   { package: '@openagt/tickets' },
-  // designs, experimental: the mocks and designs agents make, kept in the project's data on this
+  // designs, in beta: the mocks and designs agents make, kept in the project's data on this
   // computer, with the Designs page and a Designs tab beside a session.
   { package: '@openagt/designs' },
   { package: '@openagt/queue' },

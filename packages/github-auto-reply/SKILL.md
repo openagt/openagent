@@ -20,7 +20,7 @@ On an issue, find its ticket, as your tickets skill reads them: the open ticket 
 
 An issue with no ticket, or a project with no tickets: do what the call asks, with no ticket, and write none for it.
 
-Post on it only with your git host skill's comment command, never with `gh` or another tool of the host: it opens what you post with what you run on, so it is told apart from what people write. Each time a new comment, never an edit of an earlier one: a new comment reaches people by email, an edit reaches nobody.
+Comment on it only with your git host skill's comment command, never with `gh` or another tool of the host: it opens what you post with what you run on, so it is told apart from what people write. Each time a new comment, never an edit of an earlier one: a new comment reaches people by email, an edit reaches nobody. That is about comments only: when your work changes what your own pull request does, you update its title and body yourself, as your git host skill says.
 
 Put 🚀 on each call, comment and review you answer or act on, before you start on it: `github-auto-reply working <its address>`. It says you are on it: post no comment that only says so, and comment once you have its answer. One you leave with no answer gets no 🚀.
 

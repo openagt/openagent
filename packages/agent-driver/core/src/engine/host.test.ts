@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { logCardFile } from '../session-log.js'
 import { patchRun, readDiary } from '../record-store.js'
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder, worktreePath } from '@openagt/git-branches'
 import { sessionsHome, LOCAL_HOST, NAME_RUNS, PICKED_AGENT, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
@@ -72,7 +72,7 @@ test("a start is this computer's: the run's process is spawned with what it was 
         publish: 'pr',
         'git-branches': { base: 'origin/develop' },
         github: { prBase: 'develop', account: 'octo-bot' },
-        skills: { project: 'none' },
+        skills: { project: 'none', installed: { style: true, notes: false } },
         plugins: { without: ['ask', 'tickets'] },
       },
       title: false,
@@ -89,6 +89,7 @@ test("a start is this computer's: the run's process is spawned with what it was 
       [PROFILE_ENV]: 'reviewer',
       [PLUGINS_WITHOUT_ENV]: 'ask,tickets',
       [PROJECT_SKILLS_ENV]: 'none',
+      [INSTALLED_SKILLS_ENV]: 'style:on,notes:off',
       OPENAGENT_NAME_RUN: '0',
     })
     // None of them, over a profile that leaves some out: the variable is set, to nothing.
@@ -226,6 +227,7 @@ test('a start that cannot make a run is refused before anything is spawned: a pi
     await assert.rejects(here.start({ prompt: 'x', options: { 'git-branches': { base: 'main' } } }), /A session with no project has no git/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { profiles: { profile: '../me' } } }), /A profile is named by its id/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { project: ['a skill'] } } }), /Skills are named by their names/)
+    await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { installed: { 'a skill': true } } } }), /Installed skills are named by their names, each on or off/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { plugins: { without: ['A Plugin'] } } }), /Plugins are named by their names/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex' } } }), /^Error: Codex is not logged in\.$/)
     assert.equal(runs.length, 0)

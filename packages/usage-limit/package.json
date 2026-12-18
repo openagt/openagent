@@ -1,7 +1,7 @@
 {
   "name": "@openagt/usage-limit",
   "version": "0.0.1",
-  "description": "Experimental: where the runs automations start by themselves stop on this computer's coding agent accounts. One line for the computer, an offset from each account's pace through its week, drawn on the Overview's Usage card with a handle to drag it, and set in its Settings entry, Usage limit. Without it, automations take an account until it is at its limit, as a person's run does.",
+  "description": "Beta: where the runs automations start by themselves stop on this computer's coding agent accounts. One line for the computer, an offset from each account's pace through its week, drawn on the Overview's Usage card with a handle to drag it, and set in its Settings entry, Usage limit. Without it, automations take an account until it is at its limit, as a person's run does.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
   },
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": ">=22.12.0"
   },
   "publishConfig": {
     "access": "public"

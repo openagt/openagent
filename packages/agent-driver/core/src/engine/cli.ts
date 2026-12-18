@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { errorMessage, nodeGitRunner, sessionsHomeOf, projectRoot, sessionRepos } from '@openagt/git-branches'
 import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, type GitRunner } from '@openagt/hooks'
@@ -54,7 +54,7 @@ ${helpText(`A run's coding agent loads the person's own setup, as when started b
 ${helpRows([
   ['personal:', ''],
   ['  memory: off', `Claude Code's auto-memory; Codex's memories`],
-  ['  connectors: off', `your claude.ai connectors; Codex's apps and plugins; always off in Secure Mode`],
+  ['  connectors: off', `your claude.ai connectors; Codex's apps and plugins`],
   ['  skills: off', `Claude Code: your user settings (effort, model, hooks, a login through apiKeyHelper or env), the skills synced from your claude.ai account, ~/.claude/CLAUDE.md, ~/.claude/skills.\nCodex: ~/.codex/AGENTS.md, ~/.codex/skills, ~/.codex/config.toml (with a model provider or login set there) and its memories, so Codex's memory stays on only with skills on too (\`check\` warns).\nCodex loads skills in ~/.agents/skills either way; with skills off, \`check --driver codex\` warns about them.`],
 ])}
 
@@ -113,7 +113,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // On a machine shared by a team, who the run is for, by whoever started it ({@link CALLER_ENV}); a resumed run goes on for the one its record names.
     const caller = callerFromEnv(process.env)
     if (caller !== undefined && values.resume !== undefined) throw new UsageError(`${CALLER_ENV} is for a new run: a run goes on for the person its record names`)
-    if (anyPick(picks) && values.resume !== undefined) throw new UsageError(`${PLUGINS_WITHOUT_ENV} and ${PROJECT_SKILLS_ENV} are for a new run: a run continues with the picks its record names`)
+    if (anyPick(picks) && values.resume !== undefined) throw new UsageError(`${PLUGINS_WITHOUT_ENV}, ${PROJECT_SKILLS_ENV} and ${INSTALLED_SKILLS_ENV} are for a new run: a run continues with the picks its record names`)
     if (picks.project !== undefined && noProject) throw new UsageError(`${PROJECT_SKILLS_ENV} is for a run in a project: a session with no project has no project skills`)
     // A person's run is refused before it spends a checkout when its coding agent cannot start;
     // a scheduler asks the same before it marks, and a resumed run's agent already ran once here.

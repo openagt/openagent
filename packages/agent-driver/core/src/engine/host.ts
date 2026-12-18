@@ -5,12 +5,12 @@ import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../in
 import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
 import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { pickedAgent } from '../agent-picks.js'
 import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT } from '@openagt/hooks'
 import { dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
-import { handedDownSettings, runProfile } from './profile.js'
+import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
 import { takesRequests } from './git-host.js'
@@ -501,6 +501,8 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   if (profile !== undefined && !isProfileId(profile)) throw new Error('A profile is named by its id.')
   const kept = options.skills?.project
   if (kept !== undefined && kept !== 'all' && kept !== 'none' && !kept.every(isSkillName)) throw new Error('Skills are named by their names.')
+  const installed = options.skills?.installed
+  if (installed !== undefined && !Object.entries(installed).every(([name, on]) => isSkillName(name) && typeof on === 'boolean')) throw new Error('Installed skills are named by their names, each on or off.')
   if (options.plugins?.without?.every(name => MODULE_NAME.test(name)) === false) throw new Error('Plugins are named by their names.')
 }
 
@@ -521,11 +523,12 @@ function asked(options: RunOptions): Omit<AskedRun, 'prompt'> {
   }
 }
 
-/** The picks the run's own process reads off its environment: the account it works as, its profile, the plugins it goes without and the project's skills it gets. */
+/** The picks the run's own process reads off its environment: the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
 function picks(options: RunOptions): Record<string, string> {
   const profile = options.profiles?.profile
   const without = options.plugins?.without
   const project = options.skills?.project
+  const installed = options.skills?.installed
   return {
     // On a machine shared by a team, who the run is for: the run keeps it on its record.
     ...callerEnv(options.caller),
@@ -534,6 +537,7 @@ function picks(options: RunOptions): Record<string, string> {
     // Set, even to nothing: a session that goes without none of them, where its profile leaves some out.
     ...(without !== undefined ? { [PLUGINS_WITHOUT_ENV]: without.join(',') } : {}),
     ...(project !== undefined ? { [PROJECT_SKILLS_ENV]: project === 'all' || project === 'none' ? project : project.join(',') } : {}),
+    ...(installed !== undefined && Object.keys(installed).length > 0 ? { [INSTALLED_SKILLS_ENV]: installedSkillsWords(installed) } : {}),
   }
 }
 

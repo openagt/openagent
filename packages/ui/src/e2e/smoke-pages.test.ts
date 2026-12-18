@@ -5,7 +5,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 // The project's pages, in a real browser (smoke.ts): a page a project's package brings, adding
 // a project from the picker, the list of files the message box opens, on a phone, the
-// Overview's Human Queue, a package's card, and the project's skills, a package's entry of Settings.
+// Overview's Human Queue, a package's card, and the Skills page, a package's page.
 
 const { demo, flow, start, runIn } = smoke()
 
@@ -22,9 +22,10 @@ test("the Overview's Human Queue, its package's card, lists the run waiting on i
   })
 })
 
-test("Settings › Skills, its package's entry, lists the project's own skills, what each says it does, and offers nothing to tick", needsChrome, async () => {
+test("the Skills page, its package's page, lists the project's own skills, what each says it does, and offers none of them to tick; none is installed yet", needsChrome, async () => {
   await flow('skills', async page => {
-    await page.goto(`${demo().url}/settings/skills/${demo().project.id}`)
+    await page.getByRole('link', { name: 'Skills', exact: true }).click()
+    await page.getByText('No skill is installed yet.', { exact: false }).waitFor()
     const list = page.getByRole('main').getByRole('list', { name: `Skills of ${demo().project.name}` })
     await list.waitFor()
     // The skills the demo's project committed, each on the branch its runs start from.

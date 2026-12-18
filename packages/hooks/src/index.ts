@@ -65,8 +65,6 @@ export { sessionsHome } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, guestOf, noreplyEmail, ownedFor, ownerOf, ownsIt, sameLogin, teamCallerOf, type TeamCaller } from './team.js'
 export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, updatedCommitsOf, type By, type OpenAgentDid, type Person, type UpdatedCommits } from './by.js'
 export { TEAM_FILE, mayEnter, readTeam, teamPath, teammateOf, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
-export { VM_ADDRESS, isAgentLogin, type Security } from './security.js'
-export { SECURITY_FILE, changeSecurity, readSecurity, securityPath } from './security-file.js'
 export { originUrl, projectNameOf, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
 export { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.js'
 export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
@@ -82,6 +80,8 @@ export {
   contextCapOf,
   startingContext,
   contextPickOf,
+  isSkillName,
+  installedPicksOf,
   type ContextPick,
   type Publish,
   type RunOptions,
@@ -145,7 +145,7 @@ export {
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
 export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES, PICKED_PROFILE, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, NAME_RUNS, type AgentPick, DEFAULT_PROFILE, builtInDefault, isProfileId, isProfileName, profileIdOf, profileOf, profilesIn, type Profile, SCHEDULED_COMMANDS, SCHEDULED_COMMANDS_PAGE, type ScheduledCommands, type ScheduledCommandPicks, type SwitchedOnBy, switchedOnByOf, type SchedulePace, isBranchName, START_FROM, type StartFrom, PROJECTS, type ProjectRecord, PROJECT_COLORS, type ProjectColor, PROJECT_LABEL_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectLabelOf, projectDescriptionOf, isProjectColor, isProjectLogo, projectReposOf, projectColorOf, projectColorsOf, projectInitials } from './catalog.js'
 export type { GitAccess, AccountAccess, GitAccounts, HostAccounts, HostPerson, PushedAs, RunAccount } from './account.js'
-export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead, type AppWarnings, type Warning, type WarningsArgs, type SaidWarning, type WarningsRead } from './app.js'
+export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
 export type { AutomationLimit, AutomationLimitArgs, AutomationRoom } from './automation.js'
 export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'
 export { joinParts, splitParts, type ToldPart, type PartLength } from './told-part.js'

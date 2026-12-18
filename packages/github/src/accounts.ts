@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync
 import { homedir } from 'node:os'
 import { dirname, join, relative, isAbsolute } from 'node:path'
 import { errorMessage } from '@openagt/git-branches'
-import { isAgentLogin, readSecurity, sameLogin } from '@openagt/hooks'
+import { sameLogin } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { jobFiles, jobState, lastLines, startJob, stopJob, type JobFiles } from './job.js'
 
@@ -78,8 +78,6 @@ export function accountDir(root: string, login: string): string {
 
 /** Where a browser login waits until GitHub said yes; then it becomes the account's folder. */
 const ADDING = '.adding'
-/** The login Secure Mode refused last, which the dialog that asked for it says: gone with the next login. */
-const REFUSED = '.refused'
 
 /** Whether `dir` is one of OpenAgent's account folders: a run is given one, and works as it. */
 export function isAccountDir(root: string, dir: string): boolean {
@@ -92,22 +90,8 @@ export function asAccount(gh: GhRunner, dir: string): GhRunner {
   return (args, cwd, env, input) => gh(args, cwd, { GH_TOKEN: '', GITHUB_TOKEN: '', ...env, GH_CONFIG_DIR: dir }, input)
 }
 
-/**
- * The logins OpenAgent works with, by name: every one it keeps, and while Secure Mode is on only
- * the ones that end in `-agent`. Whatever picks an account picks it from these, so the rule holds
- * in every place one is picked, and for a session that names one.
- */
-export function accountLogins(root: string, secure: boolean = readSecurity().secureMode): string[] {
-  return secure ? keptLogins(root).filter(isAgentLogin) : keptLogins(root)
-}
-
-/** The logins Secure Mode leaves out, by name: kept here and used by nothing, until they are removed or it is switched off. */
-export function unusedLogins(root: string, secure: boolean = readSecurity().secureMode): string[] {
-  return secure ? keptLogins(root).filter(login => !isAgentLogin(login)) : []
-}
-
-/** Every login kept here, used or not. */
-function keptLogins(root: string): string[] {
+/** The logins OpenAgent has, by name. */
+export function accountLogins(root: string): string[] {
   let names: string[]
   try {
     names = readdirSync(root)
@@ -146,10 +130,9 @@ export async function whoAmI(gh: GhRunner, cwd: string): Promise<AccountFacts> {
 /**
  * A browser login that GitHub said yes to becomes an account: its folder is named by its login,
  * an account of that name before it replaced. Nothing while the login is still waiting, or when
- * none was started. Answers the login added. While Secure Mode is on, a login that does not end
- * in `-agent` is refused: nothing of it is kept but its name ({@link refusedLogin}).
+ * none was started. Answers the login added.
  */
-export async function settleAdded(root: string, gh: GhRunner, cwd: string, files: JobFiles = jobFiles('login'), picks: string = picksPath(), secure: boolean = readSecurity().secureMode): Promise<string | undefined> {
+export async function settleAdded(root: string, gh: GhRunner, cwd: string, files: JobFiles = jobFiles('login'), picks: string = picksPath()): Promise<string | undefined> {
   const adding = join(root, ADDING)
   if (!existsSync(join(adding, 'hosts.yml'))) return undefined
   const state = jobState(files)
@@ -159,11 +142,6 @@ export async function settleAdded(root: string, gh: GhRunner, cwd: string, files
     return undefined
   }
   const facts = await whoAmI(asAccount(gh, adding), cwd)
-  if (secure && !isAgentLogin(facts.login)) {
-    rmSync(adding, { recursive: true, force: true })
-    writeFile600(join(root, REFUSED), `${facts.login}\n`)
-    return undefined
-  }
   const dir = accountDir(root, facts.login)
   rmSync(dir, { recursive: true, force: true })
   renameSync(adding, dir)
@@ -172,16 +150,6 @@ export async function settleAdded(root: string, gh: GhRunner, cwd: string, files
   const team = readPicks(picks).team
   if (team?.adding !== undefined) changeTeamPicks(({ adding, ...rest }) => ({ ...rest, owners: { ...rest.owners, [facts.login]: adding! } }), picks)
   return facts.login
-}
-
-/** The login Secure Mode refused, of the last one that was started; none once another is. */
-export function refusedLogin(root: string): string | undefined {
-  try {
-    const login = readFileSync(join(root, REFUSED), 'utf8').trim()
-    return isGithubLogin(login) ? login : undefined
-  } catch {
-    return undefined
-  }
 }
 
 /** Where the runs' pick is kept: beside OpenAgent's other files in the person's config folder. */
@@ -413,7 +381,6 @@ export async function startLogin(root: string, files = jobFiles('login'), waitMs
   if (under) return under
   const adding = join(root, ADDING)
   rmSync(adding, { recursive: true, force: true })
-  rmSync(join(root, REFUSED), { force: true })
   mkdirSync(adding, { recursive: true, mode: 0o700 })
   chmodSync(root, 0o700)
   // Even so told, gh's login clears its active entry in the keychain of the Mac's user, found by

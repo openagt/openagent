@@ -6,7 +6,7 @@ import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
 import { appendInbox, givenContext, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
-import type { ProjectSkillsPick } from './profile.js'
+import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
 import { detailOf, modelOf } from './session.js'
@@ -124,9 +124,10 @@ export interface RunOptions extends RunRequest, RunDeps, OnProfile {
   gitAccount?: string
   /** The profile the run is on, by its id (`OPENAGENT_PROFILE`), kept on its mark; Default when absent. */
   profile?: string
-  /** The session's picks, kept on its mark (`profile.ts` SessionPicks): the enabled plugins it goes without, which of the project's own skills stay in its checkout. */
+  /** The session's picks, kept on its mark (`profile.ts` SessionPicks): the enabled plugins it goes without, which of the project's own skills stay in its checkout, which installed skills it gets. */
   pluginsWithout?: string[]
   projectSkills?: ProjectSkillsPick
+  installedSkills?: InstalledSkillsPick
   /** On a machine shared by a team, who the run is for, kept on its mark: every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
 }

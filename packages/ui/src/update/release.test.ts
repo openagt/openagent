@@ -67,6 +67,7 @@ test('a look at npm says the latest release and how many are past what runs, its
     const update = updater({ source: source(home, env), now: () => at })
     assert.deepEqual(await update.check(), { step: 'available', to: '0.69.7', behind: 2, at: at.toISOString() })
     assert.deepEqual(await update.read(), { from: 'npm', running: '0.69.5', state: { step: 'available', to: '0.69.7', behind: 2, at: at.toISOString() } })
+    await assert.rejects(update.follow('main'), /An install from npm follows npm’s releases: it has no branch to pick/)
     assert.deepEqual(await updater({ source: source(home, env, { version: '0.69.7' }), now: () => at }).check(), { step: 'current', at: at.toISOString() })
     const silent = updater({ source: source(home, env, { packument: () => Promise.reject(new Error('npm answered 503')) }), now: () => at })
     assert.deepEqual(await silent.check(), { step: 'failed', error: 'Could not look at npm’s releases: npm answered 503', at: at.toISOString() })

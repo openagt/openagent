@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { setDashboardContext } from './context.js'
 import { testDashboardContext } from './test-context.js'
-import { checkOpenAgentUpdate, onOpenAgentUpdate, onUpdateAutomatically, onUpdateList, setUpdateAutomatically, startOpenAgentUpdate, updateChanges } from './update.js'
+import { checkOpenAgentUpdate, followUpdateBranch, onOpenAgentUpdate, onUpdateAutomatically, onUpdateList, setUpdateAutomatically, startOpenAgentUpdate, updateChanges } from './update.js'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { asCaller } from '../team/caller.js'
 import type { Updater, UpdateStep } from '../update/updater.js'
@@ -11,12 +11,13 @@ import type { Updater, UpdateStep } from '../update/updater.js'
 
 handDownTestDistribution()
 
-function updater(): Updater & { asked: number; looked: number } {
+function updater(): Updater & { asked: number; looked: number; followed: string[] } {
   let state: UpdateStep = { step: 'idle' }
   const one = {
     asked: 0,
     looked: 0,
-    read: async () => ({ from: 'main' as const, running: 'a'.repeat(40), state }),
+    followed: [] as string[],
+    read: async () => ({ from: 'checkout' as const, running: 'a'.repeat(40), state }),
     check: async () => {
       one.looked++
       state = { step: 'available', to: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' }
@@ -29,6 +30,9 @@ function updater(): Updater & { asked: number; looked: number } {
     },
     changes: async (from: string, to: string) => [{ id: to, title: `from ${from.slice(0, 7)}` }],
     list: async () => ({ running: { id: 'a'.repeat(40), title: 'what runs' }, coming: false, changes: [{ id: 'a'.repeat(40), title: 'what runs' }] }),
+    follow: async (branch: string) => {
+      one.followed.push(branch)
+    },
   }
   return one
 }
@@ -53,7 +57,7 @@ test('anyone who may see the dashboard looks for an update: it only looks, and a
   const openAgentUpdate = updater()
   setDashboardContext(testDashboardContext({ openAgentUpdate }))
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  assert.deepEqual(await asCaller(teammate, () => checkOpenAgentUpdate()), { from: 'main', running: 'a'.repeat(40), state: { step: 'available', to: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' } })
+  assert.deepEqual(await asCaller(teammate, () => checkOpenAgentUpdate()), { from: 'checkout', running: 'a'.repeat(40), state: { step: 'available', to: 'b'.repeat(40), behind: 3, at: '2026-12-04T09:00:00Z' } })
   assert.equal(openAgentUpdate.looked, 1)
   assert.equal(openAgentUpdate.asked, 0, 'nothing is built')
 })
@@ -67,7 +71,21 @@ test('the owner, or anyone on a machine with no team, starts the update; a teamm
   assert.deepEqual(await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => startOpenAgentUpdate()), { step: 'checking' })
   assert.deepEqual(await startOpenAgentUpdate(), { step: 'checking' })
   assert.equal(openAgentUpdate.asked, 2)
-  assert.deepEqual(await asCaller(teammate, () => onOpenAgentUpdate()), { from: 'main', running: 'a'.repeat(40), state: { step: 'checking' } })
+  assert.deepEqual(await asCaller(teammate, () => onOpenAgentUpdate()), { from: 'checkout', running: 'a'.repeat(40), state: { step: 'checking' } })
+})
+
+test('the owner picks the branch a checkout follows (#2855), trimmed, and it updates to it at once; a teammate is refused and nothing changes', async () => {
+  const openAgentUpdate = updater()
+  setDashboardContext(testDashboardContext({ openAgentUpdate }))
+  const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
+  await assert.rejects(asCaller(teammate, () => followUpdateBranch('agent-secure-mode')), /Only the machine's owner updates OpenAgent/)
+  assert.deepEqual(openAgentUpdate.followed, [])
+  assert.equal(openAgentUpdate.asked, 0)
+  assert.deepEqual(await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => followUpdateBranch(' agent-secure-mode ')), { step: 'checking' })
+  assert.deepEqual(openAgentUpdate.followed, ['agent-secure-mode'])
+  assert.equal(openAgentUpdate.asked, 1)
+  setDashboardContext(testDashboardContext())
+  assert.equal(await followUpdateBranch('main'), null)
 })
 
 test('updating automatically: on until the owner switches it off, null with nothing to update, and no teammate switches it', async () => {

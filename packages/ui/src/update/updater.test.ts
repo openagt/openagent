@@ -79,7 +79,7 @@ test('origin’s main moved: built in a folder of its own, the checkout points a
     assert.equal(git(folder, 'rev-parse', 'HEAD'), next)
     assert.equal(git(home, 'rev-parse', 'HEAD'), before, 'what the running server serves is not touched')
     assert.ok(!existsSync(join(home, 'built.txt')))
-    assert.equal(await pointedBuild(home), next)
+    assert.deepEqual(await pointedBuild(home), { commit: next })
     assert.equal(await runningFolder(home), folder, 'the next start runs the build')
     assert.equal(checkoutOf(join(folder, 'packages')), folder, 'the build is a checkout too')
     assert.ok(folder.startsWith(join(root, 'state', 'openagent', 'builds')), 'outside the checkout')
@@ -133,7 +133,7 @@ test('the next update keeps the build that runs, for the sessions it started, an
     await rm(join(home, '.git', 'openagent-build'))
     await checkoutUpdater({ home, running: home, restart: () => {}, commands: counting, exec }).update()
     assert.equal(runs, 2)
-    assert.equal(await pointedBuild(home), fourth)
+    assert.deepEqual(await pointedBuild(home), { commit: fourth })
   } finally {
     await rm(root, { recursive: true, force: true })
   }
@@ -339,6 +339,110 @@ test('Settings lists the last commits up to what runs, then, once a newer main i
     )
     assert.ok(coming.running.at, 'when what runs landed')
     assert.equal(coming.changes[1]?.id, second)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+/** A branch of origin with one commit of its own on `base`, as a pull request's is: its commit's hash, and a push of one more. */
+function branchOff(root: string, branch: string, base: string): { first: string; push: (file: string) => string } {
+  const work = join(root, 'work')
+  git(work, 'checkout', '-q', '-b', branch, base)
+  const push = (file: string): string => {
+    execFileSync('sh', ['-c', `echo ${file} > ${file}`], { cwd: work })
+    git(work, 'add', '.')
+    git(work, 'commit', '-q', '-m', file)
+    git(work, 'push', '-q', 'origin', `HEAD:${branch}`)
+    return git(work, 'rev-parse', 'HEAD')
+  }
+  return { first: push(`${branch}-1`), push }
+}
+
+test('a branch the owner picks (#2855): built and run though it lacks the checkout’s commit, its new pushes updated to automatically, its commits on GitHub; main again goes back', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const base = git(home, 'rev-parse', 'HEAD')
+    const second = push('second')
+    git(home, 'pull', '-q', '--ff-only')
+    const pr = branchOff(root, 'agent-secure-mode', base)
+    const builds = await buildsOf(home)
+    let restarted = 0
+    const launcherRunsBranches = true
+    const updater = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS, launcherRunsBranches })
+    assert.equal((await updater.read()).branch, 'main')
+    await updater.follow('agent-secure-mode')
+    assert.deepEqual(await updater.read(), { from: 'checkout', branch: 'agent-secure-mode', running: second, state: { step: 'idle' } })
+    // A launcher older than this would start the checkout again, not the build: an automatic update leaves it out for it.
+    const older = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS })
+    assert.equal((await older.update({ auto: true })).step, 'available')
+    assert.deepEqual(await updater.update({ auto: true }), { step: 'restarting', to: pr.first }, 'an automatic update takes it, though it lacks what the checkout holds')
+    assert.deepEqual(await pointedBuild(home), { commit: pr.first, branch: 'agent-secure-mode' })
+    assert.equal(await readFile(join(home, '.git', 'openagent-build'), 'utf8'), `${pr.first}\n`, 'the pointer as every launcher reads it')
+    assert.equal(await runningFolder(home), buildFolder(builds, pr.first), 'the launcher runs it all the same')
+    assert.equal(git(home, 'rev-parse', 'HEAD'), second, 'the checkout itself is untouched')
+    // Where its newest is read, on GitHub: the branch's commits; each by its hash, not by its place under main.
+    git(home, 'remote', 'set-url', 'origin', 'git@github.com:openagt/openagent.git')
+    const running = checkoutUpdater({ home, running: buildFolder(builds, pr.first), restart: () => restarted++, commands: BUILDS, launcherRunsBranches })
+    const list = await running.list()
+    assert.equal(list.newest, 'https://github.com/openagt/openagent/commits/agent-secure-mode')
+    assert.deepEqual([list.running.id, list.running.name], [pr.first, undefined])
+    git(home, 'remote', 'set-url', 'origin', join(root, 'origin'))
+    // A push to the pull request, over what it had: updated to by itself.
+    git(join(root, 'work'), 'commit', '-q', '--amend', '-m', 'agent-secure-mode-1 again')
+    git(join(root, 'work'), 'push', '-q', '-f', 'origin', 'HEAD:agent-secure-mode')
+    const amended = git(join(root, 'work'), 'rev-parse', 'HEAD')
+    assert.deepEqual(await running.update({ auto: true }), { step: 'restarting', to: amended })
+    assert.equal(await runningFolder(home), buildFolder(builds, amended))
+    // Main again: its newest, and the launcher's rule as before.
+    const back = checkoutUpdater({ home, running: buildFolder(builds, amended), restart: () => restarted++, commands: BUILDS, launcherRunsBranches })
+    await back.follow('main')
+    assert.equal((await back.read()).branch, 'main')
+    assert.ok(!existsSync(join(home, '.git', 'openagent-branch')))
+    assert.deepEqual(await back.update({ auto: true }), { step: 'restarting', to: second })
+    assert.deepEqual(await pointedBuild(home), { commit: second })
+    assert.ok(!existsSync(join(home, '.git', 'openagent-build-branch')))
+    assert.equal(await runningFolder(home), buildFolder(builds, second))
+    assert.equal(restarted, 3)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a branch origin lacks, or a name no branch has, is refused and main still followed; one deleted later says so at the next look; none is picked while an update goes', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const base = git(home, 'rev-parse', 'HEAD')
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS, now: () => new Date('2026-12-18T09:00:00Z') })
+    await assert.rejects(updater.follow('nope'), /Origin has no branch nope\./)
+    for (const name of ['-q', 'a..b', 'refs/heads/*', ' ']) await assert.rejects(updater.follow(name), /is not a branch’s name/)
+    assert.equal((await updater.read()).branch, 'main')
+    branchOff(root, 'pr', base)
+    await updater.follow('pr')
+    git(join(root, 'work'), 'push', '-q', 'origin', '--delete', 'pr')
+    assert.deepEqual(await updater.check(), { step: 'failed', error: 'Origin has no branch pr.', at: '2026-12-18T09:00:00.000Z' })
+    assert.equal((await updater.read()).branch, 'pr', 'followed until the owner picks another')
+    push('second')
+    await updater.follow('main')
+    const going = updater.update()
+    await assert.rejects(updater.follow('pr'), /An update is under way/)
+    assert.equal((await going).step, 'restarting')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a branch that holds the checkout’s commit is taken by an automatic update whatever the launcher, and runs; a branch said for another build than the pointer’s says nothing', async () => {
+  const { root, home, push } = await repos()
+  try {
+    const second = push('second')
+    const pr = branchOff(root, 'pr', second)
+    const updater = checkoutUpdater({ home, running: home, restart: () => {}, commands: BUILDS })
+    await updater.follow('pr')
+    assert.deepEqual(await updater.update({ auto: true }), { step: 'restarting', to: pr.first })
+    const builds = await buildsOf(home)
+    assert.equal(await runningFolder(home), buildFolder(builds, pr.first))
+    await writeFile(join(home, '.git', 'openagent-build-branch'), `${second}\npr\n`)
+    assert.deepEqual(await pointedBuild(home), { commit: pr.first })
   } finally {
     await rm(root, { recursive: true, force: true })
   }

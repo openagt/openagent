@@ -1,5 +1,4 @@
 import type { StartedInResult } from './dashboard/types.js'
-import { ownUrl } from './dashboard/vm-address.js'
 import { readSecureAddress } from '@openagt/hooks/secure-address'
 import { readTeam, teamPath } from '@openagt/hooks'
 
@@ -16,7 +15,7 @@ import { readTeam, teamPath } from '@openagt/hooks'
 /**
  * What the port answered: OpenAgent's dashboard, the URL to open it at, its version and the
  * folder's project; or something else. The URL is the secure address's when this computer has
- * one (#1919), since every dashboard started here answers it, unless that is its VM's.
+ * one (#1919), since every dashboard started here answers it.
  */
 export type JoinedDashboard =
   | { joined: true; url: string; version: string; project?: StartedInResult }
@@ -34,7 +33,7 @@ export async function joinRunningDashboard(port: number, folder: string | undefi
   const answer = running && folder !== undefined ? await startedAgain(url, folder, key) : running
   if (!answer) return { joined: false }
   const secure = await readSecureAddress(env).catch(() => undefined)
-  return { joined: true, url: ownUrl(env, port, secure && `https://${secure.name}`) ?? url, version: answer.version, ...(answer.project ? { project: answer.project } : {}) }
+  return { joined: true, url: secure ? `https://${secure.name}` : url, version: answer.version, ...(answer.project ? { project: answer.project } : {}) }
 }
 
 /** What the dashboard at `url` answers when handed `folder`; undefined when no OpenAgent dashboard answers there. */

@@ -103,13 +103,24 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     try {
       const repicked = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on')
       assert.equal(repicked.code, 2)
-      assert.match(repicked.err, /OPENAGENT_PLUGINS_WITHOUT and OPENAGENT_PROJECT_SKILLS are for a new run/)
+      assert.match(repicked.err, /OPENAGENT_PLUGINS_WITHOUT, OPENAGENT_PROJECT_SKILLS and OPENAGENT_INSTALLED_SKILLS are for a new run/)
       process.env['OPENAGENT_PLUGINS_WITHOUT'] = 'Not A Plugin'
       const misnamed = await run(repo, 'run', 'Read the docs')
       assert.equal(misnamed.code, 2)
       assert.match(misnamed.err, /OPENAGENT_PLUGINS_WITHOUT is no list of plugin names: Not A Plugin/)
+      delete process.env['OPENAGENT_PLUGINS_WITHOUT']
+      // The installed skills' pick alone is a pick too.
+      process.env['OPENAGENT_INSTALLED_SKILLS'] = 'style:on'
+      const installed = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on')
+      assert.equal(installed.code, 2)
+      assert.match(installed.err, /are for a new run/)
+      process.env['OPENAGENT_INSTALLED_SKILLS'] = 'style'
+      const unsaid = await run(repo, 'run', 'Read the docs')
+      assert.equal(unsaid.code, 2)
+      assert.match(unsaid.err, /OPENAGENT_INSTALLED_SKILLS is no list of skill names, each with :on or :off: style/)
     } finally {
       delete process.env['OPENAGENT_PLUGINS_WITHOUT']
+      delete process.env['OPENAGENT_INSTALLED_SKILLS']
     }
     const noTarget = await run(repo, 'run', 'Read the docs', '--pr-base', ' ')
     assert.equal(noTarget.code, 2)

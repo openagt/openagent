@@ -6,7 +6,7 @@ import { DEFAULT_STATE, type State } from './state.js'
 import { parseInterval, type Interval } from './pace.js'
 import { skillSchedule, type ScheduledCommand } from './schedule.js'
 import { FOUND_OPENING, FOUND_OPENING_OWN, RESUMED_OPENING, runCheck } from './check.js'
-import { PAUSED, glance, startNow, tick, type TickDeps } from './tick.js'
+import { glance, startNow, tick, type TickDeps } from './tick.js'
 
 // The tick's decisions with every reading injected: what it reads, in which order, and the one
 // line each outcome leaves in the state. The wiring to a real project is scheduler.ts's.
@@ -1185,13 +1185,4 @@ test('a project whose runs use one added account alone: the run is told it', asy
   const room = deps({ accounts: async () => [{ name: 'Dani', login: 'sk-ant-oat01-dani' }] })
   await tick(room.deps)
   assert.equal(room.seen.spawned[0]!.account, 'Dani')
-})
-
-test("while the computer's automations are paused, what is switched on is asked nothing and starts nothing, by a tick or between two", async () => {
-  const { deps: d, seen } = deps({ paused: true, commands: [command('work-queue', { when: 'npx queue', checkEvery: every('15s') })] })
-  const record = await tick(d)
-  assert.equal(record.note, PAUSED)
-  assert.deepEqual(record.decisions, [])
-  assert.deepEqual(await glance(d, () => true), [])
-  assert.deepEqual([seen.checks, seen.spawned], [[], []])
 })

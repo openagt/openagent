@@ -1,6 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf } from '@openagt/git-branches'
-import { readSecurity, type GitRunner } from '@openagt/hooks'
+import type { GitRunner } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
@@ -19,7 +19,7 @@ import { noteOpened, openedNoteBeside } from './opened.js'
 import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, projectUrl, writeComment, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, refusedLogin, runEnv, runsAccount, settleAdded, startLogin, unusedLogins, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { closeMergedTickets, namedInBody, ticketRatings, type MergedPullRequest } from '@openagt/tickets'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
@@ -279,14 +279,6 @@ export interface GithubAccount {
   shared?: boolean
 }
 
-/** An account kept here that nothing uses while Secure Mode is on, as the Accounts page lists it: to be removed there. */
-export type UnusedAccount = Pick<GithubAccount, 'login' | 'avatar' | 'of' | 'mine'>
-
-/** An account's public picture. */
-function avatarOf(login: string): string {
-  return `https://github.com/${encodeURIComponent(login)}.png?size=64`
-}
-
 /** OpenAgent's GitHub accounts and what is missing for them: what `accounts` answers, and what the Accounts page is drawn from. */
 export interface GithubAccounts {
   host: typeof HOST
@@ -299,10 +291,6 @@ export interface GithubAccounts {
   /** The command a press installs gh with, shown under the button; none where gh is here, or GitHub makes none for this computer. */
   install?: string
   accounts: GithubAccount[]
-  /** The accounts kept here that nothing uses while Secure Mode is on: their logins do not end in `-agent`. Absent while it is off. */
-  unused?: UnusedAccount[]
-  /** The login Secure Mode refused last, of one the person signed in with to add it. */
-  refused?: string
   /** A login waiting for the browser's yes: the code the person types, and where. */
   loggingIn?: LoggingIn
   /** The install a press started is going on. */
@@ -325,8 +313,6 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
   const loggingIn = state.installed ? underWay() : undefined
   const install = installing()
   const installWith = state.installed ? undefined : installCommand(await hasBrew())
-  const secure = readSecurity().secureMode
-  const refused = secure ? refusedLogin(root) : undefined
   return {
     host: HOST,
     name: GIT_HOST_NAME,
@@ -340,11 +326,9 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
     accounts: accounts.map(({ workflow, ...a }) => ({
       ...a,
       runs: a.login === runs,
-      avatar: avatarOf(a.login),
+      avatar: `https://github.com/${encodeURIComponent(a.login)}.png?size=64`,
       ...(workflow === false ? { addWorkflowScope: workflowScopeCommand(accountDir(root, a.login)) } : {}),
     })),
-    ...(secure ? { unused: unusedLogins(root).map(login => ({ login, avatar: avatarOf(login) })) } : {}),
-    ...(refused !== undefined ? { refused } : {}),
     ...(loggingIn ? { loggingIn } : {}),
     // The install a press started: going on, or why it failed while gh is still not here.
     ...(install?.running ? { installing: true } : !state.installed && install?.failed !== undefined ? { installFailed: install.failed } : {}),
