@@ -6,7 +6,7 @@ import { useMountedModules } from '../lib/use-modules.js'
 import { useAttention } from '../lib/use-attention.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
-import { Button } from './ui/button.js'
+import { Button, ButtonLink, type ButtonProps } from './ui/button.js'
 import { cardSurface } from './ui/card.js'
 import { STEP_ROW, StepNumber } from './ui/panel.js'
 import { NOTICE, NOTICE_MARK } from './ProjectErrorLines.js'
@@ -38,10 +38,14 @@ type Fixable = Pick<Attention, 'module' | 'id' | 'fix'>
 /**
  * What fixes the items of a list: for each, what a press does (the module's action the item names,
  * its dialog opened or its run run; or the page or the Settings entry it names), or nothing for an item with no fix, or
- * whose action no module brings here. `overlay` is drawn where it outlives a menu that closed.
+ * whose action no module brings here; and the address of a fix that goes to a page or a Settings entry, so its press is
+ * a link (`FixPress`). `overlay` is drawn where it outlives a menu that closed.
  * `onFixed` is told when a fix is done, so the list is asked again.
  */
-export function useAttentionFixes(projectId: string | undefined, onFixed?: (result: UiActionResult) => void): { fixOf: (item: Fixable) => (() => void) | undefined; pending: boolean; overlay: ReactNode } {
+export function useAttentionFixes(
+  projectId: string | undefined,
+  onFixed?: (result: UiActionResult) => void,
+): { fixOf: (item: Fixable) => (() => void) | undefined; hrefOf: (item: Fixable) => string | undefined; pending: boolean; overlay: ReactNode } {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const actions = useMountedModules().actions['attention.fix']
   const [item, setItem] = useState<string | undefined>()
@@ -66,7 +70,27 @@ export function useAttentionFixes(projectId: string | undefined, onFixed?: (resu
       press(offered)
     }
   }
-  return { fixOf, pending: pending !== null, overlay }
+  const hrefOf = (attention: Fixable): string | undefined => {
+    const fix = attention.fix
+    if (!fix) return undefined
+    if ('settings' in fix) return services.settingsHref(fix.settings)
+    if ('href' in fix) {
+      if (!fix.href.startsWith('/')) return fix.href
+      const [segment = '', ...path] = fix.href.slice(1).split('/')
+      return services.pageHref(segment, path)
+    }
+    return undefined
+  }
+  return { fixOf, hrefOf, pending: pending !== null, overlay }
+}
+
+/**
+ * A fix's press, drawn as a Button: a link where the fix goes to a page or a Settings entry (`href`, from `hrefOf`),
+ * so the pointer shows where and a Ctrl+click opens it in a new tab, another site's in a tab of its own; else a button.
+ */
+export function FixPress({ fix, href, loading, ...look }: { fix: () => void; href: string | undefined; loading: boolean } & Pick<ButtonProps, 'variant' | 'size' | 'className' | 'children'>) {
+  if (href === undefined) return <Button {...look} loading={loading} onClick={fix} />
+  return href.startsWith('/') ? <ButtonLink {...look} href={href} onGo={fix} /> : <ButtonLink {...look} href={href} target="_blank" rel="noreferrer" />
 }
 
 /**
@@ -76,7 +100,7 @@ export function useAttentionFixes(projectId: string | undefined, onFixed?: (resu
  * 2026-12-18): not as errors. Each with its fix, the first step's the page's main press.
  */
 export function RunSetupSteps({ items, projectId, onFixed }: { items: readonly Attention[]; projectId?: string | undefined; onFixed?: () => void }) {
-  const { fixOf, pending, overlay } = useAttentionFixes(projectId, onFixed)
+  const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(projectId, onFixed)
   const steps = items.filter(item => item.kind === 'setup' && item.scope === 'run')
   if (steps.length === 0) return overlay
   const said = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} to start a session`
@@ -107,10 +131,10 @@ export function RunSetupSteps({ items, projectId, onFixed }: { items: readonly A
                   </div>
                   {/* Its press is a finger's 44 on a phone, as every press there is. */}
                   {fix && item.fix && (
-                    <div className="flex max-w-full shrink-0 self-center max-md:[&_button]:h-11">
-                      <Button size="sm" variant={at === 0 ? 'default' : 'outline'} loading={pending} onClick={fix}>
+                    <div className="flex max-w-full shrink-0 self-center max-md:[&_a]:h-11 max-md:[&_button]:h-11">
+                      <FixPress size="sm" variant={at === 0 ? 'default' : 'outline'} loading={pending} fix={fix} href={hrefOf(item)}>
                         {item.fix.label}
-                      </Button>
+                      </FixPress>
                     </div>
                   )}
                 </div>
@@ -134,7 +158,7 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
   const [failed, setFailed] = useState<string | null>(null)
   // What a fix said it did ("Pulled: the folder is up to date."), said where its item was once the item is gone.
   const [done, setDone] = useState<string | null>(null)
-  const { fixOf, pending, overlay } = useAttentionFixes(projectId, result => {
+  const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(projectId, result => {
     setFailed(result.ok ? null : result.error)
     setDone(result.ok ? (result.said ?? 'Done.') : null)
     setFixed(n => n + 1)
@@ -164,9 +188,9 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
               </span>
               {fix && item.fix && (
                 // A small grey press at the line's end; its hover is a shade of the words' colour, the theme's own hover being this grey.
-                <Button size="sm" variant="ghost" className="-my-0.5 h-6 bg-muted text-xs text-foreground hover:bg-foreground/10" loading={pending} onClick={fix}>
+                <FixPress size="sm" variant="ghost" className="-my-0.5 h-6 bg-muted text-xs text-foreground hover:bg-foreground/10" loading={pending} fix={fix} href={hrefOf(item)}>
                   {item.fix.label}
-                </Button>
+                </FixPress>
               )}
             </div>
             {failed !== null && (

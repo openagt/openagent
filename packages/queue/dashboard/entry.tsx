@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipTrigger, cn, formatDuration, pathsIn, useModuleHost, type FileNames, type ModuleAgent } from '@openagt/ui/module'
+import { Tooltip, TooltipContent, TooltipTrigger, cn, formatDuration, inPlace, pathsIn, useModuleHost, type FileNames, type ModuleAgent } from '@openagt/ui/module'
 import { entryLabel } from '../src/module.js'
 
 // How one queue entry reads, on the Queue page and on the Overview's card alike. An entry is a
@@ -70,9 +70,9 @@ export function AgentOnEntry({ projectId, agent }: { projectId: string; agent: M
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
-            type="button"
-            onClick={() => host.openAgent(projectId, agent.id)}
+          <a
+            href={host.agentHref(projectId, agent.id)}
+            onClick={inPlace(() => host.openAgent(projectId, agent.id))}
             className={cn('focus-ring relative z-10 inline-flex shrink-0 items-center rounded-sm font-medium hover:underline', asking ? 'text-warning' : 'text-info')}
           />
         }

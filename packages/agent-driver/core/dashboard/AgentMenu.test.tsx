@@ -405,7 +405,9 @@ describe('the control under the message box', () => {
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
     fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
     await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
-    fireEvent.click(screen.getByRole('button', { name: 'Add account' }))
+    const add = screen.getByRole('link', { name: 'Add account' })
+    expect(add.getAttribute('href')).toBe('/settings/accounts')
+    fireEvent.click(add)
     expect(host.openSettings).toHaveBeenCalledWith('accounts')
   })
 

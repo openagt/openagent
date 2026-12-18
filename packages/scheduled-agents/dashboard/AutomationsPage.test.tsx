@@ -384,7 +384,9 @@ describe('the Automations page: its rows', () => {
     expect(started.className).toMatch(/text-success/)
     // The rows were read again before it said so: the row then says when it last ran.
     expect(call.mock.calls.filter(([, name]) => name === 'status').length).toBeGreaterThan(statusReads)
-    fireEvent.click(within(started).getByRole('button', { name: 'Open it' }))
+    const open = within(started).getByRole('link', { name: 'Open it' })
+    expect(open.getAttribute('href')).toBe('/p1/2026-10-09T18-50-37-688Z')
+    fireEvent.click(open)
     expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-10-09T18-50-37-688Z')
     // Said on its own row alone.
     expect(within(row('/post-merge-cleanup')).queryByRole('status')).toBeNull()
@@ -2687,7 +2689,7 @@ describe('a row with each', () => {
       fireEvent.click(within(row('/reply')).getByRole('button', { name: 'Run /reply now', hidden: true }))
       const status = await within(row('/reply')).findByRole('status')
       expect(status.textContent).toBe(said)
-      fireEvent.click(within(status).getByRole('button', { name: 'Open it' }))
+      fireEvent.click(within(status).getByRole('link', { name: 'Open it' }))
       expect(host.openAgent).toHaveBeenCalledWith('p1', answer.run)
       expect(saves(runCommand)).toEqual([['now', 'reply']])
       cleanup()

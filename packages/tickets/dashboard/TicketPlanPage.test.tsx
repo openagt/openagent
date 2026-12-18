@@ -56,7 +56,7 @@ describe('TicketPlanPage (#685)', () => {
     expect(host.openPage).toHaveBeenCalledWith('tickets', [SLUG, 'plan'], 'p1', { beside: true })
     cleanup()
     renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, host)
-    fireEvent.click(await screen.findByRole('button', { name: 'Tickets' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Tickets' }))
     expect(host.backToPage).toHaveBeenCalledWith('tickets')
   })
 
@@ -65,7 +65,7 @@ describe('TicketPlanPage (#685)', () => {
       await openMenu(await screen.findByRole('button', { name: 'More' }))
       fireEvent.click(await screen.findByText('Edit ticket'))
     }, () => fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))],
-    ['crumb to the ticket', async () => fireEvent.click(await screen.findByRole('button', { name: 'Do the thing' })), () => {}],
+    ['crumb to the ticket', async () => fireEvent.click(await screen.findByRole('link', { name: 'Do the thing' })), () => {}],
   ])('the Plan tab\'s %s opens the ticket beside it, whose "Tickets" goes back to the list', async (_, leave, onTicket) => {
     const host = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: TICKET, plan: PLAN } } })
     renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, host)
@@ -73,9 +73,9 @@ describe('TicketPlanPage (#685)', () => {
     expect(host.openPage).toHaveBeenCalledWith('tickets', [SLUG], 'p1', { beside: true })
     cleanup()
     renderWithHost(<TicketDetailPage projectId="p1" slug={SLUG} />, host)
-    await screen.findByRole('button', { name: 'Tickets' })
+    await screen.findByRole('link', { name: 'Tickets' })
     onTicket()
-    fireEvent.click(screen.getByRole('button', { name: 'Tickets' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Tickets' }))
     expect(host.backToPage).toHaveBeenCalledWith('tickets')
   })
 
@@ -99,14 +99,14 @@ describe('TicketPlanPage (#685)', () => {
     const host = render(PLAN, [{ id: 'run-7', ask: planTicketPrompt(SLUG), status: 'done', startedAt: '2026-07-21T00:00:00.000Z', title: 'Plan the thing' }])
     const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
     expect(runs.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
-    fireEvent.click(runs.getByRole('button', { name: 'Plan the thing' }))
+    fireEvent.click(runs.getByRole('link', { name: 'Plan the thing' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-7')
   })
 
   test('an author still running is said to be writing it, and opened the same way (#1511)', async () => {
     const host = render(PLAN, [{ id: 'run-8', ask: planTicketPrompt(SLUG), status: 'running', startedAt: '2026-07-21T00:00:00.000Z' }])
     const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
-    const [press] = runs.getAllByRole('button')
+    const [press] = runs.getAllByRole('link')
     expect(press!.querySelector('[title]')?.getAttribute('title')).toMatch(/^Writing its plan/)
     fireEvent.click(press!)
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-8')
@@ -134,7 +134,7 @@ describe('TicketPlanPage (#685)', () => {
 
   test('Back returns to the list, the module\'s own page', async () => {
     const host = render(PLAN)
-    fireEvent.click(await screen.findByRole('button', { name: /tickets/i }))
+    fireEvent.click(await screen.findByRole('link', { name: /tickets/i }))
     expect(host.backToPage).toHaveBeenCalledWith('tickets')
   })
 })

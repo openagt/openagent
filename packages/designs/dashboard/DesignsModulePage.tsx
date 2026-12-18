@@ -1,4 +1,4 @@
-import { Empty, Page, useModuleHost, type UiPageProps } from '@openagt/ui/module'
+import { Empty, Page, inPlace, useModuleHost, type UiPageProps } from '@openagt/ui/module'
 import { DesignsPage } from './DesignsPage.js'
 import { DesignPage } from './DesignPage.js'
 import { routeOf } from './lib/route.js'
@@ -11,7 +11,7 @@ export function DesignsModulePage({ projects, projectId, path }: UiPageProps) {
   if (route.view === 'design') return <DesignPage key={`${route.projectId}/${route.folder}`} projectId={route.projectId} folder={route.folder} comment={route.comment} />
   return (
     <Page title="Designs">
-      <Empty title="No such design page." action={<button type="button" className="text-sm text-primary hover:underline" onClick={() => host.openPage('designs')}>All designs</button>} />
+      <Empty title="No such design page." action={<a href={host.pageHref('designs')} className="text-sm text-primary hover:underline" onClick={inPlace(() => host.openPage('designs'))}>All designs</a>} />
     </Page>
   )
 }

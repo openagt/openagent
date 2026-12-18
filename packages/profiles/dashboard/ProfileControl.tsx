@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Bot, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, SetupLine, SetupSaid, cn, tellNextRunPicked, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, cn, tellNextRunPicked, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
 import { DEFAULT_PROFILE } from '@openagt/hooks'
 import { PROFILES_SETTINGS, pickProfile, useProfiles } from './calls.js'
 
@@ -48,10 +48,10 @@ function PickedProfile({ say, busy }: UiComposerControlProps) {
             ))}
           </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => host.openSettings(PROFILES_SETTINGS)}>
+          <DropdownMenuLinkItem href={host.settingsHref(PROFILES_SETTINGS)} onGo={() => host.openSettings(PROFILES_SETTINGS)}>
             <Settings2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
             Manage profiles…
-          </DropdownMenuItem>
+          </DropdownMenuLinkItem>
         </SetupLine>
       )}
     </>

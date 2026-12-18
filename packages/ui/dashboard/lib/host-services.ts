@@ -68,6 +68,11 @@ export function useSteadyServices(services: HostServices): HostServices {
   }, [])
 }
 
+/** The address of Settings at an entry, and a page inside it (a project by its address, #2846), as the shell writes it. */
+export function useSettingsHref(): HostServices['settingsHref'] {
+  return (useContext(HostServicesContext) ?? INERT_HOST_SERVICES).settingsHref
+}
+
 /** The shell's services bound to one module package: the base of that module's host, the same object while the package is. */
 export function useHostServices(pkg: string): ModuleHostBase {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES

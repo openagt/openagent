@@ -249,7 +249,7 @@ export function useOpenAgentDown(): boolean {
 }
 
 // The dashboard's own building blocks, so a module looks like the rest of the page.
-export { Button, buttonVariants, type ButtonProps } from '../components/ui/button.js'
+export { Button, ButtonLink, buttonVariants, type ButtonLinkProps, type ButtonProps } from '../components/ui/button.js'
 export { CopyButton } from '../components/ui/copy-button.js'
 export { Card, CardHeader, CardTitle, CardContent, HEADING_PRESS_CLASS, PageLink } from '../components/ui/card.js'
 export { Skeleton, useSkeleton } from '../components/ui/skeleton.js'
@@ -294,6 +294,7 @@ export {
   DropdownMenuCheckboxItem,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -385,7 +386,7 @@ export { Dialog, BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from
 // A question that is a dialog of its own, drawn as the module draws it: the same Base UI as the dashboard's confirmations.
 export { AlertDialog } from '@base-ui/react/alert-dialog'
 // The press that does an item's fix, as the dashboard's own needs-you list does it: its action, its page, or a settings section.
-export { useAttentionFixes } from '../components/Attention.js'
+export { FixPress, useAttentionFixes } from '../components/Attention.js'
 // A line across the window's top, as an `app.banner` draws it.
 export { TopStrip } from '../components/TopStrip.js'
 export { useCodingAgents, type CodingAgent } from '../lib/agents.js'

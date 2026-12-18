@@ -44,7 +44,9 @@ describe('the Automations card of the Overview', () => {
     expect(row.queryByText(/work-queue/)).toBeNull()
     expect(row.getByText('1 more is switched off.')).toBeTruthy()
     expect(row.getByText('Scheduler on').className).toMatch(/text-success/)
-    row.getByRole('button', { name: /^Started an agent .*: open it$/ }).click()
+    const started = row.getByRole('link', { name: /^Started an agent .*: open it$/ })
+    expect(started.getAttribute('href')).toBe('/p1/2026-10-03T10-00-00-000Z')
+    started.click()
     expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-10-03T10-00-00-000Z')
     // A project whose scheduler is off, with nothing scheduled: its status, its keep-alive mark, no row.
     const other = within(project('other'))

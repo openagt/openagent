@@ -72,7 +72,7 @@ test("a ticket opened from every project's list goes back to that list from its 
     await page.getByText('Login page', { exact: true }).first().click()
     await page.waitForURL(url => url.pathname.endsWith('/tickets/2026-08-01_login-page.md'))
     await page.reload()
-    await page.getByRole('main').getByRole('button', { name: 'Tickets', exact: true }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Tickets', exact: true }).click()
     await page.waitForURL(url => !url.pathname.endsWith('.md'))
     assert.equal(new URL(page.url()).pathname, '/tickets')
   })

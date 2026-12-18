@@ -37,20 +37,24 @@ test('it says how many critical warnings there are, and opens the page that says
   // Its words in full, their markdown drawn by the module that draws it, here none.
   expect(within(bar).getByTitle('2 critical warnings: your agents can access your personal accounts.')).toBeTruthy()
   expect(shown).toHaveBeenLastCalledWith(true)
-  expect(within(bar).getAllByRole('button')).toHaveLength(1)
-  fireEvent.click(within(bar).getByRole('button', { name: 'See how to fix it' }))
+  expect(within(bar).queryAllByRole('button')).toHaveLength(0)
+  // A link to the page: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
+  const press = within(bar).getByRole('link', { name: 'See how to fix it' })
+  expect(press.getAttribute('href')).toBe('/safe')
+  fireEvent.click(press, { ctrlKey: true })
+  expect(host.openPage).not.toHaveBeenCalled()
+  fireEvent.click(press)
   expect(host.openPage).toHaveBeenCalledWith('safe')
 })
 
 test('a warning with words of its own for the bar says them, its fix the press', async () => {
-  const open = vi.spyOn(window, 'open').mockReturnValue(null)
   read = { items: [GH, HERE], whole: true, safeMode: true, vm: 'on' }
   render()
   const bar = await screen.findByRole('alert')
   expect(within(bar).getByTitle("NOT SAFE: agents you run here don't run in the VM.")).toBeTruthy()
-  fireEvent.click(within(bar).getByRole('button', { name: 'Open the VM' }))
-  expect(open).toHaveBeenCalledWith('http://127.42.0.0:4200', '_blank', 'noreferrer')
-  open.mockRestore()
+  // Another site's page: a link that opens in a tab of its own.
+  const press = within(bar).getByRole('link', { name: 'Open the VM' })
+  expect([press.getAttribute('href'), press.getAttribute('target')]).toEqual(['http://127.42.0.0:4200', '_blank'])
 })
 
 test('with nothing critical, there is no bar, and the shell is told so', async () => {

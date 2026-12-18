@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, RefreshCw, UserRound } from 'lucide-react'
-import { Segmented, SetupRow, cn, useBoxMenu } from '@openagt/ui/module'
+import { Segmented, SetupRow, cn, inPlace, useBoxMenu } from '@openagt/ui/module'
 import { accountUse, runAccounts, takenAccount, type AccountsView, type AccountWindow } from './accounts.js'
 
 // The accounts runs use, per coding agent, in the launcher's Account row of the menu under the
@@ -39,7 +39,7 @@ export function fullWords(windows: readonly AccountWindow[], now: number): strin
  * (a limit can go before its time: a bigger plan), turning while it asks, and one that adds an
  * account in Settings › Accounts.
  */
-export function AgentAccountsRow({ view, busy, onPick, onAdd, onRecheck }: { view: AccountsView; busy: boolean; onPick: (account: string) => void; onAdd: () => void; onRecheck: () => Promise<void> }) {
+export function AgentAccountsRow({ view, busy, onPick, addHref, onAdd, onRecheck }: { view: AccountsView; busy: boolean; onPick: (account: string) => void; /** Where Add account goes: its press is a link there. */ addHref: string; onAdd: () => void; onRecheck: () => Promise<void> }) {
   const [checking, setChecking] = useState(false)
   const menu = useBoxMenu()
   const taken = takenAccount(view)
@@ -78,18 +78,18 @@ export function AgentAccountsRow({ view, busy, onPick, onAdd, onRecheck }: { vie
         <button type="button" onClick={recheck} aria-label="Check the accounts again" title="Check the accounts again: whether a limit is still there" aria-busy={checking} className={PRESS_CLASS}>
           <RefreshCw className={cn('size-3.5', checking && 'animate-spin')} aria-hidden />
         </button>
-        <button
-          type="button"
-          onClick={() => {
+        <a
+          href={addHref}
+          onClick={inPlace(() => {
             menu.close()
             onAdd()
-          }}
+          })}
           aria-label="Add account"
           title="Add account, in Settings › Accounts"
           className={PRESS_CLASS}
         >
           <Plus className="size-3.5" aria-hidden />
-        </button>
+        </a>
       </span>
     </SetupRow>
   )

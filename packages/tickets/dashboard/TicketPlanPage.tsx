@@ -26,7 +26,7 @@ export function TicketPlanPage({
     <TicketPageShell
       onBack={onBack}
       // The ticket, by its title, opens it beside the plan, as its Ticket tab does.
-      crumbs={ticket ? [{ label: ticket.title, onOpen: () => host.openPage('tickets', [ticket.file], projectId, { beside: true }) }, { label: 'Plan' }] : []}
+      crumbs={ticket ? [{ label: ticket.title, open: { href: host.pageHref('tickets', [ticket.file], projectId), go: () => host.openPage('tickets', [ticket.file], projectId, { beside: true }) } }, { label: 'Plan' }] : []}
       aside={ticket && read && 'ticket' in read ? <TicketFacts projectId={projectId} ticket={ticket} holderStatus={read.holderStatus} sessions={read.sessions} /> : undefined}
     >
       <Slot of={{ state, value: read }} shape={<TicketPageShape />}>
