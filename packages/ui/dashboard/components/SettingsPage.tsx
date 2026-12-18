@@ -12,7 +12,7 @@ import { UpdateRowMark, UpdateSettings } from './UpdateSettings.js'
 import { EntryUpdateMark } from './UpdateMark.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
-import { PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
+import { PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
 import { TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
@@ -115,7 +115,7 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
       yours: [...OWN_ENTRIES, ...mounted.filter(section => section.person === true || (section.computer && !section.project)).map(section => moduleEntry(section, null))].sort(byOrder),
       tabsOf: project =>
         [
-          { id: PLUGINS_ENTRY, order: 15, title: 'Plugins', icon: Blocks, body: () => <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
+          { id: PLUGINS_SETTINGS, order: 15, title: 'Plugins', icon: Blocks, body: () => <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
           ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
         ].sort(byOrder),
     }
@@ -129,9 +129,12 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
   const label = useProjectLabel()
   const { yours, tabsOf } = useSettingsEntries()
 
-  const ownShown = yours.find(e => e.id === entry)
+  // An entry of the person's and a project's tab can share an id (Plugins: every project's, and one project's,
+  // #2846): the address naming a project that has the tab is that tab; with none, the person's entry.
+  const addressed = projects.find(p => p.id === openItem)
+  const ownShown = addressed !== undefined && tabsOf(addressed).some(e => e.id === entry) ? undefined : yours.find(e => e.id === entry)
   // A project's entry is the address's project's, else the rail's, else the first; an entry that project has not shows its first tab.
-  const project = ownShown ? null : (projects.find(p => p.id === openItem) ?? projects.find(p => p.id === scope) ?? projects[0] ?? null)
+  const project = ownShown ? null : (addressed ?? projects.find(p => p.id === scope) ?? projects[0] ?? null)
   const tabs = project ? tabsOf(project) : []
   const projectEntry = entry !== '' && projects.some(p => tabsOf(p).some(e => e.id === entry))
   const tab = tabs.find(e => e.id === entry) ?? (projectEntry ? tabs[0] : undefined)
@@ -331,7 +334,7 @@ const OWN_ENTRIES: Entry[] = [
     order: 45,
     title: 'Plugins',
     icon: Blocks,
-    body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_ENTRY, id)} />,
+    body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_SETTINGS, id)} />,
   },
   {
     // OpenAgent's own update, from a git checkout (#2452).
