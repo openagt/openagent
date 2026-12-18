@@ -45,9 +45,9 @@ afterEach(() => {
 const render = () => renderWithHost(<SecurePage />, fakeHost('@openagt/secure', { callComputer }))
 const calls = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 
-test('the module adds the page /secure, named Security', () => {
+test('the module adds the page /secure, named Secure', () => {
   const [view] = secure.hooks['ui.view'] ?? []
-  expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['secure', 'Security'])
+  expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['secure', 'Secure'])
 })
 
 test('on top, how the computer stands; under it every warning, the critical ones first, each with how to end it', async () => {

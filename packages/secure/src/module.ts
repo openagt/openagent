@@ -35,5 +35,5 @@ function vmWarnings(): Warning[] {
 function hint(): AttentionItem[] {
   const { secureMode, vm, seen } = readSecurity()
   if (seen || secureMode || vm !== undefined) return []
-  return [{ kind: 'setup', scope: 'computer', id: 'secure', words: 'Keep your agents away from your own accounts', detail: 'Agents run as you: they can use your logins and read your files. Secure Mode and a VM keep them out.', fix: { label: 'Open Security', href: '/secure' } }]
+  return [{ kind: 'setup', scope: 'computer', id: 'secure', words: 'Keep your agents away from your own accounts', detail: 'Agents run as you: they can use your logins and read your files. Secure Mode and a VM keep them out.', fix: { label: 'Open Secure', href: '/secure' } }]
 }

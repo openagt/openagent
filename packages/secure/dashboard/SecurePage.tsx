@@ -26,7 +26,7 @@ export function SecurePage() {
   }, [read, host])
   const inVm = read?.vm === 'inside'
   return (
-    <Page title="Security" description="What your agents can reach on this computer, and what keeps them out.">
+    <Page title="Secure" description="What your agents can reach on this computer, and what keeps them out.">
       <div className="flex flex-col gap-8">
         <Status read={read} />
         <PanelGroup title="Protection">

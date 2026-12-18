@@ -21,7 +21,7 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
 test('a first step leads to the page /secure, until it was looked at, Secure Mode is on, or there is a VM', async () => {
   const attention = (args: Parameters<NonNullable<typeof module.hooks['app.attention']>>[0]) => module.hooks['app.attention']!(args, fakeApp())
   const steps = async () => (await attention({})).map(item => item.fix)
-  assert.deepEqual(await steps(), [{ label: 'Open Security', href: '/secure' }])
+  assert.deepEqual(await steps(), [{ label: 'Open Secure', href: '/secure' }])
   assert.deepEqual(await attention({ project: { id: 'shop', name: 'Shop', dir: '/projects/shop' } }), [], "it is the computer's, in no project")
   changeSecurity({ secureMode: true })
   assert.deepEqual(await steps(), [])
