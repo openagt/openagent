@@ -49,6 +49,18 @@ test("left out: opened before the row was switched on, one a run is for, one tha
   assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 13])
 })
 
+test("whoever opened an issue adding to it in a comment takes nothing: it is answered, as #2848 was not (#2877); their comment that calls the agent, or another maintainer's, leaves it out", () => {
+  const rom = (number: number, ...comments: ReturnType<typeof comment>[]) => issue(number, { author: { login: 'Rom' }, authorAssociation: 'MEMBER', comments: { nodes: comments } })
+  const issues = [
+    rom(1, comment('rom', 'Also improve the text styles.', 'MEMBER'), comment('Rom', 'I think the confirmation popup is superfluous?', 'MEMBER')),
+    rom(2, comment('rom', 'Also this.', 'MEMBER'), comment('dani', 'I am on it.', 'COLLABORATOR')),
+    rom(3, comment('rom', '/agent fix it', 'MEMBER')),
+    rom(4, comment('rom', 'Over to you, @octo-agent.', 'MEMBER')),
+    rom(5, comment('rom', 'More details.', 'MEMBER'), comment('eve', 'Same here.')),
+  ]
+  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['octo-agent'])), [1, 5])
+})
+
 test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with someone else's 👀 was taken by an agent elsewhere (#2665)", () => {
   const eyes = (...logins: string[]) => ({ reactions: { nodes: logins.map(login => ({ user: { login } })) } })
   const issues = [
