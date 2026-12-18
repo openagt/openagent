@@ -64,7 +64,7 @@ describe('the installed skills', () => {
   test('none installed says how to install one', async () => {
     render({ own: { shop: { skills: [] } } })
     expect(await screen.findByText('No skill is installed yet. Install one from its address on GitHub, or paste its SKILL.md.')).toBeTruthy()
-    expect(await screen.findByText(/shop keeps no skills of its own/)).toBeTruthy()
+    expect(await screen.findByText('shop keeps none yet.')).toBeTruthy()
   })
 
   test('its switch changes whether every agent gets it by default; Update fetches it again; Remove asks first', async () => {
@@ -117,11 +117,14 @@ describe('installing', () => {
 })
 
 describe("the projects' own skills", () => {
-  test('with every project picked, each one is under its name; one that could not be read says why', async () => {
+  test("with every project picked, each one is under its repository's name, which says what they are; one that could not be read says why", async () => {
     render({ projects: [project('shop'), project('blog')], own: { shop: { skills: [{ name: 'write', command: false, waiting: true }], startBranch: 'main' }, blog: 'EACCES: permission denied' } })
     expect(within(await screen.findByRole('list', { name: 'Skills of shop' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['writeNot on main yet'])
     expect((await screen.findByText(/could not be read/)).textContent).toBe('The skills of blog could not be read: EACCES: permission denied')
-    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(expect.arrayContaining(['Installed', 'shop’s own', 'blog’s own']))
+    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(expect.arrayContaining(['Installed', 'In shop’s repository', 'In blog’s repository']))
+    // What they are, under each heading: where the project keeps them, that its runs get them, and that OpenAgent leaves them be.
+    const shop = screen.getByRole('region', { name: 'In shop’s repository' })
+    expect(within(shop).getByText(/^The skills shop keeps in/).textContent).toBe('The skills shop keeps in .claude/skills or .agents/skills. Its runs get them, unless a profile or a session leaves one out; OpenAgent never changes them.')
   })
 })
 
