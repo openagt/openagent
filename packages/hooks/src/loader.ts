@@ -111,6 +111,7 @@ export interface Hooks {
   started(app: AppStart): Promise<void>
   /** The app is stopping: the modules started, the last first; with `restart`, to start again, what works pausing until it is back. */
   stopping(how?: AppStopping): Promise<void>
+  /** The modules on in it are told, then told of each plugin on in it, as when it is switched on there. */
   projectAdded(project: ProjectRef): Promise<void>
   /** Every module is told, each cleaning up its own data; what they removed and kept in the folder with `files`, and a line for each that refused or failed. */
   projectRemoved(project: ProjectRef, removal?: ProjectRemoval): Promise<CleanupReport>
@@ -196,7 +197,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     const module = byName.get(name)
     return module !== undefined && isOn(module, settingsIn(readingOnce(store)), project, undefined)
   }
-  /** The modules on where the plugin `name` was switched on are told. */
+  /** The modules on where the plugin `name` came on are told. */
   const switchedOn = async (name: string, project?: ProjectRef): Promise<void> => {
     for (const module of await onModules(project, undefined, 'app.lifecycle')) {
       const lifecycle = module.hooks['app.lifecycle']
@@ -218,6 +219,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         report(module.name, 'app.lifecycle.projectAdded', error)
       }
     }
+    // A plugin on in every project comes on in this one as it is added: told as its switch is.
+    for (const module of await onModules(project)) if (module.plugin) await switchedOn(module.name, project)
   }
   const projectRemoved = async (project: ProjectRef, removal: ProjectRemoval = { files: false }): Promise<CleanupReport> => {
     const cleaned: CleanupReport = { removed: [], kept: [], failed: [] }

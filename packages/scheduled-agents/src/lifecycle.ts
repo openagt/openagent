@@ -75,8 +75,9 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
     async projectAdded(project) {
       await startIn(project.dir)
     },
-    // A plugin whose skills have scheduled rows (GitHub replies' /reply) was switched on: its rows come on, and the
-    // project's scheduler is started now, not at the next look, so its checks run. One switch is enough.
+    // A plugin whose skills have scheduled rows (GitHub replies' /reply) was switched on, or is on in a project just
+    // added: its rows come on, and the project's scheduler is started now, not at the next look, so its checks run.
+    // One switch is enough, for the projects added later too.
     async pluginSwitchedOn(name, project, app) {
       for (const one of project ? [project] : await app.projects()) {
         const repo = one.dir
