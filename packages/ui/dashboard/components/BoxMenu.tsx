@@ -96,6 +96,9 @@ function entryWords(entry: UiSaidEntry): string {
 const LIT_WITH_BOX =
   'group-has-[[data-slot=message-box]:focus-within]/composer:border-(--box-edge-lit) group-has-[[data-slot=message-box]:focus-within]/composer:shadow-(--box-shadow-lit) group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:border-(--box-edge-lit) group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:shadow-(--box-shadow-lit)'
 
+/** A project's name this short is never cut on a narrow screen: the two letters it would give up save no room ("sh…" for "shop"). */
+const SHORT_NAME = 12
+
 export function BoxMenu({
   setup,
   controls,
@@ -146,7 +149,7 @@ export function BoxMenu({
       ) : (
         project && <ProjectMark project={{ ...project, name: nameOf(project) }} />
       )}
-      {(agentPicks || projectName) && <span className="mr-1 min-w-0 truncate text-foreground">{agentPicks ? 'Any projects' : projectName}</span>}
+      {(agentPicks || projectName) && <span className={cn('mr-1 truncate text-foreground', agentPicks || (projectName?.length ?? 0) <= SHORT_NAME ? 'shrink-0' : 'min-w-0')}>{agentPicks ? 'Any projects' : projectName}</span>}
       {entries.map((entry, i) => (
         <Entry key={i} entry={entry} />
       ))}
