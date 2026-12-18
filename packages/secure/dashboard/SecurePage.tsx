@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { Badge, Button, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, useAttentionFixes, useModuleHost, usePolled, useWarnings, type ComputerWarnings } from '@openagt/ui/module'
-import type { SaidWarning } from '@openagt/hooks'
-import { server, type VmRead } from './calls.js'
+import { Badge, Button, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
 import { DOING_WORDS, STEP_WORDS } from './steps.js'
+import { useWarnings } from './warnings.js'
 
 // The page `/secure`: how this computer stands, the two switches (Secure Mode, the VM), then every
 // warning, the critical ones first, each with how to end it, and "Check again".
@@ -34,6 +34,7 @@ export function SecurePage() {
             <SecureModeRow read={read} onSwitched={look} />
             {inVm ? <InVmRow /> : <VmRow vm={vm.value} reload={vm.reload} />}
           </Panel>
+          {read?.automationsPaused && <PausedRow onSwitched={look} />}
         </PanelGroup>
         <Warnings read={read} looking={looking} look={look} />
       </div>
@@ -41,8 +42,35 @@ export function SecurePage() {
   )
 }
 
+/** While the VM is on, the computer's own automations wait: its agents run in the VM now. */
+function PausedRow({ onSwitched }: { onSwitched: () => Promise<void> }) {
+  const host = useModuleHost()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string>()
+  const resume = async () => {
+    setBusy(true)
+    const done = await server(host).resumeAutomations({}).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    setFailed(done.ok ? undefined : done.error)
+    await onSwitched()
+    setBusy(false)
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm text-muted-foreground">
+      <span>Automations on this computer are paused: your agents run in the VM now.</span>
+      <Button size="sm" variant="ghost" loading={busy} onClick={() => void resume()}>
+        Switch them back on
+      </Button>
+      {failed !== undefined && (
+        <span role="alert" className="text-danger">
+          {failed}
+        </span>
+      )}
+    </div>
+  )
+}
+
 /** How the computer stands, in one line at the top. */
-function Status({ read }: { read: ComputerWarnings | null }) {
+function Status({ read }: { read: WarningsRead | null }) {
   if (!read) return <p className="h-6" aria-hidden />
   const critical = read.items.filter(item => item.critical).length
   const others = read.items.length - critical
@@ -80,7 +108,7 @@ function SwitchRow({ label, description, checked, disabled, onChange, under }: {
   )
 }
 
-function SecureModeRow({ read, onSwitched }: { read: ComputerWarnings | null; onSwitched: () => Promise<void> }) {
+function SecureModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitched: () => Promise<void> }) {
   const host = useModuleHost()
   const [saving, setSaving] = useState<boolean>()
   const [failed, setFailed] = useState<string>()
@@ -197,7 +225,7 @@ function VmLine({ vm }: { vm: VmRead }) {
 }
 
 /** Every warning, the critical ones first, and "Check again". */
-function Warnings({ read, looking, look }: { read: ComputerWarnings | null; looking: boolean; look: () => Promise<void> }) {
+function Warnings({ read, looking, look }: { read: WarningsRead | null; looking: boolean; look: () => Promise<void> }) {
   const items = [...(read?.items ?? [])].sort((a, b) => Number(b.critical === true) - Number(a.critical === true))
   return (
     <PanelGroup
@@ -216,7 +244,7 @@ function Warnings({ read, looking, look }: { read: ComputerWarnings | null; look
       ) : (
         <Panel>
           {items.map(item => (
-            <WarningRow key={`${item.module}\n${item.id}`} item={item} />
+            <WarningRow key={item.id} item={item} />
           ))}
         </Panel>
       )}
@@ -224,10 +252,10 @@ function Warnings({ read, looking, look }: { read: ComputerWarnings | null; look
   )
 }
 
-function WarningRow({ item }: { item: SaidWarning }) {
+function WarningRow({ item }: { item: Warning }) {
   const [open, setOpen] = useState(false)
   const { fixOf, pending, overlay } = useAttentionFixes(undefined)
-  const fix = fixOf(item)
+  const fix = fixOf({ ...item, module: 'secure' })
   return (
     <PanelRow
       aria-label={item.words}

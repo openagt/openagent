@@ -1,16 +1,14 @@
-import { VM_ADDRESS, readSecurity } from '@openagt/hooks'
+import { VM_ADDRESS } from '@openagt/hooks'
 
 /**
- * The names this computer reaches its own dashboard by, for the RPC mount (rejecting a rebound `Host`).
+ * Whether `host` is a name this dashboard is opened at on its own computer, for the RPC mount, which
+ * rejects a rebound `Host`: `localhost` and its two addresses, and the address the OpenAgent in a VM
+ * is reached at from its computer. Each is an address, which no rebound name sends: a browser sends
+ * 127.42.0.0 only to what listens there, the VM's forwarded ports, never to the computer's own
+ * dashboard on 127.0.0.1. No other address of `127.0.0.0/8`.
  */
-
-/**
- * Whether `host` is a name this dashboard is opened at on its own computer: `localhost` and its two
- * addresses, and for the OpenAgent in a VM the address its computer reaches it at too. No other
- * address of `127.0.0.0/8`: one of them is the VM's, whose programs are agents' own.
- */
-export function isOwnHost(host: string, inVm: boolean = readSecurity().vm === 'inside'): boolean {
-  return ['localhost', '127.0.0.1', '::1', '[::1]'].includes(host) || (inVm && host === VM_ADDRESS)
+export function isOwnHost(host: string): boolean {
+  return ['localhost', '127.0.0.1', '::1', '[::1]', VM_ADDRESS].includes(host)
 }
 
 /**

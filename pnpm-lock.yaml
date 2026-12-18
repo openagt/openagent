@@ -1286,6 +1286,9 @@ importers:
 
   packages/secure:
     dependencies:
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks

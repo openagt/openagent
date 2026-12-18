@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { changeSecurity } from '@openagt/hooks'
-import { accountsRoot } from './accounts.js'
+import { accountsRoot } from '@openagt/github'
 import { readReach } from './reach.js'
-import { OWN_FOUND_MS, REACH_MS, githubWarnings, type WarningsDeps } from './warnings.js'
+import { OWN_FOUND_MS, REACH_MS, githubWarnings, outsideVm, type WarningsDeps } from './warnings.js'
 
 /** OpenAgent's accounts in this file's own config home. */
 function accounts(...logins: string[]): void {
@@ -88,4 +88,14 @@ test('an account GitHub does not answer for is said, and takes no other warning 
 test('what an account reaches: every private repository, and the public ones of others it may write to', async () => {
   const gh = async () => ['Ann-Agent/fork\tfalse\ttrue', 'ann-agent/notes\ttrue\ttrue', 'acme/app\ttrue\tfalse', 'vikejs/vike\tfalse\ttrue', 'acme/site\tfalse\tfalse', ''].join('\n')
   assert.deepEqual(await readReach(gh, '/', 'ann-agent'), { private: ['acme/app', 'ann-agent/notes'], writes: ['vikejs/vike'] })
+})
+
+test("on a computer whose VM is on, every page says that agents run here aren't in it, with a way to the VM", () => {
+  assert.deepEqual(outsideVm({}), [])
+  const [warning] = outsideVm({ vm: 'on' })
+  assert.equal(warning?.critical, true)
+  assert.equal(warning?.bar, "**NOT SECURE**: agents you run here don't run in the VM.")
+  assert.deepEqual(warning?.fix, { label: 'Open the VM', href: 'https://openagent.build' })
+  assert.deepEqual(outsideVm({ vm: 'off' }), [], 'a VM stopped is not where agents run')
+  assert.deepEqual(outsideVm({ vm: 'inside' }), [], 'in the VM, agents run there')
 })

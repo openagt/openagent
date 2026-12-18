@@ -16,7 +16,6 @@ import * as people from './people.js'
 
 import * as plugins from './plugins.js'
 import * as attention from './attention.js'
-import * as warnings from './warnings.js'
 import { streamAgentWindow } from './events.js'
 
 /** One RPC: called with whatever the browser sent, answering with whatever JSON.stringify keeps. */
@@ -37,7 +36,7 @@ export type RpcHandler = (...args: never[]) => unknown
 export const RPC_HANDLERS: Record<string, RpcHandler> = Object.assign(
   Object.create(null) as Record<string, RpcHandler>,
   Object.fromEntries(
-    [reads, control, projects, preferences, agents, update, modules, person, people, plugins, attention, warnings]
+    [reads, control, projects, preferences, agents, update, modules, person, people, plugins, attention]
       .flatMap(module => Object.entries(module))
       .filter((entry): entry is [string, RpcHandler] => typeof entry[1] === 'function'),
   ),

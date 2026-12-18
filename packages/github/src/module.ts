@@ -22,7 +22,6 @@ import { keptByCopy } from './copy-requests.js'
 import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { pushAsAccount } from './publish.js'
 import { NO_ACCOUNT, accountNamed, tokenOf } from './working-account.js'
-import { githubWarnings, type WarningsDeps } from './warnings.js'
 
 /**
  * github, the module (#2394): the account a run works as on GitHub, first of its steps, and the
@@ -80,8 +79,6 @@ export interface GithubDeps {
   merges?: (listener: (dir: string, request: GitHostRequest) => void) => () => void
   /** Close the tickets of the project at `dir` that its merged request `number` closes. */
   closeTickets?: (dir: string, number: number) => Promise<unknown>
-  /** What Secure Mode's warnings look with. */
-  warnings?: Partial<WarningsDeps>
   now?: () => number
 }
 
@@ -195,7 +192,6 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         args.pullRequestsRead?.([...requestsRead(), ...open.map(pr => ({ url: pr.url, number: pr.number, state: pr.isDraft ? ('draft' as const) : ('open' as const), title: pr.title, ...(pr.headRefName !== undefined ? { branch: pr.headRefName } : {}) }))])
         return items
       },
-      'app.warnings': githubWarnings(deps.warnings),
       // A session with no project too: it works on GitHub in its copies of repos (its pull requests, their comments) as a project's session does in its checkout.
       'run.skills': async ({ project }) => (!project || (await onGithub(project.dir)) ? [{ name: 'github', dir: new URL('../', import.meta.url), command: 'github' }] : []),
       'run.step': [

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/secure",
   "version": "0.0.1",
-  "description": "Keep your agents away from your own accounts and files: the page /secure with what they can reach on this computer, Secure Mode, and the virtual machine they run in, which `openagent vm` sets up and runs from a terminal too.",
+  "description": "An experimental plugin, off until switched on: keep your agents away from your own accounts and files, with the page Secure (what they can reach on this computer), Secure Mode, the virtual machine they run in (which `openagent vm` sets up and runs from a terminal too) and a red bar across the top while something is critical.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -39,6 +39,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/install": "workspace:*"
   },

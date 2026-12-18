@@ -45,8 +45,9 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/user-info', for: 'computer' },
   // The agent profiles: their page, the profile every next run is on, and Default.
   { package: '@openagt/profiles', for: 'computer' },
-  // secure: the page /secure, what every module warns of, Secure Mode and the VM agents run in
-  // (#2828). This computer's: its switches and its VM are.
+  // secure, an experimental plugin that starts off, kept per computer: the page Secure, Secure Mode,
+  // the VM agents run in and the red bar across the top while something is critical (#2828). The
+  // VM's own install switches it on there.
   { package: '@openagt/secure', for: 'computer' },
   // notifications-command, a plugin that starts off: the person's command, run when a run on this
   // computer needs them.

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { HOST, accountsRoot, isAccountDir, isGithubLogin, writeFile600 } from './accounts.js'
+import { HOST, accountsRoot, isAccountDir, isGithubLogin, writeFile600 } from '@openagt/github'
 
 // The person's own GitHub logins that agents can use on this computer: their `gh`, what git keeps
 // for github.com, their SSH keys; and the browsers signed in to GitHub. A run works as an account

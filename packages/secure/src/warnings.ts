@@ -1,13 +1,14 @@
 import { homedir } from 'node:os'
-import { readSecurity, type Warning, type WarningsArgs } from '@openagt/hooks'
-import { accountDir, accountLogins, accountsRoot, asAccount, unusedLogins } from './accounts.js'
-import { nodeGhRunner } from './gh.js'
+import { readSecurity, type Security } from '@openagt/hooks'
+import { accountDir, accountLogins, accountsRoot, asAccount, nodeGhRunner, unusedLogins } from '@openagt/github'
+import type { Warning, WarningsArgs } from './warning.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
 import { readReach, type Reach } from './reach.js'
 
-// What GitHub's part warns of on the page `/secure` while Secure Mode is on (`app.warnings`):
-// the person's own accounts agents can use here, each critical, and what their agents' accounts
-// were given. Off, nothing is looked at. Every page asks every few seconds, so each look is kept.
+// What the page `/secure` and the red bar warn of: on a computer whose VM is on, that agents run
+// here; and while Secure Mode is on, the person's own GitHub accounts agents can use here, each
+// critical, and what their agents' accounts were given. Off, GitHub is not looked at. Every page
+// asks every few seconds, so each look is kept.
 
 /** What the warnings look with; a test gives its own. */
 export interface WarningsDeps {
@@ -48,6 +49,21 @@ function keptFor<T>(read: (again: boolean) => Promise<T>, age: (value: T) => num
     if (reading === undefined && now() - kept.at > age(kept.value)) void start(false).catch(() => {})
     return kept.value
   }
+}
+
+/** On a computer whose VM is on, its own OpenAgent says on every page that agents it runs are not in it. */
+export function outsideVm({ vm }: Pick<Security, 'vm'>): Warning[] {
+  if (vm !== 'on') return []
+  return [
+    {
+      id: 'outside-vm',
+      critical: true,
+      words: "Agents you run here don't run in the VM.",
+      detail: 'They can reach your files and logins. Run them in the VM instead.',
+      bar: "**NOT SECURE**: agents you run here don't run in the VM.",
+      fix: { label: 'Open the VM', href: 'https://openagent.build' },
+    },
+  ]
 }
 
 /** GitHub's warnings, each look kept for a while. */

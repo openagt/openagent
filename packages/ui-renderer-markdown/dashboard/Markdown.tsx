@@ -18,11 +18,9 @@ import {
   TooltipContent,
   TooltipTrigger,
   addressIn,
-  atVm,
   cn,
   languageOfFence,
   useHighlightedIn,
-  useVmAddress,
   type UiMarkdownProps,
 } from '@openagt/ui/module'
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
@@ -954,21 +952,9 @@ function Wrapper({ token }: { token: string }) {
 }
 
 function link(href: string, label: string, key: number): ReactNode {
-  return <WebLink key={key} href={href} label={label} />
-}
-
-/**
- * A link to an address of the web. Where OpenAgent runs in a VM, an agent's `http://localhost:5173`
- * is a server of the VM's: it opens, and is shown, at the address this browser reaches the VM at.
- * A person's own is as they typed it.
- */
-function WebLink({ href, label }: { href: string; label: string }) {
-  const vm = useVmAddress()
-  const { typed } = useContext(Shown)
-  const to = atVm(href, typed ? undefined : vm)
   return (
-    <a href={to} target="_blank" rel="noreferrer" className={LINK_CLASS}>
-      {label === href ? to : label}
+    <a key={key} href={href} target="_blank" rel="noreferrer" className={LINK_CLASS}>
+      {label}
     </a>
   )
 }

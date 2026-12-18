@@ -1,6 +1,5 @@
 import { sameLogin } from '@openagt/hooks'
-import { HOST } from './accounts.js'
-import type { GhRunner } from './gh.js'
+import { HOST, type GhRunner } from '@openagt/github'
 
 /** The repositories an agent's account was given beyond the public ones everyone reads. */
 export interface Reach {

@@ -70,6 +70,16 @@ export interface UiFileName {
   done?: { ask: string; title: string }
 }
 
+/**
+ * What a banner is given. The shell keeps the room at the top a banner takes (`--top-banner`), so it
+ * is told when there is one: `shown(true)` while it draws one, `shown(false)` when it draws none.
+ */
+export interface UiBannerProps {
+  shown: (shown: boolean) => void
+  /** On a page that scrolls as a page, the banner is fixed to the window's top (`TopStrip`'s `pinned`). */
+  pinned: boolean
+}
+
 /** What an Overview card is given. */
 export interface UiCardProps {
   /** The registered projects that have the module (every one, for a card of every project on the Overview of all), in the registry's order; with a project picked, that one alone. */
@@ -363,6 +373,12 @@ export interface ViewPlaces {
   }
   /** Drawn over every page, for as long as the dashboard is open: a module of the computer's, such as the browser's notifier. */
   'app.overlay': { entry: { id: string }; props: Record<string, never> }
+  /**
+   * A line across the window's top, over every page, while the module says one shows: a module of
+   * the computer's, such as secure's red bar. Drawn only while the dashboard reaches OpenAgent (its
+   * own banner says when it does not), the first that shows alone.
+   */
+  'app.banner': { entry: { id: string }; props: UiBannerProps }
   /** An Overview card. */
   'overview.card': {
     entry: {

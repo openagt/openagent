@@ -2,14 +2,12 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { hostnameFromHostHeader, isOwnHost } from './loopback-host.js'
 
-test("the dashboard's own names are localhost and its two addresses", () => {
-  for (const host of ['localhost', '127.0.0.1', '::1', '[::1]']) assert.equal(isOwnHost(host), true, host)
+test("the dashboard's own names are localhost, its two addresses, and the address a VM's OpenAgent is reached at", () => {
+  for (const host of ['localhost', '127.0.0.1', '::1', '[::1]', '127.42.0.0']) assert.equal(isOwnHost(host), true, host)
 })
 
-test('no other address of this computer is: the one its VM is reached at only in the VM itself', () => {
-  for (const host of ['127.0.0.2', '127.42.0.0', '127.255.255.255']) assert.equal(isOwnHost(host, false), false, host)
-  assert.equal(isOwnHost('127.42.0.0', true), true)
-  assert.equal(isOwnHost('127.42.0.1', true), false)
+test('no other address of this computer is', () => {
+  for (const host of ['127.0.0.2', '127.42.0.1', '127.255.255.255']) assert.equal(isOwnHost(host), false, host)
 })
 
 test('a name that merely starts with 127. is not its own — that is the rebound host', () => {
