@@ -40,7 +40,9 @@ import { RowUpdateMark } from './UpdateMark.js'
 // update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
 // serves another one than it runs (`lib/build-watch.ts`, #2810): updated pressed here, in another
 // tab or automatically. A checkout's owner may have it follow another branch of GitHub instead of
-// main (#2855), such as a pull request's to try it, and main again, each an update at once.
+// main (#2855), such as a pull request's to try it, and main again, each an update at once. Update now and
+// Try again are the owner's alone: a teammate is offered Check again in their place, and the card
+// says who updates (#2859), so an update out with no way to take it does not read as a bug.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -97,7 +99,7 @@ export function UpdateSettings() {
   const branch = update.branch ?? 'main'
   return (
     <SettingsSection>
-      <StatusCard update={update} list={list} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
+      <StatusCard update={update} list={list} searching={looking.busy && !busy && !going(update.state)} ownerLogin={owner ? undefined : (ownerLogin ?? '')} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
       {(error ?? looking.error) && (
         <p role="alert" className="text-sm text-danger">
           {error ?? looking.error}
@@ -113,7 +115,7 @@ export function UpdateSettings() {
           label="Update automatically"
           description={
             !owner
-              ? `Only @${ownerLogin ?? ''} updates OpenAgent on this machine.`
+              ? onlyOwnerUpdates(ownerLogin ?? '')
               : checkout
                 ? `Builds each new commit of ${branch} once it lands, then starts again into it.`
                 : 'Installs each new release once it is out, then starts again into it.'
@@ -126,6 +128,11 @@ export function UpdateSettings() {
       {list && list.changes.length > 0 && <Updates list={list} />}
     </SettingsSection>
   )
+}
+
+/** Why a teammate can neither update nor switch updating automatically, on the card and the switch alike. */
+function onlyOwnerUpdates(login: string): string {
+  return `Only @${login} updates OpenAgent on this machine.`
 }
 
 /** A row's value, at its right. */
@@ -333,14 +340,15 @@ function checkedWords(at: string, now: number): string {
 /** How long a look reads as just made. */
 const JUST_NOW_MS = 10_000
 
-/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. */
-function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; owner: boolean; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
+/** Where the update stands, on a card: its icon, its words, a grey line, and the one press that fits, Check again over how long ago it looked ("Checked 20s ago") and saying "Checking…" while the page looks; a failure with the end of its log. `ownerLogin`, set when the viewer is a teammate: Update now and Try again are held back for Check again, and the card says who updates. */
+function StatusCard({ update, list, searching, ownerLogin, pressed, onCheck, onUpdate }: { update: OpenAgentUpdate; list: UpdateList | null | undefined; searching: boolean; ownerLogin: string | undefined; pressed: boolean; onCheck: () => void; onUpdate: () => void }) {
   const step = update.state.step
   // A second at a time while it builds, and while it may say how long ago it looked.
   const now = useNow(step === 'building' || step === 'current' || step === 'available')
   const status = statusOf(update, list, searching, now)
   const Icon = status.icon
-  const press = status.press === undefined ? undefined : !owner && status.press !== 'check' ? 'check' : status.press
+  const withheld = ownerLogin !== undefined && (status.press === 'update' || status.press === 'retry')
+  const press = withheld ? 'check' : status.press
   const checked = press === 'check' ? status.checked : undefined
   // The page looking for an update: Check again says so, and takes no press until it is done.
   const busy = pressed || (searching && press === 'check')
@@ -352,6 +360,7 @@ function StatusCard({ update, list, searching, owner, pressed, onCheck, onUpdate
         <div role="status" className="min-w-0 flex-1">
           <p className="text-sm font-medium">{status.title}</p>
           {status.line !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{status.line}</p>}
+          {withheld && <p className="mt-0.5 text-xs text-faint-foreground">{onlyOwnerUpdates(ownerLogin)}</p>}
         </div>
         {press !== undefined && (
           <div className="flex shrink-0 flex-col items-end gap-1">
