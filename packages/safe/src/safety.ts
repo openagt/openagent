@@ -1,13 +1,35 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import type { Safety } from './safety.js'
 
 // How this computer keeps agents away from the person's own accounts and files (the page
-// `/safe`): whether Safe Mode is on, and the virtual machine agents run in. One small file of
-// the computer's own beside the registry, as Team mode's: every part that asks (the accounts a run
-// may work as, the connectors an agent gets, the scheduler's ticks, the address openagent.build
-// opens) is in a process of its own, and many ask where nothing can be awaited. Read at each ask:
-// a switch holds from the next one on, in every process.
+// `/safe`): whether Safe Mode is on, and the virtual machine agents run in. One small file of the
+// computer's own beside the registry, as Team mode's: the dashboard, `openagent vm` and the VM's
+// service each read it, with no dashboard needed. Read at each ask: a switch holds from the next one
+// on, in every process.
+
+/** What the computer's safety file holds. */
+export interface Safety {
+  /** Safe Mode: what agents can reach here is looked at, and the red bar is up while they reach an account of the person's. */
+  safeMode: boolean
+  /**
+   * The virtual machine agents run in: `on` and `off` are the computer's own word on the VM it
+   * has, started at each login or kept stopped, and `deleted` on the one it had; `inside` is said in
+   * the VM itself, of the OpenAgent that runs there. Absent: this computer never had one.
+   */
+  vm?: 'on' | 'off' | 'deleted' | 'inside'
+  /** The page was opened once: the first steps hint at it no more. */
+  seen?: true
+  /** The GitHub login an SSH key of the person's was last found to be, said until SSH is asked again (`own-logins.ts`). */
+  sshLogin?: string
+}
+
+/**
+ * Whether a login on a git host is an agent's: it ends in `-agent`. What Safe Mode asks of
+ * OpenAgent's accounts, so a person's own login is never taken for their agent's.
+ */
+export function isAgentLogin(login: string): boolean {
+  return /.-agent$/i.test(login)
+}
 
 export const SAFETY_FILE = 'openagent-safety.json'
 
@@ -30,12 +52,12 @@ export function readSafety(env: NodeJS.ProcessEnv = process.env): Safety {
     return { safeMode: true }
   }
   try {
-    const { safeMode, vm, automationsPaused, seen } = JSON.parse(text) as Record<string, unknown>
+    const { safeMode, vm, seen, sshLogin } = JSON.parse(text) as Record<string, unknown>
     return {
       safeMode: safeMode === true,
       ...(VM_STATES.includes(vm) ? { vm: vm as NonNullable<Safety['vm']> } : {}),
-      ...(automationsPaused === true ? { automationsPaused: true as const } : {}),
       ...(seen === true ? { seen: true as const } : {}),
+      ...(typeof sshLogin === 'string' && sshLogin !== '' ? { sshLogin } : {}),
     }
   } catch {
     return { safeMode: true }

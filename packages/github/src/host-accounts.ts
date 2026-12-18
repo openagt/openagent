@@ -1,5 +1,5 @@
 import { homedir } from 'node:os'
-import { callerNow, readSafety, type HostAccounts } from '@openagt/hooks'
+import { callerNow, type HostAccounts } from '@openagt/hooks'
 import { HOST } from './accounts.js'
 import { readAccounts, runCli, type CliDeps, type GithubAccounts } from './cli.js'
 import { accountsFor } from './team.js'
@@ -35,8 +35,6 @@ let last: GithubAccounts | undefined
 /** When the last answer was read. */
 let lastAt = 0
 let reading: Promise<GithubAccounts> | undefined
-/** Whether Safe Mode was on when the last answer was asked for: switched since, it lists accounts that are none to use, or leaves some out. */
-let lastSafe = false
 
 /**
  * How old the last answer may be before an ask reads the accounts again behind it: a read asks
@@ -51,11 +49,6 @@ export const ACCOUNTS_FRESH_MS = 60_000
  * when the last answer has aged a minute.
  */
 export async function githubAccounts(now: number = Date.now()): Promise<GithubAccounts> {
-  const safe = readSafety().safeMode
-  if (safe !== lastSafe) {
-    lastSafe = safe
-    accountsChanged()
-  }
   if (last?.loggingIn !== undefined) return reading ?? readAgain(now)
   if (last !== undefined && now - lastAt < ACCOUNTS_FRESH_MS) return last
   const read = reading ?? readAgain(now)

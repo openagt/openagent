@@ -54,7 +54,7 @@ ${helpText(`A run's coding agent loads the person's own setup, as when started b
 ${helpRows([
   ['personal:', ''],
   ['  memory: off', `Claude Code's auto-memory; Codex's memories`],
-  ['  connectors: off', `your claude.ai connectors; Codex's apps and plugins; always off in Safe Mode`],
+  ['  connectors: off', `your claude.ai connectors; Codex's apps and plugins`],
   ['  skills: off', `Claude Code: your user settings (effort, model, hooks, a login through apiKeyHelper or env), the skills synced from your claude.ai account, ~/.claude/CLAUDE.md, ~/.claude/skills.\nCodex: ~/.codex/AGENTS.md, ~/.codex/skills, ~/.codex/config.toml (with a model provider or login set there) and its memories, so Codex's memory stays on only with skills on too (\`check\` warns).\nCodex loads skills in ~/.agents/skills either way; with skills off, \`check --driver codex\` warns about them.`],
 ])}
 

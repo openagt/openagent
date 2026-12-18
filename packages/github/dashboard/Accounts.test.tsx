@@ -72,18 +72,6 @@ describe('Git host accounts', () => {
     await waitFor(() => expect(pressed.useForRuns).toHaveBeenCalledWith({ login: 'octo-agent' }))
   })
 
-  test('an account Safe Mode leaves out is listed as not used, with nothing to do with it but remove it', async () => {
-    accounts = read({ accounts: [{ login: 'octo-agent', runs: true, ok: true, avatar: '' }], unused: [{ login: 'octo', avatar: '' }] })
-    draw()
-    const octo = await screen.findByRole('listitem', { name: '@octo' })
-    expect(octo.textContent).toContain('Not used: in Safe Mode, its name must end in -agent')
-    await openMenu(within(octo).getByRole('button', { name: 'More for @octo' }))
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove'])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
-    fireEvent.click(within(octo).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(pressed.forget).toHaveBeenCalledWith({ login: 'octo' }))
-  })
-
   test('an account whose token lacks the workflow scope says so in a quiet line, its command behind Show command and a copy press; the others say nothing of it', async () => {
     accounts = read({
       accounts: [

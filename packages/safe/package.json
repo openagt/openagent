@@ -39,7 +39,6 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/install": "workspace:*"
   },

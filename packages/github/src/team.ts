@@ -105,8 +105,7 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
     const own = owned(team, login)
     return [{ ...account, runs: login === runs, of: ownerOf(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
   })
-  const unused = read.unused && loginsFor(caller, read.unused.map(account => account.login), path).flatMap(login => read.unused!.filter(one => one.login === login).map(one => ({ ...one, of: ownerOf(caller, owned(team, login)), mine: ownsIt(caller, owned(team, login)) })))
-  return { ...read, accounts, ...(unused ? { unused } : {}) }
+  return { ...read, accounts }
 }
 
 /** `caller`'s runs use `login` from now on: theirs, or a shared one. */

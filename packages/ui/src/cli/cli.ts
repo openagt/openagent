@@ -5,6 +5,7 @@ import { handDownDistribution } from './distribution.js'
 import { openInBrowser } from './browser.js'
 import { NEW_SEGMENT } from '../project-address.js'
 import { openagentPackage, openagentVersion } from '../version.js'
+import { loadHandedDown, type CliCommand, type ModuleDefinition } from '@openagt/hooks'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
 import { launchedOf } from '../update/install.js'
 import type { UpdateSource } from '../update/source.js'
@@ -24,19 +25,19 @@ const defaultIO: CliIO = {
   err: line => process.stderr.write(line + '\n'),
 }
 
-/** The command's help; with `openagent vm` and `--uninstall` where the distribution has them. */
-const helpOf = (opts: Pick<CliOptions, 'uninstall' | 'vm'>): string => `OpenAgent — autonomous AI programming, with a coding agent.
+/** The command's help: with the words its modules add (`cli.command`), and `--uninstall` where the distribution takes OpenAgent off the computer. */
+const helpOf = (uninstall: boolean, commands: readonly CliCommand[]): string => `OpenAgent — autonomous AI programming, with a coding agent.
 
 ${helpRows([
   'Usage:',
   ['openagent', "Serve the dashboard in the foreground. Ctrl+C stops it; the server logs stream to this terminal. Typed inside a Git repository, it adds that repository to the dashboard's projects and opens its page. With the dashboard running already, it hands the repository to that one."],
-  ...(opts.vm ? [['openagent vm', 'The virtual machine your agents run in: say how it is, set it up, start, stop, resize or delete it. `openagent vm --help` says how.'] as [string, string]] : []),
+  ...commands.map((command): [string, string] => [`openagent ${command.name}`, command.about]),
   'Options:',
   ['--port <n>', 'Dashboard port (default: 4200).'],
   ['--update', "Update OpenAgent: a git checkout to GitHub's main, an install from npm to the latest release. Made ready beside the one that runs, which then starts again into it, its working sessions going on by themselves. The dashboard on --port does it when one runs there."],
   ['-h, --help', 'Show this help.'],
   ['-v, --version', 'Print the version.'],
-  ...(opts.uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
+  ...(uninstall ? [['--uninstall', 'Take OpenAgent off this computer: everything `npx @openagt/install` put on it.'] as [string, string]] : []),
 ])}
 
 ${helpText('The dashboard listens on this computer only.')}
@@ -109,14 +110,10 @@ export interface CliOptions {
   distribution: string
   /**
    * What `openagent --uninstall` runs, handed the words typed with it: the distribution's install,
-   * taking OpenAgent off this computer (#2394, decision 39). Absent, the command has no `--uninstall`.
+   * taking OpenAgent off this computer (#2394, decision 39), once every module said it may and took
+   * off its own (`app.uninstall`). Absent, the command has no `--uninstall`.
    */
   uninstall?: (argv: string[]) => Promise<number>
-  /**
-   * What `openagent vm` runs, handed the words typed after `vm`: the virtual machine agents run in,
-   * from a terminal (#2828). Absent, the command has no `vm`.
-   */
-  vm?: (argv: string[]) => Promise<number>
   /**
    * Started as the `openagent` command, from the script `launch` names: bare `openagent` serves the
    * dashboard under its launcher (`update/launcher.ts`), which starts it again into an update.
@@ -138,15 +135,18 @@ export async function runCli(argv: string[], opts: CliOptions): Promise<number> 
   // inherits it, and it says which package OpenAgent is, and so its version.
   handDownDistribution(process.env, opts.distribution)
   const at = argv.indexOf('--uninstall')
-  if (at !== -1 && opts.uninstall) return opts.uninstall(argv.filter((_, i) => i !== at))
-  if (argv[0] === 'vm' && opts.vm) return opts.vm(argv.slice(1))
+  if (at !== -1 && opts.uninstall) return uninstall(argv.filter((_, i) => i !== at), opts.uninstall, io)
+  // A word, not an option: one a module adds (`cli.command`), else told as unknown.
+  const word = argv[0]
+  const command = word !== undefined && !word.startsWith('-') ? (await commandsOf(await modules())).find(one => one.name === word) : undefined
+  if (command) return command.run(argv.slice(1))
   const args = parseArgs(argv)
   if (args.error) {
     io.err(usageError('openagent', args.error))
     return 2
   }
   if (args.help) {
-    io.out(helpOf(opts))
+    io.out(helpOf(opts.uninstall !== undefined, commandsOf(await modules())))
     return 0
   }
   if (args.version) {
@@ -246,4 +246,48 @@ async function joinRunning(port: number, project: string, io: CliIO): Promise<nu
  */
 export function printStartupFooter(io: CliIO): void {
   io.out(`◆ OpenAgent v${openagentVersion()}`)
+}
+
+/** The distribution's modules, every one: a plugin's too, on or off, as what it put on this computer is there either way. */
+async function modules(): Promise<ModuleDefinition[]> {
+  return ((await loadHandedDown(process.env)) ?? []).map(entry => entry.module)
+}
+
+/** The words the modules add to the command, in the distribution's order; a second one of a word is left out. */
+function commandsOf(modules: readonly ModuleDefinition[]): CliCommand[] {
+  const commands = new Map<string, CliCommand>()
+  for (const command of modules.flatMap(module => module.hooks['cli.command'] ?? [])) if (!commands.has(command.name)) commands.set(command.name, command)
+  return [...commands.values()]
+}
+
+/**
+ * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`app.uninstall`),
+ * and a module's reason not to stops it before anything is touched. Once the install took OpenAgent
+ * off, each module takes off what it put here. Its help is the install's alone.
+ */
+async function uninstall(argv: string[], install: (argv: string[]) => Promise<number>, io: CliIO): Promise<number> {
+  if (argv.some(arg => arg === '--help' || arg === '-h')) return install(argv)
+  const all = await modules()
+  const refused = (
+    await Promise.all(
+      all.map(async module => {
+        const check = module.hooks['app.uninstall']?.check
+        return check ? check().catch((err: unknown) => `${module.name} could not say whether OpenAgent may go: ${err instanceof Error ? err.message : String(err)}`) : undefined
+      }),
+    )
+  ).filter(reason => reason !== undefined)
+  if (refused.length > 0) {
+    for (const reason of refused) io.err(reason)
+    return 1
+  }
+  const code = await install(argv)
+  if (code !== 0) return code
+  let failed = false
+  for (const module of all) {
+    await module.hooks['app.uninstall']?.remove?.().catch((err: unknown) => {
+      failed = true
+      io.err(`${module.name} could not take off its own: ${err instanceof Error ? err.message : String(err)}`)
+    })
+  }
+  return failed ? 1 : 0
 }

@@ -1173,9 +1173,6 @@ importers:
 
   packages/safe:
     dependencies:
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks

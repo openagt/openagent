@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
+import { COMMAND_NAME } from './cli.js'
 import { HOOK_NAMES, MODULE_NAME, type HookName, type ModuleDefinition } from './module.js'
 import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.js'
 import type { ProjectRef } from './project.js'
@@ -529,6 +530,7 @@ function check(entries: readonly DistributionEntry[]): void {
     for (const hook of Object.keys(module.hooks)) if (!(HOOK_NAMES as readonly string[]).includes(hook)) throw new Error(`${name} fills ${hook}, which is no hook`)
     for (const step of module.hooks['run.step'] ?? []) if (!Number.isFinite(step.order)) throw new Error(`${name}'s step "${step.name}" stands at no order`)
     for (const route of module.hooks['app.route'] ?? []) if (!ROUTE_PATH.test(route.path)) throw new Error(`${name}'s route ${JSON.stringify(route.path)} is no route's path: /_ and a name`)
+    for (const command of module.hooks['cli.command'] ?? []) if (!COMMAND_NAME.test(command.name)) throw new Error(`${name}'s command ${JSON.stringify(command.name)} is no word of the openagent command: lower-case words joined by dashes`)
   }
 }
 

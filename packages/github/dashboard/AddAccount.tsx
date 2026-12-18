@@ -143,11 +143,6 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
           </div>
           <Waiting words={`Waiting for you at ${p.name}…`} />
         </>
-      ) : ended && p.refused !== undefined ? (
-        <p role="alert" className="flex items-start gap-2 text-sm">
-          <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
-          <span className="min-w-0">{`@${p.refused} wasn't added: in Safe Mode, the name must end in -agent. On ${p.name}, switch to your agents' account, then get a new code.`}</span>
-        </p>
       ) : ended ? (
         <p className="text-sm text-muted-foreground">{`No account was added: the login was given up at ${p.name}, its code ran out, or OpenAgent has that account already.`}</p>
       ) : error === undefined ? (
@@ -166,12 +161,8 @@ function Adding({ onClose }: { onClose: (added?: string) => void }) {
       {underWay && (
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>Sign in there as the account OpenAgent should use. Your own logins stay as they are.</p>
-          {p.unused !== undefined ? (
-            <p>Safe Mode is on: its name must end in -agent, like you-agent.</p>
-          ) : (
-            // Rom's advice, where the account is chosen: an agent's own account limits what a run can reach.
-            <p>An account of its own for your agents, with access to only what they need, is safer: name it like you-agent.</p>
-          )}
+          {/* Rom's advice, where the account is chosen: an agent's own account limits what a run can reach. */}
+          <p>An account of its own for your agents, with access to only what they need, is safer: name it like you-agent.</p>
         </div>
       )}
       {/* The presses at the right, the primary last, as every dialog has them. */}

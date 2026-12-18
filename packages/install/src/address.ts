@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises'
-import { VM_ADDRESS } from '@openagt/hooks'
 import { INSTALLED_ADDRESS } from '@openagt/hooks/secure-address'
 
 /**
@@ -13,13 +12,12 @@ import { INSTALLED_ADDRESS } from '@openagt/hooks/secure-address'
  */
 export const ADDRESS = INSTALLED_ADDRESS
 /**
- * The address the name points at: one of this computer's own, OpenAgent's alone, at which the
- * programs of its VM are reached too. The port rules then touch nothing else this computer sends
- * itself on ports 443 and 80 (a container a developer publishes there, say), as a rule for
- * `127.0.0.1` would.
+ * The address the name points at: one of this computer's own, the address's alone. The port rule
+ * then touches nothing else this computer sends itself on port 443 (a container a developer
+ * publishes there, say), as a rule for `127.0.0.1` would.
  */
-export const LOOPBACK_ADDRESS = VM_ADDRESS
-/** The port OpenAgent answers on, on this computer and in its VM. */
+export const LOOPBACK_ADDRESS = '127.0.0.42'
+/** The port OpenAgent answers on, on this computer and in the VM `@openagt/safe` makes. */
 export const DASHBOARD_PORT = 4200
 
 /** The end of the hosts line the install adds, which is how the uninstall finds it again. */

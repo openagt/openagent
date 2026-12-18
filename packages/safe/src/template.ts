@@ -1,4 +1,4 @@
-import { VM_ADDRESS } from '@openagt/hooks'
+import { VM_ADDRESS } from './address.js'
 import type { VmSize } from './size.js'
 
 // What the VM is made from, as Lima reads it (its template, YAML, of which JSON is a part): a plain

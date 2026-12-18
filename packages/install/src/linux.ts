@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { homedir, release } from 'node:os'
 import { dirname, join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
-import { ADDRESS, DASHBOARD_PORT, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
+import { ADDRESS, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
 import { addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
 import { PACKAGE_MANAGERS, installPackagesScript, packageManager, type PackageManager } from './packages.js'
 import type { Platform } from './platform.js'
@@ -114,18 +114,13 @@ export function dashboardLogo(dashboard: string): string {
   return join(dirname(createRequire(dashboard).resolve('@openagt/ui/package.json')), 'dist', 'dashboard-bundle', 'logo.svg')
 }
 
-/**
- * The nftables commands that send the address's port 443 to the dashboard's secure port, and its
- * port 80 to the OpenAgent in this computer's VM, however often they run. The second keeps the
- * address (`dnat`): `redirect` goes to `127.0.0.1`, where this computer's own dashboard answers.
- */
+/** The nftables commands that send the address's port 443 to the dashboard's secure port, however often they run. */
 export function portRule(): string {
   return [
     `add table ${PORT_TABLE}`,
     `flush table ${PORT_TABLE}`,
     `add chain ${PORT_TABLE} output { type nat hook output priority -100 ; }`,
     `add rule ${PORT_TABLE} output ip daddr ${LOOPBACK_ADDRESS} tcp dport 443 redirect to :${SECURE_PORT}`,
-    `add rule ${PORT_TABLE} output ip daddr ${LOOPBACK_ADDRESS} tcp dport 80 dnat to ${LOOPBACK_ADDRESS}:${DASHBOARD_PORT}`,
   ].join('; ')
 }
 
@@ -136,7 +131,7 @@ export function portRule(): string {
  */
 export function portUnit(): string {
   return `[Unit]
-Description=OpenAgent: ports 443 and 80 of ${ADDRESS}, to the dashboard and the VM's
+Description=OpenAgent: port 443 of ${ADDRESS}, to the dashboard
 After=nftables.service firewalld.service
 PartOf=nftables.service
 

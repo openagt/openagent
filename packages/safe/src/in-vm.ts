@@ -1,4 +1,5 @@
-import { IN_VM } from '@openagt/install'
+import { IN_VM, quoted } from '@openagt/install'
+import { SAFETY_FILE } from './safety.js'
 import { NETWORK } from './template.js'
 
 // What the computer's OpenAgent runs in the VM, as the VM's own user, who is its administrator.
@@ -6,8 +7,14 @@ import { NETWORK } from './template.js'
 /** The Node.js the VM's OpenAgent runs on: the newest of this major version, from nodejs.org, checked against its list of hashes. */
 const NODE = 'v24'
 
-/** OpenAgent put in a VM just made: Node.js, then OpenAgent's own install, which starts it with the VM. Run again, it does the same. */
+/**
+ * OpenAgent put in a VM just made: its safety file, which says it runs in the VM with Safe Mode on
+ * (`safety.ts`), Node.js, then OpenAgent's own install, which starts it with the VM. Run again, it
+ * does the same, and leaves the safety file as the VM's OpenAgent changed it.
+ */
 export const INSTALL_SCRIPT = `set -eu
+if [ -n "\${XDG_CONFIG_HOME:-}" ]; then safety="$XDG_CONFIG_HOME/${SAFETY_FILE}"; else safety="$HOME/.${SAFETY_FILE}"; fi
+if [ ! -e "$safety" ]; then mkdir -p "$(dirname "$safety")" && (umask 077 && printf '%s\\n' ${quoted(JSON.stringify({ safeMode: true, vm: 'inside' }))} > "$safety"); fi
 if ! command -v git >/dev/null; then sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git; fi
 if ! command -v node >/dev/null; then
   case $(uname -m) in aarch64) arch=arm64 ;; *) arch=x64 ;; esac
@@ -80,4 +87,19 @@ export function unpushedWords({ folder, commits, files, stashes }: Unpushed): st
   const counted = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : word === 'stash' ? 'es' : 's'}`
   const holds = [commits > 0 && `${counted(commits, 'commit')} not pushed`, files > 0 && `${counted(files, 'file')} not committed`, stashes > 0 && counted(stashes, 'stash')].filter(Boolean)
   return `${folder}: ${holds.join(', ')}`
+}
+
+/**
+ * Switch the plugin `name` on in the OpenAgent at `url`, as its Settings › Plugins does, through its
+ * own call: why not, in words, or nothing once it is on.
+ */
+export async function switchPluginOn(url: string, name: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(`${url}/_rpc/sendSwitchPlugin`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify([name, true]), signal: AbortSignal.timeout(10_000) })
+    const said = (await res.json().catch(() => ({}))) as { ret?: { ok: boolean; error?: string }; error?: string }
+    if (said.ret?.ok === true) return undefined
+    return said.ret?.error ?? said.error ?? `it answered ${res.status}`
+  } catch (err) {
+    return err instanceof Error ? err.message : String(err)
+  }
 }

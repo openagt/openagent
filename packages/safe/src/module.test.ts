@@ -1,10 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { beforeEach, test } from 'node:test'
-import { changeSafety } from '@openagt/hooks'
-import { fakeApp, fakeRun, memorySettings } from '@openagt/hooks/testing'
-import { PAUSED, VM_LINKS, module } from './module.js'
+import { existsSync } from 'node:fs'
+import { changeSafety, safetyPath } from './safety.js'
+import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
-beforeEach(() => changeSafety({ safeMode: false, vm: undefined, automationsPaused: undefined, seen: undefined }))
+beforeEach(() => changeSafety({ safeMode: false, vm: undefined, seen: undefined }))
 
 test('safe is an experimental plugin kept per computer, named Safe', () => {
   assert.equal(module.name, 'safe')
@@ -12,13 +13,24 @@ test('safe is an experimental plugin kept per computer, named Safe', () => {
   assert.match(module.plugin?.about ?? '', /^Experimental\./)
 })
 
-test("while the computer's VM is on, its own automations wait, until the person switches them back on", async () => {
-  const limit = () => module.hooks['automation.limit']!({ dir: '/projects/shop', agent: 'claude-code', accounts: [], now: 0, settings: memorySettings() })
-  assert.deepEqual(await limit(), {})
-  changeSafety({ vm: 'on', automationsPaused: true })
-  assert.deepEqual(await limit(), { reason: PAUSED })
-  changeSafety({ automationsPaused: undefined })
-  assert.deepEqual(await limit(), {}, 'switched back on, though the VM is on')
+test("it holds no automation: it says, on its page, to switch them off while the VM is on", () => {
+  assert.equal(module.hooks['automation.limit'], undefined)
+})
+
+test('`openagent vm` is its word of the openagent command', () => {
+  assert.deepEqual(module.hooks['cli.command']?.map(command => command.name), ['vm'])
+})
+
+test('`openagent --uninstall` waits while the computer has a VM, then takes off its safety file', async () => {
+  assert.equal(uninstallRefusal({}), undefined)
+  assert.equal(uninstallRefusal({ vm: 'deleted' }), undefined)
+  for (const vm of ['on', 'off'] as const) assert.match(uninstallRefusal({ vm })!, /Delete it first: `openagent vm delete`/)
+  changeSafety({ vm: 'on' })
+  assert.match((await module.hooks['app.uninstall']!.check!())!, /has a VM/)
+  changeSafety({ vm: 'deleted' })
+  assert.equal(await module.hooks['app.uninstall']!.check!(), undefined)
+  await module.hooks['app.uninstall']!.remove!()
+  assert.equal(existsSync(safetyPath()), false)
 })
 
 test("in the VM, each run's agent is told the address the person opens what it runs at; elsewhere, nothing", async () => {

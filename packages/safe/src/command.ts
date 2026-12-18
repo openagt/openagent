@@ -1,10 +1,11 @@
 import { spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 import { helpRows, helpText, unknownWord, usageError } from '@openagt/hooks/command'
-import { VM_ADDRESS } from '@openagt/hooks'
+import { VM_URL } from './address.js'
 import { unpushedWords } from './in-vm.js'
-import type { Needs } from './needs.js'
+import { ADDRESS_PLIST, macAddressRemoval, type Needs } from './needs.js'
 import { proposedSize, sizeAdvice, type VmSize } from './size.js'
 import { STEPS, deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type Machine, type VmState } from './vm.js'
 
@@ -52,6 +53,13 @@ const terminal: VmIO = {
         .on('error', reject)
         .on('close', code => (code === 0 ? resolve() : reject(new Error('sudo did not take the password, or a step it ran failed; it says which above.'))))
     }),
+}
+
+/** `openagent --uninstall` on a Mac: the VM's address taken off, as the administrator in this terminal. Nothing is asked where it was never given. */
+export async function removeMacAddress(io: Pick<VmIO, 'out' | 'admin'> = terminal): Promise<void> {
+  if (!existsSync(ADDRESS_PLIST)) return
+  io.out("◆ taking off the VM's address")
+  await io.admin({ words: ["take off the VM's address"], script: macAddressRemoval() })
 }
 
 /** `openagent vm`, typed with the words after it. */
@@ -139,8 +147,9 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
 }
 
 function opened(io: VmIO): number {
-  io.out(`◆ The VM is on. OpenAgent in it: https://openagent.build (or http://${VM_ADDRESS})`)
-  io.out('  It starts when you log in. OpenAgent on this computer is at http://localhost:4200, its automations paused.')
+  io.out(`◆ The VM is on. OpenAgent in it: ${VM_URL}`)
+  io.out('  It starts when you log in. OpenAgent on this computer stays at http://localhost:4200.')
+  io.out('  Its automations still run there, outside the VM: switch them off on the page Automations, and set them up again in the VM.')
   return 0
 }
 
@@ -159,7 +168,7 @@ function stateLines({ vm, answers, size, doing, failed }: VmState): string[] {
         : vm === 'off'
           ? 'The VM is stopped.'
           : answers
-            ? `The VM is on: https://openagent.build (or http://${VM_ADDRESS})`
+            ? `The VM is on: ${VM_URL}`
             : 'The VM is on, but the OpenAgent in it does not answer. It may be starting: ask again in a minute, or start it again with `openagent vm on`.'
   return [how, ...(size ? [`It has ${sizeWords(size)}.`] : []), ...(failed ? [`The last thing done with it failed (${failed.what}): ${failed.words}`] : [])]
 }

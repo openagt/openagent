@@ -1,14 +1,20 @@
-import { VM_ADDRESS } from '@openagt/hooks'
+/**
+ * Loopback-address helpers, for the RPC mount (rejecting a cross-origin page and a rebound `Host`).
+ */
+
+/** The `127.0.0.0/8` loopback range, in dotted-quad form. */
+const LOOPBACK_V4 = /^127(?:\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/
 
 /**
- * Whether `host` is a name this dashboard is opened at on its own computer, for the RPC mount, which
- * rejects a rebound `Host`: `localhost` and its two addresses, and the address the OpenAgent in a VM
- * is reached at from its computer. Each is an address, which no rebound name sends: a browser sends
- * 127.42.0.0 only to what listens there, the VM's forwarded ports, never to the computer's own
- * dashboard on 127.0.0.1. No other address of `127.0.0.0/8`.
+ * True when `host` is a loopback address the browser reaches without leaving the machine.
+ * A bind-all (`0.0.0.0`, `::`) or a routable address is not.
+ *
+ * The IPv4 check matches the whole `127.0.0.0/8` range but only as an address: a bare
+ * `startsWith('127.')` also accepts a *registrable name* like `127.evil.com`, which is exactly the
+ * rebound `Host` the DNS-rebinding guard exists to reject (it can resolve to `127.0.0.1`).
  */
-export function isOwnHost(host: string): boolean {
-  return ['localhost', '127.0.0.1', '::1', '[::1]', VM_ADDRESS].includes(host)
+export function isLoopbackHost(host: string): boolean {
+  return host === 'localhost' || host === '::1' || host === '[::1]' || LOOPBACK_V4.test(host)
 }
 
 /**

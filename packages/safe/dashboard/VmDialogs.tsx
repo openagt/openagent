@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { Check, CircleAlert, Loader2 } from 'lucide-react'
-import { Button, CopyButton, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, useModuleHost, usePolled } from '@openagt/ui/module'
+import { VM_URL } from '../src/address.js'
 import { sizeAdvice, wrongSize, type VmSize } from '../src/size.js'
 import { server, type Pressed, type SetUpAsks, type Step, type VmRead } from './calls.js'
 import { STEP_WORDS } from './steps.js'
 
 // The VM's popups: setting it up (its size, the password where one is asked, then its steps),
 // resizing it, and deleting it, which first says the work in it that is pushed nowhere.
-
-const INSTALL = 'npx @openagt/install'
 
 const wordsOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -42,13 +41,7 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
   if (vm.unable) {
     return (
       <div className="space-y-3 text-sm">
-        <p>{vm.unable.words.replace(`: run \`${INSTALL}\` in a terminal.`, '.')}</p>
-        {vm.unable.install && (
-          <p className="flex items-center gap-2">
-            <code className="rounded-md bg-muted px-2 py-1 font-mono">{INSTALL}</code>
-            <CopyButton text={INSTALL} label="Copy the command" />
-          </p>
-        )}
+        <p>{vm.unable.words}</p>
         {close}
       </div>
     )
@@ -62,12 +55,12 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
           The VM is on.
         </p>
         <p>OpenAgent in it is a fresh start: set it up there as you did here. It starts when you log in.</p>
-        <p className="text-muted-foreground">OpenAgent on this computer stays at http://localhost:4200, its automations paused.</p>
+        <p className="text-muted-foreground">OpenAgent on this computer stays at http://localhost:4200. Its automations still run there, outside the VM: switch them off on the page Automations, and set them up again in the VM.</p>
         <div className={cn('flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
-          <a href="https://openagent.build" target="_blank" rel="noreferrer" onClick={onClose} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <a href={VM_URL} target="_blank" rel="noreferrer" onClick={onClose} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             Open the VM
           </a>
         </div>

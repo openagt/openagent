@@ -1,9 +1,10 @@
 import { accessSync, constants, existsSync } from 'node:fs'
 import { userInfo } from 'node:os'
-import { installPackagesScript, installed, packageManager, quoted, type PackageManager } from '@openagt/install'
+import { installPackagesScript, installed, packageManager, plist, quoted, succeeds, type PackageManager } from '@openagt/install'
+import { VM_ADDRESS } from './address.js'
 
-// What running a VM needs of a Linux computer, put there by one script as the administrator. A Mac
-// has it all: Apple's own virtualization, and Lima.
+// What running a VM needs of a computer, put there by one script as the administrator: on Linux,
+// QEMU and the rest; on a Mac, which has Apple's own virtualization, only the VM's address.
 
 /** The programs the VM runs on, and the package that has each, by package manager and processor. */
 type Packages = Record<PackageManager, string>
@@ -75,4 +76,34 @@ function mayUseKvm(): boolean {
   } catch {
     return false
   }
+}
+
+/** What gives a Mac the VM's address at each of its starts: a launch daemon, the system's. A Mac has only `127.0.0.1` of its own until told more. */
+export const ADDRESS_LABEL = 'build.openagent.vm-address'
+export const ADDRESS_PLIST = `/Library/LaunchDaemons/${ADDRESS_LABEL}.plist`
+
+/** What a Mac lacks: the VM's address, from now on and at each of its starts. */
+export async function macNeeds(): Promise<Needs | undefined> {
+  if (existsSync(ADDRESS_PLIST) && (await succeeds('/bin/sh', ['-c', `/sbin/ifconfig lo0 | grep -q 'inet ${VM_ADDRESS} '`]))) return undefined
+  return { words: [`give this Mac the VM's address, ${VM_ADDRESS}`], script: macAddressScript() }
+}
+
+/** The script of {@link macNeeds}: the launch daemon, and the address now. */
+export function macAddressScript(): string {
+  return `set -e
+printf '%s' ${quoted(plist({ Label: ADDRESS_LABEL, ProgramArguments: ['/sbin/ifconfig', 'lo0', 'alias', VM_ADDRESS, 'up'], RunAtLoad: true }))} > ${ADDRESS_PLIST}
+chown root:wheel ${ADDRESS_PLIST}
+chmod 644 ${ADDRESS_PLIST}
+launchctl bootout system/${ADDRESS_LABEL} 2>/dev/null || true
+launchctl bootstrap system ${ADDRESS_PLIST}
+/sbin/ifconfig lo0 alias ${VM_ADDRESS} up
+`
+}
+
+/** What {@link macAddressScript} put on a Mac, taken off: by `openagent --uninstall`. */
+export function macAddressRemoval(): string {
+  return `launchctl bootout system/${ADDRESS_LABEL} 2>/dev/null || true
+/sbin/ifconfig lo0 -alias ${VM_ADDRESS} 2>/dev/null || true
+rm -f ${ADDRESS_PLIST}
+`
 }

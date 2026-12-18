@@ -1,67 +1,59 @@
 import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { changeSafety } from '@openagt/hooks'
-import { accountsRoot } from '@openagt/github'
+import type { GitAccounts } from '@openagt/hooks'
+import { changeSafety } from './safety.js'
 import { readReach } from './reach.js'
 import { OWN_FOUND_MS, REACH_MS, githubWarnings, outsideVm, type WarningsDeps } from './warnings.js'
 
-/** OpenAgent's accounts in this file's own config home. */
-function accounts(...logins: string[]): void {
-  rmSync(accountsRoot(), { recursive: true, force: true })
-  for (const login of logins) {
-    mkdirSync(join(accountsRoot(), login), { recursive: true })
-    writeFileSync(join(accountsRoot(), login, 'hosts.yml'), '')
-  }
-}
+/** What the modules give: OpenAgent's accounts, as `logins` says them in these tests. */
+const accounts = {} as GitAccounts
 
-const nothing: WarningsDeps = { own: async () => [], browsers: () => [], reach: async () => ({ private: [], writes: [] }), now: () => 0 }
+/** OpenAgent's GitHub logins, as the modules say them. */
+const with_ = (...logins: string[]): Pick<WarningsDeps, 'logins'> => ({ logins: async given => (assert.equal(given, accounts), logins) })
 
-beforeEach(() => {
-  accounts()
-  changeSafety({ safeMode: true })
-})
+const nothing: WarningsDeps = { logins: async () => [], own: async () => [], browsers: () => [], reach: async () => ({ private: [], writes: [] }), now: () => 0 }
+
+beforeEach(() => changeSafety({ safeMode: true }))
 after(() => changeSafety({ safeMode: false }))
 
 test('nothing is looked at while Safe Mode is off', async () => {
   changeSafety({ safeMode: false })
-  accounts('ann')
-  const warnings = githubWarnings({ ...nothing, own: async () => assert.fail('looked'), browsers: () => assert.fail('looked') })
-  assert.deepEqual(await warnings({}), [])
+  const warnings = githubWarnings({ ...nothing, ...with_('ann'), own: async () => assert.fail('looked'), browsers: () => assert.fail('looked') })
+  assert.deepEqual(await warnings({}, accounts), [])
 })
 
-test("the person's own accounts are critical, with how to end each; what an agent's account was given and a browser are not", async () => {
-  accounts('ann', 'ann-agent', 'bare-agent')
+test("the person's own accounts are critical, with how to end each, and so is an account of OpenAgent's not named for agents; what an agent's account was given and a browser are not", async () => {
   const warnings = githubWarnings({
     ...nothing,
-    own: async () => [{ place: 'gh', login: 'ann' }, { place: 'ssh', login: 'ann' }],
+    ...with_('ann', 'ann-agent', 'bare-agent'),
+    own: async () => [{ place: 'gh', login: 'ann' }, { place: 'ssh', login: 'ann' }, { place: 'gh', login: 'Ann-Agent' }],
     browsers: () => ['Chrome'],
     reach: async login => (login === 'ann-agent' ? { private: ['acme/app'], writes: ['vikejs/vike', 'vitejs/vite'] } : { private: [], writes: [] }),
   })
-  const said = await warnings({})
+  const said = await warnings({}, accounts)
   assert.deepEqual(
     said.map(({ id, critical, words }) => [id, critical === true, words]),
     [
-      ['account:ann', true, "@ann is in OpenAgent, and its name doesn't end in `-agent`."],
+      ['account:ann', true, "Agents use @ann, and its name doesn't end in `-agent`."],
       ['gh:ann', true, 'Agents can use @ann: `gh` is signed in on this computer.'],
       ['ssh:ann', true, 'Agents can use @ann: GitHub takes an SSH key of this computer.'],
       ['reach:ann-agent', false, '@ann-agent can read 1 private repo, and write to 2 repos of others.'],
       ['browser:Chrome', false, 'Chrome is signed in to GitHub on this computer.'],
     ],
+    "the gh login that is their agents' own account is none of the person's; theirs is said, though OpenAgent has it too",
   )
   assert.equal(said[1]!.detail, 'Run `gh auth logout --hostname github.com --user ann` in a terminal.')
   assert.deepEqual(said[3]!.list, ['acme/app (private)', 'vikejs/vike', 'vitejs/vite'])
+  assert.deepEqual(said[0]!.fix, { label: 'Open accounts', settings: 'accounts' })
 })
 
 test('a look is kept, and "Check again" looks now, SSH too; with a login found, the next look is a minute on', async () => {
-  accounts('ann-agent')
   let now = 0
   let found = true
   const asked: boolean[] = []
   let reads = 0
-  const warnings = githubWarnings({ ...nothing, now: () => now, own: async ssh => (asked.push(ssh), found ? [{ place: 'gh', login: 'ann' }] : []), reach: async () => (reads++, { private: [], writes: [] }) })
-  const ids = async (again?: true) => (await warnings(again ? { again } : {})).map(warning => warning.id)
+  const warnings = githubWarnings({ ...nothing, ...with_('ann-agent'), now: () => now, own: async ssh => (asked.push(ssh), found ? [{ place: 'gh', login: 'ann' }] : []), reach: async () => (reads++, { private: [], writes: [] }) })
+  const ids = async (again?: true) => (await warnings(again ? { again } : {}, accounts)).map(warning => warning.id)
   assert.deepEqual(await ids(), ['gh:ann'])
   assert.deepEqual(await ids(), ['gh:ann'])
   assert.deepEqual(asked, [false], 'kept')
@@ -80,14 +72,15 @@ test('a look is kept, and "Check again" looks now, SSH too; with a login found, 
 })
 
 test('an account GitHub does not answer for is said, and takes no other warning away', async () => {
-  accounts('ann-agent')
-  const said = await githubWarnings({ ...nothing, own: async () => [{ place: 'git' }], reach: async () => Promise.reject(new Error('HTTP 401')) })({})
+  const said = await githubWarnings({ ...nothing, ...with_('ann-agent'), own: async () => [{ place: 'git' }], reach: async () => Promise.reject(new Error('HTTP 401')) })({}, accounts)
   assert.deepEqual(said.map(warning => warning.words), ['Agents can use your GitHub account: git keeps its login on this computer.', "GitHub didn't say what @ann-agent can access."])
 })
 
 test('what an account reaches: every private repository, and the public ones of others it may write to', async () => {
-  const gh = async () => ['Ann-Agent/fork\tfalse\ttrue', 'ann-agent/notes\ttrue\ttrue', 'acme/app\ttrue\tfalse', 'vikejs/vike\tfalse\ttrue', 'acme/site\tfalse\tfalse', ''].join('\n')
-  assert.deepEqual(await readReach(gh, '/', 'ann-agent'), { private: ['acme/app', 'ann-agent/notes'], writes: ['vikejs/vike'] })
+  const asked: Record<string, string>[] = []
+  const gh = async (_args: string[], env: Record<string, string>) => (asked.push(env), ['Ann-Agent/fork\tfalse\ttrue', 'ann-agent/notes\ttrue\ttrue', 'acme/app\ttrue\tfalse', 'vikejs/vike\tfalse\ttrue', 'acme/site\tfalse\tfalse', ''].join('\n'))
+  assert.deepEqual(await readReach({ GH_CONFIG_DIR: '/accounts/ann-agent' }, 'ann-agent', gh), { private: ['acme/app', 'ann-agent/notes'], writes: ['vikejs/vike'] })
+  assert.deepEqual(asked, [{ GH_CONFIG_DIR: '/accounts/ann-agent' }], 'gh works as the account, as a run of it does')
 })
 
 test("on a computer whose VM is on, every page says that agents run here aren't in it, with a way to the VM", () => {
@@ -95,7 +88,7 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
   const [warning] = outsideVm({ vm: 'on' })
   assert.equal(warning?.critical, true)
   assert.equal(warning?.bar, "**NOT SAFE**: agents you run here don't run in the VM.")
-  assert.deepEqual(warning?.fix, { label: 'Open the VM', href: 'https://openagent.build' })
+  assert.deepEqual(warning?.fix, { label: 'Open the VM', href: 'http://127.42.0.0:4200' })
   assert.deepEqual(outsideVm({ vm: 'off' }), [], 'a VM stopped is not where agents run')
   assert.deepEqual(outsideVm({ vm: 'inside' }), [], 'in the VM, agents run there')
 })

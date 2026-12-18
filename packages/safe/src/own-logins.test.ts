@@ -9,6 +9,8 @@ import { browsersSignedIn, ghLogins, ownLogins, type Asked, type OwnLoginsDeps }
 // The person's own logins on this computer, as their programs say them: scripted here, none of a real one is asked.
 
 const temp = () => mkdtempSync(join(tmpdir(), 'openagent-own-'))
+/** A config home of its own, where the safety file keeps what SSH answered. */
+const home = () => ({ XDG_CONFIG_HOME: temp() })
 
 /** Programs that answer as scripted, by `<command> <first argument>`; the rest are not on the computer. */
 function programs(said: Record<string, Partial<NonNullable<Asked>>>, whose: OwnLoginsDeps['whose'] = async () => undefined): OwnLoginsDeps & { asked: string[] } {
@@ -40,7 +42,7 @@ test("gh's accounts are the ones whose login works, or that GitHub could not be 
   assert.deepEqual(await ghLogins(programs({})), [], 'no gh here')
 })
 
-test('each place is said with whose login it is: gh, git and SSH, but for an account of OpenAgent\'s', async () => {
+test('each place is said with whose login it is: gh, git and SSH', async () => {
   const deps = programs(
     {
       'gh auth status': { stdout: 'Logged in to github.com account ann (keyring)' },
@@ -50,12 +52,8 @@ test('each place is said with whose login it is: gh, git and SSH, but for an acc
     },
     async token => (token === 'secret-of-git' ? 'ann-work' : undefined),
   )
-  const root = temp()
-  assert.deepEqual(await ownLogins({ ssh: true, except: login => login === 'ann-agent', root }, deps), [
-    { place: 'gh', login: 'ann' },
-    { place: 'git', login: 'ann-work' },
-  ])
-  assert.deepEqual(await ownLogins({ ssh: true, except: () => false, root }, deps), [
+  const env = home()
+  assert.deepEqual(await ownLogins({ ssh: true, env }, deps), [
     { place: 'gh', login: 'ann' },
     { place: 'git', login: 'ann-work' },
     { place: 'ssh', login: 'ann-agent' },
@@ -64,35 +62,35 @@ test('each place is said with whose login it is: gh, git and SSH, but for an acc
 
 test("git answering with gh's own token is gh's login, said once; a token GitHub takes no more is none", async () => {
   const same = programs({ 'git credential': { stdout: 'username=ann\npassword=secret\n' }, 'gh auth token': { stdout: 'secret\n' } }, async () => 'ann')
-  assert.deepEqual(await ownLogins({ ssh: false, except: () => false, root: temp() }, same), [])
+  assert.deepEqual(await ownLogins({ ssh: false, env: home() }, same), [])
   const revoked = programs({ 'git credential': { stdout: 'username=ann\npassword=old\n' } })
-  assert.deepEqual(await ownLogins({ ssh: false, except: () => false, root: temp() }, revoked), [])
+  assert.deepEqual(await ownLogins({ ssh: false, env: home() }, revoked), [])
 })
 
 test('with GitHub not reached, what git keeps is still said: by the name beside it, or by none', async () => {
   const offline = async () => Promise.reject(new Error('fetch failed'))
-  const root = temp()
-  assert.deepEqual(await ownLogins({ ssh: false, except: () => false, root }, programs({ 'git credential': { stdout: 'username=ann\npassword=secret\n' } }, offline)), [{ place: 'git', login: 'ann' }])
-  assert.deepEqual(await ownLogins({ ssh: false, except: () => false, root }, programs({ 'git credential': { stdout: 'password=secret\n' } }, offline)), [{ place: 'git' }])
+  const env = home()
+  assert.deepEqual(await ownLogins({ ssh: false, env }, programs({ 'git credential': { stdout: 'username=ann\npassword=secret\n' } }, offline)), [{ place: 'git', login: 'ann' }])
+  assert.deepEqual(await ownLogins({ ssh: false, env }, programs({ 'git credential': { stdout: 'password=secret\n' } }, offline)), [{ place: 'git' }])
 })
 
-test('SSH is asked only when told to: what it answered stands until it is asked again', async () => {
-  const root = temp()
+test('SSH is asked only when told to: what it answered stands, in the safety file, until it is asked again', async () => {
+  const env = home()
   const greeted = programs({ 'ssh -T': { stderr: "Hi ann! You've successfully authenticated\n" } })
-  assert.deepEqual(await ownLogins({ ssh: true, except: () => false, root }, greeted), [{ place: 'ssh', login: 'ann' }])
+  assert.deepEqual(await ownLogins({ ssh: true, env }, greeted), [{ place: 'ssh', login: 'ann' }])
   const later = programs({ 'ssh -T': { stderr: 'git@github.com: Permission denied (publickey).\n' } })
-  assert.deepEqual(await ownLogins({ ssh: false, except: () => false, root }, later), [{ place: 'ssh', login: 'ann' }])
+  assert.deepEqual(await ownLogins({ ssh: false, env }, later), [{ place: 'ssh', login: 'ann' }])
   assert.ok(!later.asked.includes('ssh -T'))
-  assert.deepEqual(await ownLogins({ ssh: true, except: () => false, root }, later), [])
-  assert.deepEqual(await ownLogins({ ssh: false, except: () => false, root }, later), [])
+  assert.deepEqual(await ownLogins({ ssh: true, env }, later), [])
+  assert.deepEqual(await ownLogins({ ssh: false, env }, later), [])
 })
 
 test('a browser is signed in while its GitHub session cookie has not ended, whichever of its profiles holds it', () => {
   const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as { DatabaseSync: new (path: string) => { exec(sql: string): void } }
-  const home = temp()
+  const folder = temp()
   const cookies = (file: string, sql: string) => {
-    mkdirSync(dirname(join(home, file)), { recursive: true })
-    const db = new DatabaseSync(join(home, file))
+    mkdirSync(dirname(join(folder, file)), { recursive: true })
+    const db = new DatabaseSync(join(folder, file))
     db.exec(sql)
     return db
   }
@@ -100,15 +98,15 @@ test('a browser is signed in while its GitHub session cookie has not ended, whic
   const firefox = (rows: string) => `CREATE TABLE moz_cookies (host TEXT, name TEXT, expiry INTEGER); INSERT INTO moz_cookies VALUES ${rows}`
   const later = Date.now() + 86_400_000
   const inChrome = (ms: number) => `${BigInt(ms + 11_644_473_600_000) * 1000n}`
-  assert.deepEqual(browsersSignedIn(home), [])
+  assert.deepEqual(browsersSignedIn(folder), [])
   cookies('.config/google-chrome/Default/Cookies', chrome(`('github.com', 'logged_in', ${inChrome(later)}), ('example.com', 'user_session', ${inChrome(later)})`))
   // The browser runs: it holds its file all along.
   cookies('.config/google-chrome/Profile 2/Network/Cookies', chrome(`('github.com', 'user_session', ${inChrome(later)})`)).exec('PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE')
   cookies('.config/chromium/Default/Cookies', chrome(`('github.com', 'user_session', ${inChrome(Date.now() - 1000)})`))
   cookies('.mozilla/firefox/a.default/cookies.sqlite', firefox(`('github.com', 'user_session', ${Math.floor(later / 1000)})`))
-  mkdirSync(join(home, '.config/microsoft-edge/Default'), { recursive: true })
-  writeFileSync(join(home, '.config/microsoft-edge/Default/Cookies'), 'no database')
-  assert.deepEqual(browsersSignedIn(home), ['Chrome', 'Firefox'])
+  mkdirSync(join(folder, '.config/microsoft-edge/Default'), { recursive: true })
+  writeFileSync(join(folder, '.config/microsoft-edge/Default/Cookies'), 'no database')
+  assert.deepEqual(browsersSignedIn(folder), ['Chrome', 'Firefox'])
   cookies('Library/Application Support/Firefox/Profiles/b.default/cookies.sqlite', firefox(`('github.com', 'user_session', ${later})`))
-  assert.deepEqual(browsersSignedIn(home), ['Chrome', 'Firefox'])
+  assert.deepEqual(browsersSignedIn(folder), ['Chrome', 'Firefox'])
 })

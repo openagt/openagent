@@ -98,7 +98,7 @@ test('a VM has its presses, and deleting it lists first the work in it that is p
   render()
   expect(await screen.findByText('Running')).toBeTruthy()
   expect(screen.getByText('4 CPUs, 8 GB of memory, up to 100 GB of disk')).toBeTruthy()
-  expect(screen.getByRole('link', { name: 'Open the VM' }).getAttribute('href')).toBe('https://openagent.build')
+  expect(screen.getByRole('link', { name: 'Open the VM' }).getAttribute('href')).toBe('http://127.42.0.0:4200')
   fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
   await waitFor(() => expect(calls('stop')).toEqual([{}]))
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
@@ -115,13 +115,22 @@ test('in the VM, the page says agents are in one, with no switch for it', async 
   expect(screen.queryByRole('switch', { name: 'VM' })).toBeNull()
 })
 
-test("while the VM is on, the computer's automations wait, and a press switches them back on", async () => {
-  warnings = { items: [], whole: true, safeMode: true, vm: 'on', automationsPaused: true }
-  vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 } }
-  render()
-  expect(await screen.findByText('Automations on this computer are paused: your agents run in the VM now.')).toBeTruthy()
+test("while the VM is on, the page recommends switching the computer's own automations off on their page, and switches nothing itself", async () => {
   warnings = { items: [], whole: true, safeMode: true, vm: 'on' }
-  fireEvent.click(screen.getByRole('button', { name: 'Switch them back on' }))
-  await waitFor(() => expect(calls('resumeAutomations')).toEqual([{}]))
-  await waitFor(() => expect(screen.queryByText(/Automations on this computer are paused/)).toBeNull())
+  vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 } }
+  const host = fakeHost('@openagt/safe', { callComputer })
+  renderWithHost(<SafePage />, host)
+  const said = await screen.findByText(/Your automations on this computer still start agents here, outside the VM\. We recommend switching them off on the page/)
+  expect(said.textContent).toBe('Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page Automations, and setting them up again in the VM.')
+  const link = within(said).getByRole('link', { name: 'Automations' })
+  expect(link.getAttribute('href')).toBe('/automations')
+  fireEvent.click(link)
+  expect(host.openPage).toHaveBeenCalledWith('automations')
+  cleanup()
+  forgetRemembered()
+  warnings = { items: [], whole: true, safeMode: true, vm: 'off' }
+  vm = { vm: 'off', answers: false, room, size: { cpus: 4, memory: 8, disk: 100 } }
+  render()
+  expect(await screen.findByText('Stopped')).toBeTruthy()
+  await waitFor(() => expect(screen.queryByText(/Your automations on this computer/)).toBeNull())
 })

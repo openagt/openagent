@@ -80,19 +80,43 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.match(without.err.join('\n'), /unknown option/)
 })
 
-test("`openagent vm` hands the words after it to the distribution's VM command, and the help names it only where there is one", async () => {
-  const handed: string[][] = []
-  const vm = async (argv: string[]): Promise<number> => (handed.push(argv), 5)
-  const { io, out } = capture()
-  assert.equal(await runCli(['vm'], { distribution: DISTRIBUTION, io, vm }), 5)
-  assert.equal(await runCli(['vm', 'resize', '--memory', '8'], { distribution: DISTRIBUTION, io, vm }), 5)
-  assert.deepEqual(handed, [[], ['resize', '--memory', '8']])
-  assert.equal(await runCli(['--help'], { distribution: DISTRIBUTION, io, vm }), 0)
-  assert.match(out.join('\n'), /openagent vm +The virtual machine your agents run in/)
-  const without = capture()
-  assert.equal(await cli(['--help'], without.io), 0)
-  assert.doesNotMatch(without.out.join('\n'), /openagent vm/)
-  assert.equal(await cli(['vm'], without.io), 2, 'a distribution with no VM has no vm')
+test("a module's words run with what is typed after them and the help names them; --uninstall asks every module first, and each takes off its own once the install is done", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'openagent-cli-'))
+  const distribution = join(dir, 'distribution.mjs')
+  const acme: { handed: string[][]; refuse?: string; removed: number } = { handed: [], removed: 0 }
+  Object.assign(globalThis, { acme })
+  await writeFile(
+    distribution,
+    `export default [{ module: { name: 'acme', hooks: {
+  'cli.command': [{ name: 'vm', about: 'The VM of acme.', run: async argv => (globalThis.acme.handed.push(argv), 5) }],
+  'app.uninstall': { check: async () => globalThis.acme.refuse, remove: async () => void globalThis.acme.removed++ },
+} } }]
+`,
+  )
+  try {
+    const { io, out, err } = capture()
+    const installed: string[][] = []
+    const uninstall = async (argv: string[]): Promise<number> => (installed.push(argv), 0)
+    assert.equal(await runCli(['vm', 'resize', '--memory', '8'], { distribution, io }), 5)
+    assert.deepEqual(acme.handed, [['resize', '--memory', '8']])
+    assert.equal(await runCli(['--help'], { distribution, io }), 0)
+    assert.match(out.join('\n'), /openagent vm +The VM of acme\./)
+    assert.equal(await runCli(['nope'], { distribution, io }), 2, 'a word no module adds is unknown')
+    assert.match(err.join('\n'), /unknown command/)
+    acme.refuse = 'Delete the VM first.'
+    assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 1)
+    assert.deepEqual([installed, acme.removed], [[], 0], 'nothing is touched')
+    assert.match(err.join('\n'), /Delete the VM first\./)
+    delete acme.refuse
+    assert.equal(await runCli(['--uninstall', '--help'], { distribution, io, uninstall }), 0)
+    assert.equal(acme.removed, 0, 'its help is the install\'s alone')
+    assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
+    assert.deepEqual([installed, acme.removed], [[['--help'], []], 1])
+  } finally {
+    process.env[DISTRIBUTION_ENV] = DISTRIBUTION
+    Reflect.deleteProperty(globalThis, 'acme')
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test('parseArgs flags unknown options and bad values', () => {

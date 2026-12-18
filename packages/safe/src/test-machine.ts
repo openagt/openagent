@@ -38,6 +38,7 @@ export function fakeMachine(dir: string, overrides: Partial<Machine> = {}) {
     lima: async args => (did.push(`limactl ${args.join(' ')}`), args[0] === 'delete' && (vm = undefined), ''),
     inVm: async script => (did.push(script === 'true' ? 'in vm: true' : script.includes('@openagt/install') ? 'in vm: install' : script.includes('curl') ? 'in vm: reach' : 'in vm: unpushed'), script.includes('git -C') ? '1\t0\t0\tshop\n' : ''),
     answers: async () => runs,
+    switchOn: async () => void did.push('safe switched on in the VM'),
     room: async () => ({ cpus: 8, memory: 16, freeDisk: 200 }),
     ...overrides,
   }

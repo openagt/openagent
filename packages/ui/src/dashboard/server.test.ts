@@ -219,13 +219,13 @@ test('isSameOriginRequest: absent Origin passes, and the origin of this very ser
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://localhost:4200' })), true)
   assert.equal(isSameOriginRequest(req({ host: 'openagent.build', origin: 'https://openagent.build' })), true)
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://localhost:3000' })), false) // an app an agent made
-  assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://127.42.0.0:4200' })), false) // the VM's OpenAgent
+  assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://127.0.0.2:4200' })), false) // another address of this computer's
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://evil.com' })), false)
   assert.equal(isSameOriginRequest(req({ origin: 'http://localhost:4200' })), false) // no Host to be the same as
   assert.equal(isSameOriginRequest(req({ origin: 'not-a-url' })), false)
 })
 
-test('isExpectedHost: only a name of its own passes (DNS rebinding)', () => {
+test('isExpectedHost: only a loopback Host passes (DNS rebinding)', () => {
   // A plain HTTP request's: its connection holds no certificate.
   const req = (headers: Record<string, string>): IncomingMessage => ({ headers, socket: {} } as IncomingMessage)
   assert.equal(isExpectedHost(req({ host: '127.0.0.1:4200' })), true)

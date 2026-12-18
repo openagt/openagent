@@ -4,7 +4,7 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
-import { ADDRESS, DASHBOARD_PORT, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
+import { ADDRESS, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
 import { addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
 import type { Platform } from './platform.js'
 import { run, succeeds } from './run.js'
@@ -71,10 +71,9 @@ export function dashboardPlist(opts: { node: string; dashboard: string; home: st
   })
 }
 
-/** The rules that send the address's port 443 to the dashboard's secure port, and its port 80 to the OpenAgent in this Mac's VM. */
+/** The rule that sends the address's port 443 to the dashboard's secure port. */
 export function portRule(): string {
-  const rule = (port: number, to: string) => `rdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port ${port} -> ${to}\n`
-  return rule(443, `127.0.0.1 port ${SECURE_PORT}`) + rule(80, `${LOOPBACK_ADDRESS} port ${DASHBOARD_PORT}`)
+  return `rdr pass on lo0 inet proto tcp from any to ${LOOPBACK_ADDRESS} port 443 -> 127.0.0.1 port ${SECURE_PORT}\n`
 }
 
 /**

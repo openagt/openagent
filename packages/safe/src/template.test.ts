@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { VM_ADDRESS } from '@openagt/hooks'
+import { VM_ADDRESS } from './address.js'
 import { vmTemplate } from './template.js'
 
 const size = { cpus: 4, memory: 8, disk: 100 }

@@ -1,4 +1,5 @@
-import { changeSafety, readSafety, type Safety, type TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/hooks'
+import { changeSafety, readSafety, type Safety } from './safety.js'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { asksNoPassword, withPassword } from './admin.js'
 import { unpushedWords } from './in-vm.js'
@@ -22,7 +23,7 @@ function refused(caller: TeamCaller | undefined): Pressed | undefined {
   return caller && !caller.owner ? { ok: false, error: `Only @${caller.teamOwner} changes this.` } : undefined
 }
 
-/** Switch Safe Mode on or off, for every run and every account of this computer's from now on. */
+/** Switch Safe Mode on or off: what agents can reach here is looked at, and said, from now on. */
 export const setSafeMode = act(async (host: RpcComputerHost, { on }: { on: boolean }): Promise<Pressed> => {
   const no = refused(host.caller)
   if (no) return no
@@ -40,22 +41,14 @@ export interface WarningsRead extends Safety {
 const github = githubWarnings()
 
 /** Every warning; with `again`, each check looks now rather than answer what it found before ("Check again"). */
-export const warnings = read(async (_host: RpcComputerHost, { again }: { again?: boolean }): Promise<WarningsRead> => {
+export const warnings = read(async (host: RpcComputerHost, { again }: { again?: boolean }): Promise<WarningsRead> => {
   const safety = readSafety()
-  const looked = await github(again === true ? { again: true } : {}).then(
+  const looked = await github(again === true ? { again: true } : {}, host.accounts).then(
     items => ({ items, whole: true }),
     () => ({ items: [] as Warning[], whole: false }),
   )
   const items = [...outsideVm(safety), ...looked.items]
   return { ...safety, items: [...items.filter(item => item.critical), ...items.filter(item => !item.critical)], whole: looked.whole }
-})
-
-/** The computer's own automations run again, though its VM is on. */
-export const resumeAutomations = act(async (host: RpcComputerHost, _input: object): Promise<Pressed> => {
-  const no = refused(host.caller)
-  if (no) return no
-  changeSafety({ automationsPaused: undefined })
-  return { ok: true }
 })
 
 /** The page was opened: the first steps stop hinting at it. */
@@ -66,8 +59,8 @@ export const opened = act(async (_host: RpcComputerHost, _input: object): Promis
 
 /** The VM, or why this computer can have none. */
 export interface VmRead extends VmState {
-  /** Why there can be no VM here; `install`: until OpenAgent is installed on this computer. */
-  unable?: { words: string; install?: true }
+  /** Why there can be no VM here. */
+  unable?: { words: string }
   room?: Room
 }
 

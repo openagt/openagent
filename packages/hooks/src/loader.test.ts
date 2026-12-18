@@ -42,6 +42,7 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
   refused([{ module: defineModule({ name: 'github', hooks: { 'run.step': [{ order: Number.NaN, name: 'account', run: () => {} }] } }) }], /github's step "account" stands at no order/)
   refused([{ module: defineModule({ name: 'host-claude-web', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /host-claude-web's route "\/bridge" is no route's path/)
   refused([{ module: defineModule({ name: 'host-claude-web', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /host-claude-web's route "\/_bridge\/start" is no route's path/)
+  refused([{ module: defineModule({ name: 'safe', hooks: { 'cli.command': [{ name: '--vm', about: 'The VM.', run: async () => 0 }] } }) }], /safe's command "--vm" is no word of the openagent command/)
 })
 
 test("a run's steps go by order; at the same order, by the distribution's order, then by each module's own", async () => {

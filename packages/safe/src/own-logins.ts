@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process'
-import { readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { HOST, accountsRoot, isAccountDir, isGithubLogin, writeFile600 } from '@openagt/github'
+import { HOST } from './reach.js'
+import { changeSafety, readSafety } from './safety.js'
 
 // The person's own GitHub logins that agents can use on this computer: their `gh`, what git keeps
 // for github.com, their SSH keys; and the browsers signed in to GitHub. A run works as an account
@@ -14,7 +15,7 @@ import { HOST, accountsRoot, isAccountDir, isGithubLogin, writeFile600 } from '@
 /** Where a login of the person's was found. */
 export type LoginPlace = 'gh' | 'git' | 'ssh'
 
-/** A GitHub login agents can use on this computer that is none of OpenAgent's. */
+/** A GitHub login agents can use on this computer: the person's own, unless it is one of OpenAgent's. */
 export interface OwnLogin {
   place: LoginPlace
   /** Whose it is; none where GitHub could not be asked. */
@@ -43,7 +44,6 @@ const ASK_MS = 30_000
 function ownEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const own = { ...env }
   for (const name of ['GH_TOKEN', 'GITHUB_TOKEN', 'GIT_CONFIG_COUNT']) delete own[name]
-  if (own['GH_CONFIG_DIR'] !== undefined && isAccountDir(accountsRoot(env), own['GH_CONFIG_DIR'])) delete own['GH_CONFIG_DIR']
   return { ...own, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '', SSH_ASKPASS_REQUIRE: 'never', GCM_INTERACTIVE: 'never', GH_PROMPT_DISABLED: '1' }
 }
 
@@ -102,31 +102,20 @@ async function sshLogin({ ask }: OwnLoginsDeps): Promise<OwnLogin | undefined> {
 }
 
 /**
- * The logins of the person's that agents can use here, an account of OpenAgent's left out (`except`).
- * SSH is asked only with `ssh`: a key held by a password manager or a hardware key asks the person
- * at each use. What it answered is kept (`root`), and said until it is asked again.
+ * The GitHub logins agents can use here. SSH is asked only with `ssh`: a key held by a password
+ * manager or a hardware key asks the person at each use. What it answered is kept (the safety
+ * file's `sshLogin`), and said until it is asked again.
  */
-export async function ownLogins({ ssh, except, root = accountsRoot() }: { ssh: boolean; except: (login: string) => boolean; root?: string }, deps: OwnLoginsDeps = ownLoginsDeps): Promise<OwnLogin[]> {
-  const [gh, git, key] = await Promise.all([ghLogins(deps), gitLogin(deps), ssh ? sshLogin(deps) : keptSsh(root)])
-  if (ssh) keepSsh(root, key)
-  const found: OwnLogin[] = [...gh.map((login): OwnLogin => ({ place: 'gh', login })), ...(git ? [git] : []), ...(key ? [key] : [])]
-  return found.filter(({ login }) => login === undefined || !except(login))
+export async function ownLogins({ ssh, env = process.env }: { ssh: boolean; env?: NodeJS.ProcessEnv }, deps: OwnLoginsDeps = ownLoginsDeps): Promise<OwnLogin[]> {
+  const kept = readSafety(env).sshLogin
+  const [gh, git, key] = await Promise.all([ghLogins(deps), gitLogin(deps), ssh ? sshLogin(deps) : kept !== undefined && isGithubLogin(kept) ? ({ place: 'ssh', login: kept } as const) : undefined])
+  if (ssh && key?.login !== kept) changeSafety({ sshLogin: key?.login }, env)
+  return [...gh.map((login): OwnLogin => ({ place: 'gh', login })), ...(git ? [git] : []), ...(key ? [key] : [])]
 }
 
-const SSH_FILE = '.ssh-login'
-
-function keptSsh(root: string): OwnLogin | undefined {
-  try {
-    const login = readFileSync(join(root, SSH_FILE), 'utf8').trim()
-    return isGithubLogin(login) ? { place: 'ssh', login } : undefined
-  } catch {
-    return undefined
-  }
-}
-
-function keepSsh(root: string, found: OwnLogin | undefined): void {
-  if (found?.login === undefined) rmSync(join(root, SSH_FILE), { force: true })
-  else writeFile600(join(root, SSH_FILE), `${found.login}\n`)
+/** Whether `login` has the shape of a GitHub login. */
+function isGithubLogin(login: string): boolean {
+  return /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)
 }
 
 /** One line for each login found, with how it is ended. */

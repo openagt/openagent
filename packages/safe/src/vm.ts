@@ -4,12 +4,13 @@ import { chmod, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
-import { VM_ADDRESS, changeSafety, readSafety, readTeam, teamPath } from '@openagt/hooks'
-import { INSTALLED_ADDRESS, readSecureAddress } from '@openagt/hooks/secure-address'
+import { readTeam, teamPath } from '@openagt/hooks'
+import { VM_ADDRESS } from './address.js'
+import { changeSafety, readSafety } from './safety.js'
 import { DASHBOARD_PORT, answersAt, until } from '@openagt/install'
-import { INSTALL_SCRIPT, UNPUSHED_SCRIPT, reachScript, unpushedIn, type Unpushed } from './in-vm.js'
+import { INSTALL_SCRIPT, UNPUSHED_SCRIPT, reachScript, switchPluginOn, unpushedIn, type Unpushed } from './in-vm.js'
 import { createVm, fetchLima, inVm, lima, limaEnv, limaRelease, limactl, readVm, type LimaVm } from './lima.js'
-import { QEMU, linuxNeeds, type Needs } from './needs.js'
+import { QEMU, linuxNeeds, macNeeds, type Needs } from './needs.js'
 import { qemuScript } from './network.js'
 import { VM, vmPlaces, type VmPlaces } from './places.js'
 import { vmService, type VmProgram, type VmService } from './service.js'
@@ -70,6 +71,8 @@ export interface Machine {
   lima: (args: readonly string[], timeoutMs?: number) => Promise<string>
   inVm: (script: string, timeoutMs?: number) => Promise<string>
   answers: () => Promise<boolean>
+  /** Switch this plugin on in the VM's OpenAgent, as its Settings › Plugins does: why not, in words, or nothing once it is on. */
+  switchOn: () => Promise<string | undefined>
   room: () => Promise<Room>
 }
 
@@ -80,7 +83,7 @@ export function thisMachine(places: VmPlaces = vmPlaces()): Machine {
     platform: process.platform,
     places,
     service: vmService,
-    needs: async () => (process.platform === 'linux' ? linuxNeeds() : undefined),
+    needs: async () => (process.platform === 'linux' ? linuxNeeds() : process.platform === 'darwin' ? macNeeds() : undefined),
     network: async () => (process.platform === 'linux' ? writeQemu(places) : undefined),
     fetchLima,
     read: () => readVm(places),
@@ -88,6 +91,7 @@ export function thisMachine(places: VmPlaces = vmPlaces()): Machine {
     lima: (args, timeoutMs) => lima(args, { places, ...(timeoutMs !== undefined ? { timeoutMs } : {}) }),
     inVm: (script, timeoutMs) => inVm(script, { places, ...(timeoutMs !== undefined ? { timeoutMs } : {}) }),
     answers: () => answersAt(`http://${VM_ADDRESS}:${DASHBOARD_PORT}/`),
+    switchOn: () => switchPluginOn(`http://${VM_ADDRESS}:${DASHBOARD_PORT}`, 'safe'),
     room: async () => roomOf(await nearest(places.folder)),
   }
 }
@@ -98,13 +102,11 @@ async function nearest(path: string): Promise<string> {
   return there || dirname(path) === path ? path : nearest(dirname(path))
 }
 
-/** Why this computer can have no VM of OpenAgent's, in words; none when it can. `install`: until OpenAgent is installed on it. */
-export async function unable(env: NodeJS.ProcessEnv = process.env): Promise<{ words: string; install?: true } | undefined> {
+/** Why this computer can have no VM of OpenAgent's, in words; none when it can. */
+export async function unable(env: NodeJS.ProcessEnv = process.env): Promise<{ words: string } | undefined> {
   if (readSafety(env).vm === 'inside') return { words: 'This OpenAgent runs in a VM already.' }
   if (limaRelease() === undefined) return { words: 'For now OpenAgent sets up a VM on a Mac or on Linux only.' }
   if ((await readTeam(teamPath(env))).on) return { words: 'A computer shared by a team has no VM for now.' }
-  // The VM's OpenAgent opens at the install's address, and its programs at one the install gives the computer.
-  if ((await readSecureAddress(env).catch(() => undefined))?.name !== INSTALLED_ADDRESS) return { words: 'Install OpenAgent on this computer first: run `npx @openagt/install` in a terminal.', install: true }
   return undefined
 }
 
@@ -205,6 +207,8 @@ export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine =
       at('openagent')
       await machine.inVm(INSTALL_SCRIPT, 20 * MINUTE)
       if (!(await until(machine.answers, MINUTE))) throw new Error(`OpenAgent runs in the VM, but does not answer at http://${VM_ADDRESS}:${DASHBOARD_PORT} on this computer. Does another program here use port ${DASHBOARD_PORT}?`)
+      const refused = await machine.switchOn()
+      if (refused !== undefined) throw new Error(`OpenAgent runs in the VM, but Safe could not be switched on there: ${refused}`)
       at('closed')
       await assertClosedOff(machine)
     } catch (err) {
@@ -212,7 +216,7 @@ export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine =
       await service.off().catch(() => {})
       throw err
     }
-    changeSafety({ vm: 'on', automationsPaused: true })
+    changeSafety({ vm: 'on' })
     // The image the VM was made from is in it now.
     await rm(places.cache, { recursive: true, force: true })
   })
@@ -272,11 +276,11 @@ function assertVm(): 'on' | 'off' {
   return vm
 }
 
-/** The VM started, now and at each login; this computer's own automations pause, as agents run in it now. */
+/** The VM started, now and at each login. */
 export async function startVm(machine: Machine = thisMachine()): Promise<void> {
   assertVm()
   await work(machine, 'start', async () => {
-    changeSafety({ vm: 'on', automationsPaused: true })
+    changeSafety({ vm: 'on' })
     await run(machine)
   })
 }
@@ -286,11 +290,11 @@ async function run(machine: Machine): Promise<void> {
   if (!(await until(machine.answers, 5 * MINUTE))) throw new Error('The VM started, but the OpenAgent in it does not answer.')
 }
 
-/** The VM stopped, and kept: it starts at no login until it is started again. This computer's automations go on. */
+/** The VM stopped, and kept: it starts at no login until it is started again. */
 export async function stopVm(machine: Machine = thisMachine()): Promise<void> {
   assertVm()
   await work(machine, 'stop', async () => {
-    changeSafety({ vm: 'off', automationsPaused: undefined })
+    changeSafety({ vm: 'off' })
     await machine.service.off()
   })
 }
@@ -323,7 +327,7 @@ export async function deleteVm(machine: Machine = thisMachine()): Promise<void> 
   await work(machine, 'delete', async () => {
     await machine.service.off()
     await machine.lima(['delete', '--force', VM], 5 * MINUTE)
-    changeSafety({ vm: 'deleted', automationsPaused: undefined })
+    changeSafety({ vm: 'deleted' })
   })
   await rm(machine.places.folder, { recursive: true, force: true })
 }

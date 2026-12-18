@@ -1,27 +1,35 @@
-import { homedir } from 'node:os'
-import { readSafety, type Safety } from '@openagt/hooks'
-import { accountDir, accountLogins, accountsRoot, asAccount, nodeGhRunner, unusedLogins } from '@openagt/github'
-import type { Warning, WarningsArgs } from './warning.js'
+import { sameLogin, type GitAccounts } from '@openagt/hooks'
+import { VM_URL } from './address.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
-import { readReach, type Reach } from './reach.js'
+import { HOST, readReach, type Reach } from './reach.js'
+import { isAgentLogin, readSafety, type Safety } from './safety.js'
+import type { Warning, WarningsArgs } from './warning.js'
 
 // What the page `/safe` and the red bar warn of: on a computer whose VM is on, that agents run
-// here; and while Safe Mode is on, the person's own GitHub accounts agents can use here, each
-// critical, and what their agents' accounts were given. Off, GitHub is not looked at. Every page
+// here; and while Safe Mode is on, every GitHub login agents can use here that is not one of their
+// own, each critical, and what their accounts were given. Nothing is blocked: it is said. OpenAgent's
+// accounts are the ones the modules say (`account.access`). Off, GitHub is not looked at. Every page
 // asks every few seconds, so each look is kept.
 
 /** What the warnings look with; a test gives its own. */
 export interface WarningsDeps {
+  /** OpenAgent's GitHub logins. */
+  logins: (accounts: GitAccounts) => Promise<string[]>
   own: (ssh: boolean) => Promise<OwnLogin[]>
   browsers: () => string[]
-  reach: (login: string) => Promise<Reach>
+  reach: (login: string, accounts: GitAccounts) => Promise<Reach>
   now: () => number
 }
 
 const realDeps: WarningsDeps = {
-  own: ssh => ownLogins({ ssh, except: login => accountLogins(accountsRoot()).some(one => one.toLowerCase() === login.toLowerCase()) }),
+  logins: async accounts => (await accounts.hosts()).filter(at => at.host === HOST).flatMap(at => at.logins),
+  own: ssh => ownLogins({ ssh }),
   browsers: () => browsersSignedIn(),
-  reach: login => readReach(asAccount(nodeGhRunner(), accountDir(accountsRoot(), login)), homedir(), login),
+  reach: async (login, accounts) => {
+    const as = await accounts.runAs(undefined, login)
+    if (as === undefined || !as.ok) throw new Error(as?.ok === false ? as.error : `No module gives @${login}.`)
+    return readReach(as.env, login)
+  },
   now: Date.now,
 }
 
@@ -61,14 +69,14 @@ export function outsideVm({ vm }: Pick<Safety, 'vm'>): Warning[] {
       words: "Agents you run here don't run in the VM.",
       detail: 'They can reach your files and logins. Run them in the VM instead.',
       bar: "**NOT SAFE**: agents you run here don't run in the VM.",
-      fix: { label: 'Open the VM', href: 'https://openagent.build' },
+      fix: { label: 'Open the VM', href: VM_URL },
     },
   ]
 }
 
 /** GitHub's warnings, each look kept for a while. */
-export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: WarningsArgs) => Promise<Warning[]> {
-  const { own, browsers, reach, now } = { ...realDeps, ...deps }
+export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: WarningsArgs, accounts: GitAccounts) => Promise<Warning[]> {
+  const { logins, own, browsers, reach, now } = { ...realDeps, ...deps }
   const here = keptFor(
     async again => ({ logins: await own(again), browsers: browsers() }),
     found => (found.logins.length > 0 ? OWN_FOUND_MS : OWN_MS),
@@ -76,19 +84,20 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
   )
   // Each account's own: one whose login GitHub takes no more says so, and the others are still said.
   const reached = new Map<string, (again: boolean) => Promise<Reach | { failed: true }>>()
-  const reachOf = (login: string) => {
+  const reachOf = (login: string, accounts: GitAccounts) => {
     let read = reached.get(login)
-    if (!read) reached.set(login, (read = keptFor(() => reach(login).catch(() => ({ failed: true as const })), found => ('failed' in found ? OWN_FOUND_MS : REACH_MS), now)))
+    if (!read) reached.set(login, (read = keptFor(() => reach(login, accounts).catch(() => ({ failed: true as const })), found => ('failed' in found ? OWN_FOUND_MS : REACH_MS), now)))
     return read
   }
-  return async ({ again = false }) => {
+  return async ({ again = false }, accounts) => {
     if (!readSafety().safeMode) return []
-    const root = accountsRoot()
-    const [found, accounts] = await Promise.all([here(again), Promise.all(accountLogins(root).map(async login => ({ login, reach: await reachOf(login)(again) })))])
+    const theirs = await logins(accounts)
+    const [found, reaches] = await Promise.all([here(again), Promise.all(theirs.map(async login => ({ login, reach: await reachOf(login, accounts)(again) })))])
     return [
-      ...unusedLogins(root).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `@${login} is in OpenAgent, and its name doesn't end in \`-agent\`.`, detail: "OpenAgent doesn't use it in Safe Mode, but agents can still find its login on this computer. Remove it.", fix: { label: 'Open accounts', settings: 'accounts' } })),
-      ...found.logins.map((login): Warning => ({ id: `${login.place}:${login.login ?? ''}`, critical: true, ...ownLoginWords(login) })),
-      ...accounts.flatMap(({ login, reach }) => reachWarning(login, reach)),
+      ...theirs.filter(login => !isAgentLogin(login)).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `Agents use @${login}, and its name doesn't end in \`-agent\`.`, detail: 'It may be your own account. Add your agents\' own account, named like you-agent, and remove this one.', fix: { label: 'Open accounts', settings: 'accounts' } })),
+      // A login of the person's that is their agents' own account in OpenAgent is no login of theirs.
+      ...found.logins.filter(({ login }) => login === undefined || !theirs.some(one => isAgentLogin(one) && sameLogin(one, login))).map((login): Warning => ({ id: `${login.place}:${login.login ?? ''}`, critical: true, ...ownLoginWords(login) })),
+      ...reaches.flatMap(({ login, reach }) => reachWarning(login, reach)),
       ...found.browsers.map((name): Warning => ({ id: `browser:${name}`, words: `${name} is signed in to GitHub on this computer.`, detail: 'Agents run as you here, so they could use that browser. In a VM or on a second computer, they can\'t.' })),
     ]
   }

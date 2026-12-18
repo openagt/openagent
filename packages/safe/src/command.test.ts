@@ -1,11 +1,9 @@
 import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, test } from 'node:test'
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSafety, readSafety } from '@openagt/hooks'
+import { changeSafety, readSafety } from './safety.js'
 import { runVmCommand, sizeWords, type VmIO } from './command.js'
 import { fakeMachine } from './test-machine.js'
 
@@ -13,8 +11,7 @@ let dir: string
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'vm-command-'))
-  changeSafety({ safeMode: false, vm: undefined, automationsPaused: undefined })
-  await rm(join(process.env.XDG_CONFIG_HOME!, 'openagent-address'), { recursive: true, force: true })
+  changeSafety({ safeMode: false, vm: undefined })
 })
 afterEach(() => rm(dir, { recursive: true, force: true }))
 
@@ -27,48 +24,29 @@ function terminal(yes = false) {
   return { io, out, err, admin }
 }
 
-/** The computer installed as `npx @openagt/install` installs it: a certificate for openagent.build, in this test's config folder. */
-function installed(): void {
-  const at = join(process.env.XDG_CONFIG_HOME!, 'openagent-address')
-  mkdirSync(at, { recursive: true })
-  writeFileSync(join(dir, 'openssl.cnf'), '[req]\ndistinguished_name = dn\nprompt = no\n[dn]\nCN = openagent.build\n[ext]\nsubjectAltName = DNS:openagent.build\n')
-  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(at, 'key.pem'), '-out', join(at, 'cert.pem'), '-days', '1', '-config', join(dir, 'openssl.cnf'), '-extensions', 'ext'], { stdio: 'ignore' })
-}
-
 test('`openagent vm on` sets the VM up at half of the computer, asks the password in the terminal for what is missing, and says each step', async () => {
-  installed()
   const { machine } = fakeMachine(dir)
   const { io, out, admin } = terminal()
   assert.equal(await runVmCommand(['on'], io, machine), 0)
   assert.deepEqual(admin, [['install QEMU']])
   assert.equal(out[0], '◆ Setting up a VM for your agents: 4 CPUs, 8 GB of memory, up to 100 GB of disk')
   assert.ok(out.includes("◆ Checking that the VM can't reach programs on this computer"))
-  assert.match(out.join('\n'), /The VM is on\. OpenAgent in it: https:\/\/openagent\.build \(or http:\/\/127\.42\.0\.0\)/)
+  assert.match(out.join('\n'), /The VM is on\. OpenAgent in it: http:\/\/127\.42\.0\.0:4200\n  It starts when you log in\. OpenAgent on this computer stays at http:\/\/localhost:4200\.\n  Its automations still run there, outside the VM: switch them off on the page Automations, and set them up again in the VM\./)
   assert.equal(readSafety().vm, 'on')
   const again = terminal()
   assert.equal(await runVmCommand([], again.io, machine), 0)
-  assert.equal(again.out[0], 'The VM is on: https://openagent.build (or http://127.42.0.0)')
+  assert.equal(again.out[0], 'The VM is on: http://127.42.0.0:4200')
   assert.equal(again.out[1], 'It has 2 CPUs, 4 GB of memory, up to 20 GB of disk.')
 })
 
 test('a size below what is recommended is said, and set up all the same', async () => {
-  installed()
   const { machine } = fakeMachine(dir)
   const { io, out } = terminal()
   assert.equal(await runVmCommand(['on', '--memory', '2', '--disk', '8'], io, machine), 0)
   assert.equal(out[1], '  We recommend at least 4 GB of memory and 10 GB of free disk.')
 })
 
-test('without OpenAgent installed, `openagent vm on` says to install it first', async () => {
-  const { machine, did } = fakeMachine(dir)
-  const { io, err } = terminal()
-  assert.equal(await runVmCommand(['on'], io, machine), 1)
-  assert.deepEqual(err, ['Install OpenAgent on this computer first: run `npx @openagt/install` in a terminal.'])
-  assert.deepEqual(did, [])
-})
-
 test('`openagent vm delete` lists the work not pushed and deletes only once the person says yes', async () => {
-  installed()
   const { machine } = fakeMachine(dir)
   await runVmCommand(['on'], terminal().io, machine)
   const no = terminal(false)
@@ -82,7 +60,6 @@ test('`openagent vm delete` lists the work not pushed and deletes only once the 
 })
 
 test('`off`, `resize` and wrong words', async () => {
-  installed()
   const { machine } = fakeMachine(dir)
   const { io, out, err } = terminal()
   assert.equal(await runVmCommand(['resize', '--memory', '8'], io, machine), 1)

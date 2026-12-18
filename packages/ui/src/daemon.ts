@@ -1,7 +1,6 @@
 import { withLocalBin } from './local-bin.js'
 import { refreshLoginShellPath } from './shell-path.js'
 import { startDashboard, type Dashboard } from './dashboard/server.js'
-import { ownUrl } from './dashboard/vm-address.js'
 import { createProjectRuntime } from './daemon-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
@@ -47,7 +46,7 @@ export interface DaemonState {
   pid: number
   /** The port the dashboard is bound to. */
   port: number
-  /** The URL to open: the secure address's when it is answered and not its VM's, else the plain one. */
+  /** The URL to open: the secure address's when it is answered, else the plain one. */
   url: string
   /** ISO timestamp the daemon started. */
   startedAt: string
@@ -157,7 +156,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
 
   try {
     const actualPort = Number(new URL(dashboard.url).port) || port
-    opts.onListening?.({ pid: process.pid, port: actualPort, url: ownUrl(env, actualPort, dashboard.secureUrl) ?? dashboard.url, startedAt: new Date().toISOString() })
+    opts.onListening?.({ pid: process.pid, port: actualPort, url: dashboard.secureUrl ?? dashboard.url, startedAt: new Date().toISOString() })
   } catch (err) {
     // Startup failed after the port was bound. Tear the server down, or it keeps the event loop
     // alive: a zombie process squatting the port.

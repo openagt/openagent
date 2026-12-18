@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSafety, readSafety } from '@openagt/hooks'
+import { changeSafety, readSafety } from './safety.js'
 import { fakeMachine } from './test-machine.js'
 import { deleteVm, resizeVm, setUpVm, startVm, stopVm, unpushedWork, vmState, type Step } from './vm.js'
 
@@ -11,21 +11,21 @@ let dir: string
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'vm-'))
-  changeSafety({ safeMode: false, vm: undefined, automationsPaused: undefined })
+  changeSafety({ safeMode: false, vm: undefined })
 })
 afterEach(() => rm(dir, { recursive: true, force: true }))
 
 const size = { cpus: 2, memory: 4, disk: 20 }
 
-test("the set-up installs what is missing as the administrator, makes the VM, starts it, puts OpenAgent in it, and checks it is closed off: only then is the computer's VM on, its automations paused", async () => {
+test("the set-up installs what is missing as the administrator, makes the VM, starts it, puts OpenAgent in it with this plugin on, and checks it is closed off: only then is the computer's VM on", async () => {
   const { machine, did } = fakeMachine(dir)
   const steps: Step[] = []
   const asked: string[][] = []
   await setUpVm({ size, admin: async needs => void asked.push(needs.words), onStep: step => steps.push(step) }, machine)
   assert.deepEqual(steps, ['needs', 'lima', 'create', 'start', 'openagent', 'closed'])
   assert.deepEqual(asked, [['install QEMU']])
-  assert.deepEqual(did, ['lima fetched', 'service off', 'network', 'create qemu', 'service on: --tty=false start --foreground openagent', 'in vm: true', 'in vm: install', 'in vm: reach'])
-  assert.deepEqual(readSafety(), { safeMode: false, vm: 'on', automationsPaused: true })
+  assert.deepEqual(did, ['lima fetched', 'service off', 'network', 'create qemu', 'service on: --tty=false start --foreground openagent', 'in vm: true', 'in vm: install', 'safe switched on in the VM', 'in vm: reach'])
+  assert.deepEqual(readSafety(), { safeMode: false, vm: 'on' })
   assert.deepEqual(await vmState(machine), { vm: 'on', answers: true, size })
   await assert.rejects(setUpVm({ size, admin: async () => {} }, machine), /has a VM already/)
 })
@@ -44,7 +44,13 @@ test('a size the computer cannot give is refused before anything is done', async
   assert.deepEqual(did, [])
 })
 
-test('stopped, the VM is kept and the computer runs its automations again; started, they pause again', async () => {
+test("a VM's OpenAgent that will not switch this plugin on fails the set-up, saying why", async () => {
+  const { machine } = fakeMachine(dir, { switchOn: async () => 'no plugin safe' })
+  await assert.rejects(setUpVm({ size, admin: async () => {} }, machine), /OpenAgent runs in the VM, but Safe could not be switched on there: no plugin safe/)
+  assert.equal(readSafety().vm, undefined)
+})
+
+test('stopped, the VM is kept; started, it is on again', async () => {
   const { machine, did } = fakeMachine(dir)
   await setUpVm({ size, admin: async () => {} }, machine)
   did.length = 0
@@ -53,7 +59,7 @@ test('stopped, the VM is kept and the computer runs its automations again; start
   assert.deepEqual(await vmState(machine), { vm: 'off', answers: false, size })
   assert.equal(await unpushedWork(machine), undefined, "a stopped VM's work isn't listed")
   await startVm(machine)
-  assert.deepEqual(readSafety(), { safeMode: false, vm: 'on', automationsPaused: true })
+  assert.deepEqual(readSafety(), { safeMode: false, vm: 'on' })
   assert.deepEqual(did, ['service off', 'service on: --tty=false start --foreground openagent'])
 })
 

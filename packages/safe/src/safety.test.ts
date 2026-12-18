@@ -3,8 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSafety, readSafety, safetyPath } from './safety-file.js'
-import { isAgentLogin } from './safety.js'
+import { changeSafety, isAgentLogin, readSafety, safetyPath } from './safety.js'
 
 const home = () => ({ XDG_CONFIG_HOME: mkdtempSync(join(tmpdir(), 'openagent-safety-')) })
 
@@ -12,8 +11,8 @@ test('off with no VM until the person says otherwise, and a change keeps the res
   const env = home()
   assert.deepEqual(readSafety(env), { safeMode: false })
   assert.deepEqual(changeSafety({ safeMode: true }, env), { safeMode: true })
-  assert.deepEqual(changeSafety({ vm: 'on', automationsPaused: true }, env), { safeMode: true, vm: 'on', automationsPaused: true })
-  assert.deepEqual(changeSafety({ automationsPaused: undefined }, env), { safeMode: true, vm: 'on' })
+  assert.deepEqual(changeSafety({ vm: 'on', sshLogin: 'ann' }, env), { safeMode: true, vm: 'on', sshLogin: 'ann' })
+  assert.deepEqual(changeSafety({ sshLogin: undefined }, env), { safeMode: true, vm: 'on' })
   assert.deepEqual(changeSafety({ vm: undefined }, env), { safeMode: true })
   assert.equal(statSync(safetyPath(env)).mode & 0o777, 0o600)
 })

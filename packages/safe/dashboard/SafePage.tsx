@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
 import { Badge, Button, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { VM_URL } from '../src/address.js'
 import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
 import { DOING_WORDS, STEP_WORDS } from './steps.js'
@@ -34,7 +35,7 @@ export function SafePage() {
             <SafeModeRow read={read} onSwitched={look} />
             {inVm ? <InVmRow /> : <VmRow vm={vm.value} reload={vm.reload} />}
           </Panel>
-          {read?.automationsPaused && <PausedRow onSwitched={look} />}
+          {read?.vm === 'on' && <AutomationsRow />}
         </PanelGroup>
         <Warnings read={read} looking={looking} look={look} />
       </div>
@@ -42,30 +43,20 @@ export function SafePage() {
   )
 }
 
-/** While the VM is on, the computer's own automations wait: its agents run in the VM now. */
-function PausedRow({ onSwitched }: { onSwitched: () => Promise<void> }) {
+/**
+ * While the VM is on, this computer's own automations still start agents here, outside it: Safe
+ * switches nothing off, it recommends (they are the scheduler's, on its page Automations).
+ */
+function AutomationsRow() {
   const host = useModuleHost()
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState<string>()
-  const resume = async () => {
-    setBusy(true)
-    const done = await server(host).resumeAutomations({}).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
-    setFailed(done.ok ? undefined : done.error)
-    await onSwitched()
-    setBusy(false)
-  }
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-sm text-muted-foreground">
-      <span>Automations on this computer are paused: your agents run in the VM now.</span>
-      <Button size="sm" variant="ghost" loading={busy} onClick={() => void resume()}>
-        Switch them back on
-      </Button>
-      {failed !== undefined && (
-        <span role="alert" className="text-danger">
-          {failed}
-        </span>
-      )}
-    </div>
+    <p className="px-1 text-sm text-muted-foreground">
+      Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page{' '}
+      <a href={host.pageHref('automations')} onClick={event => (event.preventDefault(), host.openPage('automations'))} className="font-medium text-primary hover:underline">
+        Automations
+      </a>
+      , and setting them up again in the VM.
+    </p>
   )
 }
 
@@ -216,7 +207,7 @@ function VmLine({ vm }: { vm: VmRead }) {
       <Badge tone={tone}>{words}</Badge>
       {size && <span>{size}</span>}
       {vm.vm === 'on' && vm.answers && (
-        <a href="https://openagent.build" target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
+        <a href={VM_URL} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">
           Open the VM
         </a>
       )}
