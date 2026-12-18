@@ -39,6 +39,13 @@ test("its skill tells a woken agent to answer every comment of its own pull requ
   assert.match(skill, /A question your work answered.* gets that answer there too, not only in your final message/)
 })
 
+test("its skill's rule against gh is about comments: a run updates its own pull request's title and body itself when its work changes what it does (#2856)", async () => {
+  // #2839's agent read "Post on it only with your git host skill's comment command, never with `gh`" as covering the pull request's title and body, and left them stale.
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /^Comment on it only with your git host skill's comment command, never with `gh`/m)
+  assert.match(skill, /That is about comments only: when your work changes what your own pull request does, you update its title and body yourself, as your git host skill says\./)
+})
+
 test('its row lets 4 runs work at once, each on a thread of its own: one busy thread holds up no other', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: 4\n/m)
