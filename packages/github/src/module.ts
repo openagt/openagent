@@ -362,6 +362,9 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
   ctx.facts.github = { ...ctx.facts.github, account: working.login }
 }
 
+/** The id of the onboarding card's step that connects GitHub: the item about the run to start that says it again names it. */
+const ACCOUNT_STEP = 'no-account'
+
 /**
  * What runs need on GitHub, as the onboarding card says it: gh, an account of OpenAgent's own, or a login GitHub still takes. Its fix is the dialog
  * that adds an account, which installs gh first where it is missing.
@@ -370,14 +373,14 @@ export function accountsMissing({ installed, accounts }: Pick<GithubAccounts, 'i
   if (installed && accounts.length > 0 && accounts.every(account => account.ok)) return []
   const words = !installed ? 'gh, the tool for GitHub, is not installed.' : accounts.length === 0 ? 'OpenAgent pushes and opens pull requests with an account of its own, never your own login.' : 'GitHub no longer takes a login: add it again.'
   const label = !installed ? 'Install gh' : accounts.length === 0 ? 'Add a GitHub account' : 'Add your GitHub account again'
-  return [{ kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', detail: words, fix: { label, action: ADD_ACCOUNT } }]
+  return [{ kind: 'setup', scope: 'computer', id: ACCOUNT_STEP, words: 'Connect GitHub', detail: words, fix: { label, action: ADD_ACCOUNT } }]
 }
 
 /**
  * What stops a run the box would start in a project on GitHub, with no account named for it: OpenAgent
  * has no GitHub account to push and open its pull request as. Said as a step, its press the dialog
  * that adds one, where the run's check said it as a line to read (`problem`, left out where this is
- * said). An account the session names is the check's to say, by its name.
+ * said), and the card's step it says again (`step`). An account the session names is the check's to say, by its name.
  */
 export function runAccountMissing(named: string | undefined, { accounts }: Pick<GithubAccounts, 'accounts'>): AttentionItem[] {
   if (named !== undefined || accounts.length > 0) return []
@@ -386,10 +389,11 @@ export function runAccountMissing(named: string | undefined, { accounts }: Pick<
       kind: 'setup',
       scope: 'run',
       id: 'run-account',
-      words: 'Connect GitHub to start a session',
+      words: 'Connect GitHub',
       detail: 'OpenAgent pushes and opens pull requests with a GitHub account of its own, never your own login.',
       fix: { label: 'Connect GitHub', action: ADD_ACCOUNT },
       problem: NO_ACCOUNT,
+      step: ACCOUNT_STEP,
     },
   ]
 }
