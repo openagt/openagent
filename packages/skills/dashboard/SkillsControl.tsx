@@ -1,16 +1,22 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Check, Puzzle, Settings2 } from 'lucide-react'
 import {
+  DropdownMenu,
   DropdownMenuCheckboxItem,
+  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
   SetupChip,
   SetupLine,
-  SetupSaid,
+  SetupRow,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   inWords,
   nextRunAgain,
   pluginsAgain,
@@ -31,7 +37,8 @@ import { readSkillChoices, type SkillChoices } from './calls.js'
 // plugins in Settings, and the Skills page. The picks are the run's options (`plugins.without`,
 // `skills.installed`, `skills.project`), which its record keeps, so a resume applies them again. In
 // the launcher they are the next run's alone: the run after starts from its profile's again. In a
-// session they are said as its record keeps them; in a profile's editor they are the profile's own.
+// session they are said as its record keeps them, the skills by name (Rom, #2853: "`9` isn't
+// helpful"); in a profile's editor they are the profile's own.
 // A session with no project, and a profile, which is for any project, name no skill of a project.
 
 /** Which of the project's own skills a run gets: every one when absent. */
@@ -62,9 +69,9 @@ export function installedKept(installed: SkillChoices['installed'], pick: Instal
   return installed.filter(skill => pick?.[skill.name] ?? skill.on).map(skill => skill.name)
 }
 
-/** How many skills a run gets: a project skill of the same name takes the place of a module's or an installed one's, so the run has it once. */
-function skillCount(choices: SkillChoices, picks: Picks): number {
-  return new Set([...sessionSkills(choices, picks.without), ...installedKept(choices.installed, picks.installed), ...projectKept(choices.project, picks.project)]).size
+/** The skills a run gets, by name: its modules', the installed ones, then the project's; a project skill of the same name takes the place of a module's or an installed one's, so the run has it once. */
+function skillNames(choices: SkillChoices, picks: Picks): string[] {
+  return [...new Set([...sessionSkills(choices, picks.without), ...installedKept(choices.installed, picks.installed), ...projectKept(choices.project, picks.project)])]
 }
 
 /** What a profile says of the project's own skills, in a few words. */
@@ -111,14 +118,61 @@ export function SkillsControl(props: UiComposerControlProps) {
   // In a profile's editor the picks are the profile's own, over nothing.
   const under = choices && !editor ? choices.profile : {}
   const picks: Picks = { without: props.options.plugins?.without ?? under.without ?? [], project: props.options.skills?.project ?? under.project, installed: props.options.skills?.installed ?? under.installed }
-  const count = choices ? skillCount(choices, picks) : undefined
-  const words = count === undefined ? undefined : editor ? profileWords(picks, choices?.plugins ?? []) : `${count} skill${count === 1 ? '' : 's'}`
+  // A session with no project got none of a project's.
+  const got: Picks = props.in === 'session' && props.projectId === undefined ? { ...picks, project: 'none' } : picks
+  const names = choices ? skillNames(choices, got) : undefined
+  const words = names === undefined ? undefined : editor ? profileWords(picks, choices?.plugins ?? []) : `${names.length} skill${names.length === 1 ? '' : 's'}`
   const { say } = props
   useEffect(() => say(words === undefined ? undefined : { words }), [say, words])
-  if (!choices || count === undefined) return null
-  if (props.in === 'session')
-    return <SetupSaid icon={<Puzzle aria-hidden />} label="Skills" value={<span className="tabular-nums">{count}</span>} tip={`This session got ${skillPicksSaid({ ...picks, project: props.projectId === undefined ? 'none' : picks.project }, choices)}`} />
-  return <SkillsMenu {...props} choices={choices} picks={picks} under={under} count={count} />
+  if (!choices || names === undefined) return null
+  if (props.in === 'session') return <SessionSkills names={names} tip={`This session got ${skillPicksSaid(got, choices)}`} />
+  return <SkillsMenu {...props} choices={choices} picks={picks} under={under} count={names.length} />
+}
+
+/** How many of a session's skills its row names in view: past it, the first ones, the rest behind "+N more" (Rom's rule for the menu's rows, #2797). */
+export const SKILLS_IN_VIEW = 10
+
+/**
+ * A session's Skills row: the skills it got, by name, said and not offered, as `SetupSaid` says a
+ * row; its hover, or the keyboard's stop on it, says where they come from. Past
+ * {@link SKILLS_IN_VIEW}, the rest open from "+N more".
+ */
+function SessionSkills({ names, tip }: { names: readonly string[]; tip: string }) {
+  const shown = names.slice(0, SKILLS_IN_VIEW)
+  const rest = names.slice(SKILLS_IN_VIEW)
+  // Its label by the first line of names, which wrap between names, never inside one.
+  return (
+    <SetupRow icon={<Puzzle aria-hidden />} label="Skills" className="items-baseline">
+      <Tooltip>
+        <TooltipTrigger render={<span tabIndex={0} className="focus-ring min-w-0 rounded-sm text-sm" />}>
+          {shown.length === 0
+            ? 'None'
+            : shown.map((name, i) => (
+                <Fragment key={name}>
+                  {i > 0 && ' '}
+                  <span className="whitespace-nowrap">{i < shown.length - 1 ? `${name},` : name}</span>
+                </Fragment>
+              ))}
+          <span className="sr-only">{`. ${tip}`}</span>
+        </TooltipTrigger>
+        <TooltipContent>{tip}</TooltipContent>
+      </Tooltip>
+      {rest.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger type="button" aria-label={`${rest.length} more skills`} className="focus-ring inline-flex h-6 items-center rounded-full border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground data-[popup-open]:text-foreground max-md:h-9">
+            {`+${rest.length} more`}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {rest.map(name => (
+              <DropdownMenuItem key={name}>
+                <span className="truncate">{name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </SetupRow>
+  )
 }
 
 /** What a profile's picks say on its row and in its editor: the installed skills it turns on or off by name, the rest following their defaults. */
