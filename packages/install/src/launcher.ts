@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { quoted } from './address.js'
+import { quoted } from './run.js'
 
 /**
  * The `openagent` command the install puts on the PATH (#2394, decision 40): a script that runs

@@ -6,8 +6,7 @@
   "description": "OpenAgent: autonomous AI programming — coding agents work your repos unattended and hand the result off as pull requests.",
   "packageManager": "pnpm@11.5.3",
   "scripts": {
-    "// The dashboard's build builds the website for the copy it carries (#1919): left out here, it is built once": "",
-    "build": "pnpm -r --filter '!__private__website' run build",
+    "build": "pnpm -r run build",
     "// Serve the production build the way an install does: the daemon, not a static server": "",
     "preview": "pnpm build && node packages/dashboard/dist/bin.js",
     "dev": "pnpm build && pnpm -C packages/ui dev",

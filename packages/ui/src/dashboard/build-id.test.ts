@@ -16,7 +16,7 @@ async function bundle(page: string): Promise<string> {
   return dir
 }
 
-const BUILT = '<!doctype html><script type="importmap">{}</script><script blocking="render" type="module" crossorigin src="/assets/main-DZS2CN7E.js"></script><div id="root"></div>'
+const BUILT = '<!doctype html><script type="importmap">{}</script><script type="module" crossorigin src="/assets/main-DZS2CN7E.js"></script><div id="root"></div>'
 
 test('the build is a digest of the page, which names every file of it: another module of the import map is another build', async () => {
   const built = await bundle(BUILT)

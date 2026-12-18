@@ -217,7 +217,7 @@ test('isSameOriginRequest: absent Origin passes, and the origin of this very ser
   const req = (headers: Record<string, string>): IncomingMessage => ({ headers } as IncomingMessage)
   assert.equal(isSameOriginRequest(req({})), true) // no Origin (curl / tests)
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://localhost:4200' })), true)
-  assert.equal(isSameOriginRequest(req({ host: 'openagent.build', origin: 'https://openagent.build' })), true)
+  assert.equal(isSameOriginRequest(req({ host: 'dash.openagent.test', origin: 'https://dash.openagent.test' })), true)
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://localhost:3000' })), false) // an app an agent made
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://127.0.0.2:4200' })), false) // another address of this computer's
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://evil.com' })), false)

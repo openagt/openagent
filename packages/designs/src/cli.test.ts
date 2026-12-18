@@ -157,7 +157,7 @@ test("built says so in the design, and in the pull request's body: a link to the
     assert.deepEqual(edit!.attached, ['./b.png#B · Side summary'])
     const [body] = github.bodies()
     assert.match(body!, /^Builds the checkout\.\n\n<!-- openagent:design -->/, 'after what the body said')
-    assert.match(body!, new RegExp(`\\*\\*Design:\\*\\* \\[Checkout page\\]\\(https://openagent\\.build/designs-cli-[^/]+/designs/${FOLDER}\\) · picked B · Side summary`))
+    assert.match(body!, new RegExp(`\\*\\*Design:\\*\\* \\[Checkout page\\]\\(http://localhost:4200/designs-cli-[^/]+/designs/${FOLDER}\\) · picked B · Side summary`))
     assert.match(body!, /!\[B · Side summary\]\(\.\/b\.png\)/, 'the picture, by the file gh writes the address of')
 
     // Built again, its upload refused: the body keeps the link, in place of the part it had, and says the picture is missing.
@@ -167,7 +167,7 @@ test("built says so in the design, and in the pull request's body: a link to the
     assert.match(second.json.request.error, /upload failed/)
     const last = again.bodies().at(-1)!
     assert.equal(last.split('<!-- openagent:design -->').length, 2, 'one part, replaced')
-    assert.match(last, /\[Checkout page\]\(https:/)
+    assert.match(last, /\[Checkout page\]\(http:/)
     assert.match(last, /The picture of B · Side summary is missing/)
   } finally {
     await cleanup()

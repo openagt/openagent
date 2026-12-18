@@ -8,7 +8,7 @@ checkout of the repo, does its work, and hands the result off as a pull request.
 checkout is never touched.
 
 ```bash
-npx @openagt/install   # starts at login, at https://openagent.build, and puts `openagent` on the PATH
+npx @openagt/install   # starts at login, at http://localhost:4200, and puts `openagent` on the PATH
 
 cd ~/code/my-repo
 openagent              # adds the repository to the dashboard's projects, and opens its page

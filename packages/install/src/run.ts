@@ -3,6 +3,11 @@ import { access, constants } from 'node:fs/promises'
 import { delimiter, join } from 'node:path'
 import type { AdminStep, InstallIO } from './platform.js'
 
+/** `value` as one word of a shell script, whatever it holds. */
+export function quoted(value: string): string {
+  return `'${value.replaceAll("'", `'\\''`)}'`
+}
+
 /** Run a command to its end; rejects with what it said when it fails. */
 export function run(command: string, args: string[]): Promise<void> {
   return new Promise((resolvePromise, rejectPromise) => {
@@ -35,7 +40,7 @@ export function succeeds(command: string, args: string[]): Promise<boolean> {
 
 /**
  * Whether `command` is on this computer: in `PATH`, or in a folder of the administrator's
- * commands, which a person's own `PATH` may leave out (`nft` is in `/usr/sbin`).
+ * commands, which a person's own `PATH` may leave out (`/usr/sbin`).
  */
 export async function installed(command: string, path: string | undefined): Promise<boolean> {
   const folders = [...(path ?? '').split(delimiter).filter(Boolean), '/usr/local/sbin', '/usr/sbin', '/sbin']

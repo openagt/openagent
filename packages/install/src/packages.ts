@@ -1,8 +1,7 @@
-import { quoted } from './address.js'
-import { installed } from './run.js'
+import { installed, quoted } from './run.js'
 
-// The package managers of Linux, for what OpenAgent needs of a computer's own programs: the
-// install's tools, and what runs its VM (`@openagt/safe`).
+// The package managers of Linux, for what OpenAgent needs of a computer's own programs: what runs
+// its VM (`@openagt/safe`).
 
 /** The package managers the install knows: how each installs packages, and how a person removes them again. */
 export const PACKAGE_MANAGERS = {

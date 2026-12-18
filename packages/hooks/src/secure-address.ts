@@ -3,16 +3,16 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 /**
- * The dashboard's secure address (#1919): a name like `openagent.build` that this computer
- * answers itself, with a certificate made on this computer for that one name.
+ * The dashboard's secure address: the name of a certificate kept on this computer, such as its
+ * Tailscale name (`experiment.tail928322.ts.net`), with one Let's Encrypt made for it.
  *
- * `@openagt/install` makes the certificate and points the name at this computer; the dashboard
- * only reads what it finds here. With a certificate here, it also answers over HTTPS on
- * {@link SECURE_PORT}, which the install sends the name's port 443 to.
+ * A person puts the certificate here; the dashboard only reads it. With one here, it also answers
+ * over HTTPS on {@link SECURE_PORT}, to whatever answers the name on port 443 and passes it on
+ * (Tailscale Serve).
  */
 
-/** The name the install gives the secure address, the website's own, which every computer it is installed on answers itself. */
-export const INSTALLED_ADDRESS = 'openagent.build'
+/** The address of the dashboard on the computer it runs on: each reader's own. */
+export const LOCAL_ADDRESS = 'http://localhost:4200'
 
 /** The port the secure address is answered on, on this computer's own address only. */
 export const SECURE_PORT = 4243
@@ -55,7 +55,7 @@ export async function readSecureAddress(env: NodeJS.ProcessEnv): Promise<SecureA
  * Where people reach this computer's dashboard, for a link they follow from elsewhere (a pull
  * request's first line): its secure address, read off the certificate kept here, which is
  * this computer's network name where the dashboard is served on it (`experiment.tail928322.ts.net`
- * behind Tailscale Serve), else {@link INSTALLED_ADDRESS}, which opens each reader's own dashboard.
+ * behind Tailscale Serve), else {@link LOCAL_ADDRESS}, which opens each reader's own dashboard.
  */
 export async function dashboardUrl(env: NodeJS.ProcessEnv): Promise<string> {
   const cert = await readFile(join(secureAddressDir(env), CERTIFICATE_FILE), 'utf8').catch(() => undefined)
@@ -65,7 +65,7 @@ export async function dashboardUrl(env: NodeJS.ProcessEnv): Promise<string> {
   } catch {
     // A certificate that cannot be read names nothing.
   }
-  return `https://${name ?? INSTALLED_ADDRESS}`
+  return name === undefined ? LOCAL_ADDRESS : `https://${name}`
 }
 
 /** The names a certificate's `subjectAltName` lists (`DNS:a, DNS:b`), in order. */

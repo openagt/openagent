@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { CommandBox, PmTabs } from './commands'
 import { CheckIcon } from './icons'
 import { BADGES, labelStyle, proseStyle, Screenshot, text } from './ui'
-import { switchInPlace, useDashboardHref } from './ViewToggle'
 
 /** A label beside its command; on a phone, over it. */
 function Labelled({ label, children }: { label: string; children: ReactNode }) {
@@ -15,8 +14,6 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export function Hero() {
-  const dashboardHref = useDashboardHref()
-
   return (
     <header
       id="top"
@@ -93,17 +90,11 @@ export function Hero() {
       >
         Make the important decisions, let AI do the rest.
       </p>
-      <a
-        href={dashboardHref}
-        onClick={switchInPlace}
-        className="press press-primary dashboard-cta"
-        style={{ marginTop: 4 }}
-      >
+      <a href="/go-to-dashboard" className="press press-primary" style={{ marginTop: 4 }}>
         Dashboard <span aria-hidden>→</span>
       </a>
 
       <div
-        className="try-commands"
         style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginTop: 12, maxWidth: '100%' }}
       >
         <PmTabs />

@@ -10,7 +10,7 @@ export default function Page() {
         <PmTabs />
         <Step title="Install">
           <p style={pStyle}>
-            Install it, and from then on openagent.build opens your dashboard on this computer. It starts when you log in. macOS and Linux for now:
+            Install it, and from then on the dashboard starts when you log in, at <a href="http://localhost:4200">http://localhost:4200</a>. macOS and Linux for now:
           </p>
           <CommandBox command="install" />
         </Step>

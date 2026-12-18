@@ -150,26 +150,6 @@ function openagentHostModules(): Plugin {
   }
 }
 
-/**
- * Rendering waits for the app (#1919): its first frame is the app with its sidebar, which is what
- * the switch from the website's landing page animates to, not an empty page. Said on the built
- * entry script, since Vite writes that tag anew without the attributes it does not know.
- */
-function openagentRenderBlocking(): Plugin {
-  return {
-    name: 'openagent:render-blocking',
-    apply: 'build',
-    transformIndexHtml: {
-      order: 'post',
-      handler(html) {
-        const entry = /<script type="module" crossorigin src="\/assets\/main-/
-        if (!entry.test(html)) throw new Error('the built page has no main entry script to make render-blocking')
-        return html.replace(entry, match => match.replace('<script ', '<script blocking="render" '))
-      },
-    },
-  }
-}
-
 /** The Latin file of the page's own font (tailwind.css, lib/fonts.ts), as fontsource names it. */
 const PRELOADED_FONT = 'ibm-plex-sans-latin-wght-normal'
 
@@ -223,7 +203,7 @@ export default defineConfig({
   // (A7), so `root` is pinned to this file's directory instead of inherited from the cwd — the
   // scripts that run it live one level up.
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [openagentDevDaemon(), openagentHostModules(), openagentRenderBlocking(), openagentPreloadFont(), fontLicenses(), react(), tailwindcss(), openagentClassList()],
+  plugins: [openagentDevDaemon(), openagentHostModules(), openagentPreloadFont(), fontLicenses(), react(), tailwindcss(), openagentClassList()],
   build: {
     // Straight into the package's own dist, where the daemon serves it from. There used to be a
     // copy step between the two — a whole turbo task — because the bundle was built in a

@@ -10,14 +10,14 @@ const OPTIONS = helpRows(['Options:', ['-h, --help', 'Show this help.']])
 const HELP = {
   install: `Usage: npx @openagt/install
 
-${helpText('Installs OpenAgent on this computer: the dashboard starts when you log in, at https://openagent.build, which this computer then answers itself, and `openagent` runs it in a terminal. It asks for your password as the administrator, to point openagent.build at this computer and its port 443 at the dashboard, and to put the `openagent` command in /usr/local/bin. Run again, it does the same and asks for the password again, but not for what is already in place.')}
+${helpText('Installs OpenAgent on this computer: the dashboard starts when you log in, at http://localhost:4200, and `openagent` runs it in a terminal. It asks for your password as the administrator, to put the `openagent` command in /usr/local/bin. Run again, it does the same, and takes off what an earlier install set up for openagent.build.')}
 
 ${helpText('`openagent --uninstall` takes it all off again.')}
 
 ${OPTIONS}`,
   uninstall: `Usage: openagent --uninstall
 
-${helpText('Takes OpenAgent off this computer: everything `npx @openagt/install` put on it, the `openagent` command too. It asks for your password as the administrator, to take off what points openagent.build at this computer and its port 443 at the dashboard. Your projects and their agents\' records are left as they are.')}
+${helpText('Takes OpenAgent off this computer: everything `npx @openagt/install` put on it, the `openagent` command too. It asks for your password as the administrator, to take the command off. Your projects and their agents\' records are left as they are.')}
 
 ${OPTIONS}`,
 }

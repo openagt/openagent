@@ -16,7 +16,6 @@ const WRITE = /\bhistory\.(pushState|replaceState|back|forward|go)\s*\(|\blocati
 /** The files that may write it, with the reason. */
 const ALLOWED: Record<string, string> = {
   'ui/dashboard/lib/use-route.ts': 'the one writer',
-  'ui/dashboard/components/ViewToggle.tsx': 'leaves the dashboard for the website, in place of its entry',
 }
 
 function writers(): Record<string, string[]> {

@@ -3,7 +3,7 @@ import { Check, Copy } from 'lucide-react'
 import { CopiedStatus, useCopy } from './copy'
 import { mono, text } from './ui'
 
-// Trying runs the dashboard once; installing starts it at every login, at openagent.build (#1919).
+// Trying runs the dashboard once; installing starts it at every login.
 const PMS = {
   npm: { try: 'npx @openagt/dashboard', install: 'npx @openagt/install' },
   pnpm: { try: 'pnpm dlx @openagt/dashboard', install: 'pnpm dlx @openagt/install' },

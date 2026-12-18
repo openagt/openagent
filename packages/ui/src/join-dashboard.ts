@@ -15,7 +15,7 @@ import { readTeam, teamPath } from '@openagt/hooks'
 /**
  * What the port answered: OpenAgent's dashboard, the URL to open it at, its version and the
  * folder's project; or something else. The URL is the secure address's when this computer has
- * one (#1919), since every dashboard started here answers it.
+ * one, since every dashboard started here answers it.
  */
 export type JoinedDashboard =
   | { joined: true; url: string; version: string; project?: StartedInResult }

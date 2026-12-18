@@ -153,9 +153,9 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     assert.equal(automatic.code, 0, automatic.err)
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
     assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-06_fix-it.md) · [Agent session](${project}/r9)\n\n${closing}`)
-    // A person's session, by their username on a machine shared by a team; with no secure address here, the one every install answers itself.
+    // A person's session, by their username on a machine shared by a team; with no secure address here, the reader's own dashboard.
     await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
-    const installed = project.replace('experiment.tail928322.ts.net', 'openagent.build')
+    const installed = project.replace('https://experiment.tail928322.ts.net', 'http://localhost:4200')
     assert.equal(created[2]!.at(-1), `🤖 *automated* · [Ticket](${installed}/tickets/2026-12-06_fix-it.md) · [@rom's session](${installed}/r10)\n\n${closing}`)
     // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
     await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })

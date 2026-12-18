@@ -51,7 +51,7 @@ export function isJsonRequest(req: IncomingMessage): boolean {
  * one — anything else is a rebound name and is rejected. An absent `Host` is rejected too:
  * HTTP/1.1 requires it, and every browser sends it.
  *
- * The one other name let in is the secure address's (#1919), and only over its HTTPS: a rebound
+ * The one other name let in is the secure address's, and only over its HTTPS: a rebound
  * name never gets that far, since the browser finds the certificate is for another name and
  * stops before it sends anything.
  */
@@ -60,12 +60,6 @@ export function isExpectedHost(req: IncomingMessage): boolean {
   if (header === undefined || header === '') return false
   const name = hostnameFromHostHeader(header)
   return isLoopbackHost(name) || ownCertificateNames(req).includes(name)
-}
-
-/** Whether this request came to the secure address (#1919): over its HTTPS, by its name. */
-export function isSecureAddressRequest(req: IncomingMessage): boolean {
-  const header = req.headers.host
-  return header !== undefined && ownCertificateNames(req).includes(hostnameFromHostHeader(header))
 }
 
 /** The names the certificate this request came in on is for: none for plain HTTP. */
