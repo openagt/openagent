@@ -382,6 +382,15 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     if (next) return
     setQuery('')
   }
+  // Back or Forward changes the page under it: it closes, as on Esc, its rows being for the page left (#2864).
+  useEffect(() => {
+    if (!open) return
+    const onPop = () => close(false)
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // `close` sets state only: the one of the opening does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
   const pick = (place: Place) => {
     picked.current = true
     close(false)
