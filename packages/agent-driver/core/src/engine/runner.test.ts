@@ -12,7 +12,7 @@ import { markerCard, writeMarker } from './records.js'
 import { runCommand } from './run.js'
 import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, startResume, startRun } from './runner.js'
 import { isPidAlive, lockHolder, runStderrPath } from './run-lock.js'
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
 import { fakeGithub, testAgent, testModules } from './run-test-support.js'
 import { NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
@@ -109,7 +109,7 @@ test("a run's driver is its coding agent's own, built with the run's id in its e
 })
 
 test("a run's agent gets none of the picks its process was started with: a dashboard it starts in its checkout runs on its own, and continues its runs", () => {
-  const picks = { [ACCOUNT_ENV]: 'Dani', [GIT_ACCOUNT_ENV]: 'octo-agent', [PROFILE_ENV]: 'p1', [PLUGINS_WITHOUT_ENV]: 'discord', [PROJECT_SKILLS_ENV]: 'all', [NAME_FILE_ENV]: '/tmp/name.json' }
+  const picks = { [ACCOUNT_ENV]: 'Dani', [GIT_ACCOUNT_ENV]: 'octo-agent', [PROFILE_ENV]: 'p1', [PLUGINS_WITHOUT_ENV]: 'discord', [PROJECT_SKILLS_ENV]: 'all', [INSTALLED_SKILLS_ENV]: 'style:on', [NAME_FILE_ENV]: '/tmp/name.json' }
   const before = Object.fromEntries(Object.keys(picks).map(name => [name, process.env[name]]))
   Object.assign(process.env, picks)
   try {

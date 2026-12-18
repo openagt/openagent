@@ -1,4 +1,4 @@
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
 
 /**
@@ -49,16 +49,37 @@ export function handedDownSettings(env: NodeJS.ProcessEnv = process.env): Promis
 /** Which of the project's own skills a run gets: every one, none, or the ones named; its profile's when absent. */
 export type ProjectSkillsPick = NonNullable<SkillsOptions['project']>
 
+/** Which of the skills installed on the computer a run gets (`true`) or goes without (`false`), by name, over each one's default. */
+export type InstalledSkillsPick = NonNullable<SkillsOptions['installed']>
+
 /**
  * A session's picks for its run, made beside the message box for that run alone and kept on its
  * record, over its profile's: the enabled plugins it goes without, so it gets none of their skills
- * nor their steps, and which of the project's own skills stay in its checkout. Named in the
- * environment with the profile ({@link PLUGINS_WITHOUT_ENV}, {@link PROJECT_SKILLS_ENV}).
+ * nor their steps, which of the project's own skills stay in its checkout, and which of the skills
+ * installed on the computer it gets. Named in the environment with the profile
+ * ({@link PLUGINS_WITHOUT_ENV}, {@link PROJECT_SKILLS_ENV}, {@link INSTALLED_SKILLS_ENV}).
  */
 export interface SessionPicks {
   /** The plugins the run goes without, by name: none of them for an empty list. */
   without?: string[]
   project?: ProjectSkillsPick
+  installed?: InstalledSkillsPick
+}
+
+/** A pick of installed skills as {@link INSTALLED_SKILLS_ENV} says it: `name:on` or `name:off`, comma-separated. */
+export function installedSkillsWords(pick: InstalledSkillsPick): string {
+  return Object.entries(pick).map(([name, on]) => `${name}:${on ? 'on' : 'off'}`).join(',')
+}
+
+/** A pick of installed skills read off {@link INSTALLED_SKILLS_ENV}; a word that is no skill's name with `on` or `off` refuses. */
+function installedSkillsRead(words: string): InstalledSkillsPick | undefined {
+  const pick: InstalledSkillsPick = {}
+  for (const word of words.split(',').map(one => one.trim()).filter(Boolean)) {
+    const [name, said, more] = word.split(':')
+    if (!isSkillName(name) || (said !== 'on' && said !== 'off') || more !== undefined) throw new Error(`${INSTALLED_SKILLS_ENV} is no list of skill names, each with :on or :off: ${word}`)
+    pick[name] = said === 'on'
+  }
+  return Object.keys(pick).length > 0 ? pick : undefined
 }
 
 /**
@@ -76,10 +97,11 @@ export function sessionPicksNamed(env: NodeJS.ProcessEnv = process.env): Session
   const without = env[PLUGINS_WITHOUT_ENV] !== undefined ? names(PLUGINS_WITHOUT_ENV, name => MODULE_NAME.test(name), 'plugin') : undefined
   const project = env[PROJECT_SKILLS_ENV]?.trim()
   const kept = !project ? undefined : project === 'all' || project === 'none' ? project : names(PROJECT_SKILLS_ENV, isSkillName, 'skill')
-  return { ...(without ? { without } : {}), ...(kept !== undefined ? { project: kept } : {}) }
+  const installed = installedSkillsRead(env[INSTALLED_SKILLS_ENV] ?? '')
+  return { ...(without ? { without } : {}), ...(kept !== undefined ? { project: kept } : {}), ...(installed !== undefined ? { installed } : {}) }
 }
 
 /** Whether any pick is made. */
 export function anyPick(picks: SessionPicks): boolean {
-  return picks.without !== undefined || picks.project !== undefined
+  return picks.without !== undefined || picks.project !== undefined || picks.installed !== undefined
 }

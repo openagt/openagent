@@ -1,0 +1,172 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { execFile } from 'node:child_process'
+import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { promisify } from 'node:util'
+import { nodeGitRunner } from '@openagt/git-branches'
+import type { GitRunner } from '@openagt/hooks'
+import { memorySettings } from '@openagt/hooks/testing'
+import { INSTALLED_SKILLS, installedInForce, installSkill, removeSkill, switchSkill, updateSkill, type InstallDeps, type InstalledSkill } from './installed.js'
+
+// Installing skills on the computer, from a repository git serves as GitHub would (each address of
+// `https://github.com/me/…` fetched from a bare repository here instead), or pasted.
+
+const run = promisify(execFile)
+const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd })).stdout
+
+const STYLE = '---\nname: style\ndescription: How to write for people. Read it before a long message.\n---\n\n# Style\n'
+
+/** A repository of skills on `main` and `feature/x`, pushed to a bare repository that serves what a partial fetch asks. */
+async function skillsRepo(base: string, files: Record<string, string>): Promise<{ work: string; bare: string }> {
+  const work = join(base, 'work')
+  const bare = join(base, 'skills.git')
+  await mkdir(work, { recursive: true })
+  await git(base, 'init', '-q', '--bare', '-b', 'main', bare)
+  for (const setting of ['uploadpack.allowFilter', 'uploadpack.allowAnySHA1InWant']) await git(bare, 'config', setting, 'true')
+  await git(work, 'init', '-q', '-b', 'main')
+  await commitFiles(work, files)
+  await git(work, 'remote', 'add', 'origin', bare)
+  await git(work, 'push', '-q', 'origin', 'main', 'main:feature/x')
+  return { work, bare }
+}
+
+async function commitFiles(work: string, files: Record<string, string>): Promise<string> {
+  for (const [path, text] of Object.entries(files)) {
+    await mkdir(dirname(join(work, path)), { recursive: true })
+    await writeFile(join(work, path), text)
+  }
+  await git(work, 'add', '-A')
+  await git(work, 'commit', '-q', '-m', 'skills')
+  return (await git(work, 'rev-parse', 'HEAD')).trim()
+}
+
+/** Git that reaches `https://github.com/me/<name>` at the bare repository of that name in `base`. */
+function servedAs(base: string, ...names: string[]): GitRunner {
+  const plain = nodeGitRunner({ GIT_TERMINAL_PROMPT: '0' })
+  const urls = names.flatMap(name => ['-c', `url.${pathToFileURL(join(base, `${name}.git`)).href}.insteadOf=https://github.com/me/${name}`])
+  return (args, cwd) => plain([...urls, ...args], cwd)
+}
+
+async function setUp(files: Record<string, string>) {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-installed-')))
+  const repo = await skillsRepo(base, files)
+  const folder = join(base, 'installed')
+  const settings = memorySettings()
+  const deps: InstallDeps = { settings, git: servedAs(base, 'skills'), reserved: ['github', 'tickets', 'branches'], folder, now: () => new Date('2026-12-18T12:00:00.000Z') }
+  return { base, repo, folder, settings, deps, done: () => rm(base, { recursive: true, force: true }) }
+}
+
+test("from the address of its SKILL.md, on a branch whose name holds a slash: its folder is copied whole, nothing beside it, named as its text names it, at the commit it was fetched at, on by default as asked", async () => {
+  const { repo, folder, settings, deps, done } = await setUp({ 'skills/style/SKILL.md': STYLE, 'skills/style/references/words.md': 'Short words.\n', 'skills/other/SKILL.md': '---\nname: other\ndescription: Other.\n---\n', 'README.md': '# Skills\n' })
+  try {
+    const commit = (await git(repo.work, 'rev-parse', 'HEAD')).trim()
+    const address = 'https://github.com/me/skills/blob/feature/x/skills/style/SKILL.md'
+    const answer = await installSkill({ address, on: true }, deps)
+    assert.deepEqual(answer, { ok: true, skill: { name: 'style', description: 'How to write for people. Read it before a long message.', on: true, source: { address, commit }, at: '2026-12-18T12:00:00.000Z' } })
+    assert.deepEqual(await settings.get(INSTALLED_SKILLS), [answer.ok && answer.skill])
+    assert.deepEqual((await readdir(folder)).sort(), ['style'], 'nothing left of the install but the skill')
+    assert.deepEqual((await readdir(join(folder, 'style'), { recursive: true })).sort(), ['SKILL.md', 'references', 'references/words.md'])
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), STYLE)
+  } finally {
+    await done()
+  }
+})
+
+test('from the address of its folder at a commit, or of a repository that is one skill; a link in it is left out', async () => {
+  const { base, repo, folder, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    const commit = (await git(repo.work, 'rev-parse', 'HEAD')).trim()
+    assert.equal((await installSkill({ address: `https://github.com/me/skills/tree/${commit}/style`, on: false }, deps)).ok, true)
+    assert.equal((await lstat(join(folder, 'style', 'SKILL.md'))).isFile(), true)
+    // A repository that is the skill: its folder's name where its text names none.
+    const one = join(base, 'one')
+    await mkdir(one)
+    await git(one, 'init', '-q', '-b', 'main')
+    await writeFile(join(one, 'SKILL.md'), '---\ndescription: Notes as you go.\n---\n')
+    await symlink('/etc/passwd', join(one, 'leak'))
+    await git(one, 'add', '-A')
+    await git(one, 'commit', '-q', '-m', 'one')
+    await git(base, 'clone', '-q', '--bare', one, join(base, 'notes.git'))
+    await git(join(base, 'notes.git'), 'config', 'uploadpack.allowFilter', 'true')
+    const answer = await installSkill({ address: 'https://github.com/me/notes', on: true }, { ...deps, git: servedAs(base, 'notes') })
+    assert.equal(answer.ok && answer.skill.name, 'notes')
+    assert.deepEqual((await readdir(join(folder, 'notes'))).sort(), ['SKILL.md'], 'no .git, no link')
+  } finally {
+    await done()
+  }
+})
+
+test('pasted: its text names it; refused without a name, without a description, under the name of one of OpenAgent own skills, or under one already installed', async () => {
+  const { folder, settings, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    const answer = await installSkill({ text: STYLE, on: false }, deps)
+    assert.deepEqual(answer, { ok: true, skill: { name: 'style', description: 'How to write for people. Read it before a long message.', on: false, at: '2026-12-18T12:00:00.000Z' } })
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), STYLE)
+    const refused = async (text: string) => {
+      const said = await installSkill({ text, on: true }, deps)
+      return said.ok ? 'installed' : said.error
+    }
+    assert.match(await refused('---\ndescription: No name.\n---\n'), /names no skill/)
+    assert.match(await refused('---\nname: Bad Name\ndescription: x\n---\n'), /names no skill/)
+    assert.match(await refused('---\nname: quiet\n---\n'), /quiet has no description/)
+    assert.match(await refused('---\nname: tickets\ndescription: Mine.\n---\n'), /tickets is the name of one of OpenAgent's own skills/)
+    assert.match(await refused(STYLE), /A skill named style is installed already/)
+    assert.match(await refused('  '), /Paste the text of a SKILL.md/)
+    assert.deepEqual((await settings.get(INSTALLED_SKILLS)).map(skill => skill.name), ['style'])
+    assert.deepEqual(await readdir(folder), ['style'])
+  } finally {
+    await done()
+  }
+})
+
+test('an address that names no skill is refused, in words that say why', async () => {
+  const { deps, done } = await setUp({ 'style/SKILL.md': STYLE, 'style/notes.md': 'x\n' })
+  try {
+    const refused = async (address: string) => {
+      const said = await installSkill({ address, on: true }, deps)
+      return said.ok ? 'installed' : said.error
+    }
+    assert.match(await refused('https://example.com/style'), /is no address of a skill on GitHub/)
+    assert.match(await refused('https://github.com/me/skills/blob/main/style/notes.md'), /a file that is no SKILL.md/)
+    assert.match(await refused('https://github.com/me/skills/tree/main/nothing'), /There is no SKILL.md in nothing on main/)
+    assert.match(await refused('https://github.com/me/skills/tree/gone/style'), /starts with no branch, tag or commit/)
+    // Served from nowhere: what a repository that is not there, or not to be read, answers.
+    const nowhere = await installSkill({ address: 'https://github.com/me/missing/tree/main/style', on: true }, { ...deps, git: servedAs(dirname(deps.folder!), 'missing') })
+    assert.match(nowhere.ok ? 'installed' : nowhere.error, /https:\/\/github.com\/me\/missing could not be read/)
+  } finally {
+    await done()
+  }
+})
+
+test('updating fetches it again as its address names it now, its switch kept; one pasted has nowhere to update from; removing takes it off the list and its folder away', async () => {
+  const { repo, folder, settings, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    await installSkill({ address: 'https://github.com/me/skills/tree/main/style', on: false }, deps)
+    const text = STYLE.replace('Read it before a long message.', 'Read it before any message.')
+    const commit = await commitFiles(repo.work, { 'style/SKILL.md': text })
+    await git(repo.work, 'push', '-q', 'origin', 'main')
+    const answer = await updateSkill('style', deps)
+    assert.deepEqual(answer.ok && [answer.skill.description, answer.skill.on, answer.skill.source?.commit], ['How to write for people. Read it before any message.', false, commit])
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), text)
+    assert.deepEqual(await switchSkill('style', true, settings), { ok: true })
+    assert.equal((await settings.get(INSTALLED_SKILLS))[0]!.on, true)
+    assert.deepEqual(await switchSkill('gone', true, settings), { ok: false, error: 'No skill named gone is installed.' })
+    await installSkill({ text: '---\nname: notes\ndescription: Notes.\n---\n', on: true }, deps)
+    assert.deepEqual(await updateSkill('notes', deps), { ok: false, error: 'notes was pasted: it has nowhere to update from. Remove it, and paste it again.' })
+    await removeSkill('style', deps)
+    assert.deepEqual((await settings.get(INSTALLED_SKILLS)).map(skill => skill.name), ['notes'])
+    assert.deepEqual(await readdir(folder), ['notes'])
+  } finally {
+    await done()
+  }
+})
+
+test('the installed skills a run gets: each its pick names on, each it does not name that is on by default', () => {
+  const skill = (name: string, on: boolean): InstalledSkill => ({ name, description: name, on, at: '2026-12-18T12:00:00.000Z' })
+  const installed = [skill('style', true), skill('notes', false), skill('tone', true)]
+  assert.deepEqual(installedInForce(installed, undefined).map(one => one.name), ['style', 'tone'])
+  assert.deepEqual(installedInForce(installed, { notes: true, tone: false }).map(one => one.name), ['style', 'notes'])
+})

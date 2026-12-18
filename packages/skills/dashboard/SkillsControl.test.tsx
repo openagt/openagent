@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, tellNextRunPicked, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, hoverTooltip, linePress, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
-import { SkillsControl, sessionSkills, skillPicksSaid } from './SkillsControl.js'
+import { SkillsControl, installedKept, sessionSkills, skillPicksSaid } from './SkillsControl.js'
 import type { SkillChoices } from './calls.js'
 
 // The gear's Skills line, drawn in the shell's gear, its server part's answers as a test gives them.
@@ -13,13 +13,14 @@ const PLUGINS = [
   { name: 'readability', label: 'Readability', skills: ['readability'] },
   { name: 'notify', label: 'Notify', skills: [] },
 ]
-const PROFILES: Record<string, SkillChoices['profile']> = { default: {}, quiet: { project: 'none' }, lean: { without: ['readability'] } }
-let choices: Omit<SkillChoices, 'profile'>
+const PROFILES: Record<string, SkillChoices['profile']> = { default: {}, quiet: { project: 'none' }, lean: { without: ['readability'] }, styled: { installed: { style: true, notes: false } } }
+/** What the line picks from: no skill installed on the computer unless a test installs some. */
+let choices: Omit<SkillChoices, 'profile' | 'installed'> & { installed?: SkillChoices['installed'] }
 let picked = 'default'
 const answer = async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
   if (name !== 'skillChoices') return { ok: false, error: `no ${name} here` }
   const { profile } = input as { profile?: string }
-  return { ok: true, output: { ...choices, profile: PROFILES[profile ?? picked] ?? {} } }
+  return { ok: true, output: { installed: [], ...choices, profile: PROFILES[profile ?? picked] ?? {} } }
 }
 const call = vi.fn(answer)
 const host = fakeHost('@openagt/skills', { call })
@@ -37,6 +38,7 @@ afterEach(() => {
   call.mockImplementation(answer)
   say.mockClear()
   host.openSettings.mockClear()
+  host.openPage.mockClear()
 })
 
 function draw({ projectId = 'p1', ...props }: Partial<Omit<UiComposerControlProps, 'projectId'>> & { projectId?: string | null } = {}) {
@@ -60,7 +62,7 @@ const openCounting = async (count: number): Promise<void> => openMenu(await coun
 const checked = (name: string) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked')
 
 describe("the launcher's Skills line", () => {
-  test("it counts what the next run gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens both in Settings", async () => {
+  test("it counts what the next run gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins in Settings and the Skills page", async () => {
     draw()
     await openCounting(4)
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
@@ -68,8 +70,9 @@ describe("the launcher's Skills line", () => {
     expect(screen.getByText('Plugins, this session')).toBeTruthy()
     expect(['Ask', 'Readability', 'Notify', 'tickets', 'plan'].map(checked)).toEqual(['true', 'true', 'true', 'true', 'true'])
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Project skills in Settings…' }))
-    expect(host.openSettings).toHaveBeenCalledWith('skills', 'p1')
+    expect(screen.queryByText('Installed skills')).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Install or see skills…' }))
+    expect(host.openPage).toHaveBeenCalledWith('skills', [], 'p1')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     await openSetupLine('Skills')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Plugins in Settings…' }))
@@ -238,13 +241,62 @@ describe("a profile's own skills, in its editor", () => {
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'None' }))
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: ['readability'] }, skills: { project: 'none' } })
-    expect(screen.queryByText('Project skills in Settings…')).toBeNull()
+    expect(screen.queryByText('Install or see skills…')).toBeNull()
     cleanup()
     say.mockClear()
     draw({ in: 'profile', projectId: null, options: { skills: { project: ['tickets', 'plan'] } } })
     await openSetupLine('Skills')
     expect(say).toHaveBeenLastCalledWith({ words: 'The project skills tickets and plan' })
     expect(screen.getByText('Only tickets and plan')).toBeTruthy()
+  })
+})
+
+describe('the skills installed on the computer, in the Skills line', () => {
+  const INSTALLED = [{ name: 'style', on: true }, { name: 'notes', on: false }]
+
+  test("the launcher ticks each one the next run gets, by its default under a profile that names none; a tick is written whole over the profile's, and one back to what the profile gives says nothing", async () => {
+    choices = { core: [], plugins: PLUGINS, project: [], installed: INSTALLED }
+    const { onChange } = draw()
+    // Ask, Readability and style: notes is off by default.
+    await openCounting(3)
+    expect(screen.getByText('Installed skills')).toBeTruthy()
+    expect(['style', 'notes'].map(checked)).toEqual(['true', 'false'])
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'notes' }))
+    expect(onChange).toHaveBeenLastCalledWith({ skills: { installed: { style: true, notes: true } } })
+    cleanup()
+    const again = draw({ options: { skills: { installed: { style: true, notes: true }, project: 'none' } } })
+    await openCounting(4)
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'notes' }))
+    expect(again.onChange).toHaveBeenLastCalledWith({ skills: { project: 'none' } })
+  })
+
+  test("under a profile that names them, the line starts from the profile's picks", async () => {
+    choices = { core: [], plugins: PLUGINS, project: [], installed: INSTALLED }
+    picked = 'styled'
+    const { onChange } = draw()
+    await openCounting(3)
+    expect(['style', 'notes'].map(checked)).toEqual(['true', 'false'])
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'style' }))
+    expect(onChange).toHaveBeenLastCalledWith({ skills: { installed: { style: false, notes: false } } })
+  })
+
+  test("a session's hover names the installed skills it got", async () => {
+    choices = { core: [], plugins: PLUGINS, project: [], installed: INSTALLED }
+    draw({ in: 'session', agentId: 'a1', options: { skills: { installed: { style: false, notes: true } } } })
+    expect((await hoverTooltip(await counting(3, true))).textContent).toBe('This session got the skills of every plugin on, the installed notes, and every project skill')
+  })
+
+  test("a profile's editor keeps only what differs from each one's default, and says it for the profile's row", async () => {
+    choices = { core: [], plugins: PLUGINS, project: [], installed: INSTALLED }
+    const { onChange } = draw({ in: 'profile', projectId: null, options: { skills: { installed: { notes: true } } } })
+    const line = await linePress('Skills')
+    expect(say).toHaveBeenLastCalledWith({ words: 'Installed notes on · Every project skill' })
+    await openMenu(line)
+    expect(['style', 'notes'].map(checked)).toEqual(['true', 'true'])
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'style' }))
+    expect(onChange).toHaveBeenLastCalledWith({ skills: { installed: { style: false, notes: true } } })
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'notes' }))
+    expect(onChange).toHaveBeenLastCalledWith({})
   })
 })
 
@@ -255,10 +307,21 @@ describe('what the picks say', () => {
     expect(sessionSkills({ core: ['github'], plugins: PLUGINS }, ['ask'])).toEqual(['github', 'readability'])
   })
 
-  test('in words, for a hover', () => {
-    expect(skillPicksSaid({ without: [], project: undefined }, [])).toBe('the skills of every plugin on, and every project skill')
-    expect(skillPicksSaid({ without: [], project: 'all' }, [])).toBe('the skills of every plugin on, and every project skill')
-    expect(skillPicksSaid({ without: ['ask', 'tickets', 'queue'], project: 'none' }, [{ name: 'ask', label: 'Ask', skills: [] }])).toBe('the skills of every plugin on but Ask, tickets and queue, and no project skill')
-    expect(skillPicksSaid({ without: [], project: ['tickets', 'plan'] }, [])).toBe('the skills of every plugin on, and the project skills tickets and plan')
+  test('in words, for a hover; the installed skills only where the computer has some', () => {
+    const none = { plugins: [], installed: [] }
+    expect(skillPicksSaid({ without: [], project: undefined, installed: undefined }, none)).toBe('the skills of every plugin on, and every project skill')
+    expect(skillPicksSaid({ without: [], project: 'all', installed: undefined }, none)).toBe('the skills of every plugin on, and every project skill')
+    expect(skillPicksSaid({ without: ['ask', 'tickets', 'queue'], project: 'none', installed: undefined }, { plugins: [{ name: 'ask', label: 'Ask', skills: [] }], installed: [] })).toBe('the skills of every plugin on but Ask, tickets and queue, and no project skill')
+    expect(skillPicksSaid({ without: [], project: ['tickets', 'plan'], installed: undefined }, none)).toBe('the skills of every plugin on, and the project skills tickets and plan')
+    const installed = [{ name: 'style', on: true }, { name: 'notes', on: false }]
+    expect(skillPicksSaid({ without: [], project: undefined, installed: undefined }, { plugins: [], installed })).toBe('the skills of every plugin on, the installed style, and every project skill')
+    expect(skillPicksSaid({ without: [], project: undefined, installed: { style: false } }, { plugins: [], installed })).toBe('the skills of every plugin on, no installed skill, and every project skill')
+  })
+
+  test("the installed skills a run gets: each its pick names on, each it does not name that is on by default", () => {
+    const installed = [{ name: 'style', on: true }, { name: 'notes', on: false }, { name: 'tone', on: true }]
+    expect(installedKept(installed, undefined)).toEqual(['style', 'tone'])
+    expect(installedKept(installed, { notes: true, tone: false })).toEqual(['style', 'notes'])
+    expect(installedKept(installed, { gone: true })).toEqual(['style', 'tone'])
   })
 })

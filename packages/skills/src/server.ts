@@ -1,14 +1,19 @@
-import { originGit, originMainRefreshing } from '@openagt/git-branches'
-import { PICKED_PROFILE, PROFILES, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
-import { read, type RpcHost } from '@openagt/hooks/rpc'
+import { nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
+import { PICKED_PROFILE, PROFILES, isSkillName, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
+import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import type { UiCommand } from '@openagt/hooks/ui'
+import { parseSkillAddress } from './fetch-skill.js'
+import { INSTALLED_SKILLS, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill } from './installed.js'
 import { projectSkillNames } from './left-out.js'
 import { skillsOn, startBranch } from './on-branch.js'
 import { readProjectSkills, type ProjectSkill } from './project-skills.js'
 
-// skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what Settings ›
-// Skills lists, what the gear's Skills line under the message box picks from, and the commands the
-// box offers. It only reads: OpenAgent installs no skill in a project, and changes none.
+// skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what the `/skills`
+// page lists and does, what the gear's Skills line under the message box picks from, and the
+// commands the box offers. It installs skills on the computer (#2847), never in a project: a
+// project's own skills it only reads.
+
+export type { Installed, InstalledSkill } from './installed.js'
 
 /** One of the project's own skills, and whether its runs have it yet. */
 export interface ListedSkill extends ProjectSkill {
@@ -16,7 +21,7 @@ export interface ListedSkill extends ProjectSkill {
   waiting?: true
 }
 
-/** The project's own skills, as Settings › Skills lists them. */
+/** The project's own skills, as the Skills page lists them. */
 export interface ProjectSkills {
   skills: ListedSkill[]
   /** The branch runs start from, by its name: origin's default branch, else the folder's own. Absent where there is none. */
@@ -41,6 +46,12 @@ export interface PluginChoice {
   skills: string[]
 }
 
+/** An installed skill, as the Skills line picks from it: its name, and whether every run gets it by default. */
+export interface InstalledChoice {
+  name: string
+  on: boolean
+}
+
 /** What the Skills line picks from, and what a run gets where it picks nothing. */
 export interface SkillChoices {
   /** The skills the project's runs get from its core modules, which no session goes without: github's, on GitHub. */
@@ -49,8 +60,10 @@ export interface SkillChoices {
   plugins: PluginChoice[]
   /** The project's own skills, by name, as a run's checkout has them; none with no project. */
   project: string[]
+  /** The skills installed on the computer, each with its default. */
+  installed: InstalledChoice[]
   /** What the profile in force has of the skills: the one named, else the one picked for every next run, else Default. */
-  profile: { without?: string[]; project?: SkillsOptions['project'] }
+  profile: { without?: string[]; project?: SkillsOptions['project']; installed?: SkillsOptions['installed'] }
 }
 
 /**
@@ -74,16 +87,76 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
  */
 export const skillChoices = read(async (host: RpcHost, input: { profile?: string; every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
-  const [modules, own, saved, picked] = await Promise.all([host.modulesOn({ every: input.every === true }), project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [], host.settings.get(PROFILES).catch((): Profile[] => []), host.settings.get(PICKED_PROFILE).catch(() => undefined)])
+  const [modules, own, saved, picked, installed] = await Promise.all([
+    host.modulesOn({ every: input.every === true }),
+    project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [],
+    host.settings.get(PROFILES).catch((): Profile[] => []),
+    host.settings.get(PICKED_PROFILE).catch(() => undefined),
+    host.settings.get(INSTALLED_SKILLS).catch((): InstalledSkill[] => []),
+  ])
   const options = profileOf(saved, typeof input.profile === 'string' ? input.profile : picked).options
   const without: PluginsOptions['without'] = options.plugins?.without
   const projectPick = options.skills?.project
+  const installedPick = options.skills?.installed
   return {
     core: modules.filter(module => !module.plugin).flatMap(module => module.skills),
     plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.steps)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
     project: own,
-    profile: { ...(without !== undefined ? { without } : {}), ...(projectPick !== undefined ? { project: projectPick } : {}) },
+    installed: installed.map(({ name, on }) => ({ name, on })),
+    profile: { ...(without !== undefined ? { without } : {}), ...(projectPick !== undefined ? { project: projectPick } : {}), ...(installedPick !== undefined ? { installed: installedPick } : {}) },
   }
+})
+
+/** The skills installed on the computer, as the `/skills` page lists them. */
+export const installedSkills = read(async (host: RpcHost, _input: object): Promise<{ skills: InstalledSkill[] }> => ({ skills: await host.settings.get(INSTALLED_SKILLS) }))
+
+/** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */
+async function reservedNames(host: RpcHost): Promise<string[]> {
+  return [OWN_SKILL.name, ...(await host.modulesOn({ every: true })).flatMap(module => module.skills)]
+}
+
+/** Git as it reaches `address`'s repository: with the computer's account there when it has one, and never asking a person for a password. */
+async function gitFor(host: RpcHost, address: string) {
+  const repo = parseSkillAddress(address)?.repo
+  const access = repo !== undefined ? await host.gitAccess(repo).catch(() => undefined) : undefined
+  return nodeGitRunner({ ...access?.env, GIT_TERMINAL_PROMPT: '0' })
+}
+
+/** The most a pasted `SKILL.md` may be, as the call's JSON: a long skill's text, never a payload. */
+const MAX_PASTED = 256 * 1024
+
+/**
+ * Install a skill on the computer, from the address of its `SKILL.md` or its folder on GitHub, or
+ * its `SKILL.md` pasted, every run getting it by default or none (`on`), as the person answered.
+ */
+export const installSkill = act(
+  async (host: RpcHost, input: { address?: unknown; text?: unknown; on?: unknown }): Promise<Installed> => {
+    if (typeof input.on !== 'boolean') return { ok: false, error: 'Say whether every agent gets the skill by default.' }
+    const ask = typeof input.address === 'string' ? { address: input.address, on: input.on } : typeof input.text === 'string' ? { text: input.text, on: input.on } : undefined
+    if (!ask) return { ok: false, error: 'Give the address of a skill on GitHub, or paste its SKILL.md.' }
+    return install(ask, { settings: host.settings, git: await gitFor(host, 'address' in ask ? ask.address : ''), reserved: await reservedNames(host) })
+  },
+  { maxInput: MAX_PASTED },
+)
+
+/** Update an installed skill from the address it was installed from, as that address names it now. */
+export const updateSkill = act(async (host: RpcHost, { name }: { name?: unknown }): Promise<Installed> => {
+  if (!isSkillName(name)) return { ok: false, error: 'Skills are named by their names.' }
+  const skill = (await host.settings.get(INSTALLED_SKILLS)).find(one => one.name === name)
+  return update(name, { settings: host.settings, git: await gitFor(host, skill?.source?.address ?? ''), reserved: await reservedNames(host) })
+})
+
+/** Remove an installed skill from the computer. */
+export const removeSkill = act(async (host: RpcHost, { name }: { name?: unknown }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (!isSkillName(name)) return { ok: false, error: 'Skills are named by their names.' }
+  await remove(name, { settings: host.settings })
+  return { ok: true }
+})
+
+/** Switch whether every run gets an installed skill by default. */
+export const switchSkill = act(async (host: RpcHost, { name, on }: { name?: unknown; on?: unknown }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (!isSkillName(name) || typeof on !== 'boolean') return { ok: false, error: 'Name an installed skill, and say on or off.' }
+  return switchOn(name, on, host.settings)
 })
 
 /** The command skills available to a new session, read from origin's main when there is one. */

@@ -3,6 +3,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
 import { type GitRunner, defineModule, RunOrder, sessionsHome, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { INSTALLED_SKILLS, installedInForce, installedSkillsFolder } from './installed.js'
 import { leavingOut } from './left-out.js'
 
 /**
@@ -19,24 +20,28 @@ import { leavingOut } from './left-out.js'
  * the folders of the packages that ship them: never in the checkout, whose `node_modules/.bin` the
  * project's package manager rewrites on every install (`command-link.ts`).
  *
+ * The skills installed on the computer (#2847) the run gets, by its profile's and its session's
+ * picks over each one's default, are linked beside the modules' the same way: a module's skill of
+ * a name, or the project's own, wins.
+ *
  * Then the skills of the run's copies of other repositories (their own `.claude/skills` and
  * `.agents/skills`), linked beside them the same way, so the agent working on several repos has
  * each repo's skills: a skill of a name already there (the project's own, or a module's) wins.
  */
-export function skillsModule(deps: { git?: GitRunner } = {}): ModuleDefinition {
+export function skillsModule(deps: { git?: GitRunner; installed?: string } = {}): ModuleDefinition {
   const git = deps.git ?? nodeGitRunner()
   return defineModule({
     name: 'skills',
-    hooks: { 'run.step': [{ order: RunOrder.SKILLS, name: 'link the skills', run: ctx => linkSkills(ctx, git) }] },
+    hooks: { 'run.step': [{ order: RunOrder.SKILLS, name: 'link the skills', run: ctx => linkSkills(ctx, git, deps.installed ?? installedSkillsFolder()) }] },
   })
 }
 
 export default skillsModule()
 
-async function linkSkills(ctx: RunContext, git: GitRunner): Promise<void> {
+async function linkSkills(ctx: RunContext, git: GitRunner, installed: string): Promise<void> {
   const workspace = ctx.workspace
   if (workspace === undefined) return
-  const links = await Promise.all(ctx.skills.map(skillLink))
+  const links = [...(await Promise.all(ctx.skills.map(skillLink))), ...(await installedLinks(ctx, installed))]
   ctx.env['PATH'] = pathWithCommands(commandsOf([OWN_SKILL, ...links]), ctx.env['PATH'] ?? process.env['PATH'])
   if (!ctx.project) await linkSkillsInFolder(workspace, links, git)
   else await relinkCheckout(ctx.project.dir, workspace, { skills: links, without: leavingOut(ctx.options.skills?.project, git) }, git)
@@ -44,6 +49,16 @@ async function linkSkills(ctx: RunContext, git: GitRunner): Promise<void> {
   if (fromCopies.length === 0) return
   if (!ctx.project) await linkSkillsInFolder(workspace, fromCopies, git)
   else await linkSkill(ctx.project.dir, workspace, fromCopies, git)
+}
+
+/** The installed skills the run gets, each linked to its folder in `folder`: one a module's skill already names is left to the module's. */
+async function installedLinks(ctx: RunContext, folder: string): Promise<SkillLink[]> {
+  // Settings that cannot be read cost the run its installed skills alone, never the others.
+  const installed = await ctx.settings.get(INSTALLED_SKILLS).catch(() => [])
+  const taken = new Set(ctx.skills.map(skill => skill.name))
+  return installedInForce(installed, ctx.options.skills?.installed)
+    .filter(skill => !taken.has(skill.name) && existsSync(join(folder, skill.name, 'SKILL.md')))
+    .map(skill => ({ name: skill.name, dir: join(folder, skill.name) }))
 }
 
 /** The packages whose commands `skills` teach. */
