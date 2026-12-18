@@ -9,7 +9,7 @@ import { notSaved, readLine, saveLine, typedLine } from './line.js'
 /** How long the line rests before it is saved: typing a number is several changes. */
 const SAVE_DELAY_MS = 500
 
-const ABOUT = 'Experimental. Where the runs automations start by themselves stop, on every account of this computer: past the line on an account’s week, the next account with room takes them, and with none they wait. Runs you start are never held.'
+const ABOUT = 'Beta. Where the runs automations start by themselves stop, on every account of this computer: past the line on an account’s week, the next account with room takes them, and with none they wait. Runs you start are never held.'
 
 export function LimitSettings() {
   const host = useModuleHost()

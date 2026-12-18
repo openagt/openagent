@@ -60,7 +60,7 @@ const DISTRIBUTION: DashboardDistribution = [
   // host-claude-web, a plugin that starts off: "Run on" offers Claude Code on the web beside this
   // computer, in a project on GitHub, through the browser extension it brings.
   { package: '@openagt/host-claude-web', for: 'computer' },
-  // usage-limit, an experimental plugin that starts off: where the runs automations start by
+  // usage-limit, a beta plugin that starts off: where the runs automations start by
   // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
   { package: '@openagt/usage-limit', for: 'computer' },
@@ -68,7 +68,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/ask', on: true },
   { package: '@openagt/logs' },
   { package: '@openagt/tickets' },
-  // designs, experimental: the mocks and designs agents make, kept in the project's data on this
+  // designs, in beta: the mocks and designs agents make, kept in the project's data on this
   // computer, with the Designs page and a Designs tab beside a session.
   { package: '@openagt/designs' },
   { package: '@openagt/queue' },
