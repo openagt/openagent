@@ -69,6 +69,8 @@ A plan is asked for on the queue as the sentence `Create tickets/<name>.plan.md`
 
 Once the work is committed and its pull request is open: `queue done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, through the update from the issue tracker, which reads the line `Closes tickets/<file>` in the pull request's body; add `Closes #<number>` when the ticket has an issue.
 
+A pull request that does only part of the ticket closes neither: its body has no `Closes tickets/<file>` nor `Closes #<number>`, and the ticket no `PR:` line, since each of them closes it. `queue done` the entry, write into the ticket what the pull request does, its address, and what is left, and release your claim: the ticket stays open for the rest.
+
 ## Formats
 
 ### A ticket: `tickets/<DATE>_<SLUG>.md`

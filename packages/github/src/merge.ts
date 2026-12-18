@@ -1,4 +1,5 @@
 import { errorMessage } from '@openagt/git-branches'
+import { closedIssues } from './closing.js'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { spawnMergeWatch } from './merge-watch.js'
 
@@ -45,13 +46,6 @@ export type WatchStarter = (repo: string, number: number) => Promise<void>
 const AUTO_MERGE_OFF = /auto[- ]?merge is not allowed/i
 const ALREADY_GREEN = /clean status/i
 
-/**
- * GitHub's closing words in a request's body, as it reads them: `Closes #12`, `fixes: #12`, or the
- * issue's address. GitHub links what it reads (`closingIssuesReferences`); the body is read too, so
- * a link GitHub has not made yet still counts.
- */
-const CLOSING = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s*:?\s+(?:#(\d+)|https:\/\/github\.com\/([^/\s]+\/[^/\s]+)\/issues\/(\d+))/gi
-
 interface ClosingView {
   url?: unknown
   body?: unknown
@@ -70,9 +64,9 @@ export async function outsidersIssues(repo: string, number: number, gh: GhRunner
   for (const ref of view.closingIssuesReferences ?? []) {
     if (typeof ref.number === 'number' && `${String(ref.repository?.owner?.login)}/${String(ref.repository?.name)}`.toLowerCase() === project) numbers.add(ref.number)
   }
-  for (const [, own, other, at] of (typeof view.body === 'string' ? view.body : '').matchAll(CLOSING)) {
-    if (own !== undefined) numbers.add(Number(own))
-    else if (other?.toLowerCase() === project) numbers.add(Number(at))
+  // GitHub links what it reads (`closingIssuesReferences`); the body is read too, so a link GitHub has not made yet still counts.
+  for (const issue of closedIssues(typeof view.body === 'string' ? view.body : '')) {
+    if (issue.repo === undefined || issue.repo.toLowerCase() === project) numbers.add(issue.number)
   }
   if (numbers.size === 0) return []
   if (project === undefined) throw new Error(`GitHub named no repository for pull request ${number}`)

@@ -166,6 +166,29 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
   }
 })
 
+test('open: an issue named after "does not close" in a sentence stays open, in the title and the body, and stderr says what was changed (#2861)', async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  const git = nodeGitRunner()
+  try {
+    await git(['init', '-q', '-b', 'agent-fix'], dir)
+    const created: string[][] = []
+    const gh: GhRunner = async args => {
+      if (args[1] === 'list') return '[]'
+      if (args[1] === 'create') return (created.push(args), 'https://github.com/o/r/pull/42\n')
+      throw new Error(`unexpected ${args.join(' ')}`)
+    }
+    const part = await run(dir, ['open', '--branch', 'agent-fix', '--title', 'Part of the fix: resolves #7 later', '--body', 'So this does not close #2861.\n\nCloses #9'], { gh })
+    assert.equal(part.code, 0, part.err)
+    assert.equal(created[0]![created[0]!.indexOf('--title') + 1], 'Part of the fix: resolves issue #7 later')
+    assert.ok(created[0]!.at(-1)!.endsWith('So this does not close issue #2861.\n\nCloses #9'), created[0]!.at(-1))
+    assert.match(part.err, /put before its number in: resolves #7, close #2861\. /)
+    const whole = await run(dir, ['open', '--branch', 'agent-fix', '--title', 'Fix it', '--body', 'Closes #9'], { gh })
+    assert.deepEqual([whole.code, whole.err], [0, ''])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("open --merge and merge, in an agent's run: a request closing a ticket whose plan rates the uncertainty above 1 is opened for review, its body saying why it waits, or a comment on one open already; at 1 it merges by itself; a person's is armed", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
