@@ -38,3 +38,29 @@ test('← and → in the jump go to the row beside the highlight and back to it,
     assert.equal(await highlighted(page), start, '→ goes back to the row it came from')
   })
 })
+
+test('← and → in the jump still go to the other column after a click on a column or on the details', needsChrome, async () => {
+  await flow('jump-across-after-click', async page => {
+    await page.setViewportSize({ width: 1366, height: 724 })
+    await page.getByLabel('Prompt').waitFor()
+    await page.keyboard.press('ControlOrMeta+k')
+    await page.getByRole('combobox', { name: 'Jump to' }).waitFor()
+    await page.keyboard.type('e')
+    await jump(page).locator('[data-column="places"] [role="option"]', { hasText: 'blog' }).waitFor()
+    await jump(page).locator('[data-column="sessions"] [role="option"][data-highlighted]', { hasText: 'Dark mode' }).waitFor()
+    const start = await highlighted(page)
+    // The sessions column's padding, beside its rows: on main this moved the caret to the list, which ignores ←.
+    const sessions = await jump(page).locator('[data-column="sessions"]').boundingBox()
+    assert.ok(sessions)
+    await page.mouse.click(sessions.x + 3, sessions.y + sessions.height / 2)
+    await page.keyboard.press('ArrowLeft')
+    assert.match(await highlighted(page), /^blog/, '← goes to the row beside it after a click on the column')
+    // The details, near their bottom: on main this moved the caret to the jump itself, which ignores every key.
+    const details = await jump(page).locator('[data-details]').boundingBox()
+    assert.ok(details)
+    await page.mouse.click(details.x + details.width / 2, details.y + details.height - 8)
+    await page.keyboard.press('ArrowRight')
+    assert.equal(await highlighted(page), start, '→ goes back after a click on the details')
+    assert.equal(await page.evaluate("document.activeElement?.getAttribute('role')"), 'combobox', 'the caret is still in the field')
+  })
+})
