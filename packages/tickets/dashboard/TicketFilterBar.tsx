@@ -415,7 +415,7 @@ export function TicketFilterBar({
   )
 
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex items-start gap-2 max-md:items-center">
       {/* The filters, then the sort, wrapping where they meet the search, on a phone too: every filter whole, none
           behind a scroll's faded end. */}
       <div className="-ml-2 flex min-w-0 flex-wrap items-center gap-1 max-md:flex-1">
