@@ -64,7 +64,8 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
           </Button>
         )
       }
-      bar={
+      // With no design there is nothing to filter nor to search; while they are read, its room is kept.
+      bar={(state === 'unknown' || read.designs.length > 0) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <FilterChips
             chips={[
@@ -81,7 +82,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
             <Input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search designs" aria-label="Search designs" className="h-8 pl-8" />
           </div>
         </div>
-      }
+      )}
     >
       {starting.error && (
         <p role="alert" className="mb-3 text-sm text-danger">
