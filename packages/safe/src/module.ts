@@ -4,7 +4,7 @@ import { VM_ADDRESS } from './address.js'
 import { readSafety, safetyPath, type Safety } from './safety.js'
 
 /**
- * safe, an experimental plugin kept per computer: what keeps agents away from the person's own
+ * safe, a beta plugin kept per computer: what keeps agents away from the person's own
  * accounts and files. Its page `/safe` has the two switches, Safe Mode and the VM agents run in
  * (`vm.ts`), with what agents can reach here (`warnings.ts`), whose critical ones are a red bar on
  * every page (its `app.banner`): it blocks nothing, it says. `openagent vm` is the VM from a
@@ -13,7 +13,7 @@ import { readSafety, safetyPath, type Safety } from './safety.js'
  */
 export const module: ModuleDefinition = defineModule({
   name: 'safe',
-  plugin: { scope: 'computer', label: 'Safe', about: 'Experimental. Keep your agents away from your own accounts: Safe Mode, and a VM they run in.' },
+  plugin: { scope: 'computer', label: 'Safe', about: 'Beta. Keep your agents away from your own accounts: Safe Mode, and a VM they run in.' },
   hooks: {
     'app.attention': args => (args.project === undefined ? hint() : []),
     'run.step': [{ order: RunOrder.CONTEXT, name: "say where the VM's servers open", run: sayVmAddress }],

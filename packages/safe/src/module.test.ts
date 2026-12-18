@@ -7,10 +7,10 @@ import { VM_LINKS, module, uninstallRefusal } from './module.js'
 
 beforeEach(() => changeSafety({ safeMode: false, vm: undefined, seen: undefined }))
 
-test('safe is an experimental plugin kept per computer, named Safe', () => {
+test('safe is a beta plugin kept per computer, named Safe', () => {
   assert.equal(module.name, 'safe')
   assert.deepEqual([module.plugin?.scope, module.plugin?.label], ['computer', 'Safe'])
-  assert.match(module.plugin?.about ?? '', /^Experimental\./)
+  assert.match(module.plugin?.about ?? '', /^Beta\./)
 })
 
 test("it holds no automation: it says, on its page, to switch them off while the VM is on", () => {
