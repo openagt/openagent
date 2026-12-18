@@ -17,7 +17,7 @@ project's host, and the people behind commit emails, whose pictures the lists of
 It names no coding agent either. Each agent's name, mark and models, and the words its calls are
 said in in the chat, come from its `run.agent`. `@openagt/agent-driver` draws the rest in the places the shell keeps for modules:
 the menu under the message box, the usage card, what a run needs before it can start, the
-agents' updates, and where the images a message goes with are kept (`composer.images`). Its host
+agents' updates, and where the images and the files a message goes with are kept (`composer.images`, `composer.files`). Its host
 (`run.host`) starts, stops, deletes and names this computer's runs, and gives a run only the Auto
 level its project can reach.
 

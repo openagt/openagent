@@ -3,6 +3,7 @@ import { House, Search, Settings } from 'lucide-react'
 import type { ActiveAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { inPlace } from '../lib/in-place.js'
+import { useSettingsHref } from '../lib/host-services.js'
 import { cn } from '../lib/utils.js'
 import { PersonMenu } from './PersonMenu.js'
 import { openJump } from './JumpPalette.js'
@@ -93,6 +94,7 @@ export function ProjectRail({
   const mark = noticeMark(update)
   const counts = waitingByProject(waiting)
   const presses = useViewsAt('rail.press', undefined)
+  const settingsHref = useSettingsHref()
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
@@ -155,6 +157,7 @@ export function ProjectRail({
           lit={settingsShown}
           tip={tips}
           onPoint={onPointSettings}
+          href={scope !== null ? settingsHref(PROJECT_SETTINGS, scope) : settingsHref('')}
           onClick={() => (scope !== null ? onSettings(PROJECT_SETTINGS, scope) : onSettings())}
         >
           <Settings className="size-5" aria-hidden />
@@ -216,7 +219,8 @@ function ModulePress({ press, tip }: { press: MountedView<'rail.press'>; tip: bo
 
 /**
  * A press at the rail's foot: an icon, named to a screen reader and in its tip. Its page shown, or
- * what it opens (`expanded`), it is filled, with no bar: the bar is a picked project's.
+ * what it opens (`expanded`), it is filled, with no bar: the bar is a picked project's. Given the
+ * address it goes to, it is a link: a Ctrl+click opens that in a new tab.
  */
 function FootPress({
   label,
@@ -226,6 +230,7 @@ function FootPress({
   tip,
   pressRef,
   onPoint,
+  href,
   onClick,
   children,
 }: {
@@ -238,6 +243,8 @@ function FootPress({
   tip: boolean
   pressRef?: RefObject<HTMLButtonElement | null>
   onPoint?: (() => void) | undefined
+  /** The address it goes to: it is a link. */
+  href?: string
   onClick: () => void
   children: ReactNode
 }) {
@@ -252,7 +259,11 @@ function FootPress({
   }
   return (
     <Tipped tip={tip} label={label}>
-      <button {...press} ref={pressRef} type="button" onClick={onClick} onPointerEnter={onPoint} data-peeker={onPoint ? '' : undefined} />
+      {href !== undefined ? (
+        <a {...press} href={href} onClick={inPlace(onClick)} onPointerEnter={onPoint} data-peeker={onPoint ? '' : undefined} />
+      ) : (
+        <button {...press} ref={pressRef} type="button" onClick={onClick} onPointerEnter={onPoint} data-peeker={onPoint ? '' : undefined} />
+      )}
     </Tipped>
   )
 }

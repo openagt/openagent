@@ -95,7 +95,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
                   {on.length > 0 && (
                     <ul className="mt-2">
                       {on.map(command => (
-                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} onOpenRun={run => host.openAgent(row.project.id, run)} reload={reload} />
+                        <OnRow key={command.command} project={row.project} command={command} stopped={stopped !== undefined} lookedAt={row.lastTick?.at} runHref={run => host.agentHref(row.project.id, run)} onOpenRun={run => host.openAgent(row.project.id, run)} reload={reload} />
                       ))}
                     </ul>
                   )}
@@ -124,7 +124,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
  * started opens from it. Under the pointer, "Run now" starts one at once, and what it answered
  * stays on the row: the run it started, or why none did.
  */
-function OnRow({ project, command, stopped, lookedAt, onOpenRun, reload }: { project: UiProject; command: SchedulerCommand; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; onOpenRun: (run: string) => void; reload: () => Promise<void> }) {
+function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload }: { project: UiProject; command: SchedulerCommand; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; runHref: (run: string) => string; onOpenRun: (run: string) => void; reload: () => Promise<void> }) {
   const host = useModuleHost()
   const down = useOpenAgentDown()
   const [busy, setBusy] = useState(false)
@@ -153,9 +153,9 @@ function OnRow({ project, command, stopped, lookedAt, onOpenRun, reload }: { pro
         </span>
       )}
       {started !== undefined && started !== '' && (
-        <button type="button" onClick={() => onOpenRun(started)} className="min-w-0 truncate text-xs text-info hover:underline">
+        <a href={runHref(started)} onClick={inPlace(() => onOpenRun(started))} className="min-w-0 truncate text-xs text-info hover:underline">
           {said?.started ? 'Started: open it' : `Started an agent${lookedAt !== undefined ? ` ${formatAge(lookedAt)}` : ''}: open it`}
-        </button>
+        </a>
       )}
       {said?.note && (
         <span title={said.note} className="min-w-0 truncate text-xs text-muted-foreground">

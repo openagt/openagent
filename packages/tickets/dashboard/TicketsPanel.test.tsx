@@ -200,7 +200,7 @@ describe('the tickets list', () => {
     expect(onOpen).not.toHaveBeenCalled()
     cleanup()
     render(<Rows tickets={[ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus: 'running' })]} onClaimed={onClaimed} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Claimed by login-page: working' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'r1')
     expect(onClaimed).toHaveBeenCalledTimes(1)
   })
@@ -379,9 +379,11 @@ describe("a project's own presses", () => {
     expect(await screen.findByText('Never updated')).toBeTruthy()
   })
 
-  test('New ticket opens the page a ticket is written on', async () => {
+  test('New ticket is a link to the page a ticket is written on', async () => {
     render(<ProjectTicketsPresses projectId="p1" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'New ticket' }))
+    const press = await screen.findByRole('link', { name: 'New ticket' })
+    expect(press.getAttribute('href')).toBe('/p1/tickets/new')
+    fireEvent.click(press)
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['new'], 'p1')
   })
 })

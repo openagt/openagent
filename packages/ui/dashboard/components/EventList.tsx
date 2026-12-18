@@ -45,6 +45,7 @@ import {
   turnWake,
   type ChoiceRow,
 } from '../lib/session-log.js'
+import { attachmentsOf, splitAttachments } from '../lib/attachments.js'
 import { Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
 import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
@@ -147,7 +148,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, 
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
-        <Prompt text={message} at={e.at} sent={sent} images={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.images : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
+        <Prompt text={message} at={e.at} sent={sent} attachments={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? attachmentsOf(e.event) : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
       </ModuleMessage>
     )
   }
@@ -207,7 +208,7 @@ export function EventList({
   writing = '',
   thinking = '',
   sending,
-  sendingImages,
+  sendingAttachments,
   sendingAt,
   working = false,
   queued = NONE_QUEUED,
@@ -250,8 +251,8 @@ export function EventList({
   /** A message just sent: its turn's prompt row, the first in a run with no prompt yet, until the
    *  prompt's own line arrives and takes the same row. Being a prompt, the scroller brings it into view. */
   sending?: string | undefined
-  /** The images that message goes with, by the names the dashboard kept them under. */
-  sendingImages?: string[] | undefined
+  /** The images and files that message goes with, by the names the dashboard kept them under (`attachments.ts`). */
+  sendingAttachments?: string[] | undefined
   /** When that message was sent, where this page did not see it go (a reload): the line under it, "Working for…", counts from then. */
   sendingAt?: string | undefined
   /** The agent is working: a moving row closes the feed, the call going on now, else "Thinking",
@@ -346,7 +347,7 @@ export function EventList({
   // when the run writes its first line.
   const sentAt = useMemo(() => (sending !== undefined ? (sendingAt ?? new Date().toISOString()) : undefined), [sending, sendingAt])
   // Its row holds no time, as one being sent shows none.
-  const sendingRow: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...(sendingImages !== undefined && sendingImages.length > 0 ? { images: sendingImages } : {}) } } : undefined
+  const sendingRow: RunEvent | undefined = sending !== undefined ? { kind: 'driver', event: { type: 'start', prompt: sending, ...splitAttachments(sendingAttachments ?? []) } } : undefined
   // Every event that is a row, and every quiet end, in their turns: `rows` is what of them is drawn.
   // A usage limit OpenAgent went on from on another account by itself: one calm line, not the limit's rows.
   const switches = useMemo(() => limitSwitches(events), [events])
@@ -670,9 +671,9 @@ export function EventList({
                   {working && (settingUp && setup !== undefined ? <SessionLine setup={setup} /> : stopping !== undefined ? <StoppingLine by={byOther(stopping.by)} /> : !waitsOnItsOwn && (background && current === undefined ? <BackgroundLine tasks={background} /> : !betweenSteps && <LiveRow step={current} />))}
                 </div>
               )}
-              {queued.map(({ id, text, images, ...waiting }) => (
+              {queued.map(({ id, text, attachments, ...waiting }) => (
                 <MessageScrollerItem key={`queued-${id}`} messageId={`queued-${id}`} className={ROW}>
-                  <WaitingPrompt text={text} images={images} waiting={waiting} />
+                  <WaitingPrompt text={text} attachments={attachments} waiting={waiting} />
                 </MessageScrollerItem>
               ))}
               {tail}

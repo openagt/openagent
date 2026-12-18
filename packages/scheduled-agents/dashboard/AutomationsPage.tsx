@@ -395,9 +395,9 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                       <p role="status" className="mt-1 text-xs text-success">
                                         {says.resumed ? 'Resumed a run.' : 'Started a run.'}{' '}
                                         {says.started !== '' && (
-                                          <button type="button" onClick={() => host.openAgent(row.project.id, says.started!)} className="focus-ring rounded-sm text-primary hover:underline">
+                                          <a href={host.agentHref(row.project.id, says.started)} onClick={inPlace(() => host.openAgent(row.project.id, says.started!))} className="focus-ring rounded-sm text-primary hover:underline">
                                             Open it
-                                          </button>
+                                          </a>
                                         )}
                                       </p>
                                     )}
@@ -545,9 +545,9 @@ function PhoneRowShapes() {
 function SkillsLink() {
   const host = useModuleHost()
   return (
-    <button type="button" onClick={() => host.openPage('skills')} className="focus-ring rounded-sm text-primary hover:underline">
+    <a href={host.pageHref('skills')} onClick={inPlace(() => host.openPage('skills'))} className="focus-ring rounded-sm text-primary hover:underline">
       Skills
-    </button>
+    </a>
   )
 }
 

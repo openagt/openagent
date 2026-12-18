@@ -11,6 +11,7 @@ import { runsAlive } from './run-lock.js'
 import { localHost, type LocalHostDeps } from './host.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from '../images-route.js'
+import { filesRoute } from '../files-route.js'
 import { agentAttention } from '../attention.js'
 import { endInstalls } from '../setup.js'
 import { handedDownSettings } from './profile.js'
@@ -56,7 +57,7 @@ export function agentDriverWith(deps: LocalHostDeps = {}) {
         refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
-      'app.route': [imagesRoute],
+      'app.route': [imagesRoute, filesRoute],
       'run.host': [localHost(deps)],
       'run.step': [
         { order: RunOrder.ACCOUNTS + 10, name: "work in the run's environment", run: workInEnvironment },

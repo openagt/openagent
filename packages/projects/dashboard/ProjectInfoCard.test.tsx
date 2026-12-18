@@ -78,7 +78,9 @@ test("a project's name opens its page; No description's Write one opens Settings
   expect(name.getAttribute('href')).toBe('/shop-1')
   fireEvent.click(name)
   expect(host.openProject).toHaveBeenCalledWith('shop-1')
-  fireEvent.click(await within(row('notes')).findByRole('button', { name: 'Write one' }))
+  const write = await within(row('notes')).findByRole('link', { name: 'Write one' })
+  expect(write.getAttribute('href')).toBe('/settings/project/notes-3')
+  fireEvent.click(write)
   expect(host.openSettings).toHaveBeenCalledWith(PROJECT_SETTINGS, 'notes-3')
 })
 
@@ -87,7 +89,7 @@ test('a teammate is offered no Write one', async () => {
   shown([LOCAL])
   await waitFor(() => expect(readIdentityRights).toHaveBeenCalled())
   await waitFor(() => expect(within(row('notes')).getByText('No description')).toBeTruthy())
-  expect(screen.queryByRole('button', { name: 'Write one' })).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Write one' })).toBeNull()
 })
 
 test("on a project's page, that one alone, titled Project; with no project, no card", () => {

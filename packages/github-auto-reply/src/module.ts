@@ -4,7 +4,7 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { ANSWER_ISSUE, REPLY, forgetLooks, issueReactionArgs } from './replies.js'
+import { ANSWER_ISSUE, REPLY, forgetLooks, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
@@ -34,15 +34,22 @@ async function bringsComments(ctx: RunContext): Promise<void> {
 
 /**
  * Puts 🚀 on the issue an answer-issue run is for as it starts, beside the 👀 its check put: an agent
- * works on it, whether it then fixes it, makes a ticket or asks back (#2829). Put as the account the run works as
- * (`GH_TOKEN`, set at `RunOrder.ACCOUNTS`), never a person's: a run with no account of OpenAgent's
- * puts none. Once, on the run's first start; one that cannot be put is left, and the run goes on.
+ * works on it, whether it then fixes it, makes a ticket or asks back (#2829). And 👀 and 🚀 on the comments
+ * whoever opened it wrote in it so far, which the run reads with it (#2886): one written since the check's
+ * last look has no 👀 yet. What is written after the run started, the reply look hands it, with its 👀.
+ * Put as the account the run works as (`GH_TOKEN`, set at `RunOrder.ACCOUNTS`), never a person's: a run
+ * with no account of OpenAgent's puts none. Once, on the run's first start; one that cannot be put is
+ * left, and the run goes on.
  */
 export async function workOnIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner()): Promise<void> {
   if (ctx.resume !== undefined || ctx.for === undefined || !ANSWER_ISSUE.test(ctx.prompt) || !ctx.env['GH_TOKEN']) return
   const put = issueReactionArgs(ctx.for, 'rocket')
-  if (put === undefined) return
-  await gh(put, ctx.project?.dir ?? homedir(), ctx.env).catch(() => undefined)
+  const read = issueCommentsArgs(ctx.for)
+  if (put === undefined || read === undefined) return
+  const cwd = ctx.project?.dir ?? homedir()
+  await gh(put, cwd, ctx.env).catch(() => undefined)
+  const comments = await gh(read, cwd, ctx.env).then(answered => openerComments(JSON.parse(answered) as unknown), () => [])
+  if (comments.length > 0) await gh(seenWorkingArgs(comments), cwd, ctx.env).catch(() => undefined)
 }
 
 /** The repositories, `owner/name`, of the projects `app` is on in, on GitHub: their reply check reads them. */
@@ -140,7 +147,7 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
  * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
  * package's command, `github-auto-reply replies`. Its second skill, answer-issue, has a row of its
- * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 put as the check sees it, its 🚀 as its run starts. What the check keeps in a project's clone goes
+ * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 put as the check sees it, its 🚀 as its run starts, on its opener's comments in it too. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758).
@@ -158,7 +165,7 @@ export default defineModule({
     ],
     'run.step': [
       { order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments },
-      { order: RunOrder.CONTEXT, name: "put 🚀 on the issue an answer-issue run answers", run: ctx => workOnIssue(ctx) },
+      { order: RunOrder.CONTEXT, name: "put 🚀 on the issue an answer-issue run answers, and on its opener's comments", run: ctx => workOnIssue(ctx) },
     ],
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
   },

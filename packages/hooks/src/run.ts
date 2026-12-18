@@ -328,6 +328,8 @@ export interface RunInput {
   publish?: Publish | 'nothing'
   /** With a message: the images it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}). */
   images?: string[]
+  /** With a message: the files it goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}). */
+  files?: string[]
   /** With a message: the repos it gives the session, by their folders, each copied into the session's folder before the run goes on. */
   repos?: string[]
 }
@@ -429,6 +431,8 @@ export interface RunRequest {
   prompt: string
   /** The images the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.images}): only a host on this computer takes them. */
   images?: string[]
+  /** The files the prompt goes with, by the names this computer keeps them under ({@link DriverPromptOptions.files}): only a host on this computer takes them. */
+  files?: string[]
   options: RunOptions
   /**
    * The run's short name, as whoever starts the run is already asking for it, so the run does not

@@ -55,11 +55,12 @@ export async function sendStop(projectId: string, agentId?: string): Promise<Ste
  * `id` names the message for {@link withdrawMessage} and for the run's word that it landed. On a
  * machine shared by a team, the line says who sent it, and the run's log who changed its pick.
  */
-export async function sendMessage(projectId: string, text: string, agentId?: string, publish?: PublishPick | null, sent?: { id?: string; later?: boolean; images?: string[]; options?: RunOptions }): Promise<SteerResult> {
+export async function sendMessage(projectId: string, text: string, agentId?: string, publish?: PublishPick | null, sent?: { id?: string; later?: boolean; images?: string[]; files?: string[]; options?: RunOptions }): Promise<SteerResult> {
   const message = text.trim()
   if (!message) return { ok: true }
-  // The run's host takes the images by their names, or refuses them.
+  // The run's host takes the images and the files by their names, or refuses them.
   const images = sent?.images ?? []
+  const files = sent?.files ?? []
   // A call that names how it is sent and no level passes the level as nothing.
   const level = publish ?? undefined
   if (level !== undefined && !isPublishPick(level)) return { ok: false, error: 'unknown publish level' }
@@ -75,7 +76,7 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   // Who sent it goes with it, and who changed the session's "When it finishes" with it goes in its log.
   const by = callerPerson()
   if (level !== undefined) await noteOnRun(projectId, cwd, agentId, { act: pickedAct(level), ...byField(by) })
-  return sayToRun(projectId, cwd, agentId, { kind: 'message', text: message, ...(level !== undefined ? { publish: level } : {}), ...(id !== undefined ? { id } : {}), ...(later ? { later: true as const } : {}), ...(images.length > 0 ? { images } : {}), ...(options !== undefined ? { options } : {}), ...byField(by) })
+  return sayToRun(projectId, cwd, agentId, { kind: 'message', text: message, ...(level !== undefined ? { publish: level } : {}), ...(id !== undefined ? { id } : {}), ...(later ? { later: true as const } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}), ...(options !== undefined ? { options } : {}), ...byField(by) })
 }
 
 /**

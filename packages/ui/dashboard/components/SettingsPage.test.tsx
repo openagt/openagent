@@ -238,10 +238,10 @@ describe('the Settings list', () => {
         <Shown start={entry} {...(item !== undefined ? { item } : {})} scope={scope} projects={PROJECTS as ProjectSummary[]} />
       </ModulesContext.Provider>,
     )
-  const entries = (group: string) => within(screen.getByRole('region', { name: group })).getAllByRole('button').map(b => b.textContent)
+  const entries = (group: string) => within(screen.getByRole('region', { name: group })).getAllByRole('link').map(b => b.textContent)
   /** A project's page's tabs, by the project's name. */
-  const tabs = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('button').map(b => b.textContent)
-  const tabShown = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('button').find(b => b.getAttribute('aria-current') === 'page')?.textContent
+  const tabs = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('link').map(b => b.textContent)
+  const tabShown = (project: string) => within(screen.getByRole('navigation', { name: `${project} settings` })).getAllByRole('link').find(b => b.getAttribute('aria-current') === 'page')?.textContent
   const title = () => screen.getByRole('heading', { level: 1 }).textContent
 
   test("the person's and this computer's entries, a project's package's entry of the person's among them; then a row per project, none of them open", () => {
@@ -250,7 +250,7 @@ describe('the Settings list', () => {
     expect(entries('Projects')).toEqual(['GEgemstack', 'OTother', 'PLplain'])
     // Opened on nothing in particular: the first entry.
     expect(title()).toBe('Profile')
-    expect(screen.getByRole('button', { name: 'Profile' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Profile' }).getAttribute('aria-current')).toBe('page')
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
   })
 
@@ -263,13 +263,13 @@ describe('the Settings list', () => {
       </UpdateNoticeContext.Provider>
     )
     const { rerender, container } = render(list({ updating: false, see: () => {}, others: [] }))
-    expect(screen.getByRole('button', { name: 'Updates' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Updates' })).toBeTruthy()
     rerender(list({ updating: true, see: () => {}, others: [] }))
-    const going = screen.getByRole('button', { name: 'Updates: Updating OpenAgent' })
+    const going = screen.getByRole('link', { name: 'Updates: Updating OpenAgent' })
     expect(going.querySelector('[data-update-mark="updating"]')).toBeTruthy()
     expect(going.querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions are paused and go on by themselves')
     rerender(list({ updating: false, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' }, see: () => {}, others: [] }))
-    expect(screen.getByRole('button', { name: 'Updates: OpenAgent updated to bbbb222' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Updates: OpenAgent updated to bbbb222' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
     expect(container.querySelectorAll('[data-update-mark]')).toHaveLength(1)
   })
 
@@ -283,8 +283,8 @@ describe('the Settings list', () => {
         </ModulesContext.Provider>
       </UpdateNoticeContext.Provider>,
     )
-    expect(screen.getByRole('button', { name: 'Coding agent: Codex 0.172.0 is out' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Updates' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Coding agent: Codex 0.172.0 is out' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Updates' })).toBeTruthy()
   })
 
   test("out from the gear over another page, Settings' list lights no row, and a press on any opens it, the first too", () => {
@@ -294,40 +294,59 @@ describe('the Settings list', () => {
         <SettingsList entry="" onEntry={onEntry} onClose={onClose} scope="p1" projects={PROJECTS as ProjectSummary[]} closed />
       </ModulesContext.Provider>,
     )
-    expect(screen.getAllByRole('button').filter(b => b.getAttribute('aria-current') === 'page')).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: 'Profile' }))
-    fireEvent.click(screen.getByRole('button', { name: 'gemstack' }))
+    expect(screen.getAllByRole('link').filter(b => b.getAttribute('aria-current') === 'page')).toEqual([])
+    fireEvent.click(screen.getByRole('link', { name: 'Profile' }))
+    fireEvent.click(screen.getByRole('link', { name: 'gemstack' }))
     expect(onEntry.mock.calls).toEqual([['profile'], ['skills', 'p1']])
+  })
+
+  test('each row and each tab is a link to its address: a plain click opens it here, a Ctrl+click or a ⌘+click is the browser\'s, a new tab', () => {
+    show('', 'p1')
+    const row = screen.getByRole('link', { name: 'Appearance' })
+    expect(row.getAttribute('href')).toBe('/settings/appearance')
+    fireEvent.click(row, { ctrlKey: true })
+    fireEvent.click(row, { metaKey: true })
+    expect(title()).toBe('Profile')
+    fireEvent.click(row)
+    expect(title()).toBe('Appearance')
+    fireEvent.click(screen.getByRole('link', { name: 'gemstack' }))
+    const tab = within(screen.getByRole('navigation', { name: 'gemstack settings' })).getByRole('link', { name: 'Tickets' })
+    expect(tab.getAttribute('href')).toBe('/settings/tickets/p1')
+    expect(screen.getByRole('link', { name: 'gemstack' }).getAttribute('href')).toBe('/settings/skills/p1')
+    fireEvent.click(tab, { ctrlKey: true })
+    expect(tab.getAttribute('aria-current')).toBeNull()
+    fireEvent.click(tab)
+    expect(tab.getAttribute('aria-current')).toBe('page')
   })
 
   test("a project's row opens its page: its entries are tabs, its plugins and its packages' by their order, each drawn for that project alone", async () => {
     show('', 'p1')
-    fireEvent.click(screen.getByRole('button', { name: 'gemstack' }))
+    fireEvent.click(screen.getByRole('link', { name: 'gemstack' }))
     expect(title()).toBe('GEgemstack')
-    expect(screen.getByRole('button', { name: 'gemstack' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'gemstack' }).getAttribute('aria-current')).toBe('page')
     // gemstack has tickets and no scheduler; every project has its skills, whose entry says it goes first, and its plugins.
     expect(tabs('gemstack')).toEqual(['Skills', 'Plugins', 'Data', 'Tickets', 'List'])
     expect(tabShown('gemstack')).toBe('Skills')
     expect(await screen.findByRole('checkbox', { name: 'tick of gemstack' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Tickets' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Tickets' }))
     expect(screen.getByText('for: gemstack')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Data' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Data' }))
     expect(screen.getByText('The data of gemstack')).toBeTruthy()
     // The person's entries are drawn for no project.
-    fireEvent.click(screen.getByRole('button', { name: 'Claude web' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Claude web' }))
     expect(title()).toBe('Claude web')
     expect(screen.getByText('for: no project')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'GitHub' }))
+    fireEvent.click(screen.getByRole('link', { name: 'GitHub' }))
     expect(screen.getByText('github for: no project')).toBeTruthy()
   })
 
   test("another project's row keeps the tab shown where that project has it, else opens on its first", () => {
     show('tickets', null, 'p1')
     expect(tabShown('gemstack')).toBe('Tickets')
-    fireEvent.click(screen.getByRole('button', { name: 'other' }))
+    fireEvent.click(screen.getByRole('link', { name: 'other' }))
     expect(tabShown('other')).toBe('Tickets')
     expect(screen.getByText('for: other')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'plain' }))
+    fireEvent.click(screen.getByRole('link', { name: 'plain' }))
     expect(tabs('plain')).toEqual(['Skills', 'Plugins', 'Data'])
     expect(tabShown('plain')).toBe('Skills')
   })
@@ -373,10 +392,10 @@ describe('the Settings list', () => {
     expect(title()).toBe('Plugins')
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
     // A row's press to the project that differs opens that project's tab: the same id, with the project.
-    fireEvent.click(within(await screen.findByRole('region', { name: 'In every project' })).getByRole('button', { name: 'other' }))
+    fireEvent.click(within(await screen.findByRole('region', { name: 'In every project' })).getByRole('link', { name: 'other' }))
     expect(title()).toBe('OTother')
     expect(tabShown('other')).toBe('Plugins')
-    const listed = () => within(screen.getByRole('region', { name: 'You and this computer' })).getByRole('button', { name: 'Plugins' })
+    const listed = () => within(screen.getByRole('region', { name: 'You and this computer' })).getByRole('link', { name: 'Plugins' })
     expect(listed().getAttribute('aria-current')).toBeNull()
     // The list's Plugins is every project's again.
     fireEvent.click(listed())
@@ -396,7 +415,7 @@ describe('the Settings list', () => {
     expect(entries('You and this computer')).not.toContain('General')
     expect(tabs('other')).toEqual(['General', 'Skills', 'Plugins'])
     expect(screen.getByText('for: other')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'plain' }))
+    fireEvent.click(screen.getByRole('link', { name: 'plain' }))
     expect(await screen.findByText('for: plain')).toBeTruthy()
     expect(tabShown('plain')).toBe('General')
   })
@@ -404,7 +423,7 @@ describe('the Settings list', () => {
   test('with no project at all there is no Projects part', () => {
     open()
     expect(screen.queryByRole('region', { name: 'Projects' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Data' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Data' })).toBeNull()
   })
 
   test("a package's entry of the computer's goes among the dashboard's own by its number: 50 when unsaid, after the dashboard's own at 50", () => {
@@ -476,7 +495,7 @@ describe('the Settings list', () => {
     show('')
     expect(screen.getByRole('navigation', { name: 'Settings' })).toBeTruthy()
     expect(screen.queryByRole('switch')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Appearance' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Appearance' }))
     expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull()
     expect(screen.getByRole('switch', { name: 'Set up OpenAgent on the Overview' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'All settings' }))
@@ -488,7 +507,7 @@ describe('the Settings list', () => {
   test("on a phone a project's row opens its page, its tabs with it, and the way back is the list", () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
     show('')
-    fireEvent.click(screen.getByRole('button', { name: 'other' }))
+    fireEvent.click(screen.getByRole('link', { name: 'other' }))
     expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull()
     expect(tabShown('other')).toBe('Skills')
     fireEvent.click(screen.getByRole('button', { name: 'All settings' }))
@@ -498,7 +517,7 @@ describe('the Settings list', () => {
   test('on a phone a press on the list\'s first entry opens it', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
     show('')
-    fireEvent.click(screen.getByRole('button', { name: 'Profile' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Profile' }))
     expect(screen.queryByRole('navigation', { name: 'Settings' })).toBeNull()
     expect(screen.getByText('Your name and picture')).toBeTruthy()
   })

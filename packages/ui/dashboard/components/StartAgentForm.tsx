@@ -12,7 +12,8 @@ import { useProjectLauncher } from '../lib/use-project-launcher.js'
 import { useLoaded } from '../lib/use-async.js'
 
 import { promptWithContext } from '../lib/use-context-set.js'
-import { keepDraft, keepDraftImages, stashPendingDraft } from '../lib/draft-handoff.js'
+import { keepDraft, keepDraftAttachments, stashPendingDraft } from '../lib/draft-handoff.js'
+import { splitAttachments } from '../lib/attachments.js'
 import { AutoMenu, autoCovers, autoPickIn, autoSaid, useAutoLevels } from './AutoMenu.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -137,12 +138,11 @@ export function StartAgentForm({
 
   // While the start is asked for, the form says nothing of it: the run's page, a moment later, says
   // what goes on in its log's last row ("Starting Claude Code").
-  const submit = async (text: string, { images }: { images: string[] }) => {
+  const submit = async (text: string, { attachments }: { attachments: string[] }) => {
     setNote(null)
     const { publish: _publish, ...unpublished } = startPicks(preferences)
-    const withImages = images.length > 0 ? { images } : {}
     const result = await start(projectId, promptWithContext(text, noProject ? [] : [...context]), {
-      ...withImages,
+      ...splitAttachments(attachments),
       ...(Object.keys(options).length > 0 ? { options } : {}),
       // A project's Start carries the saved pick alone, and the daemon holds it to what the project is offered; with no
       // project the pick in force goes, for the repos it has.
@@ -157,11 +157,11 @@ export function StartAgentForm({
       // The box keeps the words until the move has taken its picture of them; its draft goes with the page.
       void carryBox(() => {
         keepDraft(`launcher:${projectId}`, '')
-        keepDraftImages(`launcher:${projectId}`, [])
+        keepDraftAttachments(`launcher:${projectId}`, [])
         onAgentStarted?.(text, result.agentId, host?.label, {
           ...(Object.keys(options).length > 0 ? { options } : {}),
           publish: publishPick,
-          ...withImages,
+          ...(attachments.length > 0 ? { attachments } : {}),
         }) // select the run we just started (#761)
       }).finally(() => composerRef.current?.clear())
       setOptions({})

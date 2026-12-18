@@ -1043,7 +1043,7 @@ describe('the project select (#1513)', () => {
       // Hidden again, the gear brings Settings' list out: a press in it opens that entry.
       fireEvent.click(screen.getByRole('button', { name: 'Hide the sidebar' }))
       // The gear, first: with no person read, their menu is named Settings too.
-      fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getAllByRole('button', { name: 'Settings' })[0]!)
+      fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
       const list = await peeked()
       expect([list.getByText('the settings list'), list.queryByRole('button', { name: 'Close settings' }), list.getByTestId('settings-closed').textContent]).toEqual([expect.anything(), null, 'true'])
       fireEvent.click(list.getByRole('button', { name: 'Agent, in the list' }))
@@ -1085,11 +1085,13 @@ describe('the project select (#1513)', () => {
     expect(await screen.findByText('runs of site')).toBeTruthy()
     expect(document.title).toBe('(1) Logs · site — OpenAgent')
     // The sidebar marks the page that is open, also with Settings open over it.
-    const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? screen.getByRole('button', { name: 'Settings' }) : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
+    const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }) : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
     expect(marked()).toEqual(['Logs'])
     // The gear, on a project's page, opens that project's entry.
-    // The project by its address, as its own pages name it (#2846).
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    // The project by its address, as its own pages name it (#2846): the gear's link says the address its press opens.
+    const gear = within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' })
+    expect(gear.getAttribute('href')).toBe('/settings/project/site')
+    fireEvent.click(gear)
     expect(url()).toBe('/settings/project/site')
     expect(await screen.findByText("the settings page on 'project'")).toBeTruthy()
     // Settings is the page: its list in the column, the rail's Settings press lit. Its address names
@@ -1097,7 +1099,7 @@ describe('the project select (#1513)', () => {
     expect(screen.queryByText('runs of site')).toBeNull()
     expect(screen.getByText('the settings list')).toBeTruthy()
     expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Settings' }).map(press => press.getAttribute('aria-current'))).toContain('page')
+    expect(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
     expect(document.title).toBe('(2) Settings — OpenAgent')
     // Another entry replaces the address, so Back leaves Settings rather than stepping through it.
     const steps = window.history.length
@@ -1124,7 +1126,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
     window.history.replaceState({ written: 'by the page' }, '')
-    fireEvent.click(screen.getByRole('button', { name: 'Settings' }))
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
     await screen.findByText("the settings page on 'project'")
     await moveToAgent()
     expect(url()).toBe('/settings/agent')
@@ -1610,7 +1612,7 @@ describe('the shell on a phone', () => {
       fireEvent.click(open)
       expect(open.getAttribute('aria-expanded')).toBe('true')
       // Settings is the gear at the rail's foot.
-      fireEvent.click(await screen.findByRole('button', { name: 'Settings' }))
+      fireEvent.click(within(await screen.findByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
       expect(await screen.findByText("the settings page on ''")).toBeTruthy()
       await waitFor(() => expect(screen.queryByRole('link', { name: 'New agent session' })).toBeNull())
 

@@ -42,6 +42,8 @@ export { configFile, writePrivate } from './private-files.js'
 export { parseResetsAt } from './usage/quota-boundary.js'
 // The images a person's messages go with, kept on this computer only.
 export { imagesDir, isImageName, isAgentImage, imageFile, imageMediaType, readImage, hasImage, keepImage, keepAnyImage, type ImageMediaType } from './images.js'
+// And the files, of any other kind.
+export { filesDir, isFileName, fileNameOf, keptFilePath, hasFile, keepFile, refusedFiles, filesPart } from './files.js'
 // The coding agents of the distribution (`run.agent`, #2394): the one a run is on, and the accounts each has.
 export { codingAgent, codingAgents, agentNames, UnknownAgent } from './agents.js'
 export {

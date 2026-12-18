@@ -12,6 +12,7 @@ import {
   formatAge,
   formatBytes,
   formatDateTime,
+  inPlace,
   useLoaded,
   useModuleHost,
   usePolled,
@@ -92,7 +93,7 @@ function AddedRepos({ repos }: { repos: string[] }) {
 }
 
 /** What the project is: the person's words, else what its folder says (and where), else that nothing does. */
-function Description({ project, read, known, mayChange, onWrite }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; onWrite: () => void }) {
+function Description({ project, read, known, mayChange, writeHref, onWrite }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; /** Where its write press goes: Settings › Project, a link there. */ writeHref: string; onWrite: () => void }) {
   if (project.description) return <p className="line-clamp-3 whitespace-pre-line text-muted-foreground" title={project.description}>{project.description}</p>
   if (read) {
     return (
@@ -109,9 +110,9 @@ function Description({ project, read, known, mayChange, onWrite }: { project: Pr
       {mayChange && (
         <>
           {' · '}
-          <button type="button" onClick={onWrite} className="text-muted-foreground hover:text-foreground hover:underline">
+          <a href={writeHref} onClick={inPlace(onWrite)} className="text-muted-foreground hover:text-foreground hover:underline">
             Write one
-          </button>
+          </a>
         </>
       )}
     </p>
@@ -151,11 +152,7 @@ function ProjectRow({ project, read, known, mayChange, checkouts }: { project: P
         <p className="flex min-w-0 items-baseline gap-2">
           <a
             href={host.projectHref(project.id)}
-            onClick={event => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
-              event.preventDefault()
-              host.openProject(project.id)
-            }}
+            onClick={inPlace(() => host.openProject(project.id))}
             className="min-w-0 truncate font-medium hover:underline"
           >
             {name}
@@ -163,7 +160,7 @@ function ProjectRow({ project, read, known, mayChange, checkouts }: { project: P
           {/* Its repository's name beside a name the person gave it: what it is called on disk and at its host. */}
           {project.label !== undefined && project.label !== project.name && <span className="min-w-0 shrink truncate text-xs text-faint-foreground">{project.name}</span>}
         </p>
-        <Description project={project} read={read} known={known} mayChange={mayChange} onWrite={() => host.openSettings(PROJECT_SETTINGS, project.id)} />
+        <Description project={project} read={read} known={known} mayChange={mayChange} writeHref={host.settingsHref(PROJECT_SETTINGS, project.id)} onWrite={() => host.openSettings(PROJECT_SETTINGS, project.id)} />
         <Facts facts={facts} className="text-xs text-faint-foreground tabular-nums" />
         <p className="flex min-w-0 items-center gap-1 text-xs text-faint-foreground">
           <span className="min-w-0 truncate font-mono" title={project.path}>

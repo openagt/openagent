@@ -1,7 +1,7 @@
 import { appendFile, rm, stat } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { appendInbox, givenRepos, imagesOf, promptLines, takeInbox } from '../inbox.js'
+import { appendInbox, attachments, givenRepos, promptLines, takeInbox } from '../inbox.js'
 import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
 import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
@@ -24,6 +24,7 @@ import { codingAgents } from '../agents.js'
 import { agentDefaults, inForce } from '../in-force.js'
 import { readPersonal } from './config.js'
 import { refusedImages } from '../images.js'
+import { refusedFiles } from '../files.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
 /**
@@ -160,13 +161,13 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
 
   const resume = async (run: RunRef, input: RunInput): Promise<void> => {
     if (input.text === undefined && input.answer === undefined) throw new Error('A run goes on with a message or an answer.')
-    await refuseImages(input.images)
+    await refuseAttachments(input)
     await detachResume(
       placeOf(run.project),
       {
         id: run.id,
         ...(input.text !== undefined ? { text: input.text } : {}),
-        ...(input.images !== undefined && input.images.length > 0 ? { images: input.images } : {}),
+        ...attachments(input),
         ...(input.answer !== undefined ? { answer: input.answer } : {}),
         ...(input.publish !== undefined ? { publish: input.publish } : {}),
         ...(input.repos !== undefined && input.repos.length > 0 ? { repos: input.repos } : {}),
@@ -197,10 +198,10 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return keptReady(dir, driver)
     },
 
-    start: thenListedAnew(async ({ project, prompt, images, options: picked, title }) => {
+    start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }) => {
       const given = await reachable(project, picked)
       refuse(project, given)
-      await refuseImages(images)
+      await refuseAttachments({ images, files })
       // A run whose options name no profile, or no coding agent, is on the ones picked for every next run on this computer.
       const dir = placeOf(project)
       const options = await withDefaults(await withPicks(given, settings), dir, reads.agents)
@@ -211,7 +212,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       if (readiness.problems.length > 0) throw new Error(readiness.problems.join(' '))
       const naming = await nameAsStarted(dir, prompt, driver, title)
       const name = nameHandOver(naming.title)
-      const started = await detachRun(dir, { prompt, ...(images !== undefined && images.length > 0 ? { images } : {}), ...(driver !== undefined ? { driver } : {}), ...asked(options), env: { ...picks(options), ...name.env } }, deps.spawnRun ? { spawn: deps.spawnRun } : {}).catch((err: unknown) => {
+      const started = await detachRun(dir, { prompt, ...attachments({ images, files }), ...(driver !== undefined ? { driver } : {}), ...asked(options), env: { ...picks(options), ...name.env } }, deps.spawnRun ? { spawn: deps.spawnRun } : {}).catch((err: unknown) => {
         naming.failed()
         throw err
       })
@@ -223,7 +224,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     resume: thenListedAnew(resume),
 
     steer: thenListedAnew(async (run, line) => {
-      if (line.kind === 'message') await refuseImages(line.images)
+      if (line.kind === 'message') await refuseAttachments(line)
       const dir = placeOf(run.project)
       const said = await intoInbox(dir, run.id, line, here, isAlive)
       // No process of the run works: the line waits, and a resume sends it.
@@ -477,9 +478,9 @@ export function processOf(card: RunCard | undefined): { pid?: number; host?: str
   return { ...(typeof pid === 'number' ? { pid } : {}), ...(typeof host === 'string' ? { host } : {}) }
 }
 
-/** Refuse images a run cannot be handed, in words for the person ({@link refusedImages}): before anything is spent, or said to the run. */
-async function refuseImages(images: unknown): Promise<void> {
-  const refused = await refusedImages(images)
+/** Refuse images and files a run cannot be handed, in words for the person ({@link refusedImages}, {@link refusedFiles}): before anything is spent, or said to the run. */
+async function refuseAttachments({ images, files }: { images?: unknown; files?: unknown }): Promise<void> {
+  const refused = (await refusedImages(images)) ?? (await refusedFiles(files))
   if (refused !== undefined) throw new Error(refused)
 }
 

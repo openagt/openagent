@@ -378,6 +378,8 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     // The run asks as one with ask on asks: its message's block is its question.
     // The images its start or its resume went with, as agent-runner hands them to the agent with the prompt.
     const images = process.env['IMAGES']?.split(',').filter(Boolean) ?? []
+    // And the files, which it is told the paths of.
+    const files = process.env['FILES']?.split('\n').filter(Boolean) ?? []
     if (waitsOnCommand && !stop.signal.aborted) {
       await log.record({ type: 'background', tasks: [] })
       await log.record({ type: 'text', text: 'All 665 tests pass.' })
@@ -395,7 +397,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (answers) lastText = await answerComment(words(prompt), log, checkout, id, extras)
     const designs = prompt.includes('design') && !continued && !answers
     if (designs) lastText = await drawDesign(prompt, log, checkout, id, extras, stop.signal)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}) })).text
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
   } catch {
     status = 'failed'
   }

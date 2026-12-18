@@ -10,7 +10,7 @@ import { Skeleton } from './ui/skeleton.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { useAttention } from '../lib/use-attention.js'
-import { attentionDetail, attentionKey, useAttentionFixes } from './Attention.js'
+import { FixPress, attentionDetail, attentionKey, useAttentionFixes } from './Attention.js'
 
 // "Set up OpenAgent", the Overview's first steps (#958): what a new install can set up, as the
 // modules say it needs setting up on this computer (`app.attention`: a git host account to connect, a
@@ -58,7 +58,7 @@ export function OnboardingChecklist() {
       key: `attention:${attentionKey(item)}`,
       label: item.words,
       ...(detail !== undefined ? { description: detail } : {}),
-      ...(fix && item.fix ? { action: <Button size="sm" loading={fixes.pending} onClick={fix}>{item.fix.label}</Button> } : {}),
+      ...(fix && item.fix ? { action: <FixPress size="sm" loading={fixes.pending} fix={fix} href={fixes.hrefOf(item)}>{item.fix.label}</FixPress> } : {}),
     }
   })
 

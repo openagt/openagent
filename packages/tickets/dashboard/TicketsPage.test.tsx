@@ -87,7 +87,7 @@ describe('TicketsPage (#1144)', () => {
     const header = screen.getByRole('heading', { level: 1 }).closest('header')!
     expect(header.querySelector('p')!.textContent).toBe('The backlog agents plan from, read from tickets/.')
     expect(within(header).getByText('Never updated')).toBeTruthy()
-    const presses = within(header.firstElementChild as HTMLElement).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent?.trim())
+    const presses = [...(header.firstElementChild as HTMLElement).querySelectorAll('a, button')].map(press => press.getAttribute('aria-label') ?? press.textContent?.trim())
     expect(presses.slice(-3)).toEqual(['Update tickets', 'Other ways to update the tickets', 'New ticket'])
   })
 
@@ -128,7 +128,7 @@ describe('TicketsPage (#1144)', () => {
     cleanup()
     const page = fakeHost({ p1: { 'show t.md': { ticket: { ...ticket(), content: '# Do the thing' } } } })
     renderWithHost(<TicketDetailPage projectId="p1" slug="t.md" />, page, modules())
-    fireEvent.click(await screen.findByRole('button', { name: /tickets/i }))
+    fireEvent.click(await screen.findByRole('link', { name: /tickets/i }))
     expect(page.backToPage).toHaveBeenCalledWith('tickets')
   })
 
@@ -169,7 +169,7 @@ describe('TicketsPage (#1144)', () => {
     expect(screen.queryByRole('button', { name: /^Priority/ })).toBeNull()
     // The head's two presses stay.
     expect(screen.getByRole('button', { name: 'Update tickets' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: /New ticket/ })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /New ticket/ })).toBeTruthy()
   })
 
   test('no project with the package says so rather than an empty page', async () => {
@@ -201,7 +201,7 @@ describe('TicketsPage (#1144)', () => {
     host = fakeHost({ p1: { list: [ticket({ locked: true, lockedBy: run.id })], meta: {} } }, { p1: [run] })
     renderWithHost(<TicketsPage projects={[{ id: 'p1', name: 'Alpha', remote: 'github.com/me/project' }]} />, host, modules())
     // Named as its run, and how that run stands.
-    fireEvent.click(await screen.findByRole('button', { name: 'Claimed by login-page: working' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Claimed by login-page: working' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', run.id)
   })
 })
