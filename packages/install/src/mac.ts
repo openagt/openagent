@@ -27,7 +27,7 @@ export const PORT_ANCHOR = 'com.apple/openagent'
 export const PORT_RULE_FILE = '/etc/pf.anchors/build.openagent'
 
 /** One value in a launchd property list. */
-type PlistValue = string | boolean | PlistValue[] | { [key: string]: PlistValue }
+type PlistValue = string | number | boolean | PlistValue[] | { [key: string]: PlistValue }
 
 function escapeXml(text: string): string {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
@@ -35,6 +35,7 @@ function escapeXml(text: string): string {
 
 function plistValue(value: PlistValue, indent: string): string {
   if (typeof value === 'string') return `${indent}<string>${escapeXml(value)}</string>`
+  if (typeof value === 'number') return `${indent}<integer>${value}</integer>`
   if (typeof value === 'boolean') return `${indent}<${value}/>`
   if (Array.isArray(value)) return [`${indent}<array>`, ...value.map(item => plistValue(item, indent + '  ')), `${indent}</array>`].join('\n')
   return [`${indent}<dict>`, ...Object.entries(value).flatMap(([key, item]) => [`${indent}  <key>${escapeXml(key)}</key>`, plistValue(item, indent + '  ')]), `${indent}</dict>`].join('\n')

@@ -213,14 +213,15 @@ test('the dashboard listens on this computer\'s own address only: nothing answer
   }
 })
 
-test('isSameOriginRequest: absent Origin passes; same host + loopback pass; evil.com fails', () => {
+test('isSameOriginRequest: absent Origin passes, and the origin of this very server; another program\'s page on this computer fails, as evil.com does', () => {
   const req = (headers: Record<string, string>): IncomingMessage => ({ headers } as IncomingMessage)
   assert.equal(isSameOriginRequest(req({})), true) // no Origin (curl / tests)
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://localhost:4200' })), true)
-  assert.equal(isSameOriginRequest(req({ origin: 'http://127.0.0.1:9999' })), true)
-  assert.equal(isSameOriginRequest(req({ origin: 'http://[::1]' })), true)
+  assert.equal(isSameOriginRequest(req({ host: 'openagent.build', origin: 'https://openagent.build' })), true)
+  assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://localhost:3000' })), false) // an app an agent made
+  assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://127.0.0.2:4200' })), false) // another address of this computer's
   assert.equal(isSameOriginRequest(req({ host: 'localhost:4200', origin: 'http://evil.com' })), false)
-  assert.equal(isSameOriginRequest(req({ origin: 'http://127.evil.com' })), false) // rebound name, not a loopback address
+  assert.equal(isSameOriginRequest(req({ origin: 'http://localhost:4200' })), false) // no Host to be the same as
   assert.equal(isSameOriginRequest(req({ origin: 'not-a-url' })), false)
 })
 

@@ -7,7 +7,7 @@ import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { joinRunningDashboard } from '@openagt/ui/join-dashboard'
 import { CERTIFICATE_FILE, KEY_FILE, readSecureAddress, secureAddressDir } from '@openagt/hooks/secure-address'
-import { ADDRESS, CERTIFICATE_CONFIG, CERTIFICATE_DAYS, LOOPBACK_ADDRESS } from './address.js'
+import { ADDRESS, CERTIFICATE_CONFIG, CERTIFICATE_DAYS, DASHBOARD_PORT, LOOPBACK_ADDRESS } from './address.js'
 import { LAUNCHER } from './launcher.js'
 import { linux } from './linux.js'
 import { mac } from './mac.js'
@@ -23,9 +23,6 @@ export const defaultIO: InstallIO = {
 
 /** The kinds of computer OpenAgent installs on. */
 const PLATFORMS: Partial<Record<NodeJS.Platform, Platform>> = { darwin: mac, linux }
-
-/** The port the dashboard's plain address is on, which the install's dashboard takes. */
-const DASHBOARD_PORT = 4200
 
 /** Whether something answers on this computer's `port`. */
 function taken(port: number): Promise<boolean> {
@@ -66,7 +63,7 @@ async function fromCheckout(): Promise<boolean> {
  * which no package manager empties or updates. The dashboard is no package of the install's: the
  * install is one of the dashboard's, for its `--uninstall`.
  */
-async function lastingDashboard(app: string, io: InstallIO): Promise<string> {
+export async function lastingDashboard(app: string, io: InstallIO): Promise<string> {
   if (await fromCheckout()) return fileURLToPath(new URL('../../dashboard/dist/bin.js', import.meta.url))
   io.out(`◆ installing the newest OpenAgent in ${app}`)
   await mkdir(app, { recursive: true })
@@ -107,17 +104,26 @@ function answers(cert: string): Promise<boolean> {
   })
 }
 
-async function waitUntilAnswers(cert: string, ms: number): Promise<boolean> {
-  const until = Date.now() + ms
-  while (Date.now() < until) {
-    if (await answers(cert)) return true
+/** Whether an OpenAgent's page answers at `url`, over plain HTTP. */
+export function answersAt(url: string): Promise<boolean> {
+  return fetch(url, { signal: AbortSignal.timeout(2000) }).then(
+    res => res.ok,
+    () => false,
+  )
+}
+
+/** Whether `holds` within `ms`, asked twice a second. */
+export async function until(holds: () => Promise<boolean>, ms: number): Promise<boolean> {
+  const end = Date.now() + ms
+  while (Date.now() < end) {
+    if (await holds()) return true
     await new Promise(resolvePromise => setTimeout(resolvePromise, 500))
   }
   return false
 }
 
 /** The variables of the install's terminal the dashboard needs at login: its `PATH`, and a moved config folder. */
-function dashboardVars(env: NodeJS.ProcessEnv): { [name: string]: string } {
+export function dashboardVars(env: NodeJS.ProcessEnv): { [name: string]: string } {
   return { PATH: env.PATH ?? '/usr/bin:/bin:/usr/sbin:/sbin', ...(env.XDG_CONFIG_HOME ? { XDG_CONFIG_HOME: env.XDG_CONFIG_HOME } : {}) }
 }
 
@@ -171,7 +177,7 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
     await platform.trust(certFile, io, env)
 
     const output = await platform.startDashboard({ node: process.execPath, dashboard, vars: dashboardVars(env) }, env)
-    if (!(await waitUntilAnswers(cert, 30_000))) {
+    if (!(await until(() => answers(cert), 30_000))) {
       io.err(`The dashboard does not answer at https://${ADDRESS} yet. What it says is in ${output}.`)
       return 1
     }

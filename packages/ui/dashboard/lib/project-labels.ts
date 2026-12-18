@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useCallback, useContext } from 'react'
 
 // How the dashboard names a project wherever it lists one or says which is picked (#2142). A
 // project's name is its folder's, so two clones called `shop` both read "shop": where names clash,
@@ -55,5 +55,5 @@ export const ProjectLabelsContext = createContext<ReadonlyMap<string, string>>(n
 /** How to name a project: its label, or `name` for a project the shell has no label for. */
 export function useProjectLabel(): (projectId: string, name: string) => string {
   const labels = useContext(ProjectLabelsContext)
-  return (projectId, name) => labels.get(projectId) ?? name
+  return useCallback((projectId, name) => labels.get(projectId) ?? name, [labels])
 }

@@ -76,4 +76,4 @@ For a pull request's discussion and diff, and for the project's issues, use `gh`
 github merge <number>
 ```
 
-A draft is marked ready, then the merge is armed as `--merge` arms it: `outcome` says `auto-armed`, `merged` or `watching`; a request no longer open is refused as `not-open`. Only when whoever started you asked you to land it.
+A draft is marked ready, then the merge is armed as `--merge` arms it: `outcome` says `auto-armed`, `merged` or `watching`; a request no longer open is refused as `not-open`. Only when whoever started you asked you to land it; a run started to set its pull requests to merge on their own counts as asked for its own pull request, under work-queue's rule.

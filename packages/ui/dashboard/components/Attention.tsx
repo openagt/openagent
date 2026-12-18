@@ -30,19 +30,22 @@ export function attentionDetail(item: Attention): string | undefined {
   return said || undefined
 }
 
+/** What a fix is read off: an item that needs the person, or a warning of what agents reach. */
+type Fixable = Pick<Attention, 'module' | 'id' | 'fix'>
+
 /**
  * What fixes the items of a list: for each, what a press does (the module's action the item names,
  * its dialog opened or its run run; or the page or the Settings entry it names), or nothing for an item with no fix, or
  * whose action no module brings here. `overlay` is drawn where it outlives a menu that closed.
  * `onFixed` is told when a fix is done, so the list is asked again.
  */
-export function useAttentionFixes(projectId: string | undefined, onFixed?: (result: UiActionResult) => void): { fixOf: (item: Attention) => (() => void) | undefined; pending: boolean; overlay: ReactNode } {
+export function useAttentionFixes(projectId: string | undefined, onFixed?: (result: UiActionResult) => void): { fixOf: (item: Fixable) => (() => void) | undefined; pending: boolean; overlay: ReactNode } {
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const actions = useMountedModules().actions['attention.fix']
   const [item, setItem] = useState<string | undefined>()
   const on = useMemo(() => ({ ...(projectId !== undefined && projectId !== SESSIONS_ID ? { projectId } : {}), ...(item !== undefined ? { item } : {}) }), [projectId, item])
   const { press, pending, overlay } = useRunOffer<'attention.fix'>(on, (_offered, result: UiActionResult) => onFixed?.(result))
-  const fixOf = (attention: Attention): (() => void) | undefined => {
+  const fixOf = (attention: Fixable): (() => void) | undefined => {
     const fix = attention.fix
     if (!fix) return undefined
     if ('settings' in fix) return () => services.openSettings(fix.settings)

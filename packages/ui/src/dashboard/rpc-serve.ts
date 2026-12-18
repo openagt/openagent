@@ -15,32 +15,25 @@ import { somethingChanged } from './kept-reads.js'
 /**
  * CSRF guard for the state-changing RPCs. A browser attaches an `Origin`
  * header to every cross-site request, so we reject any POST whose Origin is not this
- * same server (or a loopback host) — otherwise a page on `evil.com` could `fetch()` the
- * localhost dashboard and start or steer a run. An absent Origin means a non-browser caller
- * (curl, the test suite) with no ambient session to abuse, so it passes. Lives here beside
- * the mount, its only caller.
+ * same server — otherwise a page on `evil.com` could `fetch()` the localhost dashboard and start or
+ * steer a run, and so could a page another program serves on this computer: an app an agent made,
+ * on another port of `localhost` or another address of this computer's. An
+ * absent Origin means a non-browser caller (curl, the test suite) with no ambient session to abuse,
+ * so it passes. Lives here beside the mount, its only caller.
  */
 export function isSameOriginRequest(req: IncomingMessage): boolean {
   const origin = req.headers.origin
   if (!origin) return true
   const host = req.headers.host
-  if (host && (origin === `http://${host}` || origin === `https://${host}`)) return true
-  let hostname: string
-  try {
-    hostname = new URL(origin).hostname
-  } catch {
-    return false // malformed Origin: treat as cross-origin
-  }
-  return isLoopbackHost(hostname)
+  return host !== undefined && (origin === `http://${host}` || origin === `https://${host}`)
 }
 
 /**
- * The third guard: a call says its body is JSON. {@link isSameOriginRequest} lets every loopback
- * origin pass, whatever its port, so a page another program serves on this computer (an app an
- * agent previews, a dev server) is let through it. A browser sends such a page's POST without
+ * The third guard: a call says its body is JSON. A browser sends another origin's POST without
  * asking only while its content type is one a plain form can have, and JSON is none of them:
  * with JSON it asks first, this server never says yes, and the call is not sent. So a call that
- * is not JSON is refused, and no page of another origin can make one, not even blind.
+ * is not JSON is refused, and no page of another origin can make one, not even from a browser that
+ * says no Origin.
  */
 export function isJsonRequest(req: IncomingMessage): boolean {
   return /^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')

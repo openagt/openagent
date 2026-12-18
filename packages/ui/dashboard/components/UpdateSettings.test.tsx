@@ -11,7 +11,8 @@ import { forgetRemembered } from '../lib/use-async.js'
 // "Update automatically", then the latest updates, or those coming in the one out. A commit of main
 // is named by its place under main's newest (`main~3`). The page looks for one as it opens. A tab
 // OpenAgent was updated under (#2637) loads the new build at once (#2810). A checkout's owner has it
-// follow another branch of GitHub instead of main, and main again (#2855).
+// follow another branch of GitHub instead of main, and main again (#2855). To a teammate, the card
+// offers Check again in place of Update now and says who updates (#2859).
 
 const update = vi.hoisted(() => ({
   onOpenAgentUpdate: vi.fn(),
@@ -31,6 +32,7 @@ const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
 const owner = { login: 'dan', name: 'Dan', id: 1 }
 const teammate: TeamState = { on: true, name: 'box', owner, person: { login: 'rom', name: 'Rom', id: 2 } }
 const available = { step: 'available', to: NEXT, behind: 3, at: '2026-12-04T09:00:00Z' } as const
+const onlyDan = 'Only @dan updates OpenAgent on this machine.'
 
 // Not updating automatically, and nothing listed, unless a test says otherwise; the look as the page
 // opens answers with what the read says.
@@ -158,6 +160,7 @@ test('updates on main: the card says to update to main, linked to its commits, w
   expect(within(status).getByRole('link', { name: 'main~3' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
   expect(within(status).queryByText(/^Checked /), 'said under Check again only').toBeNull()
   expect(within(status).queryByRole('button', { name: 'Check again' })).toBeNull()
+  expect(within(status).queryByText(onlyDan), 'the owner updates').toBeNull()
   fireEvent.click(within(status).getByRole('button', { name: 'Update now' }))
   await card('Updating to main')
   expect(screen.getByText(/^Building… 1m 1\ds$/)).toBeTruthy()
@@ -207,16 +210,34 @@ test('a look that failed says it could not check, and why', async () => {
   expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
 })
 
-test('a teammate sees the page and checks again, but neither updates nor switches: the switch says who does', async () => {
+test('a teammate sees the page and checks again, but neither updates nor switches: the card and the switch say who does (#2859)', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: available })
   inTeam(teammate)
   const status = await card('Update to main')
   expect(within(status).queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
   expect(within(status).getByText(/^Checked /)).toBeTruthy()
-  expect(screen.getByText('Only @dan updates OpenAgent on this machine.')).toBeTruthy()
+  expect(within(status).getByText(onlyDan).closest('[role=status]'), 'read with the card').toBeTruthy()
   const theirs = await screen.findByRole('switch', { name: 'Update automatically' })
   expect(theirs.hasAttribute('disabled') || theirs.getAttribute('aria-disabled') === 'true' || theirs.hasAttribute('data-disabled')).toBe(true)
+  expect(screen.getAllByText(onlyDan)).toHaveLength(2)
+})
+
+test('a teammate is not offered Try again after a failed build: the card says who updates', async () => {
+  update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed', at: '2026-12-03T21:00:00Z' } })
+  inTeam(teammate)
+  const status = await card('The build of main failed')
+  expect(within(status).queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
+  expect(within(status).getByText(onlyDan)).toBeTruthy()
+})
+
+test('a teammate up to date is offered what the owner is: the card says nothing of who updates', async () => {
+  update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'current', at: '2026-12-04T09:00:00Z' } })
+  inTeam(teammate)
+  const status = await card('Up to date')
+  expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
+  expect(within(status).queryByText(onlyDan)).toBeNull()
 })
 
 test('the owner switches updating automatically, off until then', async () => {
