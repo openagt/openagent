@@ -257,7 +257,38 @@ export async function writeComment(cwd: string, number: number, body: string, fi
   const discussion = replyTo?.on === 'line' ? undefined : await discussionId(cwd, number, gh)
   if (discussion === undefined && replyTo?.on === 'discussion') throw new Error(`#${number} is no discussion of this repository`)
   const args = discussion !== undefined ? discussionCommentArgs(discussion, body, first, replyTo !== undefined ? await threadOf(cwd, number, replyTo.id, gh) : undefined) : commentArgs(number, body, first, replyTo?.id)
-  const answer = JSON.parse(await gh(args, cwd)) as Partial<Comment> | null
-  if (typeof answer?.id !== 'number' || typeof answer.url !== 'string') throw new Error('GitHub answered no comment')
-  return { id: answer.id, url: answer.url }
+  return commentOf(await gh(args, cwd))
+}
+
+/** The comment GitHub answered in `answer`; throws for none. */
+function commentOf(answer: string): Comment {
+  const comment = JSON.parse(answer) as Partial<Comment> | null
+  if (typeof comment?.id !== 'number' || typeof comment.url !== 'string') throw new Error('GitHub answered no comment')
+  return { id: comment.id, url: comment.url }
+}
+
+/**
+ * What `said` names as a comment on an issue's or a pull request's conversation: its id, or its
+ * address as `github comment` answers it (`…/pull/7#issuecomment-123`, `…/issues/7#issuecomment-123`).
+ * None for anything else, such as a line comment or a discussion's comment.
+ */
+export function editedOf(said: string): number | undefined {
+  const trimmed = said.trim()
+  const address = /^https:\/\/github\.com\/[^#\s]+\/(?:pull|issues)\/\d+#issuecomment-(\d+)$/.exec(trimmed)
+  const id = Number(address?.[1] ?? (/^\d+$/.test(trimmed) ? trimmed : NaN))
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined
+}
+
+/** The gh command line that writes comment `id` of an issue's or a pull request's conversation anew: the first line, the text, the mark, as a new one has them. */
+export function editArgs(id: number, body: string, first: string): string[] {
+  return ['api', '-X', 'PATCH', `repos/{owner}/{repo}/issues/comments/${id}`, '-f', `body=${bodyOf(body, first)}`, '--jq', '{id: .id, url: .html_url}']
+}
+
+/**
+ * Write comment `id` of an issue's or a pull request's conversation anew, opened with `first`: an
+ * agent that said on its pull request that it fixes a conflict or a red check says how it ended in
+ * that same comment. The comment as GitHub answered. Throws when GitHub cannot answer, or answers no comment.
+ */
+export async function editComment(cwd: string, id: number, body: string, first: string, gh: GhRunner): Promise<Comment> {
+  return commentOf(await gh(editArgs(id, body, first), cwd))
 }

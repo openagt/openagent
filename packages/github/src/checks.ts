@@ -153,15 +153,23 @@ export function conflictLine(base: string): string {
 
 /** What `/reply`'s skill tells a run woken on a red check to do: the press says it too, for a run with no `/reply`. */
 export const FIX_CHECK_ASK =
-  'A red check: your pull request is yours until its checks are green. Read why it failed (`github check-log <its address>`). One your change made red: fix it and push. One that fails for a reason outside your change (a flaky test, the runner): re-run its failed jobs once, `gh run rerun <run id> --failed`, the run id in its address (`…/actions/runs/<run id>/job/…`), and wait for them: `gh run watch <run id> --exit-status`. Green, you are done. Red again: fix its cause and push, or, where you cannot, say so plainly, with why, and leave it for a person.'
+  'A red check: your pull request is yours until its checks are green. Read why it failed (`github check-log <its address>`). One your change made red: fix it and push. One that fails for a reason outside your change (a flaky test, the runner): re-run its failed jobs once, `gh run rerun <run id> --failed`, the run id in its address (`…/actions/runs/<run id>/job/…`), and wait for them: `gh run watch <run id> --exit-status`. Green, you are done. Red again: fix its cause and push, or, where you cannot, leave it for a person.'
 
 /** What `/reply`'s skill tells a run woken on a conflict to do, as the press says it too. */
-export const FIX_CONFLICT_ASK = 'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.'
+export const FIX_CONFLICT_ASK = 'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: leave it for a person.'
+
+/**
+ * How a run fixing a conflict or a red check says so on its pull request, as `/reply`'s skill and
+ * the press both say it: one comment as it starts, written anew with how it ended (#2887: the
+ * reviewer heard of a conflict's fix only from four paragraphs, eleven minutes after it began).
+ */
+export const FIX_COMMENT_ASK =
+  'Fixing a conflict or a red check: say so on the pull request in one comment, written twice. As you start: `github comment <its number> --body "Fixing the conflict with <the base branch> now."`, or "Fixing the red check now.", or "Fixing the conflict with <the base branch> and the red check now." for both; keep the url it answers. When you are done, write that comment anew with how it ended, in one line: `github comment --edit <its url> --body "Merged main in to fix the conflict; tests pass."`. Only when you had to choose something, such as which side of a conflict to keep, add one line saying what you chose. One you cannot fix: that line says what is stuck and that it is left for a person. Post no other comment about it.'
 
 /**
  * What a run is told to fix its pull request: its conflict with the branch it goes into and each
- * failed check in `/reply`'s words, the end of each check's log where GitHub has it, and what
- * `/reply`'s skill asks of each.
+ * failed check in `/reply`'s words, the end of each check's log where GitHub has it, what
+ * `/reply`'s skill asks of each, and how it says so on the pull request.
  */
 export function fixText(pr: { number: number; url: string }, own: boolean, { conflictsWith, failed }: { conflictsWith?: string | undefined; failed: readonly (RedCheck & { log?: string | undefined })[] }): string {
   const lines = failed.map(check => {
@@ -169,7 +177,7 @@ export function fixText(pr: { number: number; url: string }, own: boolean, { con
     return check.log !== undefined ? `${line}\n  The end of its log:\n\n${fence(check.log)}` : line
   })
   const conflict = conflictsWith !== undefined ? [`- ${conflictLine(conflictsWith)}`] : []
-  const asks = [...(conflictsWith !== undefined ? [FIX_CONFLICT_ASK] : []), ...(failed.length > 0 ? [FIX_CHECK_ASK] : [])]
+  const asks = [...(conflictsWith !== undefined ? [FIX_CONFLICT_ASK] : []), ...(failed.length > 0 ? [FIX_CHECK_ASK] : []), FIX_COMMENT_ASK]
   return [`On ${own ? 'your ' : ''}pull request #${pr.number} (${pr.url}):`, ...conflict, ...lines, '', ...asks].join('\n')
 }
 

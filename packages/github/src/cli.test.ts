@@ -561,6 +561,24 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.deepEqual(failed.out, { ok: false, reason: 'git-host-failed', detail: 'GitHub answered no comment' })
 })
 
+test('comment --edit: the comment, by its url or its id, written anew, opened and marked as a new one; no number nor --reply-to with it, nor another kind of comment', async () => {
+  const asked: string[][] = []
+  const gh: GhRunner = async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' }))
+  const edited = await run('/r', ['comment', '--edit', 'https://github.com/o/r/pull/7#issuecomment-99', '--body', 'Merged main in to fix the conflict; tests pass.'], { gh, env: {} })
+  assert.equal(edited.code, 0, edited.err)
+  assert.deepEqual(edited.out, { ok: true, id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
+  assert.deepEqual(asked[0]!.slice(0, 6), ['api', '-X', 'PATCH', 'repos/{owner}/{repo}/issues/comments/99', '-f', 'body=🤖 *automated*\n\nMerged main in to fix the conflict; tests pass.\n\n<!-- openagent -->'])
+  await run('/r', ['comment', '--edit', '99', '--body', 'x'], { gh, env: {} })
+  assert.equal(asked[1]![3], 'repos/{owner}/{repo}/issues/comments/99')
+
+  assert.equal((await run('/r', ['comment', '7', '--edit', '99', '--body', 'x'], { gh })).code, 2, 'the comment says where it is')
+  assert.equal((await run('/r', ['comment', '--edit', '99', '--reply-to', '5', '--body', 'x'], { gh })).code, 2)
+  assert.equal((await run('/r', ['comment', '--edit', 'https://github.com/o/r/pull/7#discussion_r5', '--body', 'x'], { gh })).code, 2, 'a line comment is not edited')
+  assert.equal((await run('/r', ['comment', '--edit', '99'], { gh })).code, 2, '--body is required')
+  assert.equal((await run('/r', ['comment', '--body', 'x'], { gh })).code, 2, 'neither a number nor --edit')
+  assert.equal(asked.length, 2, 'a usage error asks GitHub nothing')
+})
+
 test("comment in a project: the first line links the session that wrote it on the dashboard, as a pull request's does, a reply in a line comment's thread too", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))

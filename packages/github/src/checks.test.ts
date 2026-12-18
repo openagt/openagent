@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FIX_CHECK_ASK, actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'
+import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK, actionsJobOf, checksArgs, checksGoing, failedLogTail, fixText, parseChecks, redChecksLine } from './checks.js'
 
 // The checks of a repository's open pull requests and their conflicts, every one's in one read, and the words a red check and a conflict are told to a run in.
 
@@ -102,6 +102,7 @@ test("what a run is told to fix its request's failed checks: the request, each c
       '- The check "vercel" failed (https://vercel.com/1).',
       '',
       FIX_CHECK_ASK,
+      FIX_COMMENT_ASK,
     ].join('\n'),
   )
   assert.match(fixText({ number: 12, url: 'https://github.com/o/r/pull/12' }, false, { failed: [{ name: 'test' }] }), /^On pull request #12 /)
@@ -115,13 +116,13 @@ test("what a run is told to fix its request's conflict: the conflict first, in /
       'On your pull request #12 (https://github.com/o/r/pull/12):',
       '- It conflicts with main, which moved since.',
       '',
-      'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: say what conflicts, and leave it for a person.',
+      'A conflict with the base branch: merge the base branch into your branch, resolve it, and push. Never rebase and never force a push. A conflict you cannot resolve with confidence: leave it for a person.',
+      FIX_COMMENT_ASK,
     ].join('\n'),
   )
   const both = fixText(pr, true, { conflictsWith: 'main', failed: [{ name: 'test', url: 'https://x/1' }] }).split('\n')
   assert.deepEqual(both.slice(1, 3), ['- It conflicts with main, which moved since.', '- The check "test" failed (https://x/1).'])
-  assert.match(both.at(-2)!, /^A conflict with the base branch/)
-  assert.match(both.at(-1)!, /^A red check/)
+  assert.deepEqual(both.slice(-3), [FIX_CONFLICT_ASK, FIX_CHECK_ASK, FIX_COMMENT_ASK], 'what to do of each, then how to say it, once')
 })
 
 test("the end of a failed GitHub Actions job's log, its failed steps', without the job's and the step's names and the times; none for another app's check or a log gh cannot read", async () => {
