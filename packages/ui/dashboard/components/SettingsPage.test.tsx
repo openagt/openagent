@@ -7,7 +7,7 @@ import { refreshPreferences } from '../lib/preferences.js'
 import { forgetRemembered } from '../lib/use-async.js'
 
 import { ModulesContext, byMountOrder, mountedOf, type MountedModules, type MountedView } from '../lib/use-modules.js'
-import { CalendarClock, Database, FolderGit2, Globe, Puzzle, Ticket, UserRound } from 'lucide-react'
+import { CalendarClock, Database, FolderGit2, Globe, GraduationCap, Puzzle, Ticket, UserRound } from 'lucide-react'
 import { checked, choices, pick, showing } from '../test-controls.js'
 
 // The reads Settings makes, answered as an empty computer: no editors detected, no stored
@@ -228,7 +228,7 @@ describe('the Settings list', () => {
     },
     { place: 'settings.section', id: 'tickets', title: 'Tickets', icon: Ticket, View: Given, package: '@openagt/tickets', projects: ['p1', 'p2', 'gone'] },
     { place: 'settings.section', id: 'scheduler', title: 'Scheduler', icon: CalendarClock, View: Broken, package: '@openagt/scheduled-agents', projects: ['p2'] },
-    { place: 'settings.section', id: 'skills', title: 'Skills', icon: Puzzle, order: 10, View: Ticks, package: '@openagt/skills', projects: ['p1', 'p2', 'p3'] },
+    { place: 'settings.section', id: 'skills', title: 'Skills', icon: GraduationCap, order: 10, View: Ticks, package: '@openagt/skills', projects: ['p1', 'p2', 'p3'] },
     { place: 'settings.section', id: 'list', title: 'List', icon: Puzzle, order: 60, View: Given, package: '@openagt/list', projects: ['p1', 'p2'] },
     { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },
   ])

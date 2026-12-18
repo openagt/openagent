@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Puzzle, SquareSlash } from 'lucide-react'
+import { GraduationCap, SquareSlash } from 'lucide-react'
 import {
   AlertDialog,
   BACKDROP_CLASS,
@@ -93,7 +93,7 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
   const facts = [skill.source ? `From ${from} at ${skill.source.commit.slice(0, 7)}` : 'Pasted', `${skill.source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`, ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []), ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : [])]
   return (
     <SettingsItem
-      icon={Puzzle}
+      icon={GraduationCap}
       title={skill.name}
       detail={
         <span className="block space-y-1 whitespace-normal">
@@ -273,7 +273,7 @@ function ProjectSkillList({ project, installed }: { project: UiProject; installe
               return (
                 <SettingsItem
                   key={skill.name}
-                  icon={skill.command ? SquareSlash : Puzzle}
+                  icon={skill.command ? SquareSlash : GraduationCap}
                   title={skill.name}
                   // Said whole: what a skill says of itself is what tells it apart, and a cut line would hide it.
                   detail={skill.description !== undefined ? <span className="whitespace-normal">{skill.description}</span> : undefined}
