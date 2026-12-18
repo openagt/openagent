@@ -37,7 +37,7 @@ const nextRead = async (ms: number): Promise<void> => {
 
 describe('the update notice', () => {
   test('what this browser sees first is no update; starting again into one is the badge, the commit after it the dot, until seen', async () => {
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'idle' } })
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'idle' } })
     const { result } = renderHook(() => useUpdateNoticeOf(false))
     await waitFor(() => expect(update.onOpenAgentUpdate).toHaveBeenCalled())
     await nextRead(0)
@@ -45,12 +45,12 @@ describe('the update notice', () => {
     expect(result.current.updated).toBeUndefined()
     expect(noticeWords(result.current)).toBeUndefined()
 
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'restarting', to: NEXT } })
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'restarting', to: NEXT } })
     await nextRead(15_000)
     expect(result.current.updating).toBe(true)
     expect(noticeWords(result.current)).toBe('Updating OpenAgent')
 
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: NEXT, state: { step: 'idle' } })
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: NEXT, state: { step: 'idle' } })
     await nextRead(2_000)
     expect(result.current.updating).toBe(false)
     expect(result.current.updated).toEqual({ from: COMMIT, to: NEXT })
@@ -61,7 +61,7 @@ describe('the update notice', () => {
   })
 
   test('a build read, then OpenAgent answering no more, is it starting again into it: the badge', async () => {
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'building', to: NEXT, since: '2026-12-09T10:00:00Z' } })
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'building', to: NEXT, since: '2026-12-09T10:00:00Z' } })
     const { result, rerender } = renderHook(({ down }) => useUpdateNoticeOf(down), { initialProps: { down: false } })
     await waitFor(() => expect(update.onOpenAgentUpdate).toHaveBeenCalled())
     await nextRead(0)
@@ -71,11 +71,15 @@ describe('the update notice', () => {
   })
 
   test('an update out is the dot, said as what it follows says it, until it runs; a look that failed is none', async () => {
-    update.onOpenAgentUpdate.mockResolvedValue({ from: 'main', running: COMMIT, state: { step: 'available', to: NEXT, behind: 3, at: '2026-12-09T10:00:00Z' } })
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'available', to: NEXT, behind: 3, at: '2026-12-09T10:00:00Z' } })
     const { result } = renderHook(() => useUpdateNoticeOf(false))
     await waitFor(() => expect(result.current.out).toBe('3 updates of OpenAgent on main'))
     expect(noticeMark(result.current)).toBe('updated')
     expect(noticeWords(result.current)).toBe('3 updates of OpenAgent on main')
+    // A branch the owner picked (#2855) is named.
+    update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', branch: 'agent-secure-mode', running: COMMIT, state: { step: 'available', to: NEXT, behind: 1, at: '2026-12-09T10:00:00Z' } })
+    await nextRead(15_000)
+    expect(result.current.out).toBe('1 update of OpenAgent on agent-secure-mode')
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'npm', running: '0.69.6', state: { step: 'available', to: '0.69.7', behind: 1, at: '2026-12-09T10:00:00Z' } })
     await nextRead(15_000)
     act(() => result.current.see())

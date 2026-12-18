@@ -11,11 +11,12 @@ import type { Updater, UpdateStep } from './updater.js'
 function watched() {
   const seen = { ticks: 0, checks: 0, updates: [] as unknown[], on: false }
   const updater: Updater = {
-    read: async () => ({ from: 'main', running: 'a'.repeat(40), state: { step: 'idle' } }),
+    read: async () => ({ from: 'checkout', running: 'a'.repeat(40), state: { step: 'idle' } }),
     check: async () => (seen.checks++, { step: 'current', at: 'now' }),
     update: async how => (seen.updates.push(how), { step: 'current', at: 'now' } as UpdateStep),
     changes: async () => [],
     list: async () => ({ running: { id: 'a'.repeat(40) }, coming: false, changes: [] }),
+    follow: async () => {},
   }
   const settings = {
     get: async (setting: typeof UPDATE_AUTOMATICALLY) => {

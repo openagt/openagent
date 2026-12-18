@@ -15,6 +15,13 @@ import { join, relative } from 'node:path'
 /** Set by the launcher in the dashboard's environment: what it was started from (`home`). */
 export const LAUNCHER_ENV = 'OPENAGENT_LAUNCHER'
 
+/**
+ * Set by the launcher in the dashboard's environment: it runs the build of a branch the owner
+ * picked whatever the checkout holds (#2855). A launcher is the install's own code, never updated
+ * by an update: one older than this runs a branch's build only where it holds the checkout's commit.
+ */
+export const LAUNCHER_BRANCHES_ENV = 'OPENAGENT_LAUNCHER_BRANCHES'
+
 /** The code the dashboard ends with to be started again (EX_TEMPFAIL). */
 export const RESTART_CODE = 75
 
@@ -42,7 +49,7 @@ export async function launch(opts: LaunchOptions): Promise<number> {
   try {
     for (;;) {
       const folder = await opts.folder(opts.home)
-      const started = spawn(process.execPath, [join(folder, script), ...opts.argv], { stdio: 'inherit', env: { ...process.env, [LAUNCHER_ENV]: opts.home } })
+      const started = spawn(process.execPath, [join(folder, script), ...opts.argv], { stdio: 'inherit', env: { ...process.env, [LAUNCHER_ENV]: opts.home, [LAUNCHER_BRANCHES_ENV]: '1' } })
       child = started
       const code = await new Promise<number>(resolve => {
         started.once('error', () => resolve(1))

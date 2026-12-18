@@ -10,7 +10,7 @@ import { DEMO_UPDATES_ENV, demoUpdates } from './fake-updates.js'
 const install = process.env[DEMO_UPDATES_ENV]
 runCli(process.argv.slice(2), {
   distribution: fileURLToPath(new URL('./distribution.js', import.meta.url)),
-  updates: demoUpdates(install === 'npm' ? 'npm' : 'main', install !== undefined),
+  updates: demoUpdates(install === 'npm' ? 'npm' : 'checkout', install !== undefined),
 })
   .then(code => process.exit(code))
   .catch((err: unknown) => {

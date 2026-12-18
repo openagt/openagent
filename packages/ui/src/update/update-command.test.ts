@@ -37,7 +37,7 @@ async function freePort(): Promise<number> {
 
 /** An update that ends on `end`, from `from`. */
 function ending(from: OpenAgentUpdate['from'], end: UpdateStep): Updater {
-  return { read: async () => ({ from, running: 'a', state: { step: 'idle' } }), check: async () => ({ step: 'idle' }), update: async () => end, changes: async () => [], list: async () => ({ running: { id: 'a' }, coming: false, changes: [] }) }
+  return { read: async () => ({ from, running: 'a', state: { step: 'idle' } }), check: async () => ({ step: 'idle' }), update: async () => end, changes: async () => [], list: async () => ({ running: { id: 'a' }, coming: false, changes: [] }), follow: async () => {} }
 }
 
 test('with no dashboard on the port, the update is made ready here, and the next start runs it: a checkout built, an install from npm installed', async () => {
@@ -46,7 +46,7 @@ test('with no dashboard on the port, the update is made ready here, and the next
     const env = await installedAt(join(root, 'packages', 'dashboard'))
     const port = await freePort()
     const checkout = said()
-    assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('main', { step: 'built', to: 'b'.repeat(40) }), ...checkout.io }), 0)
+    assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('checkout', { step: 'built', to: 'b'.repeat(40) }), ...checkout.io }), 0)
     assert.match(checkout.out.join('\n'), /No dashboard answers .* updating here[\s\S]*Built bbbbbbb\. The next start of OpenAgent runs it\./)
     const npm = said()
     assert.equal(await runUpdateCommand({ port, env, updater: async () => ending('npm', { step: 'built', to: '1.0.1' }), ...npm.io }), 0)
@@ -73,19 +73,19 @@ test('the dashboard that runs does the update: the command says its steps until 
   const env = await installedAt(join(root, 'packages', 'dashboard'))
   const old = 'a'.repeat(40)
   const commit = 'c'.repeat(40)
-  const building: OpenAgentUpdate = { from: 'main', running: old, state: { step: 'building', to: commit, since: 'now' } }
-  const back: OpenAgentUpdate = { from: 'main', running: commit, state: { step: 'idle' } }
-  const failed: OpenAgentUpdate = { from: 'main', running: old, state: { step: 'failed', error: 'The build of ccccccc failed: `pnpm build` exited with code 1', at: 'now', log: 'error TS1', logFile: '/x.log' } }
+  const building: OpenAgentUpdate = { from: 'checkout', running: old, state: { step: 'building', to: commit, since: 'now' } }
+  const back: OpenAgentUpdate = { from: 'checkout', running: commit, state: { step: 'idle' } }
+  const failed: OpenAgentUpdate = { from: 'checkout', running: old, state: { step: 'failed', error: 'The build of ccccccc failed: `pnpm build` exited with code 1', at: 'now', log: 'error TS1', logFile: '/x.log' } }
   // What each look finds: `gone`, no answer, as while it starts again.
   const stories: { answers: (OpenAgentUpdate | 'gone')[]; code: number; out: string[]; err?: RegExp }[] = [
     // The restart seen, then gone a while, then back on the build.
-    { answers: [building, building, { from: 'main', running: old, state: { step: 'restarting', to: commit } }, { from: 'main', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.', '◆ OpenAgent is back, on ccccccc.'] },
+    { answers: [building, building, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, { from: 'checkout', running: old, state: { step: 'restarting', to: commit } }, 'gone', 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ Built ccccccc. OpenAgent starts again into it: the sessions working now pause, and go on by themselves once it is back.', '◆ OpenAgent is back, on ccccccc.'] },
     // Started again between two looks: the new one answers at once.
     { answers: [building, back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Gone between two looks, the restart unseen.
     { answers: [building, 'gone', back], code: 0, out: ['◆ Installing and building ccccccc…', '◆ OpenAgent is back, on ccccccc.'] },
     // Back on what it ran.
-    { answers: [building, 'gone', { from: 'main', running: old, state: { step: 'idle' } }], code: 1, out: ['◆ Installing and building ccccccc…'], err: /OpenAgent is back on aaaaaaa, not ccccccc/ },
+    { answers: [building, 'gone', { from: 'checkout', running: old, state: { step: 'idle' } }], code: 1, out: ['◆ Installing and building ccccccc…'], err: /OpenAgent is back on aaaaaaa, not ccccccc/ },
     // Never back.
     { answers: [building, 'gone'], code: 1, out: ['◆ Installing and building ccccccc…'], err: /did not answer again on port \d+/ },
     { answers: [building, failed], code: 1, out: ['◆ Installing and building ccccccc…'], err: /exited with code 1\nerror TS1\n  The whole log: \/x\.log\n  OpenAgent goes on as it was\./ },
@@ -95,7 +95,7 @@ test('the dashboard that runs does the update: the command says its steps until 
     const server = createServer((req, res) => {
       calls.push(req.url!)
       if (req.url === '/_rpc/startOpenAgentUpdate') return void res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ret: { step: 'checking' } }))
-      const answer = calls.length === 1 ? { from: 'main', running: old, state: { step: 'idle' } } : story.answers.length > 1 ? story.answers.shift()! : story.answers[0]!
+      const answer = calls.length === 1 ? { from: 'checkout', running: old, state: { step: 'idle' } } : story.answers.length > 1 ? story.answers.shift()! : story.answers[0]!
       if (answer === 'gone') return void res.writeHead(503, { 'content-type': 'application/json' }).end('{"error":"starting"}')
       res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ret: answer }))
     }).listen(0, '127.0.0.1')
