@@ -137,7 +137,7 @@ describe('the jump', () => {
     expect(shown()).toEqual({ Projects: ['vike'], 'Recent sessions': ['Move the cart'], Pages: ['Overview'] })
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0]!.id)
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: 'vike', agentId: null })
+    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'vike' })
     await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull())
     act(() => openJump())
     const again = await screen.findByRole('combobox')
@@ -157,7 +157,7 @@ describe('the jump', () => {
     // Its row shows the key it has, not the letters typed.
     expect(screen.getByRole('option', { name: /telefunc-playground/ }).querySelector('kbd kbd')?.textContent).toBe('t')
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: 'tp', agentId: null })
+    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'tp' })
   })
 
   test('a session keeps its key while the jump is open, whatever the page reads meanwhile', async () => {
@@ -296,7 +296,7 @@ describe('the jump', () => {
     const shop = { ...SHOP, remote: 'github.com/me/shop', repos: ['github.com/vikejs/vike'] }
     const palette = (projects: ProjectSummary[]) => (
       <ModulesContext.Provider value={modules}>
-        <JumpPalette waiting={[]} runs={[]} pages={[]} projects={projects} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? ''}`} go={go} />
+        <JumpPalette waiting={[]} runs={[]} pages={[]} projects={projects} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
       </ModulesContext.Provider>
     )
     const view = render(palette([shop, BLOG]))
@@ -309,7 +309,7 @@ describe('the jump', () => {
     const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'vike' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    expect(go).toHaveBeenCalledWith({ projectId: 'shop', agentId: null })
+    expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, scope: 'shop' })
     act(() => openJump())
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'notes' } })
     const notes = screen.getByRole('option', { name: /notes/ })
@@ -321,7 +321,7 @@ describe('the jump', () => {
     // The projects read again have it: the page goes to it.
     const notesProject = { id: 'notes', path: '/code/notes', addedAt: '2026-12-01T00:00:00.000Z', name: 'notes' }
     view.rerender(palette([shop, BLOG, notesProject]))
-    expect(go).toHaveBeenLastCalledWith({ projectId: 'notes', agentId: null })
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, scope: 'notes' })
   })
 
   test('a repository’s address pasted, or a page’s of it, finds its repo; one no row has is offered to be added by what was pasted (#2684)', async () => {
@@ -339,7 +339,7 @@ describe('the jump', () => {
     })
     render(
       <ModulesContext.Provider value={modules}>
-        <JumpPalette waiting={[]} runs={[]} pages={[]} projects={[{ ...SHOP, remote: 'github.com/me/shop' }]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? ''}`} go={go} />
+        <JumpPalette waiting={[]} runs={[]} pages={[]} projects={[{ ...SHOP, remote: 'github.com/me/shop' }]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={to => `/${to.projectId ?? to.scope ?? ''}`} go={go} />
       </ModulesContext.Provider>,
     )
     act(() => openJump())
@@ -500,6 +500,17 @@ describe('the jump', () => {
     fireEvent.keyDown(input, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
     expect(go).not.toHaveBeenCalled()
+  })
+
+  test('Back or Forward closes it, the page under it having changed, and it opens empty again (#2864)', async () => {
+    draw()
+    act(() => openJump())
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'cart' } })
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+    expect(go).not.toHaveBeenCalled()
+    act(() => openJump())
+    expect(await screen.findByRole('combobox')).toHaveProperty('value', '')
   })
 
   test('with Vimium, whose Esc only takes the keyboard out of the field, one Esc closes it all the same (#2804)', async () => {
