@@ -73,8 +73,9 @@ const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 function levelLine(publish: Publish, prBase?: string): string {
   if (publish === 'commit') return `${COMMIT_OPENING}.`
   if (publish === 'branch') return `${PUBLISH_OPENING} and open no pull request.`
-  const [into, base] = prBase !== undefined ? [` into the branch ${prBase}`, ` --base ${prBase}`] : ['', '']
-  const opens = `${PUBLISH_OPENING} and open its pull request${into}`
+  // Into another branch than the default one, its push merges that branch's latest in, not the default branch's.
+  const [push, into, base] = prBase !== undefined ? [`${PUBLISH_OPENING} with \`branches push --base ${prBase}\``, ` into the branch ${prBase}`, ` --base ${prBase}`] : [PUBLISH_OPENING, '', '']
+  const opens = `${push} and open its pull request${into}`
   return publish === 'pr' ? `${opens} with \`github open${base}\`.` : `${opens} with \`github open${base} --merge\`, set to merge on its own once its checks pass.`
 }
 

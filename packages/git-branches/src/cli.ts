@@ -12,6 +12,7 @@ import { markRunBranch } from './run-branch.js'
 import { sessionFolder } from './sessions.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { pushBranchByName, pushCheckout, type PushOutcome } from './push.js'
+import { latestRefusalLine } from './latest.js'
 import { mergeBranch, type MergeOutcome } from './merge.js'
 import { bringBranch, type BringOutcome } from './bring.js'
 import { readBranchStates } from './branch-state.js'
@@ -43,7 +44,7 @@ ${helpRows([
   ['status [path]', `the checkout's branch, whether it is clean, whether it is on the remote, and in a session OpenAgent started, its folder (sessionFolder), where a repository other than the project is cloned to be worked on`],
   ['show [--from <commit>] <branch>...', 'what each branch holds and where it stands: its commits and files beyond the base, whether it is pushed, merged, and what its checkout left uncommitted; measured from <commit>, the one the branches started from, in place of the default branch; a full commit id in place of a branch is read as a branch that ends there'],
   ['ahead [--from <commit>] <branch>...', 'how many commits of its own each branch has beyond the base, whether it is pushed or was and is gone from origin, whether it is merged, how many paths its checkout left uncommitted: no file lists, every branch in one read'],
-  ['push [--branch <b>]', `push this checkout's branch, or branch <b>, to origin; a dirty checkout is refused`],
+  ['push [--branch <b>] [--base <b>]', `push this checkout's branch, or branch <b>, to origin; a dirty checkout is refused. This checkout's branch has origin's latest default branch, or base <b>, the branch its pull request goes into, merged in first (merged names it), so its pull request never conflicts with it as it goes out; one that conflicts is undone and pushes nothing (conflict, with its files): merge it yourself, resolve it, then push`],
   ['merge <branch>', `merge branch <branch> into the default branch, in the project's folder, then delete it; a conflict changes nothing and names the files`],
   ['add <project>', `in a session OpenAgent started, bring in the person's project named <project>, one of the projects handed to the session: a copy of it in the session's folder, on the session's branch, made from origin's default branch; prints where it is (copy), and existing true for a project the session has already; a copy made now is made ready as the session was told (\`ready\`: what each step said, its pushes pointed at the account's fork among them)`],
   ['bring <branch> [--merge]', `in a session's copy of a repo with no remote: add branch <branch> to the folder the copy was made from, changing nothing else there; with --merge, merge it into that folder's default branch too, as merge does`],
@@ -140,15 +141,17 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   },
 
   async push(args, cwd, git) {
-    const { values } = parseCommandArgs(args, { branch: { type: 'string' } }, 0)
+    const { values } = parseCommandArgs(args, { branch: { type: 'string' }, base: { type: 'string' } }, 0)
+    if (values.base !== undefined && !values.base.trim()) throw new UsageError('--base names a branch')
     if (values.branch !== undefined) {
+      if (values.base !== undefined) throw new UsageError('--base is for this checkout\'s own push, not with --branch')
       if (!values.branch.trim()) throw new UsageError('--branch names a branch')
       const outcome = await pushBranchByName(await project(cwd, git), values.branch, git)
       if (!outcome.ok) throw new Refused(outcome, pushRefusalLine(values.branch, outcome))
       return outcome
     }
     const checkout = await inRepo(() => checkoutRoot(cwd, git))
-    const outcome = await pushCheckout(checkout, git)
+    const outcome = await pushCheckout(checkout, git, values.base !== undefined ? { base: values.base.trim() } : {})
     if (!outcome.ok) throw new Refused(outcome, pushRefusalLine(checkout, outcome))
     return outcome
   },
@@ -269,6 +272,9 @@ export function pushRefusalLine(subject: string, outcome: PushOutcome & { ok: fa
       return outcome.branch !== undefined ? `no branch ${outcome.branch}, here or on origin` : `${subject} is on no branch`
     case 'dirty':
       return `${outcome.branch} has uncommitted work; commit or delete it, then push`
+    case 'conflict':
+    case 'merge-failed':
+      return latestRefusalLine(outcome.branch, outcome)
     case 'push-failed':
       // GitHub's refusal of a push that changes workflow files, as a token without that scope makes it: said so, with the one command that adds it.
       // Pushed to a fork left behind the project for want of that scope: the commits it lacks are the project's, not the branch's own.

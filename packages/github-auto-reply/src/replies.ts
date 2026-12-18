@@ -73,7 +73,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * working run and what each ended run took of what it handed, from the time its window began. New,
  * for a run, is what came since then that it was not given: so nothing wakes it twice, a red check
  * it chose to leave included, and what lands after a hand and before the turn it woke began is
- * handed to that turn. A run nothing was given yet counts from its last turn's
+ * handed to that turn. A red check or a conflict of its own pull request is new whenever it came,
+ * until it is given: one there before its window began, such as a conflict its pull request was
+ * opened with as the base branch moved while it worked (#2885), wakes it once. A conflict is one for
+ * its pull request's last commit, however often the base branch moves. A run nothing was given yet counts from its last turn's
  * start, as its record says (`turnStartedAt`): what came before, that turn's prompt had, or the run
  * saw as it began, or left. One whose record is from before the runner kept that time counts from
  * its start while it works, from its end once it ended, as one whose agent never started does. The
@@ -122,7 +125,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
  *   agent's own. Also a check that turned red, with no word, nobody writes one: a workflow's run once
- *   it ended, all its red jobs in one; a conflict with
+ *   it ended, all its red jobs in one; the base branch passing its checks after they failed, once it
+ *   moved since (#2849: they failed for what the base branch had); a conflict with
  *   the base branch, once the base branch moved; and commits someone else pushed to its branch, a
  *   maintainer's (vikejs/vike#3841), which the agent reviews on its own, each rated in a table, with
  *   numbered disagreements and suggestions it proposes to apply: not the agent's own, one OpenAgent's account wrote or committed or
@@ -374,9 +378,9 @@ const QUERY = `query($owner: String!, $name: String!, $issues: Int!, $prs: Int!)
       totalCount
       nodes {
         ${PULL_REQUEST}
-        mergeable baseRef { name target { ... on Commit { committedDate } } }
+        mergeable baseRef { name target { ... on Commit { committedDate statusCheckRollup { state } } } }
         commits(last: 1) {
-          nodes { commit { statusCheckRollup { contexts(first: 50) { nodes {
+          nodes { commit { oid statusCheckRollup { contexts(first: 50) { nodes {
             __typename
             ... on CheckRun { name conclusion completedAt detailsUrl checkSuite { id status } }
             ... on StatusContext { context state createdAt targetUrl }
@@ -446,6 +450,8 @@ interface Came {
   named?: string
   /** A commit someone else pushed, which the agent reviews. */
   commit?: true
+  /** What it is as a run is given it once, when not its words nor its line and time ({@link keyOf}): a conflict is one for its pull request's last commit, however often the base branch moves. */
+  key?: string
 }
 
 /** What an agent wrote on a thread, as a reply that may answer what it was handed: who, what, when, and a line comment's thread. */
@@ -655,22 +661,44 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
       hear(said, called, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} on ${where} (${comment['url']})`, `@${login(comment)} on #${pr.number}, ${where}`, thread)
     }
   }
-  const commit = (nodes(pr['commits'])[0]?.['commit'] as Node | undefined)?.['statusCheckRollup'] as Node | null | undefined
-  const broken = redChecks(nodes(commit?.['contexts']), pr.number)
+  const last = nodes(pr['commits'])[0]?.['commit'] as Node | undefined
+  const red = redChecks(nodes((last?.['statusCheckRollup'] as Node | null | undefined)?.['contexts']), pr.number)
   const base = pr['baseRef'] as Node | null | undefined
-  const moved = text((base?.['target'] as Node | null | undefined)?.['committedDate'])
-  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: conflictLine(String(base?.['name'])), short: `#${pr.number} conflicts with ${base?.['name']}, which moved since.`, url: pr.url })
+  const tip = base?.['target'] as Node | null | undefined
+  const moved = text(tip?.['committedDate'])
+  const baseName = String(base?.['name'])
+  const broken = [...red, ...baseGreen(red, baseName, moved, (tip?.['statusCheckRollup'] as Node | null | undefined)?.['state'], pr)]
+  // A conflict is the last commit's: the base branch moving again is the same conflict, handed once (#2885).
+  const head = text(last?.['oid'])
+  if (pr['mergeable'] === 'CONFLICTING' && moved) broken.push({ at: moved, line: conflictLine(baseName), short: `#${pr.number} conflicts with ${baseName}, which moved since.`, url: pr.url, ...(head !== undefined ? { key: `conflict ${head}` } : {}) })
   const pushed = nodes(pr['recent']).flatMap(node => pushedBy(node, pr.number, agents))
-  const head = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
-  const another = pr['isCrossRepository'] === true && (fork === undefined || head?.toLowerCase() !== fork.toLowerCase())
-  const owner = head?.split('/')[0]
+  const from = text((pr['headRepository'] as Node | null | undefined)?.['nameWithOwner'])
+  const another = pr['isCrossRepository'] === true && (fork === undefined || from?.toLowerCase() !== fork.toLowerCase())
+  const owner = from?.split('/')[0]
   const editable = pr['maintainerCanModify'] === true ? { editable: true as const } : {}
   const openedAt = text(pr['createdAt'])
   const opened = openedAt !== undefined ? { opened: { at: openedAt, ...by(pr) } } : {}
   const opener = author(pr)?.toLowerCase()
   const outsider = !MAINTAINERS.has(String(pr['authorAssociation'])) && !agents.some(agent => agent.toLowerCase() === opener)
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(head !== undefined && owner ? { head: { repo: head, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [] }
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [] }
 }
+
+/**
+ * The base branch `base` fixed under the red checks `red` of pull request `pr`: it moved since the
+ * last of them ended (`moved`) and its own checks pass now (`state`), so merging it in may turn them
+ * green (#2849: they were red as the base branch was, and nothing woke the agent once it was fixed).
+ * Once for those red checks, however often the base branch moves after.
+ */
+function baseGreen(red: readonly Came[], base: string, moved: string | undefined, state: unknown, pr: { number: number; url: string }): Came[] {
+  if (red.length === 0 || moved === undefined || state !== 'SUCCESS') return []
+  const ended = red.map(r => r.at).reduce((a, b) => (Date.parse(b) > Date.parse(a) ? b : a))
+  if (Date.parse(moved) <= Date.parse(ended)) return []
+  return [{ at: moved, line: baseGreenLine(base), short: `${base} passes its checks now; #${pr.number}'s are red.`, url: pr.url, key: `green ${red.map(keyOf).sort().join(' ')}` }]
+}
+
+/** What a run is told once the base branch passes its checks after its own failed. */
+export const baseGreenLine = (base: string): string =>
+  `${base} moved since your checks failed, and its own checks pass now. If they failed for what ${base} had, merge ${base} into your branch and push, so they run again on it.`
 
 /** A check that ended red: its name, its page, and when it ended. */
 interface Red {
@@ -809,8 +837,8 @@ export interface Given {
   keys: string[]
 }
 
-/** A thing that came, as a run is given it once: a person's words by GitHub's id, a red check or a conflict by what it says; an edit, written anew, is new. */
-const keyOf = (came: Came): string => `${came.seen ?? came.line}@${came.at}`
+/** A thing that came, as a run is given it once: a person's words by GitHub's id, a red check by what it says, a conflict by its pull request's last commit; an edit, written anew, is new. */
+const keyOf = (came: Came): string => came.key ?? `${came.seen ?? came.line}@${came.at}`
 
 /** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when its last turn began and when it ended, its machine, the GitHub account it worked as. */
 interface Ran {
@@ -866,7 +894,9 @@ export const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
 const once = (came: Came[]): Came[] => came.filter((c, i) => came.findIndex(other => keyOf(other) === keyOf(c)) === i)
 
 /** Oldest first, and only what came after `since`. ISO times compare as text only in one shape: GitHub's have no fraction, a record's do. */
-const cameAfter = (came: Came[], since: string): Came[] => came.filter(c => Date.parse(c.at) > Date.parse(since)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+const cameAfter = (came: Came[], since: string): Came[] => oldestFirst(came.filter(c => Date.parse(c.at) > Date.parse(since)))
+
+const oldestFirst = (came: Came[]): Came[] => [...came].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 
 const told = (head: string, came: Came[]): { text: string; seen: string[] } => ({ text: [head, ...came.map(c => `- ${c.line}`)].join('\n'), seen: came.flatMap(c => (c.seen !== undefined ? [c.seen] : [])) })
 
@@ -1026,8 +1056,10 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // The run that answered a new issue may have asked whoever opened it a question: their words reach it, maintainer
       // or not, while it works and once it ended, as its caller's do (#2588).
       const reporter = run === last && run.for === thread.url && run.answering ? thread.reporter : []
-      const more = mine ? [...thread.talk.filter(c => talkingTo(c).length === 0 || talkingTo(c).includes(run)), ...thread.broken, ...thread.pushed] : [...followUps, ...reporter]
-      const came = once(cameAfter([...calls, ...more], from)).filter(c => !had?.keys.includes(keyOf(c)))
+      const more = mine ? [...thread.talk.filter(c => talkingTo(c).length === 0 || talkingTo(c).includes(run)), ...thread.pushed] : [...followUps, ...reporter]
+      // A red check or a conflict is handed once, also one there before its window began: it may have ended with it there (#2885).
+      const broken = mine ? thread.broken : []
+      const came = once(oldestFirst([...cameAfter([...calls, ...more], from), ...broken])).filter(c => !had?.keys.includes(keyOf(c)))
       if (came.length === 0) continue
       const of = { keys: came.map(keyOf), since: from, ...(run.as !== undefined ? { as: run.as } : {}) }
       // Elsewhere than on its own pull request, the words that do not call it may be people talking to each other, or to
