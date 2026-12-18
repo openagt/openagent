@@ -5,7 +5,7 @@ import { unpushedWords } from './in-vm.js'
 import { proposedSize, type Room, type VmSize } from './size.js'
 import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type VmState } from './vm.js'
 
-// security's server part: what the page `/secure` reads and does. What it starts with the VM goes
+// secure's server part: what the page `/secure` reads and does. What it starts with the VM goes
 // on after the call answered, and the page follows it by reading the VM again.
 
 export type { VmSize, Room } from './size.js'

@@ -283,7 +283,7 @@ test('the warnings are the modules\' in order, each with who said it; one that c
       { module: defineModule({ name: 'github', hooks: { 'app.warnings': args => (asked.push(args), [{ id: 'gh', critical: true, words: '@ann is signed in with gh' }]) } }) },
       {
         module: defineModule({
-          name: 'security',
+          name: 'secure',
           hooks: {
             'app.warnings': async () => {
               if (broken) throw new Error('no looking today')
@@ -296,11 +296,11 @@ test('the warnings are the modules\' in order, each with who said it; one that c
     errors,
   )
   const github = { id: 'gh', critical: true, words: '@ann is signed in with gh', module: 'github' }
-  assert.deepEqual(await hooks.warnings(), { items: [github, { id: 'vm', words: 'agents run here', module: 'security' }], whole: true })
+  assert.deepEqual(await hooks.warnings(), { items: [github, { id: 'vm', words: 'agents run here', module: 'secure' }], whole: true })
   broken = true
   assert.deepEqual(await hooks.warnings({ again: true }), { items: [github], whole: false })
   assert.deepEqual(asked, [{}, { again: true }])
-  assert.deepEqual(messages(errors), ['security app.warnings: no looking today'])
+  assert.deepEqual(messages(errors), ['secure app.warnings: no looking today'])
 })
 
 test("the routes are the modules' on, a plugin's only while it is: a second route at a path is left out and told", async () => {

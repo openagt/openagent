@@ -1,12 +1,12 @@
 {
-  "name": "@openagt/security",
+  "name": "@openagt/secure",
   "version": "0.0.1",
   "description": "Keep your agents away from your own accounts and files: the page /secure with what they can reach on this computer, Secure Mode, and the virtual machine they run in, which `openagent vm` sets up and runs from a terminal too.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/security"
+    "directory": "packages/secure"
   },
   "type": "module",
   "engines": {

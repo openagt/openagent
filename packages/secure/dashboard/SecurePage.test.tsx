@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ComputerWarnings, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { SetUpAsks, VmRead } from './calls.js'
-import security from './index.js'
+import secure from './index.js'
 import { SecurePage } from './SecurePage.js'
 
 // What the dashboard answers of the warnings, and the package's server part as a test answers it.
@@ -42,11 +42,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const render = () => renderWithHost(<SecurePage />, fakeHost('@openagt/security', { callComputer }))
+const render = () => renderWithHost(<SecurePage />, fakeHost('@openagt/secure', { callComputer }))
 const calls = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 
 test('the module adds the page /secure, named Security', () => {
-  const [view] = security.hooks['ui.view'] ?? []
+  const [view] = secure.hooks['ui.view'] ?? []
   expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['secure', 'Security'])
 })
 

@@ -8,7 +8,7 @@ import { run } from './run.js'
 
 /**
  * `npx @openagt/install --in-vm`: OpenAgent in the VM its computer's OpenAgent just made
- * (`@openagt/security`), which runs this there. The dashboard starts with the VM, and the
+ * (`@openagt/secure`), which runs this there. The dashboard starts with the VM, and the
  * `openagent` command runs it, as on a computer; no name, certificate or port of 443 is set up: the
  * computer's OpenAgent sends those on to it. What it knows of itself from its first start on: that it
  * is in a VM, and Secure Mode on. Run again, it does the same.

@@ -17,7 +17,7 @@ export function SecurePage() {
   const host = useModuleHost()
   const { read, looking, look } = useWarnings()
   const [vmEvery, setVmEvery] = useState(VM_MS)
-  const vm = usePolled<VmRead | null>(() => server(host).vm({}), null, vmEvery, [], { remember: 'security:vm' })
+  const vm = usePolled<VmRead | null>(() => server(host).vm({}), null, vmEvery, [], { remember: 'secure:vm' })
   const busy = vm.value?.doing !== undefined
   useEffect(() => setVmEvery(busy ? VM_BUSY_MS : VM_MS), [busy])
   // Opened once: the first steps hint at it no more.

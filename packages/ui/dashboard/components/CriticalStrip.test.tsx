@@ -7,7 +7,7 @@ import { CriticalStrip } from './CriticalStrip.js'
 afterEach(cleanup)
 
 const GH: SaidWarning = { module: 'github', id: 'gh:ann', critical: true, words: 'Agents can use @ann: `gh` is signed in on this computer.' }
-const HERE: SaidWarning = { module: 'security', id: 'vm', critical: true, words: "Agents you run here don't run in the VM.", bar: "**NOT SECURE**: agents you run here don't run in the VM.", fix: { label: 'Open the VM', href: 'https://openagent.build' } }
+const HERE: SaidWarning = { module: 'secure', id: 'vm', critical: true, words: "Agents you run here don't run in the VM.", bar: "**NOT SECURE**: agents you run here don't run in the VM.", fix: { label: 'Open the VM', href: 'https://openagent.build' } }
 
 test('it says how many critical warnings there are, and opens the page that says how to fix them', () => {
   const onOpen = vi.fn()

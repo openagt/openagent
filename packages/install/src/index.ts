@@ -1,6 +1,6 @@
 export { IN_VM, runCommand } from './command.js'
 export type { InstallIO } from './install.js'
-// What the VM's set-up (`@openagt/security`) puts on a computer the same way: services, packages, scripts run as the administrator.
+// What the VM's set-up (`@openagt/secure`) puts on a computer the same way: services, packages, scripts run as the administrator.
 export { answersAt, until } from './install.js'
 export { DASHBOARD_PORT, quoted } from './address.js'
 export { unitWord } from './linux.js'
