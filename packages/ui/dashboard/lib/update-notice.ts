@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { Attention } from '@openagt/hooks'
-import { onOpenAgentUpdate, type OpenAgentUpdate, type UpdateStep } from '../rpc/update.js'
+import { onOpenAgentUpdate, type OpenAgentUpdate } from '../rpc/update.js'
 import { useOutdatedPage } from './build-watch.js'
 import { usePolled } from './use-async.js'
 import { useAttention } from './use-attention.js'
@@ -130,7 +130,7 @@ export function useUpdateNoticeOf(down: boolean): UpdateNotice {
   const others = useMemo(() => (attention ?? []).filter(item => item.kind === 'note' && item.scope === 'computer' && item.update !== undefined), [attention])
   const unseen = !updating && commit !== undefined && seen !== null && seen !== commit
   const updatedUnder = !updating && !unseen && outdated
-  const out = updating || !update ? undefined : outWords(update.from, update.state)
+  const out = updating || !update ? undefined : outWords(update)
   return useMemo(
     () => ({ updating, ...(unseen ? { updated: { from: seen, to: commit } } : updatedUnder ? { updated: {} } : {}), ...(out !== undefined ? { out } : {}), see, others }),
     [updating, unseen, updatedUnder, seen, commit, out, see, others],
@@ -143,14 +143,14 @@ export function shortId(id: string): string {
 }
 
 /** What the gear says of an update that is out and does not run yet; nothing while none is. */
-export function outWords(from: OpenAgentUpdate['from'], state: UpdateStep): string | undefined {
+export function outWords({ from, branch, state }: Pick<OpenAgentUpdate, 'from' | 'branch' | 'state'>): string | undefined {
   switch (state.step) {
     case 'available':
-      return from === 'main' ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} of OpenAgent on main` : `OpenAgent ${state.to} is out`
+      return from === 'checkout' ? `${state.behind === 1 ? '1 update' : `${state.behind} updates`} of OpenAgent on ${branch ?? 'main'}` : `OpenAgent ${state.to} is out`
     case 'built':
       return `OpenAgent ${shortId(state.to)} runs from its next start`
     case 'failed':
-      return state.to !== undefined ? `The ${from === 'main' ? 'build' : 'install'} of OpenAgent ${shortId(state.to)} failed` : undefined
+      return state.to !== undefined ? `The ${from === 'checkout' ? 'build' : 'install'} of OpenAgent ${shortId(state.to)} failed` : undefined
     default:
       return undefined
   }

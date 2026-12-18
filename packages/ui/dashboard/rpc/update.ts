@@ -9,6 +9,8 @@ export const onOpenAgentUpdate = rpc<typeof impl.onOpenAgentUpdate>('onOpenAgent
 export const checkOpenAgentUpdate = rpc<typeof impl.checkOpenAgentUpdate>('checkOpenAgentUpdate')
 export const startOpenAgentUpdate = rpc<typeof impl.startOpenAgentUpdate>('startOpenAgentUpdate')
 export const onUpdateList = rpc<typeof impl.onUpdateList>('onUpdateList')
+// The owner's pick of the branch a checkout follows (#2855).
+export const followUpdateBranch = rpc<typeof impl.followUpdateBranch>('followUpdateBranch')
 // The updates from one to another: "What changed" on a session an update paused, and on the gear.
 export const updateChanges = rpc<typeof impl.updateChanges>('updateChanges')
 // Whether the machine updates OpenAgent by itself, and its owner's switch.

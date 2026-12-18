@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle } from 'lucide-react'
 import {
   checkOpenAgentUpdate,
+  followUpdateBranch,
   onOpenAgentUpdate,
   onUpdateAutomatically,
   onUpdateList,
@@ -22,6 +23,7 @@ import { openAgentMark, openAgentWords, shortId, useUpdateNotice } from '../lib/
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { cardSurface } from './ui/card.js'
+import { Input } from './ui/input.js'
 import { Section } from './ui/section.js'
 import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
 import { RowUpdateMark } from './UpdateMark.js'
@@ -37,7 +39,8 @@ import { RowUpdateMark } from './UpdateMark.js'
 // out. A commit of main is named by its place under main's newest (`main~3`). The page looks for an
 // update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
 // serves another one than it runs (`lib/build-watch.ts`, #2810): updated pressed here, in another
-// tab or automatically.
+// tab or automatically. A checkout's owner may have it follow another branch of GitHub instead of
+// main (#2855), such as a pull request's to try it, and main again, each an update at once.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -90,7 +93,8 @@ export function UpdateSettings() {
     await run(() => setUpdateAutomatically(on), 'It ended without a word.')
     await reloadAuto()
   }
-  const main = update.from === 'main'
+  const checkout = update.from === 'checkout'
+  const branch = update.branch ?? 'main'
   return (
     <SettingsSection>
       <StatusCard update={update} list={list} searching={looking.busy && !busy && !going(update.state)} owner={owner} pressed={busy} onCheck={() => void look()} onUpdate={() => void press()} />
@@ -99,15 +103,19 @@ export function UpdateSettings() {
           {error ?? looking.error}
         </p>
       )}
-      <SettingsRow label="Updates from" description={main ? 'A git checkout on this machine' : 'Installed from npm on this machine'} control={<Value>{main ? 'GitHub main' : 'npm releases'}</Value>} />
+      {checkout && owner ? (
+        <FollowBranch branch={branch} updating={going(update.state)} onFollowed={reload} />
+      ) : (
+        <SettingsRow label="Updates from" description={checkout ? 'A git checkout on this machine' : 'Installed from npm on this machine'} control={<Value>{checkout ? <BranchName branch={branch} /> : 'npm releases'}</Value>} />
+      )}
       {typeof auto === 'boolean' && (
         <ToggleRow
           label="Update automatically"
           description={
             !owner
               ? `Only @${ownerLogin ?? ''} updates OpenAgent on this machine.`
-              : main
-                ? 'Builds each new commit of main once it lands, then starts again into it.'
+              : checkout
+                ? `Builds each new commit of ${branch} once it lands, then starts again into it.`
                 : 'Installs each new release once it is out, then starts again into it.'
           }
           checked={auto}
@@ -121,8 +129,96 @@ export function UpdateSettings() {
 }
 
 /** A row's value, at its right. */
-function Value({ children }: { children: string }) {
+function Value({ children }: { children: ReactNode }) {
   return <span className="text-sm text-muted-foreground">{children}</span>
+}
+
+/** The branch of GitHub a checkout follows, as the row says it: "GitHub main", or "GitHub branch" and its name. */
+function BranchName({ branch }: { branch: string }) {
+  if (branch === 'main') return 'GitHub main'
+  return (
+    <>
+      {'GitHub branch '}
+      <span className="font-mono">{branch}</span>
+    </>
+  )
+}
+
+/**
+ * Where a checkout's updates come from, as its owner picks it (#2855): main, or another branch of
+ * GitHub by its name, such as a pull request's to try it. Picked, OpenAgent updates to it at once;
+ * a branch followed, one press follows main again. None is picked while an update goes.
+ */
+function FollowBranch({ branch, updating, onFollowed }: { branch: string; updating: boolean; onFollowed: () => Promise<void> }) {
+  const [picking, setPicking] = useState(false)
+  const [name, setName] = useState('')
+  const { busy, error, reset, run } = useAction()
+  const follow = async (picked: string): Promise<void> => {
+    const { ok } = await run(() => followUpdateBranch(picked), 'It ended without a word.')
+    if (ok) {
+      setPicking(false)
+      setName('')
+    }
+    await onFollowed()
+  }
+  const main = branch === 'main'
+  return (
+    <div className="space-y-3">
+      <SettingsRow
+        label="Updates from"
+        description={main ? 'A git checkout on this machine' : 'A git checkout on this machine. A branch may change what OpenAgent keeps in a way main does not read back.'}
+        control={
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Value>
+              <BranchName branch={branch} />
+            </Value>
+            {!picking && (
+              <Button size="sm" variant="outline" disabled={busy || updating} onClick={() => setPicking(true)}>
+                {main ? 'Follow a branch' : 'Change branch'}
+              </Button>
+            )}
+            {!main && (
+              <Button size="sm" variant="outline" loading={busy && !picking} disabled={updating && !busy} onClick={busy ? undefined : () => void follow('main')}>
+                Follow main
+              </Button>
+            )}
+          </div>
+        }
+      />
+      {picking && (
+        <form
+          className="flex gap-2"
+          onSubmit={event => {
+            event.preventDefault()
+            if (name.trim()) void follow(name.trim())
+          }}
+        >
+          <Input aria-label="Branch" placeholder="Branch, such as a pull request’s" value={name} onChange={event => setName(event.target.value)} className="flex-1 font-mono" autoFocus />
+          <Button type="submit" size="sm" variant="secondary" loading={busy} disabled={!name.trim() || updating}>
+            Follow
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              setPicking(false)
+              setName('')
+              reset()
+            }}
+          >
+            Cancel
+          </Button>
+        </form>
+      )}
+      {error !== null && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
 }
 
 /** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot while one is out, and after one until this entry is opened. */
@@ -155,7 +251,7 @@ function Linked({ href, mono, children }: { href: string | undefined; mono: bool
 }
 
 /** What runs, as the card says it, linked to its page: "Currently using main~3 (released 4h ago, 3 versions behind)", "Currently using 0.69.7 (released 2d ago)". */
-function Runs({ running, main, behind }: { running: UpdateChange; main: boolean; behind?: number }) {
+function Runs({ running, mono, behind }: { running: UpdateChange; mono: boolean; behind?: number }) {
   // Each phrase kept whole on a narrow screen: the line breaks between them, never inside "1h ago".
   const age = running.at !== undefined && (
     <span className="whitespace-nowrap">
@@ -169,7 +265,7 @@ function Runs({ running, main, behind }: { running: UpdateChange; main: boolean;
   return (
     <>
       {'Currently using '}
-      <Linked href={running.url} mono={main}>
+      <Linked href={running.url} mono={mono}>
         {running.name ?? shortId(running.id)}
       </Linked>
       {(age || lag) && (
@@ -188,16 +284,17 @@ function Runs({ running, main, behind }: { running: UpdateChange; main: boolean;
 /** Where the update stands, as the card says it; `list`, what runs and the updates listed, once read; `searching`, the page is looking for one, which only a card with nothing to say yet says in its words. */
 function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, searching: boolean, now: number): Status {
   const { state } = update
-  const main = update.from === 'main'
+  const checkout = update.from === 'checkout'
+  const branch = update.branch ?? 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
-  const runs = list ? <Runs running={list.running} main={main} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
-  // What an update goes to, linked to where the newest is read: for a checkout, main's newest as of the last look; else the release.
+  const runs = list ? <Runs running={list.running} mono={checkout} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
+  // What an update goes to, linked to where the newest is read: for a checkout, its branch's newest as of the last look; else the release.
   const target = (to: string) => (
-    <Linked href={list?.newest} mono={main}>
-      {main ? 'main' : to}
+    <Linked href={list?.newest} mono={checkout}>
+      {checkout ? branch : to}
     </Linked>
   )
-  if (state.step === 'checking' || (searching && state.step === 'idle')) return { ...busy, title: 'Checking for updates', line: runs ?? (main ? 'Looking at GitHub main…' : 'Looking at npm’s releases…') }
+  if (state.step === 'checking' || (searching && state.step === 'idle')) return { ...busy, title: 'Checking for updates', line: runs ?? (checkout ? `Looking at GitHub ${branch}…` : 'Looking at npm’s releases…') }
   switch (state.step) {
     case 'idle':
       return { icon: CircleArrowUp, tone: 'text-muted-foreground', title: 'Not checked yet', line: runs, press: 'check' }
@@ -213,14 +310,14 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
         checked: state.at,
       }
     case 'building':
-      return { ...busy, title: <>Updating to {target(state.to)}</>, line: `${main ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
+      return { ...busy, title: <>Updating to {target(state.to)}</>, line: `${checkout ? 'Building' : 'Installing'}… ${formatElapsed(now - Date.parse(state.since))}` }
     case 'restarting':
       return { ...busy, title: <>Updating to {target(state.to)}</>, line: 'Starting again: the sessions pause, and go on by themselves' }
     case 'built':
       return { icon: CheckCircle2, tone: 'text-info', title: <>{target(state.to)} is ready</>, line: 'This OpenAgent was not started by its launcher: its next start runs it', press: 'check' }
     case 'failed':
       return state.to !== undefined
-        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {main ? 'build' : 'install'} of {target(state.to)} failed</>, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
+        ? { icon: CircleAlert, tone: 'text-danger', title: <>The {checkout ? 'build' : 'install'} of {target(state.to)} failed</>, line: `${formatClock(state.at)}. OpenAgent goes on as it was`, press: 'retry' }
         : { icon: CircleAlert, tone: 'text-danger', title: 'Could not check for updates', line: state.error, press: 'check' }
   }
 }

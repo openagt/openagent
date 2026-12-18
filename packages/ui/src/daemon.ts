@@ -220,7 +220,7 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
 function updaterOf(env: NodeJS.ProcessEnv, updates: UpdateSource | undefined, restart: () => void): Updater | null {
   const home = env[LAUNCHER_ENV]
   const own = openagentPackage(env)
-  const source = updates ?? (own ? updateSourceOf(own, home) : undefined)
+  const source = updates ?? (own ? updateSourceOf(own, home, env) : undefined)
   if (source === undefined) return null
   return updater({ source, ...(home !== undefined ? { restart } : {}), log: line => console.log(line) })
 }
