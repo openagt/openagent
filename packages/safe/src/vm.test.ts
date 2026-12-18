@@ -105,7 +105,8 @@ test('one thing at a time: a second press while the first goes is refused, and a
   const { machine } = fakeMachine(dir)
   await setUpVm({ size, admin: async () => {} }, machine)
   const both = await Promise.allSettled([stopVm(machine), stopVm(machine)])
-  assert.deepEqual(both.map(one => one.status), ['fulfilled', 'rejected'])
+  assert.deepEqual(both.map(one => one.status).sort(), ['fulfilled', 'rejected'], 'either may be first')
+  assert.match(String(both.find(one => one.status === 'rejected')?.reason), /The VM is busy: OpenAgent is at "stop"/)
   // This very process, as a number an old record has again after a restart.
   await writeFile(machine.places.setUp, JSON.stringify({ doing: 'start', pid: process.pid, since: Date.now() - (uptime() + 60) * 1000 }))
   assert.equal((await vmState(machine)).doing, undefined)
