@@ -557,6 +557,11 @@ export function heldBy(command: Pick<SchedulerCommand, 'decision'>): 'every star
   return held[1] === 'quota: ' ? 'quota' : 'every start'
 }
 
+/** Whether the scheduler's last look could not ask a row's check whether there is work: it starts nothing until that is put right. */
+export function checkFailed(command: Pick<SchedulerCommand, 'decision'>): boolean {
+  return command.decision?.outcome.startsWith('check failed: ') ?? false
+}
+
 /** One decision of the scheduler, a tick's or the answer to "Run now", for a person; nothing for one the row already says in another place: that it is switched off, that it started. A wait that is not over is said by {@link decided}, which knows the row. */
 export function outcomeWords(outcome: string | undefined): string | undefined {
   if (outcome === undefined || outcome === 'switched off on this machine' || outcome.startsWith('started ') || outcome.startsWith('resumed ')) return undefined
