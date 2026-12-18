@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, callable, changedSince, issueReactionArgs, lastLook, lookedPath } from './replies.js'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, callable, changedSince, issueReactionArgs, lastLook, lookedPath, seenArgs } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -33,6 +33,8 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, cal
  * it sees at once that OpenAgent saw it, also while it waits for a run (the row's cap is held, no
  * quota); the 🚀 comes as its run starts (`module.ts`). It is told again at each look until then: this
  * check's own 👀, kept in its cache, takes it from no run of this machine (#2829), another agent's does.
+ * The comments its opener wrote in it get their 👀 with it, or at the first look after they were
+ * written: the run reads them with the issue, and its 🚀 goes on them too (#2886).
  *
  * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last, a GraphQL read, which costs
  * the account it reads as a point of the 5000 it has an hour for everything. A look is every
@@ -42,7 +44,7 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, cal
  * every {@link ISSUES_READ_EVERY_MS}, for a 👀 an agent elsewhere put, which changes no issue. A
  * read that found one reads again at the next look, until none is left: its run is not started yet
  * (the row's cap is held), and an agent elsewhere may take it meanwhile. What the question last
- * answered, when the last read found none, and the issues this check put 👀 on that wait for a run,
+ * answered, when the last read found none, and the issues and comments this check put 👀 on that wait for a run,
  * are a cache in the clone's own `.git` folder.
  *
  * Whoever opened an issue is its run's caller, as a call's writer is for `reply`, and the run is
@@ -64,17 +66,21 @@ const CHANGED = 'repos/{owner}/{repo}/issues?state=all&sort=updated&direction=de
 /** How long a read that found no new issue holds, when nothing changed. */
 export const ISSUES_READ_EVERY_MS = 5 * 60_000
 
-/** What the cheap question last answered, by its ETag, when the last read found no new issue, and the 👀 this check put on the issues that wait for a run, as `<address> <login>`. */
+/**
+ * What the cheap question last answered, by its ETag, when the last read found no new issue, the 👀 this check put on the
+ * issues that wait for a run, as `<address> <login>`, and those it put on their openers' comments, by GitHub's ids (`heard`).
+ */
 interface Looked {
   etag?: string
   noneAt?: number
   seen?: string[]
+  heard?: string[]
 }
 
 async function readLooked(path: string | undefined): Promise<Looked> {
   if (path === undefined) return {}
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Looked, () => ({}) as Looked)
-  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}), ...(Array.isArray(read.seen) ? { seen: read.seen } : {}) }
+  return { ...(typeof read.etag === 'string' ? { etag: read.etag } : {}), ...(typeof read.noneAt === 'number' ? { noneAt: read.noneAt } : {}), ...(Array.isArray(read.seen) ? { seen: read.seen } : {}), ...(Array.isArray(read.heard) ? { heard: read.heard } : {}) }
 }
 
 async function writeLooked(path: string | undefined, looked: Looked): Promise<void> {
@@ -89,7 +95,7 @@ const QUERY = `query($owner: String!, $name: String!) {
       nodes {
         number title url createdAt body author { login } authorAssociation
         reactions(content: EYES, last: 20) { nodes { user { login } } }
-        comments(last: 30) { nodes { body author { login } authorAssociation } }
+        comments(last: 30) { nodes { id body author { login } authorAssociation } }
       }
     }
   }
@@ -109,6 +115,11 @@ export interface NewIssue {
   gitAccount?: string
   /** Whoever opened it is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts. */
   guest?: true
+}
+
+/** A new issue as the check finds it: with the comments its opener wrote in it, by GitHub's ids, which its run reads with it. */
+export interface FoundIssue extends NewIssue {
+  comments: string[]
 }
 
 type Node = Record<string, unknown>
@@ -149,9 +160,9 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[]): bool
  * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since` by
  * someone who can write to the project, none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
  * accounts opened or an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
- * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing.
+ * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
-export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): NewIssue[] {
+export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
   return nodes(repository?.['issues']).flatMap(issue => {
@@ -166,7 +177,8 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
     const taker = (comment: Node): boolean => (opener(comment) ? calls(text(comment['body'])) : maintainer(comment))
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || taker(comment))) return []
-    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project.`, ...(by !== undefined ? { by } : {}) }]
+    const comments = nodes(issue['comments']).flatMap(comment => (opener(comment) && typeof comment['id'] === 'string' ? [comment['id']] : []))
+    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project.`, ...(by !== undefined ? { by } : {}), comments }]
   })
 }
 
@@ -250,7 +262,7 @@ export async function listAnswered(repo: string, deps: { runs?: () => Promise<Ru
   return answered(cards, looking ? new Date(at).toISOString() : undefined)
 }
 
-/** The new issues of the repository at `repo` that a run answers, as the answer-issue row's check reads them, each given its 👀 as it is first told. Throws when GitHub cannot answer. */
+/** The new issues of the repository at `repo` that a run answers, as the answer-issue row's check reads them, each given its 👀 as it is first told, and its opener's comments in it theirs. Throws when GitHub cannot answer. */
 export async function listNewIssues(
   repo: string,
   deps: {
@@ -288,30 +300,37 @@ export async function listNewIssues(
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
   const told = await Promise.all(
-    found.map(async ({ by, ...issue }): Promise<NewIssue> => {
-      if (by === undefined) return issue
+    found.map(async ({ by, comments, ...issue }): Promise<{ issue: NewIssue; comments: string[] }> => {
+      if (by === undefined) return { issue, comments }
       const key = by.toLowerCase()
       if (!asked.has(key)) asked.set(key, askCalledAs(by))
       const login = await asked.get(key)!
       const guest = !people.some(person => person.toLowerCase() === key)
-      return { ...issue, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }
+      return { issue: { ...issue, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments }
     }),
   )
   // Each gets its 👀 once, and the cache keeps whose it is first: the next look could not tell it from an agent's elsewhere, and
-  // would leave the issue to that one. So none is put with no cache, or by an account not known.
+  // would leave the issue to that one. So none is put with no cache, or by an account not known. Its opener's comments get
+  // theirs as the issue does, each once: one written after the issue's 👀, at the first look after it (#2886).
   const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
-  const had = (looked.seen ?? []).filter(eye => told.some(issue => eye.startsWith(`${issue.for} `)))
-  const unseen = told.flatMap(issue => {
+  const had = (looked.seen ?? []).filter(eye => told.some(({ issue }) => eye.startsWith(`${issue.for} `)))
+  const heardBefore = (looked.heard ?? []).filter(id => told.some(({ comments }) => comments.includes(id)))
+  const unseen = told.flatMap(({ issue, comments }) => {
     const as = issue.gitAccount ?? runsAs
     const put = issueReactionArgs(issue.for, 'eyes')
-    return cache === undefined || as === undefined || put === undefined || had.some(eye => eye.startsWith(`${issue.for} `)) ? [] : [{ issue, put, eye: eyeOf(issue.for, as) }]
+    if (cache === undefined || as === undefined || put === undefined) return []
+    const eyed = had.some(eye => eye.startsWith(`${issue.for} `))
+    const unheard = comments.filter(id => !heardBefore.includes(id))
+    return eyed && unheard.length === 0 ? [] : [{ issue, ...(eyed ? {} : { put, eye: eyeOf(issue.for, as) }), unheard }]
   })
-  const seen = [...had, ...unseen.map(one => one.eye)]
-  await writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}), ...(seen.length > 0 ? { seen } : {}) })
-  for (const { issue, put } of unseen) {
-    await (deps.actAs ?? (async () => gh))(issue.gitAccount)
-      .then(gh => gh(put, repo))
-      .catch(() => undefined)
+  const seen = [...had, ...unseen.flatMap(one => (one.eye !== undefined ? [one.eye] : []))]
+  const heard = [...heardBefore, ...unseen.flatMap(one => one.unheard)]
+  await writeLooked(cache, { ...etag, ...(found.length === 0 ? { noneAt: now } : {}), ...(seen.length > 0 ? { seen } : {}), ...(heard.length > 0 ? { heard } : {}) })
+  for (const { issue, put, unheard } of unseen) {
+    const as = await (deps.actAs ?? (async () => gh))(issue.gitAccount).catch(() => undefined)
+    if (as === undefined) continue
+    if (put !== undefined) await as(put, repo).catch(() => undefined)
+    if (unheard.length > 0) await as(seenArgs(unheard), repo).catch(() => undefined)
   }
-  return told
+  return told.map(({ issue }) => issue)
 }

@@ -62,7 +62,7 @@ test("no run is told to post a comment that only says it is on it, the 🚀 says
 
 test("an answer-issue run's agent puts no reaction on its issue itself, whatever its answer: OpenAgent put the 🚀 as the run started (#2829)", async () => {
   const answering = await readFile(new URL('../commands/answer-issue/SKILL.md', import.meta.url), 'utf8')
-  assert.match(answering, /OpenAgent put 🚀 on the issue as you started/)
+  assert.match(answering, /OpenAgent put 🚀 on the issue, and on the comments its opener wrote in it, as you started/)
   assert.doesNotMatch(answering, /github-auto-reply working/)
 })
 
@@ -127,7 +127,8 @@ test("an answer-issue run puts 🚀 on its issue as it starts, as the run's acco
   const account = { GH_TOKEN: 'gho_octo', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
   const run = (over: Record<string, unknown> = {}) => ({ id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/9', env: { ...account }, context: [], ...over }) as unknown as RunContext
   await workOnIssue(run(), gh)
-  assert.deepEqual(asked, [{ args: ['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/9/reactions', '-f', 'content=rocket'], env: account }])
+  assert.deepEqual(asked[0], { args: ['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/9/reactions', '-f', 'content=rocket'], env: account })
+  assert.equal(asked.length, 2, 'and its comments read: none')
   asked.length = 0
   await workOnIssue(run({ resume: { text: 'go on' } }), gh)
   await workOnIssue(run({ prompt: '/reply' }), gh)
@@ -137,6 +138,32 @@ test("an answer-issue run puts 🚀 on its issue as it starts, as the run's acco
   // GitHub saying no leaves the run going.
   await workOnIssue(run(), async () => { throw new Error('HTTP 403') })
   assert.ok(replies.hooks['run.step']!.some(step => step.name.includes('🚀')))
+})
+
+test("an answer-issue run puts 👀 and 🚀 on the comments its issue's opener wrote in it as it starts, as the run's account: it reads them with the issue (#2886)", async () => {
+  // #2886: Rom's two comments, a few seconds after his issue, were read with it and got neither 👀 nor 🚀.
+  const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
+  const comments = [
+    { id: 'IC_1', author: { login: 'brillout' } },
+    { id: 'IC_2', author: { login: 'Brillout' } },
+    { id: 'IC_3', author: { login: 'eve' } },
+    { id: 'IC_4', author: null },
+  ]
+  const read = { data: { repository: { issue: { author: { login: 'brillout' }, comments: { nodes: comments } } } } }
+  const gh = async (args: string[], _cwd: string, env?: Record<string, string>) => (asked.push({ args, env }), args.some(arg => arg.startsWith('query=query')) ? JSON.stringify(read) : '{}')
+  const account = { GH_TOKEN: 'gho_octo' }
+  const ctx = { id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/2886', env: { ...account }, context: [] } as unknown as RunContext
+  await workOnIssue(ctx, gh)
+  assert.deepEqual(asked[1]!.args.slice(0, 9), ['api', '--hostname', 'github.com', 'graphql', '-f', 'owner=o', '-f', 'name=r', '-F'])
+  assert.equal(asked[1]!.args[9], 'number=2886')
+  const put = asked[2]!
+  assert.equal(put.env, ctx.env)
+  assert.deepEqual([...put.args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`), ['IC_1 EYES', 'IC_1 ROCKET', 'IC_2 EYES', 'IC_2 ROCKET'], "the opener's only, in one call")
+  assert.equal(asked.length, 3)
+  // GitHub not answering the read leaves the run going, the issue's 🚀 put.
+  asked.length = 0
+  await workOnIssue(ctx, async (args, _cwd, env) => (asked.push({ args, env }), args.includes('graphql') ? Promise.reject(new Error('HTTP 502')) : '{}'))
+  assert.equal(asked.length, 2)
 })
 
 test("the watcher of pings off this machine's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
