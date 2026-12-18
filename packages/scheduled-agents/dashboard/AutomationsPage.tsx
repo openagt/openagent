@@ -537,12 +537,12 @@ function PhoneRowShapes() {
   )
 }
 
-/** Settings › Skills, where a project's skills are ticked: the scheduler's among them. */
+/** The Skills page, where a project's skills are listed, and skills are installed: the scheduler's among them. */
 function SkillsLink() {
   const host = useModuleHost()
   return (
-    <button type="button" onClick={() => host.openSettings('skills')} className="focus-ring rounded-sm text-primary hover:underline">
-      Settings › Skills
+    <button type="button" onClick={() => host.openPage('skills')} className="focus-ring rounded-sm text-primary hover:underline">
+      Skills
     </button>
   )
 }

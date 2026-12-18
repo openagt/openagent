@@ -1,7 +1,7 @@
 import { isSkillName } from './names.js'
 import type { DataWrite } from '@openagt/store-filesystem'
-import { contextPickOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
-import type { ProjectSkillsPick } from './profile.js'
+import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
+import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
@@ -81,6 +81,8 @@ export interface Lasting {
   pluginsWithout?: string[]
   /** Which of the project's own skills stay in the run's checkout (`OPENAGENT_PROJECT_SKILLS`), the session's pick: every one, none, or the ones named; its profile's when absent, and every one when that names none. */
   projectSkills?: ProjectSkillsPick
+  /** Which of the skills installed on the computer the run gets or goes without (`OPENAGENT_INSTALLED_SKILLS`), the session's pick, by name; its profile's when absent, and each one's default where neither names it. */
+  installedSkills?: InstalledSkillsPick
   /** On a machine shared by a team, who the run was started for (`OPENAGENT_CALLER`): every leg takes their logins, and the shared ones. */
   startedFor?: TeamCaller
   /** The scheduler's row that started it on its own, nobody asking, by its command's name (`update-tickets`): none for a run someone's words called for, or a person started by hand. */
@@ -132,6 +134,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
   const projects = projectsOf(mark.projects)
   const pluginsWithout = pluginsOf(mark.pluginsWithout)
   const projectSkills = mark.projectSkills === 'all' || mark.projectSkills === 'none' ? mark.projectSkills : namesOf(mark.projectSkills, isSkillName)
+  const installedSkills = installedPicksOf(mark.installedSkills)
   const startedFor = teamCallerOf(mark.startedFor)
   const context = contextPickOf(mark.context)
   return {
@@ -147,6 +150,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
     ...(isProfileId(mark.profile) ? { profile: mark.profile } : {}),
     ...(pluginsWithout ? { pluginsWithout } : {}),
     ...(projectSkills !== undefined ? { projectSkills } : {}),
+    ...(installedSkills !== undefined ? { installedSkills } : {}),
     ...(startedFor !== undefined ? { startedFor } : {}),
     ...(typeof mark.scheduled === 'string' && isSkillName(mark.scheduled) ? { scheduled: mark.scheduled } : {}),
   }
@@ -188,6 +192,7 @@ export function forReaders(mark: Lasting, agent: AgentDriverOptions = {}): Lasti
     ...(mark.profile !== undefined ? { profile: mark.profile } : {}),
     ...(mark.pluginsWithout !== undefined ? { pluginsWithout: mark.pluginsWithout } : {}),
     ...(mark.projectSkills !== undefined ? { projectSkills: mark.projectSkills } : {}),
+    ...(mark.installedSkills !== undefined ? { installedSkills: mark.installedSkills } : {}),
     ...(mark.startedFor !== undefined ? { startedFor: mark.startedFor } : {}),
   }
 }
@@ -206,11 +211,12 @@ export function markOptions(mark: Lasting): RunOptions {
   const branches = { ...(mark.base !== undefined ? { base: mark.base } : {}), ...(mark.repos !== undefined ? { repos: mark.repos } : {}), ...(mark.projects !== undefined ? { projects: mark.projects } : {}) }
   // A run the scheduler started for a call on the git host works as the account that call named: the github module lets it.
   const github = { ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}), ...(mark.gitAccount !== undefined ? { account: mark.gitAccount } : {}), ...(mark.for !== undefined ? { calledOn: mark.for } : {}) }
+  const skills = { ...(mark.projectSkills !== undefined ? { project: mark.projectSkills } : {}), ...(mark.installedSkills !== undefined ? { installed: mark.installedSkills } : {}) }
   return {
     ...(mark.publish !== undefined ? { publish: mark.publish } : {}),
     ...(Object.keys(branches).length > 0 ? { 'git-branches': branches } : {}),
     ...(Object.keys(github).length > 0 ? { github } : {}),
-    ...(mark.projectSkills !== undefined ? { skills: { project: mark.projectSkills } } : {}),
+    ...(Object.keys(skills).length > 0 ? { skills } : {}),
     ...(mark.pluginsWithout !== undefined ? { plugins: { without: mark.pluginsWithout } } : {}),
     ...(mark.profile !== undefined ? { profiles: { profile: mark.profile } } : {}),
     // On a machine shared by a team, whom the run is for: every step reads it (the account it works as at the git host).

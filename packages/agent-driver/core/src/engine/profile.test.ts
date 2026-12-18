@@ -4,11 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionsHome, PROFILES, chainStore, settingsIn } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { anyPick, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
+import { anyPick, installedSkillsWords, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
 import { accountsOn, profileLoginFor } from './runner.js'
 import { gitHostEnv } from './git-host.js'
 import { testLogins } from './run-test-support.js'
@@ -31,6 +31,16 @@ test("a session's picks are read off the environment: the plugins it goes withou
   assert.deepEqual(sessionPicksNamed({ [PROJECT_SKILLS_ENV]: 'deploy,lint' }), { project: ['deploy', 'lint'] })
   assert.throws(() => sessionPicksNamed({ [PLUGINS_WITHOUT_ENV]: 'Not A Plugin' }), /OPENAGENT_PLUGINS_WITHOUT is no list of plugin names: Not A Plugin/)
   assert.throws(() => sessionPicksNamed({ [PROJECT_SKILLS_ENV]: '../x' }), /OPENAGENT_PROJECT_SKILLS is no list of skill names/)
+})
+
+test("a session's pick of the installed skills is said in the environment as each one's name with on or off, and read back; nothing said is no pick; anything else is refused", () => {
+  const pick = { 'human-parsable': true, style: false }
+  assert.equal(installedSkillsWords(pick), 'human-parsable:on,style:off')
+  assert.deepEqual(sessionPicksNamed({ [INSTALLED_SKILLS_ENV]: installedSkillsWords(pick) }), { installed: pick })
+  assert.deepEqual(sessionPicksNamed({ [INSTALLED_SKILLS_ENV]: ' style:off , ' }), { installed: { style: false } })
+  assert.equal(anyPick(sessionPicksNamed({ [INSTALLED_SKILLS_ENV]: '' })), false)
+  assert.equal(anyPick({ installed: { style: true } }), true)
+  for (const odd of ['style', 'style:yes', 'Style:on', 'style:on:off']) assert.throws(() => sessionPicksNamed({ [INSTALLED_SKILLS_ENV]: odd }), /OPENAGENT_INSTALLED_SKILLS is no list of skill names, each with :on or :off/, odd)
 })
 
 test('the profile named is read through the store; one this computer does not have is Default, said; none named is Default; a store that cannot be read has only Default', async () => {
