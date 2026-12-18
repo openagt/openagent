@@ -1,6 +1,7 @@
 import { forgetAddressTips } from './branch-state.js'
 import { nodeGitRunner, pushBranch } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
+import { mergeLatest } from './latest.js'
 import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './worktree.js'
 
 /**
@@ -9,7 +10,9 @@ import { checkoutOn, currentBranch, isWorktreeRoot, worktreeClean } from './work
  * beyond it: the pull request, if the project has a git host, is another package's command.
  *
  * One rule before the push: the tree is clean, since what is pushed is what is committed, and
- * nothing is committed on the agent's behalf.
+ * nothing is committed on the agent's behalf. The agent's own push brings the latest base branch in
+ * first, with a merge (`latest.ts`), so its pull request is never born conflicting: one that
+ * conflicts pushes nothing, and the agent merges and resolves it itself.
  *
  * A person pushes a finished agent's branch through the same door, by name (`pushBranchByName`):
  * the agent's checkout when one is still on the branch, under the same clean rule; else the
@@ -26,15 +29,21 @@ export type PushRefusal =
   | 'dirty'
   /** The branch could not be pushed. */
   | 'push-failed'
+  /** The latest base branch conflicts with the branch: undone, nothing pushed. */
+  | 'conflict'
+  /** Git refused to merge the latest base branch in for another reason: undone, nothing pushed. */
+  | 'merge-failed'
 
 export type PushOutcome =
-  /** `pushed` is false when only origin had the branch: nothing here to push, and nothing missing there. */
-  | { ok: true; branch: string; pushed: boolean }
+  /** `pushed` is false when only origin had the branch: nothing here to push, and nothing missing there. `merged`: the base branch whose latest commits were merged in first. */
+  | { ok: true; branch: string; pushed: boolean; merged?: string }
   | { ok: false; reason: 'not-a-worktree' }
   | { ok: false; reason: 'no-branch'; branch?: string }
   | { ok: false; reason: 'dirty'; branch: string; detail?: string }
   /** `forkBehind`: the fork pushes go to, left behind the project for want of the `workflow` scope ({@link FORK_NEEDS_WORKFLOW_SCOPE}). */
   | { ok: false; reason: 'push-failed'; branch: string; detail?: string; forkBehind?: string }
+  | { ok: false; reason: 'conflict'; branch: string; base: string; files: string[] }
+  | { ok: false; reason: 'merge-failed'; branch: string; base: string; detail: string }
 
 /**
  * The git setting a git host's package leaves in a checkout's own config when the fork its pushes
@@ -44,14 +53,20 @@ export type PushOutcome =
  */
 export const FORK_NEEDS_WORKFLOW_SCOPE = 'openagent.forkNeedsWorkflowScope'
 
-/** Push the branch the checkout at `path` is on, once the checkout is clean. */
-export async function pushCheckout(path: string, git: GitRunner = nodeGitRunner()): Promise<PushOutcome> {
+/**
+ * Push the branch the checkout at `path` is on, once the checkout is clean. With `latest`, origin's
+ * latest `base` (its default branch when none is named) is merged in first.
+ */
+export async function pushCheckout(path: string, git: GitRunner = nodeGitRunner(), latest?: { base?: string }): Promise<PushOutcome> {
   if (!(await isWorktreeRoot(path, git))) return { ok: false, reason: 'not-a-worktree' }
   const branch = await currentBranch(path, git)
   if (!branch) return { ok: false, reason: 'no-branch' }
   if (!(await worktreeClean(path, git).catch(() => false))) return { ok: false, reason: 'dirty', branch }
+  const merged = latest !== undefined ? await mergeLatest(path, latest.base, git) : undefined
+  if (merged !== undefined && !merged.ok) return { ...merged, branch }
   // From the checkout itself: its own config may send its pushes elsewhere than the project's folder's (a fork of the account's).
-  return push(path, branch, git)
+  const pushed = await push(path, branch, git)
+  return pushed.ok && merged?.merged && 'base' in merged ? { ...pushed, merged: merged.base } : pushed
 }
 
 /**

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -149,6 +149,41 @@ test("what counts on a pull request: its text, a maintainer's comment, review an
   )
   assert.deepEqual(read!.broken.map(c => c.line), ['The check "test" failed (u-test).', 'The check "ci/old" failed (u-old).', 'It conflicts with main, which moved since.'])
   assert.deepEqual(parseThreads({ errors: [{ message: 'no' }] }), [])
+})
+
+test("a conflict or a red check already there when the run ended wakes it once, however often the base branch moves after; a new commit's conflict is new (#2885)", () => {
+  // The run worked from 08:00 to 10:00; main moved at 09:00, while it worked, and the pull request it opened conflicted from the start.
+  const conflicting = (moved: string, head = 'c1') => pr(1, { mergeable: 'CONFLICTING', baseRef: { name: 'main', target: { committedDate: moved } }, commits: { nodes: [{ commit: { oid: head, statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: BEFORE, detailsUrl: 'u-test' }] } } } }] } })
+  const look = (moved: string, given: Given[] = [], head?: string) => answersFor(parseThreads(answer([conflicting(moved, head)])), [card('r1', 1)], 'this-box', undefined, given)
+  const [first, ...more] = look(BEFORE)
+  assert.deepEqual(more, [])
+  assert.equal(first!.text, ['On your pull request #1 (https://github.com/o/r/pull/1), since your last turn began:', '- The check "test" failed (u-test).', '- It conflicts with main, which moved since.'].join('\n'))
+  const given: Given[] = [{ run: 'r1', since: ENDED, keys: first!.keys! }]
+  assert.deepEqual(look(BEFORE, given), [], 'given once, never again')
+  assert.deepEqual(look(AFTER, given), [], 'main moving again is the same conflict')
+  assert.deepEqual(look(AFTER, given, 'c2').map(a => a.text.split('\n').slice(1)), [['- It conflicts with main, which moved since.']], "the conflict of the pull request's next commit is new")
+  // Not the run's own pull request: its red checks and conflict are not its to fix.
+  assert.deepEqual(answersFor(parseThreads(answer([conflicting(BEFORE)])), [forThread('r2', 'https://github.com/o/r/pull/1')], 'this-box'), [])
+})
+
+test("the base branch passing its checks after it moved since the pull request's failed wakes its run once, so it merges it in (#2849)", () => {
+  const RED_AT = '2026-10-19T10:30:00Z'
+  const red = (moved: string, state: string | null) =>
+    pr(1, { baseRef: { name: 'main', target: { committedDate: moved, statusCheckRollup: state === null ? null : { state } } }, commits: { nodes: [{ commit: { oid: 'c1', statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: RED_AT, detailsUrl: 'u-test' }] } } } }] } })
+  const look = (moved: string, state: string | null, given: Given[] = []) => answersFor(parseThreads(answer([red(moved, state)])), [card('r1', 1)], 'this-box', undefined, given)
+  // It was handed the red check as it failed, and said main was red too.
+  const [handed] = look(BEFORE, 'FAILURE')
+  assert.deepEqual(handed!.text.split('\n').slice(1), ['- The check "test" failed (u-test).'])
+  const given: Given[] = [{ run: 'r1', since: ENDED, keys: handed!.keys! }]
+  assert.deepEqual(look(BEFORE, 'SUCCESS', given), [], 'main has not moved since the check failed')
+  assert.deepEqual(look(AFTER, 'FAILURE', given), [], 'main moved, still red')
+  assert.deepEqual(look(AFTER, 'PENDING', given), [], "main moved, its checks not done")
+  assert.deepEqual(look(AFTER, null, given), [], 'main moved, with no checks')
+  const [green, ...more] = look(AFTER, 'SUCCESS', given)
+  assert.deepEqual(more, [])
+  assert.deepEqual(green!.text.split('\n').slice(1), [`- ${baseGreenLine('main')}`])
+  const again: Given[] = [{ run: 'r1', since: ENDED, keys: [...given[0]!.keys, ...green!.keys!] }]
+  assert.deepEqual(look('2026-10-19T12:00:00Z', 'SUCCESS', again), [], 'once for those red checks, however often main moves after')
 })
 
 test('a failed run of a workflow wakes its pull request\'s run once, when the run ended, with all its red jobs; a status on its own (#2590)', () => {
@@ -1139,7 +1174,7 @@ test("on the run's own pull request, words that begin with @ and someone else ar
 })
 
 test("a word that lands on the run's own pull request while its turn works wakes it once that turn ends; what came before the turn began, it was handed or left, and wakes it no more (vikejs/vike#3841)", () => {
-  // Its first turn left a red check; the comment that woke its second turn came before that turn began.
+  // The comment that woke its second turn came before that turn began.
   const threads = parseThreads(
     answer([
       pr(3841, {
@@ -1158,7 +1193,6 @@ test("a word that lands on the run's own pull request while its turn works wakes
             },
           ],
         },
-        commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: '2026-12-06T14:20:00Z', detailsUrl: 'u-test' }] } } } }] },
       }),
     ]),
   )
