@@ -80,6 +80,50 @@ test("--uninstall hands the words typed with it to the distribution's install, a
   assert.match(without.err.join('\n'), /unknown option/)
 })
 
+test("a module's words run with what is typed after them and the help names them; --uninstall asks every module first, and each takes off its own before the install, which a failure stops", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'openagent-cli-'))
+  const distribution = join(dir, 'distribution.mjs')
+  const installed: string[][] = []
+  const acme: { handed: string[][]; refuse?: string; fail?: string; installed: string[][]; removed: number[] } = { handed: [], installed, removed: [] }
+  Object.assign(globalThis, { acme })
+  await writeFile(
+    distribution,
+    `export default [{ module: { name: 'acme', hooks: {
+  'cli.command': [{ name: 'vm', about: 'The VM of acme.', run: async argv => (globalThis.acme.handed.push(argv), 5) }],
+  'app.uninstall': { check: async () => globalThis.acme.refuse, remove: async () => { if (globalThis.acme.fail) throw new Error(globalThis.acme.fail); globalThis.acme.removed.push(globalThis.acme.installed.length) } },
+} } }]
+`,
+  )
+  try {
+    const { io, out, err } = capture()
+    const uninstall = async (argv: string[]): Promise<number> => (installed.push(argv), 0)
+    assert.equal(await runCli(['vm', 'resize', '--memory', '8'], { distribution, io }), 5)
+    assert.deepEqual(acme.handed, [['resize', '--memory', '8']])
+    assert.equal(await runCli(['--help'], { distribution, io }), 0)
+    assert.match(out.join('\n'), /openagent vm +The VM of acme\./)
+    assert.equal(await runCli(['nope'], { distribution, io }), 2, 'a word no module adds is unknown')
+    assert.match(err.join('\n'), /unknown command/)
+    acme.refuse = 'Delete the VM first.'
+    assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 1)
+    assert.deepEqual([installed, acme.removed], [[], []], 'nothing is touched')
+    assert.match(err.join('\n'), /Delete the VM first\./)
+    delete acme.refuse
+    assert.equal(await runCli(['--uninstall', '--help'], { distribution, io, uninstall }), 0)
+    assert.deepEqual(acme.removed, [], "its help is the install's alone")
+    acme.fail = 'sudo did not take the password'
+    assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 1)
+    assert.deepEqual(installed, [['--help']], 'OpenAgent stays, so that it can run again')
+    assert.match(err.join('\n'), /acme could not take off its own: sudo did not take the password\n.*run `openagent --uninstall` again/)
+    delete acme.fail
+    assert.equal(await runCli(['--uninstall'], { distribution, io, uninstall }), 0)
+    assert.deepEqual([installed, acme.removed], [[['--help'], []], [1]], 'the module took off its own before the install ran')
+  } finally {
+    process.env[DISTRIBUTION_ENV] = DISTRIBUTION
+    Reflect.deleteProperty(globalThis, 'acme')
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('parseArgs flags unknown options and bad values', () => {
   assert.match(parseArgs(['--nope']).error!, /unknown option/)
   assert.match(parseArgs(['--port', '-1']).error!, /--port/)

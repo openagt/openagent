@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
 import { ADDRESS, LOOPBACK_ADDRESS, addHostsLine, hasHostsLine, quoted, removeHostsLine } from './address.js'
 import { addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
+import { PACKAGE_MANAGERS, installPackagesScript, packageManager, type PackageManager } from './packages.js'
 import type { Platform } from './platform.js'
 import { asAdmin, installed, run, succeeds } from './run.js'
 
@@ -31,15 +32,6 @@ export const NSS_NICKNAME = `OpenAgent (${ADDRESS})`
  */
 export const NSS_TRUST = 'CP,,'
 
-/** The package managers the install knows: how each installs packages, and how a person removes them again. */
-const PACKAGE_MANAGERS = {
-  'apt-get': { install: 'DEBIAN_FRONTEND=noninteractive apt-get install -y', remove: 'apt-get remove' },
-  dnf: { install: 'dnf install -y', remove: 'dnf remove' },
-  pacman: { install: 'pacman -S --needed --noconfirm', remove: 'pacman -R' },
-  zypper: { install: 'zypper --non-interactive install', remove: 'zypper remove' },
-}
-export type PackageManager = keyof typeof PACKAGE_MANAGERS
-
 /** The commands the install runs that a Linux computer may lack: what each does for the install, and the package that has it, by package manager. */
 export const TOOLS: Record<'openssl' | 'certutil' | 'nft', { does: string; package: Record<PackageManager, string> }> = {
   openssl: { does: 'makes the certificate', package: { 'apt-get': 'openssl', dnf: 'openssl', pacman: 'openssl', zypper: 'openssl' } },
@@ -47,20 +39,6 @@ export const TOOLS: Record<'openssl' | 'certutil' | 'nft', { does: string; packa
   nft: { does: 'sends port 443 to the dashboard', package: { 'apt-get': 'nftables', dnf: 'nftables', pacman: 'nftables', zypper: 'nftables' } },
 }
 export type Tool = keyof typeof TOOLS
-
-/** The shell line that installs `packages` with `manager`. An `apt-get` that knows no package yet reads the list of packages first. */
-export function installPackagesLine(manager: PackageManager, packages: string[]): string {
-  const line = `${PACKAGE_MANAGERS[manager].install} ${packages.map(quoted).join(' ')}`
-  return manager === 'apt-get' ? `${line} || { apt-get update && ${line}; }` : line
-}
-
-/** The script that installs `packages` with `manager`, and says what the package manager said only when it fails. */
-export function installPackagesScript(manager: PackageManager, packages: string[]): string {
-  return `said=$(mktemp)
-if ! { ${installPackagesLine(manager, packages)}; } >"$said" 2>&1; then cat "$said" >&2; rm -f "$said"; exit 1; fi
-rm -f "$said"
-`
-}
 
 /**
  * The system's own store of trusted certificates, which `curl` and other tools read, where it takes
@@ -240,11 +218,6 @@ async function missingTools(env: NodeJS.ProcessEnv): Promise<Tool[]> {
   const missing: Tool[] = []
   for (const tool of Object.keys(TOOLS) as Tool[]) if (!(await installed(tool, env.PATH))) missing.push(tool)
   return missing
-}
-
-async function packageManager(env: NodeJS.ProcessEnv): Promise<PackageManager | undefined> {
-  for (const manager of Object.keys(PACKAGE_MANAGERS) as PackageManager[]) if (await installed(manager, env.PATH)) return manager
-  return undefined
 }
 
 const user = (args: string[]) => ['--user', ...args]

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createElement, useContext, useRef, useState } from 'react'
+import { createElement, useContext, useEffect, useRef, useState } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
+import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { holdEntry } from './lib/use-route.js'
 import { inPlace } from './lib/in-place.js'
@@ -432,6 +432,40 @@ describe('module pages in the shell (#1774)', () => {
     render(<App />)
     expect(await screen.findByText('No such page')).toBeTruthy()
     expect(screen.getByText('a popup of @acme/overlay')).toBeTruthy()
+  })
+
+  test("a banner of this computer's module takes the strip across the top while it says it shows, the first that does alone; the page keeps the strip's room only then; a project's package fills none", async () => {
+    const shows = new Map<string, (shown: boolean) => void>()
+    function Banner({ shown }: UiBannerProps) {
+      const { package: name } = useModuleHost()
+      useEffect(() => void shows.set(name, shown), [name, shown])
+      return createElement('p', null, `a banner of ${name}`)
+    }
+    answerShell([
+      { package: '@acme/first', url: moduleModule('__firstBanner', { place: 'app.banner', id: 'banner', View: Banner }), projects: [], computer: true },
+      { package: '@acme/second', url: moduleModule('__secondBanner', { place: 'app.banner', id: 'banner', View: Banner }), projects: [], computer: true },
+      { package: '@acme/logs', url: moduleModule('__logsBanner', { place: 'app.banner', id: 'banner', View: Banner }), projects: [PROJECT.id] },
+    ])
+    render(<App />)
+    await waitFor(() => expect(shows.size).toBe(2))
+    expect(shows.has('@acme/logs')).toBe(false)
+    const strip = () => (document.querySelector('[data-slot=sidebar-wrapper]') as HTMLElement).style.getPropertyValue('--top-banner')
+    const wrapper = (name: string) => screen.getByText(`a banner of ${name}`).closest('.contents, .hidden')!.className
+    // Mounted, each says whether it shows; none does yet, so none is in view and the page takes the whole height.
+    expect(wrapper('@acme/first')).toBe('hidden')
+    expect(wrapper('@acme/second')).toBe('hidden')
+    expect(strip()).toBe('')
+    act(() => shows.get('@acme/second')!(true))
+    expect(wrapper('@acme/second')).toBe('contents')
+    expect(strip()).toBe('2.25rem')
+    act(() => shows.get('@acme/first')!(true))
+    expect([wrapper('@acme/first'), wrapper('@acme/second')]).toEqual(['contents', 'hidden'])
+    act(() => {
+      shows.get('@acme/first')!(false)
+      shows.get('@acme/second')!(false)
+    })
+    expect([wrapper('@acme/first'), wrapper('@acme/second')]).toEqual(['hidden', 'hidden'])
+    expect(strip()).toBe('')
   })
 
   test('a URL no installed module claims says so once the modules are loaded', async () => {
