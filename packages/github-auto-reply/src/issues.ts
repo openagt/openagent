@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, callable, changedSince, issueReactionArgs, lastLook, lookedPath, seenArgs } from './replies.js'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, callable, changedSince, issueReactionArgs, lastLook, lookedPath, seenArgs, type Working } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -54,7 +54,9 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, cal
  *
  * While a run answers its issue, the issue is that run's: update-tickets, which brings new issues
  * across as tickets too, makes none for it ({@link answering}), or the two write one each (#2610);
- * nor is it started by what the run is answering, or will be handed ({@link answered}, #2828).
+ * nor is it started by what the run is answering, or will be handed ({@link answered}, #2828). So too
+ * an issue any run of this machine works on, whatever started it, which the reply look hands what a
+ * maintainer writes there: one that claimed its ticket, commented on it, or opened a pull request that closes it.
  */
 
 /** How many of the issues opened last a look reads: more than open in the seconds between two looks. */
@@ -185,7 +187,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
 /** The runs of the project at `repo`, and the runs of elsewhere that worked on a copy of it. */
 const projectRuns = async (repo: string): Promise<RunCard[]> => [...(await listRuns(repo)), ...(await listCopiedRuns(repo))]
 
-/** An issue an answer-issue run is answering now: the issue's address, and the run's id. */
+/** An issue a run is answering now, or works on: the issue's address, and the run's id. */
 export interface Answering {
   for: string
   run: string
@@ -195,29 +197,34 @@ export interface Answering {
 const answerIssueFor = (card: RunCard): string | undefined => (card.intent !== undefined && ANSWER_ISSUE.test(card.intent) && typeof card.caller?.['for'] === 'string' ? card.caller['for'] : undefined)
 
 /**
- * The issues the answer-issue runs of `cards` are answering, oldest run first: those that are running, and those
- * the reply look handed words to that have not gone on with them yet (`handedTo`, by id): they will in a moment (#2828).
+ * The issues of the runs of `cards`, each the answer-issue run's or the run's that the reply look found works on it
+ * (`working`: one that claimed its ticket, commented on it, or opened a pull request that closes it, whatever started
+ * it), oldest run first: those that are running, and those the reply look handed words to that have not gone on with
+ * them yet (`handedTo`, by id): they will in a moment (#2828).
  */
-export function answering(cards: readonly RunCard[], handedTo: readonly string[] = []): Answering[] {
-  return cards
-    .flatMap(card => {
-      const issue = answerIssueFor(card)
-      return issue !== undefined && (card.status === 'running' || handedTo.includes(card.id)) ? [{ for: issue, run: card.id }] : []
-    })
-    .sort((a, b) => a.run.localeCompare(b.run))
+export function answering(cards: readonly RunCard[], handedTo: readonly string[] = [], working: readonly Working[] = []): Answering[] {
+  const found = cards.flatMap(card => (card.status === 'running' || handedTo.includes(card.id) ? issuesOf(card, working).map(issue => ({ for: issue, run: card.id })) : []))
+  return found.filter((one, i) => found.findIndex(other => other.for === one.for && other.run === one.run) === i).sort((a, b) => a.run.localeCompare(b.run))
+}
+
+/** The issues run `card` answers or works on: the one an answer-issue run is for, and those the reply look found it works on (`working`). */
+const issuesOf = (card: RunCard, working: readonly Working[]): string[] => {
+  const issue = answerIssueFor(card)
+  return [...new Set([...(issue !== undefined ? [issue] : []), ...working.filter(w => w.run === card.id).map(w => w.for)])]
 }
 
 /** What the reply look last knew ({@link lastLook}), for the runs `cards`. */
-type Look = (cards: readonly RunCard[]) => Promise<{ at?: number; handedTo: string[] }>
+type Look = (cards: readonly RunCard[]) => Promise<{ at?: number; handedTo: string[]; working?: Working[] }>
 
-/** The issues of the repository at `repo` that an answer-issue run of its records is answering now, or is handed words for. */
+/** The issues of the repository at `repo` that a run of its records is answering or working on now ({@link answering}), or is handed words for. */
 export async function listAnswering(repo: string, deps: { runs?: () => Promise<RunCard[]>; look?: Look } = {}): Promise<Answering[]> {
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
-  return answering(cards, (await (deps.look ?? (cards => lastLook(repo, cards)))(cards)).handedTo)
+  const look = await (deps.look ?? (cards => lastLook(repo, cards)))(cards)
+  return answering(cards, look.handedTo, look.working)
 }
 
 /**
- * An issue an answer-issue run answered: the issue's address, the last such run that ended, and when it ended; and
+ * An issue a run answered or worked on: the issue's address, the last such run that ended, and when it ended; and
  * when the reply look last read every thread (`lookedAt`), while it looks: a change after it, it has not seen yet.
  */
 export interface Answered {
@@ -235,31 +242,32 @@ export interface Answered {
 export const LOOKING_MS = 2 * WHOLE_READ_EVERY_MS
 
 /**
- * The issues the answer-issue runs of `cards` that ended are for, each with the one that ended last,
- * oldest run first. What changed on such an issue before its run ended is that run's own doing, its
+ * The issues the runs of `cards` that ended answered or worked on (an answer-issue run's, or one the
+ * reply look found works on it, `working`), each with the one that ended last, oldest run first. What changed on such an issue before its run ended is that run's own doing, its
  * comments: update-tickets counts only a change after it (#2810). Nor one the reply look has not read
  * yet, after `lookedAt`: it may be words of whoever opened the issue, or of a teammate of theirs,
  * which the look hands the run, and the run goes on with them (#2828: Rom's talk there started two
  * updates, each the seconds before the look woke the run). A change the look read and handed no run,
  * someone else's words or the issue closed, counts.
  */
-export function answered(cards: readonly RunCard[], lookedAt?: string): Answered[] {
+export function answered(cards: readonly RunCard[], lookedAt?: string, working: readonly Working[] = []): Answered[] {
   const last = new Map<string, Answered>()
   for (const card of cards) {
-    const issue = answerIssueFor(card)
-    if (card.status === 'running' || card.endedAt === undefined || issue === undefined) continue
-    const kept = last.get(issue)
-    if (kept === undefined || Date.parse(card.endedAt) > Date.parse(kept.endedAt)) last.set(issue, { for: issue, run: card.id, endedAt: card.endedAt, ...(lookedAt !== undefined ? { lookedAt } : {}) })
+    if (card.status === 'running' || card.endedAt === undefined) continue
+    for (const issue of issuesOf(card, working)) {
+      const kept = last.get(issue)
+      if (kept === undefined || Date.parse(card.endedAt) > Date.parse(kept.endedAt)) last.set(issue, { for: issue, run: card.id, endedAt: card.endedAt, ...(lookedAt !== undefined ? { lookedAt } : {}) })
+    }
   }
   return [...last.values()].sort((a, b) => a.run.localeCompare(b.run))
 }
 
-/** The issues of the repository at `repo` that an answer-issue run of its records answered, with when the last of them ended, and when the reply look last read them while it looks. */
+/** The issues of the repository at `repo` that a run of its records answered or worked on ({@link answered}), with when the last of them ended, and when the reply look last read them while it looks. */
 export async function listAnswered(repo: string, deps: { runs?: () => Promise<RunCard[]>; look?: Look; now?: () => number } = {}): Promise<Answered[]> {
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
-  const { at } = await (deps.look ?? (cards => lastLook(repo, cards)))(cards)
+  const { at, working } = await (deps.look ?? (cards => lastLook(repo, cards)))(cards)
   const looking = at !== undefined && (deps.now ?? Date.now)() - at < LOOKING_MS
-  return answered(cards, looking ? new Date(at).toISOString() : undefined)
+  return answered(cards, looking ? new Date(at).toISOString() : undefined, working)
 }
 
 /** The new issues of the repository at `repo` that a run answers, as the answer-issue row's check reads them, each given its 👀 as it is first told, and its opener's comments in it theirs. Throws when GitHub cannot answer. */

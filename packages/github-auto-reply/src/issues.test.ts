@@ -269,11 +269,28 @@ test('answering: an ended answer-issue run the reply look handed words to is ans
   assert.deepEqual(await listAnswering('/repo', { runs: async () => cards, look: async () => ({ handedTo: ['r1'] }) }), [{ for: 'https://github.com/o/r/issues/2828', run: 'r1' }])
 })
 
+test('answering and answered: an issue a run works on, whatever started it, as the reply look found it, is that run\'s as an answer-issue run\'s is (#2861)', async () => {
+  const issue = 'https://github.com/o/r/issues/2861'
+  const session = (id: string, over: Partial<RunCard> = {}): RunCard => ({ id, startedAt: LATER, status: 'running', intent: 'Work on tickets/2026-12-18_x.md', caller: {}, ...over })
+  const working = [{ for: issue, run: 'w' }]
+  assert.deepEqual(answering([session('w')], [], working), [{ for: issue, run: 'w' }], 'while it works')
+  const ended = session('w', { status: 'done', endedAt: '2026-12-18T17:00:00Z' })
+  assert.deepEqual(answering([ended], [], working), [], 'ended, it answers nothing')
+  assert.deepEqual(answering([ended], ['w'], working), [{ for: issue, run: 'w' }], 'handed words, it goes on with them in a moment')
+  assert.deepEqual(answered([ended], undefined, working), [{ for: issue, run: 'w', endedAt: '2026-12-18T17:00:00Z' }])
+  assert.deepEqual(answering([session('v')], [], working), [], 'a run the look found on no issue')
+  // An answer-issue run on the same issue counts once, as it always did.
+  const answerer = session('w', { intent: '/answer-issue', caller: { for: issue } })
+  assert.deepEqual(answering([answerer], [], working), [{ for: issue, run: 'w' }])
+  assert.deepEqual(await listAnswering('/repo', { runs: async () => [session('w')], look: async () => ({ handedTo: [], working }) }), [{ for: issue, run: 'w' }])
+  assert.deepEqual(await listAnswered('/repo', { runs: async () => [ended], look: async () => ({ handedTo: [], working }) }), [{ for: issue, run: 'w', endedAt: '2026-12-18T17:00:00Z' }])
+})
+
 test("lastLook: when the reply look last read every thread, and the runs it handed words to that have not gone on with them", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'last-look-'))
   try {
     const cache = join(dir, 'replies.json')
-    assert.deepEqual(await lastLook(dir, [], cache), { handedTo: [] }, 'no look yet')
+    assert.deepEqual(await lastLook(dir, [], cache), { handedTo: [], working: [] }, 'no look yet')
     const at = Date.parse('2026-12-17T16:47:50Z')
     const told = { run: 'x', text: 'New' }
     const handed = [
@@ -284,13 +301,14 @@ test("lastLook: when the reply look last read every thread, and the runs it hand
       // A new run for a thread is no run's yet.
       { for: 'https://github.com/o/r/issues/4', told, seen: [], at },
     ]
-    await writeFile(cache, JSON.stringify({ etags: {}, wholeAt: at, handed }))
+    const working = [{ for: 'https://github.com/o/r/issues/2861', run: 'r3' }]
+    await writeFile(cache, JSON.stringify({ etags: {}, wholeAt: at, handed, working }))
     const cards: RunCard[] = [
       { id: 'r1', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:29:50Z' },
       { id: 'r2', startedAt: LATER, status: 'running' },
       { id: 'r3', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:49:47Z' },
     ]
-    assert.deepEqual(await lastLook(dir, cards, cache), { at, handedTo: ['r1'] })
+    assert.deepEqual(await lastLook(dir, cards, cache), { at, handedTo: ['r1'], working })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

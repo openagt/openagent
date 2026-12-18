@@ -610,6 +610,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/tickets':
+        specifier: workspace:*
+        version: link:../tickets
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0
