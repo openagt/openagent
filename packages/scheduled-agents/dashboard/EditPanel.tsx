@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { Button, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { Button, ConfirmDialog, Dialog, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
 import type { PublishPick } from '../src/state.js'
 import { MAX_AGENTS, OWN_AUTOMATIONS_DIR, type AgentName } from '../src/names.js'
 import { parseInterval, parseTimeOfDay } from '../src/pace.js'
 import { atRowsPace, draftProblem, draftRow, editArgs, editedWords, keptWhereHint, ownPaceArgs, removeWarning, removedWords, savedFile, saysTheSame, type AutomationDraft, type OpenedAutomation, type OwnPace } from './automation-form.js'
-import { AgentsFields, FormFoot, LineFields, PaceFields, PromptField, PublishField, RunsOnFields, SaidShown, SaveWords, Section, type RunsOnDraft } from './fields.js'
-import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, isOwn, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { AgentsFields, LineFields, PaceFields, PromptField, PublishField, RunsOnFields, SaidShown, SaveWords, Section, type RunsOnDraft } from './fields.js'
+import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords, draftOf, pace, runsOnWords, paceArgs, paceProblem, publishes, record, rowTitle, saysAtOnce, server, spelled, stopped, withDraft, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
-// The Edit panel of the Automations page: one panel, with the same parts in the same order, for
+// The Edit dialog of the Automations page: one dialog over the page, with the same parts in the same order, for
 // every row. What it does; when it runs: what it waits for, and how long it waits after a start; how many agents at once; what it runs on, a coding agent,
-// a model, how hard it thinks and the account; what its runs publish, with the account at the git host they push and open
-// pull requests as, which is the computer's and no pick of the row's. A row that also resumes runs says those go on with their own.
+// a model, how hard it thinks and the account; when it finishes: its pull request opened for review, or a sure fix
+// merged by itself, with the account at the git host they push and open pull requests as, which is the computer's and
+// no pick of the row's; or, for a row whose skill says how its runs end, that one line and no choice. A row that also
+// resumes runs says those go on with their own.
 //
 // A row that comes from a skill of the project shows what it does greyed, since its words are the
 // skill's, and its picks are this machine's: `scheduler pace`, `agents`, `agent`, `model`, `effort`,
@@ -80,6 +82,7 @@ export function EditPanel({
   onDirty,
   onClose,
   onRemoved,
+  finalFocus,
 }: {
   project: UiProject
   scheduled: SchedulerCommand
@@ -100,6 +103,8 @@ export function EditPanel({
   onClose: () => void
   /** The row's automation was removed: what was deleted and what is left for the person to do. */
   onRemoved: (text: string) => void
+  /** Where the keyboard goes once the dialog closes: the row's Edit press, gone from under the pointer by then. */
+  finalFocus?: RefObject<HTMLElement | null>
 }) {
   const title = rowTitle(scheduled)
   /** What the file said when the panel opened, or was last saved from here. */
@@ -115,6 +120,8 @@ export function EditPanel({
   const down = useOpenAgentDown()
   const [failed, setFailed] = useState<string | undefined>()
   const [asking, setAsking] = useState(false)
+  /** Whether the person is asked to discard what they changed, having closed the dialog another way than Cancel. */
+  const [leaving, setLeaving] = useState(false)
   /** What the file said when the panel last read or wrote it, by the name the tool gives it: a save is held against it, so it writes over no change made to the file by hand since. */
   const [version, setVersion] = useState<string | undefined>(opened?.version)
   /** The file as a save from here wrote it: said once the save is over, and with a later step that was not taken. */
@@ -232,68 +239,69 @@ export function EditPanel({
     backFromAsking.current = true
   }
 
-  // What stands in the panel's place after a save or before a removal: one thing said, under the row's name.
+  /** The dialog asked to close, by Escape, its ✕ or a click beside it: what is shown says what that means. */
+  const closing = (): void => {
+    if (saving) return
+    if (asking) return back()
+    // Changes not saved are lost only once the person says so: a slip of a key loses no prompt and no pick.
+    if (dirty && !saved) return setLeaving(true)
+    onClose()
+  }
+  const dialog = (heading: string, body: ReactNode, footer?: ReactNode) => (
+    <Dialog open wide keepOnOutsidePress={dirty} title={heading} onOpenChange={next => !next && closing()} {...(finalFocus ? { finalFocus } : {})} footer={footer}>
+      {body}
+      <ConfirmDialog open={leaving} onOpenChange={setLeaving} title={`Discard your changes to ${title}?`} body="What you changed here is not saved." confirmLabel="Discard" onSuccess={onClose} />
+    </Dialog>
+  )
+
+  // What stands in the form's place after a save or before a removal: one thing said, under the row's name.
   if (saved) {
-    return (
-      <div role="group" aria-label={`Editing ${title}`} className="mt-3 text-sm">
+    return dialog(
+      `Saved ${title}`,
+      <div className="text-sm">
         <p>
           Saved <span className="font-mono">{title}</span> again, in <span className="font-mono">{saved.file}</span>.
         </p>
         <p className="mt-2">{editedWords(saved)}</p>
-        <div className="mt-3 flex justify-end">
-          <Button autoFocus onClick={onClose}>
-            Done
-          </Button>
-        </div>
-      </div>
+      </div>,
+      <div className="flex justify-end">
+        {/* The dialog is open already: the press is focused as it comes. */}
+        <Button autoFocus onClick={onClose}>
+          Done
+        </Button>
+      </div>,
     )
   }
 
   if (asking) {
-    return (
-      <div
-        role="group"
-        aria-label={`Removing ${title}`}
-        onKeyDown={e => {
-          if (e.key === 'Escape' && !saving) back()
-        }}
-        className="mt-3 text-sm"
-      >
-        <p>
-          Remove <span className="font-mono">{title}</span>?
-        </p>
-        <p className="mt-2">{removeWarning(scheduled)}</p>
+    return dialog(
+      `Remove ${title}?`,
+      <div className="text-sm">
+        <p>{removeWarning(scheduled)}</p>
         {failed !== undefined && (
           <p role="alert" className="mt-2 text-xs text-danger">
             {failed}
           </p>
         )}
-        <div className="mt-3 flex justify-end gap-2">
-          {/* The keyboard lands on the way out, not on the deletion. */}
-          <Button variant="ghost" autoFocus disabled={saving} onClick={back}>
-            Cancel
-          </Button>
-          <Button variant="destructive" disabled={saving || down} onClick={() => void remove()}>
-            Remove
-          </Button>
-        </div>
-      </div>
+      </div>,
+      <div className="flex justify-end gap-2">
+        {/* The keyboard lands on the way out, not on the deletion. */}
+        <Button autoFocus variant="ghost" disabled={saving} onClick={back}>
+          Cancel
+        </Button>
+        <Button variant="destructive" disabled={saving || down} onClick={() => void remove()}>
+          Remove
+        </Button>
+      </div>,
     )
   }
 
   const where = scheduled.onThisMachine ? 'on this machine' : 'on any machine that shares this repository'
   const skills = scheduled.every === undefined ? undefined : parseInterval(scheduled.every)
   const asSaid = scheduled.onThisMachine || scheduled.editable ? 'As it was saved' : 'As the skill says'
-  return (
-    <div
-      role="group"
-      aria-label={`Editing ${title}`}
-      onKeyDown={e => {
-        // Escape closes a panel that has nothing to lose. Any other is closed with Cancel, so a slip of a key loses no prompt and no pick.
-        if (e.key === 'Escape' && !saving && !dirty) onClose()
-      }}
-      className="mt-4 space-y-6"
-    >
+  return dialog(
+    `Editing ${title}`,
+    <div className="space-y-6">
       <Section title="What it does">
         {own ? (
           <fieldset disabled={saving} className="min-w-0 space-y-2">
@@ -362,31 +370,37 @@ export function EditPanel({
       <Section title="What it runs on">
         <RunsOnFields command={scheduled} agents={codingAgents} accounts={accounts} picked={runsOn} disabled={saving} onChange={next => (setRunsOn(next), setFailed(undefined))} />
       </Section>
-      <Section title="What its runs publish">
-        <PublishField gitHost={project.remote !== undefined} own={isOwn(scheduled)} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />
-        {opensAs !== undefined && <p className="text-sm text-muted-foreground">{opensAs}</p>}
-        {scheduled.each && <p className="text-sm text-muted-foreground">{EACH_KEEPS_OWN}.</p>}
+      <Section title="When it finishes">
+        <PublishField finishes={scheduled.finishes} pick={publish} disabled={saving} onChange={next => (setPublish(next), setFailed(undefined))} />
+        {scheduled.finishes === undefined && opensAs !== undefined && <p className="text-sm text-muted-foreground">{opensAs}</p>}
+        {scheduled.each && scheduled.finishes === undefined && <p className="text-sm text-muted-foreground">{EACH_KEEPS_OWN}.</p>}
       </Section>
       <p className="text-sm">{problem ?? (dirty ? sentence : `${sentence} Nothing is changed yet.`)}</p>
+    </div>,
+    <div className="space-y-3">
       {failed !== undefined && (
         <p role="alert" className="text-xs text-danger">
           {failed}
         </p>
       )}
-      <FormFoot on="card" where={keptWhereHint(opened)}>
-        {/* Only what the tool wrote is the tool's to delete. */}
-        {scheduled.editable && opened && (
-          <Button ref={removeButton} variant="ghost" disabled={saving} onClick={() => (setAsking(true), setFailed(undefined))} className="text-danger">
-            Remove
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Beside the presses where both fit, else over them, at the full width. */}
+        <p className="min-w-0 grow basis-60 text-xs text-muted-foreground">{keptWhereHint(opened)}</p>
+        <div className="ml-auto flex gap-2">
+          {/* Only what the tool wrote is the tool's to delete. */}
+          {scheduled.editable && opened && (
+            <Button ref={removeButton} variant="ghost" disabled={saving} onClick={() => (setAsking(true), setFailed(undefined))} className="text-danger">
+              Remove
+            </Button>
+          )}
+          <Button variant="ghost" disabled={saving} onClick={onClose}>
+            Cancel
           </Button>
-        )}
-        <Button variant="ghost" disabled={saving} onClick={onClose}>
-          Cancel
-        </Button>
-        <Button disabled={saving || down || problem !== undefined || !dirty} onClick={() => void save()}>
-          <SaveWords saving={saving} />
-        </Button>
-      </FormFoot>
-    </div>
+          <Button disabled={saving || down || problem !== undefined || !dirty} onClick={() => void save()}>
+            <SaveWords saving={saving} />
+          </Button>
+        </div>
+      </div>
+    </div>,
   )
 }

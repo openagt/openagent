@@ -89,25 +89,19 @@ test('a scheduler ending clears its own pid only: a pid another scheduler wrote 
   assert.deepEqual(withoutPid({ ...DEFAULT_STATE, on: true }, 100), { ...DEFAULT_STATE, on: true })
 })
 
-test('a run of a scheduled command publishes as far as its skill says, else commits its work, until a person picks a level on this machine; nothing is a pick too', () => {
-  const named = (name: string, publish?: 'pr') => ({ name, ...(publish ? { publish } : {}) })
-  assert.equal(publishInForce(DEFAULT_STATE, named('post-merge-cleanup')), 'commit')
-  assert.equal(publishInForce(DEFAULT_STATE, named('work-queue', 'pr')), 'pr')
+test("a run of a scheduled command opens its pull request for review until a person picks merge on this machine; a row whose skill says how its runs finish is told no level, whatever was picked", () => {
+  assert.equal(publishInForce(DEFAULT_STATE, { name: 'post-merge-cleanup' }), 'pr')
 
-  const picked = withPick(withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'nothing'), 'publishes', 'triage quick', 'pr')
-  assert.deepEqual(picked.publishes, { 'work-queue': 'nothing', 'triage quick': 'pr' })
-  assert.equal(publishInForce(picked, named('work-queue', 'pr')), undefined, "a person's pick stands in for the skill's")
-  assert.equal(publishInForce(picked, named('triage quick')), 'pr')
+  const picked = withPick(withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'merge'), 'publishes', 'triage quick', 'merge')
+  assert.deepEqual(picked.publishes, { 'work-queue': 'merge', 'triage quick': 'merge' })
+  assert.equal(publishInForce(picked, { name: 'work-queue' }), 'merge')
   // Another command is still nobody's pick.
-  assert.equal(publishInForce(picked, named('post-merge-cleanup')), 'commit')
+  assert.equal(publishInForce(picked, { name: 'post-merge-cleanup' }), 'pr')
+  // A row that finishes its own way has no choice: a pick left for it is none.
+  assert.equal(publishInForce(picked, { name: 'triage quick', finishes: 'Only updates tickets. It never opens a pull request.' }), undefined)
 
-  // A pick of commit is kept like any other, and stands in for the skill's.
-  const commit = withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'commit')
-  assert.deepEqual(commit.publishes, { 'work-queue': 'commit' })
-  assert.equal(publishInForce(commit, named('work-queue', 'pr')), 'commit')
-
-  // A hand-edited state with a word that is no pick: as if nobody picked.
-  assert.equal(publishInForce({ ...DEFAULT_STATE, publishes: { 'work-queue': 'push' as never } }, named('work-queue')), 'commit')
+  // A hand-edited state with a word that is no pick, or one this tool no longer offers: as if nobody picked.
+  for (const word of ['push', 'commit', 'nothing']) assert.equal(publishInForce({ ...DEFAULT_STATE, publishes: { 'work-queue': word as never } }, { name: 'work-queue' }), 'pr', word)
 })
 
 test("a pace is kept only where a person set one: taking it back leaves no trace, and the command runs at its skill's pace again", () => {

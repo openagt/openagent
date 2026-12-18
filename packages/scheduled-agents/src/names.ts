@@ -47,8 +47,8 @@ export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'
 
-/** How far a run of a scheduled command publishes on a machine where nobody picked a level for it, and its skill names none: it commits its work and pushes nothing. */
-export const DEFAULT_PUBLISH = 'commit'
+/** How a run of a scheduled command ends on a machine where nobody picked: its pull request opened for review, which a person merges. */
+export const DEFAULT_PUBLISH = 'pr'
 
 /** Runs of one command in flight at once, where neither its skill nor a person names a number. */
 export const DEFAULT_CAP = 1

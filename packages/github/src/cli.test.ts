@@ -166,6 +166,71 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
   }
 })
 
+test("open --merge and merge, in an agent's run: a request closing a ticket whose plan rates the uncertainty above 1 is opened for review, its body saying why it waits, or a comment on one open already; at 1 it merges by itself; a person's is armed", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  const git = nodeGitRunner()
+  try {
+    await git(['init', '-q', '-b', 'agent-fix'], dir)
+    await git(['config', 'user.email', 't@t'], dir)
+    await git(['config', 'user.name', 't'], dir)
+    await writeFile(join(dir, 'a'), 'a')
+    await git(['add', '-A'], dir)
+    await git(['commit', '-q', '-m', 'init'], dir)
+    const tickets = join(await projectDataDir(dir), 'tickets')
+    await writeFileWhole(join(tickets, '2026-12-17_unsure.md'), '# Unsure\n')
+    await writeFileWhole(join(tickets, '2026-12-17_unsure.plan.md'), 'Effort: 2\nUncertainty: 4\n\n# [Plan] Unsure\n')
+    await writeFileWhole(join(tickets, '2026-12-17_sure.md'), '# Sure\n')
+    await writeFileWhole(join(tickets, '2026-12-17_sure.plan.md'), 'Effort: 1\nUncertainty: 1\n\n# [Plan] Sure\n')
+    const calls: string[][] = []
+    let open: { number: number; body: string } | undefined
+    const gh: GhRunner = async args => {
+      calls.push(args)
+      if (args[1] === 'list') return JSON.stringify(open ? [row({ number: 42, url: 'https://github.com/o/r/pull/42' })] : [])
+      if (args[1] === 'create') return (open = { number: 42, body: args.at(-1)! }, 'https://github.com/o/r/pull/42\n')
+      if (args[1] === 'view' && args.at(-1) === 'body') return JSON.stringify({ body: open?.body ?? '' })
+      if (args[1] === 'view' && args.includes('url,body,closingIssuesReferences')) return JSON.stringify({ url: 'https://github.com/o/r/pull/42', body: open?.body ?? '' })
+      if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false })
+      if (args[1] === 'merge') return ''
+      if (args[1] === 'repos/{owner}/{repo}/issues/42/comments') return JSON.stringify({ id: 9, url: 'https://github.com/o/r/pull/42#issuecomment-9' })
+      if (/^repos\/\{owner\}\/\{repo\}\/discussions\/\d+$/.test(args[1] ?? '')) throw new Error('gh: Not Found (HTTP 404)')
+      throw new Error(`unexpected ${args.join(' ')}`)
+    }
+    const inRun = { AGENT_DIARY: join(dir, 'r1.jsonl') }
+    const writer = { driver: 'claude-code', run: 'r1' }
+    const merges = (): number => calls.filter(c => c[1] === 'merge').length
+    const WAITS = "**Waits for a review:** its ticket's plan rates the uncertainty above 1 (tickets/2026-12-17_unsure.md at 4), and only a sure fix, at 1 or less, merges by itself: a person reviews and merges it."
+
+    const held = await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.\n\nCloses tickets/2026-12-17_unsure.md', '--merge'], { gh, env: inRun, writer })
+    assert.equal(held.code, 1)
+    assert.deepEqual(held.out, { ok: false, reason: 'merge-unsure', branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, tickets: [{ file: '2026-12-17_unsure.md', effort: 2, uncertainty: 4 }] })
+    assert.equal(held.err, "pull request 42 is open, and does not merge by itself: its ticket's plan rates the uncertainty above 1 (tickets/2026-12-17_unsure.md at 4), and only a sure fix, at 1 or less, merges by itself: a person reviews and merges it")
+    assert.ok(open!.body.endsWith(`Closes tickets/2026-12-17_unsure.md\n\n${WAITS}`), open!.body)
+    assert.equal(merges(), 0, 'nothing is armed')
+
+    // Asked again on the request now open, which keeps its body: a comment says why it waits.
+    const again = await run(dir, ['open', '--title', 'Fix it', '--body', 'Closes tickets/2026-12-17_unsure.md', '--merge'], { gh, env: inRun, writer })
+    assert.deepEqual([again.code, (again.out as { reason?: string }).reason], [1, 'merge-unsure'])
+    assert.match(calls.find(c => c[1] === 'repos/{owner}/{repo}/issues/42/comments')![3]!, new RegExp(`\n\n${WAITS.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n\n<!-- openagent -->$`))
+    // So is `merge`, asked by an agent for the same request.
+    const landing = await run(dir, ['merge', '42'], { gh, env: inRun, writer })
+    assert.deepEqual([landing.code, (landing.out as { reason?: string }).reason, merges()], [1, 'merge-unsure', 0])
+    assert.equal(calls.filter(c => c[1] === 'repos/{owner}/{repo}/issues/42/comments').length, 2)
+
+    // A person's own, outside any run, is theirs to merge: armed.
+    const pressed = await run(dir, ['merge', '42'], { gh })
+    assert.deepEqual([pressed.code, merges()], [0, 1])
+
+    // A sure fix, at 1, merges by itself.
+    open = undefined
+    const sure = await run(dir, ['open', '--title', 'Fix it', '--body', 'Closes tickets/2026-12-17_sure.md', '--merge'], { gh, env: inRun, writer })
+    assert.equal(sure.code, 0, sure.err)
+    assert.ok(!open!.body.includes('Waits for a review'))
+    assert.equal(merges(), 2)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test("open, in an agent's run, from a clone outside its session: the request is noted beside the run's log, once, so the session lists it after the clone is gone (#2664)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()

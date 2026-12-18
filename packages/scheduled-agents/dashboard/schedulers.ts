@@ -10,21 +10,19 @@ import { MAX_COUNT, dueFrom, paceInForce, parseInterval, parseTimeOfDay, takesTi
 // `status` promises reads as absent, and a project whose scheduler cannot be read is a row that
 // says why.
 
-/** The publish picks a person can make for a scheduled command, in the menu's order, with their labels. No level is the first: the run is told none, and does what its skill says. */
+/** How a row's runs may end, as a person picks it, in the order offered, with its label: the default first. */
 export const PUBLISH_LABELS: Readonly<Record<PublishPick, string>> = {
-  nothing: 'As the skill says',
-  commit: 'Commit',
-  branch: 'Publish branch',
-  pr: 'Open PR',
-  merge: 'Merge on green',
+  pr: 'Open a pull request for review',
+  merge: 'Merge sure fixes by itself',
 }
 
-/** A publish pick's label in a row's menu: a row a person made has no skill to follow, so no level is "As the prompt says" there. */
-export function publishLabel(pick: PublishPick, own: boolean): string {
-  return pick === 'nothing' && own ? 'As the prompt says' : PUBLISH_LABELS[pick]
+/** What each choice means, under its label. */
+export const PUBLISH_DETAILS: Readonly<Record<PublishPick, string>> = {
+  pr: 'The default: you always merge it yourself.',
+  merge: 'Merges once its checks pass, only at uncertainty 1 before and after the work; anything else opens for review.',
 }
 
-const PUBLISH_PICKS = Object.keys(PUBLISH_LABELS) as PublishPick[]
+export const PUBLISH_PICKS = Object.keys(PUBLISH_LABELS) as PublishPick[]
 
 /** One command the project's skills schedule, as its file says it now, with this machine's switch and publish pick. */
 export interface SchedulerCommand {
@@ -41,8 +39,10 @@ export interface SchedulerCommand {
   on: boolean
   /** While it is on: when it was switched on, ISO, and who did, where that was kept. */
   switchedOn?: { at: string; by?: SwitchedOnBy }
-  /** How far a run of the command publishes on this machine: the pick made here, until one is made the level its skill names, else commit. */
+  /** How a run of the command ends on this machine: the pick made here, else a pull request for review. None of the row's while it {@link finishes} its own way. */
   publish: PublishPick
+  /** How its runs end, in its skill's one line, for a row that offers no choice (`Only updates tickets. It never opens a pull request.`). */
+  finishes?: string
   /** This machine's pace for the command, where a person set one: it stands in for the skill's interval. */
   pace?: PacePick
   /** How many runs of the command its skill lets be in flight at once, when it is more than one. */
@@ -282,8 +282,9 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(typeof row['checkEvery'] === 'string' ? { checkEvery: row['checkEvery'] } : {}),
       on: isTime(switches[command]),
       ...(isTime(switches[command]) ? { switchedOn: { at: switches[command], ...byOf(switchedBy[command]) } } : {}),
-      // Until a person picks, the level the skill names, else commit: the same rule the scheduler follows.
-      publish: isPick(picked) ? picked : isPick(row['publish']) && row['publish'] !== 'nothing' ? row['publish'] : DEFAULT_PUBLISH,
+      // Until a person picks, a pull request for review: the same rule the scheduler follows.
+      publish: isPick(picked) ? picked : DEFAULT_PUBLISH,
+      ...(typeof row['finishes'] === 'string' && row['finishes'].trim() !== '' ? { finishes: row['finishes'].trim() } : {}),
       ...(isPace(paces[command]) ? { pace: paces[command] as PacePick } : {}),
       ...(isAgents(row['agents']) && row['agents'] > 1 ? { skillAgents: row['agents'] } : {}),
       ...(isAgents(agents[command]) ? { agents: agents[command] } : {}),
@@ -349,12 +350,6 @@ export function readSchedulers(host: UiHost, projects: readonly UiProject[]): Pr
 /** A command, or a save, that could not even be asked, as its answer: a failure that says why, so the page says it and the next one still runs. */
 export function notAsked(err: unknown): { ok: false; error: string } {
   return { ok: false, error: err instanceof Error ? err.message : String(err) }
-}
-
-/** The picks a scheduled command's publish menu lists: every one where the project has a git host package, else no level, Commit and Publish branch, since no pull request can be opened; and the pick in force when the project is not offered it. */
-export function publishChoices(gitHost: boolean, saved: PublishPick): readonly PublishPick[] {
-  const offered: readonly PublishPick[] = gitHost ? PUBLISH_PICKS : ['nothing', 'commit', 'branch']
-  return offered.includes(saved) ? offered : [...offered, saved]
 }
 
 /** A unit's word on the page, in the order the menu lists them. */
@@ -497,16 +492,11 @@ export function agentsArgs(draft: AgentsDraft): string[] | undefined {
 }
 
 /**
- * How far a scheduled command's runs may publish on this machine, as a sentence. It says a limit,
- * not what a run will do: a run with nothing to commit commits nothing. With no level picked the
- * run is told none, and does what its skill says, or its prompt for a row a person made.
+ * How a scheduled command's runs end on this machine, in the few words of its row's tag: the choice
+ * picked, or, for a row with none, the first sentence of what its skill says ("Only updates tickets").
  */
-export function publishes(command: SchedulerCommand): string {
-  if (command.publish === 'commit') return 'May commit, pushes nothing'
-  if (command.publish === 'branch') return 'May publish its branch'
-  if (command.publish === 'pr') return 'May open a pull request'
-  if (command.publish === 'merge') return 'May open a pull request that merges on green'
-  return isOwn(command) ? 'As its prompt says' : 'As its skill says'
+export function publishes(command: Pick<SchedulerCommand, 'publish' | 'finishes'>): string {
+  return command.finishes !== undefined ? command.finishes.replace(/\.(\s.*)?$/s, '') : PUBLISH_LABELS[command.publish]
 }
 
 /**
