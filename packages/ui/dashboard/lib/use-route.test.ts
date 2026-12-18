@@ -137,14 +137,22 @@ describe('useRoute', () => {
     expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' })
   })
 
-  it("on a project's own page the project is picked, and `?all` is every project", () => {
+  it("on a project's agent page the project is picked, and `?all` is every project", () => {
     at('/my-repo/new')
     const { result } = renderHook(() => useRoute(projects))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null }))
-    expect(window.location.pathname + window.location.search).toBe('/my-repo/new?all')
-    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null })
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run' }))
+    expect(window.location.pathname + window.location.search).toBe('/my-repo/1-run?all')
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: '1-run' })
     act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
     expect(window.location.pathname + window.location.search).toBe('/my-repo/1-run')
+  })
+
+  it("a project's New agent session page picks its project, from every project too (#2865)", () => {
+    at('/session')
+    const { result } = renderHook(() => useRoute(projects))
+    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: null }))
+    expect(window.location.pathname + window.location.search).toBe('/my-repo/new')
+    expect(result.current.route).toEqual({ projectId: 'my-repo-a1', agentId: null, scope: 'my-repo-a1' })
   })
 })
 
