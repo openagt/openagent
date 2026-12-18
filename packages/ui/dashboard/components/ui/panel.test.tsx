@@ -21,14 +21,14 @@ describe('Facts', () => {
     expect(run.className).toContain('[clip-path:inset(0_0_0_1rem)]')
   })
 
-  test('one line: its last fact gives way, the others keep their room; a lead opens it with no dot seen after it', () => {
+  test('one line: its last fact gives way, the others keep their room, and on a phone they wrap; a lead opens it with no dot seen after it', () => {
     const { container } = render(<Facts oneLine lead={<b>Server</b>} facts={['Online', '203.0.113.5']} />)
     const run = container.firstElementChild!
-    expect(run.className).not.toContain('flex-wrap')
+    expect(run.className.split(' ').filter(name => name.includes('flex-wrap'))).toEqual(['max-md:flex-wrap'])
     const [lead, online, address] = [...run.children]
     expect(lead!.textContent).toBe('Server')
     expect(online!.firstElementChild!.className).toContain('invisible')
-    expect(online!.className).toContain('not-last:shrink-0')
+    expect(online!.className).toContain('md:not-last:shrink-0')
     expect(address!.lastElementChild!.className).toContain('truncate')
   })
 })
