@@ -115,7 +115,7 @@ function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitch
   return (
     <SwitchRow
       label="Safe Mode"
-      description="Only GitHub accounts ending in -agent can be added and used, connectors (Gmail, Drive…) are off for Claude and Codex, and you're warned of what your agents can reach."
+      description="You're warned of what your agents can reach: GitHub accounts whose name doesn't end in -agent, your own logins on this computer, and what their accounts can access. Nothing is blocked."
       checked={saving ?? read?.safeMode ?? false}
       disabled={read === null || saving !== undefined}
       onChange={on => void switchTo(on)}
@@ -137,6 +137,8 @@ function InVmRow() {
 function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> }) {
   const host = useModuleHost()
   const [dialog, setDialog] = useState<'set up' | 'resize' | 'delete'>()
+  // A set-up that runs, started here or in a terminal, shows in the dialog until it is closed: it goes on, its step in the row.
+  const [closed, setClosed] = useState(false)
   const [failed, setFailed] = useState<string>()
   const press = async (go: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
     setFailed(undefined)
@@ -148,7 +150,8 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
   const doing = vm?.doing
   const on = vm?.vm === 'on'
   const switchTo = (next: boolean) => (has ? void press(() => (next ? server(host).start({}) : server(host).stop({}))) : next && setDialog('set up'))
-  const shown = doing?.what === 'set up' || dialog === 'set up'
+  const settingUp = doing?.what === 'set up'
+  const shown = dialog === 'set up' || (settingUp && !closed)
   return (
     <SwitchRow
       label="VM"
@@ -158,12 +161,12 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
           <p className="mt-1 text-xs">Not needed if this computer is only for your agents.</p>
         </>
       }
-      checked={on || shown}
+      checked={on || shown || settingUp}
       disabled={vm === null || doing !== undefined}
       onChange={switchTo}
       under={
         <>
-          {has && <VmLine vm={vm} />}
+          {vm && (has || settingUp) && <VmLine vm={vm} />}
           {has && (
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" disabled={doing !== undefined} onClick={() => void press(() => (on ? server(host).stop({}) : server(host).start({})))}>
@@ -182,7 +185,17 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
               {failed ?? vm?.failed?.words}
             </p>
           )}
-          {vm && <SetUpVmDialog open={shown} vm={vm} reload={reload} onClose={() => setDialog(undefined)} />}
+          {vm && (
+            <SetUpVmDialog
+              open={shown}
+              vm={vm}
+              reload={reload}
+              onClose={() => {
+                setDialog(undefined)
+                setClosed(true)
+              }}
+            />
+          )}
           {vm?.size && dialog === 'resize' && <ResizeVmDialog vm={vm} size={vm.size} reload={reload} onClose={() => setDialog(undefined)} />}
           {dialog === 'delete' && <DeleteVmDialog reload={reload} onClose={() => setDialog(undefined)} />}
         </>

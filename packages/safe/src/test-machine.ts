@@ -15,11 +15,12 @@ export function fakeMachine(dir: string, overrides: Partial<Machine> = {}) {
     platform: 'linux',
     places: vmPlaces({ XDG_CONFIG_HOME: dir }),
     service: {
-      on: async program => {
-        did.push(`service on: ${program.command.slice(1).join(' ')}`)
+      on: async (program, once) => {
+        did.push(`service on${once ? ' once' : ''}: ${program.command.slice(1).join(' ')}`)
         runs = true
         if (vm) vm.running = true
       },
+      atLogin: async () => void did.push('service at login'),
       off: async () => {
         did.push('service off')
         runs = false

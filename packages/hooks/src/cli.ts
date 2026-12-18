@@ -22,6 +22,10 @@ export interface AppUninstall {
    * when it may. Every module is asked before anything is touched.
    */
   check?(): Promise<string | undefined>
-  /** Take off what the module put on this computer, once every module said OpenAgent may go, before the install takes off OpenAgent itself. */
+  /**
+   * Take off what the module put on this computer, once every module said OpenAgent may go, before
+   * the install takes off OpenAgent itself. Throwing stops the uninstall there, with OpenAgent still
+   * on the computer, so that it can run again: what was taken off stays off.
+   */
   remove?(): Promise<void>
 }

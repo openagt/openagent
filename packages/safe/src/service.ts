@@ -19,8 +19,10 @@ export interface VmProgram {
 const STOP_SECONDS = 180
 
 export interface VmService {
-  /** Started now, and at each login. */
-  on(program: VmProgram): Promise<void>
+  /** Started now, and at each login unless `once`: a VM still being set up is nobody's yet, and a set-up cut short leaves nothing that starts with the computer. */
+  on(program: VmProgram, once?: boolean): Promise<void>
+  /** Started at each login from now on too, as it runs now. */
+  atLogin(program: VmProgram): Promise<void>
   /** Stopped, and waited for; started at no login. */
   off(): Promise<void>
   /** Whether it runs. */
@@ -54,12 +56,15 @@ const unitFile = () => join(homedir(), '.config', 'systemd', 'user', VM_UNIT)
 const user = (...args: string[]) => run('systemctl', ['--user', ...args])
 
 const linux: VmService = {
-  async on(program) {
+  async on(program, once = false) {
     await mkdir(dirname(unitFile()), { recursive: true })
     await writeFile(unitFile(), vmUnit(program))
     await user('daemon-reload')
-    await user('enable', VM_UNIT)
+    if (!once) await user('enable', VM_UNIT)
     await user('restart', VM_UNIT)
+  },
+  async atLogin() {
+    await user('enable', VM_UNIT)
   },
   async off() {
     await user('disable', '--now', VM_UNIT).catch(() => {})
@@ -86,14 +91,21 @@ export function vmPlist({ command, env, log }: VmProgram): string {
 }
 
 const agentFile = () => join(homedir(), 'Library', 'LaunchAgents', `${VM_LABEL}.plist`)
+/** The launch agent started once, beside the VM's log: launchd starts at login only those in `LaunchAgents`. */
+const onceFile = (program: VmProgram) => join(dirname(program.log), `${VM_LABEL}.plist`)
 const domain = () => `gui/${process.getuid?.() ?? 0}`
 
 const mac: VmService = {
-  async on(program) {
+  async on(program, once = false) {
     await mac.off()
+    if (!once) await mac.atLogin(program)
+    const file = once ? onceFile(program) : agentFile()
+    if (once) await writeFile(file, vmPlist(program))
+    await run('launchctl', ['bootstrap', domain(), file])
+  },
+  async atLogin(program) {
     await mkdir(dirname(agentFile()), { recursive: true })
     await writeFile(agentFile(), vmPlist(program))
-    await run('launchctl', ['bootstrap', domain(), agentFile()])
   },
   async off() {
     // launchd answers before what it stops has ended.

@@ -77,7 +77,7 @@ test('the VM switch opens the set-up: half of the computer, changeable, the pass
   asks = { size: { cpus: 4, memory: 8, disk: 100 }, password: ['install QEMU and passt'] }
   render()
   const toggle = await screen.findByRole('switch', { name: 'VM' })
-  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  await waitFor(() => expect(toggle.getAttribute('aria-disabled')).not.toBe('true'))
   fireEvent.click(toggle)
   const dialog = await screen.findByRole('dialog', { name: 'Run your agents in a VM' })
   const memory = await within(dialog).findByLabelText('Memory (GB)')
@@ -90,6 +90,19 @@ test('the VM switch opens the set-up: half of the computer, changeable, the pass
   fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'hunter2' } })
   fireEvent.click(start)
   await waitFor(() => expect(calls('setUp')).toEqual([{ size: { cpus: 4, memory: 2, disk: 100 }, password: 'hunter2' }]))
+})
+
+test('a set-up that runs, started in a terminal too, shows its steps in a dialog that closes, its step then in the row', async () => {
+  vm = { vm: 'none', answers: false, room, doing: { what: 'set up', step: 'create' } }
+  render()
+  const dialog = await screen.findByRole('dialog', { name: 'Run your agents in a VM' })
+  expect(within(dialog).getByText('This takes a few minutes. You can close this: it goes on.')).toBeTruthy()
+  // Its own press, as the dialog's corner has one too.
+  fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' }).at(-1)!)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByText('Downloading Linux and making the VM')).toBeTruthy()
+  const toggle = screen.getByRole('switch', { name: 'VM' })
+  expect([toggle.getAttribute('aria-checked'), toggle.getAttribute('aria-disabled')]).toEqual(['true', 'true'])
 })
 
 test('a VM has its presses, and deleting it lists first the work in it that is pushed nowhere', async () => {

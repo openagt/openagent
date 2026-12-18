@@ -60,7 +60,7 @@ test('`openagent vm delete` lists the work not pushed and deletes only once the 
 })
 
 test('`off`, `resize` and wrong words', async () => {
-  const { machine } = fakeMachine(dir)
+  const { machine, did } = fakeMachine(dir)
   const { io, out, err } = terminal()
   assert.equal(await runVmCommand(['resize', '--memory', '8'], io, machine), 1)
   assert.deepEqual(err.splice(0), ['This computer has no VM yet: `openagent vm on` sets one up.'])
@@ -68,6 +68,10 @@ test('`off`, `resize` and wrong words', async () => {
   out.length = 0
   assert.equal(await runVmCommand(['resize', '--memory', '8'], io, machine), 0)
   assert.equal(out[0], '◆ Resizing the VM: 2 CPUs, 8 GB of memory, up to 20 GB of disk. It starts again for that')
+  did.length = 0
+  out.length = 0
+  assert.equal(await runVmCommand(['on'], io, machine), 0)
+  assert.deepEqual([did, out[0]], [[], '◆ The VM runs already.'], 'a VM that runs is not started again, which would stop every agent in it')
   assert.equal(await runVmCommand(['off'], io, machine), 0)
   assert.equal(readSafety().vm, 'off')
   assert.equal(await runVmCommand(['on', '--cpus', '2'], io, machine), 2, 'a VM set up already is resized, not set up again')

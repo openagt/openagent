@@ -8,7 +8,7 @@ import { readSafety, safetyPath, type Safety } from './safety.js'
  * accounts and files. Its page `/safe` has the two switches, Safe Mode and the VM agents run in
  * (`vm.ts`), with what agents can reach here (`warnings.ts`), whose critical ones are a red bar on
  * every page (its `app.banner`): it blocks nothing, it says. `openagent vm` is the VM from a
- * terminal, `openagent --uninstall` waits until the VM is deleted, and in the VM its agents are
+ * terminal, `openagent --uninstall` waits until the VM is deleted and takes off what Safe put here, and in the VM its agents are
  * told where the person opens what they run.
  */
 export const module: ModuleDefinition = defineModule({
@@ -21,6 +21,7 @@ export const module: ModuleDefinition = defineModule({
     'app.uninstall': {
       check: async () => uninstallRefusal(readSafety()),
       remove: async () => {
+        await (await import('./vm.js')).removeLeftovers()
         if (process.platform === 'darwin') await (await import('./command.js')).removeMacAddress()
         await rm(safetyPath(), { force: true })
       },

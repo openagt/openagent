@@ -262,8 +262,9 @@ function commandsOf(modules: readonly ModuleDefinition[]): CliCommand[] {
 
 /**
  * `openagent --uninstall`: every module is asked first whether OpenAgent may go (`app.uninstall`),
- * and a module's reason not to stops it before anything is touched. Once the install took OpenAgent
- * off, each module takes off what it put here. Its help is the install's alone.
+ * and a module's reason not to stops it before anything is touched. Then each module takes off what
+ * it put here, while OpenAgent's files, its own among them, are still there; one that fails stops
+ * it, so that it can run again. The install takes OpenAgent off last. Its help is the install's alone.
  */
 async function uninstall(argv: string[], install: (argv: string[]) => Promise<number>, io: CliIO): Promise<number> {
   if (argv.some(arg => arg === '--help' || arg === '-h')) return install(argv)
@@ -280,14 +281,15 @@ async function uninstall(argv: string[], install: (argv: string[]) => Promise<nu
     for (const reason of refused) io.err(reason)
     return 1
   }
-  const code = await install(argv)
-  if (code !== 0) return code
-  let failed = false
   for (const module of all) {
-    await module.hooks['app.uninstall']?.remove?.().catch((err: unknown) => {
-      failed = true
-      io.err(`${module.name} could not take off its own: ${err instanceof Error ? err.message : String(err)}`)
-    })
+    const failed = await module.hooks['app.uninstall']?.remove?.().then(
+      () => undefined,
+      (err: unknown) => (err instanceof Error ? err.message : String(err)),
+    )
+    if (failed === undefined) continue
+    io.err(`${module.name} could not take off its own: ${failed}`)
+    io.err('OpenAgent is still on this computer: run `openagent --uninstall` again.')
+    return 1
   }
-  return failed ? 1 : 0
+  return install(argv)
 }

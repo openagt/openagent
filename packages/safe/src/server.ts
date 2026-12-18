@@ -85,16 +85,18 @@ export const setUpAsks = read(async (_host: RpcComputerHost, _input: object): Pr
 })
 
 /** Start setting the VM up: the page follows its steps. The password is handed to `sudo` and kept nowhere. */
-export const setUp = act(async (_host: RpcComputerHost, { size, password }: { size: VmSize; password?: string }): Promise<Pressed> => {
+export const setUp = act(async (host: RpcComputerHost, { size, password }: { size: VmSize; password?: string }): Promise<Pressed> => {
+  const no = refused(host.caller)
+  if (no) return no
   const cannot = await unable()
   if (cannot) return { ok: false, error: cannot.words }
   return started(setUpVm({ size, admin: needs => withPassword(needs.script, typeof password === 'string' ? password : '') }))
 })
 
-export const start = act(async (_host: RpcComputerHost, _input: object): Promise<Pressed> => started(startVm()))
-export const stop = act(async (_host: RpcComputerHost, _input: object): Promise<Pressed> => started(stopVm()))
-export const resize = act(async (_host: RpcComputerHost, { size }: { size: VmSize }): Promise<Pressed> => started(resizeVm(size)))
-export const remove = act(async (_host: RpcComputerHost, _input: object): Promise<Pressed> => started(deleteVm()))
+export const start = act(async (host: RpcComputerHost, _input: object): Promise<Pressed> => refused(host.caller) ?? started(startVm()))
+export const stop = act(async (host: RpcComputerHost, _input: object): Promise<Pressed> => refused(host.caller) ?? started(stopVm()))
+export const resize = act(async (host: RpcComputerHost, { size }: { size: VmSize }): Promise<Pressed> => refused(host.caller) ?? started(resizeVm(size)))
+export const remove = act(async (host: RpcComputerHost, _input: object): Promise<Pressed> => refused(host.caller) ?? started(deleteVm()))
 
 /** The work in the VM that is pushed nowhere, a line each; none said while the VM is stopped. */
 export const unpushed = read(async (_host: RpcComputerHost, _input: object): Promise<{ lines?: string[] }> => {

@@ -90,6 +90,8 @@ export async function runVmCommand(argv: string[], io: VmIO = terminal, machine:
       case 'on': {
         if (state.vm !== 'none') {
           if (sized) return usage('the VM is set up already: `openagent vm resize` changes its size')
+          // Started again, it would stop every agent in it.
+          if (state.vm === 'on' && state.answers) return io.out('◆ The VM runs already.'), opened(io)
           io.out('◆ Starting the VM')
           await startVm(machine)
           return opened(io)

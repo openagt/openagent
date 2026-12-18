@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { accessSync, constants, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { chmod, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -202,7 +202,7 @@ export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine =
       await machine.network()
       await machine.create(vmTemplate(size, machine.platform))
       at('start')
-      await service.on(program(places))
+      await service.on(program(places), true)
       await started(machine)
       at('openagent')
       await machine.inVm(INSTALL_SCRIPT, 20 * MINUTE)
@@ -211,6 +211,7 @@ export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine =
       if (refused !== undefined) throw new Error(`OpenAgent runs in the VM, but Safe could not be switched on there: ${refused}`)
       at('closed')
       await assertClosedOff(machine)
+      await service.atLogin(program(places))
     } catch (err) {
       // Nobody counts on it yet: it does not go on running, nor start at the next login.
       await service.off().catch(() => {})
@@ -319,6 +320,16 @@ export async function resizeVm(size: VmSize, machine: Machine = thisMachine()): 
 export async function unpushedWork(machine: Machine = thisMachine()): Promise<Unpushed[] | undefined> {
   if (assertVm() === 'off' || !(await machine.read())?.running) return undefined
   return unpushedIn(await machine.inVm(UNPUSHED_SCRIPT, 2 * MINUTE))
+}
+
+/** What a set-up cut short left (OpenAgent stopped, or the computer did), taken off where there is no VM to keep: by `openagent --uninstall`. */
+export async function removeLeftovers(machine: Machine = thisMachine()): Promise<void> {
+  const { vm } = readSafety()
+  if (vm === 'on' || vm === 'off') throw new Error('This computer has a VM: `openagent vm delete` deletes it.')
+  if (vm === 'inside' || !existsSync(machine.places.folder)) return
+  await machine.service.off()
+  if (await machine.read().catch(() => undefined)) await machine.lima(['delete', '--force', VM], 5 * MINUTE)
+  await rm(machine.places.folder, { recursive: true, force: true })
 }
 
 /** The VM deleted, and everything in it. */
