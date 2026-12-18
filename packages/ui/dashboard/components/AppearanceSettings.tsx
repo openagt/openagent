@@ -59,7 +59,7 @@ export function AppearanceSettings() {
           />
           <ToggleRow
             label="Show what the coding agent thought"
-            description="Inside a run of steps, a row for each thought between them, as T3 Code has them. Off, the panel is the steps the coding agent took and nothing else."
+            description="Inside a run of steps, a row for each thought between them. Off, only the steps the coding agent took show."
             checked={preferences.showThinking ?? true}
             onChange={next => updatePreferences({ showThinking: next })}
           />
@@ -121,12 +121,12 @@ function Page({ scheme }: { scheme: 'light' | 'dark' }) {
 /** The primary colour as its swatches, each painted in its own colour (tailwind.css), and the picked one's name after them. */
 function Swatches({ value, onChange }: { value: Accent | ''; onChange: (next: Accent) => void }) {
   const named = useId()
-  const label = (accent: Accent | ''): string => (accent === '' ? 'The colours’ own' : accent.charAt(0).toUpperCase() + accent.slice(1))
+  const label = (accent: Accent | ''): string => (accent === '' ? 'Default' : accent.charAt(0).toUpperCase() + accent.slice(1))
   const accents: (Accent | '')[] = ['', ...ACCENTS]
   return (
     <SettingsRow
       label="Primary colour"
-      description="Buttons, links and what is picked, in the colours’ own hues."
+      description="The colour of buttons, links and what is picked."
       // Seventeen do not fit beside the words: they stand under them, as on a phone.
       stacked
       control={
