@@ -445,7 +445,7 @@ describe('SidebarProject', () => {
 
   test("the rail's + opens a dialog: where a project starts from, and a search over the repos that could be one", async () => {
     renderAdd()
-    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryYour repos, and the accounts shared with you', 'Git URLClone from any address', 'Folder on this machineA repo that\u2019s already here', 'New projectAn empty repo from a name'])
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryYour repos, and the accounts shared with you', 'Git URLClone from any address', 'Folder on this machineCode that\u2019s already here', 'New projectAn empty repo from a name'])
     fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'v' } })
     await dialog().findByRole('option', { name: /vike/ })
     expect(dialog().queryByRole('option', { name: /alpha/ })).toBeNull()
@@ -471,9 +471,26 @@ describe('SidebarProject', () => {
     await dialog().findByRole('option', { name: /vike/ })
     expect(dialog().queryByRole('option', { name: /suleimansh\/agent/ })).toBeNull()
     expect(dialog().getByRole('button', { name: 'Choose a folder…' })).toBeTruthy()
-    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
+    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search folders' }), { key: 'Escape' })
     fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Add a project' })).toBeNull()
+  })
+
+  test('Folder on this machine says folders: each by its path, not its address, and any other can be chosen whatever the list holds', async () => {
+    renderAdd()
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    await dialog().findByRole('option', { name: /vike/ })
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['vike/home/me/oss/vike', 'notes/home/me/notes'])
+    expect(dialog().getByText('Folders with a Git repo')).toBeTruthy()
+    expect(dialog().queryByText('Repos')).toBeNull()
+    const search = dialog().getByRole('combobox', { name: 'Search folders' })
+    expect(search.getAttribute('placeholder')).toBe('Search the folders on this machine')
+    // Its address still finds it.
+    fireEvent.change(search, { target: { value: 'vikejs/vike' } })
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['vike/home/me/oss/vike'])
+    fireEvent.change(search, { target: { value: 'nowhere' } })
+    expect(dialog().getByText('No folder by that name.')).toBeTruthy()
+    expect(dialog().getByRole('button', { name: 'Choose a folder…' })).toBeTruthy()
   })
 
   test('a repo picked there is asked the trust question, and once it is a project, it is the one shown', async () => {
