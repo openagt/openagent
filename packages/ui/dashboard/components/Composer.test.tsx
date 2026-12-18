@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createRef } from 'react'
 import type { Preferences } from '../../src/index.js'
 import { resetRunHostsForTest } from '../lib/run-hosts.js'
-import { gear, hoverTooltip, imageStore, linePress, openMenu } from '../test-utils.js'
+import { gear, hoverTooltip, fileStore, imageStore, linePress, openMenu } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import { Unreachable } from '../lib/rpc.js'
@@ -173,7 +173,7 @@ describe('Composer (#721)', () => {
     expect(screen.getByRole('button', { name: 'Commands' })).toBeTruthy()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'follow-up' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(onSubmit).toHaveBeenCalledWith('follow-up', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('follow-up', { later: false, attachments: [] })
   })
 
   test("a session's box is called a message's, the launcher's a prompt's", () => {
@@ -192,7 +192,7 @@ describe('Composer (#721)', () => {
     const submit = screen.getByRole('button', { name: 'Send' })
     expect(submit.hasAttribute('disabled')).toBe(false)
     fireEvent.click(submit)
-    expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, attachments: [] })
   })
 
   test('a working agent\'s box offers Queue beside the send, with text only: it submits for later, and spins while that goes', async () => {
@@ -204,7 +204,7 @@ describe('Composer (#721)', () => {
     expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'after that, the docs' } })
     fireEvent.click(screen.getByRole('button', { name: 'Queue' }))
-    expect(onSubmit).toHaveBeenCalledWith('after that, the docs', { later: true, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('after that, the docs', { later: true, attachments: [] })
     view.rerender(<Composer files={[]} onSubmit={onSubmit} busy submitLabel="Send now" submitBusyLabel="Sending…" queueLabel="Queue" inAgent idleControl={<button type="button">Stop agent</button>} />)
     // Both are off while it goes; only the one pressed spins.
     const queue = screen.getByRole('button', { name: 'Queue' })
@@ -308,11 +308,11 @@ describe('Composer (#721)', () => {
     const { onSubmit } = renderComposer()
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'go' } })
     fireEvent.click(screen.getByText('editor-submit'))
-    expect(onSubmit).toHaveBeenCalledWith('go', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('go', { later: false, attachments: [] })
     // The latch against a double press holds until the first submit settled.
     await new Promise(resolve => setTimeout(resolve, 0))
     fireEvent.click(screen.getByText('editor-submit-later'))
-    expect(onSubmit).toHaveBeenLastCalledWith('go', { later: true, images: [] })
+    expect(onSubmit).toHaveBeenLastCalledWith('go', { later: true, attachments: [] })
   })
 
   test('while OpenAgent is not answering, nothing is sent, by the button or by the keyboard, and the text stays', async () => {
@@ -341,7 +341,7 @@ describe('Composer (#721)', () => {
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'ship it' } })
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false)
     fireEvent.click(screen.getByText('editor-submit'))
-    expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('ship it', { later: false, attachments: [] })
   })
 
   test('mirrors prompt changes out via onPromptChange', () => {
@@ -377,7 +377,7 @@ describe('Composer (#721)', () => {
     expect(onLoaded).toHaveBeenCalledWith('/work-queue', false)
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: '/work-queue now' } })
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(onSubmit).toHaveBeenCalledWith('/work-queue now', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('/work-queue now', { later: false, attachments: [] })
   })
 
   /** A module offering saved prompts, as `offered` holds them: deleting one takes it out; its panel saves at a press. */
@@ -458,7 +458,7 @@ describe('Composer (#721)', () => {
     sessionStorage.setItem('oa.pending-draft', 'carried from a ticket')
     const { onSubmit } = renderComposer({ submitLabel: 'Start session' })
     fireEvent.click(screen.getByRole('button', { name: /Start session/ }))
-    expect(onSubmit).toHaveBeenCalledWith('carried from a ticket', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('carried from a ticket', { later: false, attachments: [] })
     expect(sessionStorage.getItem('oa.pending-draft')).toBeNull() // taken once
   })
 
@@ -535,7 +535,7 @@ describe('Composer (#721)', () => {
     act(() => box.current!.append('the words it never read'))
     expect(localStorage.getItem('oa.draft:p1:run-2')).toBe('a new thought\n\nthe words it never read')
     fireEvent.click(screen.getByText('editor-submit'))
-    expect(onSubmit).toHaveBeenCalledWith('a new thought\n\nthe words it never read', { later: false, images: [] })
+    expect(onSubmit).toHaveBeenCalledWith('a new thought\n\nthe words it never read', { later: false, attachments: [] })
   })
 
   test('a browser that keeps nothing still has the draft in the box, and it is sent', () => {
@@ -550,7 +550,7 @@ describe('Composer (#721)', () => {
       expect(editorText()).toBe('a draft with nowhere to go')
       expect(onPromptChange).toHaveBeenLastCalledWith('a draft with nowhere to go')
       fireEvent.click(screen.getByText('editor-submit'))
-      expect(onSubmit).toHaveBeenCalledWith('a draft with nowhere to go', { later: false, images: [] })
+      expect(onSubmit).toHaveBeenCalledWith('a draft with nowhere to go', { later: false, attachments: [] })
     } finally {
       for (const spy of refused) spy.mockRestore()
     }
@@ -774,7 +774,7 @@ describe('images', () => {
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'What word is in it?' } })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, images: [kept(1)] })
+    expect(onSubmit).toHaveBeenCalledWith('What word is in it?', { later: false, attachments: [kept(1)] })
   })
 
   test('the send waits while an image is still being kept, and while one could not be, until its X takes it out', async () => {
@@ -793,7 +793,7 @@ describe('images', () => {
     expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Remove image 2' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, images: [kept(2)] })
+    expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [kept(2)] })
   })
 
   test('a keep OpenAgent refused says why on its tile; only one that never reached it asks whether OpenAgent is running', async () => {
@@ -827,15 +827,15 @@ describe('images', () => {
     const ref = createRef<ComposerHandle>()
     renderComposer({ inAgent: true, draftKey: 'p1:run-1', ref })
     paste([image()])
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-images:p1:run-1') ?? '[]')).toEqual([kept(4)]))
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-attachments:p1:run-1') ?? '[]')).toEqual([kept(4)]))
     cleanup()
     renderComposer({ inAgent: true, draftKey: 'p1:run-1', ref })
     expect(screen.getByRole('list', { name: 'Images' }).querySelector('img')!.getAttribute('src')).toBe(`/_images/${kept(4)}`)
     let draft: ReturnType<ComposerHandle['clear']> | undefined
     act(() => void (draft = ref.current!.clear()))
-    expect(draft!.images).toEqual([kept(4)])
+    expect(draft!.attachments).toEqual([kept(4)])
     expect(tiles()).toHaveLength(0)
-    expect(localStorage.getItem('oa.draft-images:p1:run-1')).toBeNull()
+    expect(localStorage.getItem('oa.draft-attachments:p1:run-1')).toBeNull()
     act(() => ref.current!.restore(draft!))
     expect(tiles()).toHaveLength(1)
   })
@@ -860,5 +860,77 @@ describe('images', () => {
     await screen.findByRole('dialog', { name: 'Image' })
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Image' })).toBeNull())
+  })
+})
+
+describe('files', () => {
+  const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  const keptImage = `${'1'.repeat(64)}.png`
+  const keptFile = (name: string) => `${'2'.repeat(64)}/${name}`
+  const drop = (files: File[]) => fireEvent.drop(box(), { dataTransfer: { files, types: ['Files'] } })
+  const sendImage = vi.fn()
+  const sendFile = vi.fn()
+  const renderComposer = (over: Partial<Parameters<typeof Composer>[0]> = {}, maxBytes?: number) => {
+    const onSubmit = vi.fn()
+    render(
+      <ModulesContext.Provider value={mountedOf({ options: { 'composer.images': [imageStore((_host, image) => sendImage(image.type))], 'composer.files': [fileStore((_host, file) => sendFile(file.name, file.data), maxBytes)] } })}>
+        <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />
+      </ModulesContext.Provider>,
+    )
+    return { onSubmit }
+  }
+
+  beforeEach(() => {
+    sendImage.mockReset()
+    sendFile.mockReset()
+    URL.createObjectURL = vi.fn(() => 'blob:image')
+    URL.revokeObjectURL = vi.fn()
+  })
+
+  test('a dropped PDF is a tile beside the images, by its name and size, kept as it is; the send names both', async () => {
+    sendImage.mockResolvedValue({ ok: true, name: keptImage })
+    sendFile.mockResolvedValue({ ok: true, name: keptFile('spec.pdf') })
+    const { onSubmit } = renderComposer({ inAgent: true })
+    const pdf = new File(['%PDF-1.7 '.repeat(300)], 'spec.pdf', { type: 'application/pdf' })
+    drop([new File([PNG], 'shot.png', { type: 'image/png' }), pdf])
+    const row = screen.getByRole('list', { name: 'Attachments' })
+    expect(box().contains(row)).toBe(true)
+    expect(within(row).getByText('spec.pdf')).toBeTruthy()
+    expect(within(row).getByText('2.6 KB')).toBeTruthy()
+    await waitFor(() => expect(sendFile).toHaveBeenCalledWith('spec.pdf', pdf))
+    expect(sendImage).toHaveBeenCalledWith('image/png')
+    // Kept, it downloads from the store.
+    expect((await screen.findByRole('link', { name: 'Download spec.pdf' })).getAttribute('href')).toBe(`/_files/${keptFile('spec.pdf')}`)
+    expect(screen.queryByText('Only images go with a message.')).toBeNull()
+    fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Read these' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).toHaveBeenCalledWith('Read these', { later: false, attachments: [keptImage, keptFile('spec.pdf')] })
+  })
+
+  test('an image the agent cannot read goes as a file; one past the bound says so on its tile and holds the send until its X takes it out', async () => {
+    sendFile.mockResolvedValue({ ok: true, name: keptFile('scan.heic') })
+    const { onSubmit } = renderComposer({ inAgent: true }, 1024 * 1024)
+    fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'Look' } })
+    drop([new File(['heic'], 'scan.heic', { type: 'image/heic' })])
+    await waitFor(() => expect(sendFile).toHaveBeenCalledWith('scan.heic', expect.any(File)))
+    drop([new File([new Uint8Array(2 * 1024 * 1024)], 'logs.zip', { type: 'application/zip' })])
+    expect(await screen.findByRole('group', { name: 'logs.zip: The file is larger than 1 MB' })).toBeTruthy()
+    expect(sendFile).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove logs.zip' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [keptFile('scan.heic')] })
+  })
+
+  test('the box keeps its files with its draft across a reload, a tile each by its name', async () => {
+    sendFile.mockResolvedValue({ ok: true, name: keptFile('report.pdf') })
+    renderComposer({ inAgent: true, draftKey: 'p1:run-2' })
+    drop([new File(['%PDF'], 'report.pdf', { type: 'application/pdf' })])
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('oa.draft-attachments:p1:run-2') ?? '[]')).toEqual([keptFile('report.pdf')]))
+    cleanup()
+    renderComposer({ inAgent: true, draftKey: 'p1:run-2' })
+    expect(screen.getByRole('link', { name: 'Download report.pdf' }).getAttribute('href')).toBe(`/_files/${keptFile('report.pdf')}`)
   })
 })

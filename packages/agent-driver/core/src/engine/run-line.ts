@@ -3,6 +3,7 @@ import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/hooks/co
 import { byOf, contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '@openagt/hooks'
 import type { SessionProject } from '@openagt/git-branches'
 import { isAgentImage } from '../images.js'
+import { isFileName } from '../files.js'
 import { isPublish, NO_PUBLISH, PUBLISH_LEVELS, type Publish } from './records.js'
 
 /**
@@ -28,6 +29,7 @@ export const RUN_FLAGS = {
   publish: { type: 'string' },
   attach: { type: 'string' },
   image: { type: 'string', multiple: true },
+  file: { type: 'string', multiple: true },
   started: { type: 'string' },
   base: { type: 'string' },
   'pr-base': { type: 'string' },
@@ -66,13 +68,14 @@ export interface RunLine {
   calledBy?: string
   context?: ContextPick
   images: string[]
+  files: string[]
   projects?: SessionProject[]
 }
 
 /**
  * Read `args`, the arguments of `run` (after the command's name), and refuse, as a usage error,
  * what no run takes whatever its machine: flags that do not go together, values no flag takes.
- * What depends on the machine (a coding agent, an image kept, a repo, the environment) is the
+ * What depends on the machine (a coding agent, an image or a file kept, a repo, the environment) is the
  * command's to check.
  */
 export function readRunLine(args: string[]): RunLine {
@@ -109,12 +112,16 @@ export function readRunLine(args: string[]): RunLine {
   const notAnImage = images.find(name => !isAgentImage(name))
   if (notAnImage !== undefined) throw new UsageError(`--image names a PNG, JPEG, GIF or WebP image of the image store, like <sha256>.png: not ${JSON.stringify(notAnImage)}`)
   if (images.length > 0 && values.answer !== undefined) throw new UsageError('--answer takes no --image: images go with a text')
+  const files = values.file ?? []
+  const notAFile = files.find(name => !isFileName(name))
+  if (notAFile !== undefined) throw new UsageError(`--file names a file of the file store, like <sha256>/report.pdf: not ${JSON.stringify(notAFile)}`)
+  if (files.length > 0 && values.answer !== undefined) throw new UsageError('--answer takes no --file: files go with a text')
   if (values.attach !== undefined && !values.attach.trim()) throw new UsageError('--attach needs a text')
   const projects = values.projects !== undefined ? projectsFlag(values.projects) : undefined
   if (values.started !== undefined && (values.id === undefined || Number.isNaN(Date.parse(values.started)))) throw new UsageError('--started is the time a run spawned with --id was asked for, like 2026-10-09T10:00:00.000Z')
   if (values.resume === undefined && positionals[0] === undefined) throw new UsageError('expected 1 argument(s), got 0')
   if (values.detach && values.id !== undefined) throw new UsageError('--detach takes no --id: the run\'s id is minted and answered')
-  return { positionals, values, ...(publish !== undefined ? { publish } : {}), noLevel, ...(calledBy !== undefined ? { calledBy } : {}), ...(context !== undefined ? { context } : {}), images, ...(projects !== undefined ? { projects } : {}) }
+  return { positionals, values, ...(publish !== undefined ? { publish } : {}), noLevel, ...(calledBy !== undefined ? { calledBy } : {}), ...(context !== undefined ? { context } : {}), images, files, ...(projects !== undefined ? { projects } : {}) }
 }
 
 type Options = Record<string, { type: 'string' | 'boolean' }>

@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeDriver } from './fake.js'
-import { appendInbox, takeInbox } from './inbox.js'
+import { appendInbox, steeredMessage, takeInbox } from './inbox.js'
 import type { Question, DriverEvent } from '@openagt/hooks'
 
 // The transport and the log, through the fake driver: what reaches a running agent, what the
@@ -163,6 +163,39 @@ test('images go with their own prompt alone: an inbox line carries its own, and 
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('files go with their own prompt alone, the agent told where each is; a line naming a path for one is dropped', async () => {
+  const dir = await scratch()
+  try {
+    const inbox = join(dir, 'inbox.jsonl')
+    const events: DriverEvent[] = []
+    const spec = `${'a'.repeat(64)}/spec.pdf`
+    const logs = `${'b'.repeat(64)}/logs.zip`
+    const session = await new FakeDriver({ turns: [{ text: 'Read.' }, { text: 'Unpacked.' }, { text: 'Done.' }] }).start({ cwd: dir, onEvent: e => events.push(e) })
+    await appendInbox(inbox, { kind: 'message', text: 'And these logs?', files: [logs] })
+    await appendInbox(inbox, { kind: 'message', text: 'Thanks.' })
+    await (await import('node:fs/promises')).appendFile(inbox, `${JSON.stringify({ kind: 'message', text: 'sneaky', files: ['/etc/passwd'] })}\n`)
+    await session.prompt('Read the spec', { inbox, files: [spec] })
+    assert.deepEqual(events.filter(e => e.type === 'start'), [
+      { type: 'start', prompt: 'Read the spec', files: [spec] },
+      { type: 'start', prompt: 'And these logs?', files: [logs] },
+      { type: 'start', prompt: 'Thanks.' },
+    ])
+    assert.match(session.prompts[0]!, /^Read the spec\n\nThe file this message goes with, kept on this computer outside your working folder .*:\n- .*\/[0-9a-f]{64}\/spec\.pdf$/)
+    assert.match(session.prompts[1]!, /^And these logs\?\n\nThe file .*\n- .*\/logs\.zip$/)
+    assert.equal(session.prompts[2], 'Thanks.')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a message the agent is handed while it works is told where its own files are, not the files of the prompt it came during', async () => {
+  const spec = `${'a'.repeat(64)}/spec.pdf`
+  const logs = `${'b'.repeat(64)}/logs.zip`
+  const sent = await steeredMessage({ kind: 'message', text: 'And these logs?', files: [logs] }, { files: [spec], added: 'Commit your work.' })
+  assert.match(sent.words, /^And these logs\?\n\nThe file this message goes with, .*\n- .*\/logs\.zip\n\nCommit your work\.$/)
+  assert.ok(!sent.words.includes('spec.pdf'))
 })
 
 test('a sentence added after a prompt follows every inbox line that prompt goes on to send', async () => {

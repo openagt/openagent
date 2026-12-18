@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent, type PromptExtras } from './session-support.js'
-import { appendInbox, imagesOf, takeInbox } from './inbox.js'
+import { appendInbox, attachmentsOf, takeInbox } from './inbox.js'
 import { FOR_RESTART, byField, type By, type DriverEvent, type DriverTurn, type InboxLine, type PartLength, type PromptLine } from '@openagt/hooks'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
@@ -103,6 +103,7 @@ export interface SteeredMessage {
   text: string
   words: string
   images?: string[]
+  files?: string[]
   attached?: string
   attachedParts?: PartLength[]
   added?: string
@@ -365,7 +366,7 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
   const steer = async (message: Extract<PromptLine, { kind: 'message' }> & { id: string }) => {
     if (over || cancelled.has(message.id)) return
     const sent = steered ? await steered(message) : { words: message.text }
-    if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, ...sent, ...imagesOf(message), ...byField(message.by) })
+    if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, ...sent, ...attachmentsOf(message), ...byField(message.by) })
   }
   /** Whether the message `id` waits held for the turn's end. */
   const queued = (id: string): boolean => taken.some(one => one.kind === 'message' && one.later && one.id === id) && !cancelled.has(id) && !landed.has(id)
@@ -401,7 +402,7 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
       // Named, so the agent's reading it can be told apart from its other messages.
       const named = line.kind === 'message' && line.id === undefined ? { ...line, id: randomUUID() } : line
       taken.push(named)
-      if (named.kind === 'message' && named.later && named.id !== undefined) emit({ type: 'queued', id: named.id, text: named.text, ...imagesOf(named) })
+      if (named.kind === 'message' && named.later && named.id !== undefined) emit({ type: 'queued', id: named.id, text: named.text, ...attachmentsOf(named) })
       if (named.kind === 'message' && !named.later && named.id !== undefined) await steer({ ...named, id: named.id })
     }
   }

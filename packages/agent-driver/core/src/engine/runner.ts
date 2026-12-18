@@ -1,3 +1,4 @@
+import { attachments } from '../inbox.js'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -63,6 +64,7 @@ export function runArgs(run: SpawnedRun): string[] {
   // One argument, flag and text: a text that opens with a dash would read as a flag of its own.
   if (run.attached !== undefined) args.push(`--attach=${run.attached}`)
   for (const image of run.images ?? []) args.push('--image', image)
+  for (const file of run.files ?? []) args.push('--file', file)
   if (run.base !== undefined) args.push('--base', run.base)
   if (run.prBase !== undefined) args.push('--pr-base', run.prBase)
   if (run.branch !== undefined) args.push('--branch', run.branch)
@@ -100,6 +102,8 @@ export interface SpawnedResume {
   text?: string
   /** The images the text goes with, by their names in this computer's image store. */
   images?: string[]
+  /** The files the text goes with, by their names in this computer's file store. */
+  files?: string[]
   answer?: string
   model?: string
   effort?: string
@@ -127,6 +131,7 @@ export function resumeArgs(run: SpawnedResume): string[] {
   if (run.text !== undefined) args.push(run.text)
   if (run.inbox) args.push('--inbox')
   for (const image of run.images ?? []) args.push('--image', image)
+  for (const file of run.files ?? []) args.push('--file', file)
   if (run.answer !== undefined) args.push('--answer', run.answer)
   if (run.model !== undefined) args.push('--model', run.model)
   if (run.effort !== undefined) args.push('--effort', run.effort)
@@ -361,7 +366,7 @@ export async function resumeProject(
     modules,
     ...(opts.text !== undefined ? { text: opts.text } : {}),
     ...(opts.inbox ? { inbox: true as const } : {}),
-    ...(opts.images !== undefined ? { images: opts.images } : {}),
+    ...attachments(opts),
     ...(opts.answer !== undefined ? { answer: opts.answer } : {}),
     ...(opts.model !== undefined ? { model: opts.model } : {}),
     ...(opts.effort !== undefined ? { effort: opts.effort } : {}),
