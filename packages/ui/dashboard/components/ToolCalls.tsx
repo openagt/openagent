@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/hooks'
-import { Brain, ChevronRight, Eye, Globe, Hammer, Search, SquarePen, Terminal, Wrench, Zap, type LucideIcon } from 'lucide-react'
+import { Brain, ChevronRight, Eye, Globe, GraduationCap, Hammer, Search, SquarePen, Terminal, Wrench, type LucideIcon } from 'lucide-react'
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'
 import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
@@ -70,7 +70,7 @@ export function Dots() {
 
 // The small mark in front of a step, as T3 Code's rows have one: what kind of step it is, read
 // before its words.
-const KIND_ICONS: Record<CallKind, LucideIcon> = { command: Terminal, read: Eye, edit: SquarePen, search: Search, find: Search, web: Globe, skill: Zap, other: Wrench }
+const KIND_ICONS: Record<CallKind, LucideIcon> = { command: Terminal, read: Eye, edit: SquarePen, search: Search, find: Search, web: Globe, skill: GraduationCap, other: Wrench }
 
 // The mark has a column of its own, the words start after it, as T3 Code's rows are laid out; a step that failed has it in a dim red, and says so to a screen reader by its row's name.
 export function StepIcon({ icon: Icon, failed = false }: { icon: LucideIcon; failed?: boolean }) {

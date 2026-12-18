@@ -1,5 +1,5 @@
 import { Fragment, useEffect } from 'react'
-import { Check, Puzzle, Settings2 } from 'lucide-react'
+import { Check, GraduationCap, Settings2 } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -143,7 +143,7 @@ function SessionSkills({ names, tip }: { names: readonly string[]; tip: string }
   const rest = names.slice(SKILLS_IN_VIEW)
   // Its label by the first line of names, which wrap between names, never inside one.
   return (
-    <SetupRow icon={<Puzzle aria-hidden />} label="Skills" className="items-baseline">
+    <SetupRow icon={<GraduationCap aria-hidden />} label="Skills" className="items-baseline">
       <Tooltip>
         <TooltipTrigger render={<span tabIndex={0} className="focus-ring min-w-0 rounded-sm text-sm" />}>
           {shown.length === 0
@@ -235,7 +235,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
         ))
       : undefined
   return (
-    <SetupLine icon={<Puzzle aria-hidden />} label="Skills" lead={chips} value={<span className="tabular-nums">{where === 'launcher' ? `${count} skill${count === 1 ? '' : 's'}` : count}</span>} disabled={busy} className="min-w-[16rem]">
+    <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={<span className="tabular-nums">{where === 'launcher' ? `${count} skill${count === 1 ? '' : 's'}` : count}</span>} disabled={busy} className="min-w-[16rem]">
       <DropdownMenuGroup>
         <DropdownMenuLabel>{editor ? 'Plugins, this profile' : 'Plugins, this session'}</DropdownMenuLabel>
         {choices.plugins.length === 0 ? (
@@ -312,7 +312,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
             </DropdownMenuItem>
           )}
           <DropdownMenuItem onClick={() => host.openPage('skills', [], projectId)}>
-            <Puzzle className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+            <GraduationCap className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
             Install or see skills…
           </DropdownMenuItem>
         </>
