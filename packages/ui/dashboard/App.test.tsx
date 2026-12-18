@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createElement, useContext, useRef, useState } from 'react'
+import { createElement, useContext, useEffect, useRef, useState } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
+import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { holdEntry } from './lib/use-route.js'
 import { inPlace } from './lib/in-place.js'
@@ -62,10 +62,13 @@ vi.mock('./components/SettingsPage.js', async () => {
         ),
     )
   }
+  const entries = { yours: ['Accounts', 'Appearance'].map(title => ({ id: title.toLowerCase(), title, icon: () => null })), tabsOf: () => [] }
   return {
     SettingsList: ({ onEntry, closed }: { onEntry: (entry: string) => void; closed?: boolean }) =>
       createElement('div', null, createElement('p', null, 'the settings list'), createElement('span', { 'data-testid': 'settings-closed' }, String(closed ?? false)), createElement('button', { onClick: () => onEntry('agent') }, 'Agent, in the list')),
     SettingsMain: StandIn,
+    // Two of the person's entries, as the jump lists them: the same each read, as the hook's own memo keeps them.
+    useSettingsEntries: () => entries,
   }
 })
 // A project's launcher, stood in for: its press removes the project as the projects module's Remove project does, and another picks the project `app` in its box.
@@ -118,7 +121,7 @@ vi.mock('./components/AgentView.js', async importOriginal => {
 const { App } = await import('./App.js')
 const { Dialog } = await import('./components/ui/dialog.js')
 
-const PROJECT = { id: 'app-abc', path: '/work/app', name: 'app' }
+const PROJECT = { id: 'app-abc', path: '/work/app', name: 'app', addedAt: '2026-01-01T00:00:00.000Z' }
 
 /** A module's browser part the loader imports like a real one: a data URL whose default export is a definition that fills `views`. */
 function moduleModule(key: string, ...views: UiView[]): string {
@@ -432,6 +435,40 @@ describe('module pages in the shell (#1774)', () => {
     render(<App />)
     expect(await screen.findByText('No such page')).toBeTruthy()
     expect(screen.getByText('a popup of @acme/overlay')).toBeTruthy()
+  })
+
+  test("a banner of this computer's module takes the strip across the top while it says it shows, the first that does alone; the page keeps the strip's room only then; a project's package fills none", async () => {
+    const shows = new Map<string, (shown: boolean) => void>()
+    function Banner({ shown }: UiBannerProps) {
+      const { package: name } = useModuleHost()
+      useEffect(() => void shows.set(name, shown), [name, shown])
+      return createElement('p', null, `a banner of ${name}`)
+    }
+    answerShell([
+      { package: '@acme/first', url: moduleModule('__firstBanner', { place: 'app.banner', id: 'banner', View: Banner }), projects: [], computer: true },
+      { package: '@acme/second', url: moduleModule('__secondBanner', { place: 'app.banner', id: 'banner', View: Banner }), projects: [], computer: true },
+      { package: '@acme/logs', url: moduleModule('__logsBanner', { place: 'app.banner', id: 'banner', View: Banner }), projects: [PROJECT.id] },
+    ])
+    render(<App />)
+    await waitFor(() => expect(shows.size).toBe(2))
+    expect(shows.has('@acme/logs')).toBe(false)
+    const strip = () => (document.querySelector('[data-slot=sidebar-wrapper]') as HTMLElement).style.getPropertyValue('--top-banner')
+    const wrapper = (name: string) => screen.getByText(`a banner of ${name}`).closest('.contents, .hidden')!.className
+    // Mounted, each says whether it shows; none does yet, so none is in view and the page takes the whole height.
+    expect(wrapper('@acme/first')).toBe('hidden')
+    expect(wrapper('@acme/second')).toBe('hidden')
+    expect(strip()).toBe('')
+    act(() => shows.get('@acme/second')!(true))
+    expect(wrapper('@acme/second')).toBe('contents')
+    expect(strip()).toBe('2.25rem')
+    act(() => shows.get('@acme/first')!(true))
+    expect([wrapper('@acme/first'), wrapper('@acme/second')]).toEqual(['contents', 'hidden'])
+    act(() => {
+      shows.get('@acme/first')!(false)
+      shows.get('@acme/second')!(false)
+    })
+    expect([wrapper('@acme/first'), wrapper('@acme/second')]).toEqual(['hidden', 'hidden'])
+    expect(strip()).toBe('')
   })
 
   test('a URL no installed module claims says so once the modules are loaded', async () => {
@@ -901,7 +938,7 @@ describe('module cards on the Overview (#1818)', () => {
 })
 
 describe('the project select (#1513)', () => {
-  const OTHER = { id: 'site-def', path: '/work/site', name: 'site' }
+  const OTHER = { id: 'site-def', path: '/work/site', name: 'site', addedAt: '2026-02-01T00:00:00.000Z' }
   const url = () => window.location.pathname + window.location.search
 
   function answerTwo(): void {
@@ -1097,6 +1134,32 @@ describe('the project select (#1513)', () => {
     window.history.back()
     await waitFor(() => expect(url()).toBe('/site'))
     expect(screen.queryByText(/the settings page/)).toBeNull()
+  })
+
+  test("an entry of Settings picked in the jump opens as Settings' own rows open one: over the page, on its project, another in its place, and closed the page is back (#2845)", async () => {
+    answerTwo()
+    // The jump reads every run as it opens.
+    answers.set('onAllAgents', () => [])
+    window.history.replaceState(null, '', '/site')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
+    const jump = async (typed: string) => {
+      fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
+      const input = await screen.findByRole('combobox', { name: 'Jump to' })
+      fireEvent.change(input, { target: { value: typed } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Jump to' })).toBeNull())
+    }
+    await jump('acc')
+    expect(url()).toBe('/settings/accounts')
+    expect(await screen.findByText("the settings page on 'accounts'")).toBeTruthy()
+    expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
+    const steps = window.history.length
+    await jump('appea')
+    expect(url()).toBe('/settings/appearance')
+    expect(window.history.length).toBe(steps)
+    fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
+    await waitFor(() => expect(url()).toBe('/site/logs'))
   })
 
   test("Settings opened by its address, on a first visit, waits for the projects: it opens on the address's project, named by its id in an old link and by its address once read", async () => {

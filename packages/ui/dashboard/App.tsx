@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from 'react'
 import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onProjectFiles, onWaiting } from './rpc/reads.js'
 import { sendStart } from './rpc/control.js'
@@ -516,6 +516,21 @@ export function App() {
   // under it would only repeat one part, so a run's view is told the stream is lost only then.
   const daemon = useDaemonHealth()
   const healthy = daemon === 'answering'
+  // The modules' lines across the top (`app.banner`), each saying whether it shows: the first that
+  // does takes the room the daemon's banner takes, under nothing but that one.
+  const banners = modules.views['app.banner']
+  const [bannersShown, setBannersShown] = useState<ReadonlySet<string>>(() => new Set())
+  const shownBy = useRef(new Map<string, (shown: boolean) => void>())
+  const bannerShown = useCallback((key: string) => {
+    let said = shownBy.current.get(key)
+    if (!said) {
+      said = shown => setBannersShown(was => (was.has(key) === shown ? was : shown ? new Set([...was, key]) : new Set([...was].filter(one => one !== key))))
+      shownBy.current.set(key, said)
+    }
+    return said
+  }, [])
+  const bannerKey = (banner: { package: string; id: string }) => `${banner.package}:${banner.id}`
+  const firstBanner = healthy ? banners.map(bannerKey).find(key => bannersShown.has(key)) : undefined
   // An update of OpenAgent, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
   const updateNotice = useUpdateNoticeOf(!healthy)
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
@@ -758,9 +773,9 @@ export function App() {
     <UpdateNoticeContext.Provider value={updateNotice}>
     {/* As tall as what the screen shows, never taller: a phone's 100vh reaches under its browser's
         bars, and the page then scrolled around the column that scrolls. */}
-    {/* `--top-banner`: the height of the daemon's banner while it shows, which a page that scrolls
+    {/* `--top-banner`: the height of the banner across the top while one shows (the daemon's, else a module's), which a page that scrolls
         as a page starts its pinned sidebar under, as every other page has it above its sidebar. */}
-    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
+    <SidebarProvider open={!sidebarHidden} onOpenChange={keepOpen} className={pageScrolls ? 'min-h-dvh flex-col' : 'fixed inset-x-0 top-(--shown-top,0px) h-(--shown-height,100dvh) min-h-0 flex-col overflow-hidden'} style={{ '--sidebar-width': `${sidebarWidth + RAIL_WIDTH}px`, ...(healthy && firstBanner === undefined ? {} : { '--top-banner': '2.25rem' }) } as CSSProperties}>
       {/* The top navbar is gone (#772 follow-up): its brand, global nav and utility controls moved
           into the sidebar (AgentHistory), so the workspace and the panes get the full height. */}
       {!healthy && (
@@ -786,6 +801,15 @@ export function App() {
           </div>
         </TopStrip>
       )}
+      {/* The modules' banners, drawn while OpenAgent answers: each mounted, so it can say when it shows, the first that does alone in view. */}
+      {healthy &&
+        banners.map(banner => (
+          <div key={bannerKey(banner)} className={bannerKey(banner) === firstBanner ? 'contents' : 'hidden'}>
+            <ModuleSlot package={banner.package} label={`${banner.package} banner`}>
+              <banner.View shown={bannerShown(bannerKey(banner))} pinned={pageScrolls} />
+            </ModuleSlot>
+          </div>
+        ))}
       {/* The workspace row is fixed-height: each column scrolls internally, so the row itself
           must never scroll. overflow-hidden clips any stray horizontal bleed (no page X-scroll).
           `relative` is load-bearing (#904): overflow only clips a descendant this box is the
@@ -913,7 +937,8 @@ export function App() {
         scope={scope}
         here={route}
         hrefOf={hrefOf}
-        go={go}
+        // An entry of Settings picked (#2845) opens as Settings' own rows open one.
+        go={to => (to.settings !== undefined ? showSettings(to.settings, to.settingsItem) : go(to))}
       />
     </SidebarProvider>
     </UpdateNoticeContext.Provider>

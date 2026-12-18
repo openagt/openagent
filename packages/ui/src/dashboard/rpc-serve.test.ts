@@ -116,7 +116,7 @@ test('a call that is not sent as JSON is refused before its handler runs: what a
     for (const type of ['text/plain', 'application/x-www-form-urlencoded', 'multipart/form-data; boundary=x', 'application/jsonp', undefined]) {
       const res = await fetch(`${server.url}/_rpc/sendStart`, {
         method: 'POST',
-        headers: { origin: 'http://localhost:3000', ...(type !== undefined ? { 'content-type': type } : {}) },
+        headers: { ...(type !== undefined ? { 'content-type': type } : {}) },
         body: JSON.stringify(['p1', 'do a thing', 'build']),
       })
       assert.equal(res.status, 415, String(type))
@@ -125,6 +125,10 @@ test('a call that is not sent as JSON is refused before its handler runs: what a
     assert.equal(started, 0)
     const json = await fetch(`${server.url}/_rpc/sendStart`, { method: 'POST', headers: { 'content-type': 'Application/JSON; charset=utf-8' }, body: JSON.stringify(['p1', 'do a thing', 'build']) })
     assert.equal(json.status, 200)
+    assert.equal(started, 1)
+    // A page another program serves on this computer says whose it is, and is refused whatever it sends.
+    const elsewhere = await fetch(`${server.url}/_rpc/sendStart`, { method: 'POST', headers: { origin: 'http://localhost:3000', 'content-type': 'application/json' }, body: JSON.stringify(['p1', 'do a thing', 'build']) })
+    assert.equal(elsewhere.status, 403)
     assert.equal(started, 1)
     // The question a browser asks first is never answered with a yes.
     const asked = await fetch(`${server.url}/_rpc/sendStart`, { method: 'OPTIONS', headers: { origin: 'http://localhost:3000', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } })

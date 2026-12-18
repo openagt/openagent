@@ -17,6 +17,8 @@ export const ADDRESS = INSTALLED_ADDRESS
  * publishes there, say), as a rule for `127.0.0.1` would.
  */
 export const LOOPBACK_ADDRESS = '127.0.0.42'
+/** The port OpenAgent answers on, on this computer and in the VM `@openagt/safe` makes. */
+export const DASHBOARD_PORT = 4200
 
 /** The end of the hosts line the install adds, which is how the uninstall finds it again. */
 export const HOSTS_MARK = '# OpenAgent'

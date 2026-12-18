@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
 import { AccountsSettings } from './Accounts.js'
 import { ArrowLeft, ArrowUpCircle, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
@@ -47,16 +47,24 @@ import { SettingsFootContext } from './SettingsRows.js'
 // a way back to it.
 
 /** One entry of the list or of a project's tabs: the dashboard's own, or one a package adds. */
-interface Entry {
+export interface Entry {
   id: string
   /** Its place among its neighbours, lower first: a package's entry says its own, 50 when unsaid. */
   order?: number
   title: string
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
-  /** The entry's settings. */
-  body: ReactNode
+  /** The entry's settings, drawn where it is shown. */
+  body: (at: EntryAt) => ReactNode
   /** What its row shows at its end: a status of the entry's (Updates: an update of OpenAgent, going or not seen yet; a module's entry, an update pressed there). */
   status?: ReactNode
+}
+
+/** What an entry's settings are drawn with. */
+interface EntryAt {
+  projects: ProjectSummary[]
+  /** The page inside the entry a link opened it at; never a project's entry's, whose item is the project. */
+  item: string | undefined
+  onEntry: SettingsProps['onEntry']
 }
 
 export interface SettingsProps {
@@ -75,40 +83,51 @@ export interface SettingsProps {
   closed?: boolean
 }
 
+/**
+ * Settings' entries: the person's and this computer's, in the list's order, and each project's tabs: a
+ * computer's entry about each project, its plugins, and its own packages' entries. Settings draws them;
+ * the jump lists them.
+ */
+export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: ProjectSummary) => Entry[] } {
+  const mounted = useMountedModules().views['settings.section']
+  const label = useProjectLabel()
+  return useMemo(() => {
+    const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
+      const Body = section.View
+      return {
+        id: section.id,
+        ...(section.order !== undefined ? { order: section.order } : {}),
+        title: section.title,
+        icon: section.icon,
+        status: <EntryUpdateMark entry={section.id} />,
+        body: ({ item }) => (
+          <ModuleSlot package={section.package} label={`${section.title} settings`}>
+            {/* A project's entry is drawn for its project; the item a link opens it at is the project, so it is the person's entries' alone. */}
+            <Body projects={project ? projectsHaving([project.id], [project]) : []} {...(!project && item !== undefined ? { item } : {})} />
+          </ModuleSlot>
+        ),
+      }
+    }
+    // Sorted once more with the dashboard's own: a package's entries are in their order already, and at the same number the dashboard's stands first.
+    const byOrder = (a: Entry, b: Entry): number => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
+    return {
+      // The person's and this computer's: a computer's package's own, and a project's package's entry that is the person's (GitHub's users and organizations).
+      yours: [...OWN_ENTRIES, ...mounted.filter(section => section.person === true || (section.computer && !section.project)).map(section => moduleEntry(section, null))].sort(byOrder),
+      tabsOf: project =>
+        [
+          { id: PLUGINS_SETTINGS, order: 15, title: 'Plugins', icon: Blocks, body: () => <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
+          ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
+        ].sort(byOrder),
+    }
+  }, [mounted, label])
+}
+
 /** What both of Settings' parts read: its entries, the project shown and its tabs, the entry shown. */
 function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = false }: SettingsProps) {
-  const mounted = useMountedModules().views['settings.section']
   const phone = useIsMobile()
   const listOnly = phone && entry === ''
   const label = useProjectLabel()
-  const own = useOwnEntries({ projects, onEntry })
-
-  const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
-    const Body = section.View
-    return {
-      id: section.id,
-      ...(section.order !== undefined ? { order: section.order } : {}),
-      title: section.title,
-      icon: section.icon,
-      status: <EntryUpdateMark entry={section.id} />,
-      body: (
-        <ModuleSlot package={section.package} label={`${section.title} settings`}>
-          {/* A project's entry is drawn for its project; the item a link opens it at is the project, so it is the person's entries' alone. */}
-          <Body projects={project ? projectsHaving([project.id], [project]) : []} {...(!project && openItem !== undefined && section.id === entry ? { item: openItem } : {})} />
-        </ModuleSlot>
-      ),
-    }
-  }
-  // Sorted once more with the dashboard's own: a package's entries are in their order already, and at the same number the dashboard's stands first.
-  const byOrder = (a: Entry, b: Entry): number => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER)
-  // The person's and this computer's: a computer's package's own, and a project's package's entry that is the person's (GitHub's users and organizations).
-  const yours = [...own, ...mounted.filter(section => section.person === true || (section.computer && !section.project)).map(section => moduleEntry(section, null))].sort(byOrder)
-  /** A project's tabs: a computer's entry about each project, its plugins, and its own packages' entries. */
-  const tabsOf = (project: ProjectSummary): Entry[] =>
-    [
-      { id: PLUGINS_SETTINGS, order: 15, title: 'Plugins', icon: Blocks, body: <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
-      ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
-    ].sort(byOrder)
+  const { yours, tabsOf } = useSettingsEntries()
 
   // An entry of the person's and a project's tab can share an id (Plugins: every project's, and one project's,
   // #2846): the address naming a project that has the tab is that tab; with none, the person's entry.
@@ -273,7 +292,7 @@ export function SettingsMain(props: SettingsProps) {
           {/* Keyed by the project too: an entry's reads and picks are of the project it was drawn for. */}
           <div key={`${current.id}/${project?.id ?? ''}`}>
             <SettingsFootContext.Provider value={foot}>
-              <InSection>{current.body}</InSection>
+              <InSection>{current.body({ projects: props.projects, item: current.id === entry ? openItem : undefined, onEntry })}</InSection>
             </SettingsFootContext.Provider>
           </div>
         </div>
@@ -287,53 +306,50 @@ export function SettingsMain(props: SettingsProps) {
 }
 
 /** The dashboard's own entries: how it looks, the accounts its work goes as, the team that shares this machine, the plugins, OpenAgent's update, the keys. */
-function useOwnEntries({ projects, onEntry }: Pick<SettingsProps, 'projects' | 'onEntry'>): Entry[] {
-  return [
-    {
-      id: 'appearance',
-      order: 20,
-      title: 'Appearance',
-      icon: Palette,
-      body: <AppearanceSettings />,
-    },
-    {
-      // Every account OpenAgent's work goes as (his ask, 11-28: in Settings, not a page of its own).
-      id: ACCOUNTS_SETTINGS,
-      order: 41,
-      title: 'Accounts',
-      icon: KeyRound,
-      body: <AccountsSettings />,
-    },
-    {
-      id: TEAM_SETTINGS,
-      order: 42,
-      title: 'Team',
-      icon: Users,
-      body: <TeamSettings />,
-    },
-    {
-      id: PLUGINS_SETTINGS,
-      order: 45,
-      title: 'Plugins',
-      icon: Blocks,
-      body: <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_SETTINGS, id)} />,
-    },
-    {
-      // OpenAgent's own update, from a git checkout (#2452).
-      id: 'updates',
-      order: 70,
-      title: 'Updates',
-      icon: ArrowUpCircle,
-      body: <UpdateSettings />,
-      status: <UpdateRowMark />,
-    },
-    {
-      id: SHORTCUTS_ENTRY,
-      order: 80,
-      title: 'Keyboard shortcuts',
-      icon: Keyboard,
-      body: <ShortcutList />,
-    },
-  ]
-}
-
+const OWN_ENTRIES: Entry[] = [
+  {
+    id: 'appearance',
+    order: 20,
+    title: 'Appearance',
+    icon: Palette,
+    body: () => <AppearanceSettings />,
+  },
+  {
+    // Every account OpenAgent's work goes as (his ask, 11-28: in Settings, not a page of its own).
+    id: ACCOUNTS_SETTINGS,
+    order: 41,
+    title: 'Accounts',
+    icon: KeyRound,
+    body: () => <AccountsSettings />,
+  },
+  {
+    id: TEAM_SETTINGS,
+    order: 42,
+    title: 'Team',
+    icon: Users,
+    body: () => <TeamSettings />,
+  },
+  {
+    id: PLUGINS_SETTINGS,
+    order: 45,
+    title: 'Plugins',
+    icon: Blocks,
+    body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_SETTINGS, id)} />,
+  },
+  {
+    // OpenAgent's own update, from a git checkout (#2452).
+    id: 'updates',
+    order: 70,
+    title: 'Updates',
+    icon: ArrowUpCircle,
+    body: () => <UpdateSettings />,
+    status: <UpdateRowMark />,
+  },
+  {
+    id: SHORTCUTS_ENTRY,
+    order: 80,
+    title: 'Keyboard shortcuts',
+    icon: Keyboard,
+    body: () => <ShortcutList />,
+  },
+]

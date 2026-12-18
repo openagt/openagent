@@ -384,6 +384,10 @@ export { PathStrip } from '../components/PathStrip.js'
 export { Dialog, BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '../components/ui/dialog.js'
 // A question that is a dialog of its own, drawn as the module draws it: the same Base UI as the dashboard's confirmations.
 export { AlertDialog } from '@base-ui/react/alert-dialog'
+// The press that does an item's fix, as the dashboard's own needs-you list does it: its action, its page, or a settings section.
+export { useAttentionFixes } from '../components/Attention.js'
+// A line across the window's top, as an `app.banner` draws it.
+export { TopStrip } from '../components/TopStrip.js'
 export { useCodingAgents, type CodingAgent } from '../lib/agents.js'
 export { effortLabel } from '../lib/effort.js'
 export { FocusHome } from '../lib/focus-home.js'

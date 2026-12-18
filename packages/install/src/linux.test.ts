@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { SECURE_PORT } from '@openagt/hooks/secure-address'
 import { LOOPBACK_ADDRESS } from './address.js'
-import { SYSTEM_STORE, adminInstallScript, adminUninstallScript, certificateStores, dashboardLogo, dashboardUnit, desktopEntry, installPackagesLine, installPackagesScript, portRule, portUnit, unitWord } from './linux.js'
+import { SYSTEM_STORE, adminInstallScript, adminUninstallScript, certificateStores, dashboardLogo, dashboardUnit, desktopEntry, portRule, portUnit, unitWord } from './linux.js'
+import { installPackagesLine, installPackagesScript } from './packages.js'
 
 test('a unit file word keeps quotes, backslashes, % and, on a command line, $ as they are', () => {
   assert.equal(unitWord('/a b/"c"\\d 100%'), '"/a b/\\"c\\"\\\\d 100%%"')

@@ -58,7 +58,7 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.call', 'chat.message', 'chat.labels', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project', 'rail.press']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.call', 'chat.message', 'chat.labels', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.images', 'composer.commands', 'chat.references', 'project.add', 'jump.places']
 
@@ -311,7 +311,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
       // A page is of projects: a plugin on in none of them, there for the sessions with no project alone, adds none.
       if (view.place === 'app.page' && !of.computer && of.projects.length === 0) continue
       // Only a module of this computer's draws over every page: a project's package does not put things on every page.
-      if ((view.place === 'app.overlay' || view.place === 'rail.press') && !of.computer) continue
+      if ((view.place === 'app.overlay' || view.place === 'app.banner' || view.place === 'rail.press') && !of.computer) continue
       // The bar has one line, the sidebar one project select: the first module's.
       if ((view.place === 'usage.line' || view.place === 'sidebar.project') && at.length > 0) continue
       at.push({ ...view, ...of })

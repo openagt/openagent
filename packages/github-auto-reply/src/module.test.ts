@@ -66,6 +66,17 @@ test("an answer-issue run that fixes a new issue itself, a quick win, puts 🚀 
   assert.equal(answering.match(/🚀/g)?.length, 2, 'the quick win alone, and the one thing it may do on GitHub besides its answer')
 })
 
+test("an answer-issue run queues settled work, uncertainty 1 or less and more than a quick win's effort, rather than doing it itself, and re-rates once a maintainer settles a choice (#2860)", async () => {
+  // On #2855 the owner agreed to the plan, uncertainty fell to 1, and the run answered it would wait because the effort was 3.
+  const answering = await readFile(new URL('../commands/answer-issue/SKILL.md', import.meta.url), 'utf8')
+  assert.match(answering, /- \*\*settled\*\*, its plan's uncertainty 1 or less and effort above 2: [^\n]*from the agent queue, not in your run[^\n]*put it on the queue as the tickets skill says, and release your claim;/)
+  assert.match(answering, /settled: "Queued: an agent takes it next; its pull request will close this issue\."/)
+  assert.match(answering, /settles a choice the plan names, agreeing to the recommended options included: claim the ticket first, then write into the plan who settled what and where, rate it again/)
+  const reply = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(reply, /one at uncertainty 1 or less and more effort, settled, you put on the agent queue/)
+  assert.match(reply, /arm it with `github merge <number>`/)
+})
+
 test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {
   const [step] = replies.hooks['run.step']!
   const leg = (resume?: RunContext['resume']) => ({ id: 'r1', project: { id: 'p', dir: '/projects/p' }, env: {}, context: [], ...(resume !== undefined ? { resume } : {}) }) as unknown as RunContext
