@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { FileLinks, ImageFiles, IssueLinks } from '@openagt/ui/module'
-import { fakeHost, mountedOf, renderWithHost } from '@openagt/ui/module/testing'
+import { InVm, fakeHost, mountedOf, renderWithHost } from '@openagt/ui/module/testing'
 import { Markdown } from './Markdown.js'
 
 afterEach(cleanup)
@@ -14,6 +14,32 @@ describe('a bare web address in the text', () => {
     expect(links.map(a => a.getAttribute('href'))).toEqual(['https://github.com/openagt/openagent/pull/2484', 'https://en.wikipedia.org/wiki/Set_(mathematics)'])
     expect(links.map(a => a.textContent)).toEqual(['https://github.com/openagt/openagent/pull/2484', 'https://en.wikipedia.org/wiki/Set_(mathematics)'])
     expect(container.textContent).toBe(said)
+  })
+})
+
+describe('an address of a server an agent runs', () => {
+  const said = 'It runs at http://localhost:5173/app, [the docs](http://127.0.0.1/docs) and http://localhost.example.com.'
+  const links = () => screen.getAllByRole('link').map(a => [a.textContent, a.getAttribute('href')])
+
+  test('is linked as it is said, where the browser and the agent are on one computer', () => {
+    render(<Markdown text={said} />)
+    expect(links()).toEqual([
+      ['http://localhost:5173/app', 'http://localhost:5173/app'],
+      ['the docs', 'http://127.0.0.1/docs'],
+      ['http://localhost.example.com', 'http://localhost.example.com'],
+    ])
+  })
+
+  test("is shown and linked at the VM's address where OpenAgent runs in a VM; one a person typed is as they typed it", () => {
+    const { unmount } = render(<InVm><Markdown text={said} /></InVm>)
+    expect(links()).toEqual([
+      ['http://127.42.0.0:5173/app', 'http://127.42.0.0:5173/app'],
+      ['the docs', 'http://127.42.0.0/docs'],
+      ['http://localhost.example.com', 'http://localhost.example.com'],
+    ])
+    unmount()
+    render(<InVm><Markdown text={said} typed /></InVm>)
+    expect(links()[0]).toEqual(['http://localhost:5173/app', 'http://localhost:5173/app'])
   })
 })
 

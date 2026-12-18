@@ -143,4 +143,23 @@ describe('the Automations card of the Overview', () => {
     expect(offWords(6, 0)).toBe('All 6 are switched off')
     expect(offWords(1, 0)).toBe('Its one automation is switched off')
   })
+
+  test("while the computer's automations are paused, it says so once, and a press switches them back on", async () => {
+    let paused = true
+    const { host, call } = hostAnswering((_projectId, args) => {
+      if (args[0] === 'resumePaused') paused = false
+      return { ok: true, output: { ...RAN, ...(paused ? { paused: true } : {}) } }
+    })
+    show(host)
+    const note = await screen.findByRole('note', { name: 'Automations are paused' })
+    expect(note.textContent).toContain('Automations are paused on this computer: your agents run in the VM now.')
+    const row = within(project('gemstack'))
+    expect(row.getByText('Scheduler paused')).toBeTruthy()
+    expect(row.queryByText('Next start in 23h')).toBeNull()
+    expect(screen.queryByText(/How to start it/)).toBeNull()
+    fireEvent.click(within(note).getByRole('button', { name: 'Switch back on' }))
+    expect(await row.findByText('Scheduler on')).toBeTruthy()
+    expect(call).toHaveBeenCalledWith(expect.any(String), 'resumePaused', {})
+    expect(screen.queryByRole('note')).toBeNull()
+  })
 })

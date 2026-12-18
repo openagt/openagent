@@ -1,0 +1,129 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { forgetRemembered, type ComputerWarnings, type ModuleCallResult } from '@openagt/ui/module'
+import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import type { SetUpAsks, VmRead } from './calls.js'
+import security from './index.js'
+import { SecurePage } from './SecurePage.js'
+
+// What the dashboard answers of the warnings, and the package's server part as a test answers it.
+let warnings: ComputerWarnings
+let vm: VmRead
+let asks: SetUpAsks
+let unpushed: { lines?: string[] }
+const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => {
+  const output = name === 'vm' ? vm : name === 'setUpAsks' ? asks : name === 'unpushed' ? unpushed : { ok: true }
+  return { ok: true, output }
+})
+const asked: { name: string; args: unknown[] }[] = []
+
+const room = { cpus: 8, memory: 16, freeDisk: 300 }
+
+beforeEach(() => {
+  forgetRemembered()
+  localStorage.clear()
+  callComputer.mockClear()
+  asked.length = 0
+  warnings = { items: [], whole: true, secureMode: true }
+  vm = { vm: 'none', answers: false, room }
+  asks = { size: { cpus: 4, memory: 8, disk: 100 } }
+  unpushed = { lines: [] }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const name = decodeURIComponent(String(url).replace(/^.*\/_rpc\//, ''))
+      asked.push({ name, args: JSON.parse(String(init.body ?? '[]')) as unknown[] })
+      return new Response(JSON.stringify({ ret: name === 'onWarnings' ? warnings : undefined }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }),
+  )
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+const render = () => renderWithHost(<SecurePage />, fakeHost('@openagt/security', { callComputer }))
+const calls = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
+
+test('the module adds the page /secure, named Security', () => {
+  const [view] = security.hooks['ui.view'] ?? []
+  expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['secure', 'Security'])
+})
+
+test('on top, how the computer stands; under it every warning, the critical ones first, each with how to end it', async () => {
+  warnings = {
+    whole: true,
+    secureMode: true,
+    items: [
+      { module: 'github', id: 'reach:me-agent', words: '@me-agent can read **3** private repos', list: ['me/a', 'me/b', 'me/c'] },
+      { module: 'github', id: 'gh:me', critical: true, words: 'Your own GitHub account @me is logged in with `gh`', fix: { label: 'Remove it', href: '/settings/accounts' } },
+      { module: 'github', id: 'account:me', critical: true, words: '@me is in OpenAgent' },
+    ],
+  }
+  render()
+  expect((await screen.findByRole('status')).textContent).toBe('🛑2 critical warnings')
+  const rows = within(screen.getByRole('region', { name: 'Warnings' }))
+    .getAllByRole('listitem')
+    .map(row => row.getAttribute('aria-label'))
+  expect(rows).toEqual(['Your own GitHub account @me is logged in with `gh`', '@me is in OpenAgent', '@me-agent can read **3** private repos'])
+  expect(screen.getByRole('button', { name: 'Remove it' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Show all 3' }))
+  expect(screen.getByText('me/b')).toBeTruthy()
+})
+
+test('"Check again" asks every check to look now', async () => {
+  render()
+  expect((await screen.findByRole('status')).textContent).toBe('✅No warnings')
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  await waitFor(() => expect(asked.some(call => call.name === 'onWarnings' && call.args[0] === true)).toBe(true))
+})
+
+test('with Secure Mode off nothing is checked, and its switch turns it on', async () => {
+  warnings = { items: [], whole: true, secureMode: false }
+  render()
+  expect((await screen.findByRole('status')).textContent).toBe('⚪Secure Mode is off: nothing is checked')
+  fireEvent.click(screen.getByRole('switch', { name: 'Secure Mode' }))
+  await waitFor(() => expect(calls('setSecureMode')).toEqual([{ on: true }]))
+})
+
+test('the VM switch opens the set-up: half of the computer, changeable, the password once, and a recommendation under 4 GB of memory', async () => {
+  asks = { size: { cpus: 4, memory: 8, disk: 100 }, password: ['install QEMU and passt'] }
+  render()
+  const toggle = await screen.findByRole('switch', { name: 'VM' })
+  await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false))
+  fireEvent.click(toggle)
+  const dialog = await screen.findByRole('dialog', { name: 'Run your agents in a VM' })
+  const memory = await within(dialog).findByLabelText('Memory (GB)')
+  expect((memory as HTMLInputElement).value).toBe('8')
+  expect(within(dialog).getByText('As the administrator, once, to install QEMU and passt. It is not saved.')).toBeTruthy()
+  const start = within(dialog).getByRole('button', { name: 'Set up the VM' })
+  expect(start.hasAttribute('disabled')).toBe(true)
+  fireEvent.change(memory, { target: { value: '2' } })
+  expect(within(dialog).getByText('We recommend at least 4 GB of memory and 10 GB of free disk.')).toBeTruthy()
+  fireEvent.change(within(dialog).getByLabelText('Your password'), { target: { value: 'hunter2' } })
+  fireEvent.click(start)
+  await waitFor(() => expect(calls('setUp')).toEqual([{ size: { cpus: 4, memory: 2, disk: 100 }, password: 'hunter2' }]))
+})
+
+test('a VM has its presses, and deleting it lists first the work in it that is pushed nowhere', async () => {
+  vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 } }
+  unpushed = { lines: ['shop: 2 commits not pushed'] }
+  render()
+  expect(await screen.findByText('Running')).toBeTruthy()
+  expect(screen.getByText('4 CPUs, 8 GB of memory, up to 100 GB of disk')).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Open the VM' }).getAttribute('href')).toBe('https://openagent.build')
+  fireEvent.click(screen.getByRole('button', { name: 'Stop' }))
+  await waitFor(() => expect(calls('stop')).toEqual([{}]))
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+  const dialog = await screen.findByRole('dialog', { name: 'Delete the VM?' })
+  expect(await within(dialog).findByText('shop: 2 commits not pushed')).toBeTruthy()
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete the VM' }))
+  await waitFor(() => expect(calls('remove')).toEqual([{}]))
+})
+
+test('in the VM, the page says agents are in one, with no switch for it', async () => {
+  warnings = { items: [], whole: true, secureMode: true, vm: 'inside' }
+  render()
+  expect(await screen.findByText(/This OpenAgent runs in a VM/)).toBeTruthy()
+  expect(screen.queryByRole('switch', { name: 'VM' })).toBeNull()
+})

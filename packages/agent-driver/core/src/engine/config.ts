@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parseDocument } from 'yaml'
 import { RUNNER_CONFIG, RUNNER_DIR } from './names.js'
-import { PERSONAL_PARTS, type PersonalSetup } from '@openagt/hooks'
+import { PERSONAL_PARTS, readSecurity, type PersonalSetup } from '@openagt/hooks'
 
 /**
  * This machine's settings for the tool: `.agent-runner/config.yml` in the project, hidden from git
@@ -39,9 +39,15 @@ export function configFile(repo: string): string {
  * Which parts of the person's own setup this machine's runs load: the `personal:` map in the
  * config, one line per part (`memory: off`). A part is on unless its line says off, so a run
  * loads what the coding agent loads when started by hand; anything else in the map is said on
- * `log` and changes nothing.
+ * `log` and changes nothing. While Secure Mode is on, the connectors are off whatever the config
+ * says: they reach the person's own accounts (Gmail, Drive).
  */
 export async function readPersonal(repo: string, log: (line: string) => void): Promise<PersonalSetup> {
+  const setup = await personalAsSet(repo, log)
+  return readSecurity().secureMode ? { ...setup, connectors: false } : setup
+}
+
+async function personalAsSet(repo: string, log: (line: string) => void): Promise<PersonalSetup> {
   const setup: PersonalSetup = { memory: true, connectors: true, skills: true }
   const value = (await readConfig(repo, log))['personal']
   if (value === undefined || value === null) return setup
