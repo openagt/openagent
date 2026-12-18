@@ -12,7 +12,8 @@
 // session" page with no project: `session` stands where a project's address would (`SESSIONS_ID`).
 //
 // Settings is `/settings/<entry>`, and a page inside an entry `/settings/<entry>/<item>` (#2638): it
-// names no project and no page under it, whichever it was opened from (#2639).
+// names no project and no page under it, whichever it was opened from (#2639). An item that is a
+// project, a project's tab (`/settings/plugins/gemstack`), is written as its address too (#2846).
 //
 // A project's address is its folder's name, or its id where the name cannot be one: the rule is
 // `src/project-address.ts`, shared with the server, which prints it for the project `openagent` opens.
@@ -76,7 +77,8 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
   const [first, ...rest] = pathname.split('/').filter(Boolean).map(decodeSegment)
   if (first === SETTINGS_SEGMENT) {
     const [entry = '', item] = rest
-    return { projectId: null, agentId: null, settings: entry, ...(entry && item ? { settingsItem: item } : {}) }
+    // An item that is a project, by its address or its id, is that project's id, as a project's own pages read it.
+    return { projectId: null, agentId: null, settings: entry, ...(entry && item ? { settingsItem: projects.projectOf(item) ?? item } : {}) }
   }
   if (!first) return { projectId: null, agentId: null }
   const named = projects.projectOf(first)
@@ -98,7 +100,7 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
 
 /** The URL for a route, its path and its query — the inverse of {@link parseRoute}. */
 export function formatRoute(route: Route, projects: ProjectAddresses): string {
-  if (route.settings !== undefined) return settingsPath(route.settings, route.settingsItem)
+  if (route.settings !== undefined) return settingsPath(route.settings, route.settingsItem && projects.addressOf(route.settingsItem))
   const all = !route.page && route.projectId && route.projectId !== SESSIONS_ID && route.agentId && !route.scope ? [ALL_PARAM] : []
   const over = !route.page && route.projectId === SESSIONS_ID && route.scope ? [`${IN_PARAM}=${encodeURIComponent(projects.addressOf(route.scope))}`] : []
   const query = [...all, ...over].join('&')

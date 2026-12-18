@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
+import { PLUGINS_SETTINGS } from '@openagt/hooks/ui'
 import { onPlugins, onProjectPlugins, sendSwitchPlugin, type PluginRow, type Plugins, type ProjectPluginRow } from '../rpc/plugins.js'
 import { usePolled } from '../lib/use-async.js'
 import { useAction } from '../lib/use-action.js'
@@ -7,7 +8,7 @@ import { useProjectLabel } from '../lib/project-labels.js'
 import { pluginsAgain, tellPluginsSwitched } from '../lib/plugins-switched.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
-import { settingsPath } from '../lib/route.js'
+import { useSettingsHref } from '../lib/host-services.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SettingsRowShapes, ToggleRow } from './SettingsRows.js'
 import { Slot } from './ui/slot.js'
@@ -19,9 +20,6 @@ import { Slot } from './ui/slot.js'
 // gives nothing: no page, no data, no skill and no step of a run. Every plugin starts off but the
 // ones the distribution starts on.
 
-/** The Settings entry's id of a project's Plugins; every project's is `PLUGINS_SETTINGS`. */
-export const PLUGINS_ENTRY = 'plugins'
-
 /** Read again this often while the page is open: another device may switch one. */
 const EVERY_MS = 10_000
 
@@ -32,6 +30,7 @@ const NOTE_PRESS = 'focus-ring relative rounded-sm text-foreground underline dec
 export function PluginsSettings({ projects, onProject }: { projects: readonly ProjectSummary[]; /** Show a project's own Plugins. */ onProject: (projectId: string) => void }) {
   const read = usePolled<Plugins | null>(onPlugins, null, EVERY_MS, [], undefined, pluginsAgain)
   const label = useProjectLabel()
+  const settingsHref = useSettingsHref()
   return (
     <Slot of={read} shape={<SettingsRowShapes />}>
       {plugins => {
@@ -50,7 +49,7 @@ export function PluginsSettings({ projects, onProject }: { projects: readonly Pr
                       <span key={project.id} className="inline-flex items-center gap-1.5">
                         <ProjectMark project={{ ...project, name }} />
                         {row.on ? 'off' : 'on'} in
-                        <a href={settingsPath(PLUGINS_ENTRY, project.id)} className={NOTE_PRESS} onClick={inPlace(() => onProject(project.id))}>
+                        <a href={settingsHref(PLUGINS_SETTINGS, project.id)} className={NOTE_PRESS} onClick={inPlace(() => onProject(project.id))}>
                           {name}
                         </a>
                       </span>

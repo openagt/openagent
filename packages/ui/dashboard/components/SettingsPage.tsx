@@ -12,7 +12,7 @@ import { UpdateRowMark, UpdateSettings } from './UpdateSettings.js'
 import { EntryUpdateMark } from './UpdateMark.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
-import { PLUGINS_ENTRY, PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
+import { PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
 import { TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
@@ -23,7 +23,7 @@ import { InSection } from './ui/section.js'
 import { navRowClass } from './ui/nav-row.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
-import { settingsPath } from '../lib/route.js'
+import { useSettingsHref } from '../lib/host-services.js'
 import { useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { SettingsFootContext } from './SettingsRows.js'
@@ -117,7 +117,7 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
       yours: [...OWN_ENTRIES, ...mounted.filter(section => section.person === true || (section.computer && !section.project)).map(section => moduleEntry(section, null))].sort(byOrder),
       tabsOf: project =>
         [
-          { id: PLUGINS_ENTRY, order: 15, title: 'Plugins', icon: Blocks, body: () => <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
+          { id: PLUGINS_SETTINGS, order: 15, title: 'Plugins', icon: Blocks, body: () => <ProjectPluginsSettings projectId={project.id} name={label(project.id, project.name)} /> },
           ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
         ].sort(byOrder),
     }
@@ -129,11 +129,15 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
   const phone = useIsMobile()
   const listOnly = phone && entry === ''
   const label = useProjectLabel()
+  const settingsHref = useSettingsHref()
   const { yours, tabsOf } = useSettingsEntries()
 
-  const ownShown = yours.find(e => e.id === entry)
+  // An entry of the person's and a project's tab can share an id (Plugins: every project's, and one project's,
+  // #2846): the address naming a project that has the tab is that tab; with none, the person's entry.
+  const addressed = projects.find(p => p.id === openItem)
+  const ownShown = addressed !== undefined && tabsOf(addressed).some(e => e.id === entry) ? undefined : yours.find(e => e.id === entry)
   // A project's entry is the address's project's, else the rail's, else the first; an entry that project has not shows its first tab.
-  const project = ownShown ? null : (projects.find(p => p.id === openItem) ?? projects.find(p => p.id === scope) ?? projects[0] ?? null)
+  const project = ownShown ? null : (addressed ?? projects.find(p => p.id === scope) ?? projects[0] ?? null)
   const tabs = project ? tabsOf(project) : []
   const projectEntry = entry !== '' && projects.some(p => tabsOf(p).some(e => e.id === entry))
   const tab = tabs.find(e => e.id === entry) ?? (projectEntry ? tabs[0] : undefined)
@@ -159,7 +163,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
   const item = (e: Entry) => {
     const Icon = e.icon
     // The entry shown, pressed again, goes nowhere.
-    return row(e.id, e === current, settingsPath(e.id), () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title, e.status)
+    return row(e.id, e === current, settingsHref(e.id), () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title, e.status)
   }
   // A project's row opens its page on the tab shown, where that project has it, else on its first.
   const projectRow = (p: ProjectSummary) => {
@@ -170,7 +174,7 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
       if (picked && !listOnly && !closed) return
       onEntry(to, p.id)
     }
-    return row(p.id, picked, settingsPath(to, p.id), open, <ProjectMark project={{ ...p, name: label(p.id, p.name) }} />, label(p.id, p.name))
+    return row(p.id, picked, settingsHref(to, p.id), open, <ProjectMark project={{ ...p, name: label(p.id, p.name) }} />, label(p.id, p.name))
   }
   // A bar's icon press, pulled out by its own padding so its glyph stands on the bar's inset; a finger's 44 on a phone.
   const iconPress = cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), '-ml-1.5 text-muted-foreground hover:text-foreground')
@@ -201,6 +205,7 @@ export function SettingsList(props: SettingsProps) {
 export function SettingsMain(props: SettingsProps) {
   const { entry, openItem, onEntry, onClose } = props
   const model = useSettingsModel(props)
+  const settingsHref = useSettingsHref()
   const { phone, listOnly, label, tabs, current, iconPress } = model
   // The project whose page shows, tabs and all; none on an entry of the person's.
   const project = model.inProject ? model.project : null
@@ -237,7 +242,7 @@ export function SettingsMain(props: SettingsProps) {
       {tabs.map(e => (
         <a
           key={e.id}
-          href={settingsPath(e.id, project.id)}
+          href={settingsHref(e.id, project.id)}
           aria-current={e === current ? 'page' : undefined}
           onClick={inPlace(() => e !== current && onEntry(e.id, project.id))}
           // A line under the tab shown, on the bar's own line; the words a step quieter on the others.
@@ -335,7 +340,7 @@ const OWN_ENTRIES: Entry[] = [
     order: 45,
     title: 'Plugins',
     icon: Blocks,
-    body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_ENTRY, id)} />,
+    body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_SETTINGS, id)} />,
   },
   {
     // OpenAgent's own update, from a git checkout (#2452).

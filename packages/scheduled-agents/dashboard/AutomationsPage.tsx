@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, RunMark, Skeleton, Slot, Switch, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, inPlace, useCodingAgents, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
+import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, RunMark, Skeleton, Slot, Switch, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, inPlace, useCodingAgents, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import type { UiPageProps } from '@openagt/ui/module'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
@@ -16,13 +16,14 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, decided, heldBy, notAs
 // the project's files say them now, and those the skills of the plugins on in it schedule.
 //
 // A row is the same whichever group it is in, two lines after the mark of its last run: its name with
-// what it says it does, and its three controls: "Run now" starts one run of it at once (`scheduler
-// now`), "Edit" opens its panel in place (`EditPanel.tsx`), both shown under the pointer and in a "⋯"
-// on a phone, and its switch, always there, says whether it runs by itself (`switch`); then one line
-// of its picks (when it runs, how many agents at once, which coding agent and model its runs are on,
-// how far its runs publish) and of where it stands (when it last ran or that its last run failed, and
-// what the scheduler last decided for it). One panel or form is open at a time, and nothing opens over
-// one that holds a change not saved yet.
+// what it says it does and a small tag of what its runs do when they finish (open a pull request for
+// review, merge sure fixes by themselves, or what its skill says, as "Only updates tickets"), and its
+// three controls: "Run now" starts one run of it at once (`scheduler now`), "Edit" opens its dialog
+// (`EditPanel.tsx`), both shown under the pointer and in a "⋯" on a phone, and its switch, always
+// there, says whether it runs by itself (`switch`); then one line of its picks (when it runs, how many
+// agents at once) and of where it stands (when it last ran or that its last run failed, and what the
+// scheduler last decided for it). One dialog or form is open at a time, and nothing opens over one
+// that holds a change not saved yet.
 //
 // "New automation", the page's primary (beside each project's name when it shows several), opens a form for a prompt of the person's own
 // (`AutomationForm.tsx`). The rest is this machine's, read with `scheduler status`: no
@@ -64,7 +65,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
   const [starting, setStarting] = useState<readonly string[]>([])
   /** What the last save or start on a row answered, said on that row. */
   const [said, setSaid] = useState<{ id: string } & Answered>()
-  /** The row whose panel is open, with its own automation as its file says it when it is one a person made, or why that could not be read. */
+  /** The row whose dialog is open, with its own automation as its file says it when it is one a person made, or why that could not be read. */
   const [panel, setPanel] = useState<{ id: string; opened?: OpenedAutomation; refused?: string } | undefined>()
   /** The project whose "New automation" form is open. */
   const [creating, setCreating] = useState<string | undefined>()
@@ -295,11 +296,13 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate leading-5 max-md:line-clamp-2 max-md:whitespace-normal">
                                         <span className="font-medium">{title}</span>
+                                        {/* What its runs do when they finish, in the words its dialog picks them by. */}
+                                        <Badge data-tag className="ml-2 align-[1px]">{publishes(scheduled)}</Badge>
                                         {/* What it says it does, after its name and quieter, apart from it as a list's row sets its
                                             detail: cut with it at the row's end, and whole in its panel. */}
                                         {scheduled.description && <span className="ml-3 text-muted-foreground">{scheduled.description}</span>}
                                       </p>
-                                      <Stands host={host} project={row.project} scheduled={scheduled} stopped={schedulerStopped(row)} picks={shown === undefined} />
+                                      <Stands host={host} project={row.project} scheduled={scheduled} stopped={schedulerStopped(row)} />
                                     </div>
                                     {/* Centred on the name and its line. Under a mouse the presses take room only while the
                                         pointer or the keyboard is on the row, or while what they did is open; the switch is
@@ -323,7 +326,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                             }}
                                             variant="ghost"
                                             size="sm"
-                                            disabled={saving || shown !== undefined || held}
+                                            disabled={saving || held}
                                             onClick={() => void open(id, row.project, scheduled)}
                                             aria-label={`Edit ${title}`}
                                           >
@@ -357,7 +360,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                             <DropdownMenuItem disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.command)}>
                                               {starting.includes(id) ? 'Starting…' : 'Run now'}
                                             </DropdownMenuItem>
-                                            <DropdownMenuItem disabled={saving || shown !== undefined || held} onClick={() => void open(id, row.project, scheduled)}>
+                                            <DropdownMenuItem disabled={saving || held} onClick={() => void open(id, row.project, scheduled)}>
                                               Edit
                                             </DropdownMenuItem>
                                           </DropdownMenuContent>
@@ -378,6 +381,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                         reload={reload}
                                         onDirty={setDirty}
                                         onClose={() => close(id)}
+                                        finalFocus={{ current: editButtons.current.get(id) ?? null }}
                                         onRemoved={text => {
                                           setPanel(undefined)
                                           setRemoved({ project: row.project.id, text })
@@ -552,9 +556,9 @@ function SkillsLink() {
  * last run failed, or that it is still going, which opens that run); what holds it or when it starts next,
  * when there is something to say (what the scheduler last decided for it while it is on, or, while the
  * scheduler is stopped, that it does not start; a command the coding agent cannot run says so whatever its
- * switch); then its picks: its pace, how many agents at once when that is worth saying, and how far its runs
- * publish, left to the panel while it is open, which says them as they would be. Its other picks are its Edit
- * panel's. One line, cut, under a mouse; wrapped whole on a phone.
+ * switch); then its picks: its pace, and how many agents at once when that is worth saying. What its runs do
+ * when they finish is its tag's, beside its name; its other picks are its Edit dialog's. One line, cut, under a
+ * mouse; wrapped whole on a phone.
  */
 /** Who switched the row on (`words`), and when under the pointer; an agent's switch opens its run. */
 function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; project: UiProject; at: string; agent: string | undefined; words: string }) {
@@ -576,7 +580,7 @@ function SwitchedOn({ host, project, at, agent, words }: { host: ModuleHost; pro
   )
 }
 
-function Stands({ host, project, scheduled, stopped, picks }: { host: ModuleHost; project: UiProject; scheduled: SchedulerCommand; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined; /** Whether its picks are said: not while its panel is open. */ picks: boolean }) {
+function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; project: UiProject; scheduled: SchedulerCommand; /** Why nothing starts by itself in its project, while that is so ({@link schedulerStopped}). */ stopped: string | undefined }) {
   const last = scheduled.lastRun
   const idle = scheduled.on && stopped !== undefined && cannotRun(scheduled) === undefined
   const decision = idle ? `Does not start: ${stopped.charAt(0).toLowerCase()}${stopped.slice(1)}` : decided(scheduled)
@@ -603,10 +607,9 @@ function Stands({ host, project, scheduled, stopped, picks }: { host: ModuleHost
             <CodeWords text={decision} />
           </span>
         ),
-        picks && switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
-        picks && pace(scheduled),
-        picks && saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled), scheduled.each),
-        picks && publishes(scheduled),
+        switcher !== undefined && <SwitchedOn host={host} project={project} at={scheduled.switchedOn!.at} agent={scheduled.switchedOn!.by?.agent} words={switcher} />,
+        pace(scheduled),
+        saysAtOnce(scheduled) && atOnceWords(atOnce(scheduled), scheduled.each),
       ]}
     />
   )

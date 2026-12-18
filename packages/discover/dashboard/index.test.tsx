@@ -106,7 +106,7 @@ describe('the page', () => {
     await screen.findByRole('listitem', { name: 'Automations' })
     fireEvent.click(press('Automations'))
     expect(press('Browser notifications').textContent).toBe('Switch on')
-    expect(host.openSettings).toHaveBeenCalledWith('all-plugins', undefined)
+    expect(host.openSettings).toHaveBeenCalledWith('plugins', undefined)
     view.unmount()
 
     const modules = mountedOf({

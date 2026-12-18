@@ -1088,8 +1088,11 @@ describe('the project select (#1513)', () => {
     const marked = () => ['Overview', 'Logs', 'Settings'].filter(name => (name === 'Settings' ? within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }) : screen.getByRole('link', { name: new RegExp(`^${name}`) })).getAttribute('aria-current') === 'page')
     expect(marked()).toEqual(['Logs'])
     // The gear, on a project's page, opens that project's entry.
-    fireEvent.click(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
-    expect(url()).toBe(`/settings/project/${OTHER.id}`)
+    // The project by its address, as its own pages name it (#2846): the gear's link says the address its press opens.
+    const gear = within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' })
+    expect(gear.getAttribute('href')).toBe('/settings/project/site')
+    fireEvent.click(gear)
+    expect(url()).toBe('/settings/project/site')
     expect(await screen.findByText("the settings page on 'project'")).toBeTruthy()
     // Settings is the page: its list in the column, the rail's Settings press lit. Its address names
     // neither the page it was opened from nor the project picked there, which a project's entry opens on.
@@ -1161,7 +1164,7 @@ describe('the project select (#1513)', () => {
     await waitFor(() => expect(url()).toBe('/site/logs'))
   })
 
-  test("Settings opened by its address, on a first visit, waits for the projects: it opens on the address's project", async () => {
+  test("Settings opened by its address, on a first visit, waits for the projects: it opens on the address's project, named by its id in an old link and by its address once read", async () => {
     forgetRemembered()
     localStorage.clear()
     answerTwo()
@@ -1174,7 +1177,7 @@ describe('the project select (#1513)', () => {
     held.forEach(answer => answer([PROJECT, OTHER]))
     expect(await screen.findByText("the settings page on 'project'")).toBeTruthy()
     expect(screen.getByText(`its item: ${OTHER.id}`)).toBeTruthy()
-    expect(url()).toBe(`/settings/project/${OTHER.id}`)
+    await waitFor(() => expect(url()).toBe('/settings/project/site'))
   })
 
   test("a project the browser kept from its last load is drawn at once; any other project's address waits for the projects' read, so no such project never replaces a launcher", async () => {
@@ -1429,7 +1432,7 @@ describe('the project select (#1513)', () => {
 
   test('a project removed from its page in Settings closes Settings, for the Overview of every project', async () => {
     answerTwo()
-    window.history.replaceState(null, '', '/settings/project/site-def')
+    window.history.replaceState(null, '', '/settings/project/site')
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'remove the project shown' }))
     await waitFor(() => expect(url()).toBe('/'))

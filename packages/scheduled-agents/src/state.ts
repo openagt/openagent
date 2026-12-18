@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
 import { AGENT_ID_ENV, callerFromEnv, type GitRunner, type Settings, type SwitchedOnBy } from '@openagt/hooks'
-import { PUBLISH_LEVELS, type Publish } from '@openagt/agent-driver'
+import type { Publish } from '@openagt/agent-driver'
 import { DEFAULT_AGENT, DEFAULT_PUBLISH, STATE_DIR, STATE_FILE, isAgent, isAgents, isTime, type AgentName } from './names.js'
 import { ableAgents, homeAgent, type ScheduledCommand } from './schedule.js'
 import { sinceNow, type PacePick } from './pace.js'
@@ -53,8 +53,8 @@ export interface ListedCommand {
   editable?: true
   /** The plugin whose skill schedules the command, for one of a plugin's skills, not the project's. */
   plugin?: string
-  /** How far its runs publish where a person picked no level, when its skill says. */
-  publish?: Publish
+  /** How its runs end, in one line, for a row whose runs publish nothing a person picks. */
+  finishes?: string
   /** The coding agent the command is made for: the one its skill names, else Claude Code when it can run the command, else the one that can. */
   agent: AgentName
   /** The model its skill names, when it names one. */
@@ -67,7 +67,7 @@ export interface ListedCommand {
 
 /** A command as a dashboard lists it: what its skill says; not this machine's switch or picks, which the state carries, nor its runs, which the records do. */
 export function listed(command: ScheduledCommand): ListedCommand {
-  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisMachine: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.publish !== undefined ? { publish: command.publish } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
+  return { command: command.name, ...(command.each ? { each: true as const } : {}), ...(command.every ? { every: command.every.text } : {}), ...(command.when !== undefined ? { when: command.when } : {}), ...(command.waitsFor !== undefined ? { waitsFor: command.waitsFor } : {}), ...(command.checkEvery ? { checkEvery: command.checkEvery.text } : {}), ...(command.description !== undefined ? { description: command.description } : {}), ...(command.cap > 1 ? { agents: command.cap } : {}), ...(command.text !== undefined ? { onThisMachine: true as const } : {}), ...(command.editable ? { editable: true as const } : {}), ...(command.plugin !== undefined ? { plugin: command.plugin } : {}), ...(command.finishes !== undefined ? { finishes: command.finishes } : {}), agent: homeAgent(command), ...(command.model !== undefined ? { model: command.model, modelAgent: command.agent ?? DEFAULT_AGENT } : {}), able: ableAgents(command) }
 }
 
 /** One tick as the state remembers it. */
@@ -111,10 +111,15 @@ export interface State {
   lastTick?: TickRecord
 }
 
-/** A person's pick of how far a scheduled command's runs publish on their machine: nothing, or one of the levels a run may be given. */
-export type PublishPick = 'nothing' | Publish
+/**
+ * A person's pick of how a scheduled command's runs end on their machine: their pull request opened
+ * for review, or set to merge by itself once its checks pass. A run told to merge sets it so only
+ * for a sure fix, its ticket's uncertainty 1 or less before and after the work; any other it opens
+ * for review, and `github open --merge` holds that line too.
+ */
+export type PublishPick = Extract<Publish, 'pr' | 'merge'>
 
-export const PUBLISH_PICKS: readonly PublishPick[] = ['nothing', ...PUBLISH_LEVELS]
+export const PUBLISH_PICKS: readonly PublishPick[] = ['pr', 'merge']
 
 /** A person's pick of a model for one command: the model's id, and the coding agent it is a model of. */
 export interface ModelPick {
@@ -315,18 +320,14 @@ export function withPacePicked(state: State, command: string, pace: { work: true
 }
 
 /**
- * This machine's publish pick for a scheduled command: what a person picked here, else the level its
- * skill says, else commit. The state is a file a person may edit: a word that is no pick is no pick.
+ * How far a run of a scheduled command publishes on this machine: none for a row whose skill says how
+ * its runs finish; else what a person picked here, else a pull request for review. The state is a
+ * file a person may edit: a word that is no pick is no pick.
  */
-function publishPick(state: State, command: Pick<ScheduledCommand, 'name' | 'publish'>): PublishPick {
+export function publishInForce(state: State, command: Pick<ScheduledCommand, 'name' | 'finishes'>): PublishPick | undefined {
+  if (command.finishes !== undefined) return undefined
   const pick = state.publishes?.[command.name]
-  return pick !== undefined && PUBLISH_PICKS.includes(pick) ? pick : (command.publish ?? DEFAULT_PUBLISH)
-}
-
-/** How far a run of a scheduled command publishes on this machine: its publish pick here, else its skill's level; absent for nothing. */
-export function publishInForce(state: State, command: Pick<ScheduledCommand, 'name' | 'publish'>): Publish | undefined {
-  const pick = publishPick(state, command)
-  return pick === 'nothing' ? undefined : pick
+  return pick !== undefined && PUBLISH_PICKS.includes(pick) ? pick : DEFAULT_PUBLISH
 }
 
 /**

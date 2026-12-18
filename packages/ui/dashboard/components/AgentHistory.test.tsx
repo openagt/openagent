@@ -14,7 +14,7 @@ const onProjects = vi.hoisted(() => vi.fn(() => Promise.resolve([])))
 const sendAddProject = vi.hoisted(() => vi.fn())
 const sendPickProjectDirectory = vi.hoisted(() => vi.fn())
 // The project picker at the top reads the repos on this computer: none here.
-const onRepos = vi.hoisted(() => vi.fn(() => Promise.resolve({ repos: [], canAddFolder: false })))
+const onRepos = vi.hoisted(() => vi.fn(() => Promise.resolve({ repos: [] })))
 // The hosts beside this computer each project's modules bring (`run.host`): Claude Code on the web in p1.
 const onRunHosts = vi.fn(async (projectId: string) => (projectId === 'p1' ? [{ id: 'web', label: 'Claude Code on the web' }] : []))
 vi.mock('../rpc/projects.js', () => ({ onProjects, sendAddProject, sendPickProjectDirectory, onRepos, onRunHosts, sendAddRepoFolder: vi.fn(), onCloneTarget: vi.fn(), sendAddProjectFromAddress: vi.fn() }))

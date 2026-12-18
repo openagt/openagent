@@ -3,7 +3,7 @@ import { House, Search, Settings } from 'lucide-react'
 import type { ActiveAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { inPlace } from '../lib/in-place.js'
-import { settingsPath } from '../lib/route.js'
+import { useSettingsHref } from '../lib/host-services.js'
 import { cn } from '../lib/utils.js'
 import { PersonMenu } from './PersonMenu.js'
 import { openJump } from './JumpPalette.js'
@@ -94,6 +94,7 @@ export function ProjectRail({
   const mark = noticeMark(update)
   const counts = waitingByProject(waiting)
   const presses = useViewsAt('rail.press', undefined)
+  const settingsHref = useSettingsHref()
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
       <ScrollArea quiet className="min-h-0 w-full flex-1">
@@ -156,7 +157,7 @@ export function ProjectRail({
           lit={settingsShown}
           tip={tips}
           onPoint={onPointSettings}
-          href={scope !== null ? settingsPath(PROJECT_SETTINGS, scope) : settingsPath('')}
+          href={scope !== null ? settingsHref(PROJECT_SETTINGS, scope) : settingsHref('')}
           onClick={() => (scope !== null ? onSettings(PROJECT_SETTINGS, scope) : onSettings())}
         >
           <Settings className="size-5" aria-hidden />

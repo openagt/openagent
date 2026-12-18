@@ -35,7 +35,7 @@ export const STATUS = {
   running: true,
   pid: 4242,
   switches: { 'post-merge-cleanup': '2026-10-03T08:00:00.000Z' },
-  publishes: { 'work-queue': 'nothing' },
+  publishes: { 'work-queue': 'merge' },
   lastTick: {
     at: '2026-10-03T10:00:00.000Z',
     decisions: [

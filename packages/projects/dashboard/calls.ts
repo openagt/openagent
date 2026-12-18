@@ -4,8 +4,7 @@ import type { Waiting } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in no project: the
 // list of projects is this computer's. Each throws the reason a call failed. A call that waits on a
-// person (the folder dialog) or a clone answers `waiting` before it is done: it is asked again
-// until it answers.
+// clone answers `waiting` before it is done: it is asked again until it answers.
 
 const server = (host: Pick<ModuleHost, 'callComputer'>) => computerRpcClient<typeof import('../src/server.js')>(host)
 
@@ -19,9 +18,6 @@ async function untilAnswered<T>(call: () => Promise<T | Waiting>): Promise<T> {
 
 /** The repos on this computer that are not projects yet. */
 export const readRepos = (host: Pick<ModuleHost, 'callComputer'>) => server(host).repos({})
-
-/** The system's folder dialog on this computer, until the person picked a folder or dismissed it. */
-export const pickDirectory = (host: Pick<ModuleHost, 'callComputer'>) => untilAnswered(() => server(host).pickDirectory({}))
 
 /** Add the folder at `path` as a project. */
 export const addProject = (host: Pick<ModuleHost, 'callComputer'>, path: string) => server(host).addProject({ path })
@@ -37,8 +33,11 @@ export const addFromAddress = (host: Pick<ModuleHost, 'callComputer'>, address: 
 /** Take a project off the list; with `files`, what OpenAgent left in its folder too. */
 export const removeProject = (host: Pick<ModuleHost, 'callComputer'>, projectId: string, files: boolean) => server(host).removeProject({ projectId, files })
 
-/** "Search another folder…": the folder dialog, and the folder picked looked in for repos. */
-export const addFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>) => untilAnswered(() => server(host).addFolderToSearch({}))
+/** The folders in a folder of this computer (`~` the home folder), for the folder browser. */
+export const browseFolder = (host: Pick<ModuleHost, 'callComputer'>, path: string) => server(host).browseFolder({ path })
+
+/** "Search another folder…": the folder picked in the folder browser looked in for repos. */
+export const addFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>, folder: string) => server(host).addFolderToSearch({ folder })
 
 /** Stop looking in a folder the person added. */
 export const removeFolderToSearch = (host: Pick<ModuleHost, 'callComputer'>, folder: string) => server(host).removeFolderToSearch({ folder })

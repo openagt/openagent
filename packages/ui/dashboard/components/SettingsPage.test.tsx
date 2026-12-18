@@ -22,6 +22,11 @@ vi.mock('../rpc/preferences.js', async importOriginal => ({
   patchPreferences: prefsSaved,
 }))
 
+// Settings › Plugins' reads, every project's and one project's: its own suite draws them; here they are where the entries go.
+const onPlugins = vi.hoisted(() => vi.fn())
+const onProjectPlugins = vi.hoisted(() => vi.fn())
+vi.mock('../rpc/plugins.js', () => ({ onPlugins, onProjectPlugins, sendSwitchPlugin: vi.fn() }))
+
 // Its own suite reads the accounts; here the entry is its name.
 vi.mock('./RepoSourcesSettings.js', () => ({ REPO_SOURCES_ENTRY: 'repos', RepoSourcesSettings: () => <p>Where repos are found</p> }))
 vi.mock('../rpc/reads.js', async importOriginal => ({
@@ -378,6 +383,24 @@ describe('the Settings list', () => {
     at('skills', 'p3', 'p2')
     at('profile', 'p3')
     expect(onEntry).not.toHaveBeenCalled()
+  })
+
+  test("Plugins is every project's at `plugins`, and a project's own Plugins tab is `plugins` with the project in the address (#2846)", async () => {
+    onPlugins.mockResolvedValue({ projects: [{ name: 'ask', label: 'Ask', about: 'What ask does.', on: true, differs: ['p2'] }], computer: [] })
+    onProjectPlugins.mockResolvedValue([])
+    show('plugins', 'p1')
+    expect(title()).toBe('Plugins')
+    expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
+    // A row's press to the project that differs opens that project's tab: the same id, with the project.
+    fireEvent.click(within(await screen.findByRole('region', { name: 'In every project' })).getByRole('link', { name: 'other' }))
+    expect(title()).toBe('OTother')
+    expect(tabShown('other')).toBe('Plugins')
+    const listed = () => within(screen.getByRole('region', { name: 'You and this computer' })).getByRole('link', { name: 'Plugins' })
+    expect(listed().getAttribute('aria-current')).toBeNull()
+    // The list's Plugins is every project's again.
+    fireEvent.click(listed())
+    expect(title()).toBe('Plugins')
+    expect(screen.queryByRole('navigation', { name: 'other settings' })).toBeNull()
   })
 
   test('a project\u2019s entry that throws breaks only itself', () => {
