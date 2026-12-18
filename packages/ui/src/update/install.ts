@@ -1,5 +1,6 @@
 import type { OpenAgentPackage } from '../version.js'
 import { checkoutOf, checkoutSource, runningFolder } from './checkout.js'
+import { LAUNCHER_BRANCHES_ENV } from './launcher.js'
 import { releaseSource, runningRelease } from './release.js'
 import type { UpdateSource } from './source.js'
 
@@ -22,8 +23,8 @@ export function launchedOf(own: OpenAgentPackage): Launched {
 }
 
 /** The updates of the OpenAgent package `own` that runs, started from `home` (its launcher's; what it is installed as, when unsaid). */
-export function updateSourceOf(own: OpenAgentPackage, home?: string): UpdateSource {
+export function updateSourceOf(own: OpenAgentPackage, home?: string, env: NodeJS.ProcessEnv = process.env): UpdateSource {
   const checkout = checkoutOf(own.dir)
-  if (checkout !== undefined) return checkoutSource({ home: home ?? checkout, running: checkout })
+  if (checkout !== undefined) return checkoutSource({ home: home ?? checkout, running: checkout, launcherRunsBranches: env[LAUNCHER_BRANCHES_ENV] === '1' })
   return releaseSource({ home: home ?? own.dir, running: own })
 }
