@@ -3,7 +3,6 @@ name: update-tickets
 description: Bring the project's tickets up to date with its issue tracker and its merged pull requests, and queue the work of the plain quick wins among the new issues, unattended.
 disable-model-invocation: true
 schedule:
-  finishes: Only updates tickets. It never opens a pull request.
   every: 5m
   waits-for: when an issue no answer-issue run is answering changed since its last such run ended, in a change the replies look read and handed no run, open or with an open ticket, or a pull request that closes an open ticket merged since the last import, or nothing was imported yet
   when: |-
@@ -16,6 +15,7 @@ schedule:
     printf '%s\n' "$issues" | jq -r --argjson answering "$answering" --argjson answered "$answered" --argjson open "$open" 'def t: sub("\\.[0-9]+"; "") | fromdateiso8601; .[] | select(.url as $url | $answering | all(.for != $url)) | select(.updatedAt as $at | .url as $url | $answered | all(.for != $url or (($at | t) > (.endedAt | t) and (.lookedAt == null or ($at | t) < (.lookedAt | t))))) | select(.state == "OPEN" or ((.url | ascii_downcase) as $url | $open | any((.issue.url // "" | ascii_downcase) == $url))) | "An issue changed: #\(.number), \"\(.title)\" (\(.url))."'
     printf '%s\n' "$merged" | jq -r --argjson open "$open" '.[] | [.body | scan("(?m)^Closes tickets/(\\S+)") | .[0] | select(. as $f | $open | any(.file == $f))] as $files | select($files | length > 0) | "A pull request merged: #\(.number), \"\(.title)\" (\(.url))\(if .mergedBy.login then ", merged by @\(.mergedBy.login)" else "" end).", ($files[] as $f | "- It closes the ticket \"\(first($open[] | select(.file == $f) | .title))\" (tickets/\($f)).")'
     printf '%s\n' "$meta" | jq -r 'select(.lastImportedAt == null) | "Nothing was imported yet: this is the first import."'
+  finishes: Only updates tickets. It never opens a pull request.
 ---
 
 Bring the tickets up to date with the project's issue tracker and its merged pull requests. Nobody will answer you: never ask, decide yourself.
