@@ -25,7 +25,7 @@ test("the Overview's Human Queue, its package's card, lists the run waiting on i
 test("the Skills page, its package's page, lists the project's own skills, what each says it does, and offers none of them to tick; none is installed yet", needsChrome, async () => {
   await flow('skills', async page => {
     await page.getByRole('link', { name: 'Skills', exact: true }).click()
-    await page.getByText('No skill is installed yet.', { exact: false }).waitFor()
+    await page.getByText('No skill is added yet.', { exact: false }).waitFor()
     const list = page.getByRole('main').getByRole('list', { name: `Skills of ${demo().project.name}` })
     await list.waitFor()
     // The skills the demo's project committed, each on the branch its runs start from.

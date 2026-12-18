@@ -51,7 +51,7 @@ describe('the installed skills', () => {
     const rows = within(list).getAllByRole('listitem')
     expect(rows[0]!.textContent).toContain('Efficiently communicating large amounts of information to humans.')
     expect(rows[0]!.textContent).toContain('From brillout/skills/skills/human-parsable at 5452b7b')
-    expect(rows[1]!.textContent).toContain('Pasted')
+    expect(rows[1]!.textContent).toContain('Pasted·Added just now')
     expect(screen.getByRole('switch', { name: 'human-parsable: every agent gets it by default' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('switch', { name: 'notes: every agent gets it by default' }).getAttribute('aria-checked')).toBe('false')
     // Only a skill copied from an address can be updated.
@@ -61,9 +61,9 @@ describe('the installed skills', () => {
     expect(within(own).getAllByRole('listitem').map(row => row.textContent)).toEqual(['notesThe shop’s notes.In place of the installed one', 'deploy/deploy'])
   })
 
-  test('none installed says how to install one', async () => {
+  test('none added says how to add one', async () => {
     render({ own: { shop: { skills: [] } } })
-    expect(await screen.findByText('No skill is installed yet. Install one from its address on GitHub, or paste its SKILL.md.')).toBeTruthy()
+    expect(await screen.findByText('No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.')).toBeTruthy()
     expect(await screen.findByText(/shop keeps no skills of its own/)).toBeTruthy()
   })
 
@@ -77,14 +77,14 @@ describe('the installed skills', () => {
     expect(await screen.findByText('Remove human-parsable?')).toBeTruthy()
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'removeSkill', { name: 'human-parsable' }))
-    expect(await screen.findByText(/No skill is installed yet/)).toBeTruthy()
+    expect(await screen.findByText(/No skill is added yet/)).toBeTruthy()
   })
 })
 
 describe('installing', () => {
-  test('from its address: Install asks whether every agent gets it by default, and installs it so', async () => {
+  test('from its address: Add asks whether every agent gets it by default, and adds it so', async () => {
     const call = render({ own: { shop: { skills: [] } }, answers: { installSkill: { ok: true, skill: STYLE } } })
-    const install = screen.getByRole('button', { name: 'Install…' })
+    const install = screen.getByRole('button', { name: 'Add' })
     expect(install.hasAttribute('disabled')).toBe(true)
     fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: STYLE.source!.address } })
     fireEvent.click(install)
@@ -102,7 +102,7 @@ describe('installing', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Paste' }))
     const text = '---\nname: notes\ndescription: Keep notes as you go.\n---\n'
     fireEvent.change(screen.getByLabelText(/Its SKILL.md/), { target: { value: text } })
-    fireEvent.click(screen.getByRole('button', { name: 'Install…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'No, only where turned on' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'installSkill', { text, on: false }))
   })
@@ -110,7 +110,7 @@ describe('installing', () => {
   test('a refusal is said in the question, which stays', async () => {
     render({ own: { shop: { skills: [] } }, answers: { installSkill: { ok: false, error: 'There is no SKILL.md there.' } } })
     fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: 'https://github.com/me/skills/tree/main/nothing' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Install…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, every agent' }))
     expect((await within(screen.getByRole('alertdialog')).findByRole('alert')).textContent).toBe('There is no SKILL.md there.')
   })
