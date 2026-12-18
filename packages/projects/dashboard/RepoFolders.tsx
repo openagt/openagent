@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { FolderPlus, X } from 'lucide-react'
 import { Button, PathStrip, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
-import { addFolderToSearch, readRepoFolders, removeFolderToSearch } from './calls.js'
+import { readRepoFolders, removeFolderToSearch } from './calls.js'
+import { SearchFolderDialog } from './FolderBrowser.js'
 
 /**
  * Settings › Repos: where the project picker finds repos on this computer besides the projects
@@ -37,8 +38,9 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
     return outcome
   }
   const removeFolder = (folder: string) => void run(() => removeFolderToSearch(host, folder), 'Could not remove it.').then(again)
-  // The picker's own "Search another folder…": this computer's folder dialog, the folder picked added.
-  const addFolder = () => void run(() => addFolderToSearch(host), 'Could not add it.').then(again)
+  // The picker's own "Search another folder…": the folder browser, the folder taken added.
+  const [adding, setAdding] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
 
   return (
     <SettingsSection description="Where the project picker finds repos on this computer, besides your projects.">
@@ -46,7 +48,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
           heading's line of help, the three one group. */}
       <Section title="Folders searched on this computer" className="relative">
         <p className="max-w-md text-xs text-faint-foreground">Your home folder, and the folders added here or with &ldquo;Search another folder&hellip;&rdquo; in the picker.</p>
-        <Button variant="ghost" size="sm" className="max-md:-ml-2 max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} onClick={addFolder}>
+        <Button variant="ghost" size="sm" className="max-md:-ml-2 max-md:h-11 md:absolute md:-top-0.5 md:right-0" disabled={busy} ref={opener} onClick={() => setAdding(true)}>
           <FolderPlus className="size-4" aria-hidden />
           Search another folder&hellip;
         </Button>
@@ -71,6 +73,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
         </div>
       </Section>
       {error && <p className="text-xs text-danger">{error}</p>}
+      {adding && <SearchFolderDialog opener={opener} onAdded={onChanged} onClose={() => setAdding(false)} />}
     </SettingsSection>
   )
 }

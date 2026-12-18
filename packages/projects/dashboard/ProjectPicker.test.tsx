@@ -3,19 +3,20 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import type { ReactElement } from 'react'
 import { fakeHost, InBoxMenu, mountedOf, renderWithHost, ShellProjectsContext, type MountedModules } from '@openagt/ui/module/testing'
 import { forgetRemembered, type ProjectSummary, type UiWhereRepo } from '@openagt/ui/module'
+import { browseTree, HOME_REFUSED } from './folder-tree.testing.js'
 
 const readRepos = vi.hoisted(() => vi.fn())
 const addFolderToSearch = vi.hoisted(() => vi.fn())
 const addProject = vi.hoisted(() => vi.fn())
 const cloneTargetFor = vi.hoisted(() => vi.fn())
 const addFromAddress = vi.hoisted(() => vi.fn())
-const pickDirectory = vi.hoisted(() => vi.fn())
 const newProject = vi.hoisted(() => vi.fn())
+const browseFolder = vi.hoisted(() => vi.fn())
 vi.mock('./calls.js', () => ({
   readRepos: () => readRepos(),
-  addFolderToSearch: () => addFolderToSearch(),
+  browseFolder: (_host: unknown, path: string) => browseFolder(path),
+  addFolderToSearch: (_host: unknown, folder: string) => addFolderToSearch(folder),
   addProject: (_host: unknown, path: string) => addProject(path),
-  pickDirectory: () => pickDirectory(),
   cloneTargetFor: (_host: unknown, address: string) => cloneTargetFor(address),
   addFromAddress: (_host: unknown, address: string) => addFromAddress(address),
   newProject: (host: unknown, name: string) => newProject(host, name),
@@ -29,10 +30,11 @@ const VIKE = { path: '/home/me/oss/vike', name: 'vike', url: 'https://github.com
 const NOTES = { path: '/home/me/notes', name: 'notes' }
 
 /** This computer's repos as the module's server answers them. */
-const reposRead = (repos: { path: string; name: string; url?: string }[], over: { loading?: boolean; canAddFolder?: boolean } = {}) => ({ repos, loading: false, canAddFolder: true, projects: [], ...over })
+const reposRead = (repos: { path: string; name: string; url?: string }[], over: { loading?: boolean } = {}) => ({ repos, loading: false, projects: [], ...over })
 
 beforeEach(() => {
   readRepos.mockResolvedValue(reposRead([VIKE, NOTES]))
+  browseFolder.mockImplementation(async (path: string) => browseTree(path))
 })
 afterEach(() => {
   cleanup()
@@ -225,12 +227,12 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test('while the look through this computer is still on its way, the menu says so and asks again', async () => {
-    readRepos.mockResolvedValue(reposRead([], { loading: true, canAddFolder: false }))
+    readRepos.mockResolvedValue(reposRead([], { loading: true }))
     renderPicker()
     await openMenu(trigger())
     expect(await screen.findByText('Looking for repos on this computer…')).toBeTruthy()
     const before = readRepos.mock.calls.length
-    readRepos.mockResolvedValue(reposRead([VIKE], { canAddFolder: false }))
+    readRepos.mockResolvedValue(reposRead([VIKE]))
     await waitFor(() => expect(readRepos.mock.calls.length).toBeGreaterThan(before), { timeout: 4000 })
     expect(await screen.findByRole('option', { name: /vike/ })).toBeTruthy()
     expect(screen.queryByText('Looking for repos on this computer…')).toBeNull()
@@ -277,14 +279,12 @@ describe('ProjectList, the left column of the box\'s menu', () => {
 
   test('with nothing typed only the first repos are listed, and the search reaches the rest', async () => {
     const many = Array.from({ length: REPOS_SHOWN + 5 }, (_, i) => ({ path: `/home/me/r${i}`, name: `r${i}` }))
-    readRepos.mockResolvedValue(reposRead(many, { canAddFolder: false }))
+    readRepos.mockResolvedValue(reposRead(many))
     renderPicker({ projects: [] })
     await openMenu(trigger())
     await screen.findByRole('option', { name: /^r0/ })
     expect(options()).toHaveLength(1 + REPOS_SHOWN)
     expect(screen.getByText(`Search to see more of the ${REPOS_SHOWN + 5} repos.`)).toBeTruthy()
-    // No folder dialog on this computer: nothing offers one.
-    expect(screen.queryByText('Search another folder…')).toBeNull()
     fireEvent.change(search(), { target: { value: `r${REPOS_SHOWN + 4}` } })
     expect(options()).toEqual([`r${REPOS_SHOWN + 4}/home/me/r${REPOS_SHOWN + 4}`])
   })
@@ -371,26 +371,32 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(document.activeElement).toBe(trigger())
   })
 
-  test('"Search another folder…" adds a folder to look in, and the repos are read again', async () => {
-    addFolderToSearch.mockResolvedValue({ ok: true, added: true })
+  test('"Search another folder…" shuts the menu and opens the folder browser; the folder taken is looked in, and the repos are read again', async () => {
+    addFolderToSearch.mockResolvedValue({ ok: true })
     renderPicker()
     await openMenu(trigger())
     await screen.findByRole('option', { name: /vike/ })
     readRepos.mockResolvedValue(reposRead([VIKE, NOTES, { path: '/work/client', name: 'client' }]))
     fireEvent.click(screen.getByText('Search another folder…'))
-    await waitFor(() => expect(addFolderToSearch).toHaveBeenCalledTimes(1))
+    expect(trigger().getAttribute('aria-expanded')).toBe('false')
+    const dialog = within(await screen.findByRole('dialog', { name: 'Search another folder' }))
+    fireEvent.click(await dialog.findByRole('option', { name: 'oss' }))
+    const press = dialog.getByRole('button', { name: 'Search this folder' }) as HTMLButtonElement
+    await waitFor(() => expect(press.disabled).toBe(false))
+    fireEvent.click(press)
+    await waitFor(() => expect(addFolderToSearch).toHaveBeenCalledWith('/home/me/oss'))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Search another folder' })).toBeNull())
+    await openMenu(trigger())
     await screen.findByRole('option', { name: /client/ })
   })
 
-  test('"Add a project…" shuts the menu and opens the rail\'s dialog; a folder chosen there is asked the trust question', async () => {
-    pickDirectory.mockResolvedValue({ ok: true, path: '/home/me/new' })
+  test('"Add a project…" shuts the menu and opens the rail\'s dialog; a folder picked there is asked the trust question', async () => {
     renderPicker()
     fireEvent.click(screen.getByRole('button', { name: 'Add a project…' }))
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
     const dialog = within(await screen.findByRole('dialog', { name: 'Add a project' }))
     fireEvent.click(dialog.getByRole('option', { name: /^Folder on this machine/ }))
-    fireEvent.click(dialog.getByRole('button', { name: 'Choose a folder…' }))
-    await waitFor(() => expect(pickDirectory).toHaveBeenCalled())
+    fireEvent.click(await dialog.findByRole('option', { name: /notes/ }))
     expect(await screen.findByText('Do you trust this repository?')).toBeTruthy()
   })
 
@@ -461,42 +467,46 @@ describe('SidebarProject', () => {
     expect(onAdded).toHaveBeenCalledWith(ALPHA.id)
   })
 
-  test('GitHub repository lists the repos the accounts reach; Folder on this machine the ones here; Escape steps back, then closes', async () => {
+  test('GitHub repository lists the repos the accounts reach; Folder on this machine is the folder browser, at the home folder; Escape steps back, then closes', async () => {
     renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^GitHub repository/ }))
     await dialog().findByRole('option', { name: /suleimansh\/agent/ })
     expect(dialog().queryByRole('option', { name: /vike/ })).toBeNull()
     fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
-    await dialog().findByRole('option', { name: /vike/ })
-    expect(dialog().queryByRole('option', { name: /suleimansh\/agent/ })).toBeNull()
-    expect(dialog().getByRole('button', { name: 'Choose a folder…' })).toBeTruthy()
-    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search folders' }), { key: 'Escape' })
+    expect((dialog().getByRole('combobox', { name: 'Folder' }) as HTMLInputElement).value).toBe('~/')
+    await dialog().findByRole('option', { name: 'oss' })
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['..', 'notesGit repo', 'oss'])
+    // No system folder dialog: it was slow, and unlike the page (#2818).
+    expect(dialog().queryByRole('button', { name: 'Choose a folder…' })).toBeNull()
+    expect(dialog().queryByText('Search another folder…')).toBeNull()
+    fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Folder' }), { key: 'Escape' })
     fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Add a project' })).toBeNull()
   })
 
-  test('Folder on this machine says folders: each by its path, not its address, and any other can be chosen whatever the list holds', async () => {
+  test('the home folder is no project: Add is off there and says why; a folder in it is asked the trust question', async () => {
+    addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
     renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
-    await dialog().findByRole('option', { name: /vike/ })
-    expect(dialog().getAllByRole('option').map(said)).toEqual(['vike/home/me/oss/vike', 'notes/home/me/notes'])
-    expect(dialog().getByText('Folders with a Git repo')).toBeTruthy()
-    expect(dialog().queryByText('Repos')).toBeNull()
-    const search = dialog().getByRole('combobox', { name: 'Search folders' })
-    expect(search.getAttribute('placeholder')).toBe('Search the folders on this machine')
-    // Its address still finds it.
-    fireEvent.change(search, { target: { value: 'vikejs/vike' } })
-    expect(dialog().getAllByRole('option').map(said)).toEqual(['vike/home/me/oss/vike'])
-    fireEvent.change(search, { target: { value: 'nowhere' } })
-    expect(dialog().getByText('No folder by that name.')).toBeTruthy()
-    expect(dialog().getByRole('button', { name: 'Choose a folder…' })).toBeTruthy()
+    await dialog().findByText(HOME_REFUSED)
+    expect((dialog().getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(dialog().getByRole('option', { name: 'oss' }))
+    await waitFor(() => expect((dialog().getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(dialog().getByRole('button', { name: 'Add' }))
+    expect(await screen.findByText('Do you trust this repository?')).toBeTruthy()
+    expect(screen.getByTitle('/home/me/oss')).toBeTruthy()
+    // Cancel goes back to the browser, at the folder it was on.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect((await dialog().findByRole('combobox', { name: 'Folder' }) as HTMLInputElement).value).toBe('~/oss/')
+    expect(addProject).not.toHaveBeenCalled()
   })
 
   test('a repo picked there is asked the trust question, and once it is a project, it is the one shown', async () => {
     addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
     const { onAdded, rerender } = renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(await dialog().findByRole('option', { name: 'oss' }))
     fireEvent.click(await dialog().findByRole('option', { name: /vike/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'I trust it, add it' }))
     await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
