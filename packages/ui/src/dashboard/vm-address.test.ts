@@ -3,15 +3,15 @@ import { test } from 'node:test'
 import { createServer, request, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { WebSocket, WebSocketServer } from 'ws'
-import type { Security } from '@openagt/hooks'
+import type { Safety } from '@openagt/hooks'
 import { ownUrl, vmAddress } from './vm-address.js'
-import { changeSecurity } from '@openagt/hooks'
+import { changeSafety } from '@openagt/hooks'
 
 // The secure address once this computer has had a VM: a plain server stands in for the HTTPS one, and another for the VM's OpenAgent.
 
 const listen = (server: Server): Promise<number> => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve((server.address() as AddressInfo).port)))
 
-async function addresses(vm: () => Security['vm']) {
+async function addresses(vm: () => Safety['vm']) {
   const seen: { method?: string; url?: string; headers: IncomingHttpHeaders; body: string }[] = []
   const inVm = createServer((req, res) => {
     let body = ''
@@ -54,7 +54,7 @@ async function addresses(vm: () => Security['vm']) {
 const PAGE = { 'sec-fetch-mode': 'navigate' }
 
 test("with no VM the address is this computer's own; in the VM itself too", async () => {
-  let vm: Security['vm']
+  let vm: Safety['vm']
   const at = await addresses(() => vm)
   try {
     assert.equal((await at.ask(PAGE)).body, "this computer's")
@@ -93,12 +93,12 @@ test("the first page a browser opens there clears what this computer's dashboard
 })
 
 test("while no VM answers, a person is led to this computer's own, and its dashboard is never served there again", async () => {
-  let vm: Security['vm'] = 'on'
+  let vm: Safety['vm'] = 'on'
   const at = await addresses(() => vm)
   try {
     await at.stopVm()
     const starting = await at.ask(PAGE)
-    assert.deepEqual([starting.status, starting.headers.location, starting.headers['cache-control']], [302, 'http://localhost:4200/secure', 'no-store'])
+    assert.deepEqual([starting.status, starting.headers.location, starting.headers['cache-control']], [302, 'http://localhost:4200/safe', 'no-store'])
     for (const state of ['off', 'deleted'] as const) {
       vm = state
       const led = await at.ask(PAGE, 'GET', '/some/session')
@@ -111,7 +111,7 @@ test("while no VM answers, a person is led to this computer's own, and its dashb
 })
 
 test('a WebSocket is passed on both ways, and refused while no VM answers', async () => {
-  let vm: Security['vm'] = 'on'
+  let vm: Safety['vm'] = 'on'
   const at = await addresses(() => vm)
   const open = () =>
     new Promise<string>((resolve, reject) => {
@@ -132,10 +132,10 @@ test('a WebSocket is passed on both ways, and refused while no VM answers', asyn
 test("this computer's dashboard is opened at localhost once its secure address is the VM's, at that address before", () => {
   try {
     assert.equal(ownUrl(process.env, 4200, 'https://openagent.build'), 'https://openagent.build')
-    changeSecurity({ vm: 'deleted' })
+    changeSafety({ vm: 'deleted' })
     assert.equal(ownUrl(process.env, 4200, 'https://openagent.build'), 'http://localhost:4200')
     assert.equal(ownUrl(process.env, 4200, undefined), undefined)
   } finally {
-    changeSecurity({ vm: undefined })
+    changeSafety({ vm: undefined })
   }
 })

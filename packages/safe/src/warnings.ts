@@ -1,12 +1,12 @@
 import { homedir } from 'node:os'
-import { readSecurity, type Security } from '@openagt/hooks'
+import { readSafety, type Safety } from '@openagt/hooks'
 import { accountDir, accountLogins, accountsRoot, asAccount, nodeGhRunner, unusedLogins } from '@openagt/github'
 import type { Warning, WarningsArgs } from './warning.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
 import { readReach, type Reach } from './reach.js'
 
-// What the page `/secure` and the red bar warn of: on a computer whose VM is on, that agents run
-// here; and while Secure Mode is on, the person's own GitHub accounts agents can use here, each
+// What the page `/safe` and the red bar warn of: on a computer whose VM is on, that agents run
+// here; and while Safe Mode is on, the person's own GitHub accounts agents can use here, each
 // critical, and what their agents' accounts were given. Off, GitHub is not looked at. Every page
 // asks every few seconds, so each look is kept.
 
@@ -52,7 +52,7 @@ function keptFor<T>(read: (again: boolean) => Promise<T>, age: (value: T) => num
 }
 
 /** On a computer whose VM is on, its own OpenAgent says on every page that agents it runs are not in it. */
-export function outsideVm({ vm }: Pick<Security, 'vm'>): Warning[] {
+export function outsideVm({ vm }: Pick<Safety, 'vm'>): Warning[] {
   if (vm !== 'on') return []
   return [
     {
@@ -60,7 +60,7 @@ export function outsideVm({ vm }: Pick<Security, 'vm'>): Warning[] {
       critical: true,
       words: "Agents you run here don't run in the VM.",
       detail: 'They can reach your files and logins. Run them in the VM instead.',
-      bar: "**NOT SECURE**: agents you run here don't run in the VM.",
+      bar: "**NOT SAFE**: agents you run here don't run in the VM.",
       fix: { label: 'Open the VM', href: 'https://openagent.build' },
     },
   ]
@@ -82,11 +82,11 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
     return read
   }
   return async ({ again = false }) => {
-    if (!readSecurity().secureMode) return []
+    if (!readSafety().safeMode) return []
     const root = accountsRoot()
     const [found, accounts] = await Promise.all([here(again), Promise.all(accountLogins(root).map(async login => ({ login, reach: await reachOf(login)(again) })))])
     return [
-      ...unusedLogins(root).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `@${login} is in OpenAgent, and its name doesn't end in \`-agent\`.`, detail: "OpenAgent doesn't use it in Secure Mode, but agents can still find its login on this computer. Remove it.", fix: { label: 'Open accounts', settings: 'accounts' } })),
+      ...unusedLogins(root).map((login): Warning => ({ id: `account:${login}`, critical: true, words: `@${login} is in OpenAgent, and its name doesn't end in \`-agent\`.`, detail: "OpenAgent doesn't use it in Safe Mode, but agents can still find its login on this computer. Remove it.", fix: { label: 'Open accounts', settings: 'accounts' } })),
       ...found.logins.map((login): Warning => ({ id: `${login.place}:${login.login ?? ''}`, critical: true, ...ownLoginWords(login) })),
       ...accounts.flatMap(({ login, reach }) => reachWarning(login, reach)),
       ...found.browsers.map((name): Warning => ({ id: `browser:${name}`, words: `${name} is signed in to GitHub on this computer.`, detail: 'Agents run as you here, so they could use that browser. In a VM or on a second computer, they can\'t.' })),

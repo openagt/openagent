@@ -1,12 +1,12 @@
 {
-  "name": "@openagt/secure",
+  "name": "@openagt/safe",
   "version": "0.0.1",
-  "description": "An experimental plugin, off until switched on: keep your agents away from your own accounts and files, with the page Secure (what they can reach on this computer), Secure Mode, the virtual machine they run in (which `openagent vm` sets up and runs from a terminal too) and a red bar across the top while something is critical.",
+  "description": "An experimental plugin, off until switched on: keep your agents away from your own accounts and files, with the page Safe (what they can reach on this computer), Safe Mode, the virtual machine they run in (which `openagent vm` sets up and runs from a terminal too) and a red bar across the top while something is critical.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/secure"
+    "directory": "packages/safe"
   },
   "type": "module",
   "engines": {

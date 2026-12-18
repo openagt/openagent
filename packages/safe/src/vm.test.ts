@@ -3,7 +3,7 @@ import { afterEach, beforeEach, test } from 'node:test'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSecurity, readSecurity } from '@openagt/hooks'
+import { changeSafety, readSafety } from '@openagt/hooks'
 import { fakeMachine } from './test-machine.js'
 import { deleteVm, resizeVm, setUpVm, startVm, stopVm, unpushedWork, vmState, type Step } from './vm.js'
 
@@ -11,7 +11,7 @@ let dir: string
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'vm-'))
-  changeSecurity({ secureMode: false, vm: undefined, automationsPaused: undefined })
+  changeSafety({ safeMode: false, vm: undefined, automationsPaused: undefined })
 })
 afterEach(() => rm(dir, { recursive: true, force: true }))
 
@@ -25,7 +25,7 @@ test("the set-up installs what is missing as the administrator, makes the VM, st
   assert.deepEqual(steps, ['needs', 'lima', 'create', 'start', 'openagent', 'closed'])
   assert.deepEqual(asked, [['install QEMU']])
   assert.deepEqual(did, ['lima fetched', 'service off', 'network', 'create qemu', 'service on: --tty=false start --foreground openagent', 'in vm: true', 'in vm: install', 'in vm: reach'])
-  assert.deepEqual(readSecurity(), { secureMode: false, vm: 'on', automationsPaused: true })
+  assert.deepEqual(readSafety(), { safeMode: false, vm: 'on', automationsPaused: true })
   assert.deepEqual(await vmState(machine), { vm: 'on', answers: true, size })
   await assert.rejects(setUpVm({ size, admin: async () => {} }, machine), /has a VM already/)
 })
@@ -34,7 +34,7 @@ test("a VM that reaches a program on its computer's localhost is stopped, and is
   const { machine, did } = fakeMachine(dir, { inVm: async script => (script.includes('curl') ? '192.168.5.2\n' : '') })
   await assert.rejects(setUpVm({ size, admin: async () => {} }, machine), /can reach programs on this computer \(at 192\.168\.5\.2\)/)
   assert.equal(did.at(-1), 'service off', 'it does not go on running, nor start at the next login')
-  assert.equal(readSecurity().vm, undefined)
+  assert.equal(readSafety().vm, undefined)
   assert.deepEqual((await vmState(machine)).failed, { what: 'set up', words: 'The VM can reach programs on this computer (at 192.168.5.2), so it would not protect them: it was stopped.' })
 })
 
@@ -49,11 +49,11 @@ test('stopped, the VM is kept and the computer runs its automations again; start
   await setUpVm({ size, admin: async () => {} }, machine)
   did.length = 0
   await stopVm(machine)
-  assert.deepEqual(readSecurity(), { secureMode: false, vm: 'off' })
+  assert.deepEqual(readSafety(), { safeMode: false, vm: 'off' })
   assert.deepEqual(await vmState(machine), { vm: 'off', answers: false, size })
   assert.equal(await unpushedWork(machine), undefined, "a stopped VM's work isn't listed")
   await startVm(machine)
-  assert.deepEqual(readSecurity(), { secureMode: false, vm: 'on', automationsPaused: true })
+  assert.deepEqual(readSafety(), { safeMode: false, vm: 'on', automationsPaused: true })
   assert.deepEqual(did, ['service off', 'service on: --tty=false start --foreground openagent'])
 })
 
@@ -73,7 +73,7 @@ test("deleting lists nothing itself, takes the VM and its folder, and the comput
   did.length = 0
   await deleteVm(machine)
   assert.deepEqual(did, ['service off', 'limactl delete --force openagent'])
-  assert.deepEqual(readSecurity(), { secureMode: false, vm: 'deleted' })
+  assert.deepEqual(readSafety(), { safeMode: false, vm: 'deleted' })
   await assert.rejects(stat(machine.places.folder), { code: 'ENOENT' })
   assert.deepEqual(await vmState(machine), { vm: 'none', answers: false })
   await assert.rejects(deleteVm(machine), /has no VM yet/)

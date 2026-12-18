@@ -8,7 +8,7 @@ import type { Needs } from './needs.js'
 import { proposedSize, sizeAdvice, type VmSize } from './size.js'
 import { STEPS, deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type Machine, type VmState } from './vm.js'
 
-// `openagent vm`: the VM from a terminal, with no dashboard needed. The page `/secure` does the same
+// `openagent vm`: the VM from a terminal, with no dashboard needed. The page `/safe` does the same
 // through the same functions.
 
 const SIZE = '[--cpus <n>] [--memory <GB>] [--disk <GB>]'

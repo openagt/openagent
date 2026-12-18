@@ -4,7 +4,7 @@ import { chmod, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
-import { VM_ADDRESS, changeSecurity, readSecurity, readTeam, teamPath } from '@openagt/hooks'
+import { VM_ADDRESS, changeSafety, readSafety, readTeam, teamPath } from '@openagt/hooks'
 import { INSTALLED_ADDRESS, readSecureAddress } from '@openagt/hooks/secure-address'
 import { DASHBOARD_PORT, answersAt, until } from '@openagt/install'
 import { INSTALL_SCRIPT, UNPUSHED_SCRIPT, reachScript, unpushedIn, type Unpushed } from './in-vm.js'
@@ -17,8 +17,8 @@ import { roomOf } from './room.js'
 import { wrongSize, type Room, type VmSize } from './size.js'
 import { vmTemplate } from './template.js'
 
-// The VM on its computer: set up, started, stopped, resized and deleted, by the page `/secure` and
-// by `openagent vm` alike. Whether it is on is the computer's word (`readSecurity`); how it stands
+// The VM on its computer: set up, started, stopped, resized and deleted, by the page `/safe` and
+// by `openagent vm` alike. Whether it is on is the computer's word (`readSafety`); how it stands
 // is asked of Lima each time, so both say the same. One thing is done with it at a time, and how
 // that goes is in a file, so the page follows what a terminal started.
 
@@ -100,7 +100,7 @@ async function nearest(path: string): Promise<string> {
 
 /** Why this computer can have no VM of OpenAgent's, in words; none when it can. `install`: until OpenAgent is installed on it. */
 export async function unable(env: NodeJS.ProcessEnv = process.env): Promise<{ words: string; install?: true } | undefined> {
-  if (readSecurity(env).vm === 'inside') return { words: 'This OpenAgent runs in a VM already.' }
+  if (readSafety(env).vm === 'inside') return { words: 'This OpenAgent runs in a VM already.' }
   if (limaRelease() === undefined) return { words: 'For now OpenAgent sets up a VM on a Mac or on Linux only.' }
   if ((await readTeam(teamPath(env))).on) return { words: 'A computer shared by a team has no VM for now.' }
   // The VM's OpenAgent opens at the install's address, and its programs at one the install gives the computer.
@@ -110,7 +110,7 @@ export async function unable(env: NodeJS.ProcessEnv = process.env): Promise<{ wo
 
 /** The VM as it stands now. */
 export async function vmState(machine: Machine = thisMachine()): Promise<VmState> {
-  const { vm } = readSecurity()
+  const { vm } = readSafety()
   const has = vm === 'on' || vm === 'off'
   const work = readWork(machine.places)
   const [read, answers] = has ? await Promise.all([machine.read().catch(() => undefined), vm === 'on' ? machine.answers() : false]) : [undefined, false]
@@ -181,7 +181,7 @@ export interface SetUp {
  * then is it this computer's VM. What failed halfway is stopped, and made again the next time.
  */
 export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine = thisMachine()): Promise<void> {
-  const { vm } = readSecurity()
+  const { vm } = readSafety()
   if (vm === 'on' || vm === 'off') throw new Error('This computer has a VM already.')
   const wrong = wrongSize(size, await machine.room())
   if (wrong) throw new Error(wrong)
@@ -212,7 +212,7 @@ export async function setUpVm({ size, admin, onStep }: SetUp, machine: Machine =
       await service.off().catch(() => {})
       throw err
     }
-    changeSecurity({ vm: 'on', automationsPaused: true })
+    changeSafety({ vm: 'on', automationsPaused: true })
     // The image the VM was made from is in it now.
     await rm(places.cache, { recursive: true, force: true })
   })
@@ -267,7 +267,7 @@ async function assertClosedOff(machine: Machine): Promise<void> {
 
 /** The VM there is, or why there is none. */
 function assertVm(): 'on' | 'off' {
-  const { vm } = readSecurity()
+  const { vm } = readSafety()
   if (vm !== 'on' && vm !== 'off') throw new Error('This computer has no VM yet.')
   return vm
 }
@@ -276,7 +276,7 @@ function assertVm(): 'on' | 'off' {
 export async function startVm(machine: Machine = thisMachine()): Promise<void> {
   assertVm()
   await work(machine, 'start', async () => {
-    changeSecurity({ vm: 'on', automationsPaused: true })
+    changeSafety({ vm: 'on', automationsPaused: true })
     await run(machine)
   })
 }
@@ -290,7 +290,7 @@ async function run(machine: Machine): Promise<void> {
 export async function stopVm(machine: Machine = thisMachine()): Promise<void> {
   assertVm()
   await work(machine, 'stop', async () => {
-    changeSecurity({ vm: 'off', automationsPaused: undefined })
+    changeSafety({ vm: 'off', automationsPaused: undefined })
     await machine.service.off()
   })
 }
@@ -323,7 +323,7 @@ export async function deleteVm(machine: Machine = thisMachine()): Promise<void> 
   await work(machine, 'delete', async () => {
     await machine.service.off()
     await machine.lima(['delete', '--force', VM], 5 * MINUTE)
-    changeSecurity({ vm: 'deleted', automationsPaused: undefined })
+    changeSafety({ vm: 'deleted', automationsPaused: undefined })
   })
   await rm(machine.places.folder, { recursive: true, force: true })
 }

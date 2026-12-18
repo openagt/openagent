@@ -122,14 +122,14 @@ describe('the dialog that adds a GitHub account', () => {
     expect(within(dialog).queryByText(/Sign in there/)).toBeNull()
   })
 
-  test("in Secure Mode, it says the name an account needs, and whose login was refused", async () => {
+  test("in Safe Mode, it says the name an account needs, and whose login was refused", async () => {
     accounts = read({ unused: [], loggingIn: CODE })
     draw(<AddAccountDialog open onClose={vi.fn()} />)
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByText('Secure Mode is on: its name must end in -agent, like you-agent.')).toBeTruthy()
+    expect(await within(dialog).findByText('Safe Mode is on: its name must end in -agent, like you-agent.')).toBeTruthy()
     accounts = read({ unused: [], refused: 'ann' })
     const alert = await within(dialog).findByRole('alert', undefined, { timeout: 4000 })
-    expect(alert.textContent).toBe("@ann wasn't added: in Secure Mode, the name must end in -agent. On GitHub, switch to your agents' account, then get a new code.")
+    expect(alert.textContent).toBe("@ann wasn't added: in Safe Mode, the name must end in -agent. On GitHub, switch to your agents' account, then get a new code.")
     expect(within(dialog).getByRole('button', { name: 'Get a new code' })).toBeTruthy()
   })
 

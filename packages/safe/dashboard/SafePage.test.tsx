@@ -3,8 +3,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { SetUpAsks, VmRead, WarningsRead } from './calls.js'
-import secure from './index.js'
-import { SecurePage } from './SecurePage.js'
+import safe from './index.js'
+import { SafePage } from './SafePage.js'
 
 // The package's server part as a test answers it.
 let warnings: WarningsRead
@@ -22,25 +22,25 @@ beforeEach(() => {
   forgetRemembered()
   localStorage.clear()
   callComputer.mockClear()
-  warnings = { items: [], whole: true, secureMode: true }
+  warnings = { items: [], whole: true, safeMode: true }
   vm = { vm: 'none', answers: false, room }
   asks = { size: { cpus: 4, memory: 8, disk: 100 } }
   unpushed = { lines: [] }
 })
 afterEach(cleanup)
 
-const render = () => renderWithHost(<SecurePage />, fakeHost('@openagt/secure', { callComputer }))
+const render = () => renderWithHost(<SafePage />, fakeHost('@openagt/safe', { callComputer }))
 const calls = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 
-test('the module adds the page /secure, named Secure', () => {
-  const [view] = secure.hooks['ui.view'] ?? []
-  expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['secure', 'Secure'])
+test('the module adds the page /safe, named Safe', () => {
+  const [view] = safe.hooks['ui.view'] ?? []
+  expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['safe', 'Safe'])
 })
 
 test('on top, how the computer stands; under it every warning, the critical ones first, each with how to end it', async () => {
   warnings = {
     whole: true,
-    secureMode: true,
+    safeMode: true,
     items: [
       { id: 'reach:me-agent', words: '@me-agent can read **3** private repos', list: ['me/a', 'me/b', 'me/c'] },
       { id: 'gh:me', critical: true, words: 'Your own GitHub account @me is logged in with `gh`', fix: { label: 'Remove it', href: '/settings/accounts' } },
@@ -65,12 +65,12 @@ test('"Check again" asks every check to look now', async () => {
   await waitFor(() => expect(calls('warnings')).toContainEqual({ again: true }))
 })
 
-test('with Secure Mode off nothing is checked, and its switch turns it on', async () => {
-  warnings = { items: [], whole: true, secureMode: false }
+test('with Safe Mode off nothing is checked, and its switch turns it on', async () => {
+  warnings = { items: [], whole: true, safeMode: false }
   render()
-  expect((await screen.findByRole('status')).textContent).toBe('⚪Secure Mode is off: nothing is checked')
-  fireEvent.click(screen.getByRole('switch', { name: 'Secure Mode' }))
-  await waitFor(() => expect(calls('setSecureMode')).toEqual([{ on: true }]))
+  expect((await screen.findByRole('status')).textContent).toBe('⚪Safe Mode is off: nothing is checked')
+  fireEvent.click(screen.getByRole('switch', { name: 'Safe Mode' }))
+  await waitFor(() => expect(calls('setSafeMode')).toEqual([{ on: true }]))
 })
 
 test('the VM switch opens the set-up: half of the computer, changeable, the password once, and a recommendation under 4 GB of memory', async () => {
@@ -109,18 +109,18 @@ test('a VM has its presses, and deleting it lists first the work in it that is p
 })
 
 test('in the VM, the page says agents are in one, with no switch for it', async () => {
-  warnings = { items: [], whole: true, secureMode: true, vm: 'inside' }
+  warnings = { items: [], whole: true, safeMode: true, vm: 'inside' }
   render()
   expect(await screen.findByText(/This OpenAgent runs in a VM/)).toBeTruthy()
   expect(screen.queryByRole('switch', { name: 'VM' })).toBeNull()
 })
 
 test("while the VM is on, the computer's automations wait, and a press switches them back on", async () => {
-  warnings = { items: [], whole: true, secureMode: true, vm: 'on', automationsPaused: true }
+  warnings = { items: [], whole: true, safeMode: true, vm: 'on', automationsPaused: true }
   vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 } }
   render()
   expect(await screen.findByText('Automations on this computer are paused: your agents run in the VM now.')).toBeTruthy()
-  warnings = { items: [], whole: true, secureMode: true, vm: 'on' }
+  warnings = { items: [], whole: true, safeMode: true, vm: 'on' }
   fireEvent.click(screen.getByRole('button', { name: 'Switch them back on' }))
   await waitFor(() => expect(calls('resumeAutomations')).toEqual([{}]))
   await waitFor(() => expect(screen.queryByText(/Automations on this computer are paused/)).toBeNull())

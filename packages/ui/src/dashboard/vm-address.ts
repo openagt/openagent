@@ -1,6 +1,6 @@
 import { request, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { VM_ADDRESS, readSecurity, type Security } from '@openagt/hooks'
+import { VM_ADDRESS, readSafety, type Safety } from '@openagt/hooks'
 
 // The secure address once this computer has had a VM (`/secure`): it opens the OpenAgent in the VM,
 // each request passed on to it and its answer passed back. This computer's own dashboard is never
@@ -14,11 +14,11 @@ const OWN_URL = 'http://localhost:4200'
 
 /** The address this computer's own dashboard is opened at, when it has one (`secureUrl`): `localhost` once that is the VM's. */
 export function ownUrl(env: NodeJS.ProcessEnv, port: number, secureUrl: string | undefined): string | undefined {
-  return secureUrl !== undefined && isVmsAddress(readSecurity(env).vm) ? `http://localhost:${port}` : secureUrl
+  return secureUrl !== undefined && isVmsAddress(readSafety(env).vm) ? `http://localhost:${port}` : secureUrl
 }
 
 /** Whether the secure address of a computer whose VM is `vm` is the VM's: from its set-up on, and for good. */
-function isVmsAddress(vm: Security['vm']): boolean {
+function isVmsAddress(vm: Safety['vm']): boolean {
   return vm === 'on' || vm === 'off' || vm === 'deleted'
 }
 
@@ -38,7 +38,7 @@ export interface VmAddress {
   upgrade(req: IncomingMessage, socket: Duplex, head: Buffer): boolean
 }
 
-export function vmAddress(state: () => Security['vm'] = () => readSecurity().vm, target: VmTarget = { host: VM_ADDRESS, port: 4200 }): VmAddress {
+export function vmAddress(state: () => Safety['vm'] = () => readSafety().vm, target: VmTarget = { host: VM_ADDRESS, port: 4200 }): VmAddress {
   const own = `${target.host}:${target.port}`
   /** What the VM's OpenAgent is asked with: as its own address asks it, a page of the secure address's told as a page of its own. */
   const asked = (headers: IncomingHttpHeaders): IncomingHttpHeaders => ({ ...headers, host: own, ...(headers.origin === `https://${headers.host}` ? { origin: `http://${own}` } : {}) })
@@ -57,7 +57,7 @@ export function vmAddress(state: () => Security['vm'] = () => readSecurity().vm,
         answer.on('error', () => res.destroy())
       })
       // It is on and does not answer: it starts, or it broke. The page that says which is this computer's.
-      passed.on('error', () => (res.headersSent ? res.destroy() : leadTo(`${OWN_URL}/secure`, req, res)))
+      passed.on('error', () => (res.headersSent ? res.destroy() : leadTo(`${OWN_URL}/safe`, req, res)))
       res.on('close', () => passed.destroy())
       req.pipe(passed)
       return true

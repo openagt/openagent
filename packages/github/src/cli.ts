@@ -1,6 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf } from '@openagt/git-branches'
-import { readSecurity, type GitRunner } from '@openagt/hooks'
+import { readSafety, type GitRunner } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
@@ -279,7 +279,7 @@ export interface GithubAccount {
   shared?: boolean
 }
 
-/** An account kept here that nothing uses while Secure Mode is on, as the Accounts page lists it: to be removed there. */
+/** An account kept here that nothing uses while Safe Mode is on, as the Accounts page lists it: to be removed there. */
 export type UnusedAccount = Pick<GithubAccount, 'login' | 'avatar' | 'of' | 'mine'>
 
 /** An account's public picture. */
@@ -299,9 +299,9 @@ export interface GithubAccounts {
   /** The command a press installs gh with, shown under the button; none where gh is here, or GitHub makes none for this computer. */
   install?: string
   accounts: GithubAccount[]
-  /** The accounts kept here that nothing uses while Secure Mode is on: their logins do not end in `-agent`. Absent while it is off. */
+  /** The accounts kept here that nothing uses while Safe Mode is on: their logins do not end in `-agent`. Absent while it is off. */
   unused?: UnusedAccount[]
-  /** The login Secure Mode refused last, of one the person signed in with to add it. */
+  /** The login Safe Mode refused last, of one the person signed in with to add it. */
   refused?: string
   /** A login waiting for the browser's yes: the code the person types, and where. */
   loggingIn?: LoggingIn
@@ -325,8 +325,8 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
   const loggingIn = state.installed ? underWay() : undefined
   const install = installing()
   const installWith = state.installed ? undefined : installCommand(await hasBrew())
-  const secure = readSecurity().secureMode
-  const refused = secure ? refusedLogin(root) : undefined
+  const safe = readSafety().safeMode
+  const refused = safe ? refusedLogin(root) : undefined
   return {
     host: HOST,
     name: GIT_HOST_NAME,
@@ -343,7 +343,7 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
       avatar: avatarOf(a.login),
       ...(workflow === false ? { addWorkflowScope: workflowScopeCommand(accountDir(root, a.login)) } : {}),
     })),
-    ...(secure ? { unused: unusedLogins(root).map(login => ({ login, avatar: avatarOf(login) })) } : {}),
+    ...(safe ? { unused: unusedLogins(root).map(login => ({ login, avatar: avatarOf(login) })) } : {}),
     ...(refused !== undefined ? { refused } : {}),
     ...(loggingIn ? { loggingIn } : {}),
     // The install a press started: going on, or why it failed while gh is still not here.

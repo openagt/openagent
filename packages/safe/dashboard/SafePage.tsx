@@ -6,18 +6,18 @@ import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
 import { DOING_WORDS, STEP_WORDS } from './steps.js'
 import { useWarnings } from './warnings.js'
 
-// The page `/secure`: how this computer stands, the two switches (Secure Mode, the VM), then every
+// The page `/safe`: how this computer stands, the two switches (Safe Mode, the VM), then every
 // warning, the critical ones first, each with how to end it, and "Check again".
 
 /** How often the VM is read again: often while something is done with it. */
 const VM_BUSY_MS = 1_500
 const VM_MS = 10_000
 
-export function SecurePage() {
+export function SafePage() {
   const host = useModuleHost()
   const { read, looking, look } = useWarnings()
   const [vmEvery, setVmEvery] = useState(VM_MS)
-  const vm = usePolled<VmRead | null>(() => server(host).vm({}), null, vmEvery, [], { remember: 'secure:vm' })
+  const vm = usePolled<VmRead | null>(() => server(host).vm({}), null, vmEvery, [], { remember: 'safe:vm' })
   const busy = vm.value?.doing !== undefined
   useEffect(() => setVmEvery(busy ? VM_BUSY_MS : VM_MS), [busy])
   // Opened once: the first steps hint at it no more.
@@ -26,12 +26,12 @@ export function SecurePage() {
   }, [read, host])
   const inVm = read?.vm === 'inside'
   return (
-    <Page title="Secure" description="What your agents can reach on this computer, and what keeps them out.">
+    <Page title="Safe" description="What your agents can reach on this computer, and what keeps them out.">
       <div className="flex flex-col gap-8">
         <Status read={read} />
         <PanelGroup title="Protection">
           <Panel>
-            <SecureModeRow read={read} onSwitched={look} />
+            <SafeModeRow read={read} onSwitched={look} />
             {inVm ? <InVmRow /> : <VmRow vm={vm.value} reload={vm.reload} />}
           </Panel>
           {read?.automationsPaused && <PausedRow onSwitched={look} />}
@@ -79,8 +79,8 @@ function Status({ read }: { read: WarningsRead | null }) {
       ? ['🛑', `${critical} critical warning${critical === 1 ? '' : 's'}`, 'text-danger']
       : others > 0
         ? ['⚠️', `${others} warning${others === 1 ? '' : 's'}`, 'text-warning']
-        : !read.secureMode
-          ? ['⚪', 'Secure Mode is off: nothing is checked', 'text-muted-foreground']
+        : !read.safeMode
+          ? ['⚪', 'Safe Mode is off: nothing is checked', 'text-muted-foreground']
           : read.whole
             ? ['✅', 'No warnings', 'text-success']
             : ['⚠️', 'Not everything could be checked', 'text-warning']
@@ -108,14 +108,14 @@ function SwitchRow({ label, description, checked, disabled, onChange, under }: {
   )
 }
 
-function SecureModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitched: () => Promise<void> }) {
+function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitched: () => Promise<void> }) {
   const host = useModuleHost()
   const [saving, setSaving] = useState<boolean>()
   const [failed, setFailed] = useState<string>()
   const switchTo = async (on: boolean) => {
     setSaving(on)
     setFailed(undefined)
-    const done = await server(host).setSecureMode({ on }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
+    const done = await server(host).setSafeMode({ on }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     if (!done.ok) setFailed(done.error)
     // Switched on, everything is looked at now, SSH too.
     await onSwitched()
@@ -123,9 +123,9 @@ function SecureModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwit
   }
   return (
     <SwitchRow
-      label="Secure Mode"
+      label="Safe Mode"
       description="Only GitHub accounts ending in -agent can be added and used, connectors (Gmail, Drive…) are off for Claude and Codex, and you're warned of what your agents can reach."
-      checked={saving ?? read?.secureMode ?? false}
+      checked={saving ?? read?.safeMode ?? false}
       disabled={read === null || saving !== undefined}
       onChange={on => void switchTo(on)}
       under={failed !== undefined && <p role="alert" className="mt-2 text-xs text-danger">{failed}</p>}
@@ -239,7 +239,7 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
     >
       {items.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">
-          {read === null ? 'Reading…' : !read.secureMode ? 'Switch Secure Mode on to check this computer.' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
+          {read === null ? 'Reading…' : !read.safeMode ? 'Switch Safe Mode on to check this computer.' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
         </p>
       ) : (
         <Panel>
@@ -255,7 +255,7 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
 function WarningRow({ item }: { item: Warning }) {
   const [open, setOpen] = useState(false)
   const { fixOf, pending, overlay } = useAttentionFixes(undefined)
-  const fix = fixOf({ ...item, module: 'secure' })
+  const fix = fixOf({ ...item, module: 'safe' })
   return (
     <PanelRow
       aria-label={item.words}

@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { GhRunner } from './gh.js'
-import { changeSecurity } from '@openagt/hooks'
+import { changeSafety } from '@openagt/hooks'
 import { VERIFIED_MS, accountLogins, unusedLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, refusedLogin, runEnv, runsAccount, settleAdded, startLogin, stopLogin, useForRuns, verifiedToken } from './accounts.js'
 import { jobState, startJob } from './job.js'
 import { gitDirsOf } from './module.js'
@@ -543,8 +543,8 @@ test('a browser login GitHub did not say yes to leaves no account', async () => 
   }
 })
 
-test('while Secure Mode is on, only an account that ends in -agent is added: another is refused by name, and nothing of it is kept', async () => {
-  changeSecurity({ secureMode: true })
+test('while Safe Mode is on, only an account that ends in -agent is added: another is refused by name, and nothing of it is kept', async () => {
+  changeSafety({ safeMode: true })
   try {
     const { root, dir } = await loggedIn('ok')
     try {
@@ -555,22 +555,22 @@ test('while Secure Mode is on, only an account that ends in -agent is added: ano
       rmSync(dir, { recursive: true, force: true })
     }
   } finally {
-    changeSecurity({ secureMode: false })
+    changeSafety({ safeMode: false })
   }
 })
 
-test('while Secure Mode is on, an account that does not end in -agent is none to pick, and is told as one nothing uses', () => {
+test('while Safe Mode is on, an account that does not end in -agent is none to pick, and is told as one nothing uses', () => {
   const root = mkdtempSync(join(tmpdir(), 'gh-accounts-'))
   for (const login of ['ann', 'ann-agent']) {
     mkdirSync(join(root, login))
     writeFileSync(join(root, login, 'hosts.yml'), '')
   }
   assert.deepEqual([accountLogins(root), unusedLogins(root)], [['ann', 'ann-agent'], []])
-  changeSecurity({ secureMode: true })
+  changeSafety({ safeMode: true })
   try {
     assert.deepEqual([accountLogins(root), unusedLogins(root)], [['ann-agent'], ['ann']])
   } finally {
-    changeSecurity({ secureMode: false })
+    changeSafety({ safeMode: false })
     rmSync(root, { recursive: true, force: true })
   }
 })

@@ -20,7 +20,7 @@ export function useWarnings(): { read: WarningsRead | null; looking: boolean; lo
     again.current = false
     return server(host).warnings(asked ? { again: true } : {})
   }
-  const { value, reload } = usePolled<WarningsRead | null>(load, null, WARNINGS_MS, [host], { remember: 'secure:warnings', stored: true })
+  const { value, reload } = usePolled<WarningsRead | null>(load, null, WARNINGS_MS, [host], { remember: 'safe:warnings', stored: true })
   const look = useCallback(async () => {
     again.current = true
     setLooking(true)

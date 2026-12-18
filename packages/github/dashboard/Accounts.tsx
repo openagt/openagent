@@ -85,7 +85,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
     }
   }
   const empty = !p.installed || p.accounts.length === 0
-  // The ones nothing uses while Secure Mode is on come last, to be removed: each is an account of the person's agents could use.
+  // The ones nothing uses while Safe Mode is on come last, to be removed: each is an account of the person's agents could use.
   const rows: (AccountsRead['accounts'][number] & { unused?: true })[] = [...p.accounts, ...(p.unused ?? []).map(account => ({ ...account, ok: true, runs: false, unused: true as const }))]
   return (
     <FocusHome as="section" aria-label={p.name}>
@@ -103,7 +103,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                   // On a machine shared by a team, whose it is first, and whether it is shared.
                   account.of !== undefined && <span>{account.mine ? 'yours' : `@${account.of}'s`}</span>,
                   <span className={cn((!account.ok || account.unused) && 'text-warning')}>
-                    {account.unused ? 'Not used: in Secure Mode, its name must end in -agent' : !account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}
+                    {account.unused ? 'Not used: in Safe Mode, its name must end in -agent' : !account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}
                   </span>,
                   account.runs && <span className="text-success">Runs use this</span>,
                 ]}

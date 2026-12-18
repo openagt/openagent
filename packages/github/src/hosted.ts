@@ -2,7 +2,7 @@ import { isRepoOwner, readRepoOwners, writeRepoOwners } from '@openagt/projects'
 import { readdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
-import { readSecurity, readTeam, sameLogin, teamPath, type TeamCaller } from '@openagt/hooks'
+import { readSafety, readTeam, sameLogin, teamPath, type TeamCaller } from '@openagt/hooks'
 import { HOST, isGithubLogin } from './accounts.js'
 import { nodeGhRunner } from './gh.js'
 import { cliAnswer, hostAccounts } from './host-accounts.js'
@@ -162,15 +162,15 @@ async function shownTo(rows: readonly HostedRepo[], caller: TeamCaller | undefin
 
 type Listed = Omit<HostedRead, 'loading'>
 
-/** The lists as last read, and whether Secure Mode was on then: switched since, they are some other accounts'. */
-let kept: (Listed & { at: number; secure: boolean }) | undefined
+/** The lists as last read, and whether Safe Mode was on then: switched since, they are some other accounts'. */
+let kept: (Listed & { at: number; safe: boolean }) | undefined
 let running: Promise<Listed> | undefined
 
 function listOnce(): Promise<Listed> {
-  const secure = readSecurity().secureMode
+  const safe = readSafety().safeMode
   running ??= listHosted()
     .then(
-      listed => ((kept = { ...listed, at: hostedWiring.now(), secure }), listed),
+      listed => ((kept = { ...listed, at: hostedWiring.now(), safe }), listed),
       () => kept ?? { repos: [] },
     )
     .finally(() => (running = undefined))
@@ -182,7 +182,7 @@ function listOnce(): Promise<Listed> {
  * then says they are still being read; a read of old lists answers them and asks again behind.
  */
 export async function readHosted(caller?: TeamCaller): Promise<HostedRead> {
-  if (kept && kept.secure !== readSecurity().secureMode) kept = undefined
+  if (kept && kept.safe !== readSafety().safeMode) kept = undefined
   if (!kept) {
     const listing = listOnce()
     const first = await Promise.race([listing, new Promise<undefined>(done => setTimeout(() => done(undefined), HOSTED_FIRST_WAIT_MS))])

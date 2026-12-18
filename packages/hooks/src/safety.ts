@@ -1,10 +1,10 @@
 // How this computer keeps agents away from the person's own accounts and files (the page
-// `/secure`): its words, for browser-side code too. The file that says them is `security-file.ts`'s.
+// `/safe`): its words, for browser-side code too. The file that says them is `safety-file.ts`'s.
 
-/** What the computer's security file holds. */
-export interface Security {
-  /** Secure Mode: only GitHub accounts ending in `-agent`, no connectors, and a red bar while agents reach an account of the person's. */
-  secureMode: boolean
+/** What the computer's safety file holds. */
+export interface Safety {
+  /** Safe Mode: only GitHub accounts ending in `-agent`, no connectors, and a red bar while agents reach an account of the person's. */
+  safeMode: boolean
   /**
    * The virtual machine agents run in: `on` and `off` are the computer's own word on the VM it
    * has, started at each login or kept stopped, and `deleted` on the one it had; `inside` is said in
@@ -18,7 +18,7 @@ export interface Security {
 }
 
 /**
- * Whether a login on a git host is an agent's: it ends in `-agent`. The one thing Secure Mode asks
+ * Whether a login on a git host is an agent's: it ends in `-agent`. The one thing Safe Mode asks
  * of an account, so a person's own login is never taken for their agent's.
  */
 export function isAgentLogin(login: string): boolean {

@@ -26,11 +26,11 @@ async function withDashboard(answer: unknown, check: (url: string, sent: { path?
 
 test("the VM's install switches a plugin on as Settings › Plugins does, through the dashboard's own call", async () => {
   await withDashboard({ ret: { ok: true } }, async (url, sent) => {
-    assert.equal(await switchPluginOn(url, 'secure'), undefined)
-    assert.deepEqual(sent, { path: '/_rpc/sendSwitchPlugin', type: 'application/json', body: '["secure",true]' })
+    assert.equal(await switchPluginOn(url, 'safe'), undefined)
+    assert.deepEqual(sent, { path: '/_rpc/sendSwitchPlugin', type: 'application/json', body: '["safe",true]' })
   })
-  await withDashboard({ ret: { ok: false, error: 'no plugin secure' } }, async url => {
-    assert.equal(await switchPluginOn(url, 'secure'), 'no plugin secure')
+  await withDashboard({ ret: { ok: false, error: 'no plugin safe' } }, async url => {
+    assert.equal(await switchPluginOn(url, 'safe'), 'no plugin safe')
   })
-  assert.match((await switchPluginOn('http://127.0.0.1:1', 'secure'))!, /fetch failed|ECONNREFUSED/)
+  assert.match((await switchPluginOn('http://127.0.0.1:1', 'safe'))!, /fetch failed|ECONNREFUSED/)
 })

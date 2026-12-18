@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSecurity, readSecurity } from '@openagt/hooks'
+import { changeSafety, readSafety } from '@openagt/hooks'
 import { runVmCommand, sizeWords, type VmIO } from './command.js'
 import { fakeMachine } from './test-machine.js'
 
@@ -13,7 +13,7 @@ let dir: string
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'vm-command-'))
-  changeSecurity({ secureMode: false, vm: undefined, automationsPaused: undefined })
+  changeSafety({ safeMode: false, vm: undefined, automationsPaused: undefined })
   await rm(join(process.env.XDG_CONFIG_HOME!, 'openagent-address'), { recursive: true, force: true })
 })
 afterEach(() => rm(dir, { recursive: true, force: true }))
@@ -44,7 +44,7 @@ test('`openagent vm on` sets the VM up at half of the computer, asks the passwor
   assert.equal(out[0], '◆ Setting up a VM for your agents: 4 CPUs, 8 GB of memory, up to 100 GB of disk')
   assert.ok(out.includes("◆ Checking that the VM can't reach programs on this computer"))
   assert.match(out.join('\n'), /The VM is on\. OpenAgent in it: https:\/\/openagent\.build \(or http:\/\/127\.42\.0\.0\)/)
-  assert.equal(readSecurity().vm, 'on')
+  assert.equal(readSafety().vm, 'on')
   const again = terminal()
   assert.equal(await runVmCommand([], again.io, machine), 0)
   assert.equal(again.out[0], 'The VM is on: https://openagent.build (or http://127.42.0.0)')
@@ -74,11 +74,11 @@ test('`openagent vm delete` lists the work not pushed and deletes only once the 
   const no = terminal(false)
   assert.equal(await runVmCommand(['delete'], no.io, machine), 1)
   assert.deepEqual(no.out, ['Not pushed, and lost with the VM:', '  shop: 1 commit not pushed', 'Nothing was deleted.'])
-  assert.equal(readSecurity().vm, 'on')
+  assert.equal(readSafety().vm, 'on')
   const yes = terminal(true)
   assert.equal(await runVmCommand(['delete'], yes.io, machine), 0)
   assert.equal(yes.out.at(-1), '◆ The VM is deleted. Your agents run on this computer again, at http://localhost:4200')
-  assert.equal(readSecurity().vm, 'deleted')
+  assert.equal(readSafety().vm, 'deleted')
 })
 
 test('`off`, `resize` and wrong words', async () => {
@@ -92,7 +92,7 @@ test('`off`, `resize` and wrong words', async () => {
   assert.equal(await runVmCommand(['resize', '--memory', '8'], io, machine), 0)
   assert.equal(out[0], '◆ Resizing the VM: 2 CPUs, 8 GB of memory, up to 20 GB of disk. It starts again for that')
   assert.equal(await runVmCommand(['off'], io, machine), 0)
-  assert.equal(readSecurity().vm, 'off')
+  assert.equal(readSafety().vm, 'off')
   assert.equal(await runVmCommand(['on', '--cpus', '2'], io, machine), 2, 'a VM set up already is resized, not set up again')
   assert.equal(await runVmCommand(['off', '--cpus', '2'], io, machine), 2)
   assert.equal(await runVmCommand(['remove'], io, machine), 2)

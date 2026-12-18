@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { changeSecurity } from '@openagt/hooks'
+import { changeSafety } from '@openagt/hooks'
 import { readPersonal } from './config.js'
 
 async function project(config?: string): Promise<string> {
@@ -35,12 +35,12 @@ test('a run loads every part of the person\'s own setup unless this machine\'s `
   assert.equal(log.length, 4)
 })
 
-test("in Secure Mode the connectors are off, whatever the project's config says", async () => {
-  changeSecurity({ secureMode: true })
+test("in Safe Mode the connectors are off, whatever the project's config says", async () => {
+  changeSafety({ safeMode: true })
   try {
     assert.deepEqual(await readPersonal(await project(), () => {}), { ...ON, connectors: false })
     assert.deepEqual(await readPersonal(await project('personal:\n  connectors: on\n  memory: off\n'), () => {}), { memory: false, connectors: false, skills: true })
   } finally {
-    changeSecurity({ secureMode: false })
+    changeSafety({ safeMode: false })
   }
 })

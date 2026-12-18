@@ -2,7 +2,7 @@ import { after, beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { changeSecurity } from '@openagt/hooks'
+import { changeSafety } from '@openagt/hooks'
 import { accountsRoot } from '@openagt/github'
 import { readReach } from './reach.js'
 import { OWN_FOUND_MS, REACH_MS, githubWarnings, outsideVm, type WarningsDeps } from './warnings.js'
@@ -20,12 +20,12 @@ const nothing: WarningsDeps = { own: async () => [], browsers: () => [], reach: 
 
 beforeEach(() => {
   accounts()
-  changeSecurity({ secureMode: true })
+  changeSafety({ safeMode: true })
 })
-after(() => changeSecurity({ secureMode: false }))
+after(() => changeSafety({ safeMode: false }))
 
-test('nothing is looked at while Secure Mode is off', async () => {
-  changeSecurity({ secureMode: false })
+test('nothing is looked at while Safe Mode is off', async () => {
+  changeSafety({ safeMode: false })
   accounts('ann')
   const warnings = githubWarnings({ ...nothing, own: async () => assert.fail('looked'), browsers: () => assert.fail('looked') })
   assert.deepEqual(await warnings({}), [])
@@ -94,7 +94,7 @@ test("on a computer whose VM is on, every page says that agents run here aren't 
   assert.deepEqual(outsideVm({}), [])
   const [warning] = outsideVm({ vm: 'on' })
   assert.equal(warning?.critical, true)
-  assert.equal(warning?.bar, "**NOT SECURE**: agents you run here don't run in the VM.")
+  assert.equal(warning?.bar, "**NOT SAFE**: agents you run here don't run in the VM.")
   assert.deepEqual(warning?.fix, { label: 'Open the VM', href: 'https://openagent.build' })
   assert.deepEqual(outsideVm({ vm: 'off' }), [], 'a VM stopped is not where agents run')
   assert.deepEqual(outsideVm({ vm: 'inside' }), [], 'in the VM, agents run there')

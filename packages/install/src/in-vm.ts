@@ -1,4 +1,4 @@
-import { changeSecurity } from '@openagt/hooks'
+import { changeSafety } from '@openagt/hooks'
 import { DASHBOARD_PORT } from './address.js'
 import { answersAt, dashboardVars, lastingDashboard, until } from './install.js'
 import { addLauncherLines } from './launcher.js'
@@ -8,16 +8,16 @@ import { run } from './run.js'
 
 /**
  * `npx @openagt/install --in-vm`: OpenAgent in the VM its computer's OpenAgent just made
- * (`@openagt/secure`), which runs this there. The dashboard starts with the VM, and the
+ * (`@openagt/safe`), which runs this there. The dashboard starts with the VM, and the
  * `openagent` command runs it, as on a computer; no name, certificate or port of 443 is set up: the
  * computer's OpenAgent sends those on to it. What it knows of itself from its first start on: that it
- * is in a VM, and Secure Mode on, with the plugin that is it, `secure`, switched on. Run again, it
+ * is in a VM, and Safe Mode on, with the plugin that is it, `safe`, switched on. Run again, it
  * does the same.
  */
 export async function installInVm(io: InstallIO, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   try {
     const dashboard = await lastingDashboard(linux.appDir(env), io)
-    changeSecurity({ vm: 'inside', secureMode: true }, env)
+    changeSafety({ vm: 'inside', safeMode: true }, env)
     // The VM's own user is its administrator, asked no password.
     await run('sudo', ['-n', '/bin/sh', '-c', addLauncherLines({ node: process.execPath, dashboard })])
     const output = await linux.startDashboard({ node: process.execPath, dashboard, vars: dashboardVars(env) }, env)
@@ -26,17 +26,17 @@ export async function installInVm(io: InstallIO, env: NodeJS.ProcessEnv = proces
       io.err(`The dashboard does not answer in the VM. What it says is in ${output}.`)
       return 1
     }
-    const refused = await switchPluginOn(dashboardUrl, SECURE_PLUGIN)
+    const refused = await switchPluginOn(dashboardUrl, SAFE_PLUGIN)
     if (refused === undefined) return 0
-    io.err(`OpenAgent runs in the VM, but its plugin ${SECURE_PLUGIN} was not switched on: ${refused}`)
+    io.err(`OpenAgent runs in the VM, but its plugin ${SAFE_PLUGIN} was not switched on: ${refused}`)
   } catch (err) {
     io.err(`OpenAgent could not be installed in the VM: ${err instanceof Error ? err.message : String(err)}`)
   }
   return 1
 }
 
-/** The plugin Secure Mode and the VM are, by its module's name. */
-export const SECURE_PLUGIN = 'secure'
+/** The plugin Safe Mode and the VM are, by its module's name. */
+export const SAFE_PLUGIN = 'safe'
 
 /**
  * Switch the plugin `name` on in the dashboard at `url`, as its Settings › Plugins does, through its

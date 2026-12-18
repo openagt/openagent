@@ -6,7 +6,7 @@ import { connect } from 'node:net'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { joinRunningDashboard } from '@openagt/ui/join-dashboard'
-import { readSecurity } from '@openagt/hooks'
+import { readSafety } from '@openagt/hooks'
 import { CERTIFICATE_FILE, KEY_FILE, readSecureAddress, secureAddressDir } from '@openagt/hooks/secure-address'
 import { ADDRESS, CERTIFICATE_CONFIG, CERTIFICATE_DAYS, DASHBOARD_PORT, LOOPBACK_ADDRESS } from './address.js'
 import { LAUNCHER } from './launcher.js'
@@ -207,7 +207,7 @@ export async function uninstall(io: InstallIO = defaultIO, env: NodeJS.ProcessEn
     io.err('OpenAgent installs on a Mac or on Linux only, so there is nothing to take off here.')
     return 1
   }
-  const { vm } = readSecurity(env)
+  const { vm } = readSafety(env)
   if (vm === 'on' || vm === 'off') {
     io.err('This computer has a VM with OpenAgent and your agents\' work in it, which `openagent` alone starts and deletes. Delete it first: `openagent vm delete`. Then run this again.')
     return 1

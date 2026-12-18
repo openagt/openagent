@@ -10,7 +10,7 @@ import { useWarnings } from './warnings.js'
  * so. Its press opens the page that lists the warnings, or is the fix of the one that has words for
  * the bar of its own (`bar`).
  */
-export function SecureBanner({ shown, pinned }: UiBannerProps) {
+export function SafeBanner({ shown, pinned }: UiBannerProps) {
   const host = useModuleHost()
   const { fixOf, pending, overlay } = useAttentionFixes(undefined)
   const critical = (useWarnings().read?.items ?? []).filter(warning => warning.critical)
@@ -18,7 +18,7 @@ export function SecureBanner({ shown, pinned }: UiBannerProps) {
   useEffect(() => shown(showing), [shown, showing])
   if (!showing) return overlay
   const own = critical.find(warning => warning.bar !== undefined)
-  const fix = own && fixOf({ ...own, module: 'secure' })
+  const fix = own && fixOf({ ...own, module: 'safe' })
   const words = own?.bar ?? (critical.length === 1 ? '**1 critical warning**: your agents can access your personal accounts.' : `**${critical.length} critical warnings**: your agents can access your personal accounts.`)
   return (
     <TopStrip role="alert" pinned={pinned}>
@@ -27,7 +27,7 @@ export function SecureBanner({ shown, pinned }: UiBannerProps) {
         <span className="min-w-0 truncate" title={words.replaceAll('**', '')}>
           <InlineMarkdown text={words} />
         </span>
-        <button type="button" disabled={pending} onClick={fix ?? (() => host.openPage('secure'))} className="relative shrink-0 rounded-sm font-medium underline underline-offset-2 outline-none after:absolute after:-inset-x-1 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-background">
+        <button type="button" disabled={pending} onClick={fix ?? (() => host.openPage('safe'))} className="relative shrink-0 rounded-sm font-medium underline underline-offset-2 outline-none after:absolute after:-inset-x-1 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-background">
           {fix && own.fix ? own.fix.label : 'See how to fix it'}
         </button>
       </div>

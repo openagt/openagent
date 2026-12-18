@@ -1,7 +1,7 @@
 import type { AttentionFix } from '@openagt/hooks'
 
 /**
- * Something of the person's that agents can reach on this computer, as the page `/secure` lists it:
+ * Something of the person's that agents can reach on this computer, as the page `/safe` lists it:
  * a login of theirs, a repository an agent's account was given. Where a step of the first ones waits
  * on the person, a warning holds until what it says is no longer so: nothing dismisses it.
  */
@@ -24,7 +24,7 @@ export interface Warning {
 /** What a look is asked with. */
 export interface WarningsArgs {
   /**
-   * The person pressed "Check again", or just switched Secure Mode on: look now, rather than answer
+   * The person pressed "Check again", or just switched Safe Mode on: look now, rather than answer
    * what was found before, and look also where a look may ask them something (an SSH key held by a
    * password manager asks at each use).
    */

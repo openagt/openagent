@@ -72,11 +72,11 @@ describe('Git host accounts', () => {
     await waitFor(() => expect(pressed.useForRuns).toHaveBeenCalledWith({ login: 'octo-agent' }))
   })
 
-  test('an account Secure Mode leaves out is listed as not used, with nothing to do with it but remove it', async () => {
+  test('an account Safe Mode leaves out is listed as not used, with nothing to do with it but remove it', async () => {
     accounts = read({ accounts: [{ login: 'octo-agent', runs: true, ok: true, avatar: '' }], unused: [{ login: 'octo', avatar: '' }] })
     draw()
     const octo = await screen.findByRole('listitem', { name: '@octo' })
-    expect(octo.textContent).toContain('Not used: in Secure Mode, its name must end in -agent')
+    expect(octo.textContent).toContain('Not used: in Safe Mode, its name must end in -agent')
     await openMenu(within(octo).getByRole('button', { name: 'More for @octo' }))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove'])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
