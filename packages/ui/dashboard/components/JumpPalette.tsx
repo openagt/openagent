@@ -237,7 +237,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     const project = addedAt !== null ? projects.find(one => one.path === addedAt) : undefined
     if (!project) return
     setAddedAt(null)
-    go({ projectId: project.id, agentId: null })
+    go({ projectId: null, agentId: null, scope: project.id })
   }, [addedAt, projects, go])
 
   const label = useProjectLabel()
@@ -308,7 +308,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
         name,
         ...hotkeys.get(project.id),
         about: { kind: 'project', project, name, hotkey: hotkeys.get(project.id)?.hotkey },
-        to: { projectId: project.id, agentId: null },
+        to: { projectId: null, agentId: null, scope: project.id },
       }
     })
     // A project's repos open it: its own, and those added beside it in its sessions.
@@ -317,7 +317,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       [project.remote, ...(project.repos ?? [])].flatMap((address): Place[] =>
         address === undefined
           ? []
-          : [{ key: `repo:${address.toLowerCase()}`, mark: repoMark, name: repoName(address), also: [address], meta: [label(project.id, project.name)], about: { kind: 'repo', name: repoName(address), address, project: { id: project.id, name: label(project.id, project.name) }, icon: FolderGit2 }, to: { projectId: project.id, agentId: null } }],
+          : [{ key: `repo:${address.toLowerCase()}`, mark: repoMark, name: repoName(address), also: [address], meta: [label(project.id, project.name)], about: { kind: 'repo', name: repoName(address), address, project: { id: project.id, name: label(project.id, project.name) }, icon: FolderGit2 }, to: { projectId: null, agentId: null, scope: project.id } }],
       ),
     )
     // The others are offered to be added, where something adds them: one here by its folder, one only at an address cloned. An
