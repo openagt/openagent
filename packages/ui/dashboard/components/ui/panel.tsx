@@ -24,6 +24,9 @@ export function Panel({ ordered = false, className, children, ...props }: { orde
   )
 }
 
+/** A step's row, as a panel's: 16 in from every edge, its mark on the title's line, a hairline from inset to inset over every row but the first. */
+export const STEP_ROW = 'relative flex items-start gap-3 px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline'
+
 /** A step's number in a list of steps a person takes in turn (a `Panel ordered`, a dialog's steps): a quiet disc on the step's first line, 16 across as a row's mark is, in the press's colour on the step at hand. */
 export function StepNumber({ at, current = false }: { at: number; current?: boolean }) {
   return (

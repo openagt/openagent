@@ -114,7 +114,7 @@ test("owed lists what the run owes, and owed done clears one by its address, say
   }
 })
 
-test("working puts 🚀, as the run's account, on a comment the run owes, by its id on GitHub, clearing nothing, or on an issue, by its address; a comment it does not owe, or handed with no id, is refused", async () => {
+test("working puts 🚀, as the run's account, on a comment the run owes, by its id on GitHub, clearing nothing; a comment it does not owe, or handed with no id, is refused, and so is it outside a run", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-working-'))
   try {
     const path = join(dir, 'r1.github-owed.json')
@@ -134,18 +134,13 @@ test("working puts 🚀, as the run's account, on a comment the run owes, by its
     assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
     assert.equal((await readOwed(path)).filter(line => line.done !== undefined).length, 0, 'still owed: the answer comes later')
 
-    // The new issue an answer-issue run fixes: owed or not, by its address.
-    asked.length = 0
-    const issue = await run(dir, ['working', 'https://github.com/o/r/issues/77'], { gh, env: {} })
-    assert.deepEqual([issue.code, issue.out], [0, { ok: true }])
-    assert.deepEqual(asked.map(one => one.args), [['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/77/reactions', '-f', 'content=rocket']])
-    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR)
-
     asked.length = 0
     const none = await run(dir, ['working', `${call}0`], { gh, env })
     assert.deepEqual([none.code, none.out], [1, { ok: false, reason: 'not-owed', owed: [old, call] }])
     const noId = await run(dir, ['working', old], { gh, env })
     assert.deepEqual([noId.code, noId.out], [1, { ok: false, reason: 'no-id' }])
+    const outside = await run(dir, ['working', call], { gh })
+    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
     assert.deepEqual(asked, [])
     assert.equal((await run(dir, ['working'], { gh, env })).code, 2)
     assert.equal((await run(dir, ['owed', 'working', call], { gh, env })).code, 2, 'owed only lists and clears')

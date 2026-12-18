@@ -49,6 +49,18 @@ test("left out: opened before the row was switched on, one a run is for, one tha
   assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 13])
 })
 
+test("whoever opened an issue adding to it in a comment takes nothing: it is answered, as #2848 was not (#2877); their comment that calls the agent, or another maintainer's, leaves it out", () => {
+  const rom = (number: number, ...comments: ReturnType<typeof comment>[]) => issue(number, { author: { login: 'Rom' }, authorAssociation: 'MEMBER', comments: { nodes: comments } })
+  const issues = [
+    rom(1, comment('rom', 'Also improve the text styles.', 'MEMBER'), comment('Rom', 'I think the confirmation popup is superfluous?', 'MEMBER')),
+    rom(2, comment('rom', 'Also this.', 'MEMBER'), comment('dani', 'I am on it.', 'COLLABORATOR')),
+    rom(3, comment('rom', '/agent fix it', 'MEMBER')),
+    rom(4, comment('rom', 'Over to you, @octo-agent.', 'MEMBER')),
+    rom(5, comment('rom', 'More details.', 'MEMBER'), comment('eve', 'Same here.')),
+  ]
+  assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['octo-agent'])), [1, 5])
+})
+
 test("a maintainer's @ of a person's own account calls nobody, even when OpenAgent is signed in to GitHub as them: the issue is answered; one with someone else's 👀 was taken by an agent elsewhere (#2665)", () => {
   const eyes = (...logins: string[]) => ({ reactions: { nodes: logins.map(login => ({ user: { login } })) } })
   const issues = [
@@ -113,6 +125,61 @@ test('when no issue changed since a read that found no new issue, a look reads n
     open = [issue(2)]
     now += 30_000
     assert.deepEqual(numbers(await look()), [2])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a new issue gets 👀 as it is first told, as its run's account, and is told again with no second 👀 until a run takes it: the check's own 👀 is no other agent's (#2829)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'issues-seen-'))
+  try {
+    const eyes = (login: string) => ({ reactions: { nodes: [{ user: { login } }] } })
+    let open = [issue(2, { author: { login: 'brillout' }, authorAssociation: 'MEMBER' }), issue(1)]
+    let cards: RunCard[] = []
+    let refused = false
+    let runsAs = 'octo-agent'
+    const put: string[] = []
+    const actAs = async (login: string | undefined) => async (args: string[]) => {
+      put.push(`${login ?? 'runs'} ${args.slice(5).join(' ')}`)
+      if (refused) throw new Error('HTTP 403')
+      return '{}'
+    }
+    const gh = async (args: string[]) => (args[1] === 'graphql' ? JSON.stringify(answer(open)) : 'HTTP/2.0 200 OK\n\n[]')
+    const look = () =>
+      listNewIssues(dir, { since: SINCE, gh, actAs, runs: async () => cards, agents: () => ['brillout-agent'], people: async () => ['brillout'], runsAs: () => runsAs, calledAs: async opener => (opener === 'brillout' ? 'brillout-agent' : undefined), cache: join(dir, 'issues.json') })
+    assert.deepEqual(numbers(await look()), [2, 1])
+    assert.deepEqual(put, ['brillout-agent repos/o/r/issues/2/reactions -f content=eyes', 'runs repos/o/r/issues/1/reactions -f content=eyes'])
+    // Both wait for a run (the row's cap is held), the check's 👀 on them, whatever account runs use by then; a third, with an
+    // agent elsewhere's 👀, is that agent's.
+    put.length = 0
+    runsAs = 'other-agent'
+    open = [issue(3, eyes('octo-agent')), { ...open[0], ...eyes('Brillout-Agent') }, { ...open[1], ...eyes('octo-agent') }]
+    assert.deepEqual(numbers(await look()), [2, 1])
+    assert.deepEqual(numbers(await look()), [2, 1])
+    assert.deepEqual(put, [], 'no second 👀')
+    // One got its run; GitHub saying no to a 👀 still tells the issue.
+    cards = [forIssue(2)]
+    open = [issue(4), ...open]
+    refused = true
+    assert.deepEqual(numbers(await look()), [4, 1])
+    assert.deepEqual(put, ['runs repos/o/r/issues/4/reactions -f content=eyes'])
+    // An agent elsewhere took one while it waited here: its 👀 is not the check's.
+    open = [issue(4), issue(1, eyes('suleimansh-agent'))]
+    assert.deepEqual(numbers(await look()), [4])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("where the check could not tell its own 👀 at the next look, with nowhere to keep it or by an account not known, it puts none: it would take it for another agent's", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'issues-unseen-'))
+  const asked: string[][] = []
+  const gh = async (args: string[]) => (asked.push(args), args[1] === 'graphql' ? JSON.stringify(answer([issue(1)])) : 'HTTP/2.0 200 OK\n\n[]')
+  const look = (over: { runsAs: () => string | undefined; cache?: string }) => listNewIssues('/repo', { since: SINCE, gh, runs: async () => [], agents: () => [], people: async () => [], calledAs: async () => undefined, ...over })
+  try {
+    assert.deepEqual(numbers(await look({ runsAs: () => 'octo-agent' })), [1])
+    assert.deepEqual(numbers(await look({ runsAs: () => undefined, cache: join(dir, 'issues.json') })), [1])
+    assert.equal(asked.filter(args => args.includes('content=eyes')).length, 0)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -13,7 +13,7 @@ const CLAUDE: AgentState = { agent: 'claude-code', label: 'Claude Code', list: '
 const CODEX_OUT: AgentState = { agent: 'codex', label: 'Codex', list: 'codex', ready: false, problem: '`codex` is not logged in.' }
 const CLAUDE_MISSING: AgentState = { agent: 'claude-code', label: 'Claude Code', list: 'claude', ready: false, problem: '`claude` not found', fix: { kind: 'install', command: 'curl -fsSL https://claude.ai/install.sh | bash', problem: '`claude` not found' } }
 
-test('with no coding agent that can run here, one to connect is about this computer, fixed by the window an account is added in', async () => {
+test('with no coding agent that can run here, one to connect is about this computer, fixed by the window an account is added in; asked about a project, it is not said', async () => {
   const items = await agentAttention({}, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES)
   assert.deepEqual(items, [
     {
@@ -26,13 +26,16 @@ test('with no coding agent that can run here, one to connect is about this compu
     },
   ])
   assert.deepEqual(await agentAttention({}, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES), [], 'one that can run is enough')
+  // A project's pages, asked about it, leave this computer's step to the onboarding card: the run's item says it under the box.
+  assert.deepEqual(await agentAttention({ project: { id: 'p', name: 'p', dir: '/p' } }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES), [])
 })
 
 test("asked with the launcher's picks, what stops the agent they would run on is about the run to start: the one named, else the one picked for every next run, else the first", async () => {
   const settings = memorySettings()
   const states = async () => [CLAUDE, CODEX_OUT]
   assert.deepEqual(await agentAttention({ options: {} }, settings, states), [], 'the first can run')
-  const codex = { kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.', detail: '`codex` is not logged in.', fix: { label: 'Add account', action: 'connect' } }
+  // Logged out, one step with the press that takes it in the app, not the command the check would have typed.
+  const codex = { kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Connect Codex', detail: 'Sessions run on Codex, with your own account.', fix: { label: 'Connect Codex', action: 'connect' } }
   assert.deepEqual(await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, settings, states), [codex])
   await settings.set(PICKED_AGENT, { driver: 'codex' })
   assert.deepEqual(await agentAttention({ options: {} }, settings, states), [codex])
@@ -47,6 +50,13 @@ test("an agent whose program is missing is installed by its package's command, s
   assert.deepEqual(installing, [{ kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Installing Claude Code…', detail: '`curl -fsSL https://claude.ai/install.sh | bash`' }])
   const failed = await agentAttention({ options: {} }, memorySettings(), async () => [{ ...CLAUDE_MISSING, failed: 'curl: (6) Could not resolve host' }, { ...CODEX_OUT, ready: true }])
   assert.equal(failed[0]?.detail, '`curl -fsSL https://claude.ai/install.sh | bash` curl: (6) Could not resolve host')
+})
+
+test('with no coding agent that can run, the item about the run to start is the step of connecting one, said again: it names that step, which the Overview shows in its card', async () => {
+  const [item] = await agentAttention({ options: {} }, memorySettings(), async () => [CLAUDE_MISSING, CODEX_OUT], NO_UPDATES).then(items => items.filter(each => each.scope === 'run'))
+  assert.equal(item?.step, 'connect')
+  const [alone] = await agentAttention({ options: { 'agent-driver': { driver: 'codex' } } }, memorySettings(), async () => [CLAUDE, CODEX_OUT], NO_UPDATES)
+  assert.equal(alone?.step, undefined, 'with another agent that can run, the card has no such step')
 })
 
 test('asked about this computer alone, each agent with a newer version out is a note that is an update, opening Settings › Coding agent; updating while it installs; never asked with a project or picks', async () => {

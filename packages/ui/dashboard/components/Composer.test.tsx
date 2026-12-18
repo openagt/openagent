@@ -589,9 +589,12 @@ describe('Composer (#721)', () => {
     expect(notes.parentElement!.className).toContain('absolute')
     expect(notes.parentElement!.className).toContain('bottom-full')
     cleanup()
-    // Where the page's own words are right above the box, they hang under its row.
+    // Where the page's own words are right above the box, they go under its row, in the page's flow: laid over what follows, they would hide it.
     render(<Composer files={[]} onSubmit={vi.fn()} busy={false} submitLabel="Send" submitBusyLabel="Sending…" notesUnder notes={<p role="alert">Could not send.</p>} />)
-    expect(screen.getByRole('alert').parentElement!.parentElement!.className).toContain('top-full')
+    const under = screen.getByRole('alert').parentElement!
+    expect(under.className).not.toContain('absolute')
+    expect(under.parentElement!.className).not.toContain('absolute')
+    expect(screen.getByLabelText('prompt').closest('.border')!.contains(under)).toBe(false)
     expect(screen.getByLabelText('prompt').closest('.border')!.contains(notes)).toBe(false)
     cleanup()
     const place = document.createElement('div')

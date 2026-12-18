@@ -272,7 +272,7 @@ test("a call goes to the thread's run of the account it names, else starts one a
   assert.deepEqual(who(answersFor(read(ping), [brillouts], 'this-box', SINCE, [], { resolve: () => undefined })), ['rb'])
   // /agent names none: the thread's last run, whoever's.
   assert.deepEqual(who(answersFor(read(comment('suleimansh', '/agent go on', AFTER, 'OWNER', 'C-go')), [brillouts], 'this-box', SINCE)), ['rb'])
-  // Each account's run on the thread gets the calls naming it, and what their callers say next, which gets no 👀.
+  // Each account's run on the thread gets the calls naming it, and what their callers say next.
   const suleimans = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running' })
   const words = [ping, comment('rom', '@brillout-agent and you?', AFTER, 'OWNER', 'C-rom'), comment('brillout', 'Without tests.', '2026-10-19T11:01:00Z', 'MEMBER', 'C-talk'), comment('rom', 'Thanks.', '2026-10-19T11:02:00Z', 'OWNER', 'C-thanks')]
   assert.deepEqual(answersFor(read(...words), [suleimans, brillouts], 'this-box', SINCE).map(a => [who([a])[0], reached(a), a.seen]), [

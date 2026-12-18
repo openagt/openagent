@@ -9,9 +9,9 @@ import { waitingPath } from '@openagt/agent-driver'
  * is the agent's call, and one it leaves it clears), and whether each is answered. The check adds a line as it hands a
  * comment, and clears it once the run's account answered it there: a reply in a line comment's own
  * thread, or a comment that links to it or quotes it. The agent clears one itself when it did what
- * the comment asks and no reply says so (`github-auto-reply owed done <url>`). Once it decides to
- * work on one, it puts 🚀 on it (`github-auto-reply working <url>`), beside OpenAgent's 👀, so
- * whoever wrote it sees the agent took it on, with no comment that says so. A run that ends with
+ * the comment asks and no reply says so (`github-auto-reply owed done <url>`). Before it starts on
+ * one, it puts 🚀 on it (`github-auto-reply working <url>`), beside OpenAgent's 👀, so
+ * whoever wrote it sees an agent works on it, with no comment that says so. A run that ends with
  * a line open is woken for it, once. The session's page shows the list.
  *
  * One file per run, beside the lines that wait for its next leg, in the folder its runs are kept in:

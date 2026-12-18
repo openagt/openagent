@@ -102,6 +102,20 @@ describe('jumpGroups', () => {
       expect(found([row('near', 'docs of telefunc'), { ...row('exact', 'api'), also: ['fix-telefnuc', 'olddocs'] }], 'telefnuc docs')).toEqual(['exact', 'near'])
     })
 
+    test('a group that only nearly finds the words goes after every group that finds them as typed: `appea` is Appearance, not the run "app asks" (#2878)', () => {
+      const candidates = [
+        { label: 'Sessions', rows: [row('a1', 'app asks')], limit: 5 },
+        { label: 'Settings', rows: [row('appearance', 'Appearance'), row('accounts', 'Accounts')], limit: 5 },
+        { label: 'Projects', rows: [row('app', 'app')], limit: 5 },
+      ]
+      expect(jumpGroups(candidates, 'appea').map(group => [group.label, group.items.map(item => item.key)])).toEqual([
+        ['Settings', ['appearance']],
+        ['Sessions', ['a1']],
+      ])
+      // Its short key typed, a group still comes first, whatever the others find.
+      expect(jumpGroups([...candidates, { label: 'Keyed', rows: [{ ...row('k', 'kept'), hotkey: 'appea' }], limit: 5 }], 'appea').map(group => group.label)).toEqual(['Keyed', 'Settings', 'Sessions'])
+    })
+
     test('needs a word of 5 letters, and two slips find nothing', () => {
       expect(found(named, 'vkie')).toEqual([])
       expect(found(named, 'sklhb')).toEqual([])

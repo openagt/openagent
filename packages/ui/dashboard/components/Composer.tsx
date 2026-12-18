@@ -144,7 +144,11 @@ export const Composer = forwardRef<ComposerHandle, {
    *  like Claude Code's composer. Typing swaps it for the arrow (a live send still queues), and
    *  without one the slot keeps its collapse-when-empty behavior for the launcher. */
   idleControl?: ReactNode
-  /** The notes hang under the box's row, over what follows it, where the page has something of its own right above the box (the Overview: a card, or Customize): above, a note would be drawn across them. */
+  /**
+   * The notes go under the box's row, in the page's flow, where the page has something of its own right above the box (the
+   * Overview: a card, or Customize): above, a note would be drawn across them, and laid over what follows the box, it would
+   * hide that (the Human Queue's heading and first row). The box stays where it is; what follows it moves down.
+   */
   notesUnder?: boolean | undefined
   /** What the caller says about the box: laid over the page above it with the box's own notes,
    *  never in its flow, so the text being typed does not move when one comes or goes. */
@@ -554,8 +558,8 @@ export const Composer = forwardRef<ComposerHandle, {
             {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
           </div>
         </TooltipsPastBox>
-        {/* Last, so the box is the first thing drawn; laid over the page above the prompt area all the same. */}
-        {notesSlot ? createPortal(notesEl, notesSlot) : <div className={cn('absolute inset-x-0 z-10', notesUnder ? 'top-full' : 'bottom-full')}>{notesEl}</div>}
+        {/* Last, so the box is the first thing drawn; laid over the page above the prompt area all the same, or under the row in the flow. */}
+        {notesSlot ? createPortal(notesEl, notesSlot) : notesUnder ? notesEl : <div className="absolute inset-x-0 bottom-full z-10">{notesEl}</div>}
       </div>
 
       {savingPrompt && prompts.saver && activeProjectId !== null && (

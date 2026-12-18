@@ -13,9 +13,15 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * the calls on the ones closed last, and on its discussions (#2631): the check of a scheduler's row with `each`. It prints one item per run: `{ "run": "<id>", "text":
  * "…" }` for a run to continue with its words, `{ "for": "<address>", "text": "…" }` for a thread
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
- * naming the thread, so the next call there finds that run. Each comment and review it hands a run
- * gets 👀 as it is handed, so who wrote sees at once that OpenAgent saw it; the agent's 🚀 says
- * it works on it (`working`), and its answer comes later, a comment of its own. The words that do not call it too, on a thread it was
+ * naming the thread, so the next call there finds that run.
+ *
+ * Two reactions, the same on every comment and new issue an agent is handed (#2829):
+ * - 👀: OpenAgent saw it. Its checks put it, as they first tell or hand it (here, and `issues.ts`);
+ * - 🚀: an agent works on it, whatever its answer turns out to be. On a new issue OpenAgent puts it as
+ *   the run that answers it starts (`module.ts`); on a comment the agent does, before it starts on it
+ *   (`working`), as only it can tell one that needs no answer, which gets none.
+ *
+ * The answer comes later, a comment of its own. The words that do not call it too, on a thread it was
  * called on or on a new issue it answered: they may be people talking to each other (#2692), or
  * whoever opened the issue to themselves (#2588), so whether to answer them is the agent's call,
  * but the 👀 says an agent has them (#2770: "The 👀 should always be real feedback"); one it leaves,
@@ -25,7 +31,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
  * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. The run is told, as
  * it starts, that OpenAgent brings it these, so it never reads GitHub for them too and answers
- * twice. Each comment it is handed, but those same words, goes on its owed list (`owed.ts`), which its page shows: a
+ * twice. Each comment it is handed goes on its owed list (`owed.ts`), which its page shows: a
  * reply of its account clears one, or the agent does; a run that ends with one open is woken for
  * it, once. A run started for a thread owes the calls it was started for from its start: they wait
  * under the thread's address until it takes them (`owedForPath`).
@@ -126,8 +132,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * - on a new issue a run of the answer-issue row answered (#2588, `issues.ts`), the comments of
  *   whoever opened it too, maintainer or not, as its caller's: the run may have asked them a
  *   question, and their answer reaches it while it works and wakes it once it ended. They may be a
- *   note to self too: as a caller's next words, they get no 👀 of the look's and are not owed, and
- *   the run is told it may leave them, or put its 👀 on one it answers. Anyone else's still counts as above.
+ *   note to self too: as a caller's next words, they get their 👀 and are owed, and the run is told
+ *   it may leave one not for it. Anyone else's still counts as above.
  * All that is new for an ended run is handed to it in one wake. With it come the notes of the other
  * agents there, what they wrote since its last turn began (the last {@link NOTES_LIMIT}: who, a
  * link, the first line), so that a session hears another agent's answers on its thread (#2725);
@@ -1009,7 +1015,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // Once it was called on the thread, its callers and their teammates talk to it there: every word of theirs since the
       // thread's first call reaches it, a call or not, while it works and once it ended (vikejs/vike#3852: "Without test", as
       // it began; #2692: the caller's answer to its "Done in #55"). They may be talking to each other: the run is told it may
-      // stay silent, and they get no 👀 and are not owed.
+      // leave one not for it, though they get their 👀 and are owed as a call is.
       const followUps = mine ? [] : thread.talk.filter(c => talkingTo(c).includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at))
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
       // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
@@ -1236,7 +1242,7 @@ export function eyesArgs(ids: string[]): string[] {
  * The 👀 of GitHub's answer to {@link eyesArgs} that someone other than their writer put on words
  * since they were written or last edited, each as `<id> <login>`, by GitHub's id of the words and
  * the login, lower-cased, of whoever put it: an agent took them, as a run of OpenAgent's puts its 👀
- * as it takes a call, an answer-issue run as it starts (#2665: a machine started a run for a call
+ * as it takes a call (#2665: a machine started a run for a call
  * 35s after another had put its 👀 on it).
  */
 export function takenElsewhere(output: unknown): string[] {
@@ -1290,14 +1296,14 @@ export function workingArgs(id: string): string[] {
 }
 
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
-export const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
+const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
 
-/** The gh command line of the 🚀 of whoever runs it on the issue at `url`, its address: an agent works on it, such as the fix of a new issue. None for another address. */
-export function issueWorkingArgs(url: string): string[] | undefined {
+/** The gh command line of a reaction of whoever runs it on the issue at `url`, its address: 👀 (`eyes`) or 🚀 (`rocket`). None for another address. */
+export function issueReactionArgs(url: string, content: 'eyes' | 'rocket'): string[] | undefined {
   const issue = ISSUE_URL.exec(url)
   if (issue === null) return undefined
   const [, host, owner, repo, number] = issue
-  return ['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', 'content=rocket']
+  return ['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', `content=${content}`]
 }
 
 /** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: a call they took and could not start a run for. */
