@@ -3,6 +3,7 @@ name: update-tickets
 description: Bring the project's tickets up to date with its issue tracker and its merged pull requests, and queue the work of the plain quick wins among the new issues, unattended.
 disable-model-invocation: true
 schedule:
+  finishes: Only updates tickets. It never opens a pull request.
   every: 5m
   waits-for: when an issue no answer-issue run is answering changed since its last such run ended, in a change the replies look read and handed no run, open or with an open ticket, or a pull request that closes an open ticket merged since the last import, or nothing was imported yet
   when: |-

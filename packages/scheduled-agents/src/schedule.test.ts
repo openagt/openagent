@@ -340,10 +340,11 @@ test('a row may have its check print one item per run: it needs the check, and n
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
-test('a row may name how far its runs publish where nobody picked a level, one of the levels a run is given', () => {
-  assert.equal(read('work-queue', skill('work-queue', 'schedule:\n  when: npx queue\n  publish: pr\n')).commands[0]?.publish, 'pr')
-  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.publish, undefined, 'a row that says nothing commits')
-  for (const level of ['nothing', 'push', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  publish: ${level}\n`)).unreadable[0]?.reason, 'publish is one of commit, branch, pr, merge', level)
+test('a row may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of a row', () => {
+  assert.equal(read('plan-tickets', skill('plan-tickets', 'schedule:\n  when: npx queue\n  finishes: Only updates tickets. It never opens a pull request.\n')).commands[0]?.finishes, 'Only updates tickets. It never opens a pull request.')
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request for review, or merges as its person picks')
+  for (const line of ['""', '"two\\nlines"', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  finishes: ${line}\n`)).unreadable[0]?.reason, 'finishes is one line of text', line)
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n  publish: merge\n')).unreadable[0]?.reason, 'unknown key publish')
 })
 
 test('a row may let its check run more often than the minute\'s tick, in seconds, and the listing says how often', () => {

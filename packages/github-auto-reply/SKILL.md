@@ -3,6 +3,7 @@ name: reply
 description: "Answer where a maintainer calls you with /agent or @ and your GitHub account, on an issue, a pull request or a discussion; and on your own pull request, every maintainer's comment and review, commits a maintainer pushed, checks that turned red and a conflict with its base branch."
 disable-model-invocation: true
 schedule:
+  finishes: Follows the session it answers.
   each: true
   agents: 4
   when: github-auto-reply replies --since "$SWITCHED_ON"

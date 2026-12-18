@@ -63,7 +63,7 @@ test('usage errors exit 2 with what was wrong and where the usage is on stderr, 
   const repo = await testRepo()
   const elsewhere = await mkdtemp(join(tmpdir(), 'not-a-repo-'))
   try {
-    for (const argv of [[], ['nope'], ['model'], ['offset', 'many'], ['status', 'extra'], ['run', 'Read the docs'], ['check'], ['now'], ['now', 'work-queue', 'twice'], ['model', 'work-queue', 'haiku', 'extra'], ['agent'], ['agent', 'work-queue'], ['agent', 'work-queue', 'cursor'], ['agent', 'work-queue', 'codex', 'extra'], ['switch', 'work-queue'], ['switch', 'work-queue', 'maybe'], ['publish', 'work-queue'], ['publish', 'work-queue', 'push'], ['publish', 'work-queue', 'file']]) {
+    for (const argv of [[], ['nope'], ['model'], ['offset', 'many'], ['status', 'extra'], ['run', 'Read the docs'], ['check'], ['now'], ['now', 'work-queue', 'twice'], ['model', 'work-queue', 'haiku', 'extra'], ['agent'], ['agent', 'work-queue'], ['agent', 'work-queue', 'cursor'], ['agent', 'work-queue', 'codex', 'extra'], ['switch', 'work-queue'], ['switch', 'work-queue', 'maybe'], ['publish', 'work-queue'], ['publish', 'work-queue', 'push'], ['publish', 'work-queue', 'commit'], ['publish', 'work-queue', 'nothing']]) {
       const bad = await run(repo, ...argv)
       assert.equal(bad.code, 2, argv.join(' '))
       assert.equal(bad.out, undefined)
@@ -194,23 +194,27 @@ test('who switched a command on is kept with its switch: the teammate it was run
   }
 })
 
-test('publish writes this machine\'s publish pick for a scheduled command; a command no skill schedules is refused', async () => {
+test('publish writes whether this machine\'s runs of a scheduled command merge sure fixes by themselves; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
   const repo = await testRepo()
   try {
-    const none = await run(repo, 'publish', 'work-queue', 'pr')
+    const none = await run(repo, 'publish', 'work-queue', 'merge')
     assert.equal(none.code, 1)
     assert.deepEqual(none.out, { ok: false, reason: 'not-scheduled', command: 'work-queue' })
 
     await writeSkill(repo, 'work-queue', 'schedule:\n  when: npx queue\n')
     await writeSkill(repo, 'triage', 'schedule:\n  word: quick\n  every: 6h\n')
-    const nothing = await run(repo, 'publish', 'work-queue', 'nothing')
-    assert.equal(nothing.code, 0)
-    assert.deepEqual((nothing.out as { publishes: unknown }).publishes, { 'work-queue': 'nothing' })
-    await run(repo, 'publish', 'triage quick', 'pr')
-    assert.deepEqual((await readState(repo)).publishes, { 'work-queue': 'nothing', 'triage quick': 'pr' })
-    // A pick of what nobody picking gives, commit, is kept all the same.
-    await run(repo, 'publish', 'work-queue', 'commit')
-    assert.deepEqual((await readState(repo)).publishes, { 'work-queue': 'commit', 'triage quick': 'pr' })
+    await writeSkill(repo, 'plan-tickets', 'schedule:\n  every: 6h\n  finishes: Only updates tickets. It never opens a pull request.\n')
+    const merge = await run(repo, 'publish', 'work-queue', 'merge')
+    assert.equal(merge.code, 0)
+    assert.deepEqual((merge.out as { publishes: unknown }).publishes, { 'work-queue': 'merge' })
+    await run(repo, 'publish', 'triage quick', 'merge')
+    assert.deepEqual((await readState(repo)).publishes, { 'work-queue': 'merge', 'triage quick': 'merge' })
+    // A pull request for review is what nobody picking gives: picking it takes the pick back.
+    await run(repo, 'publish', 'work-queue', 'pr')
+    assert.deepEqual((await readState(repo)).publishes, { 'triage quick': 'merge' })
+
+    const tickets = await run(repo, 'publish', 'plan-tickets', 'merge')
+    assert.deepEqual([tickets.code, tickets.out, tickets.err], [1, { ok: false, reason: 'no-choice', command: 'plan-tickets', finishes: 'Only updates tickets. It never opens a pull request.' }, 'plan-tickets has no choice of how its runs end: Only updates tickets. It never opens a pull request.'])
 
     const unknown = await run(repo, 'publish', 'triage-quick', 'pr')
     assert.equal(unknown.code, 1)
@@ -584,7 +588,7 @@ test("show answers an automation as it stands; edit saves it again under its nam
       assert.equal((await run(repo, 'switch', name, 'on')).code, 0)
       assert.equal((await run(repo, 'pace', name, '2h')).code, 0)
       assert.equal((await run(repo, 'agents', name, '3')).code, 0)
-      assert.equal((await run(repo, 'publish', name, 'branch')).code, 0)
+      assert.equal((await run(repo, 'publish', name, 'merge')).code, 0)
     }
     assert.equal((await run(repo, 'tick')).code, 0)
     const before = await readState(repo)
@@ -611,7 +615,7 @@ test("show answers an automation as it stands; edit saves it again under its nam
     const removed = await run(repo, 'remove', 'tidy')
     assert.deepEqual([removed.code, removed.out, removed.err], [0, { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisMachine: true }, ''])
     const after = await readState(repo)
-    assert.deepEqual([after.switches, after.paces, after.agents, after.publishes], [{ 'answer-comments': before.switches!['answer-comments'] }, { 'answer-comments': before.paces!['answer-comments'] }, { 'answer-comments': 3 }, { 'answer-comments': 'branch' }])
+    assert.deepEqual([after.switches, after.paces, after.agents, after.publishes], [{ 'answer-comments': before.switches!['answer-comments'] }, { 'answer-comments': before.paces!['answer-comments'] }, { 'answer-comments': 3 }, { 'answer-comments': 'merge' }])
     assert.deepEqual((after.lastTick?.schedule ?? []).map(c => c.command), ['answer-comments'])
     assert.deepEqual((after.lastTick?.decisions ?? []).map(d => d.command), (before.lastTick?.decisions ?? []).map(d => d.command).filter(c => c !== 'tidy'))
     assert.deepEqual((await run(repo, 'remove', 'answer-comments')).out, { ok: true, command: 'answer-comments', file: '.claude/skills/answer-comments/SKILL.md', git: 'nothing', startsFrom: 'origin/main' })
@@ -829,7 +833,7 @@ test('a row with each takes this machine\'s coding agent, model and publish leve
   const repo = await testRepo()
   try {
     await writeSkill(repo, 'reply', 'schedule:\n  each: true\n  when: npx replies\n')
-    for (const args of [['switch', 'reply', 'on'], ['pace', 'reply', '10m'], ['agents', 'reply', '2'], ['model', 'reply', 'sonnet'], ['publish', 'reply', 'pr']]) assert.equal((await run(repo, ...args)).code, 0)
+    for (const args of [['switch', 'reply', 'on'], ['pace', 'reply', '10m'], ['agents', 'reply', '2'], ['model', 'reply', 'sonnet'], ['publish', 'reply', 'merge']]) assert.equal((await run(repo, ...args)).code, 0)
     const status = (await run(repo, 'status')).out as { schedule: { command: string; each?: true }[] }
     assert.deepEqual(status.schedule.map(c => [c.command, c.each]), [['reply', true]])
   } finally {

@@ -183,10 +183,10 @@ test('a due command under its cap with quota to spare is marked on the branch, t
   assert.equal(marker.intent, '/work-queue')
   // On Claude Code, on the person's own pick (Opus here): neither its skill nor a pick made here names another.
   assert.deepEqual([marker.driver, marker.model], ['claude-code', 'opus'])
-  // Nobody picked a publish level on this machine: the run commits its work.
-  assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'commit', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'commit' }, publish: 'commit' })
+  // Nobody picked on this machine: the run opens its pull request for review.
+  assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'pr', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'pr' }, publish: 'pr' })
   // The run is handed what its check printed; its prompt stays the command alone, as the marker's does.
-  assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue', scheduled: 'work-queue' }])
+  assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue', scheduled: 'work-queue' }])
 })
 
 test("a command that would start and whose skill is not where a run's checkout starts is not started, and says where it is missing; it is asked only then, after the check and the cap, before the coding agent and the quota are read", async () => {
@@ -318,20 +318,21 @@ test('a run is handed what its check printed, and only a run a check started: a 
   ])
 })
 
-test("this machine's publish pick goes on the marker and to the spawned run: commit where nobody picked, no level for nothing; the recorded schedule says what the skills say, with what each skill says it does", async () => {
-  const commands = [command('work-queue', { when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.' }), command('triage quick', { every: every('6h') }), command('plan-tickets', { every: every('6h') })]
-  const { deps: d, seen } = deps({ commands, stateOver: { switches: { 'work-queue': ON, 'triage quick': ON, 'plan-tickets': ON }, publishes: { 'work-queue': 'nothing', 'triage quick': 'merge' } } })
+test("this machine's publish pick goes on the marker and to the spawned run: a pull request for review where nobody picked, no level for a row that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
+  const TICKETS = 'Only updates tickets. It never opens a pull request.'
+  const commands = [command('work-queue', { when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', finishes: TICKETS }), command('triage quick', { every: every('6h') }), command('plan-tickets', { every: every('6h') })]
+  const { deps: d, seen } = deps({ commands, stateOver: { switches: { 'work-queue': ON, 'triage quick': ON, 'plan-tickets': ON }, publishes: { 'work-queue': 'merge', 'triage quick': 'merge' } } })
   const record = await tick(d)
   // The card says the agent each run is on, as its options' agent-driver slice.
   const OPUS = { driver: 'claude-code', model: 'opus' }
   assert.deepEqual(seen.markers.map(m => m.caller), [
     { runner: { host: 'this-box', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': OPUS } },
     { runner: { host: 'this-box', publish: 'merge', scheduled: 'triage quick' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'merge' }, publish: 'merge' },
-    { runner: { host: 'this-box', publish: 'commit', scheduled: 'plan-tickets' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'commit' }, publish: 'commit' },
+    { runner: { host: 'this-box', publish: 'pr', scheduled: 'plan-tickets' }, host: 'this-box', options: { 'agent-driver': OPUS, publish: 'pr' }, publish: 'pr' },
   ])
-  assert.deepEqual(seen.spawned.map(s => [s.prompt, s.publish]), [['/work-queue', undefined], ['/triage quick', 'merge'], ['/plan-tickets', 'commit']])
+  assert.deepEqual(seen.spawned.map(s => [s.prompt, s.publish]), [['/work-queue', undefined], ['/triage quick', 'merge'], ['/plan-tickets', 'pr']])
   assert.deepEqual(record.schedule, [
-    { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', ...ON_CLAUDE },
+    { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', finishes: TICKETS, ...ON_CLAUDE },
     { command: 'triage quick', every: '6h', ...ON_CLAUDE },
     { command: 'plan-tickets', every: '6h', ...ON_CLAUDE },
   ])
@@ -347,7 +348,7 @@ test('a command with a word after its folder name: the whole name is what the sw
     { command: 'triage consensual', outcome: 'switched off on this machine' },
   ])
   assert.equal(seen.markers[0]!.intent, '/triage quick')
-  assert.deepEqual(seen.spawned, [{ id: '2026-09-16T14-01-00-000Z', prompt: '/triage quick', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'commit', row: 'triage quick', scheduled: 'triage quick' }])
+  assert.deepEqual(seen.spawned, [{ id: '2026-09-16T14-01-00-000Z', prompt: '/triage quick', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', row: 'triage quick', scheduled: 'triage quick' }])
   assert.deepEqual(record.schedule, [
     { command: 'triage quick', every: '6h', ...ON_CLAUDE },
     { command: 'triage consensual', every: '7d', ...ON_CLAUDE },
@@ -788,9 +789,9 @@ test('a run asked for by hand is held by what holds a tick apart from the switch
   assert.deepEqual(cheap.seen.spawned.map(({ driver, model }) => [driver, model]), [['claude-code', 'haiku']])
   // The limit is not even asked, and the publish pick of this machine goes with the run as on a tick.
   const limit = limiting(() => PAST)
-  const picked = deps({ stateOver: { switches: {}, publishes: { 'work-queue': 'pr' } }, limit: limit.limit })
+  const picked = deps({ stateOver: { switches: {}, publishes: { 'work-queue': 'merge' } }, limit: limit.limit })
   await startNow(picked.deps, queue)
-  assert.deepEqual([limit.asked.length, picked.seen.spawned[0]!.publish], [0, 'pr'])
+  assert.deepEqual([limit.asked.length, picked.seen.spawned[0]!.publish], [0, 'merge'])
 })
 
 test('a stop that came in during the tick starts nothing: no marker, no spawn, the decision says so', async () => {

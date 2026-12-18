@@ -6,13 +6,13 @@ import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, MAX_AGENTS, type
 import { MAX_COUNT, PACE_UNITS, takesTimeOfDay, type PaceUnit } from '../src/pace.js'
 import { triedLine, writtenLine, type TriedLine } from './automation-form.js'
 import { CodeWords } from './CodeWords.js'
-import { EACH_AT_ONCE, PRINTS_SOMETHING, UNIT_WORDS, modelEfforts, modelLabel, notAsked, publishChoices, stopped, publishLabel, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
+import { EACH_AT_ONCE, PRINTS_SOMETHING, PUBLISH_DETAILS, PUBLISH_LABELS, PUBLISH_PICKS, UNIT_WORDS, modelEfforts, modelLabel, notAsked, stopped, type AgentModels, type AgentsDraft, type PaceDraft, type SchedulerCommand } from './schedulers.js'
 
 // The fields of the Automations page, shared by the Edit panel of a row and the "New automation"
 // form, so a thing is picked the same way wherever it is picked: what the agent is told and the
 // shell line that says there is work, with "Try it"; when a row runs: what it waits for, said in a
 // line, and the one choice a person has, how long it waits after a start; how many agents may work
-// on it at once; which coding agent, model, effort and account its runs are on; and how far its runs publish.
+// on it at once; which coding agent, model, effort and account its runs are on; and what happens when one finishes.
 
 /** A small text beside or under a field: what it means, or that it is optional. */
 const hint = 'text-xs text-muted-foreground'
@@ -26,16 +26,11 @@ export const YOUR_PICK = 'Your pick for new sessions'
 /**
  * A form's foot: where it is kept, then its presses. It stays in view at the window's foot (on a phone,
  * on the bar of pages) while the form is longer than the window, and what scrolls under it fades out
- * at its edge, as under the chat's bar. It is drawn on the surface the form stands on: the page, or a row's card.
+ * at its edge, as under the chat's bar.
  */
-export function FormFoot({ where, on = 'page', children }: { where: ReactNode; on?: 'page' | 'card'; children: ReactNode }) {
+export function FormFoot({ where, children }: { where: ReactNode; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        'sticky bottom-(--foot) -mx-3 flex flex-wrap items-center justify-between gap-3 px-3 py-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-gradient-to-t',
-        on === 'card' ? 'bg-card before:from-card' : 'bg-background before:from-background',
-      )}
-    >
+    <div className="sticky bottom-(--foot) -mx-3 flex flex-wrap items-center justify-between gap-3 bg-background px-3 py-3 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-gradient-to-t before:from-background">
       {/* Beside the presses where both fit, else over them, at the full width. */}
       <p className="min-w-0 grow basis-60 text-xs text-muted-foreground">{where}</p>
       {/* On a phone a finger's 44 high, as a dialog's presses are. */}
@@ -416,22 +411,29 @@ export function AgentsFields({ name, draft, asSaid, start, where, each = false, 
   )
 }
 
-/** "What its runs publish": how far a run of the row may go, picked from the levels the project can offer. */
-export function PublishField({ gitHost, own, pick, disabled, onChange }: { gitHost: boolean; /** Whether the row is one a person made: it has no skill to follow. */ own: boolean; pick: PublishPick; disabled: boolean; onChange: (next: PublishPick) => void }) {
-  const choices = publishChoices(gitHost, pick).map(choice => ({ value: choice, label: publishLabel(choice, own) }))
+/**
+ * "When it finishes": what a run does with its work. Two choices, each with what it means: its pull
+ * request opened for review, the default, or set to merge by itself, which a run does only for a sure
+ * fix. A row whose skill says how its runs finish has no choice: its one line, as the skill says it.
+ */
+export function PublishField({ finishes, pick, disabled, onChange }: { /** The skill's line, for a row with no choice. */ finishes: string | undefined; pick: PublishPick; disabled: boolean; onChange: (next: PublishPick) => void }) {
+  const id = useId()
+  if (finishes !== undefined) return <p className="text-sm">{finishes}</p>
   return (
-    <Select items={choices} value={pick} disabled={disabled} onValueChange={next => onChange(next as PublishPick)}>
-      <SelectTrigger aria-label="What its runs publish" className={cn('w-56', PHONE_FIELD)}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {choices.map(choice => (
-          <SelectItem key={choice.value} value={choice.value}>
-            {choice.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <RadioGroup aria-label="When it finishes" value={pick} onValueChange={next => onChange(next as PublishPick)} disabled={disabled} className="gap-3">
+      {PUBLISH_PICKS.map(choice => (
+        // The dot is named by its label alone, and described by what it means.
+        <label key={choice} className="flex items-start gap-2 text-sm leading-snug has-[[data-disabled]]:opacity-50">
+          <RadioGroupItem value={choice} aria-label={PUBLISH_LABELS[choice]} aria-describedby={`${id}-${choice}`} className="mt-0.5" />
+          <span className="grid gap-0.5">
+            <span>{PUBLISH_LABELS[choice]}</span>
+            <span id={`${id}-${choice}`} className={hint}>
+              {PUBLISH_DETAILS[choice]}
+            </span>
+          </span>
+        </label>
+      ))}
+    </RadioGroup>
   )
 }
 

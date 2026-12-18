@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { STATUS, hostAnswering } from './fixtures.js'
-import { agentOf, modelLabel, modelOf, runsOnWords, agentsArgs, agentsDraftOf, atOnce, atOnceWords, saysAtOnce, cannotRun, decided, draftOf, heldBy, isOwn, outcomeWords, nextWords, ownPace, pace, paceArgs, paceProblem, publishChoices, publishLabel, publishes, readSchedulers, schedulerRow, schedulerStatus, schedulerStopped, nextStart, startsNext, spelled, withDraft, rowTitle, unlistedWords } from './schedulers.js'
+import { agentOf, modelLabel, modelOf, runsOnWords, agentsArgs, agentsDraftOf, atOnce, atOnceWords, saysAtOnce, cannotRun, decided, draftOf, heldBy, isOwn, outcomeWords, nextWords, ownPace, pace, paceArgs, paceProblem, publishes, readSchedulers, schedulerRow, schedulerStatus, schedulerStopped, nextStart, startsNext, spelled, withDraft, rowTitle, unlistedWords } from './schedulers.js'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
@@ -9,21 +9,22 @@ const OTHER = { id: 'p2', name: 'other' }
 const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
 
 describe('a scheduler row, from what status printed', () => {
-  test("each scheduled command carries this machine's switch and publish pick, off until switched on here and commit until picked here, what its skill says it does, and the last tick's decision for it", () => {
+  test("each scheduled command carries this machine's switch and publish pick, off until switched on here and a pull request for review until picked here, what its skill says it does, and the last tick's decision for it", () => {
     const row = schedulerRow(GEMSTACK, STATUS)
     expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, unreadable: [] })
     expect(row.commands).toEqual([
-      // Switched on here; nobody picked a level.
-      { command: 'post-merge-cleanup', every: '1d', on: true, switchedOn: { at: '2026-10-03T08:00:00.000Z' }, publish: 'commit', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
-      // Nobody switched it on here; the pick made here is nothing.
-      { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', on: false, publish: 'nothing', description: 'Work one queued task.', decision: STATUS.lastTick.decisions[1], home: 'claude-code', able: ['claude-code'] },
+      // Switched on here; nobody picked.
+      { command: 'post-merge-cleanup', every: '1d', on: true, switchedOn: { at: '2026-10-03T08:00:00.000Z' }, publish: 'pr', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
+      // Nobody switched it on here; the pick made here is to merge sure fixes.
+      { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', on: false, publish: 'merge', description: 'Work one queued task.', decision: STATUS.lastTick.decisions[1], home: 'claude-code', able: ['claude-code'] },
     ])
     expect(row.lastTick).toEqual({ at: '2026-10-03T10:00:00.000Z', decisions: STATUS.lastTick.decisions })
   })
 
-  test("until a person picks a level here, a command publishes as far as its skill says, else commits; a word that is no level is none", () => {
-    const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue', publish: 'pr' }, { command: 'triage', every: '1h', publish: 'push' }, { command: 'tidy', every: '1d', publish: 'pr' }], publishes: { tidy: 'commit' } })
-    expect(row.commands.map(c => [c.command, c.publish])).toEqual([['work-queue', 'pr'], ['triage', 'commit'], ['tidy', 'commit']])
+  test("until a person picks here, a command opens its pull request for review; a word that is no pick is none; a row whose skill says how its runs finish carries that line", () => {
+    const TICKETS = 'Only updates tickets. It never opens a pull request.'
+    const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue' }, { command: 'triage', every: '1h', finishes: TICKETS }, { command: 'tidy', every: '1d' }], publishes: { 'work-queue': 'merge', tidy: 'commit' } })
+    expect(row.commands.map(c => [c.command, c.publish, c.finishes])).toEqual([['work-queue', 'merge', undefined], ['triage', 'pr', TICKETS], ['tidy', 'pr', undefined]])
   })
 
   test('a command switched on carries when and who switched it on, as far as the state says it; one switched off carries neither', () => {
@@ -53,7 +54,7 @@ describe('a scheduler row, from what status printed', () => {
     const tick = { at: '2026-10-03T10:00:00.000Z', decisions: [{ command: 'gone', outcome: 'not due' }], schedule: [{ command: 'gone', every: '1d' }, { command: 'work-queue', when: 'npx queue' }] }
     const row = schedulerRow(GEMSTACK, { on: true, running: true, lastTick: tick, schedule: [{ command: 'work-queue', when: 'npx queue' }, { command: 'answer-comments', every: '15m', editable: true }] })
     expect(row.commands.map(c => c.command)).toEqual(['work-queue', 'answer-comments'])
-    expect(schedulerRow(GEMSTACK, { on: false, running: false, schedule: [{ command: 'tidy', every: '1d', onThisMachine: true, editable: true }] }).commands).toEqual([{ command: 'tidy', every: '1d', on: false, publish: 'commit', onThisMachine: true, editable: true, ...MADE }])
+    expect(schedulerRow(GEMSTACK, { on: false, running: false, schedule: [{ command: 'tidy', every: '1d', onThisMachine: true, editable: true }] }).commands).toEqual([{ command: 'tidy', every: '1d', on: false, publish: 'pr', onThisMachine: true, editable: true, ...MADE }])
     // What only the last tick lists is no row.
     expect(schedulerRow(GEMSTACK, { on: true, running: true, lastTick: tick }).commands).toEqual([])
   })
@@ -148,7 +149,7 @@ describe('a scheduler row, from what status printed', () => {
       unreadable: 'none',
     })
     expect(schedulerRow(GEMSTACK, { on: true, running: true, schedule: 'all' }).commands).toEqual([])
-    expect(odd).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], note: 'off' }, commands: [{ command: 'a', on: false, publish: 'commit', ...MADE }], unreadable: [], codingAccounts: {} })
+    expect(odd).toEqual({ project: GEMSTACK, on: false, keepAlive: false, running: false, lastTick: { at: '2026-10-03T10:00:00.000Z', decisions: [], note: 'off' }, commands: [{ command: 'a', on: false, publish: 'pr', ...MADE }], unreadable: [], codingAccounts: {} })
     expect(schedulerRow(GEMSTACK, null).commands).toEqual([])
   })
 })
@@ -174,7 +175,7 @@ describe('in words', () => {
   })
 
   test('the pace, as a sentence: an interval spelled out, what the check waits for, or both; a check with no plain line is "when its shell line prints something"', () => {
-    const base = { command: 'a', on: true, publish: 'commit' as const, ...MADE }
+    const base = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     expect(pace({ ...base, every: '1d' })).toBe('Every day')
     expect(pace({ ...base, when: 'npx queue' })).toBe('When its shell line prints something')
     expect(pace({ ...base, when: 'npx queue', waitsFor: 'when the queue holds a task' })).toBe('When the queue holds a task')
@@ -186,31 +187,31 @@ describe('in words', () => {
   })
 
   test("the pace in force is this machine's where a person set one: its interval, a time of day, or whenever there is work; a pick that cannot be followed leaves the skill's", () => {
-    const skill = { command: 'a', on: true, publish: 'commit' as const, ...MADE, every: '6h', when: 'x', waitsFor: 'when a ticket has no plan' }
+    const skill = { command: 'a', on: true, publish: 'pr' as const, ...MADE, every: '6h', when: 'x', waitsFor: 'when a ticket has no plan' }
     const since = '2026-10-08T07:00:00.000Z'
     expect(pace({ ...skill, pace: { every: '30m', since } })).toBe('Every 30 minutes at most, when a ticket has no plan')
     // Beside a check a time of day is "from": the command starts once the check finds work, which may be later that day.
     expect(pace({ ...skill, pace: { every: '2d', at: '10:00', since } })).toBe('Every 2 days from 10:00, when a ticket has no plan')
     expect(pace({ ...skill, pace: { every: '2w', since } })).toBe('Every 2 weeks at most, when a ticket has no plan')
     expect(pace({ ...skill, pace: { work: true } })).toBe('When a ticket has no plan')
-    expect(pace({ command: 'a', on: true, publish: 'commit', ...MADE, every: '1d', pace: { every: '1mo', at: '9:05', since } })).toBe('Every month at 09:05')
+    expect(pace({ command: 'a', on: true, publish: 'pr', ...MADE, every: '1d', pace: { every: '1mo', at: '9:05', since } })).toBe('Every month at 09:05')
     // No check to ask: "whenever there is work" cannot be followed, the skill's interval stands.
-    expect(pace({ command: 'a', on: true, publish: 'commit', ...MADE, every: '1d', pace: { work: true } })).toBe('Every day')
+    expect(pace({ command: 'a', on: true, publish: 'pr', ...MADE, every: '1d', pace: { work: true } })).toBe('Every day')
     expect(ownPace({ ...skill, pace: { every: '30m', since } })).toBe(true)
     expect(ownPace({ ...skill, pace: { work: true } })).toBe(true)
     expect(ownPace(skill)).toBe(false)
-    expect(ownPace({ command: 'a', on: true, publish: 'commit', ...MADE, every: '1d', pace: { work: true } })).toBe(false)
+    expect(ownPace({ command: 'a', on: true, publish: 'pr', ...MADE, every: '1d', pace: { work: true } })).toBe(false)
   })
 
   test('the Edit box\'s draft: it opens with the pace in force, and reads as the words of the `pace` command; a half-typed one is no pace yet', () => {
-    const skill = { command: 'a', on: true, publish: 'commit' as const, ...MADE, every: '6h', when: 'x' }
+    const skill = { command: 'a', on: true, publish: 'pr' as const, ...MADE, every: '6h', when: 'x' }
     const since = '2026-10-08T07:00:00.000Z'
     expect(draftOf(skill)).toEqual({ kind: 'skill' })
     expect(draftOf({ ...skill, pace: { work: true } })).toEqual({ kind: 'work' })
     expect(draftOf({ ...skill, pace: { every: '2d', at: '10:00', since } })).toEqual({ kind: 'every', count: '2', unit: 'd', at: '10:00' })
     expect(draftOf({ ...skill, pace: { every: '30m', since } })).toEqual({ kind: 'every', count: '30', unit: 'm', at: '' })
     // A skill with a check and no interval already runs whenever there is work.
-    expect(draftOf({ command: 'a', on: true, publish: 'commit', ...MADE, when: 'x', pace: { work: true } })).toEqual({ kind: 'skill' })
+    expect(draftOf({ command: 'a', on: true, publish: 'pr', ...MADE, when: 'x', pace: { work: true } })).toEqual({ kind: 'skill' })
 
     expect(paceArgs({ kind: 'skill' })).toEqual(['skill'])
     expect(paceArgs({ kind: 'work' })).toEqual(['work'])
@@ -252,7 +253,7 @@ describe('in words', () => {
     // Read off an old tick: the time has passed, and the scheduler has not looked since.
     expect(nextWords(new Date(2026, 9, 8, 10, 0), now)).toBe('as soon as the scheduler looks')
     expect(nextWords(new Date(2026, 9, 3, 10, 0), now)).toBe('as soon as the scheduler looks')
-    const waiting = { command: 'a', on: true, publish: 'commit' as const, ...MADE, decision: { command: 'a', outcome: 'not due (next start from 2026-10-10 10:00, every 2d at 10:00)' } }
+    const waiting = { command: 'a', on: true, publish: 'pr' as const, ...MADE, decision: { command: 'a', outcome: 'not due (next start from 2026-10-10 10:00, every 2d at 10:00)' } }
     expect(decided(waiting, now)).toBe('Next start Saturday 10:00')
     // Beside a shell line the time is where the wait ends, not the start: it still needs work.
     expect(decided({ ...waiting, when: 'npx x' }, now)).toBe('Next start Saturday 10:00, if there is work')
@@ -260,7 +261,7 @@ describe('in words', () => {
   })
 
   test("how many agents at once: this machine's number, else the skill's, one when it says none; the Edit box's draft reads as the words of the `agents` command", () => {
-    const base = { command: 'a', on: true, publish: 'commit' as const, ...MADE }
+    const base = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     expect(atOnce(base)).toBe(1)
     expect(atOnce({ ...base, skillAgents: 2 })).toBe(2)
     expect(atOnce({ ...base, skillAgents: 2, agents: 1 })).toBe(1)
@@ -315,7 +316,7 @@ describe('in words', () => {
       { value: 'claude-code', label: 'Claude Code', models: [{ value: 'opus', label: 'Opus 5.5' }, { value: 'haiku', label: 'Haiku 5.5' }] },
       { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5.5', label: 'GPT-5.5' }] },
     ]
-    const base = { command: 'a', on: true, publish: 'commit' as const, ...MADE }
+    const base = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     expect([agentOf(base), agentOf({ ...base, runsOn: 'codex' }), agentOf({ ...base, home: 'codex' }), agentOf({ ...base, home: 'codex', runsOn: 'claude-code' })]).toEqual(['claude-code', 'codex', 'codex', 'claude-code'])
     // Nobody picked and the skill names none: no model is named, the runs start on the person's own pick.
     expect([modelOf(base), runsOnWords(base, agents)]).toEqual([undefined, 'Claude Code'])
@@ -339,20 +340,16 @@ describe('in words', () => {
     expect(runsOnWords(cheap, [])).toBe('Claude Code, haiku')
   })
 
-  test("how far a scheduled command publishes, by this machine's pick", () => {
+  test("what a row's runs do when they finish, in its tag's few words: the pick made here, or the first sentence of its skill's line", () => {
     const base = { command: 'a', on: true, ...MADE }
-    expect(publishes({ ...base, publish: 'nothing' })).toBe('As its skill says')
-    // A row a person made has no skill to follow: its prompt says.
-    expect([publishes({ ...base, publish: 'nothing', editable: true }), publishes({ ...base, publish: 'nothing', onThisMachine: true }), publishes({ ...base, publish: 'commit', editable: true })]).toEqual(['As its prompt says', 'As its prompt says', 'May commit, pushes nothing'])
-    expect([publishLabel('nothing', false), publishLabel('nothing', true), publishLabel('pr', true)]).toEqual(['As the skill says', 'As the prompt says', 'Open PR'])
-    expect(publishes({ ...base, publish: 'commit' })).toBe('May commit, pushes nothing')
-    expect(publishes({ ...base, publish: 'branch' })).toBe('May publish its branch')
-    expect(publishes({ ...base, publish: 'pr' })).toBe('May open a pull request')
-    expect(publishes({ ...base, publish: 'merge' })).toBe('May open a pull request that merges on green')
+    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request for review', 'Merge sure fixes by itself'])
+    expect(publishes({ ...base, publish: 'merge', finishes: 'Only updates tickets. It never opens a pull request.' })).toBe('Only updates tickets')
+    expect(publishes({ ...base, publish: 'pr', finishes: 'Follows the session it answers.' })).toBe('Follows the session it answers')
+    expect(publishes({ ...base, publish: 'pr', finishes: 'Pushes v1.2 tags' })).toBe('Pushes v1.2 tags')
   })
 
   test("what the scheduler last decided for a command, for a person: Nothing waiting now, when it starts next while its wait is not over, how many are running, else the tool's own words; nothing where the row says it in another place, switched off or just started", () => {
-    const on = { command: 'a', on: true, publish: 'commit' as const, ...MADE }
+    const on = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     const said = (outcome: string, over: object = {}) => decided({ ...on, ...over, decision: { command: 'a', outcome } })
     expect(said('not due')).toBe('Nothing waiting now')
     // A wait that is not over is said as the time left, counted from the row's last start as of now.
@@ -406,19 +403,14 @@ describe('in words', () => {
     expect([by('not due'), by('started r1'), by('cap reached (1 in flight: r1 on this-box)'), heldBy({})]).toEqual([undefined, undefined, undefined, undefined])
   })
 
-  test('the publish menu: every pick with a git host package, no level, Commit and Publish branch without; the pick in force is listed even when not offered', () => {
-    expect(publishChoices(true, 'pr')).toEqual(['nothing', 'commit', 'branch', 'pr', 'merge'])
-    expect(publishChoices(false, 'commit')).toEqual(['nothing', 'commit', 'branch'])
-    expect(publishChoices(false, 'pr')).toEqual(['nothing', 'commit', 'branch', 'pr'])
-  })
 })
 
 describe('when a row that is on starts next', () => {
   const now = new Date(2026, 9, 8, 12, 0)
   const ago = (ms: number): { id: string; at: string } => ({ id: 'r', at: new Date(now.getTime() - ms).toISOString() })
   const HOUR = 3_600_000
-  const work = { command: 'plan', on: true, publish: 'commit', ...MADE, every: '6h', when: 'npx x', waitsFor: 'when a ticket has no plan' } as const
-  const timed = { command: 'report', on: true, publish: 'commit', ...MADE, every: '1d' } as const
+  const work = { command: 'plan', on: true, publish: 'pr', ...MADE, every: '6h', when: 'npx x', waitsFor: 'when a ticket has no plan' } as const
+  const timed = { command: 'report', on: true, publish: 'pr', ...MADE, every: '1d' } as const
 
   test('a row with a shell line, its wait not over: how long is left, and that it still needs work', () => {
     expect(nextStart({ ...work, lastRun: ago(3 * HOUR) }, now)).toBe('Next start in 3h, if there is work')

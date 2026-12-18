@@ -5,7 +5,6 @@ disable-model-invocation: true
 schedule:
   each: true
   agents: 2
-  publish: merge
   when: github-auto-reply issues --since "$SWITCHED_ON"
   check-every: 30s
   waits-for: when someone with write access opened an issue that no agent and no maintainer answered yet
