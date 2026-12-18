@@ -502,6 +502,17 @@ describe('the jump', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
+  test('Back or Forward closes it, the page under it having changed, and it opens empty again (#2864)', async () => {
+    draw()
+    act(() => openJump())
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'cart' } })
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
+    expect(go).not.toHaveBeenCalled()
+    act(() => openJump())
+    expect(await screen.findByRole('combobox')).toHaveProperty('value', '')
+  })
+
   test('with Vimium, whose Esc only takes the keyboard out of the field, one Esc closes it all the same (#2804)', async () => {
     const { workAroundVimiumEscape } = await import('../lib/vimium-escape.js')
     const matchMedia = window.matchMedia
