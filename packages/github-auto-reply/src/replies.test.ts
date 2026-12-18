@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, listReplies, parseThreads, repliesArgs, seenArgs, takenElsewhere } from './replies.js'
+import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -747,7 +747,7 @@ test("on a closed issue or someone else's closed pull request only a call counts
   assert.match(repliesArgs().at(-1)!, /closedIssues: issues\(states: CLOSED,[^]*closedPullRequests: pullRequests\(states: \[CLOSED, MERGED\],/)
 })
 
-test("once the agent was called on a thread, every later word of its caller and of their teammates there reaches its run, while it works and once it ended, on a closed issue too, told it may stay silent, no 👀 and not owed; not another maintainer's, never a stranger's, a call or not, nor what came before the call (vikejs/vike#3852, #2692)", () => {
+test("once the agent was called on a thread, every later word of its caller and of their teammates there reaches its run, while it works and once it ended, on a closed issue too, told it may stay silent, no 👀 and not owed; on a closed one not another maintainer's (on an open one the run works on it, and hears them all), never a stranger's, a call or not, nor what came before the call (vikejs/vike#3852, #2692)", () => {
   const agents = ['brillout-agent']
   const people = ['brillout', 'Rom']
   const url = 'https://github.com/o/r/issues/3852'
@@ -760,30 +760,32 @@ test("once the agent was called on a thread, every later word of its caller and 
   }
   const working: RunCard = { id: 'r', startedAt: '2026-12-07T16:36:07.736Z', turnStartedAt: '2026-12-07T16:36:07.736Z', status: 'running', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
   const given: Given[] = [{ run: 'r', since: working.turnStartedAt!, keys: [`IC_call@${at(38)}`] }]
-  // nitedani is no teammate here: their words are no one's to the agent, as before.
+  // nitedani is no teammate here: on the closed issue their words are no one's to the agent, as before; on the open one, the run works on it (#2861).
   const followUps = [said('brillout', 'Without test', 40, 'IC_1'), said('nitedani', 'I would keep it.', 41, 'IC_2'), said('rom', 'Agreed, no test.', 42, 'IC_3')]
   for (const state of ['CLOSED', 'OPEN']) {
     const [handed, ...more] = answersFor(read(state, followUps), [working], 'this-box', undefined, given, { people })
     assert.deepEqual(more, [], state)
+    const open = state === 'OPEN'
     assert.deepEqual(
       { ...told([handed!])[0], reached: reached(handed!) },
       {
         run: 'r',
-        text: `New on issue #3852 (${url})${state === 'CLOSED' ? ', closed' : ''}:\n- @brillout commented (${url}#IC_1):\nWithout test\n- @rom commented (${url}#IC_3):\nAgreed, no test.\n\n${MAYBE_NOT_FOR_YOU}`,
-        seen: ['IC_1', 'IC_3'],
+        text: `New on issue #3852 (${url})${open ? '' : ', closed'}:\n- @brillout commented (${url}#IC_1):\nWithout test\n${open ? `- @nitedani commented (${url}#IC_2):\nI would keep it.\n` : ''}- @rom commented (${url}#IC_3):\nAgreed, no test.\n\n${MAYBE_NOT_FOR_YOU}`,
+        seen: open ? ['IC_1', 'IC_2', 'IC_3'] : ['IC_1', 'IC_3'],
         hand: true,
-        reached: ['IC_1', 'IC_3'],
+        reached: open ? ['IC_1', 'IC_2', 'IC_3'] : ['IC_1', 'IC_3'],
       },
       state,
     )
-    assert.deepEqual(handed!.owed, [{ url: `${url}#IC_1`, said: '@brillout on #3852: Without test', id: 'IC_1' }, { url: `${url}#IC_3`, said: '@rom on #3852: Agreed, no test.', id: 'IC_3' }], 'owed, with their 👀: whether to answer is the agent\'s, and one it leaves it clears (#2770)')
+    assert.deepEqual(handed!.owed?.map(o => o.url), open ? [`${url}#IC_1`, `${url}#IC_2`, `${url}#IC_3`] : [`${url}#IC_1`, `${url}#IC_3`], 'owed, with their 👀: whether to answer is the agent\'s, and one it leaves it clears (#2770)')
   }
   // It ended at 16:52 after answering: what its caller and their teammates write next wakes it (#2692: the answer to its "Done in #55"), anyone else's does not.
   const ended: RunCard = { ...working, status: 'done', endedAt: '2026-12-07T16:52:47.973Z' }
   const after = [said('brillout', 'The output should be `1.2.3`, not `v1.2.3`.', 55, 'IC_4'), said('nitedani', 'Same here.', 56, 'IC_5'), said('rom', 'Thanks!', 57, 'IC_6')]
   const woken = answersFor(read('CLOSED', after), [ended], 'this-box', undefined, given, { people })
   assert.deepEqual(woken.map(a => [who([a])[0], reached(a), a.seen, a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [['r', ['IC_4', 'IC_6'], ['IC_4', 'IC_6'], true]])
-  assert.deepEqual(answersFor(read('OPEN', after.slice(1, 2)), [ended], 'this-box', undefined, given, { people }), [], "someone else's words are talk")
+  assert.deepEqual(answersFor(read('CLOSED', after.slice(1, 2)), [ended], 'this-box', undefined, given, { people }), [], "on a closed issue, someone else's words are talk")
+  assert.deepEqual(answersFor(read('OPEN', after.slice(1, 2)), [ended], 'this-box', undefined, given, { people }).map(reached), [['IC_5']], 'on an open one, they wake the run that works on it')
   // A word that calls it, among them: each 👀'd and owed, the call as the words that do not call it.
   const again = answersFor(read('OPEN', [after[0]!, said('rom', '@brillout-agent please do', 58, 'IC_7')]), [ended], 'this-box', undefined, given, { people })
   assert.deepEqual(again.map(a => [reached(a), a.seen, a.owed?.map(o => o.url)]), [[['IC_4', 'IC_7'], ['IC_4', 'IC_7'], [`${url}#IC_4`, `${url}#IC_7`]]])
@@ -791,8 +793,8 @@ test("once the agent was called on a thread, every later word of its caller and 
   const stranger = { ...said('passer-by', '@brillout-agent why not v1.2.3?', 58, 'IC_8'), authorAssociation: 'NONE' }
   const outsideTeammate = { ...said('rom', 'Agreed.', 59, 'IC_9'), authorAssociation: 'NONE' }
   assert.deepEqual(answersFor(read('OPEN', [stranger, outsideTeammate]), [ended], 'this-box', undefined, given, { people }), [])
-  // No teammates known: only the caller's own words reach it.
-  assert.deepEqual(answersFor(read('OPEN', after), [ended], 'this-box', undefined, given).map(reached), [['IC_4']])
+  // No teammates known: on a closed issue, only the caller's own words reach it.
+  assert.deepEqual(answersFor(read('CLOSED', after), [ended], 'this-box', undefined, given).map(reached), [['IC_4']])
 })
 
 test("on a new issue the answer-issue row's run answered, whoever opened it reaches the run, maintainer or not, while it works and once it ended, once each, with their 👀 and owed, as a caller's next words; nobody else, and not a run another row started (#2588)", () => {
@@ -817,6 +819,93 @@ test("on a new issue the answer-issue row's run answered, whoever opened it reac
   // A maintainer who opened it and calls the agent again: one thing, not two, a call, which gets its 👀 and is owed.
   const maintainer = read([said('dani', '/agent go ahead', 20, 'IC_m', 'MEMBER')], { authorAssociation: 'MEMBER' })
   assert.deepEqual(answersFor(maintainer, [answered()], 'this-box').map(a => [a.seen, a.owed?.map(o => o.url), a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [[['IC_m'], [`${url}#IC_m`], false]])
+})
+
+test("on an open issue, a maintainer's word that calls no run reaches the run that works on it, whatever started it: one that claimed its ticket, commented on it, or opened a pull request that closes it; while it works and once it ended (#2861)", () => {
+  const url = 'https://github.com/o/r/issues/2861'
+  const at = (minute: number) => `2026-12-18T16:${String(minute).padStart(2, '0')}:00Z`
+  const said = (login: string, body: string, minute: number, id: string, association = 'OWNER') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
+  const read = (comments: Record<string, unknown>[], over: { claimed?: string[]; state?: 'OPEN' | 'CLOSED'; prs?: Record<string, unknown>[] } = {}) =>
+    parseThreads(answer(over.prs ?? [], over.state === 'CLOSED' ? [] : [issue(2861, { comments: { nodes: comments } })], over.state === 'CLOSED' ? { issues: [issue(2861, { state: 'CLOSED', comments: { nodes: comments } })] } : {})).map(thread =>
+      thread.kind === 'issue' && over.claimed !== undefined ? { ...thread, claimed: over.claimed } : thread,
+    )
+  // A session Start work started on the issue's ticket: no thread is what it was started for.
+  const session = (id: string, over: Partial<RunCard> = {}): RunCard => ({ id, startedAt: at(1), turnStartedAt: at(1), endedAt: at(10), status: 'done', intent: 'Work on tickets/2026-12-18_x.md', branch: `agent-${id}`, caller: { host: 'this-box', runner: { host: 'this-box' } }, ...over })
+  const answerRom = said('rom', 'The second one.', 20, 'IC_rom')
+  const woken = (id: string) => [{ run: id, text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom' }]
+  // It claimed the ticket that tracks the issue, by its id, or by its branch outside OpenAgent.
+  assert.deepEqual(told(answersFor(read([answerRom], { claimed: ['w'] }), [session('w')], 'this-box')), woken('w'))
+  assert.deepEqual(told(answersFor(read([answerRom], { claimed: ['agent-w'] }), [session('w')], 'this-box')), woken('w'), 'a claim by its branch')
+  // It commented on the issue: its comment's first line links its session.
+  const question = { ...said('octo-agent', '<img alt="Claude Code"> (opus-5-5, high effort) · [Agent session](https://box.ts.net/openagent/w)\n\nWhich one, the first or the second?\n\n<!-- openagent -->', 12, 'IC_q'), author: { login: 'octo-agent' }, authorAssociation: 'MEMBER' }
+  const answered = answersFor(read([question, answerRom]), [session('w')], 'this-box')
+  assert.deepEqual(told(answered), woken('w'))
+  assert.deepEqual(answered[0]!.owed, [{ url: `${url}#IC_rom`, said: '@rom on #2861: The second one.', id: 'IC_rom' }], 'owed, with its 👀')
+  // It opened a pull request that closes the issue.
+  const closing = pr(9, { closingIssuesReferences: { nodes: [{ url }] } })
+  assert.deepEqual(told(answersFor(read([answerRom], { prs: [closing] }), [session('w', { branch: 'b9' })], 'this-box')), woken('w'))
+  // Handed while it works.
+  const working = session('w', { status: 'running' })
+  delete working.endedAt
+  assert.deepEqual(answersFor(read([answerRom], { claimed: ['w'] }), [working], 'this-box').map(a => [who([a])[0], a.hand]), [['w', true]])
+  // Of several, the one that works, else the one that ended last.
+  assert.deepEqual(who(answersFor(read([answerRom], { claimed: ['w', 'v'] }), [session('v', { endedAt: at(15) }), session('w')], 'this-box')), ['v'])
+  assert.deepEqual(who(answersFor(read([answerRom], { claimed: ['w', 'v'] }), [session('v', { endedAt: at(15) }), working], 'this-box')), ['w'])
+  // A call there goes to it too, rather than to a new run.
+  assert.deepEqual(who(answersFor(read([said('rom', '/agent go on', 20, 'IC_call')], { claimed: ['w'] }), [session('w')], 'this-box', SINCE)), ['w'])
+  // Nothing works on it: nothing; update-tickets has it. Nor a run that works on another issue, a closed issue, or someone who cannot write to the project.
+  assert.deepEqual(answersFor(read([answerRom]), [session('w')], 'this-box'), [])
+  assert.deepEqual(answersFor(read([answerRom], { claimed: ['other'], prs: [pr(9, { closingIssuesReferences: { nodes: [{ url: 'https://github.com/o/r/issues/1' }] } })] }), [session('w', { branch: 'b9' })], 'this-box'), [])
+  assert.deepEqual(answersFor(read([answerRom], { claimed: ['w'], state: 'CLOSED' }), [session('w')], 'this-box'), [])
+  assert.deepEqual(answersFor(read([said('passer-by', 'The second one.', 20, 'IC_p', 'NONE')], { claimed: ['w'] }), [session('w')], 'this-box'), [])
+  // What it had before its last turn began, it has.
+  assert.deepEqual(answersFor(read([said('rom', 'Old words.', 0, 'IC_old')], { claimed: ['w'] }), [session('w')], 'this-box'), [])
+})
+
+test("words of a caller go to their call's run, and a maintainer who called none to the run that works on the issue", () => {
+  const url = 'https://github.com/o/r/issues/2861'
+  const at = (minute: number) => `2026-12-18T16:${String(minute).padStart(2, '0')}:00Z`
+  const said = (login: string, body: string, minute: number, id: string) => ({ ...comment(login, body, at(minute), 'OWNER', id), url: `${url}#${id}` })
+  const threads = parseThreads(answer([], [issue(2861, { comments: { nodes: [said('brillout', '/agent what is it?', 5, 'IC_call'), said('brillout', 'More.', 20, 'IC_b'), said('rom', 'Mine.', 21, 'IC_r')] } })])).map(thread => ({ ...thread, claimed: ['w'] }))
+  // Brillout's call started r before w claimed the ticket and went on: w works on the issue now.
+  const called: RunCard = { id: 'r', startedAt: at(6), turnStartedAt: at(6), endedAt: at(8), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } } }
+  const working: RunCard = { id: 'w', startedAt: at(9), turnStartedAt: at(9), status: 'running', branch: 'agent-w', caller: { host: 'this-box', runner: { host: 'this-box' } } }
+  assert.deepEqual(
+    answersFor(threads, [called, working], 'this-box').map(a => [who([a])[0], reached(a)]),
+    [['w', ['IC_b', 'IC_r']]],
+    "the call went to the issue's last run, as a call naming none does, and so do brillout's next words; rom's too. The call came before w's turn began: w has it",
+  )
+  const ended: RunCard = { ...working, status: 'done', endedAt: at(10) }
+  assert.deepEqual(answersFor(threads, [called, { ...ended, endedAt: at(4) }], 'this-box').map(a => [who([a])[0], reached(a)]), [['r', ['IC_b', 'IC_r']]], 'the run that ended last')
+})
+
+test("a look hands a maintainer's word on an issue to the session that claimed its ticket, and keeps which run works on each open issue, for update-tickets", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-working-'))
+  try {
+    const url = 'https://github.com/o/r/issues/2861'
+    const cache = join(dir, 'look.json')
+    const rom = { ...comment('rom', 'The second one.', AFTER, 'OWNER', 'IC_rom'), url: `${url}#IC_rom` }
+    const gh: GhRunner = async args => {
+      if (args[1] !== 'graphql') return 'HTTP/2.0 200 OK\n\n[]'
+      if (args[3]!.startsWith('query=mutation')) return '{}'
+      return JSON.stringify(answer([], [issue(2861, { comments: { nodes: [rom] } }), issue(1)]))
+    }
+    const session = card('w', undefined, { branch: 'agent-w', intent: 'Work on tickets/2026-12-18_x.md' })
+    const claims = async () => [{ issue: url, holders: ['w'] }, { issue: 'https://github.com/o/r/issues/1', holders: ['someone-else'] }]
+    const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [session], cache, claims, agents: () => [], people: async () => [] })
+    assert.deepEqual(told, [{ run: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom' }])
+    assert.deepEqual((await lastLook(dir, [session], cache)).working, [{ for: url, run: 'w' }])
+    assert.deepEqual(workingOn(parseThreads(answer([], [issue(2861)])).map(t => ({ ...t, claimed: ['w'] })), [session], 'other-box'), [], "another machine's run is left to its look")
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('the run that wrote a comment, as its first line links its session; none for a comment that links none', () => {
+  assert.deepEqual(runOfComment('🤖 *automated* · [Agent session](https://box.ts.net/openagent/2026-12-18T16-30-31-067Z)\n\nHi\n\n<!-- openagent -->'), { run: '2026-12-18T16-30-31-067Z' })
+  assert.deepEqual(runOfComment("<img> · [Ticket](https://box.ts.net/openagent/tickets/a.md) · [@brillout's session](https://box.ts.net/session/r%201)\n\nHi"), { run: 'r 1' })
+  assert.deepEqual(runOfComment('🤖 *automated* · Agent session\n\nHi'), {})
+  assert.deepEqual(runOfComment('Hi\n\n[Agent session](https://box.ts.net/openagent/w)'), {}, 'only the first line says who wrote it')
 })
 
 test('the words a run is told, by their ids, for their 👀: a thread\'s text, a line comment and a review too; a red check is none', () => {

@@ -8,9 +8,9 @@ import { ANSWER_ISSUE, REPLY, forgetLooks, issueCommentsArgs, issueReactionArgs,
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
-/** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, and its callers' and their teammates' next words where it was called, so it never looks for them itself, and how it clears one. */
+/** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, its callers' and their teammates' next words where it was called, and maintainers' words on an open issue it works on, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
-  'OpenAgent brings you new comments on your pull requests, and what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, as messages, as they come: do not look for new ones on GitHub yourself. Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+  'OpenAgent brings you new comments on your pull requests, what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, and what a maintainer writes on an open issue you work on (you claimed its ticket, commented on it, or opened a pull request that closes it), as messages, as they come: do not look for new ones on GitHub yourself. Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
 
 /**
  * The run's agent is handed where its owed list is, for the command that clears a line of it, and
