@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { accessSync, constants, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { chmod, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
+import { uptime } from 'node:os'
 import type { AddressInfo } from 'node:net'
 import { dirname, join } from 'node:path'
 import { readTeam, teamPath } from '@openagt/hooks'
@@ -41,6 +42,8 @@ export type Step = keyof typeof STEPS
 interface Work {
   doing: Doing
   pid: number
+  /** When it began: a process of before the computer's last start is gone, whatever has its number now. */
+  since: number
   step?: Step
   /** Why it failed, in words: said until the next thing is done. */
   failed?: string
@@ -140,7 +143,7 @@ function writeWork(places: VmPlaces, work: Work): void {
 }
 
 function isUnderWay(work: Work): boolean {
-  if (work.failed !== undefined) return false
+  if (work.failed !== undefined || !(work.since > Date.now() - uptime() * 1000)) return false
   try {
     process.kill(work.pid, 0)
     return true
@@ -151,10 +154,11 @@ function isUnderWay(work: Work): boolean {
 
 /** Do one thing with the VM, told in its file as it goes; refused while another is under way. */
 async function work<T>(machine: Machine, doing: Doing, act: (step: (step: Step) => void) => Promise<T>): Promise<T> {
+  await mkdir(machine.places.folder, { recursive: true, mode: 0o700 })
+  // Looked at and taken with nothing awaited between: a second press of this process finds it taken.
   const going = readWork(machine.places)
   if (going && isUnderWay(going)) throw new Error(`The VM is busy: OpenAgent is at "${going.doing}".`)
-  await mkdir(machine.places.folder, { recursive: true, mode: 0o700 })
-  const mine = { doing, pid: process.pid }
+  const mine = { doing, pid: process.pid, since: Date.now() }
   writeWork(machine.places, mine)
   try {
     const done = await act(step => writeWork(machine.places, { ...mine, step }))

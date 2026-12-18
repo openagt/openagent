@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { afterEach, beforeEach, test } from 'node:test'
-import { mkdir, mkdtemp, rm, stat } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir, uptime } from 'node:os'
 import { join } from 'node:path'
 import { changeSafety, readSafety } from './safety.js'
 import { fakeMachine } from './test-machine.js'
@@ -99,4 +99,15 @@ test("what a set-up cut short left is taken off by the uninstall, where there is
   await assert.rejects(stat(machine.places.folder), { code: 'ENOENT' })
   changeSafety({ vm: 'on' })
   await assert.rejects(removeLeftovers(machine), /openagent vm delete/, "the computer's VM goes only by its own command")
+})
+
+test('one thing at a time: a second press while the first goes is refused, and a process of before the computer started is no longer at it', async () => {
+  const { machine } = fakeMachine(dir)
+  await setUpVm({ size, admin: async () => {} }, machine)
+  const both = await Promise.allSettled([stopVm(machine), stopVm(machine)])
+  assert.deepEqual(both.map(one => one.status), ['fulfilled', 'rejected'])
+  // This very process, as a number an old record has again after a restart.
+  await writeFile(machine.places.setUp, JSON.stringify({ doing: 'start', pid: process.pid, since: Date.now() - (uptime() + 60) * 1000 }))
+  assert.equal((await vmState(machine)).doing, undefined)
+  await startVm(machine)
 })

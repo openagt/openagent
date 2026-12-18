@@ -90,7 +90,7 @@ export const setUp = act(async (host: RpcComputerHost, { size, password }: { siz
   if (no) return no
   const cannot = await unable()
   if (cannot) return { ok: false, error: cannot.words }
-  return started(setUpVm({ size, admin: needs => withPassword(needs.script, typeof password === 'string' ? password : '') }))
+  return started(setUpVm({ size, admin: needs => withPassword(needs.script, typeof password === 'string' && password !== '' ? password : undefined) }))
 })
 
 export const start = act(async (host: RpcComputerHost, _input: object): Promise<Pressed> => refused(host.caller) ?? started(startVm()))

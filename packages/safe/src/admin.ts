@@ -20,18 +20,23 @@ export function asksNoPassword(): Promise<boolean> {
   return succeeds('sudo', ['-n', 'true'])
 }
 
-/** Run `script` as the administrator with the person's `password`; throws {@link WrongPassword}, or what the script's last line said when it failed. */
-export function withPassword(script: string, password: string, sudo: string = 'sudo'): Promise<void> {
+/**
+ * Run `script` as the administrator with the person's `password`, or with none where `sudo` asks
+ * none ({@link asksNoPassword}: no password is set, or one given before still stands); throws
+ * {@link WrongPassword}, or what the script's last line said when it failed.
+ */
+export function withPassword(script: string, password: string | undefined, sudo: string = 'sudo'): Promise<void> {
   return new Promise((resolve, reject) => {
+    const run = ['/bin/sh', '-c', `echo '${STARTED}'\n${script}`]
     // `-k`: a password given before does not stand in for this one.
-    const child = spawn(sudo, ['-S', '-k', '-p', '', '/bin/sh', '-c', `echo '${STARTED}'\n${script}`], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C' } })
+    const child = spawn(sudo, password === undefined ? ['-n', ...run] : ['-S', '-k', '-p', '', ...run], { stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, LC_ALL: 'C' } })
     let out = ''
     let said = ''
     child.stdout.on('data', chunk => (out += String(chunk)))
     child.stderr.on('data', chunk => (said += String(chunk)))
     child.stdin.on('error', () => {})
     // Once, and its input closed: asked again, sudo finds nothing more and ends.
-    child.stdin.end(`${password}\n`)
+    child.stdin.end(password === undefined ? '' : `${password}\n`)
     child.on('error', reject)
     child.on('close', code => {
       if (code === 0) return resolve()

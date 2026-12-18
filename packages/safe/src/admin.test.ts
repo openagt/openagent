@@ -36,3 +36,16 @@ test("the password goes to sudo on its input, never among its arguments, and a w
     await assert.rejects(withPassword("echo 'E: Unable to locate package passt' >&2; exit 100", 'secret', sudo), /^Error: E: Unable to locate package passt$/)
   })
 })
+
+test('with no password asked, sudo is told to ask none, and a password it took before stands', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'sudo-'))
+  try {
+    const sudo = join(dir, 'sudo')
+    await writeFile(sudo, `#!/bin/sh\n[ "$1" = -n ] || exit 1\nshift\nexec "$@"\n`)
+    await chmod(sudo, 0o755)
+    await withPassword(`echo done > '${join(dir, 'done')}'`, undefined, sudo)
+    assert.equal(await readFile(join(dir, 'done'), 'utf8'), 'done\n')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
