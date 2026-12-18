@@ -80,6 +80,8 @@ export {
   contextCapOf,
   startingContext,
   contextPickOf,
+  isSkillName,
+  installedPicksOf,
   type ContextPick,
   type Publish,
   type RunOptions,

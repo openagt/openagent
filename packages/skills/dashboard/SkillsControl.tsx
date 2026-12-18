@@ -1,16 +1,22 @@
-import { useEffect } from 'react'
+import { Fragment, useEffect } from 'react'
 import { Check, Puzzle, Settings2 } from 'lucide-react'
 import {
+  DropdownMenu,
   DropdownMenuCheckboxItem,
+  DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuTrigger,
   SetupChip,
   SetupLine,
-  SetupSaid,
+  SetupRow,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
   inWords,
   nextRunAgain,
   pluginsAgain,
@@ -19,26 +25,33 @@ import {
   type ModuleHost,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_PROFILE, type RunOptions, type SkillsOptions } from '@openagt/hooks'
 import { readSkillChoices, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the
 // profile's: what a run gets. In the launcher each plugin is a chip of its own, one press on or off. The plugins on in the project that give its runs something, each
 // ticked, tickable off: the run goes without it, so it gets none of its skills nor its steps; then
-// the project's own skills, all, none or each; both as the profile in force has them until a pick
-// here. Then the project's plugins and its skills in Settings. The picks are the run's options
-// (`plugins.without`, `skills.project`), which its record keeps, so a resume applies them again. In
+// the skills installed on the computer, each ticked as it is on, tickable on and off (#2847); then
+// the project's own skills, all, none or each; all as the profile in force has them until a pick
+// here, an installed skill the profile names none of as its own default. Then the project's
+// plugins in Settings, and the Skills page. The picks are the run's options (`plugins.without`,
+// `skills.installed`, `skills.project`), which its record keeps, so a resume applies them again. In
 // the launcher they are the next run's alone: the run after starts from its profile's again. In a
-// session they are said as its record keeps them; in a profile's editor they are the profile's own.
+// session they are said as its record keeps them, the skills by name (Rom, #2853: "`9` isn't
+// helpful"); in a profile's editor they are the profile's own.
 // A session with no project, and a profile, which is for any project, name no skill of a project.
 
 /** Which of the project's own skills a run gets: every one when absent. */
 type ProjectPick = NonNullable<RunOptions['skills']>['project']
 
+/** Which of the installed skills a run gets or goes without, by name, over each one's default. */
+type InstalledPick = SkillsOptions['installed']
+
 /** What a run's picks are, over what they start from. */
 interface Picks {
   without: readonly string[]
   project: ProjectPick | undefined
+  installed: InstalledPick
 }
 
 /** The skills a run gets of its modules': the core modules', then those of each plugin it does not go without. */
@@ -51,9 +64,14 @@ function projectKept(held: readonly string[], project: ProjectPick | undefined):
   return project === undefined || project === 'all' ? [...held] : project === 'none' ? [] : held.filter(name => project.includes(name))
 }
 
-/** How many skills a run gets: a project skill of the same name takes the place of a module's, so the run has it once. */
-function skillCount(choices: SkillChoices, picks: Picks): number {
-  return new Set([...sessionSkills(choices, picks.without), ...projectKept(choices.project, picks.project)]).size
+/** The installed skills a run gets: each its pick names on, each it does not name that is on by default. */
+export function installedKept(installed: SkillChoices['installed'], pick: InstalledPick): string[] {
+  return installed.filter(skill => pick?.[skill.name] ?? skill.on).map(skill => skill.name)
+}
+
+/** The skills a run gets, by name: its modules', the installed ones, then the project's; a project skill of the same name takes the place of a module's or an installed one's, so the run has it once. */
+function skillNames(choices: SkillChoices, picks: Picks): string[] {
+  return [...new Set([...sessionSkills(choices, picks.without), ...installedKept(choices.installed, picks.installed), ...projectKept(choices.project, picks.project)])]
 }
 
 /** What a profile says of the project's own skills, in a few words. */
@@ -61,9 +79,12 @@ function projectSaid(project: ProjectPick | undefined): string {
   return project === undefined || project === 'all' ? 'every project skill' : project === 'none' ? 'no project skill' : `the project skills ${inWords(project)}`
 }
 
-/** What a run's picks say, in a few words for a hover: the plugins it goes without, and which project skills it gets. */
-export function skillPicksSaid(picks: Picks, plugins: SkillChoices['plugins']): string {
-  return `the skills of every plugin on${picks.without.length > 0 ? ` but ${inWords(labelsOf(picks.without, plugins))}` : ''}, and ${projectSaid(picks.project)}`
+/** What a run's picks say, in a few words for a hover: the plugins it goes without, the installed skills it gets, and which project skills. */
+export function skillPicksSaid(picks: Picks, choices: Pick<SkillChoices, 'plugins' | 'installed'>): string {
+  const installed = installedKept(choices.installed, picks.installed)
+  // Said only where skills are installed: a computer with none has nothing to say of them.
+  const installedSaid = installed.length > 0 ? `, the installed ${inWords(installed)}` : choices.installed.length > 0 ? ', no installed skill' : ''
+  return `the skills of every plugin on${picks.without.length > 0 ? ` but ${inWords(labelsOf(picks.without, choices.plugins))}` : ''}${installedSaid}, and ${projectSaid(picks.project)}`
 }
 
 /** The plugins named as a person reads them; one that is not among `plugins` (off there now) by its module's name. */
@@ -96,27 +117,75 @@ export function SkillsControl(props: UiComposerControlProps) {
   const choices = useSkillChoices(host, editor ? undefined : props.projectId, { ...(profile !== undefined ? { profile } : {}), ...(editor ? { every: true } : {}) })
   // In a profile's editor the picks are the profile's own, over nothing.
   const under = choices && !editor ? choices.profile : {}
-  const picks: Picks = { without: props.options.plugins?.without ?? under.without ?? [], project: props.options.skills?.project ?? under.project }
-  const count = choices ? skillCount(choices, picks) : undefined
-  const words = count === undefined ? undefined : editor ? profileWords(picks, choices?.plugins ?? []) : `${count} skill${count === 1 ? '' : 's'}`
+  const picks: Picks = { without: props.options.plugins?.without ?? under.without ?? [], project: props.options.skills?.project ?? under.project, installed: props.options.skills?.installed ?? under.installed }
+  // A session with no project got none of a project's.
+  const got: Picks = props.in === 'session' && props.projectId === undefined ? { ...picks, project: 'none' } : picks
+  const names = choices ? skillNames(choices, got) : undefined
+  const words = names === undefined ? undefined : editor ? profileWords(picks, choices?.plugins ?? []) : `${names.length} skill${names.length === 1 ? '' : 's'}`
   const { say } = props
   useEffect(() => say(words === undefined ? undefined : { words }), [say, words])
-  if (!choices || count === undefined) return null
-  if (props.in === 'session')
-    return <SetupSaid icon={<Puzzle aria-hidden />} label="Skills" value={<span className="tabular-nums">{count}</span>} tip={`This session got ${skillPicksSaid({ ...picks, project: props.projectId === undefined ? 'none' : picks.project }, choices.plugins)}`} />
-  return <SkillsMenu {...props} choices={choices} picks={picks} under={under} count={count} />
+  if (!choices || names === undefined) return null
+  if (props.in === 'session') return <SessionSkills names={names} tip={`This session got ${skillPicksSaid(got, choices)}`} />
+  return <SkillsMenu {...props} choices={choices} picks={picks} under={under} count={names.length} />
 }
 
-/** What a profile's picks say on its row and in its editor. */
+/** How many of a session's skills its row names in view: past it, the first ones, the rest behind "+N more" (Rom's rule for the menu's rows, #2797). */
+export const SKILLS_IN_VIEW = 10
+
+/**
+ * A session's Skills row: the skills it got, by name, said and not offered, as `SetupSaid` says a
+ * row; its hover, or the keyboard's stop on it, says where they come from. Past
+ * {@link SKILLS_IN_VIEW}, the rest open from "+N more".
+ */
+function SessionSkills({ names, tip }: { names: readonly string[]; tip: string }) {
+  const shown = names.slice(0, SKILLS_IN_VIEW)
+  const rest = names.slice(SKILLS_IN_VIEW)
+  // Its label by the first line of names, which wrap between names, never inside one.
+  return (
+    <SetupRow icon={<Puzzle aria-hidden />} label="Skills" className="items-baseline">
+      <Tooltip>
+        <TooltipTrigger render={<span tabIndex={0} className="focus-ring min-w-0 rounded-sm text-sm" />}>
+          {shown.length === 0
+            ? 'None'
+            : shown.map((name, i) => (
+                <Fragment key={name}>
+                  {i > 0 && ' '}
+                  <span className="whitespace-nowrap">{i < shown.length - 1 ? `${name},` : name}</span>
+                </Fragment>
+              ))}
+          <span className="sr-only">{`. ${tip}`}</span>
+        </TooltipTrigger>
+        <TooltipContent>{tip}</TooltipContent>
+      </Tooltip>
+      {rest.length > 0 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger type="button" aria-label={`${rest.length} more skills`} className="focus-ring inline-flex h-6 items-center rounded-full border border-border px-3 text-xs text-muted-foreground transition-colors hover:text-foreground data-[popup-open]:text-foreground max-md:h-9">
+            {`+${rest.length} more`}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {rest.map(name => (
+              <DropdownMenuItem key={name}>
+                <span className="truncate">{name}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </SetupRow>
+  )
+}
+
+/** What a profile's picks say on its row and in its editor: the installed skills it turns on or off by name, the rest following their defaults. */
 function profileWords(picks: Picks, plugins: SkillChoices['plugins']): string {
   const project = projectSaid(picks.project)
-  return [...(picks.without.length > 0 ? [`Without ${inWords(labelsOf(picks.without, plugins))}`] : []), `${project.charAt(0).toUpperCase()}${project.slice(1)}`].join(' · ')
+  const installed = Object.entries(picks.installed ?? {}).map(([name, on]) => `${name} ${on ? 'on' : 'off'}`)
+  return [...(picks.without.length > 0 ? [`Without ${inWords(labelsOf(picks.without, plugins))}`] : []), ...(installed.length > 0 ? [`Installed ${installed.join(', ')}`] : []), `${project.charAt(0).toUpperCase()}${project.slice(1)}`].join(' · ')
 }
 
 /**
- * The line's list: the plugins, then the project's skills, then both in Settings. A pick is written
- * whole where it says something the run would not get otherwise: what it starts from (the profile's)
- * is no pick.
+ * The line's list: the plugins, the installed skills, the project's skills, then the plugins in
+ * Settings and the Skills page. A pick is written whole where it says something the run would not
+ * get otherwise: what it starts from (the profile's) is no pick.
  */
 function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under, count }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: SkillChoices['profile']; count: number }) {
   const host = useModuleHost()
@@ -127,12 +196,27 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
     const { plugins: _was, ...rest } = options
     return without.length === 0 && under.without === undefined ? rest : { ...rest, plugins: { ...options.plugins, without } }
   }
+  // The skills slice with `field` set, or left out where it says nothing the run would not get otherwise.
+  const withSkills = <K extends keyof SkillsOptions>(field: K, value: SkillsOptions[K] | undefined): RunOptions => {
+    const { skills: was, ...rest } = options
+    const { [field]: _field, ...others } = was ?? {}
+    const skills: SkillsOptions = value === undefined ? others : { ...others, [field]: value }
+    return Object.keys(skills).length > 0 ? { ...rest, skills } : rest
+  }
   const withProject = (project: ProjectPick | undefined): RunOptions => {
-    const { skills: _was, ...rest } = options
     // Every one is what a run gets unless its profile names its own.
     const all = project === undefined || project === 'all'
-    if (all && (under.project === undefined || under.project === 'all')) return rest
-    return { ...rest, skills: { ...options.skills, project: all ? 'all' : project } }
+    return withSkills('project', all && (under.project === undefined || under.project === 'all') ? undefined : all ? 'all' : project)
+  }
+  const installedOn = (name: string, pick: InstalledPick): boolean => pick?.[name] ?? choices.installed.find(skill => skill.name === name)?.on ?? false
+  const keptInstalled = installedKept(choices.installed, picks.installed)
+  // Written whole, every installed skill named, over the profile's: a pick that gives each what the profile does says nothing.
+  const toggleInstalled = (name: string) => {
+    const next = Object.fromEntries(choices.installed.map(skill => [skill.name, skill.name === name ? !installedOn(name, picks.installed) : installedOn(skill.name, picks.installed)]))
+    const same = choices.installed.every(skill => next[skill.name] === installedOn(skill.name, under.installed))
+    // In a profile's editor, only what differs from each one's default is the profile's own.
+    const own = editor ? Object.fromEntries(Object.entries(next).filter(([skill, on]) => on !== installedOn(skill, undefined))) : next
+    onChange(withSkills('installed', same || Object.keys(own).length === 0 ? undefined : own))
   }
   const togglePlugin = (name: string) => onChange(withPlugins(picks.without.includes(name) ? picks.without.filter(one => one !== name) : [...picks.without, name]))
   const toggleProject = (name: string) => {
@@ -165,6 +249,19 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
           ))
         )}
       </DropdownMenuGroup>
+      {choices.installed.length > 0 && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Installed skills</DropdownMenuLabel>
+            {choices.installed.map(skill => (
+              <DropdownMenuCheckboxItem key={skill.name} checked={keptInstalled.includes(skill.name)} onCheckedChange={() => toggleInstalled(skill.name)}>
+                <span className="truncate">{skill.name}</span>
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuGroup>
+        </>
+      )}
       {(projectId !== undefined || editor) && (
         <>
           <DropdownMenuSeparator />
@@ -204,16 +301,18 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
           </DropdownMenuGroup>
         </>
       )}
-      {projectId !== undefined && !editor && (
+      {!editor && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => host.openSettings('plugins', projectId)}>
-            <Settings2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
-            Plugins in Settings…
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => host.openSettings('skills', projectId)}>
-            <Settings2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
-            Project skills in Settings…
+          {projectId !== undefined && (
+            <DropdownMenuItem onClick={() => host.openSettings('plugins', projectId)}>
+              <Settings2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+              Plugins in Settings…
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem onClick={() => host.openPage('skills', [], projectId)}>
+            <Puzzle className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+            Install or see skills…
           </DropdownMenuItem>
         </>
       )}

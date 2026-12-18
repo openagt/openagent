@@ -1,0 +1,133 @@
+import { afterEach, describe, expect, test, vi } from 'vitest'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
+import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import type { InstalledSkill, ProjectSkills } from './calls.js'
+import { SkillsPage, sourceSaid } from './SkillsPage.js'
+
+// The `/skills` page, its server part's answers as a test gives them: the skills installed on the
+// computer, which it changes as the calls say, and each project's own, or why they could not be read.
+
+const project = (id: string) => ({ id, name: id, remote: 'github.com/me/project' })
+
+const STYLE: InstalledSkill = {
+  name: 'human-parsable',
+  description: 'Efficiently communicating large amounts of information to humans.',
+  on: true,
+  source: { address: 'https://github.com/brillout/skills/blob/5452b7b8feba62c171918642f0f3b38ec9cd954d/skills/human-parsable/SKILL.md', commit: '5452b7b8feba62c171918642f0f3b38ec9cd954d' },
+  at: new Date().toISOString(),
+}
+const NOTES: InstalledSkill = { name: 'notes', description: 'Keep notes as you go.', on: false, at: new Date().toISOString() }
+
+function render(given: { projects?: ReturnType<typeof project>[]; installed?: InstalledSkill[]; own?: Record<string, ProjectSkills | string>; answers?: Record<string, unknown> } = {}) {
+  let installed = given.installed ?? []
+  const call = vi.fn(async (projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
+    if (name === 'installedSkills') return { ok: true, output: { skills: installed } }
+    if (name === 'projectSkills') {
+      const answer = given.own?.[projectId]
+      if (answer === undefined) return { ok: false, error: `no answer for ${name} in ${projectId}` }
+      return typeof answer === 'string' ? { ok: false, error: answer } : { ok: true, output: answer }
+    }
+    const answer = given.answers?.[name] ?? { ok: true }
+    if (name === 'installSkill' && (answer as { ok: boolean }).ok) installed = [...installed, (answer as { skill: InstalledSkill }).skill]
+    if (name === 'removeSkill') installed = installed.filter(skill => skill.name !== (input as { name: string }).name)
+    return { ok: true, output: answer }
+  })
+  const projects = given.projects ?? [project('shop')]
+  renderWithHost(<SkillsPage projects={projects} projectId={projects.length === 1 ? projects[0]!.id : null} path={[]} />, fakeHost('@openagt/skills', { call }))
+  return call
+}
+
+afterEach(() => {
+  cleanup()
+  forgetRemembered()
+  localStorage.clear()
+})
+
+describe('the installed skills', () => {
+  test("each one with what it says of itself, where it came from and at which commit, and whether every agent gets it by default; a project's own skill of its name is said to take its place", async () => {
+    render({ installed: [STYLE, NOTES], own: { shop: { skills: [{ name: 'notes', description: 'The shop’s notes.', command: false }, { name: 'deploy', command: true }], startBranch: 'main' } } })
+    const list = await screen.findByRole('list', { name: 'Installed skills' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows[0]!.textContent).toContain('Efficiently communicating large amounts of information to humans.')
+    expect(rows[0]!.textContent).toContain('From brillout/skills/skills/human-parsable at 5452b7b')
+    expect(rows[1]!.textContent).toContain('Pasted')
+    expect(screen.getByRole('switch', { name: 'human-parsable: every agent gets it by default' }).getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByRole('switch', { name: 'notes: every agent gets it by default' }).getAttribute('aria-checked')).toBe('false')
+    // Only a skill copied from an address can be updated.
+    expect(within(rows[0]!).getByRole('button', { name: 'Update' })).toBeTruthy()
+    expect(within(rows[1]!).queryByRole('button', { name: 'Update' })).toBeNull()
+    const own = await screen.findByRole('list', { name: 'Skills of shop' })
+    expect(within(own).getAllByRole('listitem').map(row => row.textContent)).toEqual(['notesThe shop’s notes.In place of the installed one', 'deploy/deploy'])
+  })
+
+  test('none installed says how to install one', async () => {
+    render({ own: { shop: { skills: [] } } })
+    expect(await screen.findByText('No skill is installed yet. Install one from its address on GitHub, or paste its SKILL.md.')).toBeTruthy()
+    expect(await screen.findByText(/shop keeps no skills of its own/)).toBeTruthy()
+  })
+
+  test('its switch changes whether every agent gets it by default; Update fetches it again; Remove asks first', async () => {
+    const call = render({ installed: [STYLE], own: { shop: { skills: [] } } })
+    fireEvent.click(await screen.findByRole('switch', { name: 'human-parsable: every agent gets it by default' }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'switchSkill', { name: 'human-parsable', on: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'updateSkill', { name: 'human-parsable' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Remove human-parsable?')).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'removeSkill', { name: 'human-parsable' }))
+    expect(await screen.findByText(/No skill is installed yet/)).toBeTruthy()
+  })
+})
+
+describe('installing', () => {
+  test('from its address: Install asks whether every agent gets it by default, and installs it so', async () => {
+    const call = render({ own: { shop: { skills: [] } }, answers: { installSkill: { ok: true, skill: STYLE } } })
+    const install = screen.getByRole('button', { name: 'Install…' })
+    expect(install.hasAttribute('disabled')).toBe(true)
+    fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: STYLE.source!.address } })
+    fireEvent.click(install)
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).getByText('Apply it to every agent by default?')).toBeTruthy()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, every agent' }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'installSkill', { address: STYLE.source!.address, on: true }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(await screen.findByRole('switch', { name: 'human-parsable: every agent gets it by default' })).toBeTruthy()
+    expect((screen.getByLabelText(/The address of its SKILL.md/) as HTMLInputElement).value).toBe('')
+  })
+
+  test('pasted, off by default: no run gets it until a profile or a session turns it on', async () => {
+    const call = render({ own: { shop: { skills: [] } }, answers: { installSkill: { ok: true, skill: NOTES } } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Paste' }))
+    const text = '---\nname: notes\ndescription: Keep notes as you go.\n---\n'
+    fireEvent.change(screen.getByLabelText(/Its SKILL.md/), { target: { value: text } })
+    fireEvent.click(screen.getByRole('button', { name: 'Install…' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'No, only where turned on' }))
+    await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'installSkill', { text, on: false }))
+  })
+
+  test('a refusal is said in the question, which stays', async () => {
+    render({ own: { shop: { skills: [] } }, answers: { installSkill: { ok: false, error: 'There is no SKILL.md there.' } } })
+    fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: 'https://github.com/me/skills/tree/main/nothing' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Install…' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, every agent' }))
+    expect((await within(screen.getByRole('alertdialog')).findByRole('alert')).textContent).toBe('There is no SKILL.md there.')
+  })
+})
+
+describe("the projects' own skills", () => {
+  test('with every project picked, each one is under its name; one that could not be read says why', async () => {
+    render({ projects: [project('shop'), project('blog')], own: { shop: { skills: [{ name: 'write', command: false, waiting: true }], startBranch: 'main' }, blog: 'EACCES: permission denied' } })
+    expect(within(await screen.findByRole('list', { name: 'Skills of shop' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['writeNot on main yet'])
+    expect((await screen.findByText(/could not be read/)).textContent).toBe('The skills of blog could not be read: EACCES: permission denied')
+    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(expect.arrayContaining(['Installed', 'shop’s own', 'blog’s own']))
+  })
+})
+
+test('where an installed skill came from, in a few words', () => {
+  expect(sourceSaid('https://github.com/brillout/skills/blob/main/skills/human-parsable/SKILL.md')).toBe('brillout/skills/skills/human-parsable')
+  expect(sourceSaid('https://github.com/me/skills/tree/main/style')).toBe('me/skills/style')
+  expect(sourceSaid('https://github.com/me/style')).toBe('me/style')
+  expect(sourceSaid('https://github.com/me/style/blob/main/SKILL.md')).toBe('me/style')
+})

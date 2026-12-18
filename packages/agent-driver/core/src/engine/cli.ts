@@ -1,5 +1,5 @@
 import { resolve } from 'node:path'
-import { PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
+import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { errorMessage, nodeGitRunner, sessionsHomeOf, projectRoot, sessionRepos } from '@openagt/git-branches'
 import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, type GitRunner } from '@openagt/hooks'
@@ -113,7 +113,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // On a machine shared by a team, who the run is for, by whoever started it ({@link CALLER_ENV}); a resumed run goes on for the one its record names.
     const caller = callerFromEnv(process.env)
     if (caller !== undefined && values.resume !== undefined) throw new UsageError(`${CALLER_ENV} is for a new run: a run goes on for the person its record names`)
-    if (anyPick(picks) && values.resume !== undefined) throw new UsageError(`${PLUGINS_WITHOUT_ENV} and ${PROJECT_SKILLS_ENV} are for a new run: a run continues with the picks its record names`)
+    if (anyPick(picks) && values.resume !== undefined) throw new UsageError(`${PLUGINS_WITHOUT_ENV}, ${PROJECT_SKILLS_ENV} and ${INSTALLED_SKILLS_ENV} are for a new run: a run continues with the picks its record names`)
     if (picks.project !== undefined && noProject) throw new UsageError(`${PROJECT_SKILLS_ENV} is for a run in a project: a session with no project has no project skills`)
     // A person's run is refused before it spends a checkout when its coding agent cannot start;
     // a scheduler asks the same before it marks, and a resumed run's agent already ran once here.

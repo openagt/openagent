@@ -69,7 +69,7 @@ const SHOP_FILES: Record<string, string> = {
   'README.md': '# shop\n\nThe demo project: a small web shop.\n',
   'AGENTS.md': '- Prices are in cents, never in floats\n',
   'checkout/AGENTS.md': '- A card number is never logged\n',
-  // Two skills of its own, committed as a project keeps them: Settings › Skills lists them, and they are commands in the box.
+  // Two skills of its own, committed as a project keeps them: the Skills page lists them, and they are commands in the box.
   '.claude/skills/deploy/SKILL.md': '---\nname: deploy\ndescription: Deploy the shop to its server, when the person asks to ship it.\n---\n\n# Deploy\n\nBuild the shop, then copy the build to its server.\n',
   '.claude/skills/release-notes/SKILL.md': '---\nname: release-notes\ndescription: Write the release notes of the next version from the pull requests merged since the last one.\n---\n\n# Release notes\n\nOne line per merged pull request, newest first.\n',
   'tickets/2026-08-01_login-page.md': 'priority: 8\n\n# Login page\n\n## TLDR\n\nAdd a login page with session cookies.\n',

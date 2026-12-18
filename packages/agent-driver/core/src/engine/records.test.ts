@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { findRun, listRuns, readDiary } from '../record-store.js'
 import { lasting, markerCard, recordRun, runnerMark, withdrawMarker, writeMarker } from './records.js'
 import { removeRepo, testRepo } from './test-repo.js'
+import type { RunOptions } from '@openagt/hooks'
 
 // The marker is the logs skill's record: written before the agent exists,
 // read by every process, written again at the end over the same file.
@@ -77,6 +78,16 @@ test("a session's picks last on the mark, for its readers too, its profile with 
   assert.deepEqual(card.caller?.['pluginsWithout'], ['ask'])
   assert.equal(card.caller?.['projectSkills'], 'none')
   assert.deepEqual(runnerMark(card), { ...mark, pluginsWithout: ['ask'], projectSkills: 'none' })
+})
+
+test("a session's pick of the installed skills lasts on the mark, and its readers find it in the run's options beside the project's skills; a name that is no skill's, or a word that is no on or off, is dropped", () => {
+  assert.deepEqual(lasting({ installedSkills: { 'human-parsable': true, style: false } }), { installedSkills: { 'human-parsable': true, style: false } })
+  assert.deepEqual(lasting({ installedSkills: { '../x': true, style: 'yes' } }), {})
+  assert.deepEqual(lasting({ installedSkills: ['style'] }), {})
+  const card = markerCard({ id: '2026-09-16T14-01-00-000Z', startedAt: '2026-09-16T14:01:00.000Z', prompt: 'Review', driver: 'claude-code', mark: { ...mark, projectSkills: 'none', installedSkills: { style: true } } })
+  assert.deepEqual(card.caller?.['installedSkills'], { style: true })
+  assert.deepEqual((card.caller?.['options'] as RunOptions | undefined)?.skills, { project: 'none', installed: { style: true } })
+  assert.deepEqual(runnerMark(card), { ...mark, projectSkills: 'none', installedSkills: { style: true } })
 })
 
 test('the projects a session may bring in last on the mark, each a name and a folder; anything else there is dropped', () => {

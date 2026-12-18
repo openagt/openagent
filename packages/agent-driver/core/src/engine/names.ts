@@ -28,13 +28,14 @@ export const PROFILE_ENV = 'OPENAGENT_PROFILE'
  * The environment variables that change what one run gets, a session's picks beside the message
  * box: {@link PLUGINS_WITHOUT_ENV} names the enabled plugins it goes without, comma-separated, and
  * {@link PROJECT_SKILLS_ENV} says which of the project's own skills stay in its checkout: `all`
- * (unset too), `none`, or their names comma-separated. Set by whoever starts the run; a resumed
- * run goes on with what its record kept.
+ * (unset too), `none`, or their names comma-separated; {@link INSTALLED_SKILLS_ENV} which of the
+ * skills installed on the computer it gets or goes without, over each one's default: `name:on` or
+ * `name:off`, comma-separated. Set by whoever starts the run; a resumed run goes on with what its
+ * record kept.
  */
 export const PLUGINS_WITHOUT_ENV = 'OPENAGENT_PLUGINS_WITHOUT'
 export const PROJECT_SKILLS_ENV = 'OPENAGENT_PROJECT_SKILLS'
+export const INSTALLED_SKILLS_ENV = 'OPENAGENT_INSTALLED_SKILLS'
 
-/** Whether a word is a skill's name, as its text's front matter names it: `tickets`, `plan-tickets`. */
-export function isSkillName(name: unknown): name is string {
-  return typeof name === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(name)
-}
+/** Whether a word is a skill's name: `@openagt/hooks`', which every module that reads one shares. */
+export { isSkillName } from '@openagt/hooks'

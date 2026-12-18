@@ -22,7 +22,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/git-branches' },
   // github: the run's account and pull request; its skill is in every run of a project on GitHub.
   { package: '@openagt/github' },
-  // skills: a run's skills linked where it works, and Settings › Skills, each project's own skills, listed.
+  // skills: a run's skills linked where it works, and the Skills page: the skills installed on the computer, and each project's own, listed.
   { package: '@openagt/skills' },
   // agent-driver: this computer's host, the agent's turns and the run's record, and the coding
   // agents' accounts with their rotation. This computer's: the accounts are its person's, and its
