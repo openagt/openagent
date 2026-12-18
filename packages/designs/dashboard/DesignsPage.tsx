@@ -58,7 +58,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
       }
       actions={
         only && (
-          <Button size="sm" disabled={starting.busy} onClick={() => void startDesign(only)}>
+          <Button disabled={starting.busy} onClick={() => void startDesign(only)}>
             <Plus aria-hidden className="size-4" />
             New design
           </Button>
