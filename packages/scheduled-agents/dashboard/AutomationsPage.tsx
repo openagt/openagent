@@ -295,12 +295,13 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                     </span>
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate leading-5 max-md:line-clamp-2 max-md:whitespace-normal">
-                                        <span className="font-medium">{title}</span>
+                                        {/* Each is set off at its end, not at its start, so what opens a phone's second line stands under the name. */}
+                                        <span className="mr-1 font-medium">{title}</span>{' '}
                                         {/* What its runs do when they finish, in the words its dialog picks them by. */}
-                                        <Badge data-tag className="ml-2 align-[1px]">{publishes(scheduled)}</Badge>
+                                        <Badge data-tag className="mr-1 align-[1px]">{publishes(scheduled)}</Badge>{' '}
                                         {/* What it says it does, after its name and quieter, apart from it as a list's row sets its
                                             detail: cut with it at the row's end, and whole in its panel. */}
-                                        {scheduled.description && <span className="ml-3 text-muted-foreground">{scheduled.description}</span>}
+                                        {scheduled.description && <span className="text-muted-foreground">{scheduled.description}</span>}
                                       </p>
                                       <Stands host={host} project={row.project} scheduled={scheduled} stopped={schedulerStopped(row)} />
                                     </div>
