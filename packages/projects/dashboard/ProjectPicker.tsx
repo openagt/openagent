@@ -338,7 +338,7 @@ type Choices = ReturnType<typeof useProjectChoices>
 function RowMark({ row, none, marks }: { row: Row; none: NoneRow; /** The box's list: a project's mark; the sidebar's: its state's dot. */ marks: boolean }) {
   const icon =
     row.pick.kind === 'address' ? <Plus className="size-3.5" aria-hidden /> : row.pick.kind === 'none' ? none.agent ? <Sparkles className="size-3.5" aria-hidden /> : <Layers className="size-3.5" aria-hidden /> : row.pick.kind === 'repo' ? <FolderGit2 className="size-3.5" aria-hidden /> : row.pick.kind === 'where' ? <Cloud className="size-3.5" aria-hidden /> : null
-  if (marks) return <MenuMark className="h-auto self-start pt-px">{row.pick.kind === 'project' ? <ProjectMark project={{ ...row.pick.project, name: row.label }} className="size-[1.375rem]" /> : <ProjectMark className="size-[1.375rem]">{icon}</ProjectMark>}</MenuMark>
+  if (marks) return <MenuMark className="h-auto">{row.pick.kind === 'project' ? <ProjectMark project={{ ...row.pick.project, name: row.label }} className="size-[1.375rem]" /> : <ProjectMark className="size-[1.375rem]">{icon}</ProjectMark>}</MenuMark>
   if (row.pick.kind === 'project')
     // The dot in a box the size of the other rows' icons, so every row's name starts at one edge.
     return (
@@ -431,9 +431,11 @@ function AddFolder({ choices, opener, onOpen }: { choices: Choices; opener: RefO
           onOpen()
           setOpen(true)
         }}
-        className={cn(MENU_ITEM_CLASS, 'w-full text-muted-foreground')}
+        className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}
       >
-        <FolderSearch className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <ProjectMark className="size-[1.375rem]">
+          <FolderSearch className="size-3.5" aria-hidden />
+        </ProjectMark>
         <span>Search another folder…</span>
       </button>
       {open && <SearchFolderDialog opener={opener} onAdded={choices.folderAdded} onClose={() => setOpen(false)} />}
