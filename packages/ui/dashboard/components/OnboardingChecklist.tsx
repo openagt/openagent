@@ -67,6 +67,8 @@ export function OnboardingChecklist() {
   // No step before its reads have said where it stands: the steps are what the modules say.
   const loginsRead = attention !== null
   const reading = state === 'unknown' || !loginsRead
+  // In words, beside a name that says no number's meaning: each step leaves the card once it is done.
+  const left = `${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left`
   const open = picked !== undefined && steps.some(step => step.key === picked) ? picked : steps[0]?.key
 
   // No step left: nothing to set up, and the box under it is how a session starts. Only once what the modules
@@ -78,13 +80,12 @@ export function OnboardingChecklist() {
     <PanelGroup
       bare
       title="Set up OpenAgent"
-      // How many steps are left: each leaves the card once it is done.
       count={
         reading ? (
-          // As wide as the number it stands for, drawn unseen before it (not text of the page, nor said).
-          <span aria-hidden data-shape={`${steps.length}`} className="inline-block h-4 animate-skeleton rounded-md bg-accent align-middle leading-4 before:invisible before:content-[attr(data-shape)] motion-reduce:animate-skeleton-still" />
+          // As wide as the words it stands for, drawn unseen before it (not text of the page, nor said).
+          <span aria-hidden data-shape={left} className="inline-block h-4 animate-skeleton rounded-md bg-accent align-middle leading-4 before:invisible before:content-[attr(data-shape)] motion-reduce:animate-skeleton-still" />
         ) : (
-          `${steps.length}`
+          left
         )
       }
       action={
@@ -130,7 +131,7 @@ export function OnboardingChecklist() {
           )}
         </>
       ) : (
-        <Panel ordered aria-label={`${steps.length} ${steps.length === 1 ? 'step' : 'steps'} left`}>
+        <Panel ordered aria-label={left}>
           {steps.map((step, at) => {
             const isOpen = step.key === open
             // A later step is a press that opens it: the whole row is, lit under the pointer.
