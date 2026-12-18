@@ -470,6 +470,12 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
             aria-label="Jump to"
             initialFocus={input}
             finalFocus={() => !picked.current}
+            // A click anywhere in the jump but the field leaves the caret in the field, so its keys keep working:
+            // one on a column's blank space or scrollbar moved it to the list, which ignores ← and →, one on the
+            // details to the jump itself, which ignores every key (#2861). A row's click and the close's still go through.
+            onMouseDown={event => {
+              if (event.target !== input.current) event.preventDefault()
+            }}
             className={cn(
               'jump-popup fixed z-50 flex flex-col overflow-hidden text-card-foreground outline-none',
               // A phone's: under the screen's top, 8 in from its edges.
