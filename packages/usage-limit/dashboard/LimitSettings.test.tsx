@@ -30,11 +30,11 @@ describe('Settings › Usage limit', () => {
     expect(screen.queryByLabelText('Line')).toBeNull()
   })
 
-  test("the section holds this computer's line, read in no project, and says it is experimental", async () => {
+  test("the section holds this computer's line, read in no project, and says it is in beta", async () => {
     const call = show()
     expect(((await screen.findByLabelText('Line')) as HTMLInputElement).value).toBe('7')
     expect(call).toHaveBeenCalledWith('line', {})
-    expect(screen.getByText(/^Experimental\. Where the runs automations start by themselves stop, on every account of this computer/)).toBeTruthy()
+    expect(screen.getByText(/^Beta\. Where the runs automations start by themselves stop, on every account of this computer/)).toBeTruthy()
     expect(screen.getByText(/The handle on the Usage card moves the same number/)).toBeTruthy()
   })
 

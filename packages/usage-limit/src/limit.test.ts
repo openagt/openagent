@@ -20,10 +20,10 @@ function distribution(on: boolean, own = 10, codex: Record<string, number> = {})
 
 const ask = (accounts: AgentAccount[], agent = 'claude-code') => ({ dir: '/project', agent, accounts, now: NOW })
 
-test('an experimental plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {
+test('a beta plugin kept per computer, off until a person switches it on: off, automations are not held, wherever an account stands', async () => {
   const module = usageLimitModule()
   assert.equal(module.plugin?.scope, 'computer')
-  assert.match(module.plugin?.about ?? '', /^Experimental\./)
+  assert.match(module.plugin?.about ?? '', /^Beta\./)
   assert.deepEqual(await distribution(false, 99).automationLimit(ask([{ name: 'This computer' }])), {})
 })
 

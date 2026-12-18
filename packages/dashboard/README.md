@@ -102,12 +102,12 @@ the dashboard: its Automations page holds a switch, a pace, a number of agents a
 publish pick per scheduled command. That part reads them through the package's server part, as
 `scheduler status` says them, and saves them with `scheduler switch`, `pace`, `agents`, `agent`,
 `model` and `publish`. Where the runs it starts by itself stop is no setting of the scheduler's:
-it asks the plugins on that limit them (`automation.limit`). One is usage-limit, experimental and
+it asks the plugins on that limit them (`automation.limit`). One is usage-limit, in beta and
 off until switched on in Settings › Plugins: one line for every account of the computer, an offset
 from each account's pace through its week, which its Settings entry and the handle on the
 Overview's usage card move. Without it a run takes the first account not at its limit.
 
-Designs (`@openagt/designs`), experimental too, is a project's plugin, off until switched on in
+Designs (`@openagt/designs`), in beta too, is a project's plugin, off until switched on in
 its Plugins tab. It keeps the mocks agents make in the project's data on this computer, beside its
 tickets, never in the repository: `designs/<date>_<slug>/`, one HTML file per board and
 `design.json`, written with its `designs` command, so everyone on this OpenAgent sees the same
