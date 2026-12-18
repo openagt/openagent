@@ -361,7 +361,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                   setTypedDescription(event.target.value)
                   describing.reset()
                 }}
-                className="max-w-xl flex-1"
+                className="flex-1"
               />
               <Button type="submit" aria-disabled={!changedDescription || undefined} disabled={!mayChange} loading={describing.busy} className={cn('min-w-16', !changedDescription && 'opacity-50')}>
                 {describing.busy ? 'Saving…' : 'Save'}
