@@ -6,7 +6,8 @@
 // row, its group first, the search's under it. A project's mark letters, as the rail shows them, are a
 // key of it too where its row shows another (`tp` for telefunc-playground, whose key is `t`, #2782).
 // A word typed with a slip of one letter finds a name it nearly spells (`skilhub` skillhub, #2863),
-// under every row the words find as typed.
+// under every row the words find as typed: in its group, and a group that only nearly finds goes after
+// every group that finds as typed (`appea` was the run "app asks" over Settings' Appearance, #2878).
 
 import { projectInitials } from '@openagt/hooks'
 
@@ -91,27 +92,28 @@ function match(row: JumpRow, words: readonly string[]): { score: number; near: n
   return { score, near }
 }
 
-/** The rows that match, best first: those with fewer words only nearly found, then the higher score; a tie keeps the rows' own order. */
-function ranked<R extends JumpRow>(rows: readonly R[], words: readonly string[]): R[] {
-  if (words.length === 0) return [...rows]
+/** The rows that match, best first, each with how many words it only nearly has: fewer such words first, then the higher score; a tie keeps the rows' own order. */
+function ranked<R extends JumpRow>(rows: readonly R[], words: readonly string[]): { row: R; near: number }[] {
+  if (words.length === 0) return rows.map(row => ({ row, near: 0 }))
   return rows
     .flatMap((row, at) => {
       const matched = match(row, words)
       return matched ? [{ row, at, ...matched }] : []
     })
     .sort((a, b) => a.near - b.near || b.score - a.score || a.at - b.at)
-    .map(scored => scored.row)
 }
 
 /**
  * The groups the jump shows for `query`, in the order given, empty ones left out; the row whose
- * short key is typed first, in its group, first.
+ * short key is typed first, in its group, first; a group whose rows only nearly have the words
+ * after every group with a row that has them as typed.
  */
 export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidates<R>[], query: string): JumpGroup<R>[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const typed = words.join(' ')
   const placed = new Set<string>()
   const groups: JumpGroup<R>[] = []
+  const nearOnly = new Set<JumpGroup<R>>()
   let keyed: JumpGroup<R> | undefined
   for (const { label, rows, later = [], limit, typedOnly } of candidates) {
     const own = (list: readonly R[]) => list.filter(row => !placed.has(row.key) && placed.add(row.key))
@@ -119,13 +121,16 @@ export function jumpGroups<R extends JumpRow>(candidates: readonly JumpCandidate
     const read = own(later)
     if (typedOnly && words.length === 0) continue
     const hit = typed === '' ? undefined : [...mine, ...read].find(row => row.hotkey === typed || row.markKey === typed)
-    const matched = [...(hit ? [hit] : []), ...[...ranked(mine, words), ...ranked(read, words)].filter(row => row !== hit)]
+    const scored = [...ranked(mine, words), ...ranked(read, words)]
+    const matched = [...(hit ? [hit] : []), ...scored.map(({ row }) => row).filter(row => row !== hit)]
     if (matched.length === 0) continue
     const group = { label, items: matched.slice(0, limit), more: Math.max(0, matched.length - limit) }
     if (hit) keyed = group
+    else if (scored.every(({ near }) => near > 0)) nearOnly.add(group)
     groups.push(group)
   }
-  return keyed ? [keyed, ...groups.filter(group => group !== keyed)] : groups
+  const rest = groups.filter(group => group !== keyed)
+  return [...(keyed ? [keyed] : []), ...rest.filter(group => !nearOnly.has(group)), ...rest.filter(group => nearOnly.has(group))]
 }
 
 /**
