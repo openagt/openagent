@@ -39,6 +39,7 @@ export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } f
 export { localBranches, markRunBranch, runBranches } from './run-branch.js'
 export { liftSkillRules } from './cleanup.js'
 export { pushCheckout, pushBranchByName, FORK_NEEDS_WORKFLOW_SCOPE, type PushOutcome, type PushRefusal } from './push.js'
+export { mergeLatest, latestRefusalLine, type LatestOutcome } from './latest.js'
 export { addSessionRepos, checkedRepos, copiedFrom, copyStart, foundCopies, moreRepos, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 export { folderName, isCopyName, nameRepos, SCRATCH_DIR, type SessionRepo } from './repo-names.js'
 export { mergeBranch, type MergeOutcome, type MergeRefusal } from './merge.js'

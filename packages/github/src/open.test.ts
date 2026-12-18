@@ -66,6 +66,57 @@ test('open: the request is opened with the given words on the current branch, an
   }
 })
 
+test("open: from the branch's checkout, the latest of the branch it goes into is merged in and pushed before the request opens, so it is never born conflicting; one that conflicts opens nothing (#2885)", async () => {
+  const dir = await repo()
+  try {
+    const origin = `${dir}-origin.git`
+    await git(['init', '-q', '--bare', '-b', 'main', origin], dir)
+    await git(['remote', 'add', 'origin', origin], dir)
+    await git(['push', '-q', 'origin', 'agent-fix:main'], dir)
+    await git(['remote', 'set-head', 'origin', 'main'], dir)
+    await writeFile(join(dir, 'b.txt'), 'b\n')
+    await git(['add', '-A'], dir)
+    await git(['commit', '-q', '-m', 'fix'], dir)
+    await git(['push', '-q', 'origin', 'agent-fix'], dir)
+    // Main moves while the agent works, in another file.
+    const moveMain = async (file: string, text: string): Promise<string> => {
+      await git(['switch', '-q', '-c', `main-${file}`, 'origin/main'], dir)
+      await writeFile(join(dir, file), text)
+      await git(['add', '-A'], dir)
+      await git(['commit', '-q', '-m', `main: ${file}`], dir)
+      await git(['push', '-q', 'origin', 'HEAD:main'], dir)
+      await git(['fetch', '-q', 'origin'], dir)
+      await git(['switch', '-q', 'agent-fix'], dir)
+      return (await git(['rev-parse', 'origin/main'], dir)).trim()
+    }
+    const moved = await moveMain('c.txt', 'c\n')
+    const { gh, calls } = fakeGh()
+    const opened = await openRequest(dir, { title: 'Fix it', gh })
+    assert.equal(opened.ok, true)
+    const pushed = (await git(['rev-parse', 'refs/heads/agent-fix'], origin)).trim()
+    assert.equal(pushed, (await git(['rev-parse', 'HEAD'], dir)).trim(), 'the merge is pushed')
+    await git(['merge-base', '--is-ancestor', moved, pushed], dir)
+    assert.equal(calls.filter(c => c[1] === 'create').length, 1)
+
+    // Main changes the line the branch changed: nothing is opened nor pushed, and it says what to do.
+    await writeFile(join(dir, 'b.txt'), 'b, the fix\n')
+    await git(['commit', '-q', '-am', 'more'], dir)
+    await git(['push', '-q', 'origin', 'agent-fix'], dir)
+    const head = (await git(['rev-parse', 'HEAD'], dir)).trim()
+    await moveMain('b.txt', 'b, main\n')
+    const later = fakeGh()
+    const refused = await openRequest(dir, { title: 'Fix it', gh: later.gh })
+    assert.equal(refused.ok === false && refused.reason, 'conflict')
+    assert.deepEqual(refused.ok === false && refused.reason === 'conflict' ? refused.files : [], ['b.txt'])
+    assert.deepEqual(later.calls, [], 'GitHub is asked nothing')
+    assert.equal((await git(['rev-parse', 'HEAD'], dir)).trim(), head, 'the merge undone')
+    assert.equal((await git(['rev-parse', 'refs/heads/agent-fix'], origin)).trim(), head)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+    await rm(`${dir}-origin.git`, { recursive: true, force: true })
+  }
+})
+
 test('open: a named base is the branch the request goes into; with none, gh is told none and the default branch takes it', async () => {
   const dir = await repo()
   try {

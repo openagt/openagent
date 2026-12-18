@@ -127,6 +127,60 @@ test('the command line: a bare `push` acts on the checkout it runs in, `push --b
   }
 })
 
+test("an agent's push merges origin's latest default branch in first, so its pull request never goes out conflicting; one that conflicts is undone and pushes nothing (#2885)", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'm1' })
+    await commitWork(path)
+    // Main moves while the agent works, in another file.
+    const moveMain = async (file: string, text: string) => {
+      await writeFile(join(repo, file), text)
+      await git(['add', '-A'], repo)
+      await git(['commit', '-q', '-m', `main: ${file}`], repo)
+      await git(['push', '-q', 'origin', 'main'], repo)
+      return (await git(['rev-parse', 'HEAD'], repo)).trim()
+    }
+    const moved = await moveMain('about.html', '<p>About</p>\n')
+    const io = () => {
+      const out: string[] = []
+      const err: string[] = []
+      return { out, err, io: { stdout: (l: string) => out.push(l), stderr: (l: string) => err.push(l) } }
+    }
+    const first = io()
+    assert.equal(await runCli(['push'], { cwd: path, ...first.io }), 0)
+    assert.deepEqual(JSON.parse(first.out[0]!), { ok: true, branch: 'agent-m1', pushed: true, merged: 'main' })
+    const pushed = await onOrigin(repo, 'agent-m1')
+    assert.equal(pushed, (await git(['rev-parse', 'HEAD'], path)).trim())
+    await git(['merge-base', '--is-ancestor', moved, pushed], repo)
+    assert.equal((await git(['log', '-1', '--format=%P', pushed], repo)).trim().split(' ').length, 2, 'a merge, never a rebase')
+
+    // Nothing new on main: pushed as it is, nothing merged.
+    assert.deepEqual(await pushCheckout(path, git, {}), { ok: true, branch: 'agent-m1', pushed: true })
+
+    // Main changes the line the branch changed: the merge is undone, nothing is pushed, and the files are named.
+    await moveMain('index.html', '<h1>Hi</h1>\n')
+    await writeFile(join(path, 'more.txt'), 'more\n')
+    await git(['add', '-A'], path)
+    await git(['commit', '-q', '-m', 'more'], path)
+    const head = (await git(['rev-parse', 'HEAD'], path)).trim()
+    const conflict = io()
+    assert.equal(await runCli(['push'], { cwd: path, ...conflict.io }), 1)
+    assert.deepEqual(JSON.parse(conflict.out[0]!), { ok: false, reason: 'conflict', branch: 'agent-m1', base: 'main', files: ['index.html'] })
+    assert.match(conflict.err[0]!, /^agent-m1 conflicts with the latest main, in index\.html; nothing was pushed\. Merge origin\/main into it yourself/)
+    assert.equal(await onOrigin(repo, 'agent-m1'), pushed, 'nothing pushed')
+    assert.equal((await git(['rev-parse', 'HEAD'], path)).trim(), head, 'the merge undone')
+    assert.equal((await git(['status', '--porcelain'], path)).trim(), '', 'the checkout left clean')
+
+    // --base names the branch its pull request goes into: that one's latest is merged in, not main's.
+    await git(['push', '-q', 'origin', `${pushed}:refs/heads/release`], repo)
+    assert.deepEqual(await pushCheckout(path, git, { base: 'release' }), { ok: true, branch: 'agent-m1', pushed: true })
+    // A person's push by name merges nothing.
+    assert.deepEqual(await pushBranchByName(repo, 'agent-m1'), { ok: true, branch: 'agent-m1', pushed: true })
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
 test("a refused push names the fork its checkout's own config says is behind the project for want of the workflow scope; another checkout's push names none", async () => {
   const repo = await repoWithOrigin()
   try {

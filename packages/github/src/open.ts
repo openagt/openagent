@@ -1,4 +1,4 @@
-import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
+import { checkoutRoot, errorMessage, latestRefusalLine, mergeLatest, nodeGitRunner, pushCheckout, pushRefusalLine } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 import { armMerge, type MergeArming, type OutsidersIssue, type WatchStarter } from './merge.js'
@@ -8,9 +8,14 @@ import { pushFork } from './home.js'
 /**
  * Opening a pull request (#1820): the agent's own step after its branch is pushed, and
  * OpenAgent's on a person's Open PR. The words are the caller's; a branch that already has an
- * open request gets no second one, and only the merge arming happens. Pushing is not here: the
- * branches package pushes, this package asks GitHub. A branch pushed to a fork, where origin's
- * push address is one, is opened from that fork.
+ * open request gets no second one, and only the merge arming happens. Pushing is the branches
+ * package's, this package asks GitHub. A branch pushed to a fork, where origin's push address is
+ * one, is opened from that fork.
+ *
+ * Opened from the checkout on its branch, as an agent opens its own, or answered as open already
+ * after it pushed more, the branch first has the latest of the branch it goes into merged in, and
+ * is pushed again, as the branches package's push does: a request is never born conflicting
+ * (#2885), whether the agent pushed with it or with git. One that conflicts is opened nowhere.
  */
 
 export interface OpenOptions {
@@ -41,6 +46,10 @@ export type OpenOutcome =
   | { ok: false; reason: 'no-branch' }
   /** GitHub would not open the request: gh's own line. */
   | { ok: false; reason: 'open-failed'; branch: string; detail: string }
+  /** The latest of the branch it goes into conflicts with the branch, in `files`: undone, nothing opened. `detail` says what to do. */
+  | { ok: false; reason: 'conflict'; branch: string; base: string; files: string[]; detail: string }
+  /** The latest of the branch it goes into could not be merged in for another reason, or the merge pushed: nothing opened. */
+  | { ok: false; reason: 'not-pushed'; branch: string; detail: string }
   /** The request is open, but its merge could not be armed. */
   | { ok: false; reason: 'merge-failed'; branch: string; request: { number: number; url: string }; detail: string }
   /** The request is open, and its merge not armed: it closes these issues, opened by someone who cannot write to the project. */
@@ -56,6 +65,22 @@ export async function currentBranch(cwd: string, git: GitRunner): Promise<string
   }
 }
 
+/**
+ * The branch with the latest of `base` (origin's default branch when none is named) merged in, and
+ * pushed when that brought anything, when `cwd` is a clean checkout on it: what went wrong, else
+ * nothing. A checkout with uncommitted work, or on another branch, is left as it is.
+ */
+async function withLatest(cwd: string, branch: string, base: string | undefined, git: GitRunner): Promise<(OpenOutcome & { ok: false }) | undefined> {
+  if ((await currentBranch(cwd, git)) !== branch) return undefined
+  const root = await checkoutRoot(cwd, git).catch(() => undefined)
+  if (root === undefined || (await git(['status', '--porcelain'], root).then(out => out.trim() !== '', () => true))) return undefined
+  const latest = await mergeLatest(root, base, git)
+  if (!latest.ok) return latest.reason === 'conflict' ? { ok: false, reason: 'conflict', branch, base: latest.base, files: latest.files, detail: latestRefusalLine(branch, latest) } : { ok: false, reason: 'not-pushed', branch, detail: latestRefusalLine(branch, latest) }
+  if (!latest.merged) return undefined
+  const pushed = await pushCheckout(root, git)
+  return pushed.ok ? undefined : { ok: false, reason: 'not-pushed', branch, detail: pushRefusalLine(branch, pushed) }
+}
+
 /** The number in a request's URL, as gh prints it after `pr create`. */
 export function requestNumber(url: string | undefined): number | undefined {
   const match = url?.match(/\/pull\/(\d+)(?:$|[/?#])/)
@@ -67,6 +92,8 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
   const gh = opts.gh ?? nodeGhRunner()
   const branch = opts.branch ?? (await currentBranch(cwd, git))
   if (!branch) return { ok: false, reason: 'no-branch' }
+  const latest = await withLatest(cwd, branch, opts.base, git)
+  if (latest !== undefined) return latest
 
   let request = await openRequestOf(cwd, branch, gh)
   let existing = true

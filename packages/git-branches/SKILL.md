@@ -67,6 +67,8 @@ branches push
 
 It pushes your branch to origin and prints it in `branch`. `clean` false is refused as `dirty`: commit or delete first.
 
+Before it pushes, it merges origin's latest default branch into your branch, so your pull request never goes out conflicting with it: `merged` names the branch when that brought anything. When your pull request goes into another branch, name it: `branches push --base <branch>`. A merge that conflicts is undone and nothing is pushed: it is refused as `conflict`, naming the files in `files`. Then merge it yourself (`git merge origin/<branch>`), resolve the conflict, commit, check your work again, and push.
+
 ## Merge
 
 Only when the person asks you to merge your work into the project's main branch, and once clean:
