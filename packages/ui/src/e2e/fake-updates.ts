@@ -47,19 +47,29 @@ const READY_MS = 30_000
 export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
   const started = Date.now()
   const changes: UpdateChange[] = TITLES.map((title, at) => ({
-    id: from === 'main' ? HASHES[at]! : VERSIONS[at]!,
-    ...(from === 'main' ? { name: at === 0 ? 'main' : `main~${at}` } : {}),
+    id: from === 'checkout' ? HASHES[at]! : VERSIONS[at]!,
+    ...(from === 'checkout' ? { name: at === 0 ? 'main' : `main~${at}` } : {}),
     title,
     at: new Date(started - AGES[at]! * 60_000).toISOString(),
     url: changeUrl(REPO, HASHES[at]!, title),
   }))
   // Main moved three commits past what runs; npm has one release past it.
-  const coming = !out ? 0 : from === 'main' ? 3 : 1
+  const coming = !out ? 0 : from === 'checkout' ? 3 : 1
   const ids = changes.map(change => change.id)
   const running = ids[coming]!
   const between = (older: string, newer: string): UpdateChange[] => changes.slice(ids.indexOf(newer), ids.indexOf(older))
+  // The branch the demo's checkout follows, picked in Settings: the same commits whichever it is.
+  let branch = 'main'
   return {
     from,
+    ...(from === 'checkout'
+      ? {
+          branch: async () => branch,
+          follow: async (picked: string) => {
+            branch = picked
+          },
+        }
+      : {}),
     running: async () => running,
     newest: async () => ({ to: ids[0]!, behind: coming }),
     folder: async to => join(tmpdir(), 'openagent-updates', to),

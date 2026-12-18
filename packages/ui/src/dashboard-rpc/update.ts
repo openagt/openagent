@@ -5,10 +5,11 @@ import { contextOpenAgentUpdate } from './context.js'
 import type { UpdateChange } from '../update/source.js'
 import type { OpenAgentUpdate, UpdateList, UpdateStep } from '../update/updater.js'
 
-// OpenAgent's own update (#2452), from GitHub main for a git checkout or npm's releases for an
-// install from npm: where it stands, for Settings, the gear and `openagent --update`; what it lists;
-// and the presses that start one or switch updating automatically, the machine owner's alone. Null
-// throughout when OpenAgent runs with no distribution, which has nothing to update.
+// OpenAgent's own update (#2452), from GitHub main (or the branch its owner picked, #2855) for a git
+// checkout or npm's releases for an install from npm: where it stands, for Settings, the gear and
+// `openagent --update`; what it lists; and the presses that start one, pick the branch or switch
+// updating automatically, the machine owner's alone. Null throughout when OpenAgent runs with no
+// distribution, which has nothing to update.
 
 /** What it follows, what runs, and where an update stands. */
 export async function onOpenAgentUpdate(): Promise<OpenAgentUpdate | null> {
@@ -41,6 +42,16 @@ export async function startOpenAgentUpdate(): Promise<UpdateStep | null> {
   ownerOnly()
   const update = contextOpenAgentUpdate()
   if (!update) return null
+  void update.update()
+  return (await update.read()).state
+}
+
+/** A checkout follows `branch` of origin from now on, or main again, and updates to it at once: the machine owner's alone. Answered with the update's step. */
+export async function followUpdateBranch(branch: string): Promise<UpdateStep | null> {
+  ownerOnly()
+  const update = contextOpenAgentUpdate()
+  if (!update) return null
+  await update.follow(String(branch).trim())
   void update.update()
   return (await update.read()).state
 }

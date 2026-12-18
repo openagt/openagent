@@ -3,19 +3,20 @@ import { closeSync, openSync } from 'node:fs'
 
 /**
  * Where an OpenAgent's updates come from, chosen by how it is installed: a git checkout follows
- * GitHub main (`checkout.ts`), an install from npm follows npm's releases (`release.ts`). Either
- * way an update is made ready in a folder of its own, beside the one that runs, never in it; then
- * OpenAgent points at it, and its launcher starts it again into it (`launcher.ts`, `updater.ts`).
+ * GitHub main, or another branch its owner picked (`checkout.ts`, #2855); an install from npm
+ * follows npm's releases (`release.ts`). Either way an update is made ready in a folder of its own,
+ * beside the one that runs, never in it; then OpenAgent points at it, and its launcher starts it
+ * again into it (`launcher.ts`, `updater.ts`).
  */
 
-/** What an OpenAgent's updates follow: GitHub main, for a git checkout; npm's releases, for an install from npm. */
-export type UpdateFrom = 'main' | 'npm'
+/** What an OpenAgent's updates follow: a branch of GitHub, for a git checkout; npm's releases, for an install from npm. */
+export type UpdateFrom = 'checkout' | 'npm'
 
 /** One update as a list says it: a commit of main, or a release. */
 export interface UpdateChange {
   /** The commit's hash, or the release's version. */
   id: string
-  /** A commit of main by its place under main's newest, as a person names it: `main`, `main~3`. None for a release, or a commit main does not hold. */
+  /** A commit of main by its place under main's newest, as a person names it: `main`, `main~3`. None for a release, a commit main does not hold, or one of another branch. */
   name?: string
   /** What it brought: the commit's title, or the title of the commit the release was made from. */
   title?: string
@@ -35,6 +36,10 @@ export interface Newest {
 
 export interface UpdateSource {
   from: UpdateFrom
+  /** The branch of origin a checkout follows: `main`, unless its owner picked another. None for npm's releases. */
+  branch?(): Promise<string>
+  /** A checkout follows `branch` of origin from its next look on; rejects, saying why, when origin has no such branch. */
+  follow?(branch: string): Promise<void>
   /** What runs: the commit, or the version. */
   running(): Promise<string>
   /** The newest out; rejects, saying why, when it cannot be looked at. */
