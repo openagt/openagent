@@ -2,9 +2,11 @@
 // module's page over every project, and a project's own pages start with its address:
 // `/gemstack` its Overview (#2636), `/gemstack/new` its "New agent session" page, `/gemstack/logs` a module's
 // page with that project picked, `/gemstack/<agentId>` one agent. The project in the address is the
-// one every page shows (#1513), the pick of the sidebar's select; a project's agent and "New agent session"
-// pages show every project instead with `?all`. The URL is the selection — what used to be three
-// pieces of React state guessing at each other, which is where the #761/#766/#768/#774 bugs came from.
+// one every page shows (#1513), the pick of the sidebar's select; a project's agent page shows every
+// project instead with `?all`, and its "New agent session" page always its own (#2865): beside "What
+// should we build in <project>?", the sidebar's lists are that project's. The URL is the selection —
+// what used to be three pieces of React state guessing at each other, which is where the
+// #761/#766/#768/#774 bugs came from.
 //
 // A session with no project has the address `/session/<agentId>`, and `/session` is the "New agent
 // session" page with no project: `session` stands where a project's address would (`SESSIONS_ID`).
@@ -48,15 +50,16 @@ export interface Route {
   pagePath?: string[]
   /**
    * The one project every page shows (#1513), by id; absent when every project shows. It is the
-   * project the address starts with. On a project's agent and "New agent session" pages it is that
-   * project, or absent when `?all` is there: never another one. On a session's page, which has no
-   * project, it is the one picked when the session was opened from that project's list (`?in=`): a
-   * session with no project is listed under each project it has a copy of.
+   * project the address starts with. On a project's "New agent session" page it is that project
+   * (#2865); on its agent page that project, or absent when `?all` is there: never another one. On
+   * a session's page, which has no project, it is the one picked when the session was opened from
+   * that project's list (`?in=`): a session with no project is listed under each project it has a
+   * copy of.
    */
   scope?: string
 }
 
-/** The query parameter, with no value, that says every project shows on a project's own pages. */
+/** The query parameter, with no value, that says every project shows on a project's agent page. */
 const ALL_PARAM = 'all'
 
 /** The query parameter of a session's page that names the project picked over it. */
@@ -88,13 +91,15 @@ export function parseRoute(url: string, projects: ProjectAddresses): Route {
     return { projectId, agentId: second ?? null, ...(picked !== undefined ? { scope: picked } : {}) }
   }
   if (second === undefined) return { projectId: null, agentId: null, scope: projectId }
-  return { projectId, agentId: second === NEW_SEGMENT ? null : second, ...(params.has(ALL_PARAM) ? {} : { scope: projectId }) }
+  // A project's "New agent session" page is about that project alone: an old link's `?all` there picks it all the same.
+  if (second === NEW_SEGMENT) return { projectId, agentId: null, scope: projectId }
+  return { projectId, agentId: second, ...(params.has(ALL_PARAM) ? {} : { scope: projectId }) }
 }
 
 /** The URL for a route, its path and its query — the inverse of {@link parseRoute}. */
 export function formatRoute(route: Route, projects: ProjectAddresses): string {
   if (route.settings !== undefined) return settingsPath(route.settings, route.settingsItem)
-  const all = !route.page && route.projectId && route.projectId !== SESSIONS_ID && !route.scope ? [ALL_PARAM] : []
+  const all = !route.page && route.projectId && route.projectId !== SESSIONS_ID && route.agentId && !route.scope ? [ALL_PARAM] : []
   const over = !route.page && route.projectId === SESSIONS_ID && route.scope ? [`${IN_PARAM}=${encodeURIComponent(projects.addressOf(route.scope))}`] : []
   const query = [...all, ...over].join('&')
   return formatPath(route, projects) + (query ? `?${query}` : '')

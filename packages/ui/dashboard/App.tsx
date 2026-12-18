@@ -117,7 +117,7 @@ const NO_RUN_STARTED: StartedRun = { tick: 0, intent: '', id: null, projectId: n
 // The project picked on the sidebar's rail of projects (#1513, ProjectRail) is in the URL too: the one
 // project every page shows, or none (Home) for all of them. It filters what the pages show; it is not a page of its own, so it
 // rides along on every navigation as the address's first segment (`/{project}`,
-// `/{project}/logs`). A project's own pages pick their project unless `?all` is there.
+// `/{project}/logs`). A project's own pages pick their project, its agent pages unless `?all` is there.
 export function App() {
   // The registered projects, for the browser-tab title (#695/U3) — the selected project's name
   // plus the needs-you count drive `document.title` so a backgrounded tab tells you which project
@@ -212,15 +212,15 @@ export function App() {
 
   // Pick the one project every page shows, or all of them. The page stays, with what it mirrored
   // into the query (a list's filters), unless it is another project's: its launcher becomes the
-  // picked project's, and its agent's page the Overview. A module's page drops what follows its
-  // segment, which is the project just left's (a ticket of it), and one the picked project does
-  // not have becomes the Overview.
+  // picked project's, or with all of them the launcher of no project (#2865), and its agent's page
+  // the Overview. A module's page drops what follows its segment, which is the project just left's
+  // (a ticket of it), and one the picked project does not have becomes the Overview.
   const selectScope = (next: string | null) => {
     // A press on the rail leaves Settings and a page about OpenAgent (Discover), for that project's Overview or Home.
     const { scope: _scope, settings: _settings, settingsItem: _item, ...here } = route
     if (here.page !== undefined && openagentIds.has(here.page)) return navigate({ projectId: null, agentId: null, ...(next !== null ? { scope: next } : {}) })
     if (here.projectId !== null) {
-      if (next === null) return navigate(here, { keepQuery: true })
+      if (next === null) return navigate(here.agentId === null ? { projectId: SESSIONS_ID, agentId: null } : here, { keepQuery: true })
       if (here.projectId !== next) return navigate(here.agentId === null ? { projectId: next, agentId: null, scope: next } : { projectId: null, agentId: null, scope: next })
     }
     const mounted = modulePages.find(page => page.id === here.page)

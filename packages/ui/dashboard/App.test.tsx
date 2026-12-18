@@ -68,7 +68,7 @@ vi.mock('./components/SettingsPage.js', async () => {
     SettingsMain: StandIn,
   }
 })
-// A project's launcher, stood in for: its press removes the project as the projects module's Remove project does.
+// A project's launcher, stood in for: its press removes the project as the projects module's Remove project does, and another picks the project `app` in its box.
 // The rail's "Add a project" is a module's (the projects module's, tested there): none here.
 vi.mock('./components/SidebarProject.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
@@ -78,8 +78,14 @@ vi.mock('./components/ProjectHome.js', async importOriginal => {
   const { projectsChanged } = await import('./lib/shell-projects.js')
   return {
     ProjectHomeShape: (await importOriginal<typeof import('./components/ProjectHome.js')>()).ProjectHomeShape,
-    ProjectHome: ({ projectId, projectName }: { projectId: string; projectName?: string }) =>
-      createElement('p', null, `the launcher of ${projectName}`, createElement('button', { onClick: () => projectsChanged({ removed: projectId }) }, 'remove the project')),
+    ProjectHome: ({ projectId, projectName, onPickProject }: { projectId: string; projectName?: string; onPickProject?: (id: string) => void }) =>
+      createElement(
+        'p',
+        null,
+        `the launcher of ${projectName}`,
+        createElement('button', { onClick: () => projectsChanged({ removed: projectId }) }, 'remove the project'),
+        createElement('button', { onClick: () => onPickProject?.('app-abc') }, 'pick app on the launcher'),
+      ),
   }
 })
 // The Overview's box, stood in for: it says the project it starts in, and has a press that picks the project `app`, one that picks none, and one that starts.
@@ -1183,6 +1189,44 @@ describe('the project select (#1513)', () => {
     window.history.back()
     expect(await findShown('app')).toBeTruthy()
     expect(url()).toBe('/app/new')
+  })
+
+  test("a project chosen in the box of every project's New agent session page is picked in the sidebar too: what waits there is that project's (#2865)", async () => {
+    answerTwo()
+    window.history.replaceState(null, '', '/session')
+    render(<App />)
+    await findShown('All projects')
+    expect(await screen.findByText('site asks')).toBeTruthy()
+    fireEvent.click(await screen.findByText('pick app on the launcher'))
+    expect(url()).toBe('/app/new')
+    expect(await screen.findByText('the launcher of app')).toBeTruthy()
+    expect(await findShown('app')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('site asks')).toBeNull())
+    expect(screen.getByText('app asks')).toBeTruthy()
+  })
+
+  test("every project picked over a project's New agent session page, from Home's column kept open, is every project's New agent session page (#2865)", async () => {
+    answerTwo()
+    window.history.replaceState(null, '', '/app/new')
+    try {
+      render(<App />)
+      expect(await screen.findByText('the launcher of app')).toBeTruthy()
+      fireEvent.click(await screen.findByRole('button', { name: 'Hide the sidebar' }))
+      fireEvent.pointerEnter(within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: /^Home/ }))
+      const home = await waitFor(() => {
+        const column = document.querySelector<HTMLElement>('[data-peek]')
+        if (!column) throw new Error('no column out')
+        return within(column)
+      })
+      await home.findByText('All projects')
+      fireEvent.click(home.getByRole('button', { name: 'Keep the sidebar open' }))
+      await waitFor(() => expect(url()).toBe('/session'))
+      expect(await findShown('All projects')).toBeTruthy()
+    } finally {
+      localStorage.removeItem('oa.sidebar-hidden')
+      const { setSidebarHidden } = await import('./lib/sidebar-width.js')
+      setSidebarHidden(false)
+    }
   })
 
   test('picking another project on an agent\'s page goes to the Overview; on a module page it drops the page\'s own path; Home opens Home from any page', async () => {
