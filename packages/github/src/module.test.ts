@@ -68,6 +68,13 @@ test('its skill says an answer to a question asked on GitHub goes there, a line 
   assert.match(skill, /github comment <pull request number> --reply-to /)
 })
 
+test("its skill says an agent updates its own pull request's title and body itself when the work changes what it does, with gh pr edit: only comments must go through github comment (#2856)", () => {
+  // #2839's agent renamed Secure Mode in review, then said it couldn't edit the pull request's title and body: it read "comment only with github comment, never gh" as covering them.
+  const skill = readFileSync(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /When the work changes that, such as a rename or a redesign asked in review, update them yourself, never leaving it to a person nor telling them you cannot: `gh pr edit <number> --title "<…>" --body-file <file>`/)
+  assert.match(skill, /its first line, which `github open` wrote, and its `Closes` lines kept\. Only comments must go through `github comment`\./)
+})
+
 /** The account step, with the repositories that are on GitHub and the accounts OpenAgent has; what it was asked goes in `asked`. */
 function accountStep(onGithub: string[], accounts: Record<string, string>, runs: string | undefined, asked: string[] = []) {
   return stepOf("work as the run's account", {

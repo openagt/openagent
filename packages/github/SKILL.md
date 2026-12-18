@@ -25,6 +25,8 @@ An account that cannot write to the project pushes to its own fork, and its pull
 
 A pull request whose body has a line `Closes #<number>` closes that issue when it merges.
 
+Your pull request's title and body are yours to keep true to what it does. When the work changes that, such as a rename or a redesign asked in review, update them yourself, never leaving it to a person nor telling them you cannot: `gh pr edit <number> --title "<…>" --body-file <file>`, the body read first with `gh pr view <number> --json body --jq .body`, its first line, which `github open` wrote, and its `Closes` lines kept. Only comments must go through `github comment`.
+
 Screenshots: after `github open`, run `gh pr edit <number> --attach './shot.png#alt text'` from the pictures' folder, which adds each one at the end of the body; never push pictures to a branch or commit them.
 
 ## Commenting on an issue, a pull request or a discussion
