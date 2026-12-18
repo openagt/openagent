@@ -1,6 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import type { ComponentProps, MouseEvent } from 'react'
 import { cn } from '../../lib/utils.js'
+import { inPlace } from '../../lib/in-place.js'
 
 // The presses (module/theme.css's scale): `default` is the primary, solid, one a view at most;
 // `secondary` a card's white under a hairline, for every other press; `ghost` a toolbar's, a row's own, an icon's;
@@ -46,6 +47,18 @@ const WAITING = { 'aria-disabled': true, 'aria-busy': true, onClick: (event: Mou
 export function Button({ className, variant, size, loading = false, ...props }: ButtonProps) {
   // Its variant is said on it, so a row of presses can line a quiet one's words up with its edge.
   return <button data-variant={variant ?? 'default'} className={cn(buttonVariants({ variant, size }), loading && 'cursor-progress opacity-50', className)} {...props} {...(loading && WAITING)} />
+}
+
+export interface ButtonLinkProps extends Omit<ComponentProps<'a'>, 'href' | 'onClick'>, VariantProps<typeof buttonVariants> {
+  /** The address it goes to: the pointer on it shows it, and a Ctrl+click (⌘ on a Mac) or a middle click opens it in a new tab. */
+  href: string
+  /** A plain click: the dashboard goes there in place. None: the browser follows the link (another site's, in a tab of its own with `target`). */
+  onGo?: (() => void) | undefined
+}
+
+/** A press that goes to a page, drawn as a Button: a link to its address. */
+export function ButtonLink({ className, variant, size, onGo, ...props }: ButtonLinkProps) {
+  return <a data-variant={variant ?? 'default'} className={cn(buttonVariants({ variant, size }), className)} onClick={onGo && inPlace(onGo)} {...props} />
 }
 
 export { buttonVariants }

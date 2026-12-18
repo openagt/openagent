@@ -914,8 +914,10 @@ describe('the rows by project (#1513)', () => {
 
 describe('the rail marks the page that is open', () => {
   const PAGES = [{ segment: 'logs', label: 'Logs' }]
-  /** The Settings gear at the rail's foot. */
-  const gear = () => screen.getByRole('button', { name: 'Settings' })
+  /** The Settings gear at the rail's foot, a link. */
+  const gear = () => within(screen.getByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' })
+  /** The Settings row of a picked project's column, not the rail's gear. */
+  const columnSettings = () => screen.queryAllByRole('link', { name: 'Settings' }).filter(link => !link.closest('nav[aria-label="Projects"]'))
   /** Which of the rail's ways somewhere say they are the page open now: the rows at its top, and the gear at its foot. */
   const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', gear()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 
@@ -945,15 +947,15 @@ describe('the rail marks the page that is open', () => {
   test("a picked project's column links its own settings, last in the nav (#2640); with every project showing there is none", () => {
     const onSettings = vi.fn()
     const { unmount } = renderRail(<AgentHistory projectId={null} scope="p1" agents={[]} selectedAgentId={null} onSelect={() => {}} pages={PAGES} onSettings={onSettings} />)
-    const link = screen.getByRole('link', { name: 'Settings' })
-    expect(link.getAttribute('href')).toBe('/settings/project/p1')
-    expect(link.hasAttribute('aria-current')).toBe(false)
-    expect(link.previousElementSibling).toBe(screen.getByRole('link', { name: 'Logs' }))
-    fireEvent.click(link)
+    const [link] = columnSettings()
+    expect(link!.getAttribute('href')).toBe('/settings/project/p1')
+    expect(link!.hasAttribute('aria-current')).toBe(false)
+    expect(link!.previousElementSibling).toBe(screen.getByRole('link', { name: 'Logs' }))
+    fireEvent.click(link!)
     expect(onSettings).toHaveBeenCalledWith('project', 'p1')
     unmount()
     renderRail(<AgentHistory projectId={null} agents={[]} recentAgents={[]} selectedAgentId={null} onSelect={() => {}} pages={PAGES} />)
-    expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull()
+    expect(columnSettings()).toEqual([])
   })
 })
 

@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ArrowUp, ChevronRight } from 'lucide-react'
 import { openAgentWords, othersMark, shortId, updatesIn, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
+import { inPlace } from '../lib/in-place.js'
+import { settingsPath } from '../lib/route.js'
 import { updateChanges, type UpdateChange } from '../rpc/update.js'
 import { attentionKey } from './Attention.js'
 
@@ -63,9 +65,9 @@ export function UpdateTip({ notice, onSettings }: { notice: UpdateNotice; onSett
           </>
         )
         return entry !== undefined ? (
-          <button key={attentionKey(other)} type="button" onClick={() => onSettings(entry)} className="-mx-1 flex items-center gap-1 rounded-md px-1 text-left hover:bg-foreground/6">
+          <a key={attentionKey(other)} href={settingsPath(entry)} onClick={inPlace(() => onSettings(entry))} className="-mx-1 flex items-center gap-1 rounded-md px-1 text-left hover:bg-foreground/6">
             {said}
-          </button>
+          </a>
         ) : (
           <span key={attentionKey(other)} className="flex items-center gap-1">
             {said}

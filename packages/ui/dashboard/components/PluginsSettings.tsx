@@ -6,6 +6,8 @@ import { useAction } from '../lib/use-action.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { pluginsAgain, tellPluginsSwitched } from '../lib/plugins-switched.js'
 import { cn } from '../lib/utils.js'
+import { inPlace } from '../lib/in-place.js'
+import { settingsPath } from '../lib/route.js'
 import { ProjectMark } from './ProjectMark.js'
 import { SettingsRowShapes, ToggleRow } from './SettingsRows.js'
 import { Slot } from './ui/slot.js'
@@ -48,9 +50,9 @@ export function PluginsSettings({ projects, onProject }: { projects: readonly Pr
                       <span key={project.id} className="inline-flex items-center gap-1.5">
                         <ProjectMark project={{ ...project, name }} />
                         {row.on ? 'off' : 'on'} in
-                        <button type="button" className={NOTE_PRESS} onClick={() => onProject(project.id)}>
+                        <a href={settingsPath(PLUGINS_ENTRY, project.id)} className={NOTE_PRESS} onClick={inPlace(() => onProject(project.id))}>
                           {name}
-                        </button>
+                        </a>
                       </span>
                     )
                   })

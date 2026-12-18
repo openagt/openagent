@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ShieldAlert } from 'lucide-react'
-import { InlineMarkdown, TopStrip, useAttentionFixes, useModuleHost } from '@openagt/ui/module'
+import { InlineMarkdown, TopStrip, inPlace, useAttentionFixes, useModuleHost } from '@openagt/ui/module'
 import type { UiBannerProps } from '@openagt/hooks/ui'
 import { useWarnings } from './warnings.js'
 
@@ -12,13 +12,17 @@ import { useWarnings } from './warnings.js'
  */
 export function SafeBanner({ shown, pinned }: UiBannerProps) {
   const host = useModuleHost()
-  const { fixOf, pending, overlay } = useAttentionFixes(undefined)
+  const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(undefined)
   const critical = (useWarnings().read?.items ?? []).filter(warning => warning.critical)
   const showing = critical.length > 0
   useEffect(() => shown(showing), [shown, showing])
   if (!showing) return overlay
   const own = critical.find(warning => warning.bar !== undefined)
   const fix = own && fixOf({ ...own, module: 'safe' })
+  const go = fix ?? (() => host.openPage('safe'))
+  const href = fix ? hrefOf({ ...own, module: 'safe' }) : host.pageHref('safe')
+  const said = fix && own.fix ? own.fix.label : 'See how to fix it'
+  const press = 'relative shrink-0 rounded-sm font-medium underline underline-offset-2 outline-none after:absolute after:-inset-x-1 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-background'
   const words = own?.bar ?? (critical.length === 1 ? '**1 critical warning**: your agents can access your personal accounts.' : `**${critical.length} critical warnings**: your agents can access your personal accounts.`)
   return (
     <TopStrip role="alert" pinned={pinned}>
@@ -27,9 +31,16 @@ export function SafeBanner({ shown, pinned }: UiBannerProps) {
         <span className="min-w-0 truncate" title={words.replaceAll('**', '')}>
           <InlineMarkdown text={words} />
         </span>
-        <button type="button" disabled={pending} onClick={fix ?? (() => host.openPage('safe'))} className="relative shrink-0 rounded-sm font-medium underline underline-offset-2 outline-none after:absolute after:-inset-x-1 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-background">
-          {fix && own.fix ? own.fix.label : 'See how to fix it'}
-        </button>
+        {/* A link where it goes to a page (the warnings', or the one its fix names): a Ctrl+click opens that in a new tab. */}
+        {href !== undefined ? (
+          <a href={href} {...(href.startsWith('/') ? { onClick: inPlace(go) } : { target: '_blank', rel: 'noreferrer' })} className={press}>
+            {said}
+          </a>
+        ) : (
+          <button type="button" disabled={pending} onClick={go} className={press}>
+            {said}
+          </button>
+        )}
       </div>
       {overlay}
     </TopStrip>

@@ -266,7 +266,7 @@ describe('TicketDetailPage (#1144)', () => {
     agents = [{ id: 'run-1', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: 'run-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    await screen.findAllByRole('button', { name: 'login-page' })
+    await screen.findAllByRole('link', { name: 'login-page' })
     await release()
     expect(host.act).not.toHaveBeenCalled()
     // The run is named as a run, not as the sentence's first word.
@@ -281,7 +281,7 @@ describe('TicketDetailPage (#1144)', () => {
     agents = [{ id: 'run-1', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: 'run-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    await screen.findAllByRole('button', { name: 'login-page' })
+    await screen.findAllByRole('link', { name: 'login-page' })
     await openMenu(screen.getByRole('button', { name: 'More' }))
     fireEvent.click(await screen.findByText('Edit ticket'))
     expect(screen.getByText('The run “login-page” is working on this ticket and started from it as it was: it may not see this change.')).toBeTruthy()
@@ -305,7 +305,7 @@ describe('TicketDetailPage (#1144)', () => {
   test('Back returns to the list, the module\'s own page', async () => {
     onTicket.mockResolvedValue(ticket())
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    fireEvent.click(await screen.findByRole('button', { name: /tickets/i }))
+    fireEvent.click(await screen.findByRole('link', { name: /tickets/i }))
     expect(host.backToPage).toHaveBeenCalledWith('tickets')
   })
 
@@ -313,8 +313,13 @@ describe('TicketDetailPage (#1144)', () => {
     agents = [{ id: '2026-08-30T10-00-00-000Z', name: 'login-page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: '2026-08-30T10-00-00-000Z' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    await screen.findAllByRole('button', { name: 'login-page' })
-    fireEvent.click(within(await fact('Claimed by')).getByRole('button', { name: 'login-page' }))
+    await screen.findAllByRole('link', { name: 'login-page' })
+    const claim = within(await fact('Claimed by')).getByRole('link', { name: 'login-page' })
+    // A link to the run: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
+    expect(claim.getAttribute('href')).toBe('/p1/2026-08-30T10-00-00-000Z')
+    fireEvent.click(claim, { ctrlKey: true })
+    expect(host.openAgent).not.toHaveBeenCalled()
+    fireEvent.click(claim)
     expect(host.openAgent).toHaveBeenCalledWith('p1', '2026-08-30T10-00-00-000Z')
   })
 
@@ -322,8 +327,8 @@ describe('TicketDetailPage (#1144)', () => {
     agents = [{ id: 'run-1', name: 'login-page', title: 'Fix the login page', status: 'running', startedAt: '2026-08-30T10:00:00.000Z' }]
     onTicket.mockResolvedValue(ticket({ locked: true, lockedBy: 'run-1' }))
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    await screen.findAllByRole('button', { name: 'Fix the login page' })
-    expect(within(await fact('Claimed by')).getByRole('button', { name: 'Fix the login page' })).toBeTruthy()
+    await screen.findAllByRole('link', { name: 'Fix the login page' })
+    expect(within(await fact('Claimed by')).getByRole('link', { name: 'Fix the login page' })).toBeTruthy()
   })
 
   test('the runs behind the ticket are one press away: the one that planned it, and the one holding its claim', async () => {
@@ -336,9 +341,9 @@ describe('TicketDetailPage (#1144)', () => {
     const runs = within((await screen.findByText('Runs on this ticket')).parentElement!)
     expect(runs.getByText('Plan the thing').getAttribute('title')).toMatch(/^Wrote its plan/)
     expect(runs.getByText('Work the thing').getAttribute('title')).toMatch(/^Working on it/)
-    fireEvent.click(runs.getByRole('button', { name: 'Plan the thing' }))
+    fireEvent.click(runs.getByRole('link', { name: 'Plan the thing' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'plan-run')
-    fireEvent.click(runs.getByRole('button', { name: 'Work the thing' }))
+    fireEvent.click(runs.getByRole('link', { name: 'Work the thing' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-1')
     // The claim can still be lifted.
     expect(screen.getByRole('button', { name: 'Release the claim' })).toBeTruthy()
@@ -350,7 +355,7 @@ describe('TicketDetailPage (#1144)', () => {
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     const after = within((await screen.findByText('Runs on this ticket')).parentElement!)
     expect(after.getByText('Work the thing').getAttribute('title')).toMatch(/^Worked on it/)
-    fireEvent.click(after.getByRole('button', { name: 'Work the thing' }))
+    fireEvent.click(after.getByRole('link', { name: 'Work the thing' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-2')
   })
 
@@ -361,8 +366,8 @@ describe('TicketDetailPage (#1144)', () => {
     // The look sets the claim and the runs at the side, the claim above the runs.
     const runs = (await screen.findByText('Runs on this ticket')).parentElement!
     expect(runs.textContent).not.toContain('2026-11-13T20-09-35-236Z')
-    const claim = within(await fact('Claimed by')).getByRole('button')
-    expect(within(runs).getByRole('button', { name: claim.textContent! })).toBeTruthy()
+    const claim = within(await fact('Claimed by')).getByRole('link')
+    expect(within(runs).getByRole('link', { name: claim.textContent! })).toBeTruthy()
   })
 
   test('a planning session that ended with no plan written is said to have been asked for one, not to have written it', async () => {

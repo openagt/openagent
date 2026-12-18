@@ -496,7 +496,7 @@ describe('StartAgentForm (#1774)', () => {
     const item = { module: '@openagt/agent-driver', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not logged in', fix: { label: 'Add account', href: '/accounts' } }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(<StartAgentForm {...props} />)
-    const press = await screen.findByRole('button', { name: 'Add account' })
+    const press = await screen.findByRole('link', { name: 'Add account' })
     await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
     await act(() => new Promise(resolve => setTimeout(resolve, 50)))
     // The item, a step with its press; the check's line, which it says, not at all.

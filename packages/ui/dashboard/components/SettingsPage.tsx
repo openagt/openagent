@@ -22,6 +22,8 @@ import { ScrollArea } from './ui/scroll-area.js'
 import { InSection } from './ui/section.js'
 import { navRowClass } from './ui/nav-row.js'
 import { cn } from '../lib/utils.js'
+import { inPlace } from '../lib/in-place.js'
+import { settingsPath } from '../lib/route.js'
 import { useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { SettingsFootContext } from './SettingsRows.js'
@@ -138,35 +140,37 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
   const current = ownShown ?? tab ?? yours[0]!
   const inProject = tab !== undefined && current === tab && project !== null
 
-  const row = (key: string, picked: boolean, onClick: () => void, mark: ReactNode, title: string, status?: ReactNode) => (
+  // Each row a link to its entry's address: a Ctrl+click opens it in a new tab.
+  const row = (key: string, picked: boolean, href: string, onClick: () => void, mark: ReactNode, title: string, status?: ReactNode) => (
     <li key={key}>
-      <button
-        type="button"
+      <a
+        href={href}
         aria-current={picked && !closed ? 'page' : undefined}
-        onClick={onClick}
+        onClick={inPlace(onClick)}
         // The sidebar's row. On a phone the list is a page of its own: none is marked, since no entry is open beside it.
         className={cn(navRowClass(picked && !phone && !closed), 'text-left')}
       >
         {mark}
         <span className="truncate">{title}</span>
         {status}
-      </button>
+      </a>
     </li>
   )
   const item = (e: Entry) => {
     const Icon = e.icon
     // The entry shown, pressed again, goes nowhere.
-    return row(e.id, e === current, () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title, e.status)
+    return row(e.id, e === current, settingsPath(e.id), () => (e !== current || listOnly || closed) && onEntry(e.id), <Icon aria-hidden />, e.title, e.status)
   }
   // A project's row opens its page on the tab shown, where that project has it, else on its first.
   const projectRow = (p: ProjectSummary) => {
     const picked = inProject && p.id === project.id
+    const next = tabsOf(p)
+    const to = (inProject && next.some(e => e.id === current.id) ? current.id : next[0]?.id) ?? PROJECT_SETTINGS
     const open = () => {
       if (picked && !listOnly && !closed) return
-      const next = tabsOf(p)
-      onEntry((inProject && next.some(e => e.id === current.id) ? current.id : next[0]?.id) ?? PROJECT_SETTINGS, p.id)
+      onEntry(to, p.id)
     }
-    return row(p.id, picked, open, <ProjectMark project={{ ...p, name: label(p.id, p.name) }} />, label(p.id, p.name))
+    return row(p.id, picked, settingsPath(to, p.id), open, <ProjectMark project={{ ...p, name: label(p.id, p.name) }} />, label(p.id, p.name))
   }
   // A bar's icon press, pulled out by its own padding so its glyph stands on the bar's inset; a finger's 44 on a phone.
   const iconPress = cn(buttonVariants({ variant: 'ghost', size: 'icon-bar' }), '-ml-1.5 text-muted-foreground hover:text-foreground')
@@ -231,19 +235,19 @@ export function SettingsMain(props: SettingsProps) {
   const tabBar = project && (
     <nav aria-label={`${label(project.id, project.name)} settings`} className={cn('scrollbar-none flex min-w-0 items-stretch gap-1 overflow-x-auto', phone ? 'h-10 px-2 shadow-[inset_0_-1px_0_var(--color-border)]' : 'h-11')}>
       {tabs.map(e => (
-        <button
+        <a
           key={e.id}
-          type="button"
+          href={settingsPath(e.id, project.id)}
           aria-current={e === current ? 'page' : undefined}
-          onClick={() => e !== current && onEntry(e.id, project.id)}
+          onClick={inPlace(() => e !== current && onEntry(e.id, project.id))}
           // A line under the tab shown, on the bar's own line; the words a step quieter on the others.
           className={cn(
-            'focus-ring shrink-0 border-b-2 px-2 text-sm font-medium whitespace-nowrap transition-colors',
+            'focus-ring flex shrink-0 items-center border-b-2 px-2 text-sm font-medium whitespace-nowrap transition-colors',
             e === current ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
           )}
         >
           {e.title}
-        </button>
+        </a>
       ))}
     </nav>
   )

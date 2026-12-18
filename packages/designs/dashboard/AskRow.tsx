@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { cn, useModuleHost, usePolled, type ModuleHost, type UiMessageProps } from '@openagt/ui/module'
+import { cn, inPlace, useModuleHost, usePolled, type ModuleHost, type UiMessageProps } from '@openagt/ui/module'
 import { sentAsk, type SentAsk } from '../src/ask.js'
 import { asksOf, type Asked, type Comment, type SeenComment } from '../src/thread.js'
 import { designsClient } from './lib/client.js'
@@ -73,11 +73,7 @@ function Row({ sent, projectId, working, at }: { sent: SentAsk; projectId: strin
         {open && (comment || comments === undefined) && (
           <a
             href={host.pageHref('designs', path, projectId)}
-            onClick={event => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey) return
-              event.preventDefault()
-              host.openPage('designs', path, projectId)
-            }}
+            onClick={inPlace(() => host.openPage('designs', path, projectId))}
             className="flex items-center self-start text-xs text-primary hover:underline"
           >
             Open the comment

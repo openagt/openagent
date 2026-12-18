@@ -53,7 +53,7 @@ test('on top, how the computer stands; under it every warning, the critical ones
     .getAllByRole('listitem')
     .map(row => row.getAttribute('aria-label'))
   expect(rows).toEqual(['Your own GitHub account @me is logged in with `gh`', '@me is in OpenAgent', '@me-agent can read **3** private repos'])
-  expect(screen.getByRole('button', { name: 'Remove it' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'Remove it' }).getAttribute('href')).toBe('/settings/accounts')
   fireEvent.click(screen.getByRole('button', { name: 'Show all 3' }))
   expect(screen.getByText('me/b')).toBeTruthy()
 })

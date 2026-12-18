@@ -1,6 +1,6 @@
-import { useMemo, useState, type MouseEvent } from 'react'
+import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { Badge, Button, Empty, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { Badge, Button, Empty, inPlace, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { designsClient } from './lib/client.js'
 import { firstPage, madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'
@@ -118,11 +118,7 @@ export function DesignsPage({ projects }: { projects: UiProject[] }) {
 function DesignCard({ design, sessions, named }: { design: ProjectDesign; sessions: SessionNames; /** Several projects show: the card says its own. */ named: boolean }) {
   const host = useModuleHost()
   const path = designPath(design.folder)
-  const open = (event: MouseEvent) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-    event.preventDefault()
-    host.openPage('designs', path, design.projectId)
-  }
+  const open = inPlace(() => host.openPage('designs', path, design.projectId))
   const made = design.design
   const session = made?.session
   const asked = askedWords(made?.asked)

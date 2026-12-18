@@ -6,6 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLinkItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -305,15 +306,15 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
         <>
           <DropdownMenuSeparator />
           {projectId !== undefined && (
-            <DropdownMenuItem onClick={() => host.openSettings('plugins', projectId)}>
+            <DropdownMenuLinkItem href={host.settingsHref('plugins', projectId)} onGo={() => host.openSettings('plugins', projectId)}>
               <Settings2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
               Plugins in Settings…
-            </DropdownMenuItem>
+            </DropdownMenuLinkItem>
           )}
-          <DropdownMenuItem onClick={() => host.openPage('skills', [], projectId)}>
+          <DropdownMenuLinkItem href={host.pageHref('skills', [], projectId)} onGo={() => host.openPage('skills', [], projectId)}>
             <Puzzle className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
             Install or see skills…
-          </DropdownMenuItem>
+          </DropdownMenuLinkItem>
         </>
       )}
     </SetupLine>

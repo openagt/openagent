@@ -167,7 +167,12 @@ describe("the usage card shows every account the person's runs may take", () => 
     listed = { claude: [], codex: [], notInstalled: [] }
     render()
     expect(await screen.findByText('No accounts of yours here')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Add an account' }))
+    // A link to Settings' accounts: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
+    const add = screen.getByRole('link', { name: 'Add an account' })
+    expect(add.getAttribute('href')).toBe('/settings/accounts')
+    fireEvent.click(add, { ctrlKey: true })
+    expect(openSettings).not.toHaveBeenCalled()
+    fireEvent.click(add)
     expect(openSettings).toHaveBeenCalledWith(ACCOUNTS_SETTINGS)
   })
 })

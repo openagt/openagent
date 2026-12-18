@@ -27,8 +27,8 @@ const ASKED = 'Asked for its plan'
 /** A run's status as its mark draws it. */
 const STATE: Record<string, WorkState> = { running: 'working', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped', paused: 'queued' }
 
-/** The runs that planned and worked a ticket, each named as the claim names its run and opened by a press on its row. */
-export function TicketSessions({ sessions, planned, onOpen }: { sessions: readonly TicketSession[]; planned: boolean; onOpen: (agentId: string) => void }) {
+/** The runs that planned and worked a ticket, each named as the claim names its run, its row a link to it. */
+export function TicketSessions({ sessions, planned, hrefOf, onOpen }: { sessions: readonly TicketSession[]; planned: boolean; hrefOf: (agentId: string) => string; onOpen: (agentId: string) => void }) {
   if (sessions.length === 0) return null
   return (
     <List>
@@ -41,6 +41,7 @@ export function TicketSessions({ sessions, planned, onOpen }: { sessions: readon
             leading={<StateCell state={STATE[agent.status] ?? 'idle'} />}
             title={<span title={`${did}: ${runSaid(agent.status)}`}>{holdingRun(agent)?.name ?? agent.id}</span>}
             meta={<span className="tabular-nums">{formatAge(agent.endedAt ?? agent.startedAt).replace(/ ago$/, '')}</span>}
+            href={hrefOf(agent.id)}
             onClick={() => onOpen(agent.id)}
           />
         )

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { Badge, Button, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Badge, Button, FixPress, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
@@ -52,7 +52,7 @@ function AutomationsRow() {
   return (
     <p className="px-1 text-sm text-muted-foreground">
       Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page{' '}
-      <a href={host.pageHref('automations')} onClick={event => (event.preventDefault(), host.openPage('automations'))} className="font-medium text-primary hover:underline">
+      <a href={host.pageHref('automations')} onClick={inPlace(() => host.openPage('automations'))} className="font-medium text-primary hover:underline">
         Automations
       </a>
       , and setting them up again in the VM.
@@ -258,7 +258,7 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
 
 function WarningRow({ item }: { item: Warning }) {
   const [open, setOpen] = useState(false)
-  const { fixOf, pending, overlay } = useAttentionFixes(undefined)
+  const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(undefined)
   const fix = fixOf({ ...item, module: 'safe' })
   return (
     <PanelRow
@@ -299,9 +299,9 @@ function WarningRow({ item }: { item: Warning }) {
       actionsAtRest
       actions={
         fix && item.fix ? (
-          <Button size="sm" variant="secondary" loading={pending} onClick={fix}>
+          <FixPress size="sm" variant="secondary" loading={pending} fix={fix} href={hrefOf({ ...item, module: 'safe' })}>
             {item.fix.label}
-          </Button>
+          </FixPress>
         ) : undefined
       }
     />

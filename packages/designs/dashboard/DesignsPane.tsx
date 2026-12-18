@@ -3,6 +3,8 @@ import { ArrowUpRight, ChevronDown } from 'lucide-react'
 import {
   Badge,
   Button,
+  ButtonLink,
+  inPlace,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
@@ -50,7 +52,7 @@ export function DesignsPane({ projectId, agentId, activity }: UiPaneProps) {
   const host = useModuleHost()
   if (agentId === undefined)
     return (
-      <PaneNote action={<Button variant="outline" size="sm" onClick={() => host.openPage('designs', [], projectId)}>Open Designs</Button>}>
+      <PaneNote action={<ButtonLink variant="outline" size="sm" href={host.pageHref('designs', [], projectId)} onGo={() => host.openPage('designs', [], projectId)}>Open Designs</ButtonLink>}>
         A session’s designs show here as its agent writes them.
       </PaneNote>
     )
@@ -82,11 +84,7 @@ function SessionDesigns({ projectId, agentId, activity }: { projectId: string; a
       <PaneActions>
         <a
           href={host.pageHref('designs', designPath(shown.folder), projectId)}
-          onClick={event => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey) return
-            event.preventDefault()
-            host.openPage('designs', designPath(shown.folder), projectId)
-          }}
+          onClick={inPlace(() => host.openPage('designs', designPath(shown.folder), projectId))}
           className="focus-ring flex shrink-0 items-center gap-0.5 rounded-sm px-1 text-xs whitespace-nowrap text-primary hover:underline"
         >
           Open in Designs

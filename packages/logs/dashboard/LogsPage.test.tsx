@@ -243,8 +243,10 @@ test("a row's press opens the run: Answer where its question waits, Review for a
       <LogsPage projects={[{ id: 'p1', name: 'alpha', remote: 'github.com/me/project' }]} projectId={null} path={[]} />
     </ModuleHostContext.Provider>,
   )
-  fireEvent.click(await screen.findByRole('button', { name: 'Answer: Asks' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Review: Ended' }))
+  const answer = await screen.findByRole('link', { name: 'Answer: Asks' })
+  expect(answer.getAttribute('href')).toBe('/p1/r1')
+  fireEvent.click(answer)
+  fireEvent.click(screen.getByRole('link', { name: 'Review: Ended' }))
   expect(host.openAgent.mock.calls).toEqual([['p1', 'r1'], ['p1', 'r2']])
 })
 

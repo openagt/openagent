@@ -247,7 +247,7 @@ function useMenuAgents(agents: AgentOption[], on: boolean, busy: boolean): { age
     return {
       ...agent,
       account: firstAccount(view),
-      accounts: <AgentAccountsRow view={view} busy={busy} onPick={account => void pick(agent.list!, account)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} onRecheck={recheck} />,
+      accounts: <AgentAccountsRow view={view} busy={busy} onPick={account => void pick(agent.list!, account)} addHref={host.settingsHref(ACCOUNTS_SETTINGS)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} onRecheck={recheck} />,
     }
   })
   return { agents: menuAgents, known }

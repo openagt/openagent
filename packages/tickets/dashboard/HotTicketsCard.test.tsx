@@ -79,7 +79,7 @@ describe('HotTicketsCard', () => {
     expect(host.openPage).toHaveBeenCalledWith('tickets', ['held.md'], 'p1')
     expect(screen.getByRole('link', { name: 'held' }).getAttribute('href')).toBe('/p1/tickets/held.md')
     // The run at work opens from the mark that says so.
-    fireEvent.click(screen.getByRole('button', { name: 'Its run is working, claimed by login-page: open the run' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Its run is working, claimed by login-page: open the run' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-1')
   })
 
@@ -122,7 +122,7 @@ describe('HotTicketsCard', () => {
     )
     await screen.findByText('left')
     expect(screen.queryByRole('button', { name: 'Add to queue' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Continue' }))
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-3')
     const reads = host.call.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))
