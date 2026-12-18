@@ -62,10 +62,13 @@ vi.mock('./components/SettingsPage.js', async () => {
         ),
     )
   }
+  const entries = { yours: ['Accounts', 'Appearance'].map(title => ({ id: title.toLowerCase(), title, icon: () => null })), tabsOf: () => [] }
   return {
     SettingsList: ({ onEntry, closed }: { onEntry: (entry: string) => void; closed?: boolean }) =>
       createElement('div', null, createElement('p', null, 'the settings list'), createElement('span', { 'data-testid': 'settings-closed' }, String(closed ?? false)), createElement('button', { onClick: () => onEntry('agent') }, 'Agent, in the list')),
     SettingsMain: StandIn,
+    // Two of the person's entries, as the jump lists them: the same each read, as the hook's own memo keeps them.
+    useSettingsEntries: () => entries,
   }
 })
 // A project's launcher, stood in for: its press removes the project as the projects module's Remove project does, and another picks the project `app` in its box.
@@ -118,7 +121,7 @@ vi.mock('./components/AgentView.js', async importOriginal => {
 const { App } = await import('./App.js')
 const { Dialog } = await import('./components/ui/dialog.js')
 
-const PROJECT = { id: 'app-abc', path: '/work/app', name: 'app' }
+const PROJECT = { id: 'app-abc', path: '/work/app', name: 'app', addedAt: '2026-01-01T00:00:00.000Z' }
 
 /** A module's browser part the loader imports like a real one: a data URL whose default export is a definition that fills `views`. */
 function moduleModule(key: string, ...views: UiView[]): string {
@@ -935,7 +938,7 @@ describe('module cards on the Overview (#1818)', () => {
 })
 
 describe('the project select (#1513)', () => {
-  const OTHER = { id: 'site-def', path: '/work/site', name: 'site' }
+  const OTHER = { id: 'site-def', path: '/work/site', name: 'site', addedAt: '2026-02-01T00:00:00.000Z' }
   const url = () => window.location.pathname + window.location.search
 
   function answerTwo(): void {
@@ -1130,6 +1133,32 @@ describe('the project select (#1513)', () => {
     window.history.back()
     await waitFor(() => expect(url()).toBe('/site'))
     expect(screen.queryByText(/the settings page/)).toBeNull()
+  })
+
+  test("an entry of Settings picked in the jump opens as Settings' own rows open one: over the page, on its project, another in its place, and closed the page is back (#2845)", async () => {
+    answerTwo()
+    // The jump reads every run as it opens.
+    answers.set('onAllAgents', () => [])
+    window.history.replaceState(null, '', '/site')
+    render(<App />)
+    fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))
+    const jump = async (typed: string) => {
+      fireEvent.keyDown(document.body, { key: 'k', ctrlKey: true })
+      const input = await screen.findByRole('combobox', { name: 'Jump to' })
+      fireEvent.change(input, { target: { value: typed } })
+      fireEvent.keyDown(input, { key: 'Enter' })
+      await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Jump to' })).toBeNull())
+    }
+    await jump('acc')
+    expect(url()).toBe('/settings/accounts')
+    expect(await screen.findByText("the settings page on 'accounts'")).toBeTruthy()
+    expect(screen.getByText(`its project: ${OTHER.id}`)).toBeTruthy()
+    const steps = window.history.length
+    await jump('appea')
+    expect(url()).toBe('/settings/appearance')
+    expect(window.history.length).toBe(steps)
+    fireEvent.click(screen.getByRole('button', { name: 'shut the dialog' }))
+    await waitFor(() => expect(url()).toBe('/site/logs'))
   })
 
   test("Settings opened by its address, on a first visit, waits for the projects: it opens on the address's project", async () => {

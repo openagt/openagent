@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type ComponentType, t
 import { flushSync } from 'react-dom'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Autocomplete } from '@base-ui/react/autocomplete'
-import { Blocks, Cloud, FolderGit2, LayoutDashboard, Search, X } from 'lucide-react'
+import { Blocks, Cloud, FolderGit2, LayoutDashboard, Search, Settings, X } from 'lucide-react'
 import { spellingOfRemote, typedRepository } from '@openagt/hooks/repository-address'
 import type { AgentMeta, FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -27,6 +27,7 @@ import { BACKDROP_CLASS } from './ui/dialog.js'
 import { buttonVariants } from './ui/button.js'
 import { Facts } from './ui/panel.js'
 import { JumpDetails, type JumpAbout } from './JumpDetails.js'
+import { useSettingsEntries, type Entry as SettingsEntry } from './SettingsPage.js'
 import { isMobileScreen } from '../lib/use-mobile.js'
 
 // The jump: ⌘K or Ctrl+K from anywhere, a few letters, and Enter is on the run, the page, the
@@ -40,6 +41,8 @@ import { isMobileScreen } from '../lib/use-mobile.js'
 // Beyond a phone it takes the whole window (#2781), at once, in a frame of the focus' blue: the
 // projects and the repos on the left, the sessions and the pages in the middle, and on the right
 // the details of the row the highlight is on; ← and → take the highlight to the other column.
+// Settings is among the pages, and its entries are found once something is typed (#2845): the person's
+// and this computer's, and each project's, by that project's name too ("vike skills").
 
 /** A repo that is no project, as the panel that makes it one takes it: its folder here, or its address. */
 type RepoToAdd = { folder: string } | { address: string }
@@ -195,7 +198,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
             name: place.name,
             ...(place.also !== undefined ? { also: place.also } : {}),
             meta: [scope === null ? label(place.projectId, projects.find(project => project.id === place.projectId)?.name ?? '') : undefined],
-            about: { kind: 'place', name: place.name, module: finder.label, project: { id: place.projectId, name: label(place.projectId, projects.find(project => project.id === place.projectId)?.name ?? '') }, icon },
+            about: { kind: 'place', name: place.name, within: finder.label, project: { id: place.projectId, name: label(place.projectId, projects.find(project => project.id === place.projectId)?.name ?? '') }, icon },
             to: { projectId: null, agentId: null, page: place.page, ...(place.path?.length ? { pagePath: place.path } : {}), scope: place.projectId },
           })),
         }
@@ -241,6 +244,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
   }, [addedAt, projects, go])
 
   const label = useProjectLabel()
+  const settings = useSettingsEntries()
   const scopeProject = scope !== null ? projects.find(project => project.id === scope) : undefined
   const runPlace = (projectId: string, projectName: string, agent: FoundAgent['agent']): Place => {
     const pr = agent.pr && `#${agent.pr.number}`
@@ -290,13 +294,33 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       const unique = new Map([...opened, ...pageRuns].filter(place => place.key !== hereKey && ours(place)).map(place => [place.key, place]))
       return [...unique.values()].slice(0, RECENT_SHOWN).map((place, at) => ({ ...(waits.get(place.key) ?? place), hotkey: String(at) }))
     })()
-    const pageRows: Place[] = [{ segment: '', label: 'Overview', icon: LayoutDashboard }, ...pages].map(page => ({
-      key: `page:${page.segment}`,
-      mark: iconMark(page.icon ?? Blocks),
-      name: page.label,
-      about: { kind: 'page', name: page.label, icon: page.icon ?? Blocks },
-      to: page.segment ? { projectId: null, agentId: null, page: page.segment } : { projectId: null, agentId: null },
-    }))
+    const pageRows: Place[] = [
+      ...[{ segment: '', label: 'Overview', icon: LayoutDashboard }, ...pages].map((page): Place => ({
+        key: `page:${page.segment}`,
+        mark: iconMark(page.icon ?? Blocks),
+        name: page.label,
+        about: { kind: 'page', name: page.label, icon: page.icon ?? Blocks },
+        to: page.segment ? { projectId: null, agentId: null, page: page.segment } : { projectId: null, agentId: null },
+      })),
+      { key: 'page:settings', mark: iconMark(Settings), name: 'Settings', about: { kind: 'page', name: 'Settings', icon: Settings }, to: { projectId: null, agentId: null, settings: '' } },
+    ]
+    // Settings' entries: the person's, then each project's tabs, the picked project's alone while one is picked, as its sessions are.
+    const entryRow = (entry: SettingsEntry, project?: ProjectSummary): Place => {
+      const at = project && { id: project.id, name: label(project.id, project.name) }
+      return {
+        key: `settings:${entry.id}${at ? `:${at.id}` : ''}`,
+        mark: iconMark(entry.icon),
+        name: entry.title,
+        also: ['Settings', ...(at ? [at.name] : [])],
+        ...(at ? { meta: [at.name] } : {}),
+        about: { kind: 'place', name: entry.title, within: 'Settings', ...(at ? { project: at } : {}), icon: entry.icon },
+        to: { projectId: null, agentId: null, settings: entry.id, ...(at ? { settingsItem: at.id } : {}) },
+      }
+    }
+    const settingsRows = [
+      ...settings.yours.map(entry => entryRow(entry)),
+      ...projects.filter(project => scope === null || project.id === scope).flatMap(project => settings.tabsOf(project).map(entry => entryRow(entry, project))),
+    ]
     // Every project, the picked one too, so its keys are the same wherever the jump opens; by the name its mark
     // is drawn from, so a key can be the letters on it.
     const hotkeys = projectHotkeys(projects.map(project => ({ id: project.id, name: label(project.id, project.name), addedAt: project.addedAt })))
@@ -349,13 +373,14 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
         { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
         ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
         { label: 'Pages', rows: pageRows, limit: 10 },
+        { label: 'Settings', rows: settingsRows, limit: 10, typedOnly: true },
         { label: 'Repos', rows: [...inProjects, ...toAdd, ...pastedRow], limit: 20 },
       ],
       searched,
     )
     // The places are drawn from what the props say; `label` and `runPlace` read them too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, read, runs, waiting, pages, projects, scope, hereKey, found, repos, adder])
+  }, [open, query, read, runs, waiting, pages, settings, projects, scope, hereKey, found, repos, adder])
   const count = groups.reduce((sum, group) => sum + group.items.length, 0)
   // Two columns beyond a phone, the projects' on the left (#2781). The one whose first group is first
   // (a project's key typed puts its group first) comes first in the list, so the highlight starts on

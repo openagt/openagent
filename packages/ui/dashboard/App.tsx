@@ -937,7 +937,8 @@ export function App() {
         scope={scope}
         here={route}
         hrefOf={hrefOf}
-        go={go}
+        // An entry of Settings picked (#2845) opens as Settings' own rows open one.
+        go={to => (to.settings !== undefined ? showSettings(to.settings, to.settingsItem) : go(to))}
       />
     </SidebarProvider>
     </UpdateNoticeContext.Provider>
