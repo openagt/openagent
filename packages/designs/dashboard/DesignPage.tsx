@@ -328,8 +328,9 @@ function Frame({ bar, children }: { bar: ReactNode; children: ReactNode }) {
     // The window's height, less the banner over the page when OpenAgent is not answering, and on a phone its bars, at the top and at the foot.
     <div className="relative flex h-[calc(100dvh-var(--top-banner,0px))] flex-col max-md:h-[calc(100dvh-3rem-var(--pages-bar,0px)-var(--top-banner,0px))]">
       <SidebarCorner />
-      {/* As high as the sidebar's head, its line the same colour: the two lines are one. */}
-      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border px-4">{bar}</header>
+      {/* As high as the sidebar's head, its line the same colour: the two lines are one. On a phone, where one line has no
+          room for both, where the design is stands over its presses. */}
+      <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border px-4 max-md:h-auto max-md:flex-wrap max-md:gap-y-1 max-md:py-2">{bar}</header>
       <div className="flex min-h-0 flex-1">{children}</div>
     </div>
   )
@@ -338,12 +339,13 @@ function Frame({ bar, children }: { bar: ReactNode; children: ReactNode }) {
 /** The way back, and where the design is: Designs / its title, and what follows it. */
 function Crumb({ onBack, title, children }: { onBack: () => void; title: string; children?: ReactNode }) {
   return (
-    <nav aria-label="Where you are" className="flex min-w-0 items-center gap-2 text-sm">
-      <button type="button" onClick={onBack} className="focus-ring flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground hover:text-foreground">
+    <nav aria-label="Where you are" className="flex min-w-0 items-center gap-2 text-sm max-md:w-full">
+      {/* On a phone the bar over the page says it, with its own arrow: the room is the title's. */}
+      <button type="button" onClick={onBack} className="focus-ring flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground hover:text-foreground max-md:hidden">
         <ChevronLeft aria-hidden className="size-4" />
         Designs
       </button>
-      <span aria-hidden className="text-faint-foreground">
+      <span aria-hidden className="text-faint-foreground max-md:hidden">
         /
       </span>
       <h1 className="min-w-0 truncate font-semibold">{title}</h1>
