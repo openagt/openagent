@@ -4,7 +4,7 @@
 // an agent's newer version; the accounts card, on the Overview and the Accounts
 // page; what sessions left running on this computer, on the Overview and in a session's Activity
 // panel, and a disk almost full, as a notice on the Overview (#2608); the strip on a session its usage limit stopped, with its press to go on; the presses that fix what its `app.attention` items say (installing an agent, adding an
-// account); and where the message box keeps the images a message goes with. Each reads through the
+// account); and where the message box keeps the images and the files a message goes with. Each reads through the
 // package's server part, which answers for this computer.
 import { Bot } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
@@ -18,6 +18,7 @@ import { Usage } from './Usage.js'
 import { connectFix, installFix } from './setup.js'
 import { AGENT_SETTINGS } from '../src/attention-items.js'
 import { images } from './images.js'
+import { files } from './files.js'
 
 export default defineUiModule({
   name: 'agent-driver',
@@ -34,6 +35,6 @@ export default defineUiModule({
       { place: 'accounts.section', id: 'accounts', label: 'Coding agent accounts', View: AccountsCard },
     ],
     'ui.action': [installFix, connectFix],
-    'ui.option': [images],
+    'ui.option': [images, files],
   },
 })

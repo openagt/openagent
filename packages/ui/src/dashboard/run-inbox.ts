@@ -43,8 +43,11 @@ export async function sayToRun(projectId: string, cwd: string, agentId: string, 
   try {
     const run = await runRefAt(projectId, cwd, agentId)
     const host = await runHostOf(run)
-    // The images stay on this computer, and go only to a run that does.
-    if (line.kind === 'message' && line.images !== undefined && line.images.length > 0 && host.id !== LOCAL_HOST) return { ok: false, error: `Images stay on this computer: this run is on ${host.label}.` }
+    // The images and the files stay on this computer, and go only to a run that does.
+    if (line.kind === 'message' && host.id !== LOCAL_HOST) {
+      if (line.images !== undefined && line.images.length > 0) return { ok: false, error: `Images stay on this computer: this run is on ${host.label}.` }
+      if (line.files !== undefined && line.files.length > 0) return { ok: false, error: `Files stay on this computer: this run is on ${host.label}.` }
+    }
     await host.steer(run, line)
     return { ok: true }
   } catch (err) {

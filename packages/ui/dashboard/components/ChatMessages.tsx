@@ -2,7 +2,8 @@ import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/ho
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
-import { useImageStore } from '../lib/box-images.js'
+import { useFileStore, useImageStore } from '../lib/box-attachments.js'
+import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import { formatClock } from '../lib/format-date.js'
 import type { LoadedEvent, SentPrompt } from '../lib/session-log.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
@@ -150,11 +151,20 @@ function MessageBox({ text, label }: { text: string; label: string }) {
   )
 }
 
-/** The images a message of the person's went with, by their names, as tiles in a row over its box, at its right, shown from the module that keeps them. */
-function MessageImages({ images }: { images: string[] | undefined }) {
-  const store = useImageStore()
-  if (!store || images === undefined || images.length === 0) return null
-  return <ImageTiles tiles={images.map((name, at) => ({ key: `${at}:${name}`, src: store.option.src(name) }))} className="mb-2 max-w-[80%] justify-end" />
+/**
+ * The images and files a message of the person's went with, by their names, as tiles in a row over
+ * its box, at its right: an image shown, a file by its name, which downloads it, from the module that
+ * keeps its kind. One of a kind no module here keeps is left out.
+ */
+function MessageAttachments({ attachments }: { attachments: string[] | undefined }) {
+  const images = useImageStore()
+  const files = useFileStore()
+  const tiles = (attachments ?? []).flatMap((name, at) => {
+    const key = `${at}:${name}`
+    if (isKeptFile(name)) return files ? [{ key, src: files.option.src(name), file: { name: keptFileName(name) } }] : []
+    return images ? [{ key, src: images.option.src(name) }] : []
+  })
+  return <ImageTiles tiles={tiles} className="mb-2 max-w-[80%] justify-end" />
 }
 
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
@@ -188,11 +198,11 @@ export function Answer({ question, answer, next = [], sent }: QuestionAnswered &
 // the copy and Cancel and edit. Nothing is drawn to the left of the bubble (2026-12-03). A message
 // queued for after the turn (⌘Enter) is not in the chat: the bar over the message box keeps it
 // (`QueuedBar.tsx`).
-export function WaitingPrompt({ text, waiting, images }: { text: string; waiting: Waiting; images?: string[] | undefined }) {
+export function WaitingPrompt({ text, waiting, attachments }: { text: string; waiting: Waiting; attachments?: string[] | undefined }) {
   const down = useContext(DaemonDown)
   return (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground bubble-in">
-      <MessageImages images={images} />
+      <MessageAttachments attachments={attachments} />
       <MessageBox text={text} label="Your message, waiting" />
       {/* Its line, under the bubble as a sent message's is: when the agent reads it and Send now always, the copy and Cancel and edit while the pointer is on it, and always to a finger. */}
       <div role="group" aria-label="Waiting message" className="mt-1.5 flex h-6 max-w-full items-center justify-end gap-1 text-muted-foreground">
@@ -227,18 +237,18 @@ export function WaitingPrompt({ text, waiting, images }: { text: string; waiting
 // time it was sent and its copy sit under the box and show while the pointer is on the message;
 // their line is always there, so nothing moves when they show.
 // `sent`: the text the agent was sent, folded under the box when it is more than the person's words.
-// `images`: the images it went with, by their names, as tiles in a row over the box, at its right;
-// shown from the module that keeps them; one this computer no longer keeps (a record from another
-// computer) says so on its tile.
+// `attachments`: the images and files it went with, by their names, as tiles in a row over the box,
+// at its right; shown from the modules that keep them; an image this computer no longer keeps (a
+// record from another computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture.
-export function Prompt({ text, at, sent, images, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentPrompt | undefined; images?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
+export function Prompt({ text, at, sent, attachments, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentPrompt | undefined; attachments?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
   const label = from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {from !== undefined && <SentBy by={from} />}
-      <MessageImages images={images} />
+      <MessageAttachments attachments={attachments} />
       <MessageBox text={text} label={label} />
       {sent !== undefined && (sent.injected.length > 0 || sent.loaded !== undefined) && <SentPromptLine sent={sent} label={label} />}
       {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
@@ -269,8 +279,8 @@ export interface Waiting {
 export interface WaitingMessage extends Waiting {
   id: string
   text: string
-  /** The images it goes with, by the names the dashboard kept them under. */
-  images?: string[] | undefined
+  /** The images and files it goes with, by the names the dashboard kept them under (`attachments.ts`). */
+  attachments?: string[] | undefined
 }
 
 // The text the agent was sent for a message, folded, since it can be long ({@link SentText}).

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
-import { ImageOff, Loader2, PanelRight, X } from 'lucide-react'
+import { FileText, FileX, ImageOff, Loader2, PanelRight, X } from 'lucide-react'
 import { cn } from '../lib/utils.js'
+import { formatBytes } from '../../src/format-bytes.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
 
 // The images a message goes with, as tiles: in a row above the box's text, and in the chat with
 // the message they went with; and the images a call of the agent's read or made, in the call opened. The whole image fits its tile, on a dark ground whatever the theme,
-// so a light screenshot keeps its edge. A click shows it large, over the page.
+// so a light screenshot keeps its edge. A click shows it large, over the page. The files a message
+// goes with stand in the same row, a tile each, by their name and size; a click downloads one.
 
 /** One tile's image, and what is under way with it. */
 export interface Tile {
@@ -18,9 +20,11 @@ export interface Tile {
   error?: string | undefined
   /** Its name, said under it when it is shown large: the file it was. */
   name?: string | undefined
+  /** It is a file, not an image: its name, and its size when it is known. `src` is where it downloads, empty while it has none. */
+  file?: { name: string; size?: number | undefined } | undefined
 }
 
-const TILE = 'relative size-[120px] shrink-0 overflow-hidden rounded-[10px] bg-neutral-900'
+const TILE = 'relative size-[120px] shrink-0 overflow-hidden rounded-[10px]'
 
 /** The tiles in a row, 8 apart; each with its X to take it out, when `onRemove` is given. */
 export function ImageTiles({ tiles, onRemove, className }: { tiles: Tile[]; onRemove?: ((key: string) => void) | undefined; className?: string | undefined }) {
@@ -28,14 +32,14 @@ export function ImageTiles({ tiles, onRemove, className }: { tiles: Tile[]; onRe
   if (tiles.length === 0) return null
   return (
     <>
-      <ul aria-label="Images" className={cn('flex gap-2 overflow-x-auto [scrollbar-width:none]', className)}>
+      <ul aria-label={tiles.some(tile => tile.file) ? 'Attachments' : 'Images'} className={cn('flex gap-2 overflow-x-auto [scrollbar-width:none]', className)}>
         {tiles.map((tile, at) => (
-          <li key={tile.key} className={cn(TILE, 'group/tile')}>
-            <TileImage tile={tile} at={at} onOpen={() => setShown(tile)} />
+          <li key={tile.key} className={cn(TILE, tile.file ? 'border border-border bg-muted' : 'bg-neutral-900', 'group/tile')}>
+            {tile.file ? <TileFile tile={tile} file={tile.file} /> : <TileImage tile={tile} at={at} onOpen={() => setShown(tile)} />}
             {onRemove && (
               <button
                 type="button"
-                aria-label={`Remove image ${at + 1}`}
+                aria-label={tile.file ? `Remove ${tile.file.name}` : `Remove image ${at + 1}`}
                 title="Remove"
                 onClick={() => onRemove(tile.key)}
                 // Shown while the pointer is on the tile or the keyboard on the X, and always to a finger.
@@ -71,6 +75,30 @@ function TileImage({ tile, at, onOpen }: { tile: Tile; at: number; onOpen: () =>
         </span>
       )}
     </button>
+  )
+}
+
+/** A file's tile: its name and its size, a link that downloads it once it is kept; why it could not be, where it could not. */
+function TileFile({ tile, file }: { tile: Tile; file: NonNullable<Tile['file']> }) {
+  const words = (
+    <>
+      {tile.error !== undefined ? <FileX className="size-5 shrink-0 text-muted-foreground" aria-hidden /> : <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />}
+      <span className="line-clamp-3 w-full text-xs leading-tight break-words">{file.name}</span>
+      {tile.error !== undefined ? <span className="line-clamp-3 text-xs leading-tight text-muted-foreground">{tile.error}</span> : file.size !== undefined && <span className="text-xs text-muted-foreground">{formatBytes(file.size)}</span>}
+      {tile.going && (
+        <span className="absolute inset-0 flex items-center justify-center bg-muted/60" aria-label="Keeping the file" role="status">
+          <Loader2 className="size-5 animate-spin" aria-hidden />
+        </span>
+      )}
+    </>
+  )
+  const box = 'flex size-full flex-col items-center justify-center gap-1 rounded-[10px] px-2 text-center'
+  if (tile.error !== undefined) return <div role="group" aria-label={`${file.name}: ${tile.error}`} title={tile.error} className={box}>{words}</div>
+  if (tile.src === '' || tile.going) return <div role="group" aria-label={file.name} title={file.name} className={box}>{words}</div>
+  return (
+    <a href={tile.src} download={file.name} aria-label={`Download ${file.name}`} title={file.name} className={cn('focus-ring', box)}>
+      {words}
+    </a>
   )
 }
 

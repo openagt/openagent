@@ -98,14 +98,16 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     // The host picked to run it, among the project's: one no module on in the project has refuses the Start.
     const runsOn = options.host === undefined || options.host === host.id ? host : (await otherHosts(project)).find(other => other.id === options.host)
     if (!runsOn) return { ok: false, error: `No host ${String(options.host)} is on in this project. Pick another place to run.` }
-    // The images stay on this computer, and so does a run that looks at them: its host takes them by their names, or refuses them.
+    // The images and the files stay on this computer, and so does a run that reads them: its host takes them by their names, or refuses them.
     const images = options.images ?? []
-    if (images.length > 0 && runsOn !== host) return { ok: false, error: `Images stay on this computer: a session with images runs here, not on ${runsOn.label}.` }
+    const files = options.files ?? []
+    if (images.length + files.length > 0 && runsOn !== host) return { ok: false, error: `${images.length > 0 ? 'Images' : 'Files'} stay on this computer: a session with ${images.length > 0 ? 'images' : 'files'} runs here, not on ${runsOn.label}.` }
     const started = await runsOn
       .start({
         ...(project ? { project } : {}),
         prompt,
         ...(images.length > 0 ? { images } : {}),
+        ...(files.length > 0 ? { files } : {}),
         ...(options.title !== undefined ? { title: Promise.resolve(options.title.trim()) } : {}),
         // A run of another host's says which: its options and its record name it.
         options: { ...(runsOn !== host ? { host: runsOn.id } : {}), ...runOptionsOf(options, publish) },

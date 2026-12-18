@@ -80,6 +80,8 @@ export interface Leg {
   readonly by?: By
   /** The images that prompt goes with, by their names in the image store (`run --image`). */
   readonly images?: string[]
+  /** The files that prompt goes with, by their names in the file store (`run --file`). */
+  readonly files?: string[]
   /** The record this leg goes on from, for a continued run; none for a fresh one. */
   readonly earlier?: EarlierLeg
   /** Another tool marked the fresh run before it was spawned: the record keeps that tool's fields. */

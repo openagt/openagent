@@ -797,7 +797,7 @@ describe('EventList, the session being set up', () => {
       { kind: 'driver', event: { type: 'steered', text: 'And this one?', id: 'm1', images: [other] } },
     ]
     card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
-    render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', images: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', attachments: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     // One still waiting is a bubble as a sent one is: its images stand over it too.
     const rows = screen.getAllByRole('list', { name: 'Images' })
     expect(rows.map(row => [...row.querySelectorAll('img')].map(img => img.getAttribute('src')))).toEqual([[`/_images/${shot}`], [`/_images/${other}`], [`/_images/${shot}`]])

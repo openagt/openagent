@@ -758,6 +758,24 @@ export interface OptionPlaces {
     src(name: string): string
   }
   /**
+   * Where the files a message goes with are kept, of any kind but the images {@link 'composer.images'}
+   * keeps (a PDF, a Zip): what the message box's attach button, a drop and a paste take, a tile each in
+   * the box and a chip each in the chat, and a run is handed by the names they are kept under
+   * (`RunInput.files`), `<sha256>/<file name>`. The first module's; with none, a box takes images only.
+   */
+  'composer.files': {
+    /** The most bytes a file is kept at. */
+    maxBytes: number
+    /** That most in words, for a file past it: "100 MB". */
+    maxSize: string
+    /** The most files one message goes with. */
+    perMessage: number
+    /** Keep `file`, its bytes as they are, under its name: the name a message names it by, or why it was not kept, in words. */
+    keep(host: UiHost, file: { name: string; data: Blob }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
+    /** Where the page downloads the file kept under `name`. */
+    src(name: string): string
+  }
+  /**
    * The commands the message box offers in its `/` menu and its Commands menu: a module's, in the
    * project the box is in, none for a session with no project. A pick puts `/<name> ` in the box.
    */

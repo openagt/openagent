@@ -17,7 +17,7 @@ const NOT_SENT_NOW = 'Could not send it now.'
 /** A message sent to a working agent, with how many prompts its log held then: a later prompt of its text is it, read. */
 type Queued = QueuedMessage & { prompts: number }
 /** A message sent to continue an ended run: how many prompts the run had then, when its record said it ended then, and when it was sent. */
-type Sending = { text: string; images?: string[]; prompts: number; endedAt: string | null; at: string }
+type Sending = { text: string; attachments?: string[]; prompts: number; endedAt: string | null; at: string }
 
 function onVisibilityChange(changed: () => void): () => void {
   document.addEventListener('visibilitychange', changed)
@@ -43,15 +43,15 @@ export function useMessagesOnTheirWay(
   /** When its record says it last ended. */
   endedAt: string | undefined,
   startedWith: string | undefined,
-  /** The images this page just started the agent with. */
-  startedImages: string[] | undefined,
+  /** The images and files this page just started the agent with. */
+  startedAttachments: string[] | undefined,
 ): {
   sending: string | undefined
-  /** The images that message goes with. */
-  sendingImages: string[] | undefined
+  /** The images and files that message goes with. */
+  sendingAttachments: string[] | undefined
   /** When that message was sent. */
   sentAt: string | undefined
-  onSending: (text: string | null, images?: string[]) => void
+  onSending: (text: string | null, attachments?: string[]) => void
   waiting: WaitingMessage[]
   /** The messages queued for after the turn, as the bar over the box shows them; a send now of one is on its way; why the run refused it. */
   queuedRows: QueuedRow[]
@@ -59,8 +59,8 @@ export function useMessagesOnTheirWay(
   queuedRefused: string | undefined
   onQueued: (message: QueuedMessage) => void
   /** Set by the composer to what puts a text back in its box: Cancel and edit on a waiting message. */
-  editInBox: MutableRefObject<((text: string, images?: string[]) => void) | null>
-  /** Set by the composer to what hands its box the messages the run never sent, with their images, and why. */
+  editInBox: MutableRefObject<((text: string, attachments?: string[]) => void) | null>
+  /** Set by the composer to what hands its box the messages the run never sent, with their images and files, and why. */
   giveBack: MutableRefObject<GiveBack | null>
 } {
   // The message just sent to an ended run, shown at the end of the feed until its own prompt line
@@ -78,7 +78,7 @@ export function useMessagesOnTheirWay(
     if (sending && prompts > sending.prompts) setSending(null)
   }, [sending, prompts, setSending])
   const onSending = useCallback(
-    (text: string | null, images?: string[]) => setSending(text === null ? null : { text, ...(images !== undefined && images.length > 0 ? { images } : {}), prompts, endedAt: endedAt ?? null, at: new Date().toISOString() }),
+    (text: string | null, attachments?: string[]) => setSending(text === null ? null : { text, ...(attachments !== undefined && attachments.length > 0 ? { attachments } : {}), prompts, endedAt: endedAt ?? null, at: new Date().toISOString() }),
     [prompts, endedAt, setSending],
   )
   // The messages sent while the agent works that it has not read yet, each shown waiting until the
@@ -146,7 +146,7 @@ export function useMessagesOnTheirWay(
       () => {
         const fates = new Map(unreadNow.current.map(message => [message.id, fateOf(message, promptsNow.current, endsNow.current)]))
         const lost = unreadNow.current.filter(message => fates.get(message.id) === 'stopped' || fates.get(message.id) === 'failed')
-        if (lost.length > 0) giveBack.current?.(lost.map(message => message.text).join('\n\n'), lost.flatMap(message => message.images ?? []), stopped ? 'stopped' : 'failed')
+        if (lost.length > 0) giveBack.current?.(lost.map(message => message.text).join('\n\n'), lost.flatMap(message => message.attachments ?? []), stopped ? 'stopped' : 'failed')
         setQueued(was => was.filter(message => (fates.get(message.id) ?? 'waits') === 'waits'))
       },
       stopped ? 0 : QUEUED_UNREAD_MS,
@@ -161,19 +161,19 @@ export function useMessagesOnTheirWay(
     if (!sending || endedAt === undefined || endedAt === sending.endedAt || !ended || !onScreen) return
     const timer = setTimeout(() => {
       // A turn begun since it was sent began on it: it went, whatever the feed matched it by.
-      if (promptsNow.current <= sending.prompts) giveBack.current?.(sending.text, sending.images, stopped ? 'stopped' : 'failed')
+      if (promptsNow.current <= sending.prompts) giveBack.current?.(sending.text, sending.attachments, stopped ? 'stopped' : 'failed')
       setSending(null)
     }, QUEUED_UNREAD_MS)
     return () => clearTimeout(timer)
   }, [sending, endedAt, ended, stopped, onScreen, setSending])
   const onQueued = useCallback((message: QueuedMessage) => setQueued(was => [...was, { ...message, prompts }]), [setQueued, prompts])
   // Cancel and edit puts the message back in the box; the composer says how.
-  const editInBox = useRef<((text: string, images?: string[]) => void) | null>(null)
+  const editInBox = useRef<((text: string, attachments?: string[]) => void) | null>(null)
   // Take a message back from the run; edited, it goes back into the box.
   const takeBack = (message: Queued, edit: boolean) => {
     setQueued(was => was.filter(other => other.id !== message.id))
     void withdrawMessage(projectId, agentId, message.id)
-    if (edit) editInBox.current?.(message.text, message.images)
+    if (edit) editInBox.current?.(message.text, message.attachments)
   }
   // The messages sent with Enter are in the chat. Send now has the run read every one it has not yet at
   // once: one press, under the last of them, which says how it went, in that run.
@@ -185,7 +185,7 @@ export function useMessagesOnTheirWay(
   const waiting: WaitingMessage[] = inChat.map(message => ({
     id: message.id,
     text: message.text,
-    ...(message.images !== undefined ? { images: message.images } : {}),
+    ...(message.attachments !== undefined ? { attachments: message.attachments } : {}),
     ...(next ? { next } : message.id === last ? { onSendNow: () => void now.run(() => sendNow(projectId, agentId), NOT_SENT_NOW), sendingNow: now.busy, refused: now.error ?? undefined } : {}),
     onEdit: () => takeBack(message, true),
   }))
@@ -228,7 +228,7 @@ export function useMessagesOnTheirWay(
           if (own) takeBack(own, true)
           else {
             void withdrawMessage(projectId, agentId, message.id)
-            editInBox.current?.(message.text, message.images)
+            editInBox.current?.(message.text, message.attachments)
           }
         },
         onRemove: () => {
@@ -246,7 +246,7 @@ export function useMessagesOnTheirWay(
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect
     // later: for that one frame the message was in the chat twice.
     sending: pending?.text ?? (startedWith && prompts === 0 ? startedWith : undefined),
-    sendingImages: pending ? pending.images : startedWith && prompts === 0 ? startedImages : undefined,
+    sendingAttachments: pending ? pending.attachments : startedWith && prompts === 0 ? startedAttachments : undefined,
     sentAt: pending?.at,
     onSending,
     waiting,

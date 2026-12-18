@@ -71,6 +71,13 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
     const answeredWithImage = await run(repo, 'run', '--resume', '2026-09-17T20-00-00-000Z', '--answer', 'Yes', '--image', `${'d'.repeat(64)}.png`)
     assert.equal(answeredWithImage.code, 2)
     assert.match(answeredWithImage.err, /--answer takes no --image/)
+    // A file is named the same way, by its name in the file store.
+    const filePathed = await run(repo, 'run', 'Read it', '--file', '/etc/passwd')
+    assert.equal(filePathed.code, 2)
+    assert.match(filePathed.err, /--file names a file of the file store/)
+    const fileUnkept = await run(repo, 'run', 'Read it', '--file', `${'d'.repeat(64)}/spec.pdf`)
+    assert.equal(fileUnkept.code, 2)
+    assert.match(fileUnkept.err, /the file .* is not kept on this computer/)
     const commanded = await run(repo, 'run', 'Read the docs', '--command', 'x')
     assert.equal(commanded.code, 2, 'a run names no command: a scheduler reads the command off the prompt')
     const retargeted = await run(repo, 'run', '--detach', '--resume', '2026-09-17T20-00-00-000Z', 'go on', '--pr-base', 'login-page')

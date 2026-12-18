@@ -8,6 +8,7 @@ import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, 
 import type { RunOutcome, RunRequest } from './run.js'
 import { anyPick, handedDownSettings, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
 import { hasImage } from '../images.js'
+import { hasFile } from '../files.js'
 import { NO_PUBLISH } from './records.js'
 import { parseWithTexts, readRunLine } from './run-line.js'
 
@@ -33,6 +34,7 @@ ${helpRows([
   ['--publish <commit|branch|pr|merge>', 'with --publish, the agent is told, in one sentence after the prompt, how far to take its work when it finishes: commit it, and from there push its branch, open its pull request, or set the request to merge once its checks pass; without it the prompt goes as written, and nothing is committed or published unless the prompt asks'],
   ['--attach <text>', `with --attach, the agent is handed <text> with the prompt, after it and before the --publish sentence, and with no later message; the run's record keeps it apart from the prompt, which alone names the run`],
   ['--image <name>', `with --image, once per image, the prompt (a resume's text too) goes with the image this computer keeps under <name> in its image store (~/.openagent-images, or $XDG_CONFIG_HOME/openagent-images), and the agent looks at it with the prompt alone; the run's record names it`],
+  ['--file <name>', `with --file, once per file, the prompt (a resume's text too) goes with the file of any kind this computer keeps under <name>, <sha256>/<its name>, in its file store (~/.openagent-files, or $XDG_CONFIG_HOME/openagent-files): the agent is told, after the prompt, where it is, and reads it there; the run's record names it`],
   ['--base <ref>', `with --base, the run's branch starts from <ref> instead of origin's default branch; refs/remotes/origin/<branch> is that branch as origin has it, fetched first`],
   ['--pr-base <branch>', `with --pr-base, the --publish sentence names <branch> as the branch its pull request goes into, instead of origin's default branch`],
   ['--branch <name>', `with --branch, the run works on <name>, a branch that exists, such as a person's pull request's, instead of a fresh one`],
@@ -80,12 +82,14 @@ async function knownAgent(driver: string | undefined): Promise<void> {
 
 const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async run(args, io, git) {
-    const { positionals, values, publish, noLevel, calledBy, context, images, projects } = readRunLine(args)
+    const { positionals, values, publish, noLevel, calledBy, context, images, files, projects } = readRunLine(args)
     const repo = await project(io.cwd, git)
     const driver = values.driver
     await knownAgent(driver)
     const missing = (await Promise.all(images.map(async name => ((await hasImage(name)) ? undefined : name)))).find(name => name !== undefined)
     if (missing !== undefined) throw new UsageError(`the image ${missing} is not kept on this computer`)
+    const absent = (await Promise.all(files.map(async name => ((await hasFile(name)) ? undefined : name)))).find(name => name !== undefined)
+    if (absent !== undefined) throw new UsageError(`the file ${absent} is not kept on this computer`)
     // A session with no project works in a folder with no git: no branch to start from or work on. What it publishes is its
     // copies of repos, the ones it is given and the ones it brings in (`branches add`), which its level makes ready as they come.
     const noProject = (await sessionsHomeOf(repo)) !== undefined
@@ -131,6 +135,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
         ...(values.answer !== undefined ? { answer: values.answer } : {}),
         ...(values.inbox ? { inbox: true as const } : {}),
         ...(images.length > 0 ? { images } : {}),
+      ...(files.length > 0 ? { files } : {}),
+        ...(files.length > 0 ? { files } : {}),
         ...(values.model !== undefined ? { model: values.model } : {}),
         ...(values.effort !== undefined ? { effort: values.effort } : {}),
         ...(values.row !== undefined ? { row: values.row } : {}),
@@ -154,6 +160,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(publish !== undefined ? { publish } : {}),
       ...(values.attach !== undefined ? { attached: values.attach } : {}),
       ...(images.length > 0 ? { images } : {}),
+      ...(files.length > 0 ? { files } : {}),
       ...(values.base !== undefined ? { base: values.base } : {}),
       ...(values['pr-base'] !== undefined ? { prBase: values['pr-base'].trim() } : {}),
       ...(values.branch !== undefined ? { branch: values.branch.trim() } : {}),

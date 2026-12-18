@@ -8,7 +8,8 @@ import { sendMessage } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
 import { useNextOptions } from '../lib/next-options.js'
 import { useStop } from '../lib/use-stop.js'
-import { keepDraft, keepDraftImages, keptDraft, keptDraftImages } from '../lib/draft-handoff.js'
+import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments } from '../lib/draft-handoff.js'
+import { splitAttachments } from '../lib/attachments.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { untilReached } from '../lib/rpc.js'
 import { Button } from './ui/button.js'
@@ -24,8 +25,8 @@ import type { ControlBox } from './Places.js'
 
 /** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
 export type NotSent = 'stopped' | 'failed'
-/** What puts the words a run never sent back in the box, with their images, and says why. */
-export type GiveBack = (text: string, images: string[] | undefined, why: NotSent) => void
+/** What puts the words a run never sent back in the box, with their images and files, and says why. */
+export type GiveBack = (text: string, attachments: string[] | undefined, why: NotSent) => void
 const NOT_SENT: Record<NotSent, string> = {
   stopped: 'Not sent: the session stopped first.',
   failed: 'Not sent: the session could not go on with it. Send it again to try once more.',
@@ -40,8 +41,8 @@ export interface QueuedMessage {
   text: string
   /** Sent with ⌘Enter: the agent reads it when its turn ends, not at its next step. */
   later: boolean
-  /** The images it goes with, by the names the dashboard kept them under. */
-  images?: string[] | undefined
+  /** The images and files it goes with, by the names the dashboard kept them under (`attachments.ts`). */
+  attachments?: string[] | undefined
 }
 
 // One composer for a session, live or finished (#1026). Nothing stands above the box but a message
@@ -93,14 +94,14 @@ export function AgentComposer({
   files: string[]
   /** The ended run this box was shown for was continued: it goes live again, under the same id. Never a move to it: the answer may land once another session is shown. */
   onContinued?: ((intent: string) => void) | undefined
-  /** A message is on its way to an ended run, with its images (`null`: it did not go through), so the feed shows it at once. */
-  onSending?: ((text: string | null, images?: string[]) => void) | undefined
+  /** A message is on its way to an ended run, with its images and files (`null`: it did not go through), so the feed shows it at once. */
+  onSending?: ((text: string | null, attachments?: string[]) => void) | undefined
   /** A message went into a working run's inbox: until the agent reads it, the feed shows it
    *  waiting, or the send would look like nothing happened (#948). */
   onQueued?: ((message: QueuedMessage) => void) | undefined
-  /** Set here to what puts a text and its images in the box to edit: Cancel and edit on a waiting message. */
-  editInBox?: MutableRefObject<((text: string, images?: string[]) => void) | null> | undefined
-  /** Set here to what hands the box back what the run never sent, with its images, after any draft, and says why it was not sent. */
+  /** Set here to what puts a text and its images and files in the box to edit: Cancel and edit on a waiting message. */
+  editInBox?: MutableRefObject<((text: string, attachments?: string[]) => void) | null> | undefined
+  /** Set here to what hands the box back what the run never sent, with its images and files, after any draft, and says why it was not sent. */
   giveBack?: MutableRefObject<GiveBack | null> | undefined
   /** Set here to what gives the box the focus: a question answered from its card. */
   focusBox?: MutableRefObject<(() => void) | null> | undefined
@@ -127,9 +128,9 @@ export function AgentComposer({
   const composerRef = useRef<ComposerHandle>(null)
   useEffect(() => {
     if (!editInBox) return
-    editInBox.current = (text, images = []) => {
+    editInBox.current = (text, attachments = []) => {
       composerRef.current?.edit(text)
-      composerRef.current?.restore({ text: undefined, images })
+      composerRef.current?.restore({ text: undefined, attachments })
     }
     return () => {
       editInBox.current = null
@@ -140,9 +141,9 @@ export function AgentComposer({
   useEffect(() => setNotSent(false), [agentId])
   useEffect(() => {
     if (!giveBack) return
-    giveBack.current = (text, images = [], why) => {
+    giveBack.current = (text, attachments = [], why) => {
       composerRef.current?.append(text)
-      composerRef.current?.restore({ text: undefined, images })
+      composerRef.current?.restore({ text: undefined, attachments })
       setNotSent(why)
     }
     return () => {
@@ -188,17 +189,17 @@ export function AgentComposer({
   // The session shown now: a send's answer, back after another was picked, leaves that one's box and menus alone.
   const shown = useRef(agentId)
   shown.current = agentId
-  /** Say `text` to the run with `images`, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. */
-  const say = async (text: string, later: boolean, images: string[]): Promise<boolean> => {
+  /** Say `text` to the run with `attachments`, its images and files, `later` for after its turn. Resolves whether it went through; a refusal's words are shown. */
+  const say = async (text: string, later: boolean, attachments: string[]): Promise<boolean> => {
     const wasLive = live
     // An ended run's continuation takes seconds to write its first line; the message shows now.
     if (!wasLive) {
-      if (images.length > 0) onSending?.(text, images)
+      if (attachments.length > 0) onSending?.(text, attachments)
       else onSending?.(text)
     }
     const id = crypto.randomUUID()
-    const extras = { ...(images.length > 0 ? { images } : {}), ...(next !== null ? { options: next } : {}) }
-    // To an ended run, the level goes only when one was picked, and how it is sent only with images or changed options.
+    const extras = { ...splitAttachments(attachments), ...(next !== null ? { options: next } : {}) }
+    // To an ended run, the level goes only when one was picked, and how it is sent only with images, files or changed options.
     const send = () => {
       if (wasLive) return sendMessage(projectId, text, agentId, picked, { id, ...(later ? { later } : {}), ...extras })
       if (Object.keys(extras).length > 0) return sendMessage(projectId, text, agentId, picked, extras)
@@ -216,13 +217,13 @@ export function AgentComposer({
     if (shown.current === agentId && !wasLive) setPicked(null)
     // What the controls changed went with it: the record says it from here on.
     setNext(null)
-    if (wasLive) onQueued?.({ id, text, later, ...(images.length > 0 ? { images } : {}) })
+    if (wasLive) onQueued?.({ id, text, later, ...(attachments.length > 0 ? { attachments } : {}) })
     // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).
     else onContinued?.(text)
     return true
   }
 
-  const send = async (text: string, { later, images }: { later: boolean; images: string[] }): Promise<void> => {
+  const send = async (text: string, { later, attachments }: { later: boolean; attachments: string[] }): Promise<void> => {
     // The box is emptied as the message goes, so what is typed meanwhile stays; a message refused comes back to it
     // as the same draft: its chips, and the Context it went with.
     const sent = contextSet?.context
@@ -233,7 +234,7 @@ export function AgentComposer({
     // The box takes the next message at once, after a click on Send too; the answer leaves its focus and caret alone.
     composerRef.current?.focus()
     const message = sent ? promptWithContext(text, sent) : text
-    const went = await say(message, later, images)
+    const went = await say(message, later, attachments)
     const box = shown.current === agentId ? composerRef.current : null
     if (box) {
       if (went) setNotSent(false)
@@ -247,7 +248,7 @@ export function AgentComposer({
       const draftKey = `${projectId}:${agentId}`
       const kept = keptDraft(draftKey)
       keepDraft(draftKey, kept === undefined ? message : `${kept}\n\n${message}`)
-      keepDraftImages(draftKey, [...images, ...keptDraftImages(draftKey)])
+      keepDraftAttachments(draftKey, [...attachments, ...keptDraftAttachments(draftKey)])
     }
   }
 

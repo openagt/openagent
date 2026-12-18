@@ -88,7 +88,7 @@ export function CommandsMenu({
   onLoad,
   onNew,
   onDelete,
-  onAddImages,
+  onAddFiles,
   onAddFile,
 }: {
   commands: CommandEntry[]
@@ -101,8 +101,8 @@ export function CommandsMenu({
   onNew?: (() => void) | undefined
   /** Delete a saved prompt. */
   onDelete: (prompt: OfferedPrompt) => void
-  /** Add files or photos from this computer, where the box takes images. */
-  onAddImages?: (() => void) | undefined
+  /** Add files or photos from this computer, where the box takes images or any file. */
+  onAddFiles?: (() => void) | undefined
   /** Point at a file of the project: the box's `#` menu, with the project's name. */
   onAddFile?: { project: string; add: () => void } | undefined
 }) {
@@ -127,11 +127,11 @@ export function CommandsMenu({
       </Tooltip>
       <DropdownMenuContent align="start" className="min-w-[16rem] max-w-[20rem]">
         {/* What goes with the message, as Claude Code on the web's +: files or photos, and a file of the project. */}
-        {(onAddImages || onAddFile) && (
+        {(onAddFiles || onAddFile) && (
           <>
             <DropdownMenuGroup>
-              {onAddImages && (
-                <DropdownMenuItem onClick={onAddImages}>
+              {onAddFiles && (
+                <DropdownMenuItem onClick={onAddFiles}>
                   <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                   Add files or photos
                 </DropdownMenuItem>

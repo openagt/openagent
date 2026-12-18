@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { joinParts, type DriverEvent, type DriverPromptOptions } from '@openagt/hooks'
+import { filesPart } from './files.js'
 
 // The pieces every driver session needs but that are not agent-specific: emitting events
 // without letting a listener throw into the agent, folding the session + per-call signals and
@@ -26,7 +27,7 @@ export function makeEmit(onEvent: ((event: DriverEvent) => void) | undefined, dr
 }
 
 /** What a caller says around a prompt ({@link DriverPromptOptions}): the text handed over with it and what of it the scheduler's check found, the sentence added after it, who it is from. */
-export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'found' | 'added' | 'images' | 'by'>
+export type PromptExtras = Pick<DriverPromptOptions, 'attached' | 'found' | 'added' | 'images' | 'files' | 'by'>
 
 /**
  * Of a prompt's options, what the caller says around it ({@link PromptExtras}), each one it gave: what a driver hands
@@ -38,16 +39,18 @@ export function promptExtras(opts: PromptExtras): PromptExtras {
     ...(opts.found !== undefined ? { found: opts.found } : {}),
     ...(opts.added !== undefined ? { added: opts.added } : {}),
     ...(opts.images !== undefined ? { images: opts.images } : {}),
+    ...(opts.files !== undefined ? { files: opts.files } : {}),
     ...(opts.by !== undefined ? { by: opts.by } : {}),
   }
 }
 
-/** What the agent is sent: the prompt, then each part the caller attached, then its added sentence, each after an empty line. */
+/** What the agent is sent: the prompt, then where the files it goes with are, each part the caller attached and its added sentence, each after an empty line. */
 export function promptSent(prompt: string, extras: PromptExtras): string {
-  return [prompt, ...(extras.attached ?? []).map(part => part.text), ...(extras.added !== undefined ? [extras.added] : [])].join('\n\n')
+  const files = filesPart(extras.files)
+  return [prompt, ...(files !== undefined ? [files] : []), ...(extras.attached ?? []).map(part => part.text), ...(extras.added !== undefined ? [extras.added] : [])].join('\n\n')
 }
 
-/** The `start` event of a prompt: the prompt as written, the attached text, who told each part of it and what of it the scheduler's check found, the added sentence and the images named apart, and who it is from. */
+/** The `start` event of a prompt: the prompt as written, the attached text, who told each part of it and what of it the scheduler's check found, the added sentence, the images and the files named apart, and who it is from. */
 export function startEvent(prompt: string, extras: PromptExtras): Extract<DriverEvent, { type: 'start' }> {
   return {
     type: 'start',
@@ -56,6 +59,7 @@ export function startEvent(prompt: string, extras: PromptExtras): Extract<Driver
     ...(extras.attached !== undefined && extras.found !== undefined ? { found: extras.found } : {}),
     ...(extras.added !== undefined ? { added: extras.added } : {}),
     ...(extras.images !== undefined && extras.images.length > 0 ? { images: extras.images } : {}),
+    ...(extras.files !== undefined && extras.files.length > 0 ? { files: extras.files } : {}),
     ...(extras.by !== undefined ? { by: extras.by } : {}),
   }
 }

@@ -52,6 +52,25 @@ export function imageStore(keep: MountedOption<'composer.images'>['keep'] = asyn
 }
 
 /**
+ * A module that keeps the files a message goes with (`composer.files`), as agent-driver's does:
+ * `keep` stands in for its route, and a kept file downloads from `/_files/<name>`.
+ */
+export function fileStore(keep: MountedOption<'composer.files'>['keep'] = async () => ({ ok: false, error: 'not kept' }), maxBytes = 100 * 1024 * 1024): MountedOption<'composer.files'> {
+  return {
+    place: 'composer.files',
+    id: 'files',
+    package: '@acme/files',
+    projects: [],
+    computer: true,
+    maxBytes,
+    maxSize: `${maxBytes / (1024 * 1024)} MB`,
+    perMessage: 20,
+    keep,
+    src: name => `/_files/${name}`,
+  }
+}
+
+/**
  * Take a start button's "Configure first, then run" (#1507): open the chevron named
  * `menuAriaLabel`, then click the entry. Shared, because every surface that starts an agent
  * carries this same second half.
