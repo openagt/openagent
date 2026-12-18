@@ -1,7 +1,6 @@
 import type { MouseEvent } from 'react'
 import { DiscordIcon, GitHubIcon } from './icons'
 import { DISCORD_URL, GITHUB_URL } from './ui'
-import { ViewToggle } from './ViewToggle'
 
 // On the landing page the logo scrolls back up; on subpages it navigates home.
 function goHome(e: MouseEvent) {
@@ -10,11 +9,6 @@ function goHome(e: MouseEvent) {
   history.replaceState(null, '', window.location.pathname + window.location.search)
   window.scrollTo({ top: 0 })
 }
-
-/*
- * The logo, the wordmark and the toggle are drawn here at the very place and size the dashboard
- * draws them, the top of its sidebar, so switching between the two pages moves neither (#1919).
- */
 
 export function TopNav() {
   return (
@@ -41,7 +35,6 @@ export function TopNav() {
           gap: 12,
           color: 'var(--foreground)',
           whiteSpace: 'nowrap',
-          viewTransitionName: 'oa-brand',
         }}
       >
         <img src="/assets/logo.svg" alt="OpenAgent logo" style={{ width: 21, height: 24, display: 'block' }} />
@@ -49,7 +42,6 @@ export function TopNav() {
           OpenAgent
         </span>
       </a>
-      <ViewToggle style={{ position: 'absolute', left: 8, top: 56 }} />
       {/* At the page's right edge, as the logo is at its left, and level with it. */}
       <div
         style={{

@@ -4,7 +4,6 @@ import { startDashboard, type Dashboard } from './dashboard/server.js'
 import { createProjectRuntime } from './daemon-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
-import { resolveWebsite } from './dashboard/website.js'
 import { readySessionsHome } from './sessions-home.js'
 import { distributionHooks, localHostOf } from './distribution-hooks.js'
 import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, type UpdatedCommits, sessionsHome } from '@openagt/hooks'
@@ -118,7 +117,6 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   // dashboard context the mount is wired with. A missing bundle (a broken install) surfaces as a
   // 503 from the server.
   const clientBundleDir = await resolveDashboardBundle()
-  const websiteDir = await resolveWebsite()
   // A secure address that cannot be read is said, and the dashboard comes up on its plain one.
   const secure = await readSecureAddress(env).catch((err: unknown): SecureAddress | undefined => {
     console.log(`[openagent] the secure address could not be read (${err instanceof Error ? err.message : String(err)})`)
@@ -148,7 +146,6 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     routes: () => hooks.routes(),
     ...(clientBundleDir ? { clientBundleDir } : {}),
     ...(secure ? { secure: { ...secure, port: SECURE_PORT } } : {}),
-    ...(websiteDir ? { websiteDir } : {}),
   }).catch(async (err: unknown) => {
     // The port is taken (another dashboard runs there, say).
     throw err

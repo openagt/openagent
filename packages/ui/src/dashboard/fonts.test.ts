@@ -29,7 +29,7 @@ test('every font Settings › Appearance offers has its faces in the built style
 // `LICENSE-fonts.txt` (scripts/font-licenses.mjs), naming every family its stylesheets declare.
 for (const [build, dir] of [
   ['the dashboard', '../../dist/dashboard-bundle/'],
-  ['the website the dashboard carries', '../../dist/website/'],
+  ['the website', '../../../openagent.build/dist/client/'],
 ] as const)
   test(`every font ${build} ships comes with its licence`, () => {
     const root = fileURLToPath(new URL(dir, import.meta.url))

@@ -4,9 +4,8 @@ import { createServer as createSecureServer } from 'node:https'
 import type { AddressInfo } from 'node:net'
 import { serveClientBundle } from './static.js'
 import { BUILD_HEADER, buildOf } from './build-id.js'
-import { makeRpcMount, RPC_PREFIX, isSameOriginRequest, isExpectedHost, isSecureAddressRequest } from './rpc-serve.js'
+import { makeRpcMount, RPC_PREFIX, isSameOriginRequest, isExpectedHost } from './rpc-serve.js'
 import type { DashboardContext } from '../dashboard-rpc/context.js'
-import { handleViewRequest, keepView, serveWebsite, VIEW_PREFIX } from './website.js'
 import { requestPathname } from '../request-path.js'
 import { BROUGHT_MODULES_PREFIX, COMPUTER_MODULES_PREFIX, MODULES_PREFIX, PAGE_SHEET_PATH, serveModuleFile, servePageSheet } from './module-serve.js'
 import { handleScreenRequest, kept, SCREEN_PREFIX, type ScreenOf } from './screen.js'
@@ -44,15 +43,10 @@ export interface DashboardOptions {
    */
   routes?: () => Promise<readonly AppRoute[]>
   /**
-   * The secure address (#1919): also answer over HTTPS on `port`, with the certificate made on
-   * this computer for `name`. Absent serves plain HTTP only.
+   * The secure address: also answer over HTTPS on `port`, with the certificate kept on this
+   * computer for `name`. Absent serves plain HTTP only.
    */
   secure?: SecureAddress & { port: number }
-  /**
-   * The website's copy (#1919), served on the secure address beside the dashboard: its landing
-   * page at `/` when the person picks it, and its other pages at their own paths.
-   */
-  websiteDir?: string
   /**
    * Team mode's door (team/team-gate.ts): with it on, the calls, a run's screen and a module's
    * route answer only a browser signed in, or a program of this computer's with its key. Absent,
@@ -162,18 +156,13 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
       })
       return
     }
-    const websiteDir = opts.websiteDir
-    if (websiteDir && isSecureAddressRequest(req) && (pathname === VIEW_PREFIX || pathname.startsWith(`${VIEW_PREFIX}/`))) {
-      handleViewRequest(req, res, pathname)
-      return
-    }
     // A module's route (`app.route`): a path of the dashboard's own was answered above.
     const routes = opts.routes
     if (routes && pathname.startsWith('/_')) {
       void routes()
         .then(async known => {
           const route = known.find(one => pathname === one.path || pathname.startsWith(`${one.path}/`))
-          if (!route) return servePage(req, res, pathname)
+          if (!route) return void serveClientBundle(req, res, clientBundleDir)
           // A route that checks every caller itself (a token it gave out) is reached signed in or not.
           if (route.callers === 'own') return void (await route.handle(req, res))
           signedIn(() => void Promise.resolve(route.handle(req, res)).catch(() => (res.headersSent ? res.destroy() : res.writeHead(500).end())))
@@ -181,20 +170,6 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         .catch(() => {
           if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('the route failed')
           else res.destroy()
-        })
-      return
-    }
-    servePage(req, res, pathname)
-  }
-  /** What is no route of the dashboard's nor of a module's: the website's copy, or the dashboard's page. */
-  const servePage = (req: IncomingMessage, res: ServerResponse, pathname: string): void => {
-    const websiteDir = opts.websiteDir
-    if (websiteDir && isSecureAddressRequest(req)) {
-      keepView(req, res)
-      void serveWebsite(req, res, websiteDir, pathname)
-        .then(served => (served ? undefined : serveClientBundle(req, res, clientBundleDir)))
-        .catch(() => {
-          if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' }).end('page unreadable')
         })
       return
     }
@@ -222,8 +197,8 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
 }
 
 /**
- * The secure address's URL. On {@link SECURE_PORT} it has no port: the install sends the name's
- * port 443 there. Any other port (a test's own) is said.
+ * The secure address's URL. On {@link SECURE_PORT} it has no port: whatever answers the name on
+ * port 443 passes it on there. Any other port (a test's own) is said.
  */
 function secureUrlOf(name: string, port: number): string {
   return port === SECURE_PORT ? `https://${name}` : `https://${name}:${port}`

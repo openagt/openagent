@@ -1,5 +1,4 @@
-import { DASHBOARD_PORT } from './address.js'
-import { answersAt, dashboardVars, lastingDashboard, until } from './install.js'
+import { DASHBOARD_PORT, answersAt, dashboardVars, lastingDashboard, until } from './install.js'
 import { addLauncherLines } from './launcher.js'
 import { linux } from './linux.js'
 import type { InstallIO } from './platform.js'
@@ -8,8 +7,8 @@ import { run } from './run.js'
 /**
  * `npx @openagt/install --in-vm`: OpenAgent in the VM its computer's OpenAgent just made
  * (`@openagt/safe`), which runs this there. The dashboard starts with the VM, and the
- * `openagent` command runs it, as on a computer; no name, certificate or port of 443 is set up:
- * the VM's OpenAgent is opened at its own address. Run again, it does the same.
+ * `openagent` command runs it, as on a computer; the VM's OpenAgent is
+ * opened at its own address. Run again, it does the same.
  */
 export async function installInVm(io: InstallIO, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   try {

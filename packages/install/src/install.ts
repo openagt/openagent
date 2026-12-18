@@ -1,17 +1,16 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
-import { request } from 'node:https'
+import { mkdir, readFile, realpath, rm } from 'node:fs/promises'
 import { connect } from 'node:net'
 import { join, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { LOCAL_ADDRESS } from '@openagt/hooks/secure-address'
 import { joinRunningDashboard } from '@openagt/ui/join-dashboard'
-import { CERTIFICATE_FILE, KEY_FILE, readSecureAddress, secureAddressDir } from '@openagt/hooks/secure-address'
-import { ADDRESS, CERTIFICATE_CONFIG, CERTIFICATE_DAYS, DASHBOARD_PORT, LOOPBACK_ADDRESS } from './address.js'
-import { LAUNCHER } from './launcher.js'
+import { LAUNCHER, addLauncherLines, hasLauncher, removeLauncherLine, type Launcher } from './launcher.js'
 import { linux } from './linux.js'
 import { mac } from './mac.js'
-import type { InstallIO, Platform } from './platform.js'
+import { OLD_NAME, hasOldCertificate, packagesLeft, removeOldCertificate, type OldForwarding } from './old-forwarding.js'
+import type { AdminStep, InstallIO, Platform } from './platform.js'
 import { asAdmin, installed, run } from './run.js'
 
 export type { InstallIO }
@@ -20,6 +19,9 @@ export const defaultIO: InstallIO = {
   out: line => process.stdout.write(line + '\n'),
   err: line => process.stderr.write(line + '\n'),
 }
+
+/** The port OpenAgent answers on, on this computer and in the VM `@openagt/safe` makes. */
+export const DASHBOARD_PORT = 4200
 
 /** The kinds of computer OpenAgent installs on. */
 const PLATFORMS: Partial<Record<NodeJS.Platform, Platform>> = { darwin: mac, linux }
@@ -78,32 +80,6 @@ async function versionOf(dashboard: string): Promise<string | undefined> {
   return typeof version === 'string' ? version : undefined
 }
 
-/** The certificate for {@link ADDRESS}, and whether this run made it: one is made on this computer when there is none for it. */
-async function ensureCertificate(env: NodeJS.ProcessEnv): Promise<{ cert: string; made: boolean }> {
-  const kept = await readSecureAddress(env).catch(() => undefined)
-  if (kept?.name === ADDRESS) return { cert: kept.cert, made: false }
-  const dir = secureAddressDir(env)
-  await mkdir(dir, { recursive: true, mode: 0o700 })
-  const config = join(dir, 'openssl.cnf')
-  await writeFile(config, CERTIFICATE_CONFIG)
-  await run('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, KEY_FILE), '-out', join(dir, CERTIFICATE_FILE), '-days', String(CERTIFICATE_DAYS), '-config', config, '-extensions', 'ext'])
-  await rm(config)
-  return { cert: await readFile(join(dir, CERTIFICATE_FILE), 'utf8'), made: true }
-}
-
-/** Whether the secure address answers with the dashboard, as a browser reaches it. */
-function answers(cert: string): Promise<boolean> {
-  return new Promise(resolvePromise => {
-    const req = request({ host: LOOPBACK_ADDRESS, port: 443, path: '/', servername: ADDRESS, ca: cert, headers: { host: ADDRESS }, timeout: 2000 }, res => {
-      res.resume()
-      resolvePromise(res.statusCode === 200)
-    })
-    req.on('error', () => resolvePromise(false))
-    req.on('timeout', () => req.destroy())
-    req.end()
-  })
-}
-
 /** Whether an OpenAgent's page answers at `url`, over plain HTTP. */
 export function answersAt(url: string): Promise<boolean> {
   return fetch(url, { signal: AbortSignal.timeout(2000) }).then(
@@ -132,11 +108,26 @@ function openInBrowser(command: string, url: string): void {
   spawn(command, [url], { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
 }
 
+/** The install's step as the administrator: the `openagent` command put in place, and what an earlier install set up for `openagent.build`, where it is `old`, taken off. */
+export function adminInstall(launcher: Launcher, forwarding: OldForwarding, old: boolean): AdminStep {
+  return {
+    says: `Your password as the administrator, to put the \`openagent\` command in /usr/local/bin${old ? `, and to take off what an earlier install set up for ${OLD_NAME}` : ''}.`,
+    script: ['set -e', ...(old ? [forwarding.removeScript] : []), addLauncherLines(launcher)].join('\n'),
+  }
+}
+
+/** The uninstall's step as the administrator: the `openagent` command taken off, and what an earlier install set up for `openagent.build`, where it is `old`. */
+export function adminUninstall(forwarding: OldForwarding, old: boolean): AdminStep {
+  return {
+    says: `Your password as the administrator, to take off the \`openagent\` command${old ? ` and what an earlier install set up for ${OLD_NAME}` : ''}.`,
+    script: [...(old ? [forwarding.removeScript] : []), removeLauncherLine()].join('\n'),
+  }
+}
+
 /**
- * `npx @openagt/install`: the dashboard starts at login, at `https://openagent.build`. Asks for
- * the person's password as the administrator, to point the name at this computer and its port 443
- * at the dashboard; on a Mac also macOS's own window, to trust the certificate made here. Run
- * again, it does the same and asks for the password again, but not for what is already in place.
+ * `npx @openagt/install`: the dashboard starts at login, at {@link LOCAL_ADDRESS}. Asks for the
+ * person's password as the administrator, to put the `openagent` command on the PATH. Run again,
+ * it does the same, and takes off what an earlier install set up for `openagent.build`.
  */
 export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const platform = PLATFORMS[process.platform]
@@ -165,32 +156,27 @@ export async function install(io: InstallIO = defaultIO, env: NodeJS.ProcessEnv 
     return 1
   }
   let administered = false
-  let madeCertificate = false
   try {
     const dashboard = await lastingDashboard(platform.appDir(env), io)
-    await platform.prepare(io, env)
-    const { cert, made } = await ensureCertificate(env)
-    madeCertificate = made
-    const certFile = join(secureAddressDir(env), CERTIFICATE_FILE)
-    await asAdmin(platform.adminInstall(certFile, { node: process.execPath, dashboard }), io)
+    const { forwarding } = platform
+    await asAdmin(adminInstall({ node: process.execPath, dashboard }, forwarding, await forwarding.inPlace()), io)
     administered = true
-    await platform.trust(certFile, io, env)
+    // Before the dashboard starts, which answers the address of a certificate it finds.
+    await removeOldCertificate(forwarding, io, env)
 
     const output = await platform.startDashboard({ node: process.execPath, dashboard, vars: dashboardVars(env) }, env)
-    if (!(await until(() => answers(cert), 30_000))) {
-      io.err(`The dashboard does not answer at https://${ADDRESS} yet. What it says is in ${output}.`)
+    if (!(await until(() => answersAt(`http://127.0.0.1:${DASHBOARD_PORT}/`), 30_000))) {
+      io.err(`The dashboard does not answer at ${LOCAL_ADDRESS} yet. What it says is in ${output}.`)
       return 1
     }
     const version = await versionOf(dashboard)
-    io.out(`◆ OpenAgent${version ? ` v${version}` : ''} is installed: https://${ADDRESS}`)
+    io.out(`◆ OpenAgent${version ? ` v${version}` : ''} is installed: ${LOCAL_ADDRESS}`)
     io.out(`  It starts when you log in, and \`openagent\` (${LAUNCHER}) runs it in a terminal. \`openagent --uninstall\` takes it off again.`)
-    openInBrowser(platform.openCommand, `https://${ADDRESS}`)
+    openInBrowser(platform.openCommand, LOCAL_ADDRESS)
     return 0
   } catch (err) {
     io.err(`OpenAgent could not be installed: ${err instanceof Error ? err.message : String(err)}`)
     if (administered) io.err('  `openagent --uninstall` takes off what was put on this computer so far.')
-    // Every dashboard started here announces the address of a certificate it finds, which this computer answers only after the password step.
-    else if (madeCertificate) await rm(secureAddressDir(env), { recursive: true, force: true })
     return 1
   }
 }
@@ -206,28 +192,27 @@ export async function uninstall(io: InstallIO = defaultIO, env: NodeJS.ProcessEn
     io.err('OpenAgent installs on a Mac or on Linux only, so there is nothing to take off here.')
     return 1
   }
-  const dir = secureAddressDir(env)
   // Nothing of an install here: no password is asked for, and nothing is touched.
-  const asks = await platform.adminInstalled()
-  if (!asks && !platform.dashboardInstalled(env) && !existsSync(dir) && !platform.folders(env).some(folder => existsSync(folder))) {
+  const old = await platform.forwarding.inPlace()
+  const asks = old || (await hasLauncher())
+  if (!asks && !platform.dashboardInstalled(env) && !(await hasOldCertificate(env)) && !platform.folders(env).some(folder => existsSync(folder))) {
     io.out('◆ OpenAgent is not installed on this computer: there is nothing to take off.')
     return 0
   }
-  const left = await platform.leftBehind(env)
+  const left = await packagesLeft(platform.appDir(env))
   await platform.removeDashboard(env)
-  await platform.untrust(join(dir, CERTIFICATE_FILE), io, env)
+  await removeOldCertificate(platform.forwarding, io, env)
   const admin =
     !asks ||
-    (await asAdmin(platform.adminUninstall(), io).then(
+    (await asAdmin(adminUninstall(platform.forwarding, old), io).then(
       () => true,
       () => false,
     ))
   if (!admin) {
     // OpenAgent's folders stay, the dashboard the command runs among them, so the command can run again.
-    io.err('The hosts line, the port rule and the `openagent` command are still there: run `openagent --uninstall` again to take them off.')
+    io.err(`The \`openagent\` command${old ? ` and what points ${OLD_NAME} at this computer are` : ' is'} still there: run \`openagent --uninstall\` again to take ${old ? 'them' : 'it'} off.`)
     return 1
   }
-  await rm(dir, { recursive: true, force: true })
   for (const folder of platform.folders(env)) await rm(folder, { recursive: true, force: true })
   io.out('◆ OpenAgent is off this computer. Your projects and their agents’ records are left as they were.')
   if (left) io.out(`  ${left}`)

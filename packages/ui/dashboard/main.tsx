@@ -1,10 +1,8 @@
-import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import './tailwind.css'
 import './lib/fonts.js'
 import { AppFrame } from './components/AppFrame.js'
 import { App } from './App.js'
-import { onPageSwap } from './components/ViewToggle.js'
 import { TeamSignInPage } from './components/TeamSignIn.js'
 import { missingFile } from './lib/build-watch.js'
 import { workAroundVimiumEscape } from './lib/vimium-escape.js'
@@ -22,8 +20,6 @@ import type { ReactNode } from 'react'
 //
 // No StrictMode: the live feed, the polls and the theme listener all mount real subscriptions, and
 // double-invoking them buys nothing here that the tests do not already cover.
-// Leaving the page animates only for the switch to the website's landing page (ViewToggle).
-addEventListener('pageswap', onPageSwap)
 // A file split off the page that it loads late (a grammar of the code colours, say) and did not
 // load: one of an old build, gone since OpenAgent was updated, reloads the page into the new one.
 addEventListener('vite:preloadError', event => {
@@ -40,20 +36,15 @@ if (!root) throw new Error('no #root in index.html')
 void readTeamState().then(team => {
   const signedOut = team.on && team.person === undefined
   setDrawnSignedIn(!signedOut)
-  // Rendered at once once that is read: the app has the sidebar as soon as it mounts, so the switch from the
-  // website's landing page has the logo and toggle to keep still.
-  const reactRoot = createRoot(root)
-  flushSync(() =>
-    reactRoot.render(
-      team.on && signedOut ? (
-        <TeamSignInPage team={team} />
-      ) : (
-        <Team first={team}>
-          <AppFrame>
-            <App />
-          </AppFrame>
-        </Team>
-      ),
+  createRoot(root).render(
+    team.on && signedOut ? (
+      <TeamSignInPage team={team} />
+    ) : (
+      <Team first={team}>
+        <AppFrame>
+          <App />
+        </AppFrame>
+      </Team>
     ),
   )
 })

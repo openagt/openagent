@@ -12,7 +12,7 @@
 @import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@fontsource/ibm-plex-mono/latin-600.css';
 
-/* OpenAgent's colours, the dashboard's own, so the page and the dashboard it switches with are one. */
+/* OpenAgent's colours, the dashboard's own. */
 @import '../../../ui/dashboard/tokens.css';
 
 /* The site's scale, the dashboard's one step up (ui.tsx's `text`): seven sizes on whole pixels,
@@ -134,21 +134,16 @@ section[id] {
   scroll-margin-top: 64px;
 }
 
-/* The top bar holds the toggle's place under the logo where the toggle shows (#1919). On a wide screen nothing
- * of the hero's centred column meets it, so the hero starts right under the logo's row. */
+/* On a wide screen nothing of the hero's centred column meets the top bar, so the hero starts right under the logo's row. */
 .top-nav {
   position: relative;
   min-height: 60px;
-}
-html[data-installed] .top-nav {
-  min-height: 94px;
 }
 .hero {
   padding-top: var(--space-head);
 }
 @media (min-width: 861px) {
-  .top-nav,
-  html[data-installed] .top-nav {
+  .top-nav {
     min-height: 48px;
   }
   .hero {
@@ -187,39 +182,6 @@ html[data-installed] .top-nav {
   .claims svg {
     width: 14px;
     height: 14px;
-  }
-}
-
-/* The toggle under the logo is hidden for now, here and in the dashboard (its `ViewToggle`), its code kept:
-   to show it again on a computer with OpenAgent installed, `html[data-installed] .view-toggle { display: inline-flex !important }`. */
-.view-toggle {
-  display: none !important;
-}
-/* The big Dashboard button too: it leads to a dashboard only where there is one. */
-.dashboard-cta {
-  display: none !important;
-}
-html[data-installed] .dashboard-cta {
-  display: inline-flex !important;
-}
-/* And the commands that try or install it, under that button: it is installed. */
-html[data-installed] .try-commands {
-  display: none !important;
-}
-
-/*
- * The switch between this page and the dashboard (#1919), two pages of one address on a computer
- * with OpenAgent installed: the logo and the toggle stay where they are (both pages draw them at
- * the same place), the toggle's lit side slides over, and the rest fades. The dashboard's
- * stylesheet says the same: a page switch animates only when both pages ask for it.
- */
-@media (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
-  ::view-transition-group(oa-toggle-thumb) {
-    animation-duration: 0.25s;
-    animation-timing-function: ease-in-out;
   }
 }
 
@@ -275,7 +237,6 @@ html:not(.dark) .press-quiet {
     color: var(--foreground);
     background: color-mix(in oklab, var(--foreground) 14%, var(--background));
   }
-  .view-toggle-off:hover,
   .pm-tab:not([aria-pressed='true']):hover,
   .section-link:hover,
   .footer-link:hover {

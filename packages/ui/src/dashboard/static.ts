@@ -26,11 +26,11 @@ function tryDecode(pathname: string): string {
 }
 
 /**
- * The file `pathname` names in `dir`: the file itself, or a folder's `index.html` (`/press` is
- * `press/index.html`, `/` is `index.html`). Undefined when there is none, when the escape is
+ * The file `pathname` names in `dir`: the file itself, or a folder's `index.html` (`/` is
+ * `index.html`). Undefined when there is none, when the escape is
  * malformed, or when the path leaves `dir`: path-traversal never reads outside it.
  */
-export async function fileIn(dir: string, pathname: string): Promise<string | undefined> {
+async function fileIn(dir: string, pathname: string): Promise<string | undefined> {
   const rel = tryDecode(pathname).replace(/^\/+/, '')
   const root = normalize(dir)
   const candidate = normalize(join(root, rel))
@@ -46,7 +46,7 @@ export async function fileIn(dir: string, pathname: string): Promise<string | un
  * in its import map, and everything else at a stable path must always revalidate, or a dashboard
  * upgrade would not reach a browser that kept the old page until its cache expired a year later.
  */
-export async function sendFile(req: IncomingMessage, res: ServerResponse, root: string, target: string): Promise<void> {
+async function sendFile(req: IncomingMessage, res: ServerResponse, root: string, target: string): Promise<void> {
   const body = await readFile(target).catch(() => undefined)
   const facts = await stat(target).catch(() => undefined)
   if (body === undefined) {
