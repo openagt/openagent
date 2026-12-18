@@ -43,7 +43,7 @@ export function TicketPlanPage({
               <div className="max-w-180">
                 {read.plan === null ? (
                   // No `.plan.md` beside the ticket: never written, or removed since.
-                  <TicketPageNote>No plan yet.</TicketPageNote>
+                  <TicketPageNote>No plan yet.{!ticket.closed && !ticket.locked && ' An agent writes it: how the work will be done, for you to read before it starts.'}</TicketPageNote>
                 ) : (
                   <Markdown text={planBody(read.plan)} look="page" />
                 )}
