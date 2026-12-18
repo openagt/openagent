@@ -13,15 +13,15 @@ import { FolderSearch, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ADD_PROJECT } from '../src/attention.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
 import { ProjectInfoCard } from './ProjectInfoCard.js'
-import { ProjectControl, SidebarProject, reposHere } from './ProjectPicker.js'
+import { AddProjectDialog, ProjectControl, SidebarProject, reposHere } from './ProjectPicker.js'
 import { ProjectSettings } from './ProjectSettings.js'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { RepoFolders } from './RepoFolders.js'
 
-/** "Add your first project"'s press: the Add project dialog, the system's folder dialog first, saying what adding one does. */
+/** "Add your first project"'s press: the Add a project dialog, its trust question saying what adding one does. */
 function AddFirstProject({ onDone }: { onDone(): void }) {
   const opener = useRef<HTMLElement>(null)
-  return <AddProjectPanel opener={opener} effects onAdded={() => {}} onClose={onDone} />
+  return <AddProjectDialog opener={opener} effects onAdded={onDone} onClose={onDone} />
 }
 
 export default defineUiModule({

@@ -3,6 +3,7 @@ import { installProject } from './install.js'
 import { PROJECTS, type GivenFolder, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
 import { isFolder, listProject, projectRefAt } from './list.js'
 import { repositoryOf } from './repository-of.js'
+import { notAProject } from './browse-folder.js'
 
 /** What adding a folder as a project did: added, or on the list already; or why not. */
 export type AddResult =
@@ -25,6 +26,9 @@ export async function addFolder(ctx: AddContext, path: string): Promise<AddResul
   // "spawn git ENOENT" rather than what is wrong.
   const abs = resolve(path)
   if (!(await isFolder(abs))) return { ok: false, error: `path does not exist or is not a directory: ${abs}` }
+  // Adding makes a repository of the folder: never of a whole home folder or disk.
+  const refused = await notAProject(abs)
+  if (refused !== undefined) return { ok: false, error: refused }
   const installed = await installProject(abs)
   if (!installed.ok) return { ok: false, error: installed.error }
   const listed = await listProject(ctx.settings, abs, new Date().toISOString())

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost } from '@openagt/ui/module'
-import { addFromAddress, addProject, cloneTargetFor, pickDirectory } from './calls.js'
+import { addFromAddress, addProject, cloneTargetFor } from './calls.js'
 import { AddProjectEffects } from './AddProjectEffects.js'
 
 /** The dialog's title, as every dialog's. */
@@ -9,37 +9,30 @@ const TITLE = 'mb-3 text-base font-semibold'
 /** Its presses, under what it says, primary last. */
 const PRESSES = cn('mt-6 flex gap-2', DIALOG_PRESSES_CLASS)
 
-// Add a project (#396/#1150): the OS's own folder picker instead of a typed path — the module's
-// server opens the dialog (a browser page cannot learn an absolute path from a picker of its own)
-// and hands the choice back, the user confirms they trust the repo, and the server installs and
-// lists it. Opened as a small modal from the project picker, where a repo on this computer hands
-// it its folder: then there is nothing to pick.
+// Add a project (#396/#1150): the panel that asks the trust question for a repo picked in the
+// Add a project dialog, the jump or the Repos menu, and then adds it. Given a folder on this
+// computer, the server installs and lists it as it is; given the repository's address, it says where
+// the project will be cloned to first, and only then is anything cloned. Opened with an empty
+// address, it asks for one. A folder comes from the dashboard's own folder browser (#2818), never
+// from the system's folder dialog, which was slow and unlike the page.
 //
 // The question is short: who adds a project wants it added. The agents' records stay on this
 // machine; the project's Agent data page shares them later.
-//
-// The second way in is the repository's address, for a computer that does not have the folder: a
-// server has no screen for a folder dialog and no folder to pick. The person types the address,
-// sees where the project will be cloned to, confirms the same trust question, and only then is
-// anything cloned. A computer whose folder dialog cannot open offers this way in its place. The
-// project picker hands the address typed into its search: then it opens at the trust question.
 //
 // It behaves like the dialog it claims to be (#948): Esc closes, Tab stays inside, focus
 // returns to the opener on close.
 export function AddProjectPanel({
   folder,
   address,
-  fromAddress = address !== undefined,
   opener,
   effects = false,
   onAdded,
   onClose,
 }: {
+  /** The repository's folder on this computer: added as it is. */
   folder?: string | undefined
-  /** The repository's address, typed already: read at once, so the trust question is the first thing shown. */
+  /** The repository's address, when there is no folder: read at once when given, so the trust question is the first thing shown; empty, it is typed here. */
   address?: string | undefined
-  /** Opened to add a project by its repository's address: no folder dialog. */
-  fromAddress?: boolean
   /** The control that opened it, given focus back when it closes: the menu it was picked in is gone by then. */
   opener: RefObject<HTMLElement | null>
   /** Say, under the trust question, what adding a project does to its folder: for a person adding their first. */
@@ -48,17 +41,12 @@ export function AddProjectPanel({
   onAdded: (path: string) => void
   onClose: () => void
 }) {
-  // The picked path, once the system dialog answered; the phases are picking (no path yet),
-  // confirming trust (path, not added), and done (added set).
-  const [path, setPath] = useState<string | null>(folder ?? null)
-  // The other way: by address. `typed` is what the field holds; `target` is that address once
-  // OpenAgent has said where it would clone it to, which is what the trust question shows.
-  const [byAddress, setByAddress] = useState(fromAddress)
+  // By address: `typed` is what the field holds; `target` is that address once OpenAgent has said
+  // where it would clone it to, which is what the trust question shows.
   const [typed, setTyped] = useState(address ?? '')
   const [target, setTarget] = useState<{ typed: string; address: string; path: string } | null>(null)
   const [added, setAdded] = useState<{ alreadyActivated: boolean; path?: string } | null>(null)
-  const [pickError, setPickError] = useState<string | null>(null)
-  const { busy, error, reset, run } = useAction()
+  const { busy, error, run } = useAction()
   const panelRef = useRef<HTMLDivElement>(null)
   const host = useModuleHost()
 
@@ -72,27 +60,6 @@ export function AddProjectPanel({
     },
     [opener],
   )
-
-  // The system dialog opens with the modal: picking the folder IS the form. A dismissed dialog
-  // closes the modal too — the user said "not now" once already.
-  const pick = async () => {
-    setPickError(null)
-    const picked = await pickDirectory(host).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
-    if (!picked.ok) {
-      setPickError(picked.error)
-      return
-    }
-    if (!picked.path) {
-      onClose()
-      return
-    }
-    reset()
-    setPath(picked.path)
-  }
-  useEffect(() => {
-    if (!folder && !fromAddress) void pick()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // Auto-close a beat after success; Done closes sooner.
   useEffect(() => {
@@ -112,18 +79,18 @@ export function AddProjectPanel({
     if (outcome.ok) setTarget({ typed: address, address: outcome.value.address, path: outcome.value.path })
   }
   useEffect(() => {
-    if (address !== undefined) void readAddress()
+    if (folder === undefined && address) void readAddress()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // Trust confirmed (#439) -> install + register; by address, clone first.
   const confirmAdd = async () => {
-    if (busy || (!path && !target)) return
-    const outcome = await run(() => (target ? addFromAddress(host, target.typed) : addProject(host, path!)), 'Failed to add the project.')
+    if (busy || (folder === undefined && !target)) return
+    const outcome = await run(() => (target ? addFromAddress(host, target.typed) : addProject(host, folder!)), 'Failed to add the project.')
     if (outcome.ok) {
       projectsChanged({ added: true })
       setAdded({ alreadyActivated: outcome.value.alreadyActivated, ...(outcome.value.path ? { path: outcome.value.path } : {}) })
-      onAdded(outcome.value.path ?? path!)
+      onAdded(outcome.value.path ?? folder!)
     }
   }
 
@@ -180,11 +147,9 @@ export function AddProjectPanel({
               </Button>
             </div>
           </>
-        ) : byAddress && !target ? (
+        ) : folder === undefined && !target ? (
           <form onSubmit={event => void readAddress(event)}>
             <p className={TITLE}>Add project from a GitHub address</p>
-            {/* Why the person is here when they asked for the folder dialog. */}
-            {pickError && <p className="mb-3 text-sm text-muted-foreground">{pickError}</p>}
             <label className="mb-2 block text-sm text-muted-foreground" htmlFor="add-project-address">
               The repository&rsquo;s address. Any git host works.
             </label>
@@ -211,28 +176,12 @@ export function AddProjectPanel({
               </Button>
             </div>
           </form>
-        ) : pickError ? (
-          <>
-            <p className={TITLE}>Add project</p>
-            <p className="text-sm text-danger">{pickError}</p>
-            <div className={cn(PRESSES, 'flex-wrap justify-end')}>
-              <Button type="button" variant="ghost" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button type="button" variant="secondary" onClick={() => setByAddress(true)}>
-                Add from a GitHub address
-              </Button>
-              <Button type="button" onClick={() => void pick()}>
-                Try again
-              </Button>
-            </div>
-          </>
-        ) : path || target ? (
+        ) : (
           // The trust confirmation (#439): a plain-language prompt-injection warning before adding.
           <>
             <p className={TITLE}>Do you trust this repository?</p>
             <p className="flex">
-              <PathStrip path={target ? target.address : path!} />
+              <PathStrip path={target ? target.address : folder!} />
             </p>
             {target && (
               <p className="mt-2 text-sm text-muted-foreground">
@@ -250,35 +199,13 @@ export function AddProjectPanel({
             )}
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
             <div className={cn(PRESSES, 'justify-end')}>
-              {/* A question about trust opens on the press that adds nothing: a second Enter, meant for the picker, trusts no repository unread. */}
-              <Button
-                type="button"
-                variant="secondary"
-                autoFocus
-                loading={busy}
-                onClick={() => {
-                  reset()
-                  if (target) setTarget(null)
-                  else if (folder) onClose()
-                  else void pick()
-                }}
-              >
-                {target ? 'Change the address' : folder ? 'Cancel' : 'Choose again'}
+              {/* A question about trust opens on the press that adds nothing: a second Enter, meant for the picker, trusts no repository unread.
+                  It says what it does, as a dialog's other press does (#2848): nothing is added, and the dialog closes. */}
+              <Button type="button" variant="secondary" autoFocus loading={busy} onClick={onClose}>
+                Cancel
               </Button>
               <Button type="button" loading={busy} onClick={() => void confirmAdd()}>
                 {busy ? (target ? 'Cloning…' : 'Adding…') : target ? 'I trust it, clone and add it' : 'I trust it, add it'}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <p className={TITLE}>Add project</p>
-            <p role="status" className="text-sm text-muted-foreground">
-              Choose the repository&apos;s folder in the system dialog…
-            </p>
-            <div className={cn(PRESSES, 'justify-end')}>
-              <Button type="button" variant="ghost" onClick={onClose}>
-                Cancel
               </Button>
             </div>
           </>

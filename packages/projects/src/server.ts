@@ -6,10 +6,10 @@ import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { describedIn, type ReadDescription } from './about.js'
 import { checkoutsOf, type Checkouts } from './checkouts.js'
 import { addFolder, type AddResult } from './add.js'
+import { browseFolder as browse, expandHome, type Browsed } from './browse-folder.js'
 import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
 import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
-import { canPickDirectory, pickDirectory as askForDirectory, type PickDirectoryResult } from './pick-directory.js'
 import { removeListed, type RemoveResult } from './remove.js'
 import { thisComputersRepos, type FoundRepo } from './repos.js'
 
@@ -18,10 +18,10 @@ import { thisComputersRepos, type FoundRepo } from './repos.js'
 // changes the list through the settings it is handed, and tells the other modules through the
 // app's lifecycle it is handed (`host.lifecycle`).
 
-/** How long a call waits for what a person or a clone takes longer to give: past it, the call answers `waiting`, and is asked again. */
+/** How long a call waits for what a clone takes longer to give: past it, the call answers `waiting`, and is asked again. */
 export const WAIT_MS = 15_000
 
-/** What a call that waits on a person or a clone answers before it is done: ask again. */
+/** What a call that waits on a clone answers before it is done: ask again. */
 export type Waiting = { waiting: true }
 
 /** The answers on their way, by what they answer: a second ask joins the first. Kept until a call took the answer. */
@@ -51,12 +51,10 @@ export const addProject = act(async (host: RpcComputerHost, { path }: { path: st
 })
 
 /**
- * Open the system's folder dialog on this computer and wait for the person's choice (#1150): the
- * browser cannot learn an absolute path from any picker of its own, and this computer, which the
- * person sits at, can. A dismissed dialog is `path: null`; a dialog still open answers `waiting`,
- * and the next ask waits on the same one.
+ * The folders in a folder of this computer, for the dashboard's own folder browser (#2818): Add a
+ * project's "Folder on this machine", and "Search another folder…". `~` is the home folder.
  */
-export const pickDirectory = act(async (_host: RpcComputerHost, { waitMs = WAIT_MS }: { waitMs?: number }): Promise<PickDirectoryResult | Waiting> => answerOf('pick', () => askForDirectory(), waitMs))
+export const browseFolder = read(async (_host: RpcComputerHost, { path }: { path: string }): Promise<Browsed> => browse(path))
 
 /** Where the repository a person typed the address of would be cloned to on this computer, or why what was typed is no address: asked before anything is cloned. */
 export const cloneTargetFor = read(async (_host: RpcComputerHost, { address }: { address: string }) => cloneTargetOf(typeof address === 'string' ? address : ''))
@@ -163,13 +161,11 @@ export const checkouts = read(async (host: RpcComputerHost, { projectIds }: { pr
   return { checkouts: Object.fromEntries(await Promise.all(records.map(async project => [project.id, await checkoutsOf(project.path)] as const))) }
 })
 
-/** The repos on this computer that are not projects yet, and whether a folder can be added to look in. */
+/** The repos on this computer that are not projects yet. */
 export interface ReposRead {
   repos: FoundRepo[]
   /** The look through this computer was cut short, and one with more time is on its way: the picker asks again shortly. */
   loading: boolean
-  /** This computer can show a folder dialog, so the picker offers "Search another folder…". */
-  canAddFolder: boolean
   /** The addresses of the projects' repositories (`github.com/me/shop`): the picker leaves a module's repo that is one of them out. */
   projects: string[]
 }
@@ -186,7 +182,6 @@ export const repos = read(async (host: RpcComputerHost, _input: object): Promise
   return {
     repos: found.repos.filter(repo => !pinned.has(repo.path)),
     loading: found.looking,
-    canAddFolder: canPickDirectory(),
     projects: [...new Set([...addresses, ...found.repos.map(repo => (repo.url ? addressOfRemote(repo.url) : undefined))].filter((one): one is string => one !== undefined))],
   }
 })
@@ -195,18 +190,16 @@ export const repos = read(async (host: RpcComputerHost, _input: object): Promise
 export const repoFolders = read(async (host: RpcComputerHost, _input: object): Promise<{ folders: string[] }> => ({ folders: await host.settings.get(REPO_FOLDERS) }))
 
 /**
- * "Search another folder…": the system's folder dialog, and the folder picked joins those the
- * crawl looks in, which then runs again before the answer. A dismissed dialog adds nothing; a
- * dialog still open answers `waiting`.
+ * "Search another folder…": the folder picked in the dashboard's folder browser joins those the
+ * crawl looks in, which then runs again before the answer.
  */
-export const addFolderToSearch = act(async (host: RpcComputerHost, { waitMs = WAIT_MS }: { waitMs?: number }): Promise<{ ok: true; added: boolean } | { ok: false; error: string } | Waiting> => {
-  const picked = await answerOf('pick', () => askForDirectory(), waitMs)
-  if ('waiting' in picked) return picked
-  if (!picked.ok) return picked
-  if (!picked.path) return { ok: true, added: false }
-  await addRepoFolder(host.settings, picked.path)
+export const addFolderToSearch = act(async (host: RpcComputerHost, { folder }: { folder: string }): Promise<{ ok: true } | { ok: false; error: string }> => {
+  if (typeof folder !== 'string' || !folder.trim()) return { ok: false, error: 'no folder named' }
+  const abs = expandHome(folder)
+  if (!(await isFolder(abs))) return { ok: false, error: `There is no folder at ${abs}.` }
+  await addRepoFolder(host.settings, abs)
   await thisComputersRepos(() => host.settings.get(REPO_FOLDERS)).refresh()
-  return { ok: true, added: true }
+  return { ok: true }
 })
 
 /** Stop looking for repos in a folder the person added. */

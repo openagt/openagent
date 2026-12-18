@@ -44,7 +44,7 @@ afterEach(() => {
 })
 
 const row = (path: string, label = folderName(path), search = path) => ({ value: path, label, detail: path, path, search })
-const READ = { hosted: [], reposLoading: false, hostedLoading: false, canAddFolder: false }
+const READ = { hosted: [], reposLoading: false, hostedLoading: false }
 const context = () => screen.getByRole('combobox', { name: /^Repos/ })
 
 describe("the session's repos", () => {

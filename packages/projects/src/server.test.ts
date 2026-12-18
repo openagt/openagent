@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
-import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
-import { about, addFromAddress, addProject, changeIdentity, newProject, cloneTargetFor, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
+import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, cloneTargetFor, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
 import { REPO_FOLDERS } from './list.js'
 
 // The functions the module's UI calls, with this computer's host faked: its settings in memory,
@@ -66,11 +66,29 @@ test('what is no repository address is said so before anything is cloned', async
   assert.deepEqual(await addFromAddress(host, { address: 'not an address' }), refused)
 })
 
-test('Settings › Repos reads the folders searched; a removal that names no folder is refused before the list is read', async () => {
+test('Settings › Repos reads the folders searched; an add or a removal that names no folder, or one not there, is refused before the list is changed', async () => {
   const host = computerRpcHost()
   await host.settings.set(REPO_FOLDERS, ['/work/clients', '/work/oss'])
   assert.deepEqual(await repoFolders(host, {}), { folders: ['/work/clients', '/work/oss'] })
   assert.deepEqual(await removeFolderToSearch(host, { folder: 7 as unknown as string }), { ok: false, error: 'no folder named' })
+  assert.deepEqual(await addFolderToSearch(host, { folder: '  ' }), { ok: false, error: 'no folder named' })
+  assert.deepEqual(await addFolderToSearch(host, { folder: '/work/nowhere' }), { ok: false, error: 'There is no folder at /work/nowhere.' })
+  assert.deepEqual(await repoFolders(host, {}), { folders: ['/work/clients', '/work/oss'] })
+})
+
+test('the folder browser lists a folder of this computer, `~` the home folder', async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-browse-')))
+  try {
+    await mkdir(join(dir, 'shop'))
+    const browsed = await browseFolder(computerRpcHost(), { path: dir })
+    assert.ok(browsed.ok)
+    assert.deepEqual(browsed.folders, [{ name: 'shop', path: join(dir, 'shop'), repo: false }])
+    const home = await browseFolder(computerRpcHost(), { path: '~' })
+    assert.ok(home.ok)
+    assert.equal(home.path, homedir())
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("Settings › Project changes a project's name, description, colour, picture and repos, each part on its own; only the machine's owner, on a machine shared by a team", async () => {

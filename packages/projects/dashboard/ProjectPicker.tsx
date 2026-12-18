@@ -31,7 +31,8 @@ import {
 } from '@openagt/ui/module'
 import { addressOfRemote, typedRepository } from '@openagt/hooks/repository-address'
 import type { ReposRead } from '../src/server.js'
-import { addFolderToSearch, newProject, readRepos } from './calls.js'
+import { newProject, readRepos } from './calls.js'
+import { FolderBrowser, HOME_PATH, SearchFolderDialog } from './FolderBrowser.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
 
 /** How many repos the list shows before a search: the search reaches the rest. */
@@ -243,15 +244,14 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
   const host = useModuleHost()
   const projects = useProjects()
   const label = useProjectLabel()
-  const [adding, setAdding] = useState<{ folder: string } | { address: string } | { dialog: true } | null>(null)
+  const [adding, setAdding] = useState<{ folder: string } | { address: string } | null>(null)
   // The folder just added, and what was picked then, until the projects read again have it: then it
   // is picked, however late that is, unless another pick was made meanwhile, which stays. The panel
   // says it was added until it closes itself or Done closes it, whether the pick came yet or not.
   const [added, setAdded] = useState<{ path: string; over: string | null } | null>(null)
-  const [folderError, setFolderError] = useState<string | null>(null)
   // Read again after a folder is added: the crawl has looked in it by then.
   const [folders, setFolders] = useState(0)
-  // What this computer can do (a folder dialog), and the projects' addresses, which a module's repo at one is not listed under.
+  // The projects' addresses, which a module's repo at one is not listed under.
   const here = useLoaded<ReposRead | null>(() => readRepos(host).catch(() => null), null, [open, folders])
   const known = useMemo(() => new Set(here?.projects ?? []), [here])
   const where = useWhere(open, folders, known)
@@ -293,12 +293,6 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
   const groups = reposOnly ? pickerGroups(null, typed.trim() ? addedRows : [], whereGroups, typed) : pickerGroups(NONE, projectRows, whereGroups, typed)
   const current = picked === null ? NONE : (projectRows.find(row => row.value === `project:${picked}`) ?? { value: `project:${picked}`, label: '', pick: { kind: 'none' }, search: '' })
 
-  const addFolder = async () => {
-    setFolderError(null)
-    const outcome = await addFolderToSearch(host).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
-    if (!outcome.ok) setFolderError(outcome.error)
-    else if (outcome.added) setFolders(k => k + 1)
-  }
   const pickRow = (row: Row | null) => {
     if (!row) return
     if (row.pick.kind === 'none') onPick(null)
@@ -307,12 +301,13 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
     else if (row.pick.kind === 'where') setAdding({ address: row.pick.address })
     else setAdding({ address: row.pick.typed })
   }
-  /** The panel that makes a repo a project, while one is being added: given back the focus to `opener` as it closes. */
-  const panel = (opener: RefObject<HTMLElement | null>) =>
+  /** The panel that makes a repo a project, while one is being added: given back the focus to `opener` as it closes; with `effects`, it says what adding one does. */
+  const panel = (opener: RefObject<HTMLElement | null>, effects = false) =>
     adding !== null && (
       <AddProjectPanel
-        {...('folder' in adding ? { folder: adding.folder } : 'address' in adding ? { address: adding.address } : {})}
+        {...adding}
         opener={opener}
+        effects={effects}
         onAdded={path => setAdded({ path, over: picked })}
         onClose={() => setAdding(null)}
       />
@@ -322,10 +317,11 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
     current,
     where,
     here,
-    folderError,
-    addFolder,
+    /** A folder was added to look in: the repos are read again. */
+    folderAdded: () => setFolders(k => k + 1),
     pickRow,
-    addProject: () => setAdding({ dialog: true }),
+    /** A folder picked in the folder browser: asked the trust question. */
+    pickFolder: (folder: string) => setAdding({ folder }),
     /** Add one by an address the person types in the panel. */
     addByAddress: () => setAdding({ address: '' }),
     /** A folder made a project another way (a new project): picked once the projects read again have it. */
@@ -424,16 +420,23 @@ function ChoiceSearch({ className }: { className?: string }) {
   )
 }
 
-/** "Search another folder…", where this computer has a folder dialog, and what it could not do. */
-function AddFolder({ choices }: { choices: Choices }) {
-  if (!choices.here?.canAddFolder) return null
+/** "Search another folder…": the folder browser, in a dialog over the page, the menu shut first. */
+function AddFolder({ choices, opener, onOpen }: { choices: Choices; opener: RefObject<HTMLElement | null>; onOpen: () => void }) {
+  const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => void choices.addFolder()} className={cn(MENU_ITEM_CLASS, 'w-full text-muted-foreground')}>
+      <button
+        type="button"
+        onClick={() => {
+          onOpen()
+          setOpen(true)
+        }}
+        className={cn(MENU_ITEM_CLASS, 'w-full text-muted-foreground')}
+      >
         <FolderSearch className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <span>Search another folder…</span>
       </button>
-      {choices.folderError && <p className="px-2 py-1.5 text-xs text-danger">{choices.folderError}</p>}
+      {open && <SearchFolderDialog opener={opener} onAdded={choices.folderAdded} onClose={() => setOpen(false)} />}
     </>
   )
 }
@@ -503,26 +506,38 @@ const asDialog = (groups: readonly Group[]): DialogGroup[] => groups.map(group =
  * "Add a project", over the page, as the mock he and Rom picked (2026-11-27) and T3 Code's: a search
  * of the repos that could be a project, or a GitHub address pasted, over "Start from": a GitHub
  * repository, a Git URL, a folder on this machine, or a new project from a name. Each repo picked is
- * asked the trust question, made a project, and the dialog closes on it. The arrows move, Enter
- * picks, Escape steps back, then closes.
+ * asked the trust question, made a project, and the dialog closes on it. "Folder on this machine" is
+ * the dashboard's own folder browser (#2818), at the home folder, a press on a folder with a repo
+ * picking it; the repos the crawl found here are a search away on the first page. The arrows move,
+ * Enter picks, Escape steps back, then closes.
  */
-export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObject<HTMLElement | null>; onAdded: (projectId: string) => void; onClose: () => void }) {
+export function AddProjectDialog({
+  opener,
+  effects = false,
+  onAdded,
+  onClose,
+}: {
+  opener: RefObject<HTMLElement | null>
+  /** Say, under the trust question, what adding a project does to its folder: for a person adding their first. */
+  effects?: boolean
+  onAdded: (projectId: string) => void
+  onClose: () => void
+}) {
   const host = useModuleHost()
   const [view, setView] = useState<'start' | 'github' | 'folder' | 'new'>('start')
   const [typed, setTyped] = useState('')
   const [name, setName] = useState('')
   const [making, setMaking] = useState<{ busy: boolean; error?: string }>({ busy: false })
+  // The folder browser's field: kept here, so the trust question taken back returns to the folder it was on.
+  const [browsed, setBrowsed] = useState(HOME_PATH)
   const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
   const choices = useProjectChoices({ open: true, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [view])
   useEffect(() => () => opener.current?.focus(), [opener])
 
-  // "Folder on this machine" lists folders: each by its path, where the lists that mix them with a host's repos say its address (#2817).
-  const repoGroups =
-    view === 'folder'
-      ? choices.groups.filter(group => group.value === HERE).map(group => ({ ...group, label: 'Folders with a Git repo', items: group.items.map(row => (row.pick.kind === 'repo' ? { ...row, detail: row.pick.path } : row)) }))
-      : choices.groups.filter(group => view !== 'github' || group.value !== HERE)
+  // GitHub repository lists the repos the accounts reach; the first page's search, those found on this computer too.
+  const repoGroups = choices.groups.filter(group => view !== 'github' || group.value !== HERE)
   const groups: DialogGroup[] =
     view === 'start' && !typed.trim() ? [{ value: 'sources', label: 'Start from', items: SOURCES.map(one => ({ value: `source:${one.source}`, label: one.label, source: one.source })) }] : asDialog(repoGroups)
   const back = () => {
@@ -584,6 +599,8 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
                     </Button>
                   </div>
                 </form>
+              ) : view === 'folder' ? (
+                <FolderBrowser typed={browsed} onTyped={setBrowsed} press="Add" pickRepos refuseTop escape="back" onChoose={choices.pickFolder} />
               ) : (
                 <Combobox.Root<DialogRow>
                   inline
@@ -600,10 +617,10 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
                 >
                   <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
                     <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    <Combobox.Input ref={inputRef} aria-label={view === 'folder' ? 'Search folders' : 'Search repos'} placeholder={view === 'folder' ? 'Search the folders on this machine' : 'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
+                    <Combobox.Input ref={inputRef} aria-label="Search repos" placeholder={'Search, or paste a GitHub address\u2026'} className="h-6 w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
                   </div>
                   <div className="max-h-[min(24rem,calc(100dvh-12rem))] overflow-y-auto overscroll-contain p-1.5">
-                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">{view === 'folder' ? 'No folder by that name.' : 'No repo by that name. Paste its address to add it.'}</Combobox.Empty>
+                    <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">No repo by that name. Paste its address to add it.</Combobox.Empty>
                     <Combobox.List>
                       {(group: DialogGroup) => (
                         <Combobox.Group key={group.value} items={group.items}>
@@ -633,21 +650,11 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
                         </Combobox.Group>
                       )}
                     </Combobox.List>
-                    {view !== 'start' &&
+                    {view === 'github' &&
                       choices.where
-                        .filter(one => (view === 'folder' ? `where:${one.key}` === HERE : `where:${one.key}` !== HERE))
+                        .filter(one => `where:${one.key}` !== HERE)
                         .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                   </div>
-                  {/* Under the list, not at its end: any folder can be picked, however many are listed. */}
-                  {view === 'folder' && (
-                    <div className="border-t border-hairline p-1.5">
-                      <button type="button" onClick={() => choices.addProject()} className={cn(MENU_ITEM_CLASS, 'w-full gap-3 text-muted-foreground')}>
-                        <FolderOpen className="size-4 shrink-0" aria-hidden />
-                        <span>Choose a folder…</span>
-                      </button>
-                      <AddFolder choices={choices} />
-                    </div>
-                  )}
                   <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
                     <span>
                       <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
@@ -665,7 +672,7 @@ export function AddProjectDialog({ opener, onAdded, onClose }: { opener: RefObje
           </div>,
           document.body,
         )}
-      {choices.panel(opener)}
+      {choices.panel(opener, effects)}
     </>
   )
 }
@@ -737,7 +744,7 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
           </ProjectMark>
           <span>Add a project…</span>
         </button>
-        <AddFolder choices={choices} />
+        <AddFolder choices={choices} opener={menu.button} onOpen={menu.close} />
       </div>
       {choices.panel(menu.button)}
       {/* The rail's "Add a project" dialog: the project added is the session's. */}
