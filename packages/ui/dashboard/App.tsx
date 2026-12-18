@@ -38,7 +38,7 @@ import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
-import { formatRoute, parseRoute, settingsPath, type Route } from './lib/route.js'
+import { formatRoute, parseRoute, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
 import { WaitingContext, stillListed, waitingOn, withoutItems, withoutRuns } from './lib/use-waiting.js'
@@ -463,7 +463,7 @@ export function App() {
         () => go(pageRoute(segment, path, inProject)),
       ),
     openSettings: (entry, item) => showSettings(entry, item),
-    settingsHref: settingsPath,
+    settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
     startRun: async (inProject, prompt, opts) => {
       const result = await sendStart(inProject, prompt, { ...startPicks(preferences), ...(opts?.title !== undefined ? { title: opts.title } : {}) })
       if (!result.ok) return result

@@ -8,6 +8,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  PLUGINS_SETTINGS,
   SetupChip,
   SetupLine,
   SetupSaid,
@@ -207,7 +208,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
       {projectId !== undefined && !editor && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => host.openSettings('plugins', projectId)}>
+          <DropdownMenuItem onClick={() => host.openSettings(PLUGINS_SETTINGS, projectId)}>
             <Settings2 className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
             Plugins in Settings…
           </DropdownMenuItem>

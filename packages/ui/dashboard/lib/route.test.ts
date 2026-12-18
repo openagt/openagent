@@ -117,6 +117,17 @@ describe('a page inside a Settings entry, as a link from elsewhere names it', ()
     expect(format({ projectId: null, agentId: null, settings: '', settingsItem: at })).toBe('/settings')
     expect(parse('/settings/skills/x/whatever')).toEqual({ projectId: null, agentId: null, settings: 'skills', settingsItem: 'x' })
   })
+
+  it("names a project by its address, as the project's own pages do, and still reads it by its id (#2846)", () => {
+    const tab = (entry: string, project: string): Route => ({ projectId: null, agentId: null, settings: entry, settingsItem: project })
+    expect(format(tab('skills', 'app-a1'))).toBe('/settings/skills/app')
+    expect(format(tab('plugins', 'shop-1abc'))).toBe('/settings/plugins/shop')
+    expect(format(tab('project', 'shop-2def'))).toBe('/settings/project/shop-2def')
+    expect(parse('/settings/skills/app')).toEqual(tab('skills', 'app-a1'))
+    expect(parse('/settings/plugins/shop')).toEqual(tab('plugins', 'shop-1abc'))
+    expect(parse('/settings/project/app-a1')).toEqual(tab('project', 'app-a1'))
+    expect(parse('/settings/plugins')).toEqual({ projectId: null, agentId: null, settings: 'plugins' })
+  })
 })
 
 describe('formatRoute', () => {
@@ -145,7 +156,7 @@ describe('formatRoute', () => {
     expect(format({ projectId: null, agentId: null, settings: 'appearance' })).toBe('/settings/appearance')
     expect(format({ projectId: 'app-a1', agentId: '1-run', scope: 'app-a1', settings: 'agent' })).toBe('/settings/agent')
     expect(format({ projectId: null, agentId: null, scope: 'app-a1', settings: 'appearance' })).toBe('/settings/appearance')
-    expect(format({ projectId: null, agentId: null, settings: 'project', settingsItem: 'app-a1' })).toBe('/settings/project/app-a1')
+    expect(format({ projectId: null, agentId: null, settings: 'project', settingsItem: 'app-a1' })).toBe('/settings/project/app')
   })
 
   it('round-trips', () => {

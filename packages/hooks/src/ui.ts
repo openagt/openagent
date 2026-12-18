@@ -209,8 +209,11 @@ export const ACCOUNTS_SETTINGS = 'accounts'
 /** The Settings entry of Team mode, the dashboard's own: `openSettings(TEAM_SETTINGS)`. */
 export const TEAM_SETTINGS = 'team'
 
-/** The Settings entry of every plugin's switch, the dashboard's own: `openSettings(PLUGINS_SETTINGS)`. A project's own is `plugins`. */
-export const PLUGINS_SETTINGS = 'all-plugins'
+/**
+ * The Settings entry of every plugin's switch, the dashboard's own: `openSettings(PLUGINS_SETTINGS)`.
+ * A project's own Plugins tab has the same id, opened with the project: `openSettings(PLUGINS_SETTINGS, projectId)`.
+ */
+export const PLUGINS_SETTINGS = 'plugins'
 
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
