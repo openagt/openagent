@@ -95,7 +95,7 @@ describe('the jump', () => {
     const input = screen.getByRole('combobox', { name: 'Jump to' })
     expect(document.activeElement).toBe(input)
     expect(screen.getByRole('listbox')).toBeTruthy()
-    expect(screen.getAllByRole('status')[0]!.textContent).toMatch(/^7 places/)
+    expect(screen.getAllByRole('status')[0]!.textContent).toMatch(/^8 places/)
     box.remove()
   })
 
@@ -108,7 +108,7 @@ describe('the jump', () => {
       'Recent sessions': ['Cart page', 'Pick a colour'],
       Projects: ['shop', 'blog'],
       'Waiting on you': ['Name the post'],
-      Pages: ['Overview', 'Tickets'],
+      Pages: ['Overview', 'Tickets', 'Settings'],
     })
     // The one waiting is drawn as it waits, among the recent ones too.
     expect(screen.getByRole('option', { name: /Pick a colour/ }).textContent).toContain('Needs answer')
@@ -133,8 +133,8 @@ describe('the jump', () => {
     act(() => openJump())
     const input = await screen.findByRole('combobox')
     fireEvent.change(input, { target: { value: 'v' } })
-    // "Move the cart" has a v too, and its group comes first when nothing is typed.
-    expect(shown()).toEqual({ Projects: ['vike'], 'Recent sessions': ['Move the cart'], Pages: ['Overview'] })
+    // "Move the cart" has a v too, and its group comes first when nothing is typed; vike's Plugins is found by its project's name.
+    expect(shown()).toEqual({ Projects: ['vike'], 'Recent sessions': ['Move the cart'], Pages: ['Overview'], Settings: ['Plugins'] })
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getAllByRole('option')[0]!.id)
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(go).toHaveBeenCalledWith({ projectId: 'vike', agentId: null })
@@ -217,8 +217,9 @@ describe('the jump', () => {
     fireEvent.change(input, { target: { value: 'basket' } })
     expect(shown()).toEqual({ 'Recent sessions': ['Cart page'] })
     fireEvent.change(input, { target: { value: 'p' } })
-    // "Pick a colour" starts with it, "Cart page" has it at a word's start, "First post" too, "shop" inside a word.
-    expect(shown()).toEqual({ 'Recent sessions': ['Pick a colour', 'Cart page', 'First post'], Projects: ['shop'] })
+    // "Pick a colour" starts with it, "Cart page" has it at a word's start, "First post" too, "shop" inside a word;
+    // Settings' Plugins, then each project's, then the entries with a p inside.
+    expect(shown()).toEqual({ 'Recent sessions': ['Pick a colour', 'Cart page', 'First post'], Projects: ['shop'], Settings: ['Plugins', 'Plugins', 'Plugins', 'Appearance', 'Updates'] })
     fireEvent.change(input, { target: { value: 'nothing like it' } })
     expect(screen.getByText('Nothing matches “nothing like it”')).toBeTruthy()
   })
@@ -271,6 +272,36 @@ describe('the jump', () => {
     await waitFor(() => expect(shown()).toEqual({ 'Recent sessions': ['Seat map venue ticket'], Tickets: ['Venues with a seat map: pick your seat'] }))
     fireEvent.click(screen.getByRole('option', { name: /pick your seat/ }))
     expect(go).toHaveBeenCalledWith({ projectId: null, agentId: null, page: 'tickets', pagePath: ['seat.md'], scope: 'shop' })
+  })
+
+  test('Settings is among the pages, and its entries are found once something is typed: the person’s, and each project’s by its name too (#2845)', async () => {
+    draw({ waiting: [] })
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    expect(shown().Pages).toEqual(['Overview', 'Tickets', 'Settings'])
+    expect(shown().Settings).toBeUndefined()
+    fireEvent.change(input, { target: { value: 'acc' } })
+    expect(shown()).toEqual({ Settings: ['Accounts'] })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: 'accounts' })
+    act(() => openJump())
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'blog plug' } })
+    expect(shown()).toEqual({ Settings: ['Plugins'] })
+    expect(screen.getByRole('option', { name: /Plugins/ }).textContent).toContain('blog')
+    fireEvent.click(screen.getByRole('option', { name: /Plugins/ }))
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: 'plugins', settingsItem: 'blog' })
+    act(() => openJump())
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'sett' } })
+    fireEvent.click(screen.getByRole('option', { name: /^Settings/ }))
+    expect(go).toHaveBeenLastCalledWith({ projectId: null, agentId: null, settings: '' })
+  })
+
+  test('with a project picked, only its tabs of Settings are listed, beside the person’s entries (#2845)', async () => {
+    draw({ waiting: [], scope: 'shop' })
+    act(() => openJump())
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'plug' } })
+    expect(shown()).toEqual({ Settings: ['Plugins', 'Plugins'] })
+    expect(screen.getAllByRole('option').map(option => option.textContent?.includes('shop'))).toEqual([false, true])
   })
 
   test('every repo is listed under the projects, in their column: one in a project opens that project, one that is not is offered to be added, and once added the page goes to it', async () => {
@@ -454,6 +485,9 @@ describe('the jump', () => {
     expect(details()).toContain('Needs answer')
     expect(details()).toContain('Asks youRed or blue for the basket button?')
     fireEvent.change(input, { target: { value: 'shop' } })
+    // The highlight keeps its place, on the second row: shop's Plugins, an entry of Settings.
+    expect(details()).toBe('PluginsProjectSshopInSettingsEnter opens it.')
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(details()).toContain('Newest sessions')
     expect(details()).toContain('1 waiting on you')
     expect(details()).toMatch(/Type\s*s\s*and Enter/)

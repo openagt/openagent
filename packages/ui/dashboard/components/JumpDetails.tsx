@@ -12,7 +12,7 @@ import { StatePill } from './ui/state.js'
 // The jump's details (#2781): beside its lists, what the highlighted row is, from what its row was
 // built from, so moving the highlight reads nothing: a session's state, its project, branch and pull
 // request, what it asks and what it was asked; a project's address, what runs and waits there and its
-// newest sessions; where a page, a repo or a module's place takes the page.
+// newest sessions; where a page, a repo, a module's place or an entry of Settings takes the page.
 
 type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 
@@ -23,8 +23,8 @@ export type JumpAbout =
   | { kind: 'page'; name: string; icon: Icon }
   /** A repo: a project's, which opens it, or one Enter adds as a project, here at its folder or at its address. */
   | { kind: 'repo'; name: string; address?: string | undefined; folder?: string | undefined; project?: { id: string; name: string } | undefined; icon: Icon }
-  /** What a module finds (`jump.places`): a project's ticket. */
-  | { kind: 'place'; name: string; module: string; project: { id: string; name: string }; icon: Icon }
+  /** A place within a page: what a module finds (`jump.places`, a project's ticket), an entry of Settings, a project's or the person's. */
+  | { kind: 'place'; name: string; within: string; project?: { id: string; name: string } | undefined; icon: Icon }
 
 /** How many of a project's sessions its details list. */
 const NEWEST = 4
@@ -137,16 +137,18 @@ export function JumpDetails({ about, runs, waiting, projectOf }: {
       </>
     )
   }
-  const project = projectOf(about.project.id)
+  const { project } = about
   return (
     <>
       <Heading lead={<about.icon className="size-4 text-muted-foreground" aria-hidden />}>{about.name}</Heading>
       <Facts>
-        <Fact label="Project">
-          <ProjectMark project={{ ...(project.project ?? { id: about.project.id }), name: about.project.name }} small />
-          <span className="truncate">{about.project.name}</span>
-        </Fact>
-        <Fact label="In">{about.module}</Fact>
+        {project && (
+          <Fact label="Project">
+            <ProjectMark project={{ ...(projectOf(project.id).project ?? { id: project.id }), name: project.name }} small />
+            <span className="truncate">{project.name}</span>
+          </Fact>
+        )}
+        <Fact label="In">{about.within}</Fact>
       </Facts>
       <p className="text-xs text-muted-foreground">Enter opens it.</p>
     </>
