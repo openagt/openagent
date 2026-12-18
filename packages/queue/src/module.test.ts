@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
 import { DEFAULT_FAN_OUT_COUNT, DEFAULT_PRIORITY, PRIORITIES, QUEUE_COMMAND, addArgs, addTextArgs, doneArgs, paceWords, isWorkingOn, entryHeadline, priorityMeaning, addToQueue, alreadyQueued, entryLabel, fanOut, fanOutLabel, queueLine, topEntries, workOnEntryPrompt, type CommandResult } from './module.js'
 
 test('entryLabel shows a leading link\'s text, opens only an absolute http(s) target, and keeps anything else whole', () => {
@@ -160,4 +161,11 @@ test('the pace a person set for the command that works the queue, in words: when
   assert.equal(paceWords({ every: '2d', at: '10:00', since }), 'every 2 days at 10:00')
   assert.equal(paceWords({ every: '1mo', since }), 'at most every month')
   assert.equal(paceWords({ every: 'often', since }), undefined)
+})
+
+test("work-queue's pull request opened for review only because the run was told to open it names this machine's `pr` level, not someone who declined it (#2869)", async () => {
+  // #2869 met every condition but opened for review, its body saying "whoever started this run did not ask for that".
+  const skill = await readFile(new URL('../commands/work-queue/SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /the line says so in those words: this machine runs work-queue at `pr`, opening its pull requests for review; nobody declined this one\./)
+  assert.match(skill, /`Uncertainty:` 1 or less, as it stands when the work is done: a plan re-rated after the discussion counts as re-rated;/)
 })
