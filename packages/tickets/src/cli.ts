@@ -8,6 +8,7 @@ import { readShownTicket, readTickets, readTicketsMeta } from './tickets.js'
 import { applyClaim, applyRelease, lockOn } from './locks.js'
 import { holderOf } from './holder.js'
 import { closeTicket } from './close.js'
+import { closeLeftTickets } from './merged.js'
 
 /**
  * The command line over the package: the same operations a daemon calls, for an agent (and a
@@ -28,8 +29,9 @@ ${helpRows([
   ['meta', 'when the tickets last caught up with the issue tracker'],
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
   ['close <file> [--pr <url>]', `close a ticket: it goes to ${TICKETS_DIR}/${CLOSED_DIR}/ with its plan, its lock lifted (not while someone else holds it); --pr: the pull request that closed it`],
+  ['close-merged', 'close the tickets whose pull request merged while a session held them, once that session ended: { closed }; what the update-tickets check runs'],
   ['claim <file>', 'claim a ticket before planning or working it; names who claimed it before'],
-  ['release <file> [--force]', `lift your own claim; --force lifts anyone's (a person's act)`],
+  ['release <file> [--force]', `lift your own claim, which closes a ticket whose pull request merged meanwhile; --force lifts anyone's (a person's act)`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a git failure (the reason on stderr), 2 for a usage error.')}`
@@ -102,6 +104,11 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     return { ok: true, file: `${TICKETS_DIR}/${file}` }
   },
 
+  async 'close-merged'(args, io, git) {
+    parseCommandArgs(args, {}, 0)
+    return { ok: true, closed: await closeLeftTickets(io.cwd, git) }
+  },
+
   async claim(args, io, git) {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const file = ticketArg(positionals[0]!)
@@ -130,7 +137,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     }, git)
     if (outcome === 'no-lock') throw new Refused({ ok: false, reason: 'no-lock', file }, `${TICKETS_DIR}/${file} is not claimed`)
     if (outcome === 'not-holder') throw new Refused({ ok: false, reason: 'not-holder', file, holder: other }, `${TICKETS_DIR}/${file} is claimed by ${other ?? 'someone else'}, not by you`)
-    return { ok: true, file: `${TICKETS_DIR}/${file}`, ...(holder === undefined ? {} : { holder }) }
+    return { ok: true, file: `${TICKETS_DIR}/${file}`, ...(holder === undefined ? {} : { holder }), ...(outcome === 'closed' ? { closed: true } : {}) }
   },
 }
 

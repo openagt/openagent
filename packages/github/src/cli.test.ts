@@ -1,17 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, join } from 'node:path'
-import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
+import { basename, dirname, join } from 'node:path'
+import { excludeFromGit, nodeGitRunner, worktreePath } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
 import { ASSETS_URL, bylineOf, commentArgs, commentText, startedIn, writerOf } from './comment.js'
-import { readOpened } from './opened.js'
+import { noteOpened, openedNoteIn, readOpened } from './opened.js'
 
 // The command line OpenAgent, the scheduler and an agent run: JSON on stdout, a line for a
 // person on stderr, an exit code that says refusal or usage error. gh is scripted throughout.
@@ -429,6 +429,26 @@ test("close-tickets: a request merged otherwise than by merge (GitHub's auto-mer
     const watched = await run(folder, ['watch', '12'], { gh, env: {} })
     assert.deepEqual(watched.out, { ok: true, number: 12, outcome: 'merged', closedTickets: ['2026-12-14_watched.md'] })
     assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-14_other.md', 'closed'])
+  } finally {
+    await rm(folder, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("close-tickets closes a ticket the session that opened the request holds while it works: `github open` noted it in the session's checkout", async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-close-held-')))
+  const id = '2026-12-18T14-18-07-017Z'
+  try {
+    await nodeGitRunner()(['init', '-q', '-b', 'main', folder], folder)
+    const data = await projectDataDir(folder)
+    await writeFileWhole(join(data, 'tickets', 'a.md'), '# A\n')
+    await writeFileWhole(join(data, 'tickets', 'a.lock.md'), `CLAIMED: ${id}\n`)
+    await writeFileWhole(join(data, 'agents', 's@s', `${id}.json`), JSON.stringify({ id, status: 'running' }))
+    const note = openedNoteIn(worktreePath(folder, id), id)
+    await mkdir(dirname(note), { recursive: true })
+    await noteOpened(note, { number: 7, url: 'https://github.com/o/r/pull/7' }, 'agent-seat-map')
+    const gh: GhRunner = async args => JSON.stringify({ state: 'MERGED', url: `https://github.com/o/r/pull/${args[2]}`, body: 'Closes tickets/a.md' })
+    assert.deepEqual((await run(folder, ['close-tickets', '8'], { gh })).out, { ok: true, number: 8, closedTickets: [] }, "another session's request leaves it open")
+    assert.deepEqual((await run(folder, ['close-tickets', '7'], { gh })).out, { ok: true, number: 7, closedTickets: ['a.md'] })
   } finally {
     await rm(folder, { recursive: true, force: true, maxRetries: 10 })
   }
