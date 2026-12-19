@@ -35,7 +35,7 @@ export function DiscoverCard({ projects }: UiCardProps) {
       }
       action={
         <PageLink href={host.pageHref('discover')} onOpen={() => host.openPage('discover')}>
-          All {tips.length}
+          All tips
         </PageLink>
       }
     >
