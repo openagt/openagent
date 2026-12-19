@@ -8,6 +8,9 @@
 // the repository when that is higher, which is how a person moves to a new minor. Every package gets
 // it, written into this checkout only: the repository keeps the version it had. The packages people
 // install by name are published last, each one once npm lists everything it depends on.
+//
+// The commit released: written into every package as `gitHead`, npm's field for it, which is how the next
+// run knows what was released. Not the git tag: GitHub can refuse it (see release.yml).
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -99,12 +102,13 @@ export function nextVersion(latest, committed) {
   return compare(committed, bumped) > 0 ? committed : bumped
 }
 
-/** Writes `version` into every one of `packages`' package.json. */
-export function setVersions(packages, version) {
+/** Writes `version`, and the `commit` it is released from, into every one of `packages`' package.json. */
+export function setVersions(packages, version, commit) {
   for (const pkg of packages) {
     const file = join(pkg.dir, 'package.json')
     const manifest = JSON.parse(readFileSync(file, 'utf8'))
     manifest.version = version
+    manifest.gitHead = commit
     writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n')
   }
 }
@@ -191,8 +195,9 @@ async function pick(root, { always, repo, justPassed }) {
   const ciRuns = (...args) =>
     JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repo, '--workflow', 'ci.yml', '--branch', 'main', '--event', 'push', ...args], { encoding: 'utf8' }))
 
-  const latest = (await packument(MAIN_PACKAGE))?.['dist-tags']?.latest
-  const released = latest !== undefined && tagExists(root, `v${latest}`) ? git('rev-parse', `v${latest}^{commit}`) : null
+  const info = await packument(MAIN_PACKAGE)
+  const latest = info?.['dist-tags']?.latest
+  const released = releasedCommit(root, info)
   const mainCommits = git('rev-list', '--first-parent', '-n', String(PICK_COMMITS), 'HEAD').split('\n')
   const passed = new Set(ciRuns('--status', 'success', '--limit', String(PICK_CI_RUNS), '--json', 'headSha').map(run => run.headSha))
   // GitHub's list of runs may not show yet the CI run whose end started this one.
@@ -228,12 +233,18 @@ export function changedSince(root, since) {
   }
 }
 
-const tagExists = (root, tag) => {
+/**
+ * The commit the last release was made from: the `gitHead` of the latest version in `info`, npm's data on
+ * the main package. `null` when that version says none, or one the checkout at `root` does not have.
+ */
+export function releasedCommit(root, info) {
+  const commit = info?.versions?.[info['dist-tags']?.latest]?.gitHead
+  if (!commit) return null
   try {
-    execFileSync('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`], { cwd: root, stdio: 'ignore' })
-    return true
+    execFileSync('git', ['cat-file', '-e', `${commit}^{commit}`], { cwd: root, stdio: 'ignore' })
+    return commit
   } catch {
-    return false
+    return null
   }
 }
 
@@ -283,14 +294,15 @@ export async function release(root, { always, log = console.log }) {
   }
 
   const latest = infos.get(MAIN_PACKAGE)['dist-tags']?.latest
-  if (!always && latest !== undefined && tagExists(root, `v${latest}`) && !changedSince(root, `v${latest}`)) {
+  const released = releasedCommit(root, infos.get(MAIN_PACKAGE))
+  if (!always && released !== null && !changedSince(root, released)) {
     log(`Nothing a release reaches changed since v${latest}: nothing to publish.`)
     return null
   }
 
   const version = nextVersion(latest, packages.find(pkg => pkg.name === MAIN_PACKAGE).version)
   log(`Releasing ${version} (npm's latest: ${latest ?? 'none'}).`)
-  setVersions(packages, version)
+  setVersions(packages, version, execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim())
 
   const tarballs = mkdtempSync(join(tmpdir(), 'openagent-release-'))
   try {

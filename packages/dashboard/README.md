@@ -175,6 +175,10 @@ in this package's `package.json` is taken as is: that is how the minor moves. Ru
 hand (Actions → Release → Run workflow) releases the newest commit of `main` that CI passed even when
 nothing changed since the last release.
 
+Each package's `gitHead` on npm (`pnpm view @openagt/dashboard gitHead`) is the commit it was released
+from, and the next release reads it there. The tag is only for people, and can be missing: GitHub
+refuses it when the commit released has other workflows (`.github/workflows/`) than the head of `main`.
+
 A release that fails opens the issue "Release to npm fails", which says why
 ([`scripts/release-report.mjs`](../../scripts/release-report.mjs)). While it is open, the runs that fail
 after it update it, and the next release that passes closes it.
