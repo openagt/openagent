@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSS
 import type { ProjectionRead, ProjectSummary, Waiting } from '../src/index.js'
 import { onProjectFiles, onWaiting } from './rpc/reads.js'
 import { sendStart } from './rpc/control.js'
+import { onPlugins, type Plugins } from './rpc/plugins.js'
 import { onProjects } from './rpc/projects.js'
 import { AgentHistory, type PageEntry, type Peek } from './components/AgentHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
@@ -26,8 +27,11 @@ import { cn } from './lib/utils.js'
 import { usePolled } from './lib/use-async.js'
 import { useIsMobile } from './lib/use-mobile.js'
 import { usePinnedPage } from './lib/use-pinned-page.js'
-import { NotFound } from './components/NotFound.js'
+import { NotFound, PluginOffPage } from './components/NotFound.js'
 import { ModulePageView, ModuleSlot } from './components/ModulePageView.js'
+import { PLUGINS_SETTINGS } from '@openagt/hooks/ui'
+import { pluginOffAt } from './lib/plugin-off.js'
+import { pluginsAgain } from './lib/plugins-switched.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
@@ -177,6 +181,10 @@ export function App() {
   // packages that project has and this computer's. The sidebar lists these, and a URL names a page only among these.
   const shownPages = useMemo(() => (scope ? modulePages.filter(page => pageIn(page, scope)) : modulePages), [modulePages, scope])
   const modulePage = pageSegment ? shownPages.find(page => page.id === pageSegment) : undefined
+  // An address of no page may be that of a plugin that is off: the plugins are read only for it.
+  const pageMissing = pageSegment !== null && addressesRead && !modulePage
+  const pluginsRead = usePolled<Plugins | null>(pageMissing ? onPlugins : null, null, null, [pageMissing], undefined, pluginsAgain)
+  const pluginOff = pageMissing && pluginsRead.value ? pluginOffAt(pluginsRead.value, pageSegment, scope) : undefined
   // The sidebar's rows of them, there from the first frame: the last load's until the modules are imported.
   const listedPages = useListedPages(modules)
   const openagentIds = useMemo(() => new Set((listedPages ?? []).filter(page => page.unlisted).map(page => page.id)), [listedPages])
@@ -583,6 +591,19 @@ export function App() {
       // Not read yet is not "no such page": the modules are imported after the first read, and
       // until the projects are read too a project's name reads as a page's word.
       if (!addressesRead) return projectWord ? projectShape : <PageShape title={listedPage?.label} />
+      // Whether a plugin that is off has the page is not read yet: nothing is said to be missing.
+      if (pluginsRead.state === 'unknown' && !pluginsRead.failing) return <PageShape title={undefined} />
+      if (pluginOff) {
+        const item = pluginOff.projectId
+        return (
+          <PluginOffPage
+            label={pluginOff.label}
+            inProject={item !== undefined ? (labels.get(item) ?? item) : undefined}
+            href={hrefOf({ projectId: null, agentId: null, settings: PLUGINS_SETTINGS, ...(item !== undefined ? { settingsItem: item } : {}) })}
+            onOpen={() => showSettings(PLUGINS_SETTINGS, item)}
+          />
+        )
+      }
       // A page another project's package adds is not the picked project's.
       const elsewhere = scope !== null && modulePages.some(page => page.id === pageSegment)
       return (
@@ -726,9 +747,9 @@ export function App() {
   // The width its edge was dragged to (SidebarResizer), in place of the sidebar's own default.
   const sidebarWidth = useSidebarWidth()
   // An address that shows a "No such …" page: its own words are further down.
-  const notFound = unknownProject || sessionGone || (pageSegment !== null && addressesRead && !modulePage)
+  const notFound = unknownProject || sessionGone || pageMissing
   // The name a phone's top bar gives the page; null on a project's own pages, which have a top row.
-  const phoneTitle = settingsShown ? null : notFound ? 'Not found' : projectShape ? null : projectWord && run === undefined ? 'Overview' : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
+  const phoneTitle = settingsShown ? null : notFound ? (pluginOff?.label ?? 'Not found') : projectShape ? null : projectWord && run === undefined ? 'Overview' : pageSegment ? (modulePage?.label ?? listedPage?.label ?? '') : projectId === null ? 'Overview' : null
   // A page with no chat (the Overview, a module's page) scrolls as a page: the browser's own
   // scrolling, which bounces at either end, and its header goes up with the rest. On a phone its bar
   // stays at the top; on a wider screen the sidebar stays beside it. A chat keeps its box at the
@@ -741,7 +762,7 @@ export function App() {
     route.settings !== undefined
       ? 'Settings'
       : pageSegment
-        ? (modulePage?.label ?? (addressesRead ? 'No such page' : (listedPage?.label ?? null)))
+        ? (modulePage?.label ?? (pageMissing ? (pluginOff ? `${pluginOff.label} is off` : 'No such page') : (listedPage?.label ?? null)))
         : unknownProject
           ? 'No such project'
           : sessionGone

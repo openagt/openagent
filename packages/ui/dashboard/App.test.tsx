@@ -478,6 +478,17 @@ describe('module pages in the shell (#1774)', () => {
     expect(await screen.findByText('No such page')).toBeTruthy()
   })
 
+  test('the address of a page whose plugin is off says so, and leads to its switch', async () => {
+    answerShell([])
+    answers.set('onPlugins', () => ({ projects: [{ name: 'queue', label: 'Queue', about: '', on: false, differs: [] }], computer: [] }))
+    window.history.replaceState(null, '', '/queue')
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Queue is off' })).toBeTruthy()
+    expect(screen.queryByText('No such page')).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Open Plugins' }))
+    expect(await screen.findByText("the settings page on 'plugins'")).toBeTruthy()
+  })
+
   test('a page that is not found is named by its heading, as every other page is', async () => {
     answerShell([])
     window.history.replaceState(null, '', '/nothing')
