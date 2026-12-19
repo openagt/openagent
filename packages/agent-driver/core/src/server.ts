@@ -123,7 +123,7 @@ export const states = read((_host: RpcComputerHost, _input: object): Promise<Age
 /** Install a coding agent's program, with the command its package declared: answered at once, followed in `states`. */
 export const install = act((_host: RpcComputerHost, input: { agent: string }) => installAgent(String(input.agent)))
 
-/** The coding agents on this computer with a newer version out: `updates`. */
+/** The coding agents on this computer, each with its version and whether a newer one is out: `updates`. */
 export const updates = read((_host: RpcComputerHost, _input: object): Promise<AgentUpdate[]> => updatesHere().read())
 
 /** Update a coding agent on this computer, by its own `update` command: `update`. */

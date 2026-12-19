@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS } from '@openagt/hooks/ui'
+import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { AccountsSettings } from './Accounts.js'
 import { ArrowLeft, ArrowUpCircle, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
@@ -8,8 +8,8 @@ import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-m
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
 import { TeamSettings } from './TeamSettings.js'
-import { UpdateRowMark, UpdateSettings } from './UpdateSettings.js'
-import { EntryUpdateMark } from './UpdateMark.js'
+import { UpdateSettings } from './UpdateSettings.js'
+import { UpdateRowStatus } from './UpdateMark.js'
 import { SHORTCUTS_ENTRY, ShortcutList } from './ShortcutList.js'
 import { ProjectMark } from './ProjectMark.js'
 import { PluginsSettings, ProjectPluginsSettings } from './PluginsSettings.js'
@@ -57,7 +57,7 @@ export interface Entry {
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
   /** The entry's settings, drawn where it is shown. */
   body: (at: EntryAt) => ReactNode
-  /** What its row shows at its end: a status of the entry's (Updates: an update of OpenAgent, going or not seen yet; a module's entry, an update pressed there). */
+  /** What its row shows at its end: a status of the entry's (Updates: the version that runs, and whether all is up to date). */
   status?: ReactNode
 }
 
@@ -101,7 +101,6 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
         ...(section.order !== undefined ? { order: section.order } : {}),
         title: section.title,
         icon: section.icon,
-        status: <EntryUpdateMark entry={section.id} />,
         body: ({ item }) => (
           <ModuleSlot package={section.package} label={`${section.title} settings`}>
             {/* A project's entry is drawn for its project; the item a link opens it at is the project, so it is the person's entries' alone. */}
@@ -155,7 +154,8 @@ function useSettingsModel({ entry, openItem, onEntry, scope, projects, closed = 
         className={cn(navRowClass(picked && !phone && !closed), 'text-left')}
       >
         {mark}
-        <span className="truncate">{title}</span>
+        {/* Beside a status, the name stays whole: the status is what is cut. */}
+        <span className={cn('truncate', status !== undefined && 'shrink-0')}>{title}</span>
         {status}
       </a>
     </li>
@@ -343,13 +343,13 @@ const OWN_ENTRIES: Entry[] = [
     body: ({ projects, onEntry }) => <PluginsSettings projects={projects} onProject={id => onEntry(PLUGINS_SETTINGS, id)} />,
   },
   {
-    // OpenAgent's own update, from a git checkout (#2452).
-    id: 'updates',
+    // Every update of this computer: OpenAgent's own (#2452), and the modules' (the coding agents', #2755).
+    id: UPDATES_SETTINGS,
     order: 70,
     title: 'Updates',
     icon: ArrowUpCircle,
     body: () => <UpdateSettings />,
-    status: <UpdateRowMark />,
+    status: <UpdateRowStatus />,
   },
   {
     id: SHORTCUTS_ENTRY,

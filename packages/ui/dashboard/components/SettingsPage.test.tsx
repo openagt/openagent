@@ -254,7 +254,9 @@ describe('the Settings list', () => {
     expect(screen.queryByRole('navigation', { name: 'gemstack settings' })).toBeNull()
   })
 
-  test("the Updates row shows the rail gear's mark: the badge while OpenAgent updates, the dot after (#2637)", () => {
+  test('the Updates row says the version that runs, then how many updates are out in orange, or a green check once all is up to date (#2755); the badge while one goes (#2637)', () => {
+    const codex = { kind: 'note' as const, scope: 'computer' as const, id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'agent-driver' }
+    const none: UpdateNotice = { updating: false, see: () => {}, others: [] }
     const list = (notice: UpdateNotice) => (
       <UpdateNoticeContext.Provider value={notice}>
         <ModulesContext.Provider value={MODULES}>
@@ -262,29 +264,26 @@ describe('the Settings list', () => {
         </ModulesContext.Provider>
       </UpdateNoticeContext.Provider>
     )
-    const { rerender, container } = render(list({ updating: false, see: () => {}, others: [] }))
-    expect(screen.getByRole('link', { name: 'Updates' })).toBeTruthy()
-    rerender(list({ updating: true, see: () => {}, others: [] }))
-    const going = screen.getByRole('link', { name: 'Updates: Updating OpenAgent' })
-    expect(going.querySelector('[data-update-mark="updating"]')).toBeTruthy()
-    expect(going.querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions are paused and go on by themselves')
-    rerender(list({ updating: false, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' }, see: () => {}, others: [] }))
-    expect(screen.getByRole('link', { name: 'Updates: OpenAgent updated to bbbb222' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
-    expect(container.querySelectorAll('[data-update-mark]')).toHaveLength(1)
-  })
-
-  test("a module's entry shows the mark of the updates pressed in it: Coding agent, an agent's newer version", () => {
-    const modules = mounted([PROFILE, { place: 'settings.section', id: 'agent', title: 'Coding agent', icon: Puzzle, order: 40, View: () => <p>The coding agents</p>, package: '@openagt/agent-driver', projects: [], computer: true }])
-    const update = { kind: 'note' as const, scope: 'computer' as const, id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Coding agent', settings: 'agent' }, module: 'agent-driver' }
-    render(
-      <UpdateNoticeContext.Provider value={{ updating: false, see: () => {}, others: [update] }}>
-        <ModulesContext.Provider value={modules}>
-          <SettingsList entry="" onEntry={() => {}} onClose={onClose} scope="p1" projects={PROJECTS as ProjectSummary[]} />
-        </ModulesContext.Provider>
-      </UpdateNoticeContext.Provider>,
-    )
-    expect(screen.getByRole('link', { name: 'Coding agent: Codex 0.172.0 is out' }).querySelector('[data-update-mark="updated"]')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Updates' })).toBeTruthy()
+    const row = (name: string) => screen.getByRole('link', { name })
+    const marks = (of: HTMLElement) => [of.querySelector('[data-count]')?.textContent, of.querySelector('[data-up-to-date]') !== null, of.querySelector('[data-update-mark]') !== null]
+    const { rerender } = render(list(none))
+    expect(marks(row('Updates'))).toEqual([undefined, false, false])
+    // Not known yet whether all is up to date: the version alone.
+    rerender(list({ ...none, version: '0.69.8' }))
+    expect(marks(row('Updates: 0.69.8'))).toEqual([undefined, false, false])
+    rerender(list({ ...none, version: '0.69.8', upToDate: true }))
+    expect(marks(row('Updates: 0.69.8, up to date'))).toEqual([undefined, true, false])
+    rerender(list({ ...none, version: 'main~3', behind: true, out: '3 updates of OpenAgent on main', others: [codex] }))
+    expect(marks(row('Updates: main~3, 2 updates out'))).toEqual(['2', false, false])
+    expect(row('Updates: main~3, 2 updates out').querySelector('[title]')?.getAttribute('title')).toBe('3 updates of OpenAgent on main, Codex 0.172.0 is out')
+    rerender(list({ ...none, version: 'main', others: [codex] }))
+    expect(marks(row('Updates: main, 1 update out'))).toEqual(['1', false, false])
+    rerender(list({ ...none, updating: true }))
+    expect(marks(row('Updates: Updating OpenAgent'))).toEqual([undefined, false, true])
+    expect(row('Updates: Updating OpenAgent').querySelector('[title]')?.getAttribute('title')).toBe('Updating OpenAgent: the sessions are paused and go on by themselves')
+    // Updated and not seen yet is the gear's dot alone: the row says what runs, and that it is the newest.
+    rerender(list({ ...none, version: 'main', upToDate: true, updated: { from: 'aaaa1111aaaa', to: 'bbbb2222bbbb' } }))
+    expect(marks(row('Updates: main, up to date'))).toEqual([undefined, true, false])
   })
 
   test("out from the gear over another page, Settings' list lights no row, and a press on any opens it, the first too", () => {

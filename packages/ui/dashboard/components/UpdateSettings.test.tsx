@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { TeamContext, type TeamState } from '../lib/team.js'
 import { heardBuild, reloadWith, resetBuildWatch } from '../lib/build-watch.js'
 import { forgetRemembered } from '../lib/use-async.js'
+import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 
 // Settings › Updates (#2452), Suleiman's pick: a card says where the update stands ("Update to main",
 // linked), what runs, when it was released and how far behind (#2753), with the one press that fits,
@@ -369,11 +370,31 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     heardBuild('aaaa1111')
     update.onOpenAgentUpdate.mockResolvedValue(null)
     inTeam({ on: false })
-    await screen.findByText('OpenAgent runs here with no package: there is nothing to update.')
+    await screen.findByText('OpenAgent runs here with no package: it has no updates.')
     expect(reload).not.toHaveBeenCalled()
     act(() => heardBuild('bbbb2222'))
     expect(reload).toHaveBeenCalledOnce()
   })
+})
+
+test("under OpenAgent's, each module's part: what it keeps up to date on this computer, with no package of OpenAgent's to update too", async () => {
+  const modules = mountedOf({ views: { 'settings.updates': [{ place: 'settings.updates', id: 'agents', label: 'Coding agents', upToDate: async () => true, View: () => <p>The coding agents’ versions</p>, package: '@openagt/agent-driver', projects: [], computer: true }] } })
+  const page = () =>
+    render(
+      <ModulesContext.Provider value={modules}>
+        <UpdateSettings />
+      </ModulesContext.Provider>,
+    )
+  update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'current', at: ago(1) } })
+  page()
+  const status = await card('Up to date')
+  expect(status.compareDocumentPosition(screen.getByText('The coding agents’ versions')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  cleanup()
+  forgetRemembered()
+  update.onOpenAgentUpdate.mockResolvedValue(null)
+  page()
+  await screen.findByText('OpenAgent runs here with no package: it has no updates.')
+  expect(screen.getByText('The coding agents’ versions')).toBeTruthy()
 })
 
 test("opened, the page sees the update the rail's gear marked: the mark goes", async () => {

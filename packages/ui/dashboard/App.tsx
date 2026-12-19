@@ -539,8 +539,8 @@ export function App() {
   }, [])
   const bannerKey = (banner: { package: string; id: string }) => `${banner.package}:${banner.id}`
   const firstBanner = healthy ? banners.map(bannerKey).find(key => bannersShown.has(key)) : undefined
-  // An update of OpenAgent, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
-  const updateNotice = useUpdateNoticeOf(!healthy)
+  // The updates of this computer, said on the rail's Settings gear and Settings' Updates row, not in a session's chat.
+  const updateNotice = useUpdateNoticeOf(!healthy, modules, hostServices)
   // In a browser that kept no list, the sidebar holds back what stands under the modules' rows until
   // they are known, so nothing moves; with the daemon not answering it draws the rest without them.
   const pagesIn = (within: string | null) => {

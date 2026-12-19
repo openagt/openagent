@@ -2,10 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, u
 import type { Attention } from '@openagt/hooks'
 import { onOpenAgentUpdate, type OpenAgentUpdate } from '../rpc/update.js'
 import { useOutdatedPage } from './build-watch.js'
+import { moduleHost } from '../module/index.js'
+import type { HostServices } from './host-services.js'
 import { usePolled } from './use-async.js'
 import { useAttention } from './use-attention.js'
+import type { MountedModules } from './use-modules.js'
 
-// An update of OpenAgent as the rail's Settings gear and Settings' Updates row say it (Rom's pick D2):
+// An update of OpenAgent as the rail's Settings gear says it (Rom's pick D2):
 // while one is out, a still blue dot, the one place it shows (no notice on the Overview); while
 // OpenAgent starts again into it, its sessions paused, a blue badge with an up arrow; after, the dot
 // until Settings › Updates is opened. The session's chat says nothing of it. "After" is this
@@ -15,12 +18,17 @@ import { useAttention } from './use-attention.js'
 // (`build-watch.ts`) is one too, until it loads the new one.
 // The gear is the one place for every update (his pick, 2026-12-10): a module's update of something
 // on this computer (a coding agent's newer version, `app.attention`'s note that is an `update`) is its
-// dot while it is out and its badge while it installs, and the Settings entry its press is in has the
-// same mark on its row.
+// dot while it is out and its badge while it installs. Settings' Updates row (#2755) says more: the
+// version that runs, then how many updates are out, or a check once everything is known to be up to
+// date: OpenAgent by its last look, and what each module keeps up to date by its own word
+// (`settings.updates`), read here, in the background, so opening Settings reads nothing.
 
 /** How often the page asks while no update goes, and while one builds or starts again. */
 const EVERY_MS = 15_000
 const UPDATING_EVERY_MS = 2_000
+
+/** How often the modules are asked again whether what they keep is up to date, besides when an update of theirs comes or goes. */
+const MODULES_EVERY_MS = 10 * 60_000
 
 /** Where this browser keeps the commit (or version) it last saw in Settings › Updates. */
 const SEEN_KEY = 'openagent:update-seen'
@@ -37,6 +45,12 @@ export interface UpdateNotice {
   see: () => void
   /** The modules' updates of what is on this computer (a coding agent's newer version): each a note that is an `update`, its `fix` the Settings entry it is pressed in. */
   others: readonly Attention[]
+  /** What OpenAgent runs, as a person names it: a release's version, a commit by its place under main (`main~3`), else its short hash. */
+  version?: string
+  /** An update of OpenAgent does not run yet: out, being made ready, or failed to be. */
+  behind?: true
+  /** OpenAgent and everything the modules keep up to date are known to be at their newest. */
+  upToDate?: true
 }
 
 export const UpdateNoticeContext = createContext<UpdateNotice>({ updating: false, see: () => {}, others: [] })
@@ -51,19 +65,9 @@ export function noticeMark(notice: UpdateNotice): UpdateMarkKind | undefined {
   return undefined
 }
 
-/** The mark of OpenAgent's own update: on Settings' Updates row. */
-export function openAgentMark(notice: UpdateNotice): UpdateMarkKind | undefined {
-  return notice.updating ? 'updating' : notice.updated || notice.out !== undefined ? 'updated' : undefined
-}
-
-/** The modules' updates pressed in the Settings entry `entry`. */
-export function updatesIn(notice: UpdateNotice, entry: string): Attention[] {
-  return notice.others.filter(other => other.fix !== undefined && 'settings' in other.fix && other.fix.settings === entry)
-}
-
-/** The mark of the updates `others` say: the badge while one installs, else the dot. */
-export function othersMark(others: readonly Attention[]): UpdateMarkKind | undefined {
-  return others.length === 0 ? undefined : others.some(other => other.update?.updating) ? 'updating' : 'updated'
+/** How many updates are out: OpenAgent's, one however many commits it is, and each of the modules'. */
+export function updatesOut(notice: UpdateNotice): number {
+  return (notice.behind ? 1 : 0) + notice.others.length
 }
 
 /** The update notice the page's shell provides. */
@@ -103,12 +107,25 @@ function onSeen(listener: () => void): () => void {
   }
 }
 
+/** Whether each module with a part of Settings › Updates says what it keeps is up to date: not while one has not answered, nor before the modules are loaded. */
+function useModulesUpToDate({ views, loaded }: Pick<MountedModules, 'views' | 'loaded'>, services: HostServices, others: readonly Attention[]): boolean {
+  const parts = views['settings.updates']
+  const { value } = usePolled<boolean>(
+    loaded ? async () => (await Promise.all(parts.map(part => part.upToDate(moduleHost({ ...services, package: part.package })).catch(() => false)))).every(Boolean) : null,
+    false,
+    MODULES_EVERY_MS,
+    [loaded, parts, others.map(other => other.id).join('\n')],
+  )
+  return value
+}
+
 /**
- * Where an update of OpenAgent stands, for the shell to provide: `down`, OpenAgent does not answer.
+ * Where an update of OpenAgent stands, for the shell to provide: `down`, OpenAgent does not answer;
+ * `modules`, what the modules bring, asked with the shell's `services` whether theirs is up to date.
  * An update read building that OpenAgent then stops answering is starting again into it: the step
  * between, a few seconds long, may fall between two reads.
  */
-export function useUpdateNoticeOf(down: boolean): UpdateNotice {
+export function useUpdateNoticeOf(down: boolean, modules: Pick<MountedModules, 'views' | 'loaded'>, services: HostServices): UpdateNotice {
   const [often, setOften] = useState(false)
   const { value: update } = usePolled<OpenAgentUpdate | null | undefined>(onOpenAgentUpdate, undefined, often ? UPDATING_EVERY_MS : EVERY_MS, [])
   const step = update?.state.step
@@ -131,9 +148,22 @@ export function useUpdateNoticeOf(down: boolean): UpdateNotice {
   const unseen = !updating && commit !== undefined && seen !== null && seen !== commit
   const updatedUnder = !updating && !unseen && outdated
   const out = updating || !update ? undefined : outWords(update)
+  const version = update ? (update.name ?? shortId(update.running)) : undefined
+  const behind = update ? 'to' in update.state : false
+  const modulesUpToDate = useModulesUpToDate(modules, services, others)
+  const upToDate = step === 'current' && modulesUpToDate && others.length === 0
   return useMemo(
-    () => ({ updating, ...(unseen ? { updated: { from: seen, to: commit } } : updatedUnder ? { updated: {} } : {}), ...(out !== undefined ? { out } : {}), see, others }),
-    [updating, unseen, updatedUnder, seen, commit, out, see, others],
+    () => ({
+      updating,
+      ...(unseen ? { updated: { from: seen, to: commit } } : updatedUnder ? { updated: {} } : {}),
+      ...(out !== undefined ? { out } : {}),
+      see,
+      others,
+      ...(version !== undefined ? { version } : {}),
+      ...(behind ? { behind } : {}),
+      ...(upToDate ? { upToDate } : {}),
+    }),
+    [updating, unseen, updatedUnder, seen, commit, out, see, others, version, behind, upToDate],
   )
 }
 
@@ -156,7 +186,7 @@ export function outWords({ from, branch, state }: Pick<OpenAgentUpdate, 'from' |
   }
 }
 
-/** What the gear's hover and the Updates row say of OpenAgent's own update. */
+/** What the gear's hover says of OpenAgent's own update. */
 export function openAgentWords(notice: UpdateNotice): string | undefined {
   if (notice.updating) return 'Updating OpenAgent'
   if (notice.out !== undefined) return notice.out
@@ -164,7 +194,7 @@ export function openAgentWords(notice: UpdateNotice): string | undefined {
   return undefined
 }
 
-/** What the gear says of every update, for a screen reader: OpenAgent's, then the modules'. */
+/** What the gear says of every update, for a screen reader, and the Updates row's hover: OpenAgent's, then the modules'. */
 export function noticeWords(notice: UpdateNotice): string | undefined {
   const said = [openAgentWords(notice), ...notice.others.map(other => other.words)].filter(words => words !== undefined)
   return said.length > 0 ? said.join(', ') : undefined

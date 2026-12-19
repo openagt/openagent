@@ -2,25 +2,31 @@ import { execFile } from 'node:child_process'
 import type { RunAgent } from '@openagt/hooks'
 import { codingAgents } from './agents.js'
 
-// Whether a coding agent on this computer is behind its newest version: the version its program
-// says, against the one npm's `latest` names for its package (`RunAgent.program`). Each agent
+// The version of each coding agent on this computer, and whether it is behind its newest: the
+// version its program says, against the one npm's `latest` names for its package (`RunAgent.program`). Each agent
 // updates itself by its own `update` command, which takes the way it was installed (its own
 // installer, npm, a package manager), so nothing here guesses that.
 
 /** How long a reading is kept: a new version comes out every few days, and each reading asks npm. */
 export const KEEP_MS = 12 * 60 * 60_000
 
+/** How long a reading npm did not answer in full is kept: what it left unsaid is asked again sooner. */
+export const RETRY_MS = 10 * 60_000
+
 /** How long an agent's `update` may take: it downloads the new version. */
 const UPDATE_TIMEOUT_MS = 5 * 60_000
 
-/** A coding agent with a newer version out than the one on this computer. */
+/** A coding agent on this computer: the version it has, and whether a newer one is out. */
 export interface AgentUpdate {
   /** The agent, by its id. */
   agent: string
   /** Its name for a person: `Claude Code`. */
   label: string
   installed: string
-  latest: string
+  /** The newest version; none when npm did not say. */
+  latest?: string
+  /** A newer version than the one installed is out. */
+  behind: boolean
   /** The command it updates itself with, for a person to run in a terminal where the press could not. */
   command: string
   /** Its update is running now, pressed in any tab or on any computer: each says "Updating…". */
@@ -43,7 +49,7 @@ export interface AgentUpdatesOptions {
 }
 
 export interface AgentUpdates {
-  /** The agents that are behind; one that is not on this computer, or whose versions could not be read, is not. */
+  /** Every agent on this computer, behind or not; one whose program is not here, or says no version, is left out. */
   read(): Promise<AgentUpdate[]>
   update(agent: string): Promise<AgentUpdateResult>
 }
@@ -92,19 +98,34 @@ export function agentUpdates(opts: AgentUpdatesOptions = {}): AgentUpdates {
   const run = opts.run ?? runProgram
   const latest = opts.latest ?? npmLatest
   const now = opts.now ?? Date.now
-  let kept: { at: number; reading: Promise<AgentUpdate[]> } | undefined
+  let kept: { until: number; reading: Promise<AgentUpdate[]> } | undefined
   const updating = new Set<string>()
 
   const readOne = async (agent: RunAgent): Promise<AgentUpdate | undefined> => {
     if (!agent.program) return undefined
     const { bin, npm } = agent.program
     const [installed, newest] = await Promise.all([run(bin, ['--version'], 15_000).then(versionIn, () => undefined), latest(npm).then(versionIn, () => undefined)])
-    return installed !== undefined && newest !== undefined && newer(newest, installed) ? { agent: agent.id, label: agent.label, installed, latest: newest, command: `${bin} update` } : undefined
+    if (installed === undefined) return undefined
+    return { agent: agent.id, label: agent.label, installed, ...(newest !== undefined ? { latest: newest } : {}), behind: newest !== undefined && newer(newest, installed), command: `${bin} update` }
+  }
+
+  const readAll = (): { until: number; reading: Promise<AgentUpdate[]> } => {
+    const made = {
+      until: now() + KEEP_MS,
+      reading: agents()
+        .then(all => Promise.all(all.map(readOne)))
+        .then(found => {
+          const here = found.filter(update => update !== undefined)
+          if (here.some(update => update.latest === undefined)) made.until = now() + RETRY_MS
+          return here
+        }),
+    }
+    return made
   }
 
   return {
     read() {
-      if (!kept || now() - kept.at >= KEEP_MS) kept = { at: now(), reading: agents().then(all => Promise.all(all.map(readOne))).then(found => found.filter(update => update !== undefined)) }
+      if (!kept || now() >= kept.until) kept = readAll()
       return kept.reading.then(found => found.map(update => (updating.has(update.agent) ? { ...update, updating: true as const } : update)))
     },
     async update(id) {

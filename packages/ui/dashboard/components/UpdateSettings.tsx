@@ -19,14 +19,15 @@ import { formatAge, formatClock, formatDateTime, formatElapsed, formatRelative }
 import { useAction } from '../lib/use-action.js'
 import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
-import { openAgentMark, openAgentWords, shortId, useUpdateNotice } from '../lib/update-notice.js'
+import { useMountedModules } from '../lib/use-modules.js'
+import { shortId, useUpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { cardSurface } from './ui/card.js'
 import { Input } from './ui/input.js'
 import { Section } from './ui/section.js'
 import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
-import { RowUpdateMark } from './UpdateMark.js'
+import { ModuleSlot } from './ModulePageView.js'
 
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
@@ -42,7 +43,9 @@ import { RowUpdateMark } from './UpdateMark.js'
 // tab or automatically. A checkout's owner may have it follow another branch of GitHub instead of
 // main (#2855), such as a pull request's to try it, and main again, each an update at once. Update now and
 // Try again are the owner's alone: a teammate is offered Check again in their place, and the card
-// says who updates (#2859), so an update out with no way to take it does not read as a bug.
+// says who updates (#2859), so an update out with no way to take it does not read as a bug. Last, what
+// else is kept up to date on this computer: the modules' parts (`settings.updates`, #2755), the
+// coding agents' versions and their updates.
 
 /** How often the page asks while an update goes, and while none does. */
 const UPDATING_EVERY_MS = 2_000
@@ -84,7 +87,12 @@ export function UpdateSettings() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => void look(), [])
   if (update === undefined) return null
-  if (update === null) return <SettingsSection description="OpenAgent runs here with no package: there is nothing to update." />
+  if (update === null)
+    return (
+      <SettingsSection description="OpenAgent runs here with no package: it has no updates.">
+        <ModuleUpdates />
+      </SettingsSection>
+    )
   const ownerLogin = team.on ? team.owner.login : undefined
   const owner = !team.on || (team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase())
   const press = async (): Promise<void> => {
@@ -126,8 +134,18 @@ export function UpdateSettings() {
         />
       )}
       {list && list.changes.length > 0 && <Updates list={list} />}
+      <ModuleUpdates />
     </SettingsSection>
   )
+}
+
+/** What the modules keep up to date on this computer, each in its part (`settings.updates`), in their order. */
+function ModuleUpdates() {
+  return useMountedModules().views['settings.updates'].map(part => (
+    <ModuleSlot key={`${part.package} ${part.id}`} package={part.package} label={part.label}>
+      <part.View />
+    </ModuleSlot>
+  ))
 }
 
 /** Why a teammate can neither update nor switch updating automatically, on the card and the switch alike. */
@@ -226,14 +244,6 @@ function FollowBranch({ branch, updating, onFollowed }: { branch: string; updati
       )}
     </div>
   )
-}
-
-/** On Settings' Updates row, as on the rail's gear: the badge while OpenAgent starts again into an update, the dot while one is out, and after one until this entry is opened. */
-export function UpdateRowMark() {
-  const notice = useUpdateNotice()
-  const words = openAgentWords(notice)
-  if (words === undefined) return null
-  return <RowUpdateMark mark={openAgentMark(notice)} words={words} title={notice.updating ? `${words}: the sessions are paused and go on by themselves` : words} />
 }
 
 /** How the card says where the update stands: its icon, its words, the grey line under them, its press, and when it looked, said under Check again. */
