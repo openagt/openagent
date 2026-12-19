@@ -39,7 +39,7 @@ async function due(meta: object | undefined, tickets: object[], changed: object[
     await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'api graphql'*'since=20'*) cat '${join(bin, 'changed.json')}' ;;\n  *'pr list'*'merged:>=20'*) cat '${join(bin, 'merged.json')}' ;;\n  *) echo '[]' ;;\nesac\n`)
     await chmod(join(bin, 'gh'), 0o755)
     const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
-    await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  *) exit 2 ;;\nesac\n`)
+    await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  close-merged) echo '{"ok":true,"closed":[]}' ;;\n  *) exit 2 ;;\nesac\n`)
     await chmod(join(bin, 'tickets'), 0o755)
     if (answering !== undefined || answered !== undefined) {
       const listed = answering === 'fails' ? 'echo "the runs could not be read" >&2; exit 1' : `echo '${JSON.stringify(answering ?? [])}'`

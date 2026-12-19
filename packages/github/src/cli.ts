@@ -1,5 +1,5 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
-import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf } from '@openagt/git-branches'
+import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf, worktreePath } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
@@ -16,7 +16,7 @@ import { MAX_PEOPLE, peopleByEmail } from './people.js'
 import { createRepository, offerRepository, type CreateOffer, type CreateOutcome } from './create.js'
 import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
-import { noteOpened, openedNoteBeside } from './opened.js'
+import { noteOpened, openedNoteBeside, openedNoteIn, readOpened } from './opened.js'
 import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, projectUrl, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -272,7 +272,13 @@ async function landed(cwd: string, number: number, gh: GhRunner, git: GitRunner)
   await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
   const view = await requestView(cwd, number, gh).catch(() => undefined)
   if (view === undefined) return []
-  return closeMergedTickets(cwd, view.request, git).catch(() => [])
+  return closeTicketsOf(cwd, view.request, git).catch(() => [])
+}
+
+/** Close the tickets `request`, merged, closes: one held by the session that opened it too, which its note says while it works (`opened.ts`). */
+async function closeTicketsOf(cwd: string, request: MergedPullRequest, git: GitRunner): Promise<string[]> {
+  const root = await projectRoot(cwd, git)
+  return closeMergedTickets(cwd, request, git, async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === request.url))
 }
 
 /** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which name the tickets it closes. Throws when GitHub cannot say. */
@@ -514,7 +520,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
     const view = await gitHostAnswer(`pull request ${number} could not be read`, () => requestView(cwd, number, gh))
     if (view.state !== 'MERGED') throw new Refused({ ok: false, reason: 'not-merged', number, state: view.state }, `pull request ${number} is ${view.state.toLowerCase()}, not merged`)
-    return { ok: true, number, closedTickets: await closeMergedTickets(cwd, view.request, git) }
+    return { ok: true, number, closedTickets: await closeTicketsOf(cwd, view.request, git) }
   }),
 
   create: asOpenAgent(async (args, { cwd, gh, git }) => {

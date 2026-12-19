@@ -3,7 +3,8 @@ import { commandWrite, nodeDataFiles } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import { TICKETS_DIR } from './names.js'
 import { nodeTicketsFs, readTickets, type Ticket } from './tickets.js'
-import { lockOn } from './locks.js'
+import { lockOn, noteMerged } from './locks.js'
+import { holdingRun } from './holding-run.js'
 import { closeTicket } from './close.js'
 
 // The tickets a pull request closes, closed the moment it merges (2026-12-03). A ticket whose
@@ -46,16 +47,48 @@ export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedPullReques
 
 /**
  * Close the tickets of the project at `cwd` that `pr` closes, now that it merged: each with its
- * plan and its claim, as `tickets close --pr` does, naming `pr` where it named none. A ticket someone holds stays, as the update from
- * the tracker leaves it. Answers the files closed. Throws where the project's data cannot be written.
+ * plan and its claim, as `tickets close --pr` does, naming `pr` where it named none. One held by a
+ * person, or by a session still at work that did not open `pr`, stays open, and closes once
+ * released ({@link noteMerged}). `openedBy` says whether a run opened `pr`, where its card does not
+ * say it yet. Answers the files closed. Throws where the project's data cannot be written.
  */
-export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner): Promise<string[]> {
+export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner, openedBy: (run: string) => Promise<boolean> = async () => false): Promise<string[]> {
   return commandWrite(cwd, async dir => {
     const fs = nodeDataFiles()
     const closed: string[] = []
     for (const file of ticketsClosedBy(await readTickets(join(dir, TICKETS_DIR), nodeTicketsFs()), pr)) {
-      if (await lockOn(dir, file, fs)) continue
+      const lock = await lockOn(dir, file, fs)
+      if (lock && !(await doneWith(dir, lock.holder, pr, openedBy))) {
+        await noteMerged(dir, file, pr.url, fs)
+        continue
+      }
       await closeTicket(dir, file, fs, { pr: { url: pr.url, number: pr.number } })
+      closed.push(file)
+    }
+    return closed
+  }, git)
+}
+
+/** Whether `holder` has no more work on a ticket `pr` closes: a session that ended, or that opened `pr`. */
+async function doneWith(dir: string, holder: string | undefined, pr: MergedPullRequest, openedBy: (run: string) => Promise<boolean>): Promise<boolean> {
+  const run = holder === undefined ? undefined : await holdingRun(dir, holder)
+  if (!run) return false
+  return run.ended || (run.pr !== undefined && sameAddress(run.pr) === sameAddress(pr.url)) || openedBy(holder!)
+}
+
+/**
+ * Close the tickets whose pull request merged while a session held them, once that session ended
+ * without releasing them. Answers the files closed.
+ */
+export async function closeLeftTickets(cwd: string, git: GitRunner): Promise<string[]> {
+  return commandWrite(cwd, async dir => {
+    const fs = nodeDataFiles()
+    const closed: string[] = []
+    for (const { file, lockedBy } of await readTickets(join(dir, TICKETS_DIR), nodeTicketsFs())) {
+      if (lockedBy === undefined) continue
+      const merged = (await lockOn(dir, file, fs))?.merged
+      if (merged === undefined || !(await holdingRun(dir, lockedBy))?.ended) continue
+      await closeTicket(dir, file, fs, { pr: { url: merged } })
       closed.push(file)
     }
     return closed

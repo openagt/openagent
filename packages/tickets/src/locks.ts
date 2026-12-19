@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import type { DataFiles } from '@openagt/store-filesystem'
+import { closeTicket } from './close.js'
 import { TICKETS_DIR, ticketClaimsName, ticketLockName } from './names.js'
 
 // The `.lock.md` claim on a ticket: a ticket is worked or planned by one holder at a time, and the
@@ -12,9 +13,15 @@ import { TICKETS_DIR, ticketClaimsName, ticketLockName } from './names.js'
 // under a live holder re-opens the exact double-work window it exists to close. The lock lifts
 // when the ticket is closed with its siblings, when its holder releases it, or when a person
 // releases it by hand.
+//
+// A pull request that closes the ticket may merge while someone holds it. The ticket then stays open,
+// and a second line of the lock, `MERGED: <url>`, keeps that: lifting the lock closes the ticket.
 
 /** The first line of a lock file: the claim, naming who holds the ticket. */
 const LOCK_PREFIX = 'CLAIMED:'
+
+/** The line of a lock file naming the pull request that closes the ticket, merged while it was held. */
+const MERGED_PREFIX = 'MERGED:'
 
 /** What a lock file holds: the claim line and nothing else. */
 export function lockContent(holder: string): string {
@@ -37,11 +44,20 @@ function lockPath(dir: string, ticket: string): string {
 /**
  * The claim on a ticket in the project's data: `undefined` when it has no lock, else the holder the
  * lock names — `undefined` too when it names nobody readable, and the lock stands all the same:
- * its existence is the claim.
+ * its existence is the claim — and the pull request that merged meanwhile ({@link noteMerged}).
  */
-export async function lockOn(dir: string, ticket: string, files: Pick<DataFiles, 'read'>): Promise<{ holder: string | undefined } | undefined> {
+export async function lockOn(dir: string, ticket: string, files: Pick<DataFiles, 'read'>): Promise<{ holder: string | undefined; merged?: string } | undefined> {
   const md = await files.read(lockPath(dir, ticket)).catch(() => undefined)
-  return md === undefined ? undefined : { holder: lockHolder(md) }
+  if (md === undefined) return undefined
+  const merged = md.split('\n').find(line => line.startsWith(MERGED_PREFIX))?.slice(MERGED_PREFIX.length).trim()
+  return { holder: lockHolder(md), ...(merged ? { merged } : {}) }
+}
+
+/** Keep on a held ticket's lock that the pull request at `url`, which closes the ticket, merged: the ticket closes once the lock lifts. */
+export async function noteMerged(dir: string, ticket: string, url: string, files: DataFiles): Promise<void> {
+  const path = lockPath(dir, ticket)
+  const [claim] = (await files.read(path)).trimStart().split('\n', 1)
+  await files.write(path, `${claim}\n${MERGED_PREFIX} ${url}\n`)
 }
 
 /** What a claim did: the ticket is the holder's, with who claimed it before, newest first, each once; or whose it is. */
@@ -60,18 +76,23 @@ export async function applyClaim(dir: string, ticket: string, holder: string, fi
   return { ok: true, earlier }
 }
 
-/** What a release did: freed the ticket, found nothing to free, or found someone else's claim. */
-export type ReleaseOutcome = 'released' | 'no-lock' | 'not-holder'
+/** What a release did: freed the ticket, closed it as its pull request had merged, found nothing to free, or found someone else's claim. */
+export type ReleaseOutcome = 'released' | 'closed' | 'no-lock' | 'not-holder'
 
 /**
  * The release applied to the project's data. With `heldBy`, the lock is freed only while it still
  * names that holder — a lock naming anyone else is someone's live claim and outranks the release;
- * without it, whoever holds the lock is released.
+ * without it, whoever holds the lock is released. A ticket whose pull request merged while it was
+ * held closes now.
  */
 export async function applyRelease(dir: string, ticket: string, heldBy: string | undefined, files: DataFiles): Promise<ReleaseOutcome> {
   const lock = await lockOn(dir, ticket, files)
   if (!lock) return 'no-lock'
   if (heldBy !== undefined && lock.holder !== heldBy) return 'not-holder'
+  if (lock.merged !== undefined) {
+    await closeTicket(dir, ticket, files, { pr: { url: lock.merged } })
+    return 'closed'
+  }
   await files.remove(lockPath(dir, ticket))
   return 'released'
 }

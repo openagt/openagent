@@ -50,6 +50,8 @@ tickets claim <file>         {"ok":true,"file":…,"holder":…,"earlier":[…]}
 tickets release <file>       lift your own claim when the plan or the work is done, and before you
                                                     stop unless you closed the ticket: nothing lifts a claim on a timeout
                                                     {"ok":true,"file":…,"holder":…}: your claim is lifted
+                                                    with "closed":true: its pull request had merged, so the ticket
+                                                    closed with it
                                                     {"ok":false,"reason":"no-lock"}: nobody holds it: nothing to lift
                                                     {"ok":false,"reason":"not-holder","holder":…}: someone else holds it:
                                                     leave their claim
@@ -101,7 +103,7 @@ A ticket with a `PR:` line is in review: skip it when choosing work, and never q
 
 ### A claim: `tickets/<DATE>_<SLUG>.lock.md`
 
-One line, `CLAIMED: <holder>`. Written by `claim`, removed by `release` or `close`.
+One line, `CLAIMED: <holder>`. Written by `claim`, removed by `release` or `close`. A second line, `MERGED: <url>`, says a pull request that closes the ticket merged while it was held: the ticket closes once the claim is released, or its session ends.
 
 ### A plan: `tickets/<DATE>_<SLUG>.plan.md`
 
