@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, commitToRelease, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, publishRounds, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { changedSince, commitToRelease, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
 import { hasTrust, isReleaseTrust, npmEnv, parseTrustList } from './release-init.mjs'
 import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
@@ -52,10 +52,11 @@ test('the public packages are found with the public packages they depend on, and
     assert.deepEqual(publishOrder(packages).map(pkg => pkg.name), ['@openagt/hooks', '@openagt/ui', '@openagt/dashboard'])
     assert.equal(repositoryOf(packages), 'openagt/openagent')
 
-    setVersions(packages, '0.69.1')
+    setVersions(packages, '0.69.1', 'c0ffee')
     for (const folder of ['dashboard', 'ui', 'hooks']) {
       const text = readFileSync(join(root, 'packages', folder, 'package.json'), 'utf8')
       assert.equal(JSON.parse(text).version, '0.69.1')
+      assert.equal(JSON.parse(text).gitHead, 'c0ffee')
       assert.ok(text.endsWith('}\n'))
     }
     assert.equal(JSON.parse(readFileSync(join(root, 'packages', 'website', 'package.json'), 'utf8')).version, undefined)
@@ -103,6 +104,21 @@ test('a release follows a change of what it reaches, not one of the workflows or
     git(root, 'add', '-A')
     git(root, 'commit', '-q', '-m', 'code')
     assert.equal(changedSince(root, 'v0.1.0'), true)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('the last release\'s commit is the one npm\'s latest version says, unknown when it says none or one the checkout lacks', () => {
+  const root = workspace({ hooks: { name: '@openagt/hooks', version: '0.1.0' } })
+  try {
+    const head = git(root, 'rev-parse', 'HEAD').trim()
+    const info = gitHead => ({ 'dist-tags': { latest: '0.1.1' }, versions: { '0.1.0': { gitHead: head }, '0.1.1': { gitHead } } })
+    assert.equal(releasedCommit(root, info(head)), head)
+    assert.equal(releasedCommit(root, info(undefined)), null)
+    assert.equal(releasedCommit(root, info('0123456789'.repeat(4))), null)
+    // Not on npm yet
+    assert.equal(releasedCommit(root, null), null)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

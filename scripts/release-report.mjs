@@ -20,7 +20,7 @@ const quoted = message => `\`\`\`\`\n${message.trim().slice(0, MAX_MESSAGE)}\n\`
 
 /** The issue's body, for a release that failed with `message` in the run at `runUrl`. */
 export function issueBody({ message, runUrl }) {
-  return `The release to npm fails, so npm stays at the last version published:
+  return `The release to npm fails, so npm may lack the newest commits of main:
 
 ${quoted(message)}
 
