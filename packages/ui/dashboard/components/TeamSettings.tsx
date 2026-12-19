@@ -16,7 +16,7 @@ import { teamCall, useTeam, type TeamPerson } from '../lib/team.js'
 // and alone adds people by their GitHub username, removes them, and turns it off. The people added
 // see the list, without its presses.
 
-const SWITCH_WORDS = 'The people you add here can sign in and run agents on this machine. Nobody gets in without signing in.'
+const SWITCH_WORDS = 'The people you add here can sign in and run agents on this computer. Nobody gets in without signing in.'
 
 export function TeamSettings() {
   const { team, reload } = useTeam()
@@ -24,9 +24,9 @@ export function TeamSettings() {
   const [turningOff, setTurningOff] = useState(false)
   if (!team.on)
     return (
-      <SettingsSection description="Share this machine with your team: each person signs in with GitHub, as themselves.">
+      <SettingsSection description="Share this computer with your team: each person signs in with GitHub, as themselves.">
         <SettingsRow
-          label="Share this machine with your teammates"
+          label="Share this computer with your teammates"
           description={SWITCH_WORDS}
           labelFor="team-mode"
           control={<Switch id="team-mode" checked={turningOn} onCheckedChange={setTurningOn} />}
@@ -39,7 +39,7 @@ export function TeamSettings() {
               onDone={() => location.reload()}
               onCancel={() => setTurningOn(false)}
               title="Sign in with GitHub first"
-              words="You become this machine’s owner: the one who adds people and turns this off."
+              words="You become this computer’s owner: the one who adds people and turns this off."
             />
           </div>
         )}
@@ -47,9 +47,9 @@ export function TeamSettings() {
     )
   const isOwner = team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase()
   return (
-    <SettingsSection description="Share this machine with your team: each person signs in with GitHub, as themselves.">
+    <SettingsSection description="Share this computer with your team: each person signs in with GitHub, as themselves.">
       <SettingsRow
-        label="Share this machine with your teammates"
+        label="Share this computer with your teammates"
         description={isOwner ? SWITCH_WORDS : `Only @${team.owner.login} changes this.`}
         labelFor="team-mode"
         dimmed={!isOwner}
@@ -59,7 +59,7 @@ export function TeamSettings() {
         open={turningOff}
         onOpenChange={setTurningOff}
         title="Turn Team mode off?"
-        body="Nobody stays signed in, and anyone who can open this machine’s address gets in with no sign-in. The people you added are kept for when you turn it on again."
+        body="Nobody stays signed in, and anyone who can open this computer’s address gets in with no sign-in. The people you added are kept for when you turn it on again."
         confirmLabel="Turn off"
         onConfirm={async () => {
           const answer = await teamCall<{ ok: true }>('/off')
@@ -69,7 +69,7 @@ export function TeamSettings() {
       />
       <Members owner={team.owner} members={team.members ?? []} isOwner={isOwner} onChanged={reload} />
       {isOwner && <AddTeammate onAdded={reload} />}
-      {isOwner && <p className="text-xs text-faint-foreground">Locked out? On this machine, delete ~/.openagent-team.json: Team mode is then off.</p>}
+      {isOwner && <p className="text-xs text-faint-foreground">Locked out? On this computer, delete ~/.openagent-team.json: Team mode is then off.</p>}
     </SettingsSection>
   )
 }

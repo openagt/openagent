@@ -171,7 +171,7 @@ describe('the one button under the box', () => {
   })
 
   test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {
-    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This machine" tip="Here" /> })
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This computer" tip="Here" /> })
     await openMenu(button())
     const agent = screen.getByRole('region', { name: 'Agent' })
     const session = screen.getByRole('region', { name: 'This session' })

@@ -526,7 +526,7 @@ describe('AgentHistory rows', () => {
     expect(box.lastElementChild!.textContent).toMatch(/^\d+[a-z]$/)
   })
 
-  test('a run another machine started says whose it is; this daemon\'s own does not (#1067, #1648)', () => {
+  test('a run another computer started says whose it is; this daemon\'s own does not (#1067, #1648)', () => {
     const rows = [
       { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'theirs', host: 'rom-thinkpad-x280', otherHost: true }) },
       { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'mine', host: 'this-mac' }) },

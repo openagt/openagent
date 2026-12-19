@@ -569,7 +569,7 @@ test("an automation kept on this machine that is not listed is refused in its ow
     assert.equal((await readState(repo)).switches, undefined)
     // A prompt too long for a run to be handed is refused in a sentence.
     const long = await run(repo, 'add', 'endless', `--prompt=${'x'.repeat(32_001)}`, '--every', '1d', '--private')
-    assert.deepEqual([long.code, long.err], [1, 'the prompt is 32001 characters, and one kept on this machine has 32000 at most'])
+    assert.deepEqual([long.code, long.err], [1, 'the prompt is 32001 characters, and one kept on this computer has 32000 at most'])
   } finally {
     await removeRepo(repo)
   }

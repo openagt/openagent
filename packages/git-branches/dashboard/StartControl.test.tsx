@@ -53,7 +53,7 @@ const trigger = () => screen.getByRole('combobox', { name: 'The agent starts fro
 const items = () => screen.getAllByRole('option')
 const names = () => items().map(item => (item.querySelector('span > span') ?? item.querySelector('span'))!.textContent)
 const search = () => screen.getByRole('combobox', { name: 'Search branches' })
-const LOCAL_DESCRIPTION = 'Your branch as committed on this machine; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.'
+const LOCAL_DESCRIPTION = 'Your branch as committed on this computer; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.'
 
 describe("the launcher's start", () => {
   test('the chip reads the branch the agent starts from: the main branch by its name, the local one marked as local, a published one by its name alone', async () => {

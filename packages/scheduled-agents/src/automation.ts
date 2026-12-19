@@ -56,7 +56,7 @@ export function automationProblem(automation: NewAutomation): AddRefusal | undef
 /** Why an automation's prompt is too long to keep on this machine, or nothing: its text travels to each run as one command-line argument, so a longer one could be saved and never listed. */
 function tooLongHere(automation: NewAutomation): AddRefusal | undefined {
   const length = automation.prompt.trim().length
-  return length > OWN_TEXT_MAX ? { ok: false, reason: 'long-prompt', detail: `the prompt is ${length} characters, and one kept on this machine has ${OWN_TEXT_MAX} at most` } : undefined
+  return length > OWN_TEXT_MAX ? { ok: false, reason: 'long-prompt', detail: `the prompt is ${length} characters, and one kept on this computer has ${OWN_TEXT_MAX} at most` } : undefined
 }
 
 /** Where an automation's file was written, new or anew, and what whoever asked needs to say about it. */

@@ -35,7 +35,7 @@ test('it says nothing in the folder is deleted and what stays; the box, not tick
     expect(dialog.textContent).toContain('Also delete OpenAgent’s files in this folder')
     expect(dialog.textContent).not.toMatch(/This deletes/)
     fireEvent.click(screen.getByRole('checkbox'))
-    await waitFor(() => expect(dialog.textContent).toMatch(/This deletes, on this machine/))
+    await waitFor(() => expect(dialog.textContent).toMatch(/This deletes, on this computer/))
     expect(dialog.textContent).not.toMatch(/Nothing in the folder is deleted/)
     expect(dialog.textContent).toMatch(/Your files and your commits stay\./)
     expect(dialog.textContent).toMatch(/An agent that waits for your answer cannot be\s+continued after this/)
@@ -87,7 +87,7 @@ test('with the box ticked, the report says what each module deleted, kept, and c
   const { host, stop } = opened({ ok: true, cleanup })
   try {
     fireEvent.click(screen.getByRole('checkbox'))
-    expect(screen.getByText('This deletes, on this machine:')).toBeTruthy()
+    expect(screen.getByText('This deletes, on this computer:')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Remove and delete' }))
     await waitFor(() => expect(screen.getByText('Deleted')).toBeTruthy())
     expect(host.callComputer).toHaveBeenCalledWith('removeProject', { projectId: 'p1', files: true })

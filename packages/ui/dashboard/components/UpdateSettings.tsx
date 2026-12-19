@@ -108,7 +108,7 @@ export function UpdateSettings() {
       {checkout && owner ? (
         <FollowBranch branch={branch} updating={going(update.state)} onFollowed={reload} />
       ) : (
-        <SettingsRow label="Updates from" description={checkout ? 'A git checkout on this machine' : 'Installed from npm on this machine'} control={<Value>{checkout ? <BranchName branch={branch} /> : 'npm releases'}</Value>} />
+        <SettingsRow label="Updates from" description={checkout ? 'A git checkout on this computer' : 'Installed from npm on this computer'} control={<Value>{checkout ? <BranchName branch={branch} /> : 'npm releases'}</Value>} />
       )}
       {typeof auto === 'boolean' && (
         <ToggleRow
@@ -132,7 +132,7 @@ export function UpdateSettings() {
 
 /** Why a teammate can neither update nor switch updating automatically, on the card and the switch alike. */
 function onlyOwnerUpdates(login: string): string {
-  return `Only @${login} updates OpenAgent on this machine.`
+  return `Only @${login} updates OpenAgent on this computer.`
 }
 
 /** A row's value, at its right. */
@@ -173,7 +173,7 @@ function FollowBranch({ branch, updating, onFollowed }: { branch: string; updati
     <div className="space-y-3">
       <SettingsRow
         label="Updates from"
-        description={main ? 'A git checkout on this machine' : 'A git checkout on this machine. A branch may change what OpenAgent keeps in a way main does not read back.'}
+        description={main ? 'A git checkout on this computer' : 'A git checkout on this computer. A branch may change what OpenAgent keeps in a way main does not read back.'}
         control={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <Value>

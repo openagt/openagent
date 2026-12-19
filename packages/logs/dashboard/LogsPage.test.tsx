@@ -389,7 +389,7 @@ test('a project that gave the whole page of 50 runs has older ones: the page say
   expect(screen.queryByText(/^The last 50 runs/)).toBeNull()
 })
 
-test("a run whose work never left this machine says what it needs as what waits on its run says it, and how much", async () => {
+test("a run whose work never left this computer says what it needs as what waits on its run says it, and how much", async () => {
   const host = hostWith(
     [],
     [

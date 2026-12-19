@@ -29,7 +29,7 @@ import { useNextOptions } from '../lib/next-options.js'
 import type { ContextChoice } from './ContextCaps.js'
 import { ContextCircle } from './ContextCircle.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
-import { HOST_ICON, THIS_MACHINE } from './RunOnMenu.js'
+import { HOST_ICON, THIS_COMPUTER } from './RunOnMenu.js'
 import { ActivityButton, ActivityPanel, useActivityPlace } from './ActivityPanel.js'
 import { useNextStep } from './NextStep.js'
 import { RunOnWords } from './RunOnMenu.js'
@@ -168,7 +168,7 @@ export function AgentView({
   // computer started is named by that computer: it did not run here.
   const host = hostOf(target)
   const hosts = useRunHosts(host !== undefined ? projectId : null)
-  const runsOn = startedOn ?? (host !== undefined ? (hosts.find(one => one.id === host)?.label ?? 'Another host') : card?.otherHost && card.host ? card.host : THIS_MACHINE)
+  const runsOn = startedOn ?? (host !== undefined ? (hosts.find(one => one.id === host)?.label ?? 'Another host') : card?.otherHost && card.host ? card.host : THIS_COMPUTER)
   const [open, setOpen] = useState(false)
   // What the installed modules add to this run's page: a strip above the chat: a host's word on a run it runs, say where the run is.
   const notices = useMountedModules().views['chat.notice'].filter(notice => notice.projects.includes(projectId))

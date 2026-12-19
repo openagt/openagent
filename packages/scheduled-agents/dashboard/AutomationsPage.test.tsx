@@ -181,7 +181,7 @@ describe('the Automations page: its rows', () => {
     expect(within(within(gemstack).getByRole('region', { name: 'From its plugins' })).getAllByRole('listitem').map(li => li.getAttribute('aria-label'))).toEqual(['/update-tickets'])
   })
 
-  test('a project\'s rows come in two groups, the automations a person made and the commands of the project\'s skills; a row a person made says in its panel who gets it, and one kept on this machine is named without a slash; only a row that could follow its skill has a pick of the person\'s own', async () => {
+  test('a project\'s rows come in two groups, the automations a person made and the commands of the project\'s skills; a row a person made says in its panel who gets it, and one kept on this computer is named without a slash; only a row that could follow its skill has a pick of the person\'s own', async () => {
     const since = '2026-10-03T08:00:00.000Z'
     const picked = { ...MINE, paces: { tidy: { every: '1d', at: '10:00', since }, 'post-merge-cleanup': { every: '2d', since } }, agents: { 'answer-comments': 2, 'work-queue': 3 } }
     const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: picked } : args[0] === 'show' ? { ok: true, output: args[1] === 'tidy' ? KEPT : SHOWN } : { ok: true, output: { ok: true } }))
@@ -197,7 +197,7 @@ describe('the Automations page: its rows', () => {
 
     // Who gets it is said where it is kept, at its panel's foot.
     expect(await inForce('/answer-comments')).toContain('Its words and its pace are in a skill file of this project, .claude/skills/answer-comments/SKILL.md: a change to them is yours to commit.')
-    expect(await inForce('tidy')).toContain('Kept on this machine alone, outside git: .scheduler/automations/tidy.md.')
+    expect(await inForce('tidy')).toContain('Kept on this computer alone, outside git: .scheduler/automations/tidy.md.')
     const kept = row('tidy')
     // One kept on this machine is no command to type: no slash in its title, its buttons or its switch.
     expect(within(kept).getByText('tidy')).toBeTruthy()
@@ -700,12 +700,12 @@ describe('the Automations page: its rows', () => {
     expect(row('/post-merge-cleanup').querySelector('.text-warning')).toBeNull()
   })
 
-  test('a skill whose schedule cannot be read is named with the reason, and an automation kept on this machine that the scheduler does not list is said so in its own words', async () => {
+  test('a skill whose schedule cannot be read is named with the reason, and an automation kept on this computer that the scheduler does not list is said so in its own words', async () => {
     const status = { ...STATUS, unreadable: [{ skill: 'triage', reason: 'row 2: unknown key evry' }, { skill: 'tidy', reason: 'it has no schedule', own: true }] }
     const { host } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
-    expect(screen.getAllByRole('alert').map(a => a.textContent)).toEqual(['The schedule of the triage skill cannot be read, so it is not listed: row 2: unknown key evry', 'The automation tidy, kept on this machine, is not listed: it has no schedule'])
+    expect(screen.getAllByRole('alert').map(a => a.textContent)).toEqual(['The schedule of the triage skill cannot be read, so it is not listed: row 2: unknown key evry', 'The automation tidy, kept on this computer, is not listed: it has no schedule'])
     // The rows that could be read are listed all the same.
     expect(row('/work-queue')).toBeTruthy()
   })
@@ -765,7 +765,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(chosen(menu), 'nobody picked here').toBe(PR)
     expect(within(editor).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(editor).getByRole('button', { name: 'Save' }))).toBe(true)
-    expect(within(editor).getByText('Saved for you, in this project, on this machine. No tracked file changes.')).toBeTruthy()
+    expect(within(editor).getByText('Saved for you, in this project, on this computer. No tracked file changes.')).toBeTruthy()
     choose(menu, MERGE)
     expect(chosen(menu)).toBe(MERGE)
     expect(within(editor).getByText('Every day. Claude Code. Merge sure fixes by itself.')).toBeTruthy()
@@ -820,9 +820,9 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(count, { target: { value: '2' } })
     expect(showing(unit)).toBe('days')
     expect(await choices(unit)).toEqual(['minutes', 'hours', 'days', 'weeks', 'months'])
-    expect(within(editor).getByText('Counted from its last start, on any machine that shares this repository.')).toBeTruthy()
+    expect(within(editor).getByText('Counted from its last start, on any computer that shares this repository.')).toBeTruthy()
     fireEvent.change(within(editor).getByLabelText('Time of day'), { target: { value: '10:00' } })
-    expect(within(editor).getByText("optional, this machine's time")).toBeTruthy()
+    expect(within(editor).getByText("optional, this computer's time")).toBeTruthy()
     expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. Open a pull request for review.')).toBeTruthy()
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
@@ -861,7 +861,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(disabled(save)).toBe(false)
     expect(within(editor).getByText('Every 2 days at 09:30. Claude Code. Open a pull request for review.')).toBeTruthy()
     fireEvent.change(time, { target: { value: '' } })
-    expect(within(editor).getByText("optional, this machine's time")).toBeTruthy()
+    expect(within(editor).getByText("optional, this computer's time")).toBeTruthy()
     // A blank time typed part-way sends no change: the field is read again when it is left.
     Object.defineProperty(time, 'validity', { configurable: true, value: { badInput: true } })
     fireEvent.blur(time)
@@ -881,7 +881,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(disabled(save)).toBe(false)
     expect(within(editor).getByText('Every 2 days. Claude Code. Open a pull request for review.')).toBeTruthy()
     await pick(within(editor).getByLabelText('Unit'), 'months')
-    expect(within(editor).getByText("optional, this machine's time; a month counts as 30 days")).toBeTruthy()
+    expect(within(editor).getByText("optional, this computer's time; a month counts as 30 days")).toBeTruthy()
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '30' } })
     await pick(within(editor).getByLabelText('Unit'), 'minutes')
     expect(disabled(save)).toBe(false)
@@ -968,7 +968,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(radioNames(when).map(name => [name, checked(radio(when, name))])).toEqual([['As the skill says', true], ['A wait you set', false], ['No wait', false]])
     expect(within(wait).getByText('(15 minutes)')).toBeTruthy()
     expect(within(wait).getByText('it starts as soon as there is work')).toBeTruthy()
-    expect(within(wait).getByText('Counted from its last start, on any machine that shares this repository.')).toBeTruthy()
+    expect(within(wait).getByText('Counted from its last start, on any computer that shares this repository.')).toBeTruthy()
     // A shell line with no plain words is said by what it does; words that end a sentence get no second full stop.
     await shut()
     expect(waitsFor(await edit('/check-links'))).toBe('Only when there is work: when its shell line prints something. The scheduler looks every minute.')
@@ -1126,7 +1126,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(radioNames(many)).toEqual(['As the skill says', 'A number you set'])
     expect(checked(radio(many, 'As the skill says'))).toBe(true)
     expect(within(many).getByText('(up to 2 at once)')).toBeTruthy()
-    expect(within(many).getByText('A new one starts only when the row is due, and only while fewer than this are working on any machine that shares this repository.')).toBeTruthy()
+    expect(within(many).getByText('A new one starts only when the row is due, and only while fewer than this are working on any computer that shares this repository.')).toBeTruthy()
     expect(within(editor).getByText('Every day. Up to 2 at once. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
     // Picking a number starts from the skill's.
     fireEvent.click(radio(many, 'A number you set'))
@@ -1340,7 +1340,7 @@ describe('the Edit panel of a row a person made', () => {
     expect((within(many).getByLabelText('How many agents') as HTMLInputElement).value).toBe('1')
     expect(chosen(publish(panel))).toBe(PR)
     expect(within(panel).getByRole('button', { name: 'Remove' })).toBeTruthy()
-    expect(within(panel).getByText(`Its words and its pace are in a skill file of this project, ${SHOWN.file}: a change to them is yours to commit. The rest is saved on this machine.`)).toBeTruthy()
+    expect(within(panel).getByText(`Its words and its pace are in a skill file of this project, ${SHOWN.file}: a change to them is yours to commit. The rest is saved on this computer.`)).toBeTruthy()
     // Nothing to save yet.
     expect(within(panel).getByText('Every 15 minutes at most, when someone commented. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
@@ -1373,7 +1373,7 @@ describe('the Edit panel of a row a person made', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit /answer-comments', hidden: true })))
   })
 
-  test('an automation kept on this machine opens the same way; a time of day alone is this machine\'s, kept with `pace` and no change to its file; a change to its words runs `edit` alone, and the panel closes with nothing to commit; a refused save says why and keeps what was typed; Cancel saves nothing', async () => {
+  test('an automation kept on this computer opens the same way; a time of day alone is this computer\'s, kept with `pace` and no change to its file; a change to its words runs `edit` alone, and the panel closes with nothing to commit; a refused save says why and keeps what was typed; Cancel saves nothing', async () => {
     const answers: ModuleCommandResult[] = [
       { ok: true, output: { ok: true } },
       { ok: false, error: 'it cannot run as written: neither every nor when says when' },
@@ -1386,11 +1386,11 @@ describe('the Edit panel of a row a person made', () => {
     expect(call).toHaveBeenCalledWith('p1', 'show', { name: 'tidy' })
     // The same two choices as any row, its pull request opened for review until a person picks.
     expect([radioNames(publish(panel)), chosen(publish(panel))]).toEqual([[PR, MERGE], PR])
-    expect(within(panel).getByText('Kept on this machine alone, outside git: .scheduler/automations/tidy.md.')).toBeTruthy()
+    expect(within(panel).getByText('Kept on this computer alone, outside git: .scheduler/automations/tidy.md.')).toBeTruthy()
     // It counts this machine's runs alone.
-    expect(within(panel).getByText('Counted from its last start, on this machine.')).toBeTruthy()
-    expect(within(panel).getByText(/only while fewer than this are working on this machine\./)).toBeTruthy()
-    expect(within(panel).queryByText(/any machine that shares this repository/)).toBeNull()
+    expect(within(panel).getByText('Counted from its last start, on this computer.')).toBeTruthy()
+    expect(within(panel).getByText(/only while fewer than this are working on this computer\./)).toBeTruthy()
+    expect(within(panel).queryByText(/any computer that shares this repository/)).toBeNull()
     expect(waitsFor(panel)).toBe('By time alone. It starts again once the wait is over.')
     expect(within(panel).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '10:00' } })
@@ -1437,7 +1437,7 @@ describe('the Edit panel of a row a person made', () => {
     const wait = within(when).getByRole('group', { name: 'Wait after a start' })
     expect([(within(wait).getByLabelText('How long') as HTMLInputElement).value, showing(within(wait).getByLabelText('Unit'))]).toEqual(['1', 'day'])
     expect([within(wait).getByLabelText('How long'), within(wait).getByLabelText('Unit'), within(wait).getByLabelText('Time of day')].map(disabled)).toEqual([false, false, false])
-    expect(within(wait).getByText('Counted from its last start, on this machine.')).toBeTruthy()
+    expect(within(wait).getByText('Counted from its last start, on this computer.')).toBeTruthy()
 
     unfold(panel)
     const line = within(panel).getByLabelText(/A shell line that prints what is new/)
@@ -1539,7 +1539,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(saves(runCommand)).toEqual([['try', '--when=gh api other'], ['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=', '--when=gh api other', '--waits-for=when someone commented']])
   })
 
-  test('a row has one pace: a time of day picked on this machine is shown with its interval, and clearing it takes the pick back with `pace … skill`; a pick of another interval made before opens as the row\'s pace with nothing to save, and goes into the file only with a change of the person\'s', async () => {
+  test('a row has one pace: a time of day picked on this computer is shown with its interval, and clearing it takes the pick back with `pace … skill`; a pick of another interval made before opens as the row\'s pace with nothing to save, and goes into the file only with a change of the person\'s', async () => {
     const since = '2026-10-03T08:00:00.000Z'
     // A number of agents picked here that is the file's own is no pick to take back either.
     let picks: unknown = { paces: { tidy: { every: '1d', at: '10:00', since } }, agents: { tidy: 1 } }
@@ -1596,7 +1596,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(checked(radio(part(panel, 'How many at once'), 'As it was saved'))).toBe(true)
     // No pace and no number of a skill's to follow: the words are only the publish menu's first label.
     expect(radioNames(panel)).not.toContain('As the skill says')
-    expect(within(panel).getByText('Saved for you, in this project, on this machine. No tracked file changes.')).toBeTruthy()
+    expect(within(panel).getByText('Saved for you, in this project, on this computer. No tracked file changes.')).toBeTruthy()
     // They can still be set.
     choose(publish(panel), MERGE)
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
@@ -1608,7 +1608,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).queryByRole('button', { name: 'Remove' })).toBeNull()
   })
 
-  test('an automation kept on this machine whose file the tool no longer reads as its own opens without asking for it: its picks follow "As it was saved", count this machine\'s runs alone, and it has no Remove', async () => {
+  test('an automation kept on this computer whose file the tool no longer reads as its own opens without asking for it: its picks follow "As it was saved", count this computer\'s runs alone, and it has no Remove', async () => {
     const status = { ...STATUS, schedule: [...STATUS.schedule, { command: 'watch-competitor', every: '1h', description: 'Look for new threads.', onThisMachine: true }] }
     const { host, runCommand, call } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: status } : { ok: true, output: { ok: true } }))
     show(host)
@@ -1619,9 +1619,9 @@ describe('the Edit panel of a row a person made', () => {
     expect(call.mock.calls.some(([, name]) => name === 'show')).toBe(false)
     expect(within(box).getAllByText('As it was saved').length).toBe(2)
     expect(radioNames(box)).toEqual(['As it was saved', 'A wait you set', 'As it was saved', 'A number you set', PR, MERGE])
-    expect(within(box).getByText('Counted from its last start, on this machine.')).toBeTruthy()
-    expect(within(box).getByText(/only while fewer than this are working on this machine\./)).toBeTruthy()
-    expect(within(box).queryByText(/any machine that shares this repository/)).toBeNull()
+    expect(within(box).getByText('Counted from its last start, on this computer.')).toBeTruthy()
+    expect(within(box).getByText(/only while fewer than this are working on this computer\./)).toBeTruthy()
+    expect(within(box).queryByText(/any computer that shares this repository/)).toBeNull()
     expect(within(box).queryByRole('textbox')).toBeNull()
     expect(within(box).queryByRole('button', { name: 'Remove' })).toBeNull()
     // It is no skill: its words are in its own file, which the panel names.
@@ -1725,7 +1725,7 @@ describe('the Edit panel of a row a person made', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New automation in gemstack' })))
   })
 
-  test('removing an automation kept on this machine says first that it cannot be brought back; a removal that is refused says why in the question, and the row stays', async () => {
+  test('removing an automation kept on this computer says first that it cannot be brought back; a removal that is refused says why in the question, and the row stays', async () => {
     const answers: ModuleCommandResult[] = [
       { ok: false, error: '.scheduler/automations/tidy.md was changed by hand since it was saved: edit or remove the file itself' },
       { ok: true, output: { ok: true, command: 'tidy', file: '.scheduler/automations/tidy.md', onThisMachine: true } },
@@ -1737,7 +1737,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.click(within(await edit('tidy')).getByRole('button', { name: 'Remove' }))
     const asked = screen.getByRole('dialog', { name: 'Remove tidy?' })
     expect(asked.textContent).toContain('Remove tidy?')
-    expect(asked.textContent).toContain('Its file is deleted. It is kept on this machine alone, outside git, so it cannot be brought back.')
+    expect(asked.textContent).toContain('Its file is deleted. It is kept on this computer alone, outside git, so it cannot be brought back.')
     fireEvent.click(within(asked).getByRole('button', { name: 'Remove' }))
     expect((await within(asked).findByRole('alert')).textContent).toBe('It was not removed: .scheduler/automations/tidy.md was changed by hand since it was saved: edit or remove the file itself')
     expect(runCommand).toHaveBeenCalledWith('p1', ['remove', 'tidy'])
@@ -1799,7 +1799,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(saves(runCommand)[2]).toEqual(['pace', 'answer-comments', '2d', '10:00'])
   })
 
-  test('a pick of "No wait" left on this machine for a row whose file has only a shell line goes once the person picks a pace: it would stand in for the pace in the file', async () => {
+  test('a pick of "No wait" left on this computer for a row whose file has only a shell line goes once the person picks a pace: it would stand in for the pace in the file', async () => {
     const watch = { command: 'watch', when: 'gh api threads', description: 'Look for new threads.', onThisMachine: true, editable: true }
     const status = { ...STATUS, paces: { watch: { work: true } }, schedule: [...STATUS.schedule, watch] }
     const shown = { ok: true, name: 'watch', prompt: 'Look for new threads.', when: 'gh api threads', file: '.scheduler/automations/watch.md', onThisMachine: true }
@@ -2410,24 +2410,24 @@ describe('the "New automation" form', () => {
     expect(within(form).queryByText(/undefined/)).toBeNull()
   })
 
-  test('while the scheduler is off, the form promises a start kept on this machine only once the scheduler runs', async () => {
+  test('while the scheduler is off, the form promises a start kept on this computer only once the scheduler runs', async () => {
     const { host } = hostAnswering(() => ({ ok: true, output: { ...STATUS, on: false, running: false } }))
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'New automation in gemstack' }))
     const form = screen.getByRole('group', { name: 'New automation' })
-    fireEvent.click(radio(within(form).getByRole('radiogroup', { name: 'Who gets the automation' }), 'Only on this machine'))
-    expect(within(form).getByText('Kept on this machine alone, outside git. The row starts switched off, and can start once you switch it on and the scheduler runs.')).toBeTruthy()
+    fireEvent.click(radio(within(form).getByRole('radiogroup', { name: 'Who gets the automation' }), 'Only on this computer'))
+    expect(within(form).getByText('Kept on this computer alone, outside git. The row starts switched off, and can start once you switch it on and the scheduler runs.')).toBeTruthy()
   })
 
-  test('"Who gets it": shared with the project by default; "Only on this machine" saves with --private, and the saved panel says nothing is to commit and the row can start at once', async () => {
+  test('"Who gets it": shared with the project by default; "Only on this computer" saves with --private, and the saved panel says nothing is to commit and the row can start at once', async () => {
     const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? { ok: true, output: { ok: true, command: 'watch-competitor', file: '.scheduler/automations/watch-competitor.md', startsFrom: 'origin/main', onThisMachine: true } } : { ok: true, output: { ok: true } }))
     show(host)
     fireEvent.click(await screen.findByRole('button', { name: 'New automation in gemstack' }))
     const form = screen.getByRole('group', { name: 'New automation' })
     const who = within(form).getByRole('radiogroup', { name: 'Who gets the automation' })
-    expect(radioNames(who)).toEqual(['Shared with the project', 'Only on this machine'])
+    expect(radioNames(who)).toEqual(['Shared with the project', 'Only on this computer'])
     const shared = radio(who, 'Shared with the project')
-    const here = radio(who, 'Only on this machine')
+    const here = radio(who, 'Only on this computer')
     expect([checked(shared), checked(here)]).toEqual([true, false])
     expect(within(form).getByText('Saved as a skill file in this project, which you commit. The row starts switched off.')).toBeTruthy()
     // A shared one is a command to type, shown with its slash before the name; one kept here has none.
@@ -2437,18 +2437,18 @@ describe('the "New automation" form', () => {
     expect([checked(shared), checked(here)]).toEqual([false, true])
     expect(slashBefore()).toBe(false)
     expect(within(form).getByText('Give it a name, like answer-comments.')).toBeTruthy()
-    expect(within(form).getByText('Kept on this machine alone, outside git. The row starts switched off, and can start as soon as you switch it on.')).toBeTruthy()
+    expect(within(form).getByText('Kept on this computer alone, outside git. The row starts switched off, and can start as soon as you switch it on.')).toBeTruthy()
     fireEvent.change(within(form).getByRole('textbox', { name: 'Name' }), { target: { value: 'watch-competitor' } })
     fireEvent.change(within(form).getByLabelText('What the agent is told'), { target: { value: 'Look for new threads.' } })
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
-    const panel = await screen.findByText('It is kept on this machine alone: nothing to commit, and nobody else gets the row. Its row can start as soon as you switch it on. Its prompt is in the record of each run, which is shared where this project shares its records.')
+    const panel = await screen.findByText('It is kept on this computer alone: nothing to commit, and nobody else gets the row. Its row can start as soon as you switch it on. Its prompt is in the record of each run, which is shared where this project shares its records.')
     // No time of day was typed: one command, and nothing for this machine to keep beside the file.
     expect(saves(runCommand)).toEqual([['add', 'watch-competitor', '--prompt=Look for new threads.', '--every=1d', '--private']])
     expect(panel.closest('[role="group"]')!.textContent).toContain('Saved watch-competitor as .scheduler/automations/watch-competitor.md.')
     expect(panel.closest('[role="group"]')!.textContent).not.toContain('commit it and bring it there')
   })
 
-  test('a time of day typed in the form is this machine\'s: Save runs `add`, then `pace` with the interval and the time; a `pace` that is not taken still leaves the automation saved, and the form says its time was not kept', async () => {
+  test('a time of day typed in the form is this computer\'s: Save runs `add`, then `pace` with the interval and the time; a `pace` that is not taken still leaves the automation saved, and the form says its time was not kept', async () => {
     const added = { ok: true as const, output: { ok: true, command: 'daily-notes', file: '.claude/skills/daily-notes/SKILL.md', startsFrom: 'origin/main' } }
     let keep: ModuleCommandResult = { ok: true, output: { ok: true } }
     const { host, runCommand } = scheduler((_, args) => (args[0] === 'add' ? added : keep))
@@ -2627,7 +2627,7 @@ describe('a row with each', () => {
   const each = (over: object = {}, saved: (args: string[]) => ModuleCommandResult = () => ({ ok: true, output: { ok: true } })) =>
     hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...EACH, ...over } } : saved(args)))
 
-  test('its panel says its agent, model and publish level as any row\'s, a pick of this machine its own choice; its line, when it runs', async () => {
+  test('its panel says its agent, model and publish level as any row\'s, a pick of this computer its own choice; its line, when it runs', async () => {
     const { host } = each({ models: { reply: { agent: 'claude-code', model: 'haiku' } }, publishes: { reply: 'merge' } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })

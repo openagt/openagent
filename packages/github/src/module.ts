@@ -343,7 +343,7 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
     const login = teamLogin(caller, picked ?? keptOk, all)
     if (login === undefined) {
       if (!ctx.project) return
-      throw new Error(`You have no GitHub account on this machine: add yours in Settings › Accounts, or ask @${caller.teamOwner} to share one.`)
+      throw new Error(`You have no GitHub account on this computer: add yours in Settings › Accounts, or ask @${caller.teamOwner} to share one.`)
     }
     const working = await workAs(dir, login, commitsIn)
     // Its commits are the account's, as with no team: the person who asked did not write them.

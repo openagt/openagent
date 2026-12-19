@@ -110,7 +110,7 @@ describe('the Files pane’s reads (#815)', () => {
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
     await waitFor(() => expect(screen.getByText('This session changed no files')).toBeTruthy())
     expect(screen.getByText('README.md')).toBeTruthy()
-    expect(screen.queryByText(/gone from this machine/)).toBeNull()
+    expect(screen.queryByText(/gone from this computer/)).toBeNull()
   })
 
   test('a run that is starting says so, and is read again within seconds until its checkout is there', async () => {
@@ -154,7 +154,7 @@ describe('the Files pane’s reads (#815)', () => {
   test('a run whose files are gone says so, instead of showing the project’s own', async () => {
     readTree.mockResolvedValue({ source: 'gone' })
     render(<FilesPane projectId="p1" agentId="run-1" context={context()} />)
-    await waitFor(() => expect(screen.getByText(/This session’s files are gone from this machine/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/This session’s files are gone from this computer/)).toBeTruthy())
     expect(screen.queryByText('README.md')).toBeNull()
   })
 

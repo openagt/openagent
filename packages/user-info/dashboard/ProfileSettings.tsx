@@ -25,7 +25,7 @@ export function ProfileSettings() {
   // On a machine shared by a team: who signed in, as GitHub says, refreshed at each sign-in. Nothing to type here.
   if (person.team)
     return (
-      <SettingsSection description="Your name and picture on this shared machine: your GitHub account’s, as of your sign-in.">
+      <SettingsSection description="Your name and picture on this shared computer: your GitHub account’s, as of your sign-in.">
         <SettingsRow label="Name" description={person.login ? `Signed in with GitHub as @${person.login}.` : 'From your GitHub sign-in.'} control={<span className="text-sm">{person.name}</span>} />
         <SettingsRow label="Picture" description="From GitHub. It changes there, and here at your next sign-in." control={<Avatar person={person} size="h-8 w-8 text-xs" />} />
       </SettingsSection>

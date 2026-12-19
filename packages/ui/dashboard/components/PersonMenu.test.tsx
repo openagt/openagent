@@ -55,7 +55,7 @@ describe('PersonMenu', () => {
   })
 })
 
-describe('PersonMenu on a machine shared by a team', () => {
+describe('PersonMenu on a computer shared by a team', () => {
   test('the person is who signed in with GitHub, and the menu signs them out', async () => {
     // The shell reads the person signed in (`onPerson`); the team says where they are signed in, for Sign out.
     onPerson.mockResolvedValue({ name: 'Suleiman Shahbari', login: 'suleimansh', team: true })

@@ -491,7 +491,7 @@ type Source = 'github' | 'url' | 'folder' | 'new'
 const SOURCES: { source: Source; label: string; detail: string; Icon: typeof Plus }[] = [
   { source: 'github', label: 'GitHub repository', detail: 'Your repos, and the accounts shared with you', Icon: Github },
   { source: 'url', label: 'Git URL', detail: 'Clone from any address', Icon: Link2 },
-  { source: 'folder', label: 'Folder on this machine', detail: 'Code that\u2019s already here', Icon: FolderOpen },
+  { source: 'folder', label: 'Folder on this computer', detail: 'Code that\u2019s already here', Icon: FolderOpen },
   { source: 'new', label: 'New project', detail: 'An empty repo from a name', Icon: Plus },
 ]
 
@@ -567,7 +567,7 @@ export function AddProjectDialog({
     if (view === 'start') onClose()
     else back()
   }
-  const title = view === 'github' ? 'GitHub repository' : view === 'folder' ? 'Folder on this machine' : view === 'new' ? 'New project' : undefined
+  const title = view === 'github' ? 'GitHub repository' : view === 'folder' ? 'Folder on this computer' : view === 'new' ? 'New project' : undefined
 
   return (
     <>

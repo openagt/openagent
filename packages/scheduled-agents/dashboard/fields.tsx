@@ -316,7 +316,7 @@ export function PaceFields({
             aria-label={work ? 'Not before this time of day' : 'Time of day'}
             className={cn('w-auto', PHONE_FIELD)}
           />
-          <span className={hint}>optional, this machine's time{typed.unit === 'mo' ? '; a month counts as 30 days' : ''}</span>
+          <span className={hint}>optional, this computer's time{typed.unit === 'mo' ? '; a month counts as 30 days' : ''}</span>
         </>
       )}
     </div>

@@ -214,7 +214,7 @@ test('kept on this machine alone, an automation is one file in the tool\'s own f
     // What cannot be saved is refused here as there, and writes nothing.
     assert.deepEqual(await addAutomation(repo, { name: 'never', prompt: 'p' }, git, { onThisMachine: true }), { ok: false, reason: 'bad-schedule', detail: 'neither every nor when says when' })
     // A text longer than a run can be handed is refused before it is saved; shared, it is a skill's text and has no such limit.
-    assert.deepEqual(await addAutomation(repo, { name: 'endless', prompt: 'x'.repeat(32_001), every: '1d' }, git, { onThisMachine: true }), { ok: false, reason: 'long-prompt', detail: 'the prompt is 32001 characters, and one kept on this machine has 32000 at most' })
+    assert.deepEqual(await addAutomation(repo, { name: 'endless', prompt: 'x'.repeat(32_001), every: '1d' }, git, { onThisMachine: true }), { ok: false, reason: 'long-prompt', detail: 'the prompt is 32001 characters, and one kept on this computer has 32000 at most' })
     assert.equal((await addAutomation(repo, { name: 'longest', prompt: 'x'.repeat(32_000), every: '1d' }, git, { onThisMachine: true })).ok, true)
     await rm(join(repo, '.scheduler', 'automations', 'longest.md'))
     assert.deepEqual((await readdir(join(repo, '.scheduler', 'automations'))).sort(), ['Loud.md', 'answer-comments.md'])
@@ -354,7 +354,7 @@ test('editing saves an automation again under its name, where it is: what is giv
     // What could not be saved new cannot be saved again, and the file stays as it was.
     assert.deepEqual(await editAutomation(repo, 'tidy', { prompt: '  ' }, git), { ok: false, reason: 'no-prompt' })
     assert.deepEqual(await editAutomation(repo, 'tidy', { every: 'often' }, git), { ok: false, reason: 'bad-schedule', detail: 'every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)' })
-    assert.deepEqual(await editAutomation(repo, 'tidy', { prompt: 'x'.repeat(32_001) }, git), { ok: false, reason: 'long-prompt', detail: 'the prompt is 32001 characters, and one kept on this machine has 32000 at most' })
+    assert.deepEqual(await editAutomation(repo, 'tidy', { prompt: 'x'.repeat(32_001) }, git), { ok: false, reason: 'long-prompt', detail: 'the prompt is 32001 characters, and one kept on this computer has 32000 at most' })
     assert.equal((await editAutomation(repo, 'answer-comments', { prompt: 'x'.repeat(32_001) }, git)).ok, true, 'a shared one is a skill\'s text and has no such limit')
     // A write that fails midway, half the text on a full disk: the automation is as it was, and nothing is left beside it.
     const cut = async (path: Parameters<typeof writeFile>[0], text: Parameters<typeof writeFile>[1]): Promise<void> => {

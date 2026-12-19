@@ -14,7 +14,7 @@ const { ActivityPanel } = await import('./ActivityPanel.js')
 afterEach(cleanup)
 
 const work: UiWorkProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
-const base = { runsOn: 'This machine', runsOnIcon: Laptop, background: [], subagents: [], work }
+const base = { runsOn: 'This computer', runsOnIcon: Laptop, background: [], subagents: [], work }
 const part = (name: string) => screen.getByRole('region', { name })
 const rows = (name: string) => [...part(name).querySelectorAll('.truncate:not(.truncate .truncate)')].map(row => row.textContent)
 
@@ -26,7 +26,7 @@ describe("a session's Activity panel", () => {
         <ActivityPanel {...base} project={{ name: 'test-project', address: 'github.com/suleimansh/test-project' }} branch="agent-2026-11-24T15-37-40-716Z" />
       </ModulesContext.Provider>,
     )
-    expect(part('Environment').textContent).toBe('EnvironmentThis machinesuleimansh/test-projectsuleimansh/oa-newuseragent-2026-11-24T15-37-40-716Z')
+    expect(part('Environment').textContent).toBe('EnvironmentThis computersuleimansh/test-projectsuleimansh/oa-newuseragent-2026-11-24T15-37-40-716Z')
   })
 
   test('its Background tasks say how many finished beside the ones that run, also once none runs', () => {
@@ -40,10 +40,10 @@ describe("a session's Activity panel", () => {
 
   test('a project with no remote is named by its name; a session with no project has no project row', () => {
     render(<ActivityPanel {...base} project={{ name: 'notes' }} />)
-    expect(rows('Environment')).toEqual(['This machine', 'notes'])
+    expect(rows('Environment')).toEqual(['This computer', 'notes'])
     cleanup()
     render(<ActivityPanel {...base} />)
-    expect(rows('Environment')).toEqual(['This machine'])
+    expect(rows('Environment')).toEqual(['This computer'])
   })
 
   test('how full its context is, with a bar, as its last turn left it; none when nobody can measure it', () => {

@@ -70,5 +70,5 @@ export async function setUpdateAutomatically(on: boolean): Promise<void> {
 
 function ownerOnly(): void {
   const caller = currentCaller()
-  if (caller !== undefined && !caller.owner) throw new Error("Only the machine's owner updates OpenAgent.")
+  if (caller !== undefined && !caller.owner) throw new Error("Only the computer's owner updates OpenAgent.")
 }

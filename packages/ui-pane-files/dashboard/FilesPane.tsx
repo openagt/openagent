@@ -342,7 +342,7 @@ export function FilesPane({ projectId, agentId, activity, show, context, copiesO
   if (agentId && !copiesOnly && (treeState === 'unknown' || runTree?.source === 'pending')) return waiting
   // No checkout, no branch and no merge commit on this machine: say so rather than show the
   // project's own files, which reads as "these are the run's".
-  if (agentId && !copiesOnly && runTree?.source === 'gone') return line('This session’s files are gone from this machine: its checkout was reclaimed and it left no branch or merged pull request here.')
+  if (agentId && !copiesOnly && runTree?.source === 'gone') return line('This session’s files are gone from this computer: its checkout was reclaimed and it left no branch or merged pull request here.')
   if (!agentId && projectState === 'unknown') return waiting
   if (files.length === 0) return line('No files here.')
 

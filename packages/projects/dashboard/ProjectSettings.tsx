@@ -291,7 +291,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const setRepos = (next: string[]) => void save(listing, { repos: next }, { repos: next.length > 0 ? next : undefined }, 'Could not change the repos.')
 
   return (
-    <SettingsSection description={mayChange ? 'How the project is shown, and the repos every session of it works with.' : 'How the project is shown, and the repos every session of it works with. Only the owner of this machine changes them.'}>
+    <SettingsSection description={mayChange ? 'How the project is shown, and the repos every session of it works with.' : 'How the project is shown, and the repos every session of it works with. Only the owner of this computer changes them.'}>
       <div className="flex items-center gap-4">
         <Mark name={name} color={color} logo={project.logo} />
         <div className="min-w-0">

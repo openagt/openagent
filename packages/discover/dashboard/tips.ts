@@ -23,7 +23,7 @@ export interface Tip {
 
 /** What a tip says, wherever it leads. */
 const WORDS: Record<TipId, Pick<Tip, 'icon' | 'name' | 'line' | 'about'>> = {
-  team: { icon: Users, name: 'Team mode', line: 'Share this machine with others', about: 'Your teammates sign in with GitHub and run agents on this machine, each with their own accounts.' },
+  team: { icon: Users, name: 'Team mode', line: 'Share this computer with others', about: 'Your teammates sign in with GitHub and run agents on this computer, each with their own accounts.' },
   'agent-account': { icon: ShieldCheck, name: 'GitHub account for agents', line: 'They can only do what you allow', about: 'Agents work as your-name-agent. It can only do what you allow, and main stays yours.' },
   profiles: { icon: Bot, name: 'Agent profiles', line: 'Pick a saved setup in one press', about: 'Save a model, plugins and skills under a name. Pick it for a session with one press.' },
   plugins: { icon: Blocks, name: 'Plugins', line: 'Tickets, a queue, a browser', about: 'Switch on Tickets, a Queue, a Browser for agents and more, once for all projects.' },

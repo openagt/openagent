@@ -944,7 +944,7 @@ describe('a message sent while the agent works', () => {
 })
 
 describe('where the agent runs, under the message box', () => {
-  test("this machine is not said, the Activity panel says it; a host is, by the name the project's module gives it", () => {
+  test("this computer is not said, the Activity panel says it; a host is, by the name the project's module gives it", () => {
     const runsOn = () => screen.getByTestId('ran-on').querySelector('.truncate')?.textContent ?? ''
     const { rerender } = render(view({ live: true }))
     expect(runsOn()).toBe('')

@@ -498,7 +498,7 @@ test('a session with no project still working waits on nobody either', async () 
   assert.deepEqual(ended.items.map(i => [i.run, i.words]), [['r1', 'Needs push']])
 })
 
-test("on a machine shared by a team, a row of a session someone else started says whose it is; one's own, and every row on a machine of one person, as it was", async () => {
+test("on a computer shared by a team, a row of a session someone else started says whose it is; one's own, and every row on a machine of one person, as it was", async () => {
   const prs = async (): Promise<OpenPr[]> => [
     { number: 1, title: "Rom's", url: 'u1', isDraft: false, headRefName: 'agent-rom' },
     { number: 2, title: 'mine', url: 'u2', isDraft: false, headRefName: 'agent-mine' },

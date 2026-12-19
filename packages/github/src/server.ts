@@ -68,7 +68,7 @@ export const useForRuns = act(async (host: RpcHost, { login }: { login: string }
 
 /** On a machine shared by a team: whose an account is the caller's to share, or not. */
 export const share = act(async (host: RpcHost, { login, on }: { login: string; on: boolean }): Promise<Pressed> => {
-  if (!host.caller) return { ok: false, error: 'Sharing is for a machine shared by a team.' }
+  if (!host.caller) return { ok: false, error: 'Sharing is for a computer shared by a team.' }
   return teamPress(() => shareAs(host.caller!, String(login), on === true, picksPath()))
 })
 

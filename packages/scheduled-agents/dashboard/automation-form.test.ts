@@ -99,12 +99,12 @@ describe('a new automation', () => {
     expect(savedFile({ ok: true, file: '.scheduler/automations/x.md', startsFrom: 'origin/main', onThisMachine: true })).toEqual({ file: '.scheduler/automations/x.md', startsFrom: 'origin/main', onThisMachine: true })
     // What the person has to do with it: a shared one is theirs to commit and bring where a checkout starts; one kept here needs nothing.
     expect(savedWords({ startsFrom: 'origin/main', onThisMachine: false }, true)).toBe('It is a file of yours, in this project, and nothing was committed for you. Its row cannot start before the file is on origin/main: commit it and bring it there.')
-    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: true }, true)).toBe('It is kept on this machine alone: nothing to commit, and nobody else gets the row. Its row can start as soon as you switch it on. Its prompt is in the record of each run, which is shared where this project shares its records.')
+    expect(savedWords({ startsFrom: 'origin/main', onThisMachine: true }, true)).toBe('It is kept on this computer alone: nothing to commit, and nobody else gets the row. Its row can start as soon as you switch it on. Its prompt is in the record of each run, which is shared where this project shares its records.')
     expect(whereHint(draft(), true)).toBe('Saved as a skill file in this project, which you commit. The row starts switched off.')
-    expect(whereHint(draft({ onThisMachine: true }), true)).toBe('Kept on this machine alone, outside git. The row starts switched off, and can start as soon as you switch it on.')
+    expect(whereHint(draft({ onThisMachine: true }), true)).toBe('Kept on this computer alone, outside git. The row starts switched off, and can start as soon as you switch it on.')
     // While the scheduler does not run, switching it on is not enough.
     expect(savedWords({ startsFrom: 'origin/main', onThisMachine: true }, false)).toContain('Its row can start once you switch it on and the scheduler runs.')
-    expect(whereHint(draft({ onThisMachine: true }), false)).toBe('Kept on this machine alone, outside git. The row starts switched off, and can start once you switch it on and the scheduler runs.')
+    expect(whereHint(draft({ onThisMachine: true }), false)).toBe('Kept on this computer alone, outside git. The row starts switched off, and can start once you switch it on and the scheduler runs.')
     expect(startsWhen('origin/main')).toBe('Its row cannot start before the file is on origin/main: commit it and bring it there.')
     expect(startsWhen('HEAD')).toBe('Its row cannot start before you commit the file.')
   })
@@ -148,7 +148,7 @@ describe('an automation opened from its row', () => {
     for (const change of [{ prompt: 'Other.' }, { pace: every('30', 'm') }, { pace: every('15', 'h') }, { pace: WORK }, { when: 'true' }, { waitsFor: 'when it rains' }]) expect(saysTheSame(opened, { ...opened, ...change }), JSON.stringify(change)).toBe(false)
   })
 
-  test("a row has one pace: the panel opens at the pace the row runs at on this machine, and saving writes the interval into the file and leaves this machine only a time of day", () => {
+  test("a row has one pace: the panel opens at the pace the row runs at on this computer, and saving writes the interval into the file and leaves this computer only a time of day", () => {
     const opened = openedAutomation(SHOWN)!.draft
     const row = { command: 'answer-comments', on: true, publish: 'pr' as const, every: '15m', when: CHECK, home: 'claude-code' as const, able: ['claude-code', 'codex'] as const }
     // Nobody picked anything here: as the file says.
@@ -175,17 +175,17 @@ describe('an automation opened from its row', () => {
       'It is a change to a file of yours, in this project, and nothing was committed for you. An agent is told the new words only once the change is on origin/main: commit it and bring it there. The pace and the shell line are read from your file, so the scheduler uses the new ones from its next look. Its past runs, its switch and your picks for it stay.',
     )
     expect(editedWords({ startsFrom: 'HEAD' })).toContain('An agent is told the new words only once you commit the change. ')
-    expect(keptWhereHint(openedAutomation(SHOWN)!)).toBe(`Its words and its pace are in a skill file of this project, ${FILE}: a change to them is yours to commit. The rest is saved on this machine.`)
+    expect(keptWhereHint(openedAutomation(SHOWN)!)).toBe(`Its words and its pace are in a skill file of this project, ${FILE}: a change to them is yours to commit. The rest is saved on this computer.`)
     // A skill's row, or one whose file could not be opened: its picks alone are saved, here.
-    expect(keptWhereHint(undefined)).toBe('Saved for you, in this project, on this machine. No tracked file changes.')
-    expect(keptWhereHint(openedAutomation({ ...SHOWN, file: '.scheduler/automations/answer-comments.md', onThisMachine: true })!)).toBe('Kept on this machine alone, outside git: .scheduler/automations/answer-comments.md.')
+    expect(keptWhereHint(undefined)).toBe('Saved for you, in this project, on this computer. No tracked file changes.')
+    expect(keptWhereHint(openedAutomation({ ...SHOWN, file: '.scheduler/automations/answer-comments.md', onThisMachine: true })!)).toBe('Kept on this computer alone, outside git: .scheduler/automations/answer-comments.md.')
   })
 
   test('removing: the row says first what is deleted and what of it git can bring back, and afterwards what is left for the person to do, by what git still holds of the file', () => {
     expect(removeWarning({})).toBe(
       'Its skill file is deleted from your files in this project, and nothing is committed for you. Git can bring back only what you committed of it: a file never committed, or your last changes to it, cannot be brought back. Everyone else who has the project keeps the row until your deletion reaches them. Its switch and your picks for it go with it. The records of its past runs stay.',
     )
-    expect(removeWarning({ onThisMachine: true })).toBe('Its file is deleted. It is kept on this machine alone, outside git, so it cannot be brought back. Its switch and your picks for it go with it. The records of its past runs stay.')
+    expect(removeWarning({ onThisMachine: true })).toBe('Its file is deleted. It is kept on this computer alone, outside git, so it cannot be brought back. Its switch and your picks for it go with it. The records of its past runs stay.')
     // A shared one git never had: nobody else has the row, so nobody else keeps it.
     expect(removeWarning({ untracked: true })).toBe('Its skill file is deleted from your files in this project. It was never committed, so nobody else has it, and it cannot be brought back. Its switch and your picks for it go with it. The records of its past runs stay.')
     // In a commit: the deletion is the person's to commit.

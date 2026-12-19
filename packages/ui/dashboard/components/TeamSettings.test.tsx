@@ -79,7 +79,7 @@ describe('the sign-in page', () => {
     answers['/sign-in/wait'] = [{ state: 'not-member', login: 'jo-dev', owner: 'nitedani' }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
-    expect(await screen.findByText('@jo-dev isn’t on this machine’s team')).toBeTruthy()
+    expect(await screen.findByText('@jo-dev isn’t on this computer’s team')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toContain('Ask Dani (@nitedani) to add jo-dev in Settings › Team')
     expect(reload).not.toHaveBeenCalled()
   })

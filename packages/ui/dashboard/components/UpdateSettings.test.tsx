@@ -32,7 +32,7 @@ const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
 const owner = { login: 'dan', name: 'Dan', id: 1 }
 const teammate: TeamState = { on: true, name: 'box', owner, person: { login: 'rom', name: 'Rom', id: 2 } }
 const available = { step: 'available', to: NEXT, behind: 3, at: '2026-12-04T09:00:00Z' } as const
-const onlyDan = 'Only @dan updates OpenAgent on this machine.'
+const onlyDan = 'Only @dan updates OpenAgent on this computer.'
 
 // Not updating automatically, and nothing listed, unless a test says otherwise; the look as the page
 // opens answers with what the read says.
@@ -90,7 +90,7 @@ test('a git checkout opened on the latest main: it looks by itself, says it is u
   expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(screen.getByText('Updates from')).toBeTruthy()
   expect(screen.getByText('GitHub main')).toBeTruthy()
-  expect(screen.getByText('A git checkout on this machine')).toBeTruthy()
+  expect(screen.getByText('A git checkout on this computer')).toBeTruthy()
   expect(screen.queryByText('Running')).toBeNull()
   const calls = update.checkOpenAgentUpdate.mock.calls.length
   fireEvent.click(within(status).getByRole('button', { name: 'Check again' }))
@@ -178,7 +178,7 @@ test('an install from npm: the card says to update to the release out, the versi
   await line(status, 'Currently using 0.69.6 (released 1d ago, 1 version behind)')
   for (const name of ['0.69.7', '0.69.6']) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe(releases)
   expect(screen.getByText('npm releases')).toBeTruthy()
-  expect(screen.getByText('Installed from npm on this machine')).toBeTruthy()
+  expect(screen.getByText('Installed from npm on this computer')).toBeTruthy()
   expect(screen.getByText('Installs each new release once it is out, then starts again into it.')).toBeTruthy()
 })
 
@@ -318,7 +318,7 @@ describe('the branch a checkout follows (#2855)', () => {
     update.onUpdateAutomatically.mockResolvedValue(true)
     inTeam(teammate)
     expect(await screen.findByText((_, element) => element?.tagName === 'SPAN' && element.textContent === 'GitHub branch agent-secure-mode')).toBeTruthy()
-    expect(screen.getByText('A git checkout on this machine')).toBeTruthy()
+    expect(screen.getByText('A git checkout on this computer')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Follow|Change branch/ })).toBeNull()
   })
 

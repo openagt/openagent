@@ -605,7 +605,7 @@ export function App() {
       return (
         <NotFound
           title="No such project"
-          detail={`No project is registered as "${addressed}". It may have been removed, or the link may be from another machine.`}
+          detail={`No project is registered as "${addressed}". It may have been removed, or the link may be from another computer.`}
           actionLabel="Go to the Overview"
           href={hrefOf({ projectId: null, agentId: null })}
           onAction={showDashboard}
@@ -687,7 +687,7 @@ export function App() {
       return (
         <NotFound
           title="No such session"
-          detail="No session of this project has this address. It may have been deleted, or the link may be from another machine."
+          detail="No session of this project has this address. It may have been deleted, or the link may be from another computer."
           actionLabel="Back to the project"
           href={hrefOf({ projectId, agentId: null })}
           onAction={() => selectAgent(null)}

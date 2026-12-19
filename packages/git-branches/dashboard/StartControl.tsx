@@ -247,7 +247,7 @@ function Menu({ projectId, places, busy, onPick }: { projectId: string; places: 
   const rows = useMemo<Row[]>(
     () => [
       { value: 'main', label: main, pick: undefined, description: "The project's main branch, fetched fresh." },
-      { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: 'Your branch as committed on this machine; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.' },
+      { value: 'local', label: `My local branch ${local}`, pick: { kind: 'local' }, description: 'Your branch as committed on this computer; uncommitted edits are not carried. If the agent publishes, your commits that are not pushed go up with its branch.' },
       ...(own ?? []).map((branch): Row => ({ value: `branch:${branch}`, label: `${branch} (local)`, pick: { kind: 'branch', branch } })),
       ...(others ?? []).map((branch): Row => ({ value: `published:${branch}`, label: branch, pick: { kind: 'published', branch } })),
     ],

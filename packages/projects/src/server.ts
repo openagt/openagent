@@ -52,7 +52,7 @@ export const addProject = act(async (host: RpcComputerHost, { path }: { path: st
 
 /**
  * The folders in a folder of this computer, for the dashboard's own folder browser (#2818): Add a
- * project's "Folder on this machine", and "Search another folder…". `~` is the home folder.
+ * project's "Folder on this computer", and "Search another folder…". `~` is the home folder.
  */
 export const browseFolder = read(async (_host: RpcComputerHost, { path }: { path: string }): Promise<Browsed> => browse(path))
 
@@ -91,7 +91,7 @@ export const newProject = act(async (host: RpcComputerHost, { name }: { name: st
   const trimmed = typeof name === 'string' ? name.trim() : ''
   if (!PROJECT_NAME.test(trimmed)) return { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' }
   const path = join(homedir(), 'projects', trimmed)
-  if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this machine".` }
+  if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` }
   await mkdir(path, { recursive: true })
   const added = await addFolder(host, path)
   return added.ok ? { ...added, path } : added
@@ -108,7 +108,7 @@ export const removeProject = act(async (host: RpcComputerHost, { projectId, file
 })
 
 /** What Settings › Project says to a teammate, on a machine shared by a team: only the owner changes it. */
-export const OWNER_ONLY = "Only the machine's owner changes a project's name, description, logo and repos."
+export const OWNER_ONLY = "Only the computer's owner changes a project's name, description, logo and repos."
 
 /** Whether the caller may change a project's name, description, logo and repos: the machine's owner, or anyone with Team mode off. */
 const mayChange = (host: RpcComputerHost): boolean => host.caller === undefined || host.caller.owner

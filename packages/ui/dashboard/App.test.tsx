@@ -1337,7 +1337,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     expect(await findShown('All projects')).toBeTruthy()
     expect(await screen.findByText('No such project')).toBeTruthy()
-    expect(screen.getByText('No project is registered as "gone-123". It may have been removed, or the link may be from another machine.')).toBeTruthy()
+    expect(screen.getByText('No project is registered as "gone-123". It may have been removed, or the link may be from another computer.')).toBeTruthy()
     expect(screen.queryByText(/card for/)).toBeNull()
   })
 
