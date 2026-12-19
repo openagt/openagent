@@ -204,7 +204,8 @@ export interface AttentionItem {
   /**
    * A `note` about this computer that is an update of something on it (a coding agent's newer
    * version): the shell says it on the Settings gear, as OpenAgent's own, a dot while it is out and
-   * a badge while it installs (`updating`). Its `fix` opens the Settings entry its press is in.
+   * a badge while it installs (`updating`), and counts it on Settings' Updates row. Its press is in
+   * the module's part of Settings › Updates (`settings.updates`), which its `fix` opens.
    */
   update?: { updating?: true }
 }

@@ -17,6 +17,7 @@ import { useViewsAt } from './Places.js'
 import type { MountedView } from '../lib/use-modules.js'
 import { UpdateMark, UpdateTip } from './UpdateMark.js'
 import { noticeMark, noticeWords, useUpdateNotice } from '../lib/update-notice.js'
+import { CountBubble } from './ui/count-bubble.js'
 import { StateCell } from './ui/state.js'
 import { ScrollArea } from './ui/scroll-area.js'
 
@@ -131,11 +132,7 @@ export function ProjectRail({
                     </span>
                   )
                 )}
-                {count > 0 && (
-                  <span aria-hidden className="absolute -right-1 -bottom-1 flex h-5 min-w-5 items-center justify-center rounded-full border-[3px] border-sidebar bg-warning px-1 text-xs leading-none font-bold text-background tabular-nums">
-                    {count > 99 ? '99+' : count}
-                  </span>
-                )}
+                {count > 0 && <CountBubble count={count} className="absolute -right-1 -bottom-1 h-5 min-w-5 border-[3px] border-sidebar" />}
               </RailPress>
             )
           })}

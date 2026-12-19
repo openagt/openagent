@@ -206,6 +206,8 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
     const address = addressOfRemote((await originUrl(opts.home)) ?? '')
     return address?.startsWith('github.com/') ? `https://${address}` : undefined
   }
+  /** Each of `commits` by its place under main; none while another branch is followed, whose name is too long to name a commit by. */
+  const names = async (commits: string[]): Promise<(string | undefined)[]> => ((await followedBranch(opts.home)) === MAIN ? namesOf(opts.home, commits) : [])
   /** The commits `range` names, newest first, read as a list says them. */
   const log = async (range: string, max: number): Promise<UpdateChange[]> => {
     const out = await git(opts.home, ['log', '--format=%H%x1f%s%x1f%cI', `--max-count=${max}`, range]).catch(() => '')
@@ -214,10 +216,9 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
       .split('\n')
       .filter(line => line !== '')
       .map(line => line.split('\x1f'))
-    // Named by their place under main only: another branch's name is too long to name a commit by.
-    const names = (await followedBranch(opts.home)) === MAIN ? await namesOf(opts.home, commits.map(([id = '']) => id)) : []
+    const named = await names(commits.map(([id = '']) => id))
     return commits.map(([id = '', title = '', when = ''], index) => {
-      const name = names[index]
+      const name = named[index]
       return { id, ...(name !== undefined ? { name } : {}), title, ...(when ? { at: new Date(when).toISOString() } : {}), ...(at !== undefined ? { url: changeUrl(at, id, title) } : {}) }
     })
   }
@@ -225,6 +226,7 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
     from: 'checkout',
     running: () => headOf(opts.running),
     branch: () => followedBranch(opts.home),
+    name: async id => (await names([id]))[0],
     follow: branch => follow(opts.home, branch),
     async newest() {
       const branch = await followedBranch(opts.home)

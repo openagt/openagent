@@ -260,9 +260,9 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(within(list).getByText('main')).toBeTruthy()
   })
 
-  const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Coding agent', settings: 'agent' }, module: 'agent-driver' })
+  const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'agent-driver' })
 
-  test("a coding agent's newer version is the gear's too: the dot, its hover line opening Settings › Coding agent; installing, the badge", async () => {
+  test("a coding agent's newer version is the gear's too: the dot, its hover line opening Settings › Updates; installing, the badge", async () => {
     const onSettings = vi.fn()
     const { unmount } = withNotice({ updating: false, see: () => {}, others: [codex(false)] }, onSettings)
     const gear = screen.getByRole('link', { name: 'Settings, Codex 0.172.0 is out' })
@@ -270,9 +270,9 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     fireEvent.focus(gear)
     const tip = await screen.findByRole('tooltip')
     const line = within(tip).getByRole('link', { name: 'Codex 0.172.0 is out' })
-    expect(line.getAttribute('href')).toBe('/settings/agent')
+    expect(line.getAttribute('href')).toBe('/settings/updates')
     fireEvent.click(line)
-    expect(onSettings).toHaveBeenCalledWith('agent')
+    expect(onSettings).toHaveBeenCalledWith('updates')
     unmount()
     withNotice({ updating: false, see: () => {}, others: [codex(true)] })
     expect(screen.getByRole('link', { name: 'Settings, Updating Codex…' }).querySelector('[data-update-mark="updating"]')).toBeTruthy()
