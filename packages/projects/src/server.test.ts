@@ -51,7 +51,7 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
     assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, alreadyActivated: false, path })
     assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
     assert.equal(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: path, encoding: 'utf8' }).trim(), '1')
-    assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this machine".` })
+    assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` })
   } finally {
     if (before === undefined) delete process.env.HOME
     else process.env.HOME = before

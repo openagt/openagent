@@ -215,7 +215,7 @@ const canStart = (schedulerRuns: boolean): string => (schedulerRuns ? 'can start
 
 /** What a saved automation is and what the person has to do with it, in a sentence: a shared one is a file to commit that must reach where a run's checkout starts; one kept on this machine needs nothing. */
 export function savedWords(saved: { startsFrom: string; onThisMachine: boolean }, schedulerRuns: boolean): string {
-  if (saved.onThisMachine) return `It is kept on this machine alone: nothing to commit, and nobody else gets the row. Its row ${canStart(schedulerRuns)}. Its prompt is in the record of each run, which is shared where this project shares its records.`
+  if (saved.onThisMachine) return `It is kept on this computer alone: nothing to commit, and nobody else gets the row. Its row ${canStart(schedulerRuns)}. Its prompt is in the record of each run, which is shared where this project shares its records.`
   return `It is a file of yours, in this project, and nothing was committed for you. ${startsWhen(saved.startsFrom)}`
 }
 
@@ -237,14 +237,14 @@ export function editedWords(saved: { startsFrom: string }): string {
  * a change of theirs to commit when it is shared, and the rest on this machine.
  */
 export function keptWhereHint(opened: OpenedAutomation | undefined): string {
-  if (!opened) return 'Saved for you, in this project, on this machine. No tracked file changes.'
-  return opened.draft.onThisMachine ? `Kept on this machine alone, outside git: ${opened.file}.` : `Its words and its pace are in a skill file of this project, ${opened.file}: a change to them is yours to commit. The rest is saved on this machine.`
+  if (!opened) return 'Saved for you, in this project, on this computer. No tracked file changes.'
+  return opened.draft.onThisMachine ? `Kept on this computer alone, outside git: ${opened.file}.` : `Its words and its pace are in a skill file of this project, ${opened.file}: a change to them is yours to commit. The rest is saved on this computer.`
 }
 
 /** What a row says before its automation is removed, for the person to confirm: what is deleted, what of it can be brought back, and what stays. */
 export function removeWarning(command: { onThisMachine?: true; untracked?: true }): string {
   const rest = 'Its switch and your picks for it go with it. The records of its past runs stay.'
-  if (command.onThisMachine) return `Its file is deleted. It is kept on this machine alone, outside git, so it cannot be brought back. ${rest}`
+  if (command.onThisMachine) return `Its file is deleted. It is kept on this computer alone, outside git, so it cannot be brought back. ${rest}`
   if (command.untracked) return `Its skill file is deleted from your files in this project. It was never committed, so nobody else has it, and it cannot be brought back. ${rest}`
   return `Its skill file is deleted from your files in this project, and nothing is committed for you. Git can bring back only what you committed of it: a file never committed, or your last changes to it, cannot be brought back. Everyone else who has the project keeps the row until your deletion reaches them. ${rest}`
 }
@@ -267,7 +267,7 @@ export function removedWords(title: string, output: unknown): string {
 
 /** What the form says of where a draft will be saved, under its two choices. */
 export function whereHint(draft: AutomationDraft, schedulerRuns: boolean): string {
-  return draft.onThisMachine ? `Kept on this machine alone, outside git. The row starts switched off, and ${canStart(schedulerRuns)}.` : 'Saved as a skill file in this project, which you commit. The row starts switched off.'
+  return draft.onThisMachine ? `Kept on this computer alone, outside git. The row starts switched off, and ${canStart(schedulerRuns)}.` : 'Saved as a skill file in this project, which you commit. The row starts switched off.'
 }
 
 /** Where a saved automation's file has to get to before its row can start, in a sentence. */

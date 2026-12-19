@@ -1,4 +1,4 @@
-import { CalendarClock, Bell, Blocks, Bot, Code, FolderGit2, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
+import { CalendarClock, Bell, Blocks, Code, FolderGit2, IdCard, ShieldCheck, Users, type LucideIcon } from 'lucide-react'
 import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, useModuleHost, useProjects, useViewsAt } from '@openagt/ui/module'
 import { TIPS, type TipId } from '../src/seen.js'
 
@@ -23,9 +23,9 @@ export interface Tip {
 
 /** What a tip says, wherever it leads. */
 const WORDS: Record<TipId, Pick<Tip, 'icon' | 'name' | 'line' | 'about'>> = {
-  team: { icon: Users, name: 'Team mode', line: 'Share this machine with others', about: 'Your teammates sign in with GitHub and run agents on this machine, each with their own accounts.' },
+  team: { icon: Users, name: 'Team mode', line: 'Share this computer with others', about: 'Your teammates sign in with GitHub and run agents on this computer, each with their own accounts.' },
   'agent-account': { icon: ShieldCheck, name: 'GitHub account for agents', line: 'They can only do what you allow', about: 'Agents work as your-name-agent. It can only do what you allow, and main stays yours.' },
-  profiles: { icon: Bot, name: 'Agent profiles', line: 'Pick a saved setup in one press', about: 'Save a model, plugins and skills under a name. Pick it for a session with one press.' },
+  profiles: { icon: IdCard, name: 'Agent profiles', line: 'Pick a saved setup in one press', about: 'Save a model, plugins and skills under a name. Pick it for a session with one press.' },
   plugins: { icon: Blocks, name: 'Plugins', line: 'Tickets, a queue, a browser', about: 'Switch on Tickets, a Queue, a Browser for agents and more, once for all projects.' },
   automations: { icon: CalendarClock, name: 'Automations', line: 'Start agents on a schedule', about: 'Start agents on a schedule: every morning, or whenever there is work.' },
   repos: { icon: FolderGit2, name: 'Several repos in one project', line: 'App and docs in one session', about: 'An agent changes your app and your docs in one session.' },
@@ -53,7 +53,7 @@ export function useTips(projectId: string | undefined): Tip[] {
   const places: Record<TipId, Pick<Tip, 'press' | 'href' | 'go'> | undefined> = {
     team: settings('Open Team', TEAM_SETTINGS),
     'agent-account': settings('Add the account', ACCOUNTS_SETTINGS),
-    profiles: settings('Open Profiles', 'profiles'),
+    profiles: settings('Open Agent profiles', 'profiles'),
     plugins: settings('Open Plugins', PLUGINS_SETTINGS),
     automations: automationsOn ? { press: 'Open Automations', href: host.pageHref('automations'), go: () => host.openPage('automations') } : settings('Switch on', PLUGINS_SETTINGS),
     repos: project === undefined ? undefined : settings('Pick repos', PROJECT_SETTINGS, project),

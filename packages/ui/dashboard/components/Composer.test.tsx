@@ -137,7 +137,7 @@ function renderWithRowControl(over: Partial<Parameters<typeof Composer>[0]> = {}
 }
 
 describe('Composer (#721)', () => {
-  test('renders the commands menu and the submit button; with no host beside this machine, no "Runs on"', async () => {
+  test('renders the commands menu and the submit button; with no host beside this computer, no "Runs on"', async () => {
     renderComposer({ submitLabel: 'Start session', controlBox: LAUNCHER_BOX })
     // Commands have a visible surface (#948): the `/` menu stays the fast path, the button is
     // the discoverable one.
@@ -151,7 +151,7 @@ describe('Composer (#721)', () => {
     expect((screen.getByRole('button', { name: /Start session/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 
-  test(`a host the project's modules bring is offered in the menu's "Runs on", and picking it or this machine leaves the other unpicked (#2394)`, async () => {
+  test(`a host the project's modules bring is offered in the menu's "Runs on", and picking it or this computer leaves the other unpicked (#2394)`, async () => {
     withHost()
     render(
       <ModulesContext.Provider value={mountedOf()}>
@@ -164,8 +164,8 @@ describe('Composer (#721)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /^GitHub Actions/ }))
     await waitFor(() => expect(runOn.textContent).toBe('GitHub Actions'))
     await openMenu(runOn)
-    fireEvent.click(screen.getByRole('menuitem', { name: /^This machine/ }))
-    await waitFor(() => expect(runOn.textContent).toBe('This machine'))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^This computer/ }))
+    await waitFor(() => expect(runOn.textContent).toBe('This computer'))
   })
 
   test('in a session (#831) the row stays', () => {

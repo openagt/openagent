@@ -6,7 +6,7 @@ alone. `Default` is the one a run is on when none is picked; it is never removed
 
 What it brings:
 
-- **Settings › Profiles**: one row per profile,
+- **Settings › Agent profiles**: one row per profile,
   each edited in a dialog. The editor keeps the name and draws every module's control of the message
   box on the profile's options (`composer.control`, `in: 'profile'`), so a profile sets whatever a
   module lets a run pick: the accounts, the skills, the plugins its runs go without.

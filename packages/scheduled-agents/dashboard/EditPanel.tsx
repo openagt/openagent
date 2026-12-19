@@ -296,7 +296,7 @@ export function EditPanel({
     )
   }
 
-  const where = scheduled.onThisMachine ? 'on this machine' : 'on any machine that shares this repository'
+  const where = scheduled.onThisMachine ? 'on this computer' : 'on any computer that shares this repository'
   const skills = scheduled.every === undefined ? undefined : parseInterval(scheduled.every)
   const asSaid = scheduled.onThisMachine || scheduled.editable ? 'As it was saved' : 'As the skill says'
   return dialog(

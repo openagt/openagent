@@ -579,7 +579,7 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
   )
   if (agentId) {
     if (runState === 'unknown' || commitsState === 'unknown' || !run || run.source === 'pending') return waiting
-    if (run.source === 'gone') return line('This session’s changes are gone from this machine: its checkout was reclaimed and it left no branch or merged pull request here.')
+    if (run.source === 'gone') return line('This session’s changes are gone from this computer: its checkout was reclaimed and it left no branch or merged pull request here.')
   } else if (projectState === 'unknown') return waiting
   if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId ? 'This session changed no files.' : 'Nothing is changed in the project’s folder.')
 

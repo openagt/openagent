@@ -112,7 +112,7 @@ describe('ChangesPanel', () => {
     cleanup()
     readRun.mockResolvedValue({ source: 'gone' })
     render(<ChangesPanel projectId="p1" agentId="run-2" context={context} />)
-    await waitFor(() => expect(screen.getByText(/gone from this machine/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/gone from this computer/)).toBeTruthy())
     cleanup()
     readRun.mockResolvedValue({ source: 'pending' })
     render(<ChangesPanel projectId="p1" agentId="run-3" context={context} />)

@@ -51,6 +51,8 @@ describe('QueueCard', () => {
   test('says "Nothing queued." when no project has an entry, and names a project whose queue could not be read', async () => {
     render({ p1: [], p2: [] })
     expect(await screen.findByText('Nothing queued.')).toBeTruthy()
+    // Empty too, it leads to the page where a task is added.
+    expect(screen.getByRole('link', { name: 'Queue' })).toBeTruthy()
     cleanup()
     render({ p1: [LOGIN] })
     expect((await screen.findByRole('alert')).textContent).toBe('Could not read the queue of beta: no answer for p2: entries')

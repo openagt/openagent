@@ -7,7 +7,7 @@ import { CodeWords, Command } from './CodeWords.js'
 import { EditPanel } from './EditPanel.js'
 import { openedAutomation, type OpenedAutomation } from './automation-form.js'
 import { TICK_MS } from '../src/names.js'
-import { atOnce, atOnceWords, switchedOnWords, cannotRun, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, heldBy, notAsked, startedNow, type Answered, isOwn, pace, publishes, saysAtOnce, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, server, unlistedWords, type AgentModels, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Automations page: what starts by itself while nobody is at the keyboard. One part per
 // project the page is given (every project that has this package, or the one picked in the
@@ -295,12 +295,13 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                     </span>
                                     <div className="min-w-0 flex-1">
                                       <p className="truncate leading-5 max-md:line-clamp-2 max-md:whitespace-normal">
-                                        <span className="font-medium">{title}</span>
+                                        {/* Each is set off at its end, not at its start, so what opens a phone's second line stands under the name. */}
+                                        <span className="mr-1 font-medium">{title}</span>{' '}
                                         {/* What its runs do when they finish, in the words its dialog picks them by. */}
-                                        <Badge data-tag className="ml-2 align-[1px]">{publishes(scheduled)}</Badge>
+                                        <Badge data-tag className="mr-1 align-[1px]">{publishes(scheduled)}</Badge>{' '}
                                         {/* What it says it does, after its name and quieter, apart from it as a list's row sets its
                                             detail: cut with it at the row's end, and whole in its panel. */}
-                                        {scheduled.description && <span className="ml-3 text-muted-foreground">{scheduled.description}</span>}
+                                        {scheduled.description && <span className="text-muted-foreground">{scheduled.description}</span>}
                                       </p>
                                       <Stands host={host} project={row.project} scheduled={scheduled} stopped={schedulerStopped(row)} />
                                     </div>
@@ -585,7 +586,7 @@ function Stands({ host, project, scheduled, stopped }: { host: ModuleHost; proje
   const idle = scheduled.on && stopped !== undefined && cannotRun(scheduled) === undefined
   const decision = idle ? `Does not start: ${stopped.charAt(0).toLowerCase()}${stopped.slice(1)}` : decided(scheduled)
   // Switched on, and still not starting: its reason is said as a stopped scheduler's is.
-  const held = cannotRun(scheduled) !== undefined || (scheduled.on && heldBy(scheduled) !== undefined)
+  const held = cannotRun(scheduled) !== undefined || (scheduled.on && (heldBy(scheduled) !== undefined || checkFailed(scheduled)))
   // Who switched it on, where that was kept.
   const switcher = switchedOnWords(scheduled.switchedOn?.by)
   return (

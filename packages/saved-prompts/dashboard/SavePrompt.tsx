@@ -101,7 +101,7 @@ export function SavePrompt({ projectId, text, onDone }: UiPromptSaveProps) {
                 </button>
               ))}
             </div>
-            <span className="truncate">{whose === 'project' ? 'For everyone on this machine, in this project' : 'Yours alone, in every project'}</span>
+            <span className="truncate">{whose === 'project' ? 'For everyone on this computer, in this project' : 'Yours alone, in every project'}</span>
           </div>
         )}
         {error && (

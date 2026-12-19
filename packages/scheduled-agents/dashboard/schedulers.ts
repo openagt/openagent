@@ -174,7 +174,7 @@ export interface UnreadableSchedule {
 
 /** What the page says of something the scheduler could not list, in a sentence. */
 export function unlistedWords(unreadable: UnreadableSchedule): string {
-  return unreadable.own ? `The automation ${unreadable.skill}, kept on this machine, is not listed: ${unreadable.reason}` : `The schedule of the ${unreadable.skill} skill cannot be read, so it is not listed: ${unreadable.reason}`
+  return unreadable.own ? `The automation ${unreadable.skill}, kept on this computer, is not listed: ${unreadable.reason}` : `The schedule of the ${unreadable.skill} skill cannot be read, so it is not listed: ${unreadable.reason}`
 }
 
 /** One project's scheduler, as its `status` answered. */
@@ -541,7 +541,7 @@ export function cannotRun(command: Pick<SchedulerCommand, 'home' | 'runsOn' | 'a
 }
 
 /** That a skill is not yet where a run's checkout starts: not committed, with no remote; else not on that branch, as this clone or this machine last saw it. */
-const notYet = (ref: string, lastSeen: boolean): string => (ref === 'HEAD' ? 'Cannot start yet: its skill is not committed' : `Cannot start yet: its skill is not on ${ref}${lastSeen ? ', as this machine last saw it' : ''}`)
+const notYet = (ref: string, lastSeen: boolean): string => (ref === 'HEAD' ? 'Cannot start yet: its skill is not committed' : `Cannot start yet: its skill is not on ${ref}${lastSeen ? ', as this computer last saw it' : ''}`)
 
 const notThere = (agent: string, dir: string): string => `Cannot start on ${agent}: its skill is not in ${dir}`
 
@@ -555,6 +555,11 @@ export function heldBy(command: Pick<SchedulerCommand, 'decision'>): 'every star
   const held = /^(not on \S+|not ready: |quota: )/.exec(command.decision?.outcome ?? '')
   if (!held) return undefined
   return held[1] === 'quota: ' ? 'quota' : 'every start'
+}
+
+/** Whether the scheduler's last look could not ask a row's check whether there is work: it starts nothing until that is put right. */
+export function checkFailed(command: Pick<SchedulerCommand, 'decision'>): boolean {
+  return command.decision?.outcome.startsWith('check failed: ') ?? false
 }
 
 /** One decision of the scheduler, a tick's or the answer to "Run now", for a person; nothing for one the row already says in another place: that it is switched off, that it started. A wait that is not over is said by {@link decided}, which knows the row. */

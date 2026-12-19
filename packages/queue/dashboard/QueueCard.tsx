@@ -42,9 +42,9 @@ export function QueueCard({ projects }: UiCardProps) {
       action={
         <>
           {single && !mobile && <BatchStart read={single} names={names} starts={starts} />}
-          {state !== 'unknown' && shown.length > 0 && (
+          {state !== 'unknown' && (
             <PageLink href={host.pageHref('queue')} onOpen={() => host.openPage('queue')}>
-              All {waiting} waiting
+              {shown.length > 0 ? `All ${waiting} waiting` : 'Queue'}
             </PageLink>
           )}
         </>

@@ -383,6 +383,7 @@ function NoAccounts({ href, onAdd }: { href: string; onAdd: () => void }) {
   return (
     <div className="flex flex-col items-center py-4 text-center">
       <p className="text-sm font-medium">No accounts of yours here</p>
+      <p className="mt-1 text-xs text-muted-foreground">Add one to see how much of its limits is used.</p>
       <ButtonLink variant="secondary" className="mt-3" href={href} onGo={onAdd}>
         Add an account
       </ButtonLink>

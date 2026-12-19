@@ -20,6 +20,7 @@ import { isMobileScreen, useIsMobile } from '../lib/use-mobile.js'
 import { useNarrow } from '../lib/use-narrow.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { pressed, shortcutKeys, type ShortcutId } from '../lib/shortcut.js'
+import { KeyCaps } from './ShortcutList.js'
 
 // The side panel beside the chat, as Claude Code on the web has it: tabs at its top, one per thing
 // it shows (what the installed modules add: Changes, Files, the Browser; the project's surfaced
@@ -351,14 +352,14 @@ function TabButton({ pane, current }: { pane: Pane; current: boolean }) {
   )
 }
 
-/** What a pane's entry says after its name: its count, then its shortcut. */
+/** What a pane's entry says after its name: its count, then its shortcut, but on a touch screen, which has no keys. */
 function PaneEntryEnd({ pane }: { pane: Pane }) {
   const { counts } = useContext(PanesContext)
   const count = counts[pane.id]
   return (
     <>
       {count !== undefined && <span className="text-xs">{count}</span>}
-      {pane.key !== undefined && <kbd className="ml-auto pl-4 font-sans text-xs text-muted-foreground">{shortcutKeys(pane.key).join('')}</kbd>}
+      {pane.key !== undefined && <span className="ml-auto pl-4 pointer-coarse:hidden"><KeyCaps keys={shortcutKeys(pane.key)} /></span>}
     </>
   )
 }

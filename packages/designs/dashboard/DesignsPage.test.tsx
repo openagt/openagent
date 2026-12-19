@@ -56,6 +56,13 @@ describe('the Designs page', () => {
     expect(screen.getByText('Order history')).toBeTruthy()
   })
 
+  test('with no design, its one line says how one is made, with nothing to filter or search', async () => {
+    renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, designsHost(name => (name === 'list' ? [] : null)))
+    expect(await screen.findByText(/^No design yet\./)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Picked/ })).toBeNull()
+    expect(screen.queryByLabelText('Search designs')).toBeNull()
+  })
+
   test('New design starts an empty design and opens it, where its first board is chosen', async () => {
     const host = designsHost(name => (name === 'list' ? DESIGNS : name === 'create' ? { ok: true, folder: '2026-12-13_untitled-design' } : null))
     renderWithHost(<DesignsPage projects={[{ id: 'p', name: 'shop' }]} />, host)

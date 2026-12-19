@@ -115,6 +115,13 @@ describe('the Automations card of the Overview', () => {
     expect(screen.getByText('/post-merge-cleanup').previousElementSibling!.className).not.toMatch(/bg-success/)
   })
 
+  test('a row whose check failed at the last look has no green dot either: it starts nothing until that is put right', async () => {
+    const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome: 'check failed: gh: not found' }] } } }))
+    show(host, [GEMSTACK])
+    expect((await screen.findByText('Check failed: gh: not found')).closest('[title]')!.className).toMatch(/text-warning/)
+    expect(screen.getByText('/post-merge-cleanup').previousElementSibling!.className).not.toMatch(/bg-success/)
+  })
+
   test('"Run now" is offered on a row only where the last look did not hold every start back; the quota holds back only the scheduler\'s own', async () => {
     for (const [outcome, offered] of [['not ready: `claude` not found', false], ["not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there", false], ['quota: Current week is 99% used', true]] as const) {
       const { host } = hostAnswering(() => ({ ok: true, output: { ...RAN, lastTick: { at: STATUS.lastTick.at, decisions: [{ command: 'post-merge-cleanup', outcome }] } } }))

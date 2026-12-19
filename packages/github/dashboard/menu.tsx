@@ -36,7 +36,7 @@ const createRepository: UiActionAt<'project.menu'> = {
     return {
       confirm: {
         title: 'Create a private repository on GitHub?',
-        description: `This creates the private repository ${repository} on your GitHub account and pushes this project to it. The project’s code leaves this machine.`,
+        description: `This creates the private repository ${repository} on your GitHub account and pushes this project to it. The project’s code leaves this computer.`,
         confirmLabel: 'Create and push',
       },
     }

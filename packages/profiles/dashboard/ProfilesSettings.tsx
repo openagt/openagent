@@ -26,14 +26,14 @@ import {
 import { DEFAULT_PROFILE } from '@openagt/hooks'
 import { removeProfile, saveProfile, useProfiles, type Profile, type RunOptions } from './calls.js'
 
-// Settings › Profiles (#2394): a profile is a name and a saved set of run options, made once and used
+// Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. One row per profile, Default first, each edited in a dialog over the
 // page: its name, and its run options as the message box's controls draw them, every module's
 // (`composer.control`, `in: 'profile'`), so a profile can set whatever a module lets a run pick. The
 // profiles are kept with the person, through the store; a
 // computer without what a profile names runs it without that.
 
-/** Settings › Profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */
+/** Settings › Agent profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */
 export function ProfilesSettings() {
   const host = useModuleHost()
   const { read, state, failing, reload } = useProfiles(host)
@@ -65,7 +65,7 @@ export function ProfilesSettings() {
       <Slot of={{ state, value: read, failing }} shape={<PanelShape />}>
         {read =>
           read && (
-            <Panel aria-label="Profiles">
+            <Panel aria-label="Agent profiles">
               {read.profiles.map(profile => (
                 <ProfileRow key={profile.id} host={host} profile={profile} onChanged={reload} onRemoved={() => void (removed.current = profile.id)} {...(profile.id === made.current ? { editRef: madeEdit } : {})} />
               ))}

@@ -79,7 +79,8 @@ describe('ChatPane', () => {
   test('a column beside the chat stands under the top bar, which then runs over both, as Claude Code\'s over its details; what is in the bar runs to the window\'s edge either way', () => {
     render(<ChatPane top={<b>top bar</b>} bottom={<b>message box</b>} side={<p>activity</p>}><p>chat</p></ChatPane>)
     const column = screen.getByRole('complementary', { name: 'Activity panel' })
-    expect(column.className.split(' ')).toEqual(expect.arrayContaining(['mt-11', 'w-80', 'border-l']))
+    // Under the bar however tall it is: with the session's details open it has a second row.
+    expect(column.className.split(' ')).toEqual(expect.arrayContaining(['mt-(--chat-head)', 'w-80', 'border-l']))
     expect(screen.getByTestId('chat-top').className.split(' ')).toEqual(expect.arrayContaining(['right-0']))
     expect(screen.getByTestId('chat-top-row').className).toBe('')
     expect(document.body.textContent).toBe('top barchatmessage boxactivity')

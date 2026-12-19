@@ -84,7 +84,7 @@ describe('Settings › Profile', () => {
     expect(await screen.findByText('GitHub has no user nobody-here')).toBeTruthy()
   })
 
-  test('on a machine shared by a team: the name and picture of the GitHub sign-in, nothing to type', async () => {
+  test('on a computer shared by a team: the name and picture of the GitHub sign-in, nothing to type', async () => {
     shell.person = shell.shown = { name: 'Rom', login: 'brillout', avatar: 'https://avatars.githubusercontent.com/u/1005638?v=4', team: true }
     render()
     expect(await screen.findByText('Signed in with GitHub as @brillout.')).toBeTruthy()

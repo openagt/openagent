@@ -66,7 +66,7 @@ test('the owner, or anyone on a machine with no team, starts the update; a teamm
   const openAgentUpdate = updater()
   setDashboardContext(testDashboardContext({ openAgentUpdate }))
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  await assert.rejects(asCaller(teammate, () => startOpenAgentUpdate()), /Only the machine's owner updates OpenAgent/)
+  await assert.rejects(asCaller(teammate, () => startOpenAgentUpdate()), /Only the computer's owner updates OpenAgent/)
   assert.equal(openAgentUpdate.asked, 0)
   assert.deepEqual(await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => startOpenAgentUpdate()), { step: 'checking' })
   assert.deepEqual(await startOpenAgentUpdate(), { step: 'checking' })
@@ -78,7 +78,7 @@ test('the owner picks the branch a checkout follows (#2855), trimmed, and it upd
   const openAgentUpdate = updater()
   setDashboardContext(testDashboardContext({ openAgentUpdate }))
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  await assert.rejects(asCaller(teammate, () => followUpdateBranch('agent-secure-mode')), /Only the machine's owner updates OpenAgent/)
+  await assert.rejects(asCaller(teammate, () => followUpdateBranch('agent-secure-mode')), /Only the computer's owner updates OpenAgent/)
   assert.deepEqual(openAgentUpdate.followed, [])
   assert.equal(openAgentUpdate.asked, 0)
   assert.deepEqual(await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => followUpdateBranch(' agent-secure-mode ')), { step: 'checking' })
@@ -94,7 +94,7 @@ test('updating automatically: on until the owner switches it off, null with noth
   setDashboardContext(testDashboardContext({ openAgentUpdate: updater() }))
   assert.equal(await onUpdateAutomatically(), true)
   const teammate = { login: 'rom', owner: false, teamOwner: 'dan' }
-  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(false)), /Only the machine's owner updates OpenAgent/)
+  await assert.rejects(asCaller(teammate, () => setUpdateAutomatically(false)), /Only the computer's owner updates OpenAgent/)
   assert.equal(await onUpdateAutomatically(), true)
   await asCaller({ login: 'dan', owner: true, teamOwner: 'dan' }, () => setUpdateAutomatically(false))
   assert.equal(await asCaller(teammate, () => onUpdateAutomatically()), false, "the machine's, the same for all")

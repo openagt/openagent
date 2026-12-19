@@ -147,19 +147,19 @@ export type Fact = ReactNode | { fact: ReactNode; className: string }
  * since the run stands 16 px out to its left and cuts that margin off, where a dot that would open a line stands. A fact
  * a narrow screen does not draw takes its dot along. A fact that is nothing (`false`, `''`, `undefined`) is left out.
  * `lead` (a badge) opens the run with no dot after it. `oneLine`: the run keeps to one line, and its last fact's words
- * give way.
+ * give way; on a phone, whose line is too short for that, it wraps as any other.
  */
 export function Facts({ facts, lead, oneLine = false, className }: { facts: Fact[]; lead?: ReactNode; oneLine?: boolean; className?: string }) {
   const shown = facts.filter(fact => fact !== undefined && fact !== null && fact !== false && fact !== '')
   return (
-    <span className={cn('-ml-4 flex min-w-0 items-center [clip-path:inset(0_0_0_1rem)]', !oneLine && 'flex-wrap', className)}>
+    <span className={cn('-ml-4 flex min-w-0 items-center [clip-path:inset(0_0_0_1rem)]', oneLine ? 'max-md:flex-wrap' : 'flex-wrap', className)}>
       {lead !== undefined && <span className="-mr-2 flex shrink-0 pl-4">{lead}</span>}
       {shown.map((fact, index) => {
         const own = typeof fact === 'object' && fact !== null && !isValidElement(fact) && 'fact' in fact ? fact : { fact, className: undefined }
         // The first fact has no dot before it, but with a lead, whose dot stands unseen as its gap.
         const dot = index > 0 || lead !== undefined
         return (
-          <span key={index} className={cn('min-w-0 max-w-full whitespace-nowrap', oneLine ? 'flex items-center not-last:shrink-0' : 'truncate', !dot && 'pl-4', own.className)}>
+          <span key={index} className={cn('min-w-0 max-w-full whitespace-nowrap', oneLine ? 'flex items-center md:not-last:shrink-0' : 'truncate', !dot && 'pl-4', own.className)}>
             {dot && (
               <span aria-hidden className={cn('inline-block w-4 shrink-0 text-center', index === 0 && 'invisible')}>
                 ·
@@ -264,7 +264,7 @@ export function PanelRow({ state, before, title, titleHint, details, meta = [], 
           ) : (
             named
           )}
-          {/* One line: every part but the last is said whole and the last gives way, cut with "…". */}
+          {/* One line: every part but the last is said whole and the last gives way, cut with "…". On a phone they wrap. */}
           {parts.length > 0 && <Facts facts={parts} className="mt-1 text-xs text-faint-foreground" oneLine />}
           {under !== undefined && <span className="mt-1 block text-xs">{under}</span>}
         </span>

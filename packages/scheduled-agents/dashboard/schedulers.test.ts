@@ -9,7 +9,7 @@ const OTHER = { id: 'p2', name: 'other' }
 const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
 
 describe('a scheduler row, from what status printed', () => {
-  test("each scheduled command carries this machine's switch and publish pick, off until switched on here and a pull request for review until picked here, what its skill says it does, and the last tick's decision for it", () => {
+  test("each scheduled command carries this computer's switch and publish pick, off until switched on here and a pull request for review until picked here, what its skill says it does, and the last tick's decision for it", () => {
     const row = schedulerRow(GEMSTACK, STATUS)
     expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, unreadable: [] })
     expect(row.commands).toEqual([
@@ -32,7 +32,7 @@ describe('a scheduler row, from what status printed', () => {
     expect(row.commands.map(c => [c.command, c.switchedOn])).toEqual([['post-merge-cleanup', { at: '2026-10-03T08:00:00.000Z', by: { login: 'rom', agent: 'run-7' } }], ['work-queue', undefined]])
   })
 
-  test("a scheduled command carries the pace a person set for it on this machine", () => {
+  test("a scheduled command carries the pace a person set for it on this computer", () => {
     const since = '2026-10-08T07:00:00.000Z'
     const row = schedulerRow(GEMSTACK, { ...STATUS, paces: { 'post-merge-cleanup': { every: '2d', at: '10:00', since }, 'work-queue': { work: true }, gone: { every: '1h', since } } })
     expect(row.commands.map(c => [c.command, c.pace])).toEqual([['post-merge-cleanup', { every: '2d', at: '10:00', since }], ['work-queue', { work: true }]])
@@ -59,7 +59,7 @@ describe('a scheduler row, from what status printed', () => {
     expect(schedulerRow(GEMSTACK, { on: true, running: true, lastTick: tick }).commands).toEqual([])
   })
 
-  test("a command the tick lists as this machine's is an automation kept here: its row is named without a slash, since nobody types it as a command", () => {
+  test("a command the tick lists as this computer's is an automation kept here: its row is named without a slash, since nobody types it as a command", () => {
     const row = schedulerRow(GEMSTACK, { on: true, running: true, schedule: [{ command: 'answer-comments', when: 'gh api comments', onThisMachine: true }, { command: 'work-queue', when: 'npx queue', onThisMachine: 'yes' }] })
     expect(row.commands.map(c => [c.command, c.onThisMachine, rowTitle(c)])).toEqual([
       ['answer-comments', true, 'answer-comments'],
@@ -88,7 +88,7 @@ describe('a scheduler row, from what status printed', () => {
     ])
   })
 
-  test('a row a person made with "New automation" is told from a skill of the project: its file reads as the tool writes one, or it is kept on this machine alone', () => {
+  test('a row a person made with "New automation" is told from a skill of the project: its file reads as the tool writes one, or it is kept on this computer alone', () => {
     expect([isOwn({}), isOwn({ editable: true }), isOwn({ onThisMachine: true }), isOwn({ editable: true, onThisMachine: true })]).toEqual([false, true, true, true])
   })
 
@@ -102,7 +102,7 @@ describe('a scheduler row, from what status printed', () => {
     ])
   })
 
-  test("what is not listed: a skill whose schedule cannot be read, and an automation kept on this machine, each said in its own words; the last tick's line about one is no decision of a command of that name; an entry that is not what the command promises is none", () => {
+  test("what is not listed: a skill whose schedule cannot be read, and an automation kept on this computer, each said in its own words; the last tick's line about one is no decision of a command of that name; an entry that is not what the command promises is none", () => {
     const row = schedulerRow(GEMSTACK, {
       on: true,
       running: true,
@@ -131,7 +131,7 @@ describe('a scheduler row, from what status printed', () => {
     ])
     expect(row.unreadable.map(unlistedWords)).toEqual([
       'The schedule of the triage skill cannot be read, so it is not listed: unknown key evry',
-      'The automation plan, kept on this machine, is not listed: a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want',
+      'The automation plan, kept on this computer, is not listed: a skill of the project has this name too: rename or remove .scheduler/automations/plan.md, then switch on what you want',
     ])
     expect(row.commands[0]!.decision).toEqual({ command: 'plan', outcome: 'started 2026-10-03T10-00-00-000Z', run: '2026-10-03T10-00-00-000Z' })
   })
@@ -186,7 +186,7 @@ describe('in words', () => {
     expect(pace({ ...base, every: '2y' })).toBe('Every 2y')
   })
 
-  test("the pace in force is this machine's where a person set one: its interval, a time of day, or whenever there is work; a pick that cannot be followed leaves the skill's", () => {
+  test("the pace in force is this computer's where a person set one: its interval, a time of day, or whenever there is work; a pick that cannot be followed leaves the skill's", () => {
     const skill = { command: 'a', on: true, publish: 'pr' as const, ...MADE, every: '6h', when: 'x', waitsFor: 'when a ticket has no plan' }
     const since = '2026-10-08T07:00:00.000Z'
     expect(pace({ ...skill, pace: { every: '30m', since } })).toBe('Every 30 minutes at most, when a ticket has no plan')
@@ -260,7 +260,7 @@ describe('in words', () => {
     expect(decided({ ...waiting, on: false }, now)).toBeUndefined()
   })
 
-  test("how many agents at once: this machine's number, else the skill's, one when it says none; the Edit box's draft reads as the words of the `agents` command", () => {
+  test("how many agents at once: this computer's number, else the skill's, one when it says none; the Edit box's draft reads as the words of the `agents` command", () => {
     const base = { command: 'a', on: true, publish: 'pr' as const, ...MADE }
     expect(atOnce(base)).toBe(1)
     expect(atOnce({ ...base, skillAgents: 2 })).toBe(2)
@@ -280,7 +280,7 @@ describe('in words', () => {
     expect(agentsArgs({ kind: 'own', count: '99' })).toEqual(['99'])
   })
 
-  test("a scheduled command carries its skill's number of agents at once when it is more than one, and the number a person set on this machine", () => {
+  test("a scheduled command carries its skill's number of agents at once when it is more than one, and the number a person set on this computer", () => {
     const row = schedulerRow(GEMSTACK, {
       ...STATUS,
       agents: { 'post-merge-cleanup': 3, 'work-queue': 0, gone: 2 },
@@ -289,7 +289,7 @@ describe('in words', () => {
     expect(row.commands.map(c => [c.command, c.skillAgents, c.agents])).toEqual([['post-merge-cleanup', 2, 3], ['work-queue', undefined, undefined]])
   })
 
-  test("a row carries the coding agent it is made for, the model its skill names, the agents that can run it, and this machine's picks of either; a row that says none of it reads as made for Claude Code, which either agent can run", () => {
+  test("a row carries the coding agent it is made for, the model its skill names, the agents that can run it, and this computer's picks of either; a row that says none of it reads as made for Claude Code, which either agent can run", () => {
     const schedule = [
       { command: 'update-tickets', every: '15m', agent: 'claude-code', model: 'haiku', modelAgent: 'claude-code', able: ['claude-code'] },
       { command: 'review', every: '1d', agent: 'codex', model: 'gpt-5.5', modelAgent: 'codex', able: ['claude-code', 'codex'] },
@@ -387,7 +387,7 @@ describe('in words', () => {
     const unpublished = "not on origin/main: a run's checkout starts from origin/main, and the command's skill is not there"
     expect(said(unpublished)).toBe('Cannot start yet: its skill is not on origin/main')
     expect(said(unpublished, { on: false })).toBeUndefined()
-    expect(said("not on origin/main as this clone last saw it: a run's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main, as this machine last saw it')
+    expect(said("not on origin/main as this clone last saw it: a run's checkout starts from origin/main, and the command's skill is not there")).toBe('Cannot start yet: its skill is not on origin/main, as this computer last saw it')
     expect(said("not on HEAD: a run's checkout starts from HEAD, and the command's skill is not there")).toBe('Cannot start yet: its skill is not committed')
     // The same words for what "Run now" answered, which is a decision with no row's switch to read.
     expect([outcomeWords('not due'), outcomeWords(unpublished), outcomeWords(elsewhere), outcomeWords('not ready: offline'), outcomeWords(undefined)]).toEqual(['Nothing waiting now', 'Cannot start yet: its skill is not on origin/main', 'Cannot start on Codex: its skill is not in .agents/skills', 'Not ready: offline', undefined])
@@ -435,7 +435,7 @@ describe('when a row that is on starts next', () => {
     expect(nextStart(timed, now)).toBe("Starts at the scheduler's next look")
   })
 
-  test('a pace set on this machine stands in for the skill\'s; with a time of day the next start is that time, as a day and an hour', () => {
+  test('a pace set on this computer stands in for the skill\'s; with a time of day the next start is that time, as a day and an hour', () => {
     expect(nextStart({ ...work, pace: { every: '1h', since: '' }, lastRun: ago(3 * HOUR) }, now)).toBe('Starts when there is work')
     const since = new Date(2026, 9, 1, 9, 0).toISOString()
     expect(nextStart({ ...work, pace: { every: '1d', at: '10:00', since }, lastRun: { id: 'r', at: new Date(2026, 9, 8, 10, 5).toISOString() } }, now)).toBe('Next start tomorrow 10:00, if there is work')

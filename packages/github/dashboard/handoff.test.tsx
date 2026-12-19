@@ -133,7 +133,7 @@ describe('the presses', () => {
     const asked = await create!.offer!(host, { projectId: 'p1' } as never)
     expect(asked?.confirm).toEqual({
       title: 'Create a private repository on GitHub?',
-      description: 'This creates the private repository octo/shop on your GitHub account and pushes this project to it. The project’s code leaves this machine.',
+      description: 'This creates the private repository octo/shop on your GitHub account and pushes this project to it. The project’s code leaves this computer.',
       confirmLabel: 'Create and push',
     })
     call.mockImplementation(async () => ({ ok: true, output: {} }))

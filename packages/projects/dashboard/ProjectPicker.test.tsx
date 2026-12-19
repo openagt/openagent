@@ -395,7 +395,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a project…' }))
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
     const dialog = within(await screen.findByRole('dialog', { name: 'Add a project' }))
-    fireEvent.click(dialog.getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(dialog.getByRole('option', { name: /^Folder on this computer/ }))
     fireEvent.click(await dialog.findByRole('option', { name: /notes/ }))
     expect(await screen.findByText('Do you trust this repository?')).toBeTruthy()
   })
@@ -451,7 +451,7 @@ describe('SidebarProject', () => {
 
   test("the rail's + opens a dialog: where a project starts from, and a search over the repos that could be one", async () => {
     renderAdd()
-    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryYour repos, and the accounts shared with you', 'Git URLClone from any address', 'Folder on this machineCode that\u2019s already here', 'New projectAn empty repo from a name'])
+    expect(dialog().getAllByRole('option').map(said)).toEqual(['GitHub repositoryYour repos, and the accounts shared with you', 'Git URLClone from any address', 'Folder on this computerCode that\u2019s already here', 'New projectAn empty repo from a name'])
     fireEvent.change(dialog().getByRole('combobox', { name: 'Search repos' }), { target: { value: 'v' } })
     await dialog().findByRole('option', { name: /vike/ })
     expect(dialog().queryByRole('option', { name: /alpha/ })).toBeNull()
@@ -467,13 +467,13 @@ describe('SidebarProject', () => {
     expect(onAdded).toHaveBeenCalledWith(ALPHA.id)
   })
 
-  test('GitHub repository lists the repos the accounts reach; Folder on this machine is the folder browser, at the home folder; Escape steps back, then closes', async () => {
+  test('GitHub repository lists the repos the accounts reach; Folder on this computer is the folder browser, at the home folder; Escape steps back, then closes', async () => {
     renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^GitHub repository/ }))
     await dialog().findByRole('option', { name: /suleimansh\/agent/ })
     expect(dialog().queryByRole('option', { name: /vike/ })).toBeNull()
     fireEvent.keyDown(dialog().getByRole('combobox', { name: 'Search repos' }), { key: 'Escape' })
-    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
     expect((dialog().getByRole('combobox', { name: 'Folder' }) as HTMLInputElement).value).toBe('~/')
     await dialog().findByRole('option', { name: 'oss' })
     expect(dialog().getAllByRole('option').map(said)).toEqual(['..', 'notesGit repo', 'oss'])
@@ -488,7 +488,7 @@ describe('SidebarProject', () => {
   test('the home folder is no project: Add is off there and says why; a folder in it is asked the trust question', async () => {
     addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
     renderAdd()
-    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
     await dialog().findByText(HOME_REFUSED)
     expect((dialog().getByRole('button', { name: 'Add' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(dialog().getByRole('option', { name: 'oss' }))
@@ -505,7 +505,7 @@ describe('SidebarProject', () => {
   test('a repo picked there is asked the trust question, and once it is a project, it is the one shown', async () => {
     addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
     const { onAdded, rerender } = renderAdd()
-    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this machine/ }))
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
     fireEvent.click(await dialog().findByRole('option', { name: 'oss' }))
     fireEvent.click(await dialog().findByRole('option', { name: /vike/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'I trust it, add it' }))

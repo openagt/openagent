@@ -296,7 +296,7 @@ function TakerLine({ projectId, takers }: { projectId: string; takers: Takers })
   const change = (
     <>
       {' '}
-      Change it in{' '}
+      {known?.on ? CHANGE : LET}{' '}
       <a href={host.pageHref(segment, [], projectId)} onClick={inPlace(() => host.openPage(segment, [], projectId))} className="font-medium text-primary pointer-fine:hover:underline">
         {label}
       </a>
@@ -308,7 +308,7 @@ function TakerLine({ projectId, takers }: { projectId: string; takers: Takers })
   if (known === undefined)
     return (
       <span aria-hidden className="invisible">
-        {WAITS} Change it in {label}.
+        {WAITS} {LET} {label}.
       </span>
     )
   // Said in plain words: the command's name is Automations' to say.
@@ -328,6 +328,10 @@ function capitalised(words: string): string {
 
 /** What the queue's line says while nothing takes from it by itself. */
 const WAITS = 'Entries wait here until you start them.'
+
+/** What leads to the page where a person has agents take from the queue by themselves; and, once they do, where that is changed. */
+const LET = 'Have agents take them by themselves in'
+const CHANGE = 'Change it in'
 
 /** Where an entry came from, where it names something: a ticket, a web address, a file. A typed entry names nothing. */
 function origin(entry: string): string | undefined {

@@ -150,7 +150,7 @@ export function AutomationForm({
               <span className="text-xs text-muted-foreground">a file you commit, for everyone</span>
             </RadioGroupOption>
             <RadioGroupOption value="machine">
-              Only on this machine
+              Only on this computer
               <span className="text-xs text-muted-foreground">nothing to commit, for you alone</span>
             </RadioGroupOption>
           </RadioGroup>

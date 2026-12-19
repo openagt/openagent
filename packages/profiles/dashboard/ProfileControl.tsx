@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Bot, Settings2 } from 'lucide-react'
+import { IdCard, Settings2 } from 'lucide-react'
 import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, cn, tellNextRunPicked, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
 import { DEFAULT_PROFILE } from '@openagt/hooks'
 import { PROFILES_SETTINGS, pickProfile, useProfiles } from './calls.js'
@@ -8,7 +8,7 @@ import { PROFILES_SETTINGS, pickProfile, useProfiles } from './calls.js'
  * The "Profile" line of the gear's menu under the message box, its first (`composer.control` at
  * `setup`): which profile the session is on, by name. Its options are the session's where the
  * session picks none. In the launcher it picks the profile of every next run on this computer,
- * saved as the computer's pick, and "Manage profiles…" opens Settings › Profiles; in a session it says
+ * saved as the computer's pick, and "Manage profiles…" opens Settings › Agent profiles; in a session it says
  * the profile the session's record names, and offers none; in a profile's editor it is not drawn.
  * Drawn once the profiles are read, so the name lands whole.
  */
@@ -37,7 +37,7 @@ function PickedProfile({ say, busy }: UiComposerControlProps) {
     <>
       <Said say={say} name={on?.name} />
       {read && on && (
-        <SetupLine icon={<Bot aria-hidden />} label="Profile" value={<span className="truncate">{on.name}</span>} disabled={busy} className="min-w-[14rem]">
+        <SetupLine icon={<IdCard aria-hidden />} label="Profile" value={<span className="truncate">{on.name}</span>} disabled={busy} className="min-w-[14rem]">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Profile</DropdownMenuLabel>
             {read.profiles.map(profile => (
@@ -71,7 +71,7 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
   return (
     <>
       <Said say={say} name={name} />
-      {name !== undefined && <SetupSaid icon={<Bot aria-hidden />} label="Profile" value={<span className="truncate">{name}</span>} tip={`This session is on the profile ${name}: its accounts, and the project skills it gets`} />}
+      {name !== undefined && <SetupSaid icon={<IdCard aria-hidden />} label="Profile" value={<span className="truncate">{name}</span>} tip={`This session is on the profile ${name}: its accounts, and the project skills it gets`} />}
     </>
   )
 }

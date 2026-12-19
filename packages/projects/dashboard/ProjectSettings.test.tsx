@@ -220,10 +220,10 @@ test("the description is saved trimmed, its lines kept; empty, the field shows w
 })
 
 test("a change the server refuses says why and shows nothing changed", async () => {
-  changeIdentity.mockResolvedValue({ ok: false, error: "Only the machine's owner changes a project's name, description, logo and repos." })
+  changeIdentity.mockResolvedValue({ ok: false, error: "Only the computer's owner changes a project's name, description, logo and repos." })
   shown()
   fireEvent.click(await screen.findByRole('button', { name: 'Remove github.com/vikejs/vike' }))
-  expect(await screen.findByText("Only the machine's owner changes a project's name, description, logo and repos.")).toBeTruthy()
+  expect(await screen.findByText("Only the computer's owner changes a project's name, description, logo and repos.")).toBeTruthy()
   expect(screen.getByText('vikejs/vike')).toBeTruthy()
   expect(changes).toEqual([])
 })
@@ -231,7 +231,7 @@ test("a change the server refuses says why and shows nothing changed", async () 
 test("a teammate sees the project's name, description, logo and repos, and changes none of them", async () => {
   readIdentityRights.mockResolvedValue({ mayChange: false })
   shown()
-  expect(await screen.findByText(/Only the owner of this machine changes them\./)).toBeTruthy()
+  expect(await screen.findByText(/Only the owner of this computer changes them\./)).toBeTruthy()
   expect((screen.getByLabelText('Name') as HTMLInputElement).disabled).toBe(true)
   expect((screen.getByLabelText('Description') as HTMLTextAreaElement).disabled).toBe(true)
   expect(screen.getAllByRole('radio').every(swatch => (swatch as HTMLButtonElement).disabled)).toBe(true)

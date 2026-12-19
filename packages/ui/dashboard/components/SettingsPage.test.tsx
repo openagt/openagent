@@ -130,13 +130,13 @@ describe('Settings › Appearance, its pictures and swatches', () => {
     await waitFor(() => expect(picked('Theme')).toEqual(['Dark']))
   })
 
-  test("the primary colour's swatches, the colours' own first", async () => {
+  test("the primary colour's swatches, the default first", async () => {
     prefsRead.mockResolvedValueOnce({ accent: 'green' })
     refreshPreferences()
     open('appearance')
     await waitFor(() => expect(picked('Primary colour')).toEqual(['Green']))
     const names = within(screen.getByRole('radiogroup', { name: 'Primary colour' })).getAllByRole('radio').map(radio => radio.getAttribute('aria-label'))
-    expect(names.slice(0, 3)).toEqual(['The colours’ own', 'Amber', 'Blue'])
+    expect(names.slice(0, 3)).toEqual(['Default', 'Amber', 'Blue'])
     expect(names).toHaveLength(18)
     expect(screen.queryByRole('radio', { name: 'Neutral' })).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))

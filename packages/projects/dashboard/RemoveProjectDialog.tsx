@@ -71,7 +71,7 @@ export function RemoveProjectDialog({ on: { projectId }, onDone }: { on: { proje
             // 12 at its sides; 8 above and under, which the lines' leading brings to the sides' 12.
             <div className="mt-3 rounded-md border border-hairline px-3 py-2 text-sm text-muted-foreground">
               {/* What it comes to first, on a line of its own; what it deletes under it. */}
-              <p className="text-foreground">This deletes, on this machine:</p>
+              <p className="text-foreground">This deletes, on this computer:</p>
               <p className="mt-1">
                 the agents&rsquo; checkouts in <span className={name}>.branches</span>, the folders{' '}
                 <span className={name}>.openagent</span> and{' '}

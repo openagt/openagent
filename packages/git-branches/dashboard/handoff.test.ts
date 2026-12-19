@@ -68,7 +68,7 @@ describe('nextSteps', () => {
     expect(nextSteps({ ...worked, empty: true, commits: [] })).toEqual({})
   })
 
-  test("no remote: the project's branch is merged on this machine; a copy goes back to the folder it was copied from, or stays where it is", () => {
+  test("no remote: the project's branch is merged on this computer; a copy goes back to the folder it was copied from, or stays where it is", () => {
     expect(nextSteps({ ...worked, base: 'main', hasRemote: false })).toEqual({ merge: { note: 'Not in main yet.', rank: 20 } })
     const copy = { ...worked, base: 'main', hasRemote: false, copiedFrom: { path: '/me/app', hasBranch: false } }
     expect(offered(copy, 'app')).toEqual(['merge', 'only-add'])

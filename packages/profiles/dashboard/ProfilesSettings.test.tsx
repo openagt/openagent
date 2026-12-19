@@ -5,7 +5,7 @@ import { DropdownMenuCheckboxItem, SetupLine, forgetRemembered, type ModuleCallR
 import { fakeHost, mountedOf, openMenu, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
 import { ProfilesSettings } from './ProfilesSettings.js'
 
-// Settings › Profiles, its module's calls as a test answers them, beside one other module whose
+// Settings › Agent profiles, its module's calls as a test answers them, beside one other module whose
 // control of the message box leaves a plugin out: what a profile's editor draws and saves.
 
 const DEFAULT = { id: 'default', name: 'Default', options: {} }
@@ -58,11 +58,11 @@ async function newProfilePress(): Promise<HTMLElement> {
 
 /** The profiles' rows, top to bottom, without what is said under one; `hidden`, also while a dialog over the page hides them. */
 async function profileRows(hidden = false): Promise<HTMLElement[]> {
-  const list = await screen.findByRole('list', { name: 'Profiles', hidden })
+  const list = await screen.findByRole('list', { name: 'Agent profiles', hidden })
   return within(list).getAllByRole('listitem', { hidden }).filter(item => item.parentElement === list && item.classList.contains('group/row'))
 }
 
-describe('Settings › Profiles', () => {
+describe('Settings › Agent profiles', () => {
   test("while the profiles are first read, rows' shapes stand where the profiles will, and the profiles take their place", async () => {
     let answer = () => {}
     callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: { profiles: listed, picked: 'default' } }))))

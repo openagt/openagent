@@ -112,6 +112,14 @@ describe('the one button under the box', () => {
     expect(button().querySelector('[data-project-mark]')).toBeNull()
   })
 
+  test('a short project name is never cut on a narrow screen; a long one gives way with the rest', async () => {
+    renderMenu()
+    expect((await screen.findByText('shop')).className.split(' ')).toContain('shrink-0')
+    cleanup()
+    renderMenu({ projects: [{ ...SHOP, label: 'The shop of the whole company' }] })
+    expect((await screen.findByText('The shop of the whole company')).className.split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'truncate']))
+  })
+
   test('with no project picked in the launcher, "Any projects", with its mark', async () => {
     renderMenu({ box: { projectId: SESSIONS_ID } })
     await waitFor(() => expect(button().textContent).toBe('Any projectsOpus 5.5 LowAda'))
@@ -163,7 +171,7 @@ describe('the one button under the box', () => {
   })
 
   test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {
-    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This machine" tip="Here" /> })
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This computer" tip="Here" /> })
     await openMenu(button())
     const agent = screen.getByRole('region', { name: 'Agent' })
     const session = screen.getByRole('region', { name: 'This session' })

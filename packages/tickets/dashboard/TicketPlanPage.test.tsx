@@ -79,10 +79,10 @@ describe('TicketPlanPage (#685)', () => {
     expect(host.backToPage).toHaveBeenCalledWith('tickets')
   })
 
-  test('a ticket with no plan says so in one line, under the head whose press has an agent write it', async () => {
+  test('a ticket with no plan says so, and what a plan is, under the head whose press has an agent write it', async () => {
     const host = fakeHost({ p1: { [`show ${SLUG}`]: { ticket: { ...TICKET, planned: false } } } }, { p1: [] })
     renderWithHost(<TicketPlanPage projectId="p1" slug={SLUG} />, host)
-    expect(await screen.findByText('No plan yet.')).toBeTruthy()
+    expect(await screen.findByText('No plan yet. An agent writes it: how the work will be done, for you to read before it starts.')).toBeTruthy()
     expect(screen.getAllByRole('button', { name: 'Plan now' })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'Plan now' }))
     await waitFor(() => expect(host.startRun).toHaveBeenCalledWith('p1', planTicketPrompt(SLUG)))

@@ -478,6 +478,17 @@ describe('module pages in the shell (#1774)', () => {
     expect(await screen.findByText('No such page')).toBeTruthy()
   })
 
+  test('the address of a page whose plugin is off says so, and leads to its switch', async () => {
+    answerShell([])
+    answers.set('onPlugins', () => ({ projects: [{ name: 'queue', label: 'Queue', about: '', on: false, differs: [] }], computer: [] }))
+    window.history.replaceState(null, '', '/queue')
+    render(<App />)
+    expect(await screen.findByRole('heading', { level: 1, name: 'Queue is off' })).toBeTruthy()
+    expect(screen.queryByText('No such page')).toBeNull()
+    fireEvent.click(screen.getByRole('link', { name: 'Open Plugins' }))
+    expect(await screen.findByText("the settings page on 'plugins'")).toBeTruthy()
+  })
+
   test('a page that is not found is named by its heading, as every other page is', async () => {
     answerShell([])
     window.history.replaceState(null, '', '/nothing')
@@ -1337,7 +1348,7 @@ describe('the project select (#1513)', () => {
     render(<App />)
     expect(await findShown('All projects')).toBeTruthy()
     expect(await screen.findByText('No such project')).toBeTruthy()
-    expect(screen.getByText('No project is registered as "gone-123". It may have been removed, or the link may be from another machine.')).toBeTruthy()
+    expect(screen.getByText('No project is registered as "gone-123". It may have been removed, or the link may be from another computer.')).toBeTruthy()
     expect(screen.queryByText(/card for/)).toBeNull()
   })
 
@@ -1615,6 +1626,8 @@ describe('the shell on a phone', () => {
       fireEvent.click(within(await screen.findByRole('navigation', { name: 'Projects' })).getByRole('link', { name: 'Settings' }))
       expect(await screen.findByText("the settings page on ''")).toBeTruthy()
       await waitFor(() => expect(screen.queryByRole('link', { name: 'New agent session' })).toBeNull())
+      // Settings is none of the bar's pages: the Overview is not marked as the one open.
+      expect(within(screen.getByRole('navigation', { name: 'Pages' })).getByRole('link', { name: 'Overview' }).getAttribute('aria-current')).toBeNull()
 
       // The launcher has a top row of its own: no bar names it, and the bar of pages stays at its foot.
       fireEvent.click(screen.getByRole('button', { name: 'More' }))

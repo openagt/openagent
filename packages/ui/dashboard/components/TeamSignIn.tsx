@@ -98,7 +98,7 @@ export function SignInSteps({
   if (end?.kind === 'not-member')
     return (
       <div role="alert" className={column}>
-        <p className={titled}>@{end.login} isn’t on this machine’s team</p>
+        <p className={titled}>@{end.login} isn’t on this computer’s team</p>
         <p className="text-sm text-muted-foreground">
           Ask {owner ?? `@${end.owner}`} (@{end.owner}) to add <b className="font-medium text-foreground">{end.login}</b> in Settings › Team, then sign in again.
         </p>

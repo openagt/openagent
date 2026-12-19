@@ -45,7 +45,7 @@ describe('the card', () => {
     render(<DiscoverCard projects={[shop]} />)
     await waitFor(() => expect(rows()).toEqual(['Team mode', 'GitHub account for agents', 'Agent profiles']))
     expect(screen.getByRole('heading', { name: 'Discover 8 new' })).toBeTruthy()
-    const all = screen.getByRole('link', { name: 'All 8' })
+    const all = screen.getByRole('link', { name: 'All tips' })
     expect(all.getAttribute('href')).toBe('/discover')
     fireEvent.click(all)
     expect(host.openPage).toHaveBeenCalledWith('discover')

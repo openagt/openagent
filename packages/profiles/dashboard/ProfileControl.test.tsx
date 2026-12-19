@@ -35,7 +35,7 @@ afterEach(() => {
 })
 
 describe("the launcher's Profile line", () => {
-  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens Settings › Profiles', async () => {
+  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens Settings › Agent profiles', async () => {
     draw({})
     expect((await setupLine('Profile')).textContent).toBe('Profile: Default')
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Default' })

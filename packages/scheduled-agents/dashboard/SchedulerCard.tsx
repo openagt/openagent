@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
 import { CodeWords } from './CodeWords.js'
-import { cannotRun, heldBy, notAsked, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
+import { cannotRun, checkFailed, heldBy, notAsked, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 
 // The Overview's Automations card: what starts by itself in every project that has this package,
 // read with `scheduler status` every 10 seconds. It is called what its page is called, and
@@ -131,7 +131,7 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
   const [said, setSaid] = useState<Answered>()
   const started = said?.started || command.decision?.run
   // Switched on, and still not starting: no green dot, and why in the warning colour.
-  const held = cannotRun(command) !== undefined || heldBy(command) !== undefined
+  const held = cannotRun(command) !== undefined || heldBy(command) !== undefined || checkFailed(command)
   const runNow = async (): Promise<void> => {
     setBusy(true)
     setSaid(undefined)

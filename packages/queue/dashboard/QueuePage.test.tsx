@@ -90,7 +90,7 @@ describe('QueuePage', () => {
 
     test("the command that works the queue, switched off on this computer: entries wait, and the line opens the scheduler's page in the project", async () => {
       show(FULL, NO_MODULES, { taker: { on: false } })
-      await waitFor(() => expect(taker()).toBe('Entries wait here until you start them. Change it in Automations.'))
+      await waitFor(() => expect(taker()).toBe('Entries wait here until you start them. Have agents take them by themselves in Automations.'))
       const link = screen.getByRole('link', { name: 'Automations' })
       expect(link.getAttribute('href')).toBe('/p1/automations')
       fireEvent.click(link)
@@ -397,7 +397,7 @@ describe('QueuePage', () => {
       show([], NO_MODULES, { taker: { on: false } })
       expect(await screen.findByText('Nothing queued.')).toBeTruthy()
       expect(field()).toBeTruthy()
-      await waitFor(() => expect(taker()).toContain('Change it in Automations.'))
+      await waitFor(() => expect(taker()).toContain('Have agents take them by themselves in Automations.'))
     })
   })
 
