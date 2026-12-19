@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, commitToRelease, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { changedSince, commitToRelease, isReleaseWorkflow, listed, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
 import { hasTrust, isReleaseTrust, npmEnv, parseTrustList } from './release-init.mjs'
 import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
@@ -229,6 +229,28 @@ test('what npm lists a few minutes after publishing it is waited for, then what 
   clock = 0
   assert.deepEqual(await waitUntil(['a'], async () => true, { sleep, now }), [])
   assert.equal(clock, 0)
+})
+
+test('a request to npm that fails counts as not listed yet, and the log says why', async t => {
+  const logged = []
+  const ask = answer => {
+    t.mock.method(globalThis, 'fetch', answer)
+    return listed('@openagt/hooks', '0.69.40', { log: line => logged.push(line) })
+  }
+  const closed = new Error('other side closed')
+
+  assert.equal(await ask(async () => { throw new TypeError('fetch failed', { cause: closed }) }), false)
+  // The connection drops while the answer is read
+  assert.equal(await ask(async () => new Response(new ReadableStream({ start: body => body.error(new TypeError('terminated', { cause: closed })) }))), false)
+  assert.deepEqual(logged, [
+    'Asking npm for @openagt/hooks failed: fetch failed (other side closed)',
+    'Asking npm for @openagt/hooks failed: terminated (other side closed)',
+  ])
+
+  assert.equal(await ask(async () => new Response('', { status: 503 })), false)
+  assert.equal(await ask(async () => Response.json({ versions: { '0.69.39': {} } })), false)
+  assert.equal(await ask(async () => Response.json({ versions: { '0.69.40': {} } })), true)
+  assert.equal(logged.length, 2)
 })
 
 test('npm runs without what pnpm run adds to the environment, with which it would tell the registry it is pnpm', () => {
