@@ -54,7 +54,8 @@ export const releasedComment = version => (version ? `Released v${version}.` : '
 function main([outcome, value]) {
   const gh = (args, input) => execFileSync('gh', ['issue', ...args, '--repo', process.env.GITHUB_REPOSITORY], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'inherit'] })
   // Only the workflow's own issues: anyone can open one with the same title or mark.
-  const open = findIssue(JSON.parse(gh(['list', '--state', 'open', '--author', 'app/github-actions', '--limit', '100', '--json', 'number,body'])))
+  // Its author's login on GitHub, not the `app/github-actions` gh prints, which finds nothing.
+  const open = findIssue(JSON.parse(gh(['list', '--state', 'open', '--author', 'github-actions[bot]', '--limit', '100', '--json', 'number,body'])))
 
   if (outcome === 'released') {
     if (open) gh(['close', String(open.number), '--comment', releasedComment(value)])
