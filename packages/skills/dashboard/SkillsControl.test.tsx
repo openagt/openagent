@@ -47,14 +47,14 @@ function draw({ projectId = 'p1', ...props }: Partial<Omit<UiComposerControlProp
   const view = renderWithHost(<GearMenu lines={<SkillsControl {...all} />} />, host)
   return { onChange, view }
 }
-/** The menu's "Skills" row's pick, once what it says for the gear's hover counts `count`: the pick itself says what it does, no number (#2853). */
+/** The menu's "Skills" row's pick, once what it says for the gear's hover counts `count`: the pick itself counts only what the chips beside it do not show (#2853). */
 const counting = async (count: number): Promise<HTMLElement> => {
   await openMenu(gear())
   return await waitFor(() => {
     const pick = document.querySelector<HTMLElement>('[data-setup-line="Skills"] button[aria-haspopup]')
     const said = `${count} skill${count === 1 ? '' : 's'}`
     if (say.mock.lastCall?.[0]?.words !== said) throw new Error(`"${said}" is not said`)
-    if (pick?.textContent !== 'Choose') throw new Error('no "Choose" in the Skills row')
+    if (!pick) throw new Error('no pick in the Skills row')
     return pick
   })
 }
@@ -107,6 +107,24 @@ describe("the launcher's Skills line", () => {
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: ['notify', 'ask'] } })
     fireEvent.click(chip('Notify'))
     expect(onChange).toHaveBeenLastCalledWith({})
+  })
+
+  test("its press counts the installed and the project's skills that are on, which no chip shows, as they are ticked and unticked; with none on it says \"More\"", async () => {
+    const installed = [{ name: 'style', on: true }, { name: 'notes', on: false }]
+    // "ask" is the Ask plugin's skill too: its chip shows it.
+    choices = { core: ['github'], plugins: PLUGINS, project: ['tickets', 'plan', 'ask'], installed }
+    const says = async (options: UiComposerControlProps['options'], count: number) => {
+      draw({ options })
+      const said = (await counting(count)).textContent
+      cleanup()
+      return said
+    }
+    expect(await says({}, 6)).toBe('+3 more')
+    expect(await says({ skills: { installed: { style: true, notes: true } } }, 7)).toBe('+4 more')
+    expect(await says({ skills: { project: ['plan'] } }, 5)).toBe('+2 more')
+    // A chip pressed off changes what the run gets, not what the chips do not show.
+    expect(await says({ plugins: { without: ['readability'] } }, 5)).toBe('+3 more')
+    expect(await says({ skills: { project: 'none', installed: { style: false } } }, 3)).toBe('More')
   })
 
   test('a plugin unticked is one the run goes without, its skills with it; ticked again, it is back', async () => {

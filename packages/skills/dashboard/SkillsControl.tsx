@@ -31,7 +31,7 @@ import { DEFAULT_PROFILE, type RunOptions, type SkillsOptions } from '@openagt/h
 import { readSkillChoices, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the
-// profile's: what a run gets. In the launcher each plugin is a chip of its own, one press on or off. The plugins on in the project that give its runs something, each
+// profile's: what a run gets. In the launcher each plugin is a chip of its own, one press on or off, and the list's press beside them counts the other skills on ("+3 more"). The plugins on in the project that give its runs something, each
 // ticked, tickable off: the run goes without it, so it gets none of its skills nor its steps; then
 // the skills installed on the computer, each ticked as it is on, tickable on and off (#2847); then
 // the project's own skills, all, none or each; all as the profile in force has them until a pick
@@ -235,9 +235,11 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
           </SetupChip>
         ))
       : undefined
-  // Its press says what it does, or what a profile picked: how many skills a run gets matches nothing in the row nor in the list.
+  // Its press counts what the chips beside it do not show, as a session's row counts the rest of its names; in a profile's editor it says what the profile picked.
+  const beside = sessionSkills(choices, picks.without)
+  const more = skillNames(choices, picks).filter(name => !beside.includes(name)).length
   return (
-    <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={editor ? <span className="truncate">{profileWords(picks, choices.plugins)}</span> : 'Choose'} disabled={busy} className="min-w-[16rem]">
+    <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={editor ? <span className="truncate">{profileWords(picks, choices.plugins)}</span> : more > 0 ? `+${more} more` : 'More'} disabled={busy} className="min-w-[16rem]">
       <DropdownMenuGroup>
         <DropdownMenuLabel>{editor ? 'Plugins, this profile' : 'Plugins, this session'}</DropdownMenuLabel>
         {choices.plugins.length === 0 ? (
