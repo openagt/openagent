@@ -225,6 +225,9 @@ export const TEAM_SETTINGS = 'team'
  */
 export const PLUGINS_SETTINGS = 'plugins'
 
+/** The Settings entry of every update of what is on this computer, the dashboard's own, with the modules' parts (`settings.updates`): `openSettings(UPDATES_SETTINGS)`. */
+export const UPDATES_SETTINGS = 'updates'
+
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
   /** The project the entry is drawn for, a project's page's tab: its one project; none for an entry of the person's or the computer's. */
@@ -547,6 +550,29 @@ export interface ViewPlaces {
       person?: true
     }
     props: UiSettingsProps
+  }
+  /**
+   * A part of Settings › Updates, under OpenAgent's own card: what the module keeps up to date on
+   * this computer (the coding agents), each with its version and, behind, its press. The ones behind
+   * are counted on Settings' Updates row by the module's notes that are an `update`
+   * (`app.attention`). A module of this computer's alone.
+   */
+  'settings.updates': {
+    entry: {
+      /** Which part this is among the module's own, for the shell's key. */
+      id: string
+      /** Its name, in the line a part that failed says. */
+      label: string
+      /** Its place among every module's parts, lower first; 50 when unsaid, ties by package name. */
+      order?: number
+      /**
+       * Whether everything it lists is known to be at its newest version: the Updates row says all
+       * is up to date only once every part does. Asked in the background as the page loads, every
+       * ten minutes, and as an update comes or goes: keep the answer where finding it out is slow.
+       */
+      upToDate(host: UiHost): Promise<boolean>
+    }
+    props: Record<string, never>
   }
   /** A part of the Accounts page, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
   'accounts.section': {

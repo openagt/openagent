@@ -42,6 +42,8 @@ export interface UpdateSource {
   follow?(branch: string): Promise<void>
   /** What runs: the commit, or the version. */
   running(): Promise<string>
+  /** What a person names the commit `id` by: its place under main's newest as of the last look, `main` or `main~3`; none for one main does not hold, or while another branch is followed. A release has its version. */
+  name?(id: string): Promise<string | undefined>
   /** The newest out; rejects, saying why, when it cannot be looked at. */
   newest(): Promise<Newest>
   /** The folder `to` is made ready in. Ready once it holds {@link READY_MARK}. */

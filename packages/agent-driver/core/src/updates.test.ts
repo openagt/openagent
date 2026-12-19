@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { agentUpdates, KEEP_MS, newer, versionIn, type RunProgram } from './updates.js'
+import { agentUpdates, KEEP_MS, newer, RETRY_MS, versionIn, type RunProgram } from './updates.js'
 import type { RunAgent } from '@openagt/hooks'
 
 /** Programs that say the versions in `have`, and an `update` that moves one to `after`; every call recorded. */
@@ -43,12 +43,15 @@ test('a version is read off what a program says, and compared part by part', () 
   assert.equal(newer('2.1.99', '2.1.314'), false, 'by number, not by letters')
 })
 
-test("an agent behind npm's newest is said, with the command it updates with; one up to date, one not on this computer and one npm does not answer for are not", async () => {
+test("each agent on this computer is said with its version, whether npm's newest is past it, and the command it updates with; one npm does not answer for has no newest, and one not here is left out", async () => {
   const latest = async (pkg: string) => NPM[pkg]!
-  assert.deepEqual(await agentUpdates({ agents: agents(), run: programs({ claude: '2.1.314', codex: '0.144.4' }), latest }).read(), [{ agent: 'codex', label: 'Codex', installed: '0.144.4', latest: '0.166.0', command: 'codex update' }])
-  assert.deepEqual(await agentUpdates({ agents: agents(), run: programs({ claude: '2.1.300' }), latest }).read(), [{ agent: 'claude-code', label: 'Claude Code', installed: '2.1.300', latest: '2.1.314', command: 'claude update' }])
+  assert.deepEqual(await agentUpdates({ agents: agents(), run: programs({ claude: '2.1.314', codex: '0.144.4' }), latest }).read(), [
+    { agent: 'claude-code', label: 'Claude Code', installed: '2.1.314', latest: '2.1.314', behind: false, command: 'claude update' },
+    { agent: 'codex', label: 'Codex', installed: '0.144.4', latest: '0.166.0', behind: true, command: 'codex update' },
+  ])
+  assert.deepEqual(await agentUpdates({ agents: agents(), run: programs({ claude: '2.1.300' }), latest }).read(), [{ agent: 'claude-code', label: 'Claude Code', installed: '2.1.300', latest: '2.1.314', behind: true, command: 'claude update' }])
   const offline = async () => Promise.reject(new Error('fetch failed'))
-  assert.deepEqual(await agentUpdates({ agents: agents(), run: programs({ claude: '2.1.300', codex: '0.144.4' }), latest: offline }).read(), [])
+  assert.deepEqual(await agentUpdates({ agents: agents(), run: programs({ claude: '2.1.300' }), latest: offline }).read(), [{ agent: 'claude-code', label: 'Claude Code', installed: '2.1.300', behind: false, command: 'claude update' }])
 })
 
 test('an agent that says no program of its own is never said', async () => {
@@ -69,15 +72,28 @@ test('a reading is kept for half a day: each one asks npm', async () => {
   assert.equal(asked, 4)
 })
 
+test('a reading npm did not answer in full is asked again within minutes, not after half a day', async () => {
+  let now = 0
+  let online = false
+  const latest = async (pkg: string) => (online ? NPM[pkg]! : Promise.reject(new Error('fetch failed')))
+  const updates = agentUpdates({ agents: agents(), run: programs({ claude: '2.1.300' }), latest, now: () => now })
+  assert.equal((await updates.read())[0]?.latest, undefined)
+  online = true
+  now = RETRY_MS - 1
+  assert.equal((await updates.read())[0]?.latest, undefined)
+  now = RETRY_MS
+  assert.equal((await updates.read())[0]?.behind, true)
+})
+
 test("an update runs the agent's own update, says the version it now has, and its models are asked again; a failed one says the agent's last words", async () => {
   const calls: string[] = []
   const fresh: string[] = []
   const updates = agentUpdates({ agents: agents(fresh), run: programs({ claude: '2.1.300', codex: '0.144.4' }, { codex: '0.166.0' }, calls), latest: async pkg => NPM[pkg]! })
-  assert.equal((await updates.read()).length, 2)
+  assert.deepEqual((await updates.read()).map(update => update.behind), [true, true])
   assert.deepEqual(await updates.update('codex'), { ok: true, version: '0.166.0' })
   assert.ok(calls.includes('codex update'))
   assert.deepEqual(fresh, ['codex'])
-  assert.deepEqual((await updates.read()).map(update => update.agent), ['claude-code'], 'read again, not the kept reading')
+  assert.deepEqual((await updates.read()).map(update => update.behind), [true, false], 'read again, not the kept reading')
 
   assert.deepEqual(await updates.update('claude-code'), { ok: false, error: 'Could not reach the update server' })
   assert.deepEqual(fresh, ['codex'])
@@ -88,7 +104,7 @@ test('while an update runs, every read says so, whoever pressed it; once it ends
   let finish: (said: string) => void = () => {}
   const run: RunProgram = async (bin, args) => (args[0] === 'update' ? new Promise(resolve => (finish = resolve)) : bin === 'codex' ? 'codex-cli 0.144.4' : Promise.reject(new Error('ENOENT')))
   const updates = agentUpdates({ agents: agents(), run, latest: async pkg => NPM[pkg]! })
-  assert.deepEqual(await updates.read(), [{ agent: 'codex', label: 'Codex', installed: '0.144.4', latest: '0.166.0', command: 'codex update' }])
+  assert.deepEqual(await updates.read(), [{ agent: 'codex', label: 'Codex', installed: '0.144.4', latest: '0.166.0', behind: true, command: 'codex update' }])
   const pressed = updates.update('codex')
   assert.deepEqual((await updates.read())[0]?.updating, true)
   finish('updated')

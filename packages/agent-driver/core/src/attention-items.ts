@@ -31,5 +31,5 @@ export function updateItem(id: string): string {
   return `update:${id}`
 }
 
-/** agent-driver's entry in Settings, Coding agent: where an agent's update is pressed. */
+/** agent-driver's entry in Settings: Coding agent. */
 export const AGENT_SETTINGS = 'agent'

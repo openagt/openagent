@@ -1,15 +1,18 @@
 import { useState } from 'react'
-import { ArrowUp, ChevronRight } from 'lucide-react'
-import { openAgentWords, othersMark, shortId, updatesIn, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
+import { ArrowUp, CheckCircle2, ChevronRight } from 'lucide-react'
+import { noticeMark, noticeWords, openAgentWords, shortId, updatesOut, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
 import { settingsPath } from '../lib/route.js'
 import { updateChanges, type UpdateChange } from '../rpc/update.js'
 import { attentionKey } from './Attention.js'
+import { CountBubble } from './ui/count-bubble.js'
 
-// An update on the rail's Settings gear and on the Settings row it is in (Rom asked for the notice to
-// leave the chat; D2, Suleiman's pick; `lib/update-notice.ts`): while it goes, a blue badge with an up
-// arrow, bobbing gently; after, or while one is out, a still blue dot. The gear's hover says each.
+// An update on the rail's Settings gear (Rom asked for the notice to leave the chat; D2, Suleiman's
+// pick; `lib/update-notice.ts`): while it goes, a blue badge with an up arrow, bobbing gently; after,
+// or while one is out, a still blue dot. The gear's hover says each. Settings' Updates row (#2755)
+// has the same badge while one goes, else how many are out, in orange, or a green check once
+// everything is up to date, each after the version that runs.
 
 /** The badge or the dot, at `className`'s place; nothing with no mark. */
 export function UpdateMark({ mark, className }: { mark: UpdateMarkKind | undefined; className?: string }) {
@@ -23,21 +26,32 @@ export function UpdateMark({ mark, className }: { mark: UpdateMarkKind | undefin
   return null
 }
 
-/** The mark at the end of a Settings row, its words for a screen reader and the pointer. */
-export function RowUpdateMark({ mark, words, title = words }: { mark: UpdateMarkKind | undefined; words: string; title?: string }) {
+/**
+ * The end of Settings' Updates row: the version OpenAgent runs, then the badge while an update goes,
+ * the count of those out, or the check once everything is known to be up to date; no mark while that
+ * is not known. In a narrow list the version is cut, never the mark after it.
+ */
+export function UpdateRowStatus() {
+  const notice = useUpdateNotice()
+  const { version, upToDate } = notice
+  const updating = noticeMark(notice) === 'updating'
+  const count = updating ? 0 : updatesOut(notice)
+  const words = noticeWords(notice)
+  const stands = updating ? words : count > 0 ? `${count} ${count === 1 ? 'update' : 'updates'} out` : upToDate ? 'up to date' : undefined
+  const said = [version, stands].filter(each => each !== undefined)
+  if (said.length === 0) return null
+  const title = notice.updating ? `${words}: the sessions are paused and go on by themselves` : (words ?? (upToDate ? 'Everything is up to date' : undefined))
   return (
-    <span className="ml-auto flex shrink-0 items-center" title={title}>
-      <UpdateMark mark={mark} className="ring-0" />
-      <span className="sr-only">{`: ${words}`}</span>
+    <span className="ml-auto flex min-w-0 items-center gap-2" title={title}>
+      {version !== undefined && (
+        <span aria-hidden className="truncate text-xs text-muted-foreground tabular-nums">
+          {version}
+        </span>
+      )}
+      {updating ? <UpdateMark mark="updating" className="shrink-0 ring-0" /> : count > 0 ? <CountBubble count={count} /> : upToDate && <CheckCircle2 aria-hidden data-up-to-date className="size-4 shrink-0 text-success" />}
+      <span className="sr-only">{`: ${said.join(', ')}`}</span>
     </span>
   )
-}
-
-/** On the row of a module's Settings entry, the mark of the updates pressed there (Coding agent: an agent's newer version). */
-export function EntryUpdateMark({ entry }: { entry: string }) {
-  const updates = updatesIn(useUpdateNotice(), entry)
-  if (updates.length === 0) return null
-  return <RowUpdateMark mark={othersMark(updates)} words={updates.map(update => update.words).join(', ')} />
 }
 
 /**

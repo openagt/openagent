@@ -46,8 +46,8 @@ function checkoutUpdater(opts: CheckoutSourceOptions & { restart?: () => void; n
 const BUILDS = [['node', ['-e', "require('fs').writeFileSync('built.txt', 'built')"]]] as const
 const FAILS = [['node', ['-e', "console.log('compiling'); console.error('error TS2322: nope'); process.exit(2)"]]] as const
 
-test('origin’s main where the checkout is: up to date, nothing built', async () => {
-  const { root, home } = await repos()
+test('origin’s main where the checkout is: up to date, nothing built; what runs is named by its place under main', async () => {
+  const { root, home, push } = await repos()
   try {
     let restarted = 0
     const updater = checkoutUpdater({ home, running: home, restart: () => restarted++, commands: BUILDS })
@@ -56,6 +56,12 @@ test('origin’s main where the checkout is: up to date, nothing built', async (
     assert.equal(restarted, 0)
     assert.equal(await pointedBuild(home), undefined)
     assert.equal((await updater.read()).running, git(home, 'rev-parse', 'HEAD'))
+    assert.equal((await updater.read()).name, 'main')
+    push('second')
+    push('third')
+    assert.equal((await updater.read()).name, 'main', 'as of the last look')
+    await updater.check()
+    assert.equal((await updater.read()).name, 'main~2', 'two commits behind main')
   } finally {
     await rm(root, { recursive: true, force: true })
   }

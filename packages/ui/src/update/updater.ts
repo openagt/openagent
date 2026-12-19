@@ -38,6 +38,8 @@ export interface OpenAgentUpdate {
   branch?: string
   /** The commit that runs, or the version. */
   running: string
+  /** The commit that runs by its place under main's newest, as a person names it (`main~3`); none for a release, or a commit with no such place. */
+  name?: string
   state: UpdateStep
 }
 
@@ -104,6 +106,13 @@ export function updater(opts: UpdaterOptions): Updater {
   /** A look under way: an update waits for it, so two never race (on the same ref, for a checkout). */
   let looking: Promise<UpdateStep> | undefined
 
+  /** The name of what runs, as of the state it was read in: only a look or a pick of a branch changes it, and each sets another state, while every open page asks for it. */
+  let named: { as: UpdateStep; running: string; name: Promise<string | undefined> } | undefined
+  const nameOf = (running: string): Promise<string | undefined> => {
+    if (named?.as !== state || named.running !== running) named = { as: state, running, name: source.name?.(running).catch(() => undefined) ?? Promise.resolve(undefined) }
+    return named.name
+  }
+
   const set = (next: UpdateStep): UpdateStep => {
     state = next
     return next
@@ -164,7 +173,9 @@ export function updater(opts: UpdaterOptions): Updater {
   return {
     async read() {
       const branch = await source.branch?.()
-      return { from: source.from, ...(branch !== undefined ? { branch } : {}), running: await source.running(), state }
+      const running = await source.running()
+      const name = await nameOf(running)
+      return { from: source.from, ...(branch !== undefined ? { branch } : {}), running, ...(name !== undefined ? { name } : {}), state }
     },
     check() {
       if (job || state.step === 'restarting') return Promise.resolve(state)

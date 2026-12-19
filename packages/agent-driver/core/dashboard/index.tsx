@@ -1,7 +1,7 @@
 // agent-driver's UI (#2394): the package's `./dashboard` export. Everything the dashboard shows of
 // the coding agents: the control under the message box that picks the agent, its model and how hard
-// it thinks (and says them in a session); the Overview's usage card; Settings › Coding agent, with
-// an agent's newer version; the accounts card, on the Overview and the Accounts
+// it thinks (and says them in a session); the Overview's usage card; Settings › Coding agent;
+// the coding agents' versions and their updates, in Settings › Updates; the accounts card, on the Overview and the Accounts
 // page; what sessions left running on this computer, on the Overview and in a session's Activity
 // panel, and a disk almost full, as a notice on the Overview (#2608); the strip on a session its usage limit stopped, with its press to go on; the presses that fix what its `app.attention` items say (installing an agent, adding an
 // account); and where the message box keeps the images and the files a message goes with. Each reads through the
@@ -11,6 +11,7 @@ import { defineUiModule } from '@openagt/ui/module'
 import { AccountsCard, OverviewAccounts } from './AccountsCard.js'
 import { AgentControl } from './AgentMenu.js'
 import { AgentSettings } from './AgentSettings.js'
+import { AgentUpdates, agentsUpToDate } from './AgentUpdates.js'
 import { LeftPart, LeftRunningCard } from './LeftRunning.js'
 import { LimitNotice } from './LimitNotice.js'
 import { DiskNotice } from './DiskNotice.js'
@@ -32,6 +33,7 @@ export default defineUiModule({
       { place: 'overview.notice', id: 'low-disk', View: DiskNotice },
       { place: 'overview.card', id: 'accounts', label: 'Coding agent accounts', order: 45, width: '1/3', minWidth: '1/4', View: OverviewAccounts },
       { place: 'settings.section', id: AGENT_SETTINGS, title: 'Coding agent', icon: Bot, order: 40, View: AgentSettings },
+      { place: 'settings.updates', id: 'agents', label: 'Coding agents', upToDate: agentsUpToDate, View: AgentUpdates },
       { place: 'accounts.section', id: 'accounts', label: 'Coding agent accounts', View: AccountsCard },
     ],
     'ui.action': [installFix, connectFix],

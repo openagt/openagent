@@ -1,6 +1,7 @@
 import { PICKED_AGENT, type AttentionArgs, type AttentionItem, type Settings } from '@openagt/hooks'
+import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { agentStates, type AgentState } from './setup.js'
-import { AGENT_SETTINGS, CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
+import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
 // What the coding agents need of the person (`app.attention`, #2394): on this computer, a coding
@@ -9,13 +10,13 @@ import { updatesHere, type AgentUpdate } from './updates.js'
 // of agent-driver's own actions (`attention.fix`): `connect` opens the window an account is added
 // in, `install` installs the agent's program with the command its package declared. And a coding
 // agent here with a newer version out, a note about this computer that is an update (not a step to
-// set up): the Settings gear says it, as every update (his pick, 2026-12-10), and Settings › Coding
-// agent has its press.
+// set up): the Settings gear says it, as every update (his pick, 2026-12-10), Settings' Updates row
+// counts it, and Settings › Updates has its press.
 
 /** How long the items wait for the first read of the versions (npm, and each agent's own): later, the next read has them. */
 const UPDATES_WAIT_MS = 2_000
 
-/** The agents with a newer version out, as far as they are read within {@link UPDATES_WAIT_MS}. */
+/** The agents on this computer with their versions, as far as they are read within {@link UPDATES_WAIT_MS}. */
 function updatesSoon(): Promise<AgentUpdate[]> {
   return new Promise(resolve => {
     const timer = setTimeout(() => resolve([]), UPDATES_WAIT_MS)
@@ -27,11 +28,11 @@ function updatesSoon(): Promise<AgentUpdate[]> {
   })
 }
 
-/** A coding agent's newer version, as a note about this computer that is an update: Settings › Coding agent has its press. */
+/** A coding agent's newer version, as a note about this computer that is an update: Settings › Updates has its press. */
 export function updateNote(update: AgentUpdate): AttentionItem {
   const detail = `${update.label} ${update.latest} is out. This computer has ${update.installed}.`
   const said = update.updating ? { words: `Updating ${update.label}…`, update: { updating: true as const } } : { words: `${update.label} ${update.latest} is out`, update: {} }
-  return { kind: 'note', scope: 'computer', id: updateItem(update.agent), ...said, detail, fix: { label: 'Settings › Coding agent', settings: AGENT_SETTINGS } }
+  return { kind: 'note', scope: 'computer', id: updateItem(update.agent), ...said, detail, fix: { label: 'Settings › Updates', settings: UPDATES_SETTINGS } }
 }
 
 /** What is in the way of the agent, in words. */
@@ -68,8 +69,8 @@ function runItem(state: AgentState): AttentionItem {
  */
 export async function agentAttention(args: AttentionArgs, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]> = agentStates, updates: () => Promise<AgentUpdate[]> = updatesSoon): Promise<AttentionItem[]> {
   // Asked about this computer alone (no project, no run to start): its agents' newer versions.
-  const [all, newer] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
-  const items: AttentionItem[] = newer.map(updateNote)
+  const [all, versions] = await Promise.all([states(), args.project === undefined && args.options === undefined ? updates() : []])
+  const items: AttentionItem[] = versions.filter(update => update.behind).map(updateNote)
   if (all.length === 0) return items
   // The step of this computer's, asked about it: a project's pages say what stops a run there by the item about the run to start.
   if (args.project === undefined && !all.some(state => state.ready)) {

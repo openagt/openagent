@@ -71,6 +71,7 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
         }
       : {}),
     running: async () => running,
+    name: async id => changes.find(change => change.id === id)?.name,
     newest: async () => ({ to: ids[0]!, behind: coming }),
     folder: async to => join(tmpdir(), 'openagent-updates', to),
     async prepare(_to, folder) {
