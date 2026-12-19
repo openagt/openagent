@@ -1,7 +1,8 @@
 // OpenAgent's release to npm (#2672): every public package of the workspace, at one version, from CI
-// through npm's trusted publishing, with no token. `.github/workflows/release.yml` runs
-// `node scripts/release.mjs` after each green push to main, and on a manual run;
-// `scripts/release-init.mjs` (`pnpm release:init`) connects the packages to it once.
+// through npm's trusted publishing, with no token. After each CI run on a push to main, and on a manual
+// run, `.github/workflows/release.yml` runs `node scripts/release.mjs pick`, which picks the newest
+// commit of main that CI passed, then, with that commit checked out, `node scripts/release.mjs`, which
+// publishes it. `scripts/release-init.mjs` (`pnpm release:init`) connects the packages to it once.
 //
 // The version: the dashboard's latest on npm with its patch bumped, or the dashboard's own version in
 // the repository when that is higher, which is how a person moves to a new minor. Every package gets
@@ -166,6 +167,56 @@ export function repositoryOf(packages) {
   return match[1]
 }
 
+/**
+ * The commit a run releases: the newest of `mainCommits` (main's history, newest first) that is in
+ * `passed`, the commits CI passed on. `null` when there is none newer than `released`, the last
+ * release's commit (`null` when unknown): then there is nothing to release, unless `always`, which
+ * releases that commit again. Never one older than it: npm would go back.
+ */
+export function commitToRelease({ mainCommits, passed, released, always }) {
+  for (const commit of mainCommits) {
+    if (commit === released) return always ? commit : null
+    if (passed.has(commit)) return commit
+  }
+  return null
+}
+
+/** How far back `pick` looks: more commits, and more CI runs, than a release ever lags behind. */
+const PICK_COMMITS = 200
+const PICK_CI_RUNS = 100
+
+/** The commit of main, checked out at `root`, that this run releases (see `commitToRelease`), `null` when there is none. */
+async function pick(root, { always, repo, justPassed }) {
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+  const ciRuns = (...args) =>
+    JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repo, '--workflow', 'ci.yml', '--branch', 'main', '--event', 'push', ...args], { encoding: 'utf8' }))
+
+  const latest = (await packument(MAIN_PACKAGE))?.['dist-tags']?.latest
+  const released = latest !== undefined && tagExists(root, `v${latest}`) ? git('rev-parse', `v${latest}^{commit}`) : null
+  const mainCommits = git('rev-list', '--first-parent', '-n', String(PICK_COMMITS), 'HEAD').split('\n')
+  const passed = new Set(ciRuns('--status', 'success', '--limit', String(PICK_CI_RUNS), '--json', 'headSha').map(run => run.headSha))
+  // GitHub's list of runs may not show yet the CI run whose end started this one.
+  if (justPassed) passed.add(justPassed)
+
+  const commit = commitToRelease({ mainCommits, passed, released, always })
+  if (commit === null) {
+    if (always) throw new Error(`CI passed on none of main's last ${PICK_COMMITS} commits: only a commit CI passed is released.`)
+    say(`Nothing to release: no commit of main newer than ${latest === undefined ? 'the last release' : `v${latest}`} passed CI.`)
+    return null
+  }
+  const [head] = mainCommits
+  const [headRun] = ciRuns('--commit', head, '--limit', '1', '--json', 'status,conclusion')
+  const headState = commit === head ? 'success' : headRun?.conclusion || headRun?.status || 'not run'
+  say(`Releasing ${commit}, the newest commit of main that CI passed (main's head: ${head}, its CI: ${headState}).`)
+  return commit
+}
+
+/** Prints `line`, on the run's page too. */
+function say(line) {
+  console.log(line)
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${line}\n\n`)
+}
+
 /** Whether the checkout at `root` changed anything a release reaches since the commit `since`. */
 export function changedSince(root, since) {
   try {
@@ -250,11 +301,16 @@ export async function release(root, { always, log = console.log }) {
           log(`${pkg.name}@${version} is on npm already.`)
           continue
         }
-        const tarball = pack(pkg.dir, tarballs)
         log(`Publishing ${pkg.name}@${version} (${relative(root, pkg.dir)})`)
-        // npm, not pnpm: npm's CLI trades the workflow's OIDC token for the right to publish, and
-        // attaches the provenance. A tarball's publish runs none of the package's scripts.
-        execFileSync('npm', ['publish', tarball, '--access', 'public'], { stdio: 'inherit' })
+        try {
+          // npm, not pnpm: npm's CLI trades the workflow's OIDC token for the right to publish, and
+          // attaches the provenance. A tarball's publish runs none of the package's scripts.
+          execFileSync('npm', ['publish', pack(pkg.dir, tarballs), '--access', 'public'], { stdio: 'inherit' })
+        } catch (cause) {
+          // The same words each time it fails the same way, with no temporary folder's name in them:
+          // release-report.mjs tells a new failure from the last one by its message.
+          throw new Error(`${pkg.name}@${version} could not be published: the run's log says why.`, { cause })
+        }
       }
       // npm lists a new version a few minutes after it says it published it.
       const unlisted = await waitUntil(round, pkg => listed(pkg.name, version), { log })
@@ -266,8 +322,27 @@ export async function release(root, { always, log = console.log }) {
   return version
 }
 
+/** Where a release that fails leaves why, for release-report.mjs: `null` outside GitHub Actions. */
+export const errorFile = env => (env.RUNNER_TEMP ? join(env.RUNNER_TEMP, 'release-error.md') : null)
+
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { env } = process
   const root = realpathSync(join(fileURLToPath(import.meta.url), '..', '..'))
-  const version = await release(root, { always: process.env.RELEASE_ALWAYS === '1' })
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `version=${version ?? ''}\n`)
+  const always = env.RELEASE_ALWAYS === '1'
+  const output = (name, value) => {
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${name}=${value ?? ''}\n`)
+  }
+  try {
+    if (process.argv[2] === 'pick') {
+      output('sha', await pick(root, { always, repo: env.GITHUB_REPOSITORY, justPassed: env.JUST_PASSED }))
+    } else {
+      const version = await release(root, { always })
+      say(version === null ? 'Published nothing: nothing a package ships changed since the last release.' : `Published v${version}.`)
+      output('version', version)
+    }
+  } catch (error) {
+    console.error(error)
+    if (errorFile(env)) writeFileSync(errorFile(env), error.message)
+    process.exitCode = 1
+  }
 }

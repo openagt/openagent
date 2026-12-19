@@ -4,8 +4,9 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, publishRounds, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { changedSince, commitToRelease, isReleaseWorkflow, nextVersion, publicPackages, publishOrder, publishRounds, repositoryOf, setVersions, waitUntil } from './release.mjs'
 import { hasTrust, isReleaseTrust, npmEnv, parseTrustList } from './release-init.mjs'
+import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
 const write = (path, text) => {
   mkdirSync(dirname(path), { recursive: true })
@@ -105,6 +106,57 @@ test('a release follows a change of what it reaches, not one of the workflows or
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+test('a run releases the newest commit of main that CI passed, when it is newer than the last release', () => {
+  const pick = (passed, { released = 'c2', always = false } = {}) => commitToRelease({ mainCommits: ['c5', 'c4', 'c3', 'c2', 'c1'], passed: new Set(passed), released, always })
+  assert.equal(pick(['c5', 'c4', 'c2', 'c1']), 'c5')
+  // The head's CI still runs, or failed: the newest one below it that passed
+  assert.equal(pick(['c4', 'c3', 'c2', 'c1']), 'c4')
+  assert.equal(pick(['c3', 'c2']), 'c3')
+  // Nothing passed since the last release
+  assert.equal(pick(['c2', 'c1']), null)
+  assert.equal(pick([]), null)
+  // A manual run releases all the same
+  assert.equal(pick(['c4', 'c2'], { always: true }), 'c4')
+  assert.equal(pick(['c2', 'c1'], { always: true }), 'c2')
+  // Never a commit older than the last release, even when the last release's CI no longer reads as passed
+  assert.equal(pick(['c1']), null)
+  assert.equal(pick(['c1'], { always: true }), 'c2')
+  // The last release's commit is unknown
+  assert.equal(pick(['c4', 'c1'], { released: null }), 'c4')
+  assert.equal(pick([], { released: null, always: true }), null)
+})
+
+test('a failed release is said once on one issue, which follows the latest run and a change of the reason', () => {
+  const first = failureReport({ open: undefined, message: 'Not on npm yet: @openagt/designs.\n', runUrl: 'https://x/runs/1' })
+  assert.equal(first.comment, null)
+  assert.match(first.body, /Not on npm yet: @openagt\/designs\./)
+  assert.match(first.body, /Latest failed run: https:\/\/x\/runs\/1\n/)
+
+  // The next runs find it by its mark
+  const open = { number: 7, body: first.body }
+  assert.equal(findIssue([{ number: 3, body: 'Release to npm fails' }, open]), open)
+  assert.equal(findIssue([{ number: 3, body: 'Release to npm fails' }]), undefined)
+
+  // The same failure again: no comment, only the run changes
+  const again = failureReport({ open: { ...open, body: open.body.replaceAll('\n', '\r\n') }, message: 'Not on npm yet: @openagt/designs.', runUrl: 'https://x/runs/2' })
+  assert.equal(again.comment, null)
+  assert.equal(again.body, first.body.replace('runs/1', 'runs/2'))
+
+  // Another failure: a comment, which notifies, and the body says the new one
+  const other = failureReport({ open, message: 'npm is down', runUrl: 'https://x/runs/3' })
+  assert.match(other.comment, /npm is down[^]*https:\/\/x\/runs\/3/)
+  assert.equal(other.body, issueBody({ message: 'npm is down', runUrl: 'https://x/runs/3' }))
+
+  // A message longer than GitHub takes is cut, and still known again
+  const long = { message: 'x'.repeat(100_000), runUrl: 'https://x/runs/4' }
+  const { body } = failureReport({ open: undefined, ...long })
+  assert.ok(body.length < 65_536)
+  assert.equal(failureReport({ open: { number: 7, body }, ...long }).comment, null)
+
+  assert.equal(releasedComment('0.69.37'), 'Released v0.69.37.')
+  assert.equal(releasedComment(''), 'Nothing to release; the release passes again.')
 })
 
 test('only this repository\'s release workflow counts as the one npm trusts', () => {
