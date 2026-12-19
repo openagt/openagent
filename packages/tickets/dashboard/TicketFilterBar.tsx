@@ -448,18 +448,18 @@ export function TicketFilterBar({
             <>
               <FacetTrigger label="Topic" value={undefined} tabIndex={-1} />
               <Button variant="ghost" size="sm" tabIndex={-1}>
-                Not linked
+                No linked issue
               </Button>
             </>
           )}
         </span>
       )}
-      {/* On a phone the topics and "Not linked" are one press, so no filter stands alone on a line of its own. */}
+      {/* On a phone the topics and "No linked issue" are one press, so no filter stands alone on a line of its own. */}
       {phone && (hasTopic || hasLink) && (
-        <CheckFacet label="More filters" value={picked([...f.topics, ...(f.topicsNone ? ['No topics'] : []), ...(f.unlinked ? ['Not linked'] : [])])}>
+        <CheckFacet label="More filters" value={picked([...f.topics, ...(f.topicsNone ? ['No topics'] : []), ...(f.unlinked ? ['No linked issue'] : [])])}>
           {hasTopic && topicRows}
           {hasTopic && hasLink && <Separator className="my-1" />}
-          {hasLink && <OptionRow label="Not linked" count={notLinked} checked={f.unlinked} onChange={unlinked => set({ unlinked })} />}
+          {hasLink && <OptionRow label="No linked issue" count={notLinked} checked={f.unlinked} onChange={unlinked => set({ unlinked })} />}
         </CheckFacet>
       )}
       {!phone && hasTopic && (
@@ -499,7 +499,7 @@ export function TicketFilterBar({
           aria-pressed={f.unlinked}
           title={`${notLinked} not linked to an issue`}
         >
-          Not linked
+          No linked issue
         </Button>
       )}
 
