@@ -161,16 +161,23 @@ so the code prefers being clean over being backward-compatible.
 
 ## Releasing
 
-Every push to `main` whose CI passed publishes OpenAgent to npm
-([`release.yml`](../../.github/workflows/release.yml), [`scripts/release.mjs`](../../scripts/release.mjs)):
-every public package of the workspace, all at one version, the patch after this package's latest on npm
-(0.69.0, then 0.69.1, …), tagged `v<version>`. npm lists a new version a few minutes after it is
-published, and how many minutes differs from package to package. So `@openagt/install` and then this
-package are published last, each only once npm lists everything it depends on. That way an install
-never meets a version npm does not list yet. A push that changes nothing a package ships publishes
-nothing. A higher version committed in this package's `package.json` is taken as is: that is how the
-minor moves. Running the workflow by hand (Actions → Release → Run workflow) always releases `main`, once
-its CI passed.
+After each CI run on a push to `main`, passed or not, the newest commit of `main` that CI passed is
+published to npm, when it is newer than the last release
+([`release.yml`](../../.github/workflows/release.yml),
+[`scripts/release.mjs`](../../scripts/release.mjs)). So neither a burst of merges nor a red head of
+`main` holds npm back. One release runs at a time, and publishes every public package of the workspace,
+all at one version, the patch after this package's latest on npm (0.69.0, then 0.69.1, …), tagged
+`v<version>`. npm lists a new version a few minutes after it is published, and how many minutes differs
+from package to package. So `@openagt/install` and then this package are published last, each only once
+npm lists everything it depends on. That way an install never meets a version npm does not list yet. When
+nothing a package ships changed since the last release, nothing is published. A higher version committed
+in this package's `package.json` is taken as is: that is how the minor moves. Running the workflow by
+hand (Actions → Release → Run workflow) releases the newest commit of `main` that CI passed even when
+nothing changed since the last release.
+
+A release that fails opens the issue "Release to npm fails", which says why
+([`scripts/release-report.mjs`](../../scripts/release-report.mjs)). While it is open, the runs that fail
+after it update it, and the next release that passes closes it.
 
 No token: npm trusts `release.yml`, by its file name, to publish each package (npm's trusted
 publishing). npm trusts a workflow only for a package that is on npm already, so a package new to npm is
@@ -184,4 +191,5 @@ It publishes a placeholder of each package not on npm yet, connects every packag
 (`npm trust github`), then runs the release, which must use each new connection within 2 days or npm
 drops it, and checks that the release published every package. npm asks for 2FA once and offers to skip
 it for the next 5 minutes: accept, and the run asks for nothing more. Run again, it does only what is
-left. Until then, a release fails before publishing anything, naming the packages it lacks.
+left. Until then, a release fails before publishing anything, and the issue "Release to npm fails" names
+the packages to connect.
