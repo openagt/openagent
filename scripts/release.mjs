@@ -121,11 +121,21 @@ export async function packument(name) {
   return await answer.json()
 }
 
-/** Whether npm lists `version` of the package `name` to installers: in its abbreviated document, the one `npm install` and pnpm read. */
-export async function listed(name, version) {
-  const answer = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}`, { headers: { accept: 'application/vnd.npm.install-v1+json' } })
-  if (!answer.ok) return false
-  return !!(await answer.json()).versions?.[version]
+/**
+ * Whether npm lists `version` of the package `name` to installers: in its abbreviated document, the one
+ * `npm install` and pnpm read. Not listed, as far as anyone can tell, when the request fails, such as on
+ * a connection npm closed: `log` hears why, and the caller asks again.
+ */
+export async function listed(name, version, { log = () => {} } = {}) {
+  try {
+    const answer = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}`, { headers: { accept: 'application/vnd.npm.install-v1+json' } })
+    if (!answer.ok) return false
+    return !!(await answer.json()).versions?.[version]
+  } catch (error) {
+    // `fetch` says only "fetch failed": what failed is in its cause
+    log(`Asking npm for ${name} failed: ${error.message}${error.cause ? ` (${error.cause.message})` : ''}`)
+    return false
+  }
 }
 
 /** The workflow a version's provenance names (`{ repository, path }`), `null` when it has none. */
@@ -325,7 +335,7 @@ export async function release(root, { always, log = console.log }) {
         }
       }
       // npm lists a new version a few minutes after it says it published it.
-      const unlisted = await waitUntil(round, pkg => listed(pkg.name, version), { log })
+      const unlisted = await waitUntil(round, pkg => listed(pkg.name, version, { log }), { log })
       if (unlisted.length > 0) throw new Error(`npm does not list ${version} of ${unlisted.map(pkg => pkg.name).join(', ')} after ${LISTING_TIMEOUT_MS / 60_000} minutes`)
     }
   } finally {
