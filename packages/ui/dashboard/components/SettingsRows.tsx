@@ -150,7 +150,7 @@ export function SettingsItem({ icon: Icon, title, detail, end, actions, onClick,
         <span className={cn('col-start-2 ml-3 flex h-5 items-center justify-end gap-3', both && 'max-md:contents')}>
           {/* A press with no painted box is pulled out by its own padding by its caller, so its glyph ends on the inset. */}
           {actions !== undefined && (
-            <span className={cn('relative flex items-center gap-1', both && cn('max-md:col-span-full max-md:row-start-2 max-md:mt-2 max-md:-ml-2.5', Icon && 'max-md:pl-7'))}>{actions}</span>
+            <span className={cn('relative flex items-center gap-1', both && cn('max-md:col-span-full max-md:row-start-2 max-md:mt-2 max-md:-ml-2', Icon && 'max-md:pl-7'))}>{actions}</span>
           )}
           {end !== undefined && (
             <span className={cn('flex h-5 items-center gap-1 text-xs text-muted-foreground [&>svg]:size-4 [&>svg]:text-faint-foreground', both && 'max-md:col-start-2 max-md:row-start-1 max-md:ml-3 max-md:justify-self-end')}>{end}</span>
