@@ -542,7 +542,7 @@ function PhoneRowShapes() {
   )
 }
 
-/** Settings › Skills, where a project's skills are listed, and skills are installed: the scheduler's among them. */
+/** Settings › Skills, where skills are installed. */
 function SkillsLink() {
   const host = useModuleHost()
   return (

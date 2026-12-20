@@ -1,7 +1,6 @@
 // skills' UI part: the package's `./dashboard` export. Settings › Skills: the skills installed on
-// the computer, which it installs, updates and removes, and each project's own skills, listed as its
-// repository keeps them; an entry among the person's and this computer's (#2917), since what it
-// installs is no project's. The gear's Skills line under the message box, after the profile's: the
+// the computer, which it installs, updates and removes; an entry among the person's and this
+// computer's (#2917), since what it installs is no project's. The gear's Skills line under the message box, after the profile's: the
 // plugins a run goes without, the installed skills it gets and the project skills it gets. And the
 // project's command skills, which the message box offers in its `/` menu and its Commands menu.
 // What it reads is its own server part's (`../src/server.ts`).
