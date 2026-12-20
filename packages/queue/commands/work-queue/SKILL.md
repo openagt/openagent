@@ -34,6 +34,6 @@ Either way the pull request's body says the uncertainty you rated after the work
 
 Each choice with significant alternatives is a bullet, its options under it, so whoever reviews it can ask for another: every option worth weighing, the one you took first. With nothing uncertain left, one bullet says why. Each bullet is one short sentence. When the pull request does not merge on its own, a line under the list says which of these conditions did not hold. When it is only that you were told to open it, not to set it to merge on its own, the line says so in those words: this machine runs work-queue at `pr`, opening its pull requests for review; nobody declined this one.
 
-A task that opens no pull request ends when what it writes is saved where it belongs, then its queue entry is marked done. A plan is written as the ticket's plan: release your claim, the ticket stays open. A task whose whole work is changing other tickets finishes its own ticket: close it.
+A task that opens no pull request ends when what it writes is saved where it belongs, then its queue entry is marked done. A plan is finished as the tickets skill says: the ticket stays open. A task whose whole work is changing other tickets finishes its own ticket: close it.
 
 If this project has no AI queue, or the task needs a ticketing system or a way to open a pull request that the project lacks, end with an error saying so and stop.
