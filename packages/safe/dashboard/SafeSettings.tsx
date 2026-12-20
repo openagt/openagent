@@ -27,8 +27,11 @@ export function SafeSettings() {
   }, [read, host])
   const inVm = read?.vm === 'inside'
   return (
-    <SettingsSection description="What your agents can reach on this computer, and what keeps them out.">
-      <Status read={read} />
+    <SettingsSection>
+      <div className="space-y-1">
+        <Status read={read} />
+        <p className="text-sm text-muted-foreground">What your agents can access.</p>
+      </div>
       <PanelGroup title="Protection">
         <Panel>
           {/* Switched on, everything is looked at now, SSH too; off, nothing new is asked. */}
@@ -72,16 +75,11 @@ function Status({ read }: { read: WarningsRead | null }) {
         : read.whole
           ? ['✅', 'No warnings', 'text-success']
           : ['⚠️', 'Not everything could be checked', 'text-warning']
-  // One with words of its own for the red bar (the VM's) shows across every page whatever Safe Mode says.
-  const onlyHere = !read.safeMode && read.items.some(item => item.critical && item.bar === undefined)
   return (
-    <div className="space-y-1">
-      <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
-        <span aria-hidden>{mark}</span>
-        {words}
-      </p>
-      {onlyHere && <p className="text-sm text-muted-foreground">Switch Safe Mode on to see critical warnings across every page, not only here.</p>}
-    </div>
+    <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
+      <span aria-hidden>{mark}</span>
+      {words}
+    </p>
   )
 }
 

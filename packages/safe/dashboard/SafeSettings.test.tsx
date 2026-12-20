@@ -69,19 +69,16 @@ test('"Check again" asks every check to look now', async () => {
 })
 
 const GH = { id: 'gh:me', critical: true as const, words: 'Agents can use @me' }
-const ONLY_HERE = 'Switch Safe Mode on to see critical warnings across every page, not only here.'
 
 test('with Safe Mode off this computer is checked all the same, and its switch, turned on, looks at everything now', async () => {
   warnings = { items: [GH], whole: true, safeMode: false }
   render()
   expect((await screen.findByRole('status')).textContent).toBe('🛑1 critical warning')
   expect(calls('warnings')).toEqual([{ page: true }])
-  expect(screen.getByText(ONLY_HERE)).toBeTruthy()
   warnings = { ...warnings, safeMode: true }
   fireEvent.click(screen.getByRole('switch', { name: 'Safe Mode' }))
   await waitFor(() => expect(calls('setSafeMode')).toEqual([{ on: true }]))
   await waitFor(() => expect(calls('warnings')).toContainEqual({ page: true, again: true }))
-  await waitFor(() => expect(screen.queryByText(ONLY_HERE)).toBeNull())
 })
 
 test('Safe Mode switched off asks for no new look, and the red bar goes with it', async () => {
@@ -102,13 +99,6 @@ test('Safe Mode switched off asks for no new look, and the red bar goes with it'
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   expect(screen.getByRole('status').textContent).toBe('🛑1 critical warning')
   expect(calls('warnings').some(input => 'again' in input)).toBe(false)
-})
-
-test("the VM's own critical warning, on every page whatever Safe Mode says, is not said to show only here", async () => {
-  warnings = { items: [{ id: 'outside-vm', critical: true, words: "Agents you run here don't run in the VM.", bar: 'NOT SAFE' }], whole: true, safeMode: false, vm: 'on' }
-  render()
-  expect((await screen.findByRole('status')).textContent).toBe('🛑1 critical warning')
-  expect(screen.queryByText(ONLY_HERE)).toBeNull()
 })
 
 test('the VM switch opens the set-up: half of the computer, changeable, the password once, and a recommendation under 4 GB of memory', async () => {
