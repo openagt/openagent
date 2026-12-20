@@ -32,6 +32,7 @@ export function Editor({
   label,
   onAttach,
   onAgain,
+  onScreen,
 }: {
   picture: Picture
   /** How the picture was taken, in a word ("Area"). */
@@ -40,6 +41,8 @@ export function Editor({
   onAttach: (marks: Mark[]) => void
   /** Keep nothing, and capture again. */
   onAgain: () => void
+  /** Keep nothing, and take the screen itself through the browser's prompt: offered where a frame of the page came out blank and the page may ask. */
+  onScreen?: (() => void) | undefined
 }) {
   const [tool, setTool] = useState<Tool>('box')
   const [colour, setColour] = useState<string>(COLOURS.Red)
@@ -189,10 +192,20 @@ export function Editor({
               )}
             </div>
           </div>
-          <p className="flex h-10 shrink-0 items-center gap-2 border-t border-border px-4 text-xs text-muted-foreground">
+          <div className="flex min-h-10 shrink-0 items-center gap-2 border-t border-border px-4 py-1 text-xs text-muted-foreground">
             <EyeOff className="size-3.5 shrink-0" aria-hidden />
-            Hide blacks out what must not be shown: {REPOSITORY} is public.
-          </p>
+            <p>Hide blacks out what must not be shown: {REPOSITORY} is public.</p>
+            {picture.blank && (
+              <p className="ml-auto flex items-center gap-2">
+                A frame of this page cannot be drawn from the page, and is blank here.
+                {onScreen && (
+                  <Button type="button" variant="secondary" size="sm" onClick={onScreen}>
+                    Take the screen instead
+                  </Button>
+                )}
+              </p>
+            )}
+          </div>
         </AlertDialog.Popup>
       </AlertDialog.Portal>
     </AlertDialog.Root>

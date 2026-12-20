@@ -89,3 +89,34 @@
 .report-note::placeholder {
   color: rgb(255 255 255 / 0.7);
 }
+
+/* The bar of a recording under way (RecordBar.tsx): the capture's bar, small, with a red dot that
+   beats; still for a reader who asked for less motion. */
+.report-recording {
+  z-index: 70;
+}
+.report-recording-dot {
+  background: #e5484d;
+  animation-name: report-recording;
+  animation-duration: 1.4s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+@keyframes report-recording {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-recording-dot {
+    animation-name: none;
+  }
+}
+.report-bar-choice:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+/* Record's mark is red on the bar, as on the Mac's. */
+.report-record {
+  color: #e5484d;
+}

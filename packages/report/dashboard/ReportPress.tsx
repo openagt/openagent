@@ -7,16 +7,23 @@ import { capturePage, pngOf, type Area, type Picture } from './capture.js'
 import { attachmentOf, dropped, EMPTY, type Attachment, type Draft } from './draft.js'
 import { Editor } from './Editor.js'
 import { flattened, type Mark } from './marks.js'
+import { clock, record } from './record.js'
+import { RecordBar } from './RecordBar.js'
 import { attachedWords, ReportPanel, type CaptureKind, type Posted } from './ReportPanel.js'
+import { canShare, captureScreen, share, wasDeclined } from './share.js'
 import { submit, type Ended, type Server } from './submit.js'
 
 // What the rail's "Report a bug" press opens (`rail.press`, #2768): the report's panel, and over
 // the page what a capture needs meanwhile: the picker of an area, then the editor the picture is
 // drawn on before it is attached. The rail keeps this mounted while the panel is closed, so the
-// draft here outlasts a close and a change of page, and a post under way goes on.
+// draft here outlasts a close and a change of page, and a post or a recording under way goes on.
 
-/** What is shown while the press is open: the panel, the picker of an area with the panel out of the way, or the editor over a picture taken. */
-type Step = 'panel' | 'area' | { picture: Picture; label: string }
+/**
+ * What is shown while the press is open: the panel, the picker of an area with the panel out of
+ * the way, nothing while the browser's share prompt is up (what it takes must not hold the panel),
+ * or the editor over a picture taken.
+ */
+type Step = 'panel' | 'area' | 'sharing' | { picture: Picture; label: string }
 
 /** How often the account a report goes out as is read again while the panel is open: one may be added in another tab. */
 const ACCOUNT_EVERY_MS = 60_000
@@ -46,6 +53,8 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
   const [posting, setPosting] = useState(false)
   const [failure, setFailure] = useState<(Ended & { state: 'failed' }) | undefined>(undefined)
   const [posted, setPosted] = useState<Posted | undefined>(undefined)
+  /** A video being recorded: how long it has run, and how it is stopped. */
+  const [recording, setRecording] = useState<{ seconds: number; stop: () => void } | null>(null)
   const { value: account, reload: readAccount } = usePolled<Account | undefined>(open ? () => server.account({}) : null, undefined, ACCOUNT_EVERY_MS, [server, open])
   const page = usePagePath(open)
   // What the report says of where it was seen: sent as it is shown, so what is posted is what was read.
@@ -72,6 +81,39 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
   }, [])
   const takePage = useCallback(() => void take(), [take])
   const leave = useCallback(() => setStep('panel'), [])
+  /** What the browser's prompt could not give: said, unless the person only closed the prompt. */
+  const notShared = (what: string, err: unknown) => {
+    setStep('panel')
+    if (!wasDeclined(err)) setProblem(`${what}: ${reason(err)}`)
+  }
+  /** A window or the whole screen, as the person picks it in the browser's prompt. Called from a press: the browser asks only then. */
+  const takeScreen = async () => {
+    setStep('sharing')
+    setProblem(undefined)
+    try {
+      setStep({ picture: await captureScreen(), label: 'Screen' })
+    } catch (err) {
+      notShared('The screen could not be taken', err)
+    }
+  }
+  /** A video of what the person picks, until it is stopped: attached as it is, with no editor. */
+  const startRecording = async () => {
+    setStep('sharing')
+    setProblem(undefined)
+    try {
+      const under = record(await share(), seconds => setRecording(was => was && { ...was, seconds }))
+      setRecording({ seconds: 0, stop: under.stop })
+      const { blob, seconds } = await under.done
+      if (blob.size === 0) throw new Error('nothing was recorded')
+      const attachment = attachmentOf('video', clock(seconds), blob)
+      setDraft(was => ({ ...was, attachments: [...was.attachments, attachment] }))
+      setStep('panel')
+    } catch (err) {
+      notShared('The video could not be recorded', err)
+    } finally {
+      setRecording(null)
+    }
+  }
   /** The picture as it was drawn on becomes an attachment of the report. */
   const attach = async (picture: Picture, label: string, marks: Mark[]) => {
     setStep('panel')
@@ -83,7 +125,7 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
     }
   }
 
-  const capture = (kind: CaptureKind) => (kind === 'page' ? takePage() : setStep('area'))
+  const capture = (kind: CaptureKind) => (kind === 'page' ? takePage() : kind === 'area' ? setStep('area') : kind === 'screen' ? void takeScreen() : void startRecording())
   const remove = (attachment: Attachment) => {
     dropped(attachment)
     setDraft(was => ({ ...was, attachments: was.attachments.filter(each => each.id !== attachment.id) }))
@@ -116,9 +158,14 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
     }
   }
 
-  if (!open) return null
-  if (step === 'area') return <AreaPicker onTake={take} onPage={takePage} onLeave={leave} />
-  if (step !== 'panel') return <Editor picture={step.picture} label={step.label} onAttach={marks => void attach(step.picture, step.label, marks)} onAgain={() => setStep('area')} />
+  // The page under the bar is what is recorded: nothing else of the plugin's is on it, open or not.
+  if (recording) return <RecordBar seconds={recording.seconds} onStop={recording.stop} />
+  if (!open || step === 'sharing') return null
+  const sharing = canShare()
+  if (step === 'area') return <AreaPicker onTake={take} onPage={takePage} onScreen={() => void takeScreen()} onRecord={() => void startRecording()} sharing={sharing} onLeave={leave} />
+  if (step !== 'panel') {
+    return <Editor picture={step.picture} label={step.label} onAttach={marks => void attach(step.picture, step.label, marks)} onAgain={() => setStep('area')} onScreen={sharing ? () => void takeScreen() : undefined} />
+  }
   return (
     <ReportPanel
       draft={draft}
@@ -126,6 +173,7 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
       onCapture={capture}
       onRemove={remove}
       capturing={capturing}
+      sharing={sharing}
       problem={problem}
       account={account}
       seen={seenLine({ ...seen, version: account?.version ?? '' }).replaceAll('`', '')}

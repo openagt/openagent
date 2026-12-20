@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useRef, useState } from 'react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
@@ -8,10 +8,13 @@ import { domToCanvas } from 'modern-screenshot'
 import { OWN, type Draw } from './capture.js'
 import report from './index.js'
 import { ReportPress } from './ReportPress.js'
-import { canvasOf, drawn, drawnBy, fakeCanvases } from './testing.js'
+import { canShare, captureScreen, share } from './share.js'
+import { canvasOf, drawn, drawnBy, fakeCanvases, FakeRecorder, fakeStream } from './testing.js'
 
 // The press as the rail holds it: its view mounted all along, open or not.
 vi.mock('modern-screenshot', () => ({ domToCanvas: vi.fn() }))
+// The browser's share prompt, which a test answers: jsdom has none, and its address is not a secure one.
+vi.mock('./share.js', async original => ({ ...(await original<typeof import('./share.js')>()), canShare: vi.fn(), captureScreen: vi.fn(), share: vi.fn() }))
 const draw = vi.mocked(domToCanvas as unknown as Draw)
 
 /** The rail's part: a press that opens the view and closes it, the view mounted either way. */
@@ -60,6 +63,10 @@ beforeEach(() => {
   account = { login: 'suleimansh', attach: true, version: '0.1.14' }
   outcome = POSTED
   callComputer.mockClear()
+  vi.mocked(canShare).mockReturnValue(false)
+  vi.mocked(captureScreen).mockReset()
+  vi.mocked(share).mockReset()
+  vi.stubGlobal('MediaRecorder', FakeRecorder)
   forgetRemembered()
   window.history.replaceState(null, '', '/shop/designs')
   fakeCanvases()
@@ -69,6 +76,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 test('the module adds one press on the rail, a bug named "Report a bug"', () => {
@@ -107,7 +115,7 @@ test('the draft outlasts a close: the title, the text and what was captured', as
 test('Page takes the page at once, without the panel in it, and opens it in the editor; a report holds any number of pictures, each removable', async () => {
   mount()
   fireEvent.click(press())
-  expect(panel().textContent).toContain('A picture goes with the report')
+  expect(panel().textContent).toContain('A picture or a video goes with the report')
   await pick('Page')
   // The picture opens in the editor first, and is attached from there.
   expect((await editor()).textContent).toContain('Page1024 × 768')
@@ -288,7 +296,7 @@ test('a gh too old to attach files: Capture is off and the panel says to update 
   account = { login: 'suleimansh', attach: false, version: '0.1.14' }
   mount()
   fireEvent.click(press())
-  await waitFor(() => expect(panel().textContent).toContain('The GitHub CLI (gh) on this computer is too old to attach a picture: update it first.'))
+  await waitFor(() => expect(panel().textContent).toContain('The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update it first.'))
   expect(within(panel()).getByRole<HTMLButtonElement>('button', { name: 'Capture' }).disabled).toBe(true)
   expect(within(panel()).getByRole('link', { name: 'update it' }).getAttribute('href')).toBe('https://github.com/cli/cli#installation')
   write('The Designs tab is empty')
@@ -305,4 +313,120 @@ test('a Post refused because gh is too old says so, with how to update it', asyn
   fireEvent.click(postButton())
   expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again. How to update gh')
   expect(within(panel()).getByRole('link', { name: 'How to update gh' }).getAttribute('href')).toBe('https://github.com/cli/cli#installation')
+})
+
+const menuItem = (way: string) => screen.findByRole('menuitem', { name: new RegExp(`^${way}`) })
+
+test('Screen and Record are off outside a secure address, each saying why; Page and Area are not', async () => {
+  mount()
+  fireEvent.click(press())
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Capture' }))
+  const items = await Promise.all(['Page', 'Area', 'Screen', 'Record'].map(menuItem))
+  expect(items.map(item => [item.textContent, item.hasAttribute('data-disabled')])).toEqual([
+    ['PageThis page as you see it', false],
+    ['AreaDrag out a part of the page', false],
+    ['ScreenNeeds https or localhost', true],
+    ['RecordNeeds https or localhost', true],
+  ])
+})
+
+test('Screen takes what the person picks in the browser’s prompt, the panel out of the way meanwhile, and opens it in the editor', async () => {
+  vi.mocked(canShare).mockReturnValue(true)
+  let picked!: (picture: { canvas: HTMLCanvasElement; ratio: number }) => void
+  vi.mocked(captureScreen).mockImplementation(() => new Promise(resolve => (picked = resolve)))
+  mount()
+  fireEvent.click(press())
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Capture' }))
+  expect((await menuItem('Screen')).textContent).toBe('ScreenA window or your whole screen')
+  fireEvent.click(await menuItem('Screen'))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Report a bug' })).toBeNull())
+  picked({ canvas: canvasOf(3840, 2160), ratio: 2 })
+  expect((await editor()).textContent).toContain('Screen1920 × 1080')
+  fireEvent.click(screen.getByRole('button', { name: 'Attach to the report' }))
+  await waitFor(() => expect(attached()).toEqual(['Screen']))
+})
+
+test('a share prompt the person closed says nothing; one that fails says why', async () => {
+  vi.mocked(canShare).mockReturnValue(true)
+  vi.mocked(captureScreen).mockRejectedValueOnce(Object.assign(new Error('Permission denied'), { name: 'NotAllowedError' }))
+  mount()
+  fireEvent.click(press())
+  await pick('Screen')
+  await waitFor(() => expect(panel()).toBeTruthy())
+  expect(within(panel()).queryByRole('alert')).toBeNull()
+  vi.mocked(captureScreen).mockRejectedValueOnce(new Error('the screen is locked'))
+  await pick('Screen')
+  await waitFor(() => expect(within(panel()).getByRole('alert').textContent).toBe('The screen could not be taken: the screen is locked'))
+})
+
+test('a picture with a frame the page could not draw offers the screen instead, on a secure address', async () => {
+  vi.mocked(canShare).mockReturnValue(true)
+  document.body.insertAdjacentHTML('beforeend', '<iframe id="board"></iframe>')
+  const board = document.getElementById('board') as HTMLIFrameElement
+  Object.defineProperty(board, 'contentDocument', { value: null })
+  board.getBoundingClientRect = () => ({ left: 0, right: 400, top: 0, bottom: 400, width: 400, height: 400 }) as DOMRect
+  vi.mocked(captureScreen).mockResolvedValue({ canvas: canvasOf(1920, 1080), ratio: 1 })
+  mount()
+  fireEvent.click(press())
+  await pick('Page')
+  expect((await editor()).textContent).toContain('A frame of this page cannot be drawn from the page, and is blank here.')
+  fireEvent.click(screen.getByRole('button', { name: 'Take the screen instead' }))
+  await waitFor(async () => expect((await editor()).textContent).toContain('Screen1920 × 1080'))
+  expect((await editor()).textContent).not.toContain('is blank here')
+  board.remove()
+})
+
+test('Record: a bar with the time and Stop stays over the page, the panel gone; stopped, the video is attached as it is, with its length', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    vi.mocked(canShare).mockReturnValue(true)
+    const stream = fakeStream()
+    vi.mocked(share).mockResolvedValue(stream)
+    mount()
+    fireEvent.click(press())
+    await pick('Record')
+    const bar = await screen.findByRole('status', { name: 'Recording' })
+    expect(screen.queryByRole('dialog', { name: 'Report a bug' })).toBeNull()
+    expect(bar.hasAttribute(OWN)).toBe(true)
+    expect(bar.textContent).toBe('0:00Stop')
+    FakeRecorder.last.give(2000)
+    await act(async () => void vi.advanceTimersByTime(42_000))
+    expect(bar.textContent).toBe('0:42Stop')
+    // The press closed while it records: the recording goes on, its bar over the page.
+    fireEvent.click(press())
+    expect(screen.getByRole('status', { name: 'Recording' })).toBeTruthy()
+    fireEvent.click(press())
+    // Its last ten seconds count down.
+    await act(async () => void vi.advanceTimersByTime(70_000))
+    expect(bar.textContent).toBe('0:08 leftStop')
+    fireEvent.click(within(bar).getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(attached()).toEqual(['1:52']))
+    expect(screen.queryByRole('status', { name: 'Recording' })).toBeNull()
+    expect(stream.track.stop).toHaveBeenCalled()
+    expect(within(panel()).getByRole('button', { name: 'Show video 1, 1:52' })).toBeTruthy()
+    expect(panel().querySelector('video')?.getAttribute('src')).toBe('blob:picture-1')
+
+    // Posted, it goes as a video, with no alt text; the panel says what went with the report.
+    write('The Designs tab is empty')
+    fireEvent.click(postButton())
+    expect((await within(panel()).findByRole('status')).textContent).toBe('Posted as #2791')
+    expect(panel().textContent).toContain('The Designs tab is empty, with a video.')
+    expect(called('stage')).toEqual([{ post: 'report-1', type: 'video/webm', data: expect.any(String) }])
+    expect((called('post')[0] as { alts: string[] }).alts).toEqual([''])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a recording ends by itself when the sharing is stopped from the browser’s bar, and is attached all the same', async () => {
+  vi.mocked(canShare).mockReturnValue(true)
+  const stream = fakeStream()
+  vi.mocked(share).mockResolvedValue(stream)
+  mount()
+  fireEvent.click(press())
+  await pick('Record')
+  await screen.findByRole('status', { name: 'Recording' })
+  FakeRecorder.last.give(2000)
+  act(() => void stream.track.dispatchEvent(new Event('ended')))
+  await waitFor(() => expect(attached()).toEqual(['0:00']))
 })

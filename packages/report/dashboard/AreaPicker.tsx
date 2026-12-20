@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { AppWindow, SquareDashed, X } from 'lucide-react'
+import { AppWindow, CircleDot, Monitor, SquareDashed, X } from 'lucide-react'
 import { OWN, type Area } from './capture.js'
+import { NEEDS_SECURE } from './share.js'
 
 // Capturing an area, as the Mac's ⌘⇧5: the panel has stepped out of the way, the page is dimmed
 // under a bar at the top, and the person drags out a rectangle, its size at its corner. Enter, or
 // the bar's Capture, takes it; Esc, or the bar's X, leaves. A corner dragged resizes it, a drag
-// beside it starts another.
+// beside it starts another. The bar's other choices take the page, the screen or a video instead.
 
 type Point = [x: number, y: number]
 
@@ -30,12 +31,21 @@ const CORNERS = [
 export function AreaPicker({
   onTake,
   onPage,
+  onScreen,
+  onRecord,
+  sharing,
   onLeave,
 }: {
   /** Take this part of the page. */
   onTake: (area: Area) => void
   /** Take the whole page instead. */
   onPage: () => void
+  /** Take a window or the whole screen instead, through the browser's prompt. */
+  onScreen: () => void
+  /** Record a video instead. */
+  onRecord: () => void
+  /** Whether this page may ask to share a screen: Screen and Record are off where it may not. */
+  sharing: boolean
   /** Take nothing: back to the report. */
   onLeave: () => void
 }) {
@@ -117,6 +127,14 @@ export function AreaPicker({
         <button type="button" className="report-bar-choice focus-ring" aria-pressed="true">
           <SquareDashed className="size-5" aria-hidden />
           Area
+        </button>
+        <button type="button" className="report-bar-choice focus-ring" disabled={!sharing} title={sharing ? undefined : NEEDS_SECURE} onClick={onScreen}>
+          <Monitor className="size-5" aria-hidden />
+          Screen
+        </button>
+        <button type="button" className="report-bar-choice focus-ring" disabled={!sharing} title={sharing ? undefined : NEEDS_SECURE} onClick={onRecord}>
+          <CircleDot className="report-record size-5" aria-hidden />
+          Record
         </button>
         <span className="report-bar-rule mx-1 my-1.5 w-px self-stretch" />
         <button type="button" className="report-bar-go focus-ring h-8 rounded-md px-3 text-sm font-medium" disabled={!area} onClick={() => area && onTake(area)}>

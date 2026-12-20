@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { capturePage, cropped, inPicture, OWN, type Draw } from './capture.js'
+import { capturePage, cropped, hasUnreadFrame, inPicture, OWN, type Draw } from './capture.js'
 import { canvasOf, drawn, fakeCanvases } from './testing.js'
 
 beforeEach(fakeCanvases)
@@ -50,4 +50,20 @@ test("an area's picture is cropped to it at a pixel ratio of 2", async () => {
 test("an area that reaches past the picture's edge is cut there", () => {
   const part = cropped(canvasOf(1000, 500), { x: 900, y: 400, width: 300, height: 300 }, 1)
   expect([part.width, part.height]).toEqual([100, 100])
+})
+
+test("a frame the page may not read is said of the picture it stands in: a design's board comes out blank", async () => {
+  windowOf(1280, 800, 1)
+  document.body.innerHTML = '<iframe id="board"></iframe><iframe id="own"></iframe>'
+  const [board, own] = [document.getElementById('board') as HTMLIFrameElement, document.getElementById('own') as HTMLIFrameElement]
+  // Another origin's, or sandboxed: the page has no document of it.
+  Object.defineProperty(board, 'contentDocument', { value: null })
+  board.getBoundingClientRect = () => ({ left: 900, right: 1280, top: 100, bottom: 500, width: 380, height: 400 }) as DOMRect
+  own.getBoundingClientRect = () => ({ left: 0, right: 400, top: 0, bottom: 400, width: 400, height: 400 }) as DOMRect
+  expect(hasUnreadFrame()).toBe(true)
+  expect(hasUnreadFrame({ x: 1000, y: 200, width: 100, height: 100 })).toBe(true)
+  expect(hasUnreadFrame({ x: 0, y: 0, width: 800, height: 800 })).toBe(false)
+  const draw: Draw = async () => canvasOf(1280, 800)
+  expect((await capturePage(undefined, draw)).blank).toBe(true)
+  expect((await capturePage({ x: 0, y: 0, width: 800, height: 800 }, draw)).blank).toBeUndefined()
 })

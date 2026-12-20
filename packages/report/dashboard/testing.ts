@@ -37,3 +37,41 @@ export function canvasOf(width: number, height: number): HTMLCanvasElement {
   canvas.height = height
   return canvas
 }
+
+/** A screen being shared, as far as the plugin uses one: a video track that can end, and be stopped. */
+export function fakeStream(): MediaStream & { track: EventTarget & { stop: ReturnType<typeof vi.fn> } } {
+  const track = Object.assign(new EventTarget(), { stop: vi.fn() })
+  return { track, getTracks: () => [track], getVideoTracks: () => [track] } as never
+}
+
+/** The browser's recorder, as far as the plugin uses it: it records what a test gives it, and its last instance is at hand. */
+export class FakeRecorder {
+  /** The types this browser records in. */
+  static supported: string[] = ['video/webm']
+  static isTypeSupported = (type: string): boolean => FakeRecorder.supported.includes(type)
+  static last: FakeRecorder
+  state: 'inactive' | 'recording' = 'inactive'
+  slice: number | undefined
+  ondataavailable: ((event: { data: Blob }) => void) | null = null
+  onstop: (() => void) | null = null
+  onerror: (() => void) | null = null
+  constructor(
+    readonly stream: MediaStream,
+    readonly options: { mimeType: string; videoBitsPerSecond: number },
+  ) {
+    FakeRecorder.last = this
+  }
+  start(slice?: number): void {
+    this.state = 'recording'
+    this.slice = slice
+  }
+  /** The recorder hands over what it recorded since the last part. */
+  give(bytes: number): void {
+    this.ondataavailable?.({ data: new Blob([new Uint8Array(bytes)]) })
+  }
+  stop(): void {
+    this.state = 'inactive'
+    this.give(4)
+    this.onstop?.()
+  }
+}

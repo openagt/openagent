@@ -15,9 +15,9 @@ const area = () => {
   const { left, top, width, height } = screen.getByTestId('report-area').style
   return [left, top, width, height].map(parseFloat)
 }
-const mount = () => {
-  const on = { onTake: vi.fn(), onPage: vi.fn(), onLeave: vi.fn() }
-  render(<AreaPicker {...on} />)
+const mount = (sharing = true) => {
+  const on = { onTake: vi.fn(), onPage: vi.fn(), onScreen: vi.fn(), onRecord: vi.fn(), onLeave: vi.fn() }
+  render(<AreaPicker {...on} sharing={sharing} />)
   return on
 }
 
@@ -69,6 +69,18 @@ test('Esc and the X leave; Page takes the whole page instead; a press on the bar
   expect(screen.getByRole('button', { name: 'Area' }).getAttribute('aria-pressed')).toBe('true')
   drag([10, 10], [300, 300], screen.getByRole('toolbar', { name: 'Capture' }))
   expect(screen.queryByTestId('report-area')).toBeNull()
+})
+
+test("the bar's Screen and Record take the screen or a video instead; off, saying why, where the page may not ask to share", () => {
+  const on = mount()
+  fireEvent.click(screen.getByRole('button', { name: 'Screen' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Record' }))
+  expect([on.onScreen.mock.calls.length, on.onRecord.mock.calls.length]).toEqual([1, 1])
+  cleanup()
+  mount(false)
+  const off = ['Screen', 'Record'].map(name => screen.getByRole<HTMLButtonElement>('button', { name }))
+  expect(off.map(button => [button.disabled, button.title])).toEqual([[true, 'Needs https or localhost'], [true, 'Needs https or localhost']])
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Page' }).disabled).toBe(false)
 })
 
 test('the picker is not in the picture it takes', () => {

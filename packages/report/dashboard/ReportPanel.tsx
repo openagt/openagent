@@ -1,26 +1,30 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { AppWindow, Bug, Camera, Check, ChevronDown, ExternalLink, Image as ImageIcon, Send, SquareDashed, X, type LucideIcon } from 'lucide-react'
-import { ACCOUNTS_SETTINGS, Button, ButtonLink, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
+import { AppWindow, Bug, Camera, Check, ChevronDown, CircleDot, ExternalLink, Image as ImageIcon, Monitor, Play, Send, SquareDashed, Video, X, type LucideIcon } from 'lucide-react'
+import { ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
 import { reporterLine, TEXT_MAX, TITLE_MAX } from '../src/body.js'
 import { GH_UPDATE_URL, REPOSITORY } from '../src/repository.js'
 import type { Account } from '../src/server.js'
 import { OWN } from './capture.js'
 import type { Attachment, Draft } from './draft.js'
+import { NEEDS_SECURE } from './share.js'
 import type { Ended } from './submit.js'
 
 // The report as it is written (#2768, the mock's boards 1 and 4): a panel beside the rail's press,
 // with a title, the text, what was captured under it, and Capture, whose menu offers each way of
-// taking a picture. Its foot says which account it goes out as and that the repository is public,
+// taking a picture, and a video. Its foot says which account it goes out as and that the repository is public,
 // beside Post; once posted, it says as which issue, with its link. It is no popover: it stays open
 // while the person looks at the page they write about, until its X, Esc, or the press again.
 
 /** A way of capturing the dashboard, as the Capture menu offers it. */
-export type CaptureKind = 'page' | 'area'
+export type CaptureKind = 'page' | 'area' | 'screen' | 'record'
 
-const CAPTURES: { kind: CaptureKind; label: string; about: string; icon: LucideIcon }[] = [
+/** The menu's choices; `shared` ones go through the browser's share prompt, which a plain http address has none of. */
+const CAPTURES: { kind: CaptureKind; label: string; about: string; icon: LucideIcon; shared?: true }[] = [
   { kind: 'page', label: 'Page', about: 'This page as you see it', icon: AppWindow },
   { kind: 'area', label: 'Area', about: 'Drag out a part of the page', icon: SquareDashed },
+  { kind: 'screen', label: 'Screen', about: 'A window or your whole screen', icon: Monitor, shared: true },
+  { kind: 'record', label: 'Record', about: 'A video, up to 2 minutes', icon: CircleDot, shared: true },
 ]
 
 /** How far the panel stands from the rail, and from the window's foot. */
@@ -49,6 +53,7 @@ export function ReportPanel({
   onCapture,
   onRemove,
   capturing,
+  sharing,
   problem,
   account,
   seen,
@@ -66,6 +71,8 @@ export function ReportPanel({
   onRemove: (attachment: Attachment) => void
   /** A picture is being taken: Capture waits. */
   capturing: boolean
+  /** Whether this page may ask to share a screen: Screen and Record are off where it may not, saying why. */
+  sharing: boolean
   /** Why the last capture gave nothing, in words for the person. */
   problem: string | undefined
   /** The account the report goes out as, and what this computer can do; undefined until it is read. */
@@ -177,10 +184,10 @@ export function ReportPanel({
                 </DropdownMenuTrigger>
                 {/* Beside the panel, as the panel is beside the rail: over it, it would cover the text. */}
                 <DropdownMenuContent {...{ [OWN]: '' }} anchor={panel} side="right" align="end" sideOffset={GAP} className="w-72">
-                  {CAPTURES.map(({ kind, label, about, icon: Icon }) => (
-                    <DropdownMenuItem key={kind} onClick={() => onCapture(kind)}>
-                      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-                      <OptionLabel label={label} description={about} />
+                  {CAPTURES.map(({ kind, label, about, icon: Icon, shared }) => (
+                    <DropdownMenuItem key={kind} disabled={shared && !sharing} onClick={() => onCapture(kind)}>
+                      <Icon className={cn('mt-0.5 size-4 shrink-0', kind === 'record' ? 'text-danger' : 'text-muted-foreground')} aria-hidden />
+                      <OptionLabel label={label} description={shared && !sharing ? NEEDS_SECURE : about} />
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -191,10 +198,10 @@ export function ReportPanel({
                 </span>
               ) : noAttach ? (
                 <span className="text-xs text-muted-foreground">
-                  The GitHub CLI (gh) on this computer is too old to attach a picture: <UpdateGh /> first.
+                  The GitHub CLI (gh) on this computer is too old to attach a picture or a video: <UpdateGh /> first.
                 </span>
               ) : (
-                draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">A picture goes with the report</span>
+                draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">A picture or a video goes with the report</span>
               )}
             </div>
             {problem !== undefined && (
@@ -240,7 +247,10 @@ export function ReportPanel({
           </div>
         </>
       )}
-      <ImageViewer src={shown?.url} onClose={() => setShown(undefined)} />
+      <ImageViewer src={shown?.kind === 'picture' ? shown.url : undefined} onClose={() => setShown(undefined)} />
+      <Dialog open={shown?.kind === 'video'} onOpenChange={open => !open && setShown(undefined)} title={`Recording, ${shown?.label ?? ''}`} wide>
+        {shown?.kind === 'video' && <video src={shown.url} controls autoPlay className="max-h-[70vh] w-full rounded-md bg-black" />}
+      </Dialog>
     </div>,
     document.body,
   )
@@ -253,15 +263,25 @@ function Attached({ attachments, onShow, onRemove }: { attachments: readonly Att
     <ul aria-label="Attached" className="flex flex-wrap gap-2">
       {attachments.map((attachment, index) => (
         <li key={attachment.id} className="relative h-19 w-30 overflow-hidden rounded-md bg-muted ring-1 ring-hairline ring-inset">
-          <button type="button" aria-label={`Show picture ${index + 1}, ${attachment.label}`} className="focus-ring block size-full" onClick={() => onShow(attachment)}>
-            <img src={attachment.url} alt="" className="size-full object-cover" />
+          <button type="button" aria-label={`Show ${attachment.kind} ${index + 1}, ${attachment.label}`} className="focus-ring relative block size-full" onClick={() => onShow(attachment)}>
+            {attachment.kind === 'picture' ? (
+              <img src={attachment.url} alt="" className="size-full object-cover" />
+            ) : (
+              <>
+                {/* Its first frame, and that it plays. */}
+                <video src={attachment.url} muted preload="metadata" className="size-full object-cover" />
+                <span className="report-chip absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+                  <Play className="size-3.5 fill-current" aria-hidden />
+                </span>
+              </>
+            )}
           </button>
-          <span className="report-chip pointer-events-none absolute bottom-1 left-1 flex items-center gap-1 rounded-sm px-1.5 text-xs font-medium">
-            <ImageIcon className="size-3" aria-hidden />
+          <span className="report-chip pointer-events-none absolute bottom-1 left-1 flex items-center gap-1 rounded-sm px-1.5 text-xs font-medium tabular-nums">
+            {attachment.kind === 'picture' ? <ImageIcon className="size-3" aria-hidden /> : <Video className="size-3" aria-hidden />}
             {attachment.label}
           </span>
           {onRemove && (
-            <button type="button" aria-label={`Remove picture ${index + 1}, ${attachment.label}`} className="report-chip focus-ring absolute top-1 right-1 flex size-5 items-center justify-center rounded-full" onClick={() => onRemove(attachment)}>
+            <button type="button" aria-label={`Remove ${attachment.kind} ${index + 1}, ${attachment.label}`} className="report-chip focus-ring absolute top-1 right-1 flex size-5 items-center justify-center rounded-full" onClick={() => onRemove(attachment)}>
               <X className="size-3" aria-hidden />
             </button>
           )}
