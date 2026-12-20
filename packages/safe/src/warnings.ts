@@ -121,7 +121,7 @@ function reachWarning(login: string, reach: ReachedRepo[] | 'failed'): Warning[]
   const writes = written > 0 && `write to ${counted(written, 'repo')} of others`
   const can = [reads, writes].filter(Boolean).join(', and ')
   if (!can) return []
-  return [{ id, words: `@${login} can ${can}.`, detail: "If it doesn't need them, remove its access on GitHub.", list: reach.map(repo => `${repo.name} (${repo.private ? 'private' : 'public'}, ${repo.writes ? 'read and write' : 'read only'})`) }]
+  return [{ id, words: `@${login} can ${can}.`, detail: "If it doesn't need them, remove its access on GitHub.", list: reach }]
 }
 
 function counted(count: number, word: string): string {

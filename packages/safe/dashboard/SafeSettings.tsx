@@ -281,13 +281,7 @@ function WarningRow({ item, reload }: { item: Warning; reload: () => Promise<voi
                 <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} aria-hidden />
                 {open ? 'Hide' : `Show ${item.list.length === 1 ? 'it' : `all ${item.list.length}`}`}
               </button>
-              {open && (
-                <ul className="mt-1 ml-5 list-disc font-mono">
-                  {item.list.map(name => (
-                    <li key={name}>{name}</li>
-                  ))}
-                </ul>
-              )}
+              {open && <RepoTable repos={item.list} />}
             </>
           )}
           {overlay}
@@ -302,5 +296,39 @@ function WarningRow({ item, reload }: { item: Warning; reload: () => Promise<voi
         ) : undefined
       }
     />
+  )
+}
+
+/**
+ * The repositories an account was given, a row each: its name, who can see it, and what agents can
+ * do in it, each in a word under its column's heading, an emoji before it (as #2966 asked).
+ */
+function RepoTable({ repos }: { repos: NonNullable<Warning['list']> }) {
+  const cell = 'py-0.5 pr-4 align-top'
+  return (
+    <table className="mt-1 ml-5 text-left">
+      <thead className="text-faint-foreground">
+        <tr>
+          {['Repo', 'Repo visibility', 'Agent access'].map(heading => (
+            <th key={heading} scope="col" className={cn(cell, 'font-medium whitespace-nowrap')}>
+              {heading}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {repos.map(repo => (
+          <tr key={repo.name}>
+            <td className={cn(cell, 'font-mono break-all')}>{repo.name}</td>
+            <td className={cn(cell, 'whitespace-nowrap')}>
+              <span aria-hidden>{repo.private ? '🔒' : '🌐'}</span> {repo.private ? 'Private' : 'Public'}
+            </td>
+            <td className={cn(cell, 'whitespace-nowrap')}>
+              <span aria-hidden>{repo.writes ? '✏️' : '👀'}</span> {repo.writes ? 'Read and write' : 'Read only'}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
