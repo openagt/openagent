@@ -11,7 +11,7 @@ const accounts = {} as GitAccounts
 /** OpenAgent's GitHub logins, as the modules say them. */
 const with_ = (...logins: string[]): Pick<WarningsDeps, 'logins'> => ({ logins: async given => (assert.equal(given, accounts), logins) })
 
-const nothing: WarningsDeps = { logins: async () => [], own: async () => [], browsers: () => [], reach: async () => ({ private: [], writes: [] }), now: () => 0 }
+const nothing: WarningsDeps = { logins: async () => [], own: async () => [], browsers: () => [], reach: async () => [], now: () => 0 }
 
 beforeEach(() => changeSafety({ safeMode: true }))
 after(() => changeSafety({ safeMode: false }))
@@ -31,7 +31,15 @@ test("the person's own accounts are critical, with how to end each, and so is an
     ...with_('ann', 'ann-agent', 'bare-agent'),
     own: async () => [{ place: 'gh', login: 'ann' }, { place: 'ssh', login: 'ann' }, { place: 'gh', login: 'Ann-Agent' }],
     browsers: () => ['Chrome'],
-    reach: async login => (login === 'ann-agent' ? { private: ['acme/app'], writes: ['vikejs/vike', 'vitejs/vite'] } : { private: [], writes: [] }),
+    reach: async login =>
+      login === 'ann-agent'
+        ? [
+            { name: 'acme/app', private: true, writes: false, own: false },
+            { name: 'acme/tools', private: true, writes: true, own: false },
+            { name: 'ann-agent/notes', private: true, writes: true, own: true },
+            { name: 'vikejs/vike', private: false, writes: true, own: false },
+          ]
+        : [],
   })
   const said = await warnings({}, accounts)
   assert.deepEqual(
@@ -40,13 +48,13 @@ test("the person's own accounts are critical, with how to end each, and so is an
       ['account:ann', true, "Agents use @ann, and its name doesn't end in `-agent`."],
       ['gh:ann', true, 'Agents can use @ann: `gh` is signed in on this computer.'],
       ['ssh:ann', true, 'Agents can use @ann: GitHub takes an SSH key of this computer.'],
-      ['reach:ann-agent', false, '@ann-agent can read 1 private repo, and write to 2 repos of others.'],
+      ['reach:ann-agent', false, '@ann-agent can read 3 private repos, and write to 2 repos of others.'],
       ['browser:Chrome', false, 'Chrome is signed in to GitHub on this computer.'],
     ],
     "the gh login that is their agents' own account is none of the person's; theirs is said, though OpenAgent has it too",
   )
   assert.equal(said[1]!.detail, 'Run `gh auth logout --hostname github.com --user ann` in a terminal.')
-  assert.deepEqual(said[3]!.list, ['acme/app (private)', 'vikejs/vike', 'vitejs/vite'])
+  assert.deepEqual(said[3]!.list, ['acme/app (private, read only)', 'acme/tools (private, read and write)', 'ann-agent/notes (private, read and write)', 'vikejs/vike (public, read and write)'], 'each with its access')
   assert.deepEqual(said[0]!.fix, { label: 'Open accounts', settings: 'accounts' })
 })
 
@@ -55,7 +63,7 @@ test('a look is kept, and "Check again" looks now, SSH too; with a login found, 
   let found = true
   const asked: boolean[] = []
   let reads = 0
-  const warnings = githubWarnings({ ...nothing, ...with_('ann-agent'), now: () => now, own: async ssh => (asked.push(ssh), found ? [{ place: 'gh', login: 'ann' }] : []), reach: async () => (reads++, { private: [], writes: [] }) })
+  const warnings = githubWarnings({ ...nothing, ...with_('ann-agent'), now: () => now, own: async ssh => (asked.push(ssh), found ? [{ place: 'gh', login: 'ann' }] : []), reach: async () => (reads++, []) })
   const ids = async (again?: true) => (await warnings(again ? { again } : {}, accounts)).map(warning => warning.id)
   assert.deepEqual(await ids(), ['gh:ann'])
   assert.deepEqual(await ids(), ['gh:ann'])
@@ -79,10 +87,14 @@ test('an account GitHub does not answer for is said, and takes no other warning 
   assert.deepEqual(said.map(warning => warning.words), ['Agents can use your GitHub account: git keeps its login on this computer.', "GitHub didn't say what @ann-agent can access."])
 })
 
-test('what an account reaches: every private repository, and the public ones of others it may write to', async () => {
+test('what an account reaches: every private repository, then the public ones of others it may write to, each with its access', async () => {
   const asked: Record<string, string>[] = []
   const gh = async (_args: string[], env: Record<string, string>) => (asked.push(env), ['Ann-Agent/fork\tfalse\ttrue', 'ann-agent/notes\ttrue\ttrue', 'acme/app\ttrue\tfalse', 'vikejs/vike\tfalse\ttrue', 'acme/site\tfalse\tfalse', ''].join('\n'))
-  assert.deepEqual(await readReach({ GH_CONFIG_DIR: '/accounts/ann-agent' }, 'ann-agent', gh), { private: ['acme/app', 'ann-agent/notes'], writes: ['vikejs/vike'] })
+  assert.deepEqual(await readReach({ GH_CONFIG_DIR: '/accounts/ann-agent' }, 'ann-agent', gh), [
+    { name: 'acme/app', private: true, writes: false, own: false },
+    { name: 'ann-agent/notes', private: true, writes: true, own: true },
+    { name: 'vikejs/vike', private: false, writes: true, own: false },
+  ])
   assert.deepEqual(asked, [{ GH_CONFIG_DIR: '/accounts/ann-agent' }], 'gh works as the account, as a run of it does')
 })
 

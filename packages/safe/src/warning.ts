@@ -14,7 +14,7 @@ export interface Warning {
   words: string
   /** How to end it, or what it means: a few words, with a command in backticks where one does it. */
   detail?: string
-  /** What it counts, by name: the repositories an account can read. */
+  /** What it counts, one a line: the repositories an account was given, each with its access. */
   list?: readonly string[]
   fix?: AttentionFix
   /** What the red bar says, with the fix as its press, in place of how many critical warnings there are: markdown's bold alone. */

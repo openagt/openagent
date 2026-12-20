@@ -1,7 +1,7 @@
 import { sameLogin, type GitAccounts } from '@openagt/hooks'
 import { VM_URL } from './address.js'
 import { browsersSignedIn, ownLoginWords, ownLogins, type OwnLogin } from './own-logins.js'
-import { HOST, readReach, type Reach } from './reach.js'
+import { HOST, readReach, type ReachedRepo } from './reach.js'
 import { isAgentLogin, readSafety, type Safety } from './safety.js'
 import type { Warning, WarningsArgs } from './warning.js'
 
@@ -18,7 +18,7 @@ export interface WarningsDeps {
   logins: (accounts: GitAccounts) => Promise<string[]>
   own: (ssh: boolean) => Promise<OwnLogin[]>
   browsers: () => string[]
-  reach: (login: string, accounts: GitAccounts) => Promise<Reach>
+  reach: (login: string, accounts: GitAccounts) => Promise<ReachedRepo[]>
   now: () => number
 }
 
@@ -84,10 +84,10 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
     now,
   )
   // Each account's own: one whose login GitHub takes no more says so, and the others are still said.
-  const reached = new Map<string, (again: boolean) => Promise<Reach | { failed: true }>>()
+  const reached = new Map<string, (again: boolean) => Promise<ReachedRepo[] | 'failed'>>()
   const reachOf = (login: string, accounts: GitAccounts) => {
     let read = reached.get(login)
-    if (!read) reached.set(login, (read = keptFor(() => reach(login, accounts).catch(() => ({ failed: true as const })), found => ('failed' in found ? OWN_FOUND_MS : REACH_MS), now)))
+    if (!read) reached.set(login, (read = keptFor(() => reach(login, accounts).catch(() => 'failed' as const), found => (found === 'failed' ? OWN_FOUND_MS : REACH_MS), now)))
     return read
   }
   return async ({ again = false, page = false }, accounts) => {
@@ -104,15 +104,17 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
   }
 }
 
-/** What one agent's account was given, in a line, with the repositories behind it; nothing when it was given none. */
-function reachWarning(login: string, reach: Reach | { failed: true }): Warning[] {
+/** What one agent's account was given, in a line, with the repositories behind it, each with its access; nothing when it was given none. */
+function reachWarning(login: string, reach: ReachedRepo[] | 'failed'): Warning[] {
   const id = `reach:${login}`
-  if ('failed' in reach) return [{ id, words: `GitHub didn't say what @${login} can access.`, detail: 'Add its login again if this stays.', fix: { label: 'Open accounts', settings: 'accounts' } }]
-  const reads = reach.private.length > 0 && `read ${counted(reach.private.length, 'private repo')}`
-  const writes = reach.writes.length > 0 && `write to ${counted(reach.writes.length, 'repo')} of others`
+  if (reach === 'failed') return [{ id, words: `GitHub didn't say what @${login} can access.`, detail: 'Add its login again if this stays.', fix: { label: 'Open accounts', settings: 'accounts' } }]
+  const hidden = reach.filter(repo => repo.private).length
+  const written = reach.filter(repo => repo.writes && !repo.own).length
+  const reads = hidden > 0 && `read ${counted(hidden, 'private repo')}`
+  const writes = written > 0 && `write to ${counted(written, 'repo')} of others`
   const can = [reads, writes].filter(Boolean).join(', and ')
   if (!can) return []
-  return [{ id, words: `@${login} can ${can}.`, detail: "If it doesn't need them, remove its access on GitHub.", list: [...reach.private.map(name => `${name} (private)`), ...reach.writes] }]
+  return [{ id, words: `@${login} can ${can}.`, detail: "If it doesn't need them, remove its access on GitHub.", list: reach.map(repo => `${repo.name} (${repo.private ? 'private' : 'public'}, ${repo.writes ? 'read and write' : 'read only'})`) }]
 }
 
 function counted(count: number, word: string): string {
