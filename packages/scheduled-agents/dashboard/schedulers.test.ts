@@ -15,7 +15,7 @@ describe('a scheduler row, from what status printed', () => {
     expect(row.commands).toEqual([
       // Switched on here; nobody picked.
       { command: 'post-merge-cleanup', every: '1d', on: true, switchedOn: { at: '2026-10-03T08:00:00.000Z' }, publish: 'pr', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
-      // Nobody switched it on here; the pick made here is to merge sure fixes.
+      // Nobody switched it on here; the pick made here is to merge PRs with low uncertainty.
       { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', on: false, publish: 'merge', description: 'Work one queued task.', decision: STATUS.lastTick.decisions[1], home: 'claude-code', able: ['claude-code'] },
     ])
     expect(row.lastTick).toEqual({ at: '2026-10-03T10:00:00.000Z', decisions: STATUS.lastTick.decisions })
@@ -342,7 +342,7 @@ describe('in words', () => {
 
   test("what a row's runs do when they finish, in its tag's few words: the pick made here, or the first sentence of its skill's line", () => {
     const base = { command: 'a', on: true, ...MADE }
-    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request for review', 'Merge sure fixes by itself'])
+    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request for review', 'Merge PRs with low uncertainty'])
     expect(publishes({ ...base, publish: 'merge', finishes: 'Only updates tickets. It never opens a pull request.' })).toBe('Only updates tickets')
     expect(publishes({ ...base, publish: 'pr', finishes: 'Follows the session it answers.' })).toBe('Follows the session it answers')
     expect(publishes({ ...base, publish: 'pr', finishes: 'Pushes v1.2 tags' })).toBe('Pushes v1.2 tags')

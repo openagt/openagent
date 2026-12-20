@@ -67,7 +67,7 @@ const disabled = (control: HTMLElement): boolean => (control as HTMLButtonElemen
 /** The radios of a dialog that pick what its runs do when they finish. */
 const publish = (panel: HTMLElement): HTMLElement => within(panel).getByRole('radiogroup', { name: 'When it finishes' })
 const PR = 'Open a pull request for review'
-const MERGE = 'Merge sure fixes by itself'
+const MERGE = 'Merge PRs with low uncertainty'
 /** Pick one of the two. */
 const choose = (group: HTMLElement, label: string): void => void fireEvent.click(radio(group, label))
 /** The one picked. */
@@ -768,7 +768,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(editor).getByText('Saved for you, in this project, on this computer. No tracked file changes.')).toBeTruthy()
     choose(menu, MERGE)
     expect(chosen(menu)).toBe(MERGE)
-    expect(within(editor).getByText('Every day. Claude Code. Merge sure fixes by itself.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. Merge PRs with low uncertainty.')).toBeTruthy()
     // Nothing is saved until Save.
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
@@ -783,7 +783,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(shown).getByText('Its shell line')).toBeTruthy()
     expect(within(shown).getByText('when the queue holds a task')).toBeTruthy()
     expect(shown.querySelector('pre')?.textContent).toBe('npx queue')
-    // Picked here: merge sure fixes by itself.
+    // Picked here: merge PRs with low uncertainty.
     expect(chosen(publish(second))).toBe(MERGE)
     choose(publish(second), PR)
     fireEvent.click(within(second).getByRole('button', { name: 'Cancel' }))
@@ -1350,7 +1350,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.change(within(many).getByLabelText('How many agents'), { target: { value: '2' } })
     expect(within(many).getByText('agents at once')).toBeTruthy()
     choose(publish(panel), MERGE)
-    expect(within(panel).getByText('Every 30 minutes at most, when someone commented. Up to 2 at once. Claude Code. Merge sure fixes by itself.')).toBeTruthy()
+    expect(within(panel).getByText('Every 30 minutes at most, when someone commented. Up to 2 at once. Claude Code. Merge PRs with low uncertainty.')).toBeTruthy()
     const statusReads = call.mock.calls.filter(([, name]) => name === 'status').length
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     const saved = await screen.findByText(/It is a change to a file of yours, in this project, and nothing was committed for you\./)
@@ -2633,7 +2633,7 @@ describe('a row with each', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('When a maintainer wrote /agent')).toBeTruthy()
     const said = await inForce('/reply', panel => expect(showing(within(part(panel, 'What it runs on')).getByLabelText('Model'))).not.toMatch(/^As the skill says/))
-    expect(said).toContain('Claude Code, Haiku 5.5. Merge sure fixes by itself.')
+    expect(said).toContain('Claude Code, Haiku 5.5. Merge PRs with low uncertainty.')
   })
 
   test('a run the last look could not continue, its coding agent not ready, holds back that run alone: the row still runs now, beside a run it continued', async () => {

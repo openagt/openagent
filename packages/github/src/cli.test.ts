@@ -223,12 +223,12 @@ test("open --merge and merge, in an agent's run: a request closing a ticket whos
     const inRun = { AGENT_DIARY: join(dir, 'r1.jsonl') }
     const writer = { driver: 'claude-code', run: 'r1' }
     const merges = (): number => calls.filter(c => c[1] === 'merge').length
-    const WAITS = "**Waits for a review:** its ticket's plan rates the uncertainty above 1 (tickets/2026-12-17_unsure.md at 4), and only a sure fix, at 1 or less, merges by itself: a person reviews and merges it."
+    const WAITS = "**Waits for a review:** its ticket's plan rates the uncertainty above 1 (tickets/2026-12-17_unsure.md at 4), and only one with low uncertainty, 1 or less, merges by itself: a person reviews and merges it."
 
     const held = await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.\n\nCloses tickets/2026-12-17_unsure.md', '--merge'], { gh, env: inRun, writer })
     assert.equal(held.code, 1)
     assert.deepEqual(held.out, { ok: false, reason: 'merge-unsure', branch: 'agent-fix', request: { number: 42, url: 'https://github.com/o/r/pull/42' }, tickets: [{ file: '2026-12-17_unsure.md', effort: 2, uncertainty: 4 }] })
-    assert.equal(held.err, "pull request 42 is open, and does not merge by itself: its ticket's plan rates the uncertainty above 1 (tickets/2026-12-17_unsure.md at 4), and only a sure fix, at 1 or less, merges by itself: a person reviews and merges it")
+    assert.equal(held.err, "pull request 42 is open, and does not merge by itself: its ticket's plan rates the uncertainty above 1 (tickets/2026-12-17_unsure.md at 4), and only one with low uncertainty, 1 or less, merges by itself: a person reviews and merges it")
     assert.match(open!.body, /\n\nCloses \[tickets\/2026-12-17_unsure\.md\]\(http\S+\/tickets\/2026-12-17_unsure\.md\)\n\n\*\*Waits/)
     assert.ok(open!.body.endsWith(`\n\n${WAITS}`), open!.body)
     assert.equal(merges(), 0, 'nothing is armed')
@@ -246,7 +246,7 @@ test("open --merge and merge, in an agent's run: a request closing a ticket whos
     const pressed = await run(dir, ['merge', '42'], { gh })
     assert.deepEqual([pressed.code, merges()], [0, 1])
 
-    // A sure fix, at 1, merges by itself.
+    // One with low uncertainty, at 1, merges by itself.
     open = undefined
     const sure = await run(dir, ['open', '--title', 'Fix it', '--body', 'Closes tickets/2026-12-17_sure.md', '--merge'], { gh, env: inRun, writer })
     assert.equal(sure.code, 0, sure.err)
