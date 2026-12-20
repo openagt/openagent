@@ -75,7 +75,7 @@ test('a pull request merged since the last import is due when it closes an open 
   const merged = [
     { number: 2650, title: 'An open page stays put', url: 'https://github.com/o/r/pull/2650', body: 'Closes tickets/2026-12-09_frontend-deploy-sync.md\r\nCloses tickets/2026-12-01_gone.md', mergedBy: { login: 'suleimansh' } },
     { number: 2651, title: 'Typo', url: 'https://github.com/o/r/pull/2651', body: 'A typo.', mergedBy: { login: 'suleimansh' } },
-    { number: 2652, title: 'By a bot', url: 'https://github.com/o/r/pull/2652', body: 'Closes tickets/2026-12-03_seat-map.md', mergedBy: null },
+    { number: 2652, title: 'By a bot', url: 'https://github.com/o/r/pull/2652', body: 'Closes [tickets/2026-12-03_seat-map.md](https://box.ts.net/p/tickets/2026-12-03_seat-map.md)', mergedBy: null },
     // Its ticket closed already, as the merge seen here closes it (#2810): nothing to do.
     { number: 2811, title: 'Settings › Updates loads the new build at once', url: 'https://github.com/o/r/pull/2811', body: 'Closes tickets/2026-12-14_updates-page.md', mergedBy: { login: 'suleimansh' } },
   ]
