@@ -429,6 +429,15 @@ describe('the jump', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /^blog/ }).id)
   })
 
+  test('it is opaque on every screen: nothing of the page under it shows through (#2974)', async () => {
+    draw()
+    act(() => openJump())
+    const popup = await screen.findByRole('dialog', { name: 'Jump to' })
+    const classes = popup.className.split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['max-md:bg-card', 'md:bg-card']))
+    expect(popup.className).not.toMatch(/bg-card\/|backdrop-blur/)
+  })
+
   test('← and → take the highlight to the row beside it in the other column; on a phone they move the caret (#2781)', async () => {
     const undo = laidOut()
     try {
