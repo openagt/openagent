@@ -94,7 +94,7 @@ test("runs start from origin's default branch as this clone has it, else from th
   }
 })
 
-test("Settings › Skills reads the project's own skills, each one not yet on the branch runs start from said waiting", async () => {
+test("Settings › Skills reads the names of the project's own skills that its runs get: none that is not yet on the branch runs start from", async () => {
   const origin = await repository()
   const plain = await realpath(await mkdtemp(join(tmpdir(), 'openagent-skills-')))
   const clone = `${plain}-clone`
@@ -107,18 +107,13 @@ test("Settings › Skills reads the project's own skills, each one not yet on th
     await commit(clone)
     await skill(clone, '.claude/skills', 'release')
     const host = { root: clone } as RpcHost
-    assert.deepEqual(await projectSkills(host, {}), {
-      skills: [
-        { name: 'deploy', description: 'deploy it.', command: false },
-        { name: 'lint', description: 'lint it.', command: false, waiting: true },
-        { name: 'release', description: 'release it.', command: false, waiting: true },
-      ],
-      startBranch: 'main',
-    })
+    assert.deepEqual(await projectSkills(host, {}), { names: ['deploy'] })
     assert.equal(projectSkills.rpc, 'read', 'a read, which a computer that only lets its server watch still answers')
-    // A folder that is no repository: its skills, with no branch to wait for.
+    // No remote: a run starts from the folder's last commit.
+    assert.deepEqual(await projectSkills({ root: origin } as RpcHost, {}), { names: ['deploy'] })
+    // A folder that is no repository has no checkout to give a run a skill.
     await skill(plain, '.agents/skills', 'notes')
-    assert.deepEqual(await projectSkills({ root: plain } as RpcHost, {}), { skills: [{ name: 'notes', description: 'notes it.', command: false }] })
+    assert.deepEqual(await projectSkills({ root: plain } as RpcHost, {}), { names: [] })
   } finally {
     await Promise.all([gone(origin), gone(plain), gone(clone)])
   }

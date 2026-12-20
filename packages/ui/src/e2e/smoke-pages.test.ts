@@ -22,7 +22,7 @@ test("the Overview's Waiting on human, its package's card, lists the run waiting
   })
 })
 
-test("Settings › Skills, not a row of the project's sidebar, lists the project's own skills, what each says it does, and offers none of them to tick; none is added yet", needsChrome, async () => {
+test("Settings › Skills, not a row of the project's sidebar, has the skills added on this computer, none yet, and lists none of the project's own", needsChrome, async () => {
   await flow('skills', async page => {
     // The sidebar's rows are there, Skills not among them: what it installs is this computer's, no project's (#2917).
     await page.getByRole('link', { name: 'Tickets', exact: true }).waitFor()
@@ -31,12 +31,8 @@ test("Settings › Skills, not a row of the project's sidebar, lists the project
     await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Skills', exact: true }).click()
     await page.waitForURL(url => url.pathname === '/settings/skills')
     await page.getByText('No skill is added yet.', { exact: false }).waitFor()
-    const list = page.getByRole('main').getByRole('list', { name: `Skills of ${demo().project.name}` })
-    await list.waitFor()
-    // The skills the demo's project committed, each on the branch its runs start from.
-    for (const name of ['deploy', 'release-notes']) await list.getByRole('listitem').filter({ hasText: name }).first().waitFor()
-    assert.equal(await list.getByText(/^Not on .* yet$/).count(), 0)
-    assert.equal(await page.getByRole('main').getByRole('checkbox').count(), 0)
+    // The project's own skills are not listed (#2884): the Skills line under the message box lists them.
+    for (const name of ['deploy', 'release-notes']) assert.equal(await page.getByRole('main').getByText(name, { exact: true }).count(), 0)
   })
 })
 

@@ -38,7 +38,8 @@ What it brings:
 - **Settings › Skills** (`/settings/skills`, among the person's and this computer's entries): the
   installed skills, each with where it came from and its commit, both linked, a check while that commit
   is its branch's newest, Update ("Update to main" while it is not), Remove and its "Every agent"
-  switch, and Install; then each project's own skills, listed, one that takes the place of an installed skill said
-  so. It never changes a project's own skills.
+  switch, and Install. A project's own skills are not listed there (#2884), the Skills line lists them: an
+  installed skill's row only names the projects that have their own of its name ("shop uses its own copy"),
+  which their runs get instead, and which neither the switch nor Update changes.
 
 What the dashboard reads and does is its server part's (`./server`).
