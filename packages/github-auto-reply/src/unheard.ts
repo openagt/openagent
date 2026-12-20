@@ -43,7 +43,7 @@ import { owe, updateOwed } from './owed.js'
  * the 👀 says an agent was prompted, and whether to answer is the agent's (#2770). Words that do not
  * call it may be people talking to each other: the run is told it may leave them, clearing them.
  * Those that begin with @ and a person are for that person, as `replies.ts` has it: context for the
- * session, with no 👀 and owed nothing. They resume no ended one, but are kept for what does.
+ * session, owed nothing, though they get their 👀. They resume no ended one, but are kept for what does.
  *
  * Issues, pull requests and discussions: their conversation, a pull request's reviews and line
  * comments, and the replies to a discussion's comments (#2909: brillout's call in the first message of
@@ -410,7 +410,11 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
     return { left: [], kept: [] }
   }
   const its = words.filter(word => word.call || !toSomeoneElse(word.body, account))
-  if (its.length === 0 && session.card.status !== 'running') return { left: [], kept: [...before, ...words] }
+  // Written to a person, they resume no ended session: kept for what does, with their 👀 now, as OpenAgent saw them (#2932).
+  if (its.length === 0 && session.card.status !== 'running') {
+    await gh(seenArgs(words.map(word => word.id)), homedir()).catch(() => undefined)
+    return { left: [], kept: [...before, ...words] }
+  }
   const told = [...before, ...words]
   const after = [...(its.some(word => !word.call) ? ['', MAYBE_NOT_FOR_YOU] : []), ...(its.length < told.length ? ['', ADDRESSED_TO_OTHERS] : [])]
   const text = [`On ${on.repo}#${on.number} (${on.url}):`, ...told.map(word => wordLine(word, on)), ...after].join('\n')
@@ -422,9 +426,10 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
     return false
   })
   if (!went) return { left: words, kept: before }
+  // Only now, the session has them: the 👀 says so, on every word, those kept before have theirs. Each is owed, but those
+  // written to a person. Whether to answer is the agent's (#2770).
+  await gh(seenArgs(words.map(word => word.id)), homedir()).catch(() => undefined)
   if (its.length === 0) return { left: [], kept: [] }
-  // Only now, the session has them: the 👀 says so, on every word but those written to a person, and each is owed. Whether to answer is the agent's (#2770).
-  await gh(seenArgs(its.map(word => word.id)), homedir()).catch(() => undefined)
   const handed = new Date().toISOString()
   await updateOwed(deps.owed(session), lines => owe(lines, its.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
   return { left: [], kept: [] }
