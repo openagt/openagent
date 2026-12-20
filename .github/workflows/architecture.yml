@@ -1,9 +1,8 @@
 name: Architecture
 # Red on a pull request that changes the architecture, until its reviewer comments `/validate` on it
 # (#2841): one that changes the Hooks API (the public types of @openagt/hooks), or gives a package a
-# new @openagt/* dependency other than @openagt/hooks. scripts/architecture-check.mjs says what counts.
-# `architecture` is in the required checks of main's branch protection: without that, a red one stops no
-# merge.
+# new @openagt/* dependency. scripts/architecture-check.mjs says what counts. `architecture` is in the
+# required checks of main's branch protection: without that, a red one stops no merge.
 #
 # On pull_request: GitHub blocks pull_request_target on public repositories, unless an admin allows it by
 # an Actions policy. So the copy of this file that runs is the pull request's own: one that edits this file
