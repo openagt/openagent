@@ -6,6 +6,9 @@ import { NO_PROJECT, rpcClient, type ModuleHost } from '@openagt/ui/module'
 
 export type { Installed, InstalledChoice, InstalledSkill, ListedSkill, PluginChoice, ProjectSkills, SkillChoices } from '../src/server.js'
 
+/** Settings › Skills, by its id: its address `/settings/skills`, and what the links to it open. */
+export const SKILLS_SETTINGS = 'skills'
+
 const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
 /** The project's own skills, each said waiting while its runs do not have it yet. */

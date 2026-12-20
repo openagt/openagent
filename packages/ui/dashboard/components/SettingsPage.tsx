@@ -101,10 +101,10 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
         ...(section.order !== undefined ? { order: section.order } : {}),
         title: section.title,
         icon: section.icon,
-        body: ({ item }) => (
+        body: ({ projects, item }) => (
           <ModuleSlot package={section.package} label={`${section.title} settings`}>
-            {/* A project's entry is drawn for its project; the item a link opens it at is the project, so it is the person's entries' alone. */}
-            <Body projects={project ? projectsHaving([project.id], [project]) : []} {...(!project && item !== undefined ? { item } : {})} />
+            {/* A project's entry is drawn for its project; the person's, for every project that has its package (Skills lists each one's own). The item a link opens it at is the project, so it is the person's entries' alone. */}
+            <Body projects={project ? projectsHaving([project.id], [project]) : projectsHaving(section.projects, projects)} {...(!project && item !== undefined ? { item } : {})} />
           </ModuleSlot>
         ),
       }

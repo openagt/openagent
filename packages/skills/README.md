@@ -29,8 +29,9 @@ What it brings:
 - **The project's commands** in the message box's `/` menu and Commands menu (`composer.commands`):
   its own skills written to be run by a person, each said waiting while it is not on the branch runs
   start from.
-- **The Skills page** (`/skills`): the installed skills, each with where it came from, its "Every
-  agent" switch, Update and Remove, and Install; then each project's own skills, listed, one that takes
-  the place of an installed skill said so. It never changes a project's own skills.
+- **Settings › Skills** (`/settings/skills`, among the person's and this computer's entries): the
+  installed skills, each with where it came from, its "Every agent" switch, Update and Remove, and
+  Install; then each project's own skills, listed, one that takes the place of an installed skill said
+  so. It never changes a project's own skills.
 
 What the dashboard reads and does is its server part's (`./server`).

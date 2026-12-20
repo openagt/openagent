@@ -230,7 +230,7 @@ export const UPDATES_SETTINGS = 'updates'
 
 /** What a Settings entry is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
-  /** The project the entry is drawn for, a project's page's tab: its one project; none for an entry of the person's or the computer's. */
+  /** The project the entry is drawn for, a project's page's tab: its one project; for an entry of the person's or the computer's, the projects that have its package. */
   projects: UiProject[]
   /** A page inside the entry to open, by what the entry knows it as. */
   item?: string
@@ -543,9 +543,10 @@ export interface ViewPlaces {
        */
       project?: true
       /**
-       * The entry is the person's, though its package is a project's (github's users and
-       * organizations, kept in the person's own folder): listed among the person's entries, drawn
-       * for no project.
+       * The entry is no project's, though its package is a project's: the person's (github's users
+       * and organizations, kept in the person's own folder) or this computer's (skills' installed
+       * skills): listed among the person's and this computer's entries, drawn for every project
+       * that has the package.
        */
       person?: true
     }

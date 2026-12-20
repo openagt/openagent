@@ -9,12 +9,12 @@ import {
   DIALOG_PRESSES_CLASS,
   Facts,
   Input,
-  Page,
   Section,
   Segmented,
   SettingsItem,
   SettingsItems,
   SettingsRowShapes,
+  SettingsSection,
   Slot,
   Switch,
   Textarea,
@@ -24,52 +24,50 @@ import {
   useAction,
   useModuleHost,
   usePolled,
-  type UiPageProps,
   type UiProject,
+  type UiSettingsProps,
 } from '@openagt/ui/module'
 import { readInstalled, readSkills, sendInstall, sendRemove, sendSwitch, sendUpdate, type InstalledSkill, type ProjectSkills } from './calls.js'
 
-// The `/skills` page (#2847): the skills installed on this computer, which every run of every
-// project can get, and each project's own skills. A skill is installed from the address of its
-// `SKILL.md` or its folder on GitHub, or pasted; installing asks whether every agent gets it by
-// default, which its row's switch changes after. A profile and a session turn each one on or off
-// over that, in the gear's Skills line. A project's own skills OpenAgent never changes: the page
-// lists them, and says where one takes the place of an installed skill of its name.
+// Settings › Skills (#2847, in Settings since #2917): the skills installed on this computer, which
+// every run of every project can get, and each project's own skills. A skill is installed from the
+// address of its `SKILL.md` or its folder on GitHub, or pasted; installing asks whether every agent
+// gets it by default, which its row's switch changes after. A profile and a session turn each one on
+// or off over that, in the gear's Skills line. A project's own skills OpenAgent never changes: the
+// entry lists them, and says where one takes the place of an installed skill of its name.
 
-/** How often the page reads again: a skill installed from another device, or committed to a project, shows within this. */
+/** How often the entry reads again: a skill installed from another device, or committed to a project, shows within this. */
 const EVERY_MS = 15_000
 
 /** A read of one project's skills: what it answered, or why it could not. */
 type Read = ProjectSkills | { error: string }
 
-export function SkillsPage({ projects }: UiPageProps) {
+export function SkillsSettings({ projects }: UiSettingsProps) {
   const host = useModuleHost()
   const installed = usePolled<InstalledSkill[] | undefined>(() => readInstalled(host).then(answer => answer.skills), undefined, EVERY_MS, [], { remember: 'skills:installed' })
   const names = installed.value?.map(skill => skill.name) ?? []
   return (
-    <Page title="Skills" description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and its project’s own.">
-      <div className="space-y-10">
-        <Section title="Installed" {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}>
-          <div className="space-y-6">
-            <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
-              {skills => (skills === undefined ? null : <InstalledList skills={skills} again={installed.reload} />)}
-            </Slot>
-            <InstallForm again={installed.reload} />
+    <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and its project’s own.">
+      <Section title="Installed" {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}>
+        <div className="space-y-6">
+          <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
+            {skills => (skills === undefined ? null : <InstalledList skills={skills} again={installed.reload} />)}
+          </Slot>
+          <InstallForm again={installed.reload} />
+        </div>
+      </Section>
+      {projects.map(project => (
+        // Where they come from in its heading, and the line under it says the rest (#2884).
+        <Section key={project.id} title={`In ${project.name}’s repository`}>
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              The skills {project.name} keeps in <Code>.claude/skills</Code> or <Code>.agents/skills</Code>. Its runs get them, unless a profile or a session leaves one out; OpenAgent never changes them.
+            </p>
+            <ProjectSkillList project={project} installed={names} />
           </div>
         </Section>
-        {projects.map(project => (
-          // Where they come from in its heading, and the line under it says the rest (#2884).
-          <Section key={project.id} title={`In ${project.name}’s repository`}>
-            <div className="space-y-3">
-              <p className="text-sm text-muted-foreground">
-                The skills {project.name} keeps in <Code>.claude/skills</Code> or <Code>.agents/skills</Code>. Its runs get them, unless a profile or a session leaves one out; OpenAgent never changes them.
-              </p>
-              <ProjectSkillList project={project} installed={names} />
-            </div>
-          </Section>
-        ))}
-      </div>
-    </Page>
+      ))}
+    </SettingsSection>
   )
 }
 
@@ -217,7 +215,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
           <AlertDialog.Popup data-overlay="question" className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
             <AlertDialog.Title className="text-base font-semibold">Apply it to every agent by default?</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-              Yes: every run gets it, unless its profile or its session turns it off. No: no run gets it until a profile or a session turns it on. Its switch on this page changes this later.
+              Yes: every run gets it, unless its profile or its session turns it off. No: no run gets it until a profile or a session turns it on. The switch on its row changes this later.
             </AlertDialog.Description>
             {installing.error && <p role="alert" className="mt-2 text-xs text-danger">{installing.error}</p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>

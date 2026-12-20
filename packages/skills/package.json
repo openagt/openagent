@@ -1,7 +1,7 @@
 {
   "name": "@openagt/skills",
   "version": "0.0.1",
-  "description": "The skills module of OpenAgent: the skills a run gets, linked where its coding agent works; the skills installed on the computer, which the /skills page installs from GitHub or pasted text; a project's own skills, which it lists, and what the message box offers as commands.",
+  "description": "The skills module of OpenAgent: the skills a run gets, linked where its coding agent works; the skills installed on the computer, which Settings › Skills installs from GitHub or pasted text; a project's own skills, which it lists, and what the message box offers as commands.",
   "license": "MIT",
   "repository": {
     "type": "git",

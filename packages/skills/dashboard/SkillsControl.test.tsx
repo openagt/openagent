@@ -38,7 +38,6 @@ afterEach(() => {
   call.mockImplementation(answer)
   say.mockClear()
   host.openSettings.mockClear()
-  host.openPage.mockClear()
 })
 
 function draw({ projectId = 'p1', ...props }: Partial<Omit<UiComposerControlProps, 'projectId'>> & { projectId?: string | null } = {}) {
@@ -71,7 +70,7 @@ const openCounting = async (count: number): Promise<void> => openMenu(await coun
 const checked = (name: string) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked')
 
 describe("the launcher's Skills line", () => {
-  test("it counts what the next run gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins in Settings and the Skills page", async () => {
+  test("it counts what the next run gets, the plugins' skills and the project's, and says it for the gear's hover; its list ticks each plugin on, lists the project's skills, and opens the plugins and the skills in Settings", async () => {
     draw()
     await openCounting(4)
     expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
@@ -82,9 +81,9 @@ describe("the launcher's Skills line", () => {
     expect(screen.queryByText('Installed skills')).toBeNull()
     // Each a link to where it goes: a Ctrl+click is the browser's, a new tab; a plain click goes there and closes the menu.
     const skills = screen.getByRole('menuitem', { name: 'Install or see skills…' })
-    expect([skills.tagName, skills.getAttribute('href')]).toEqual(['A', '/p1/skills'])
+    expect([skills.tagName, skills.getAttribute('href')]).toEqual(['A', '/settings/skills'])
     fireEvent.click(skills)
-    expect(host.openPage).toHaveBeenCalledWith('skills', [], 'p1')
+    expect(host.openSettings).toHaveBeenLastCalledWith('skills')
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     await openSetupLine('Skills')
     const plugins = screen.getByRole('menuitem', { name: 'Plugins in Settings…' })
@@ -94,7 +93,7 @@ describe("the launcher's Skills line", () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     await openSetupLine('Skills')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Install or see skills…' }), { ctrlKey: true })
-    expect(host.openPage).toHaveBeenCalledTimes(1)
+    expect(host.openSettings).toHaveBeenCalledTimes(2)
   })
 
   test("each plugin is a chip of the row too, one press on or off", async () => {
