@@ -658,7 +658,7 @@ export function AddProjectDialog({
                         .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                   </div>
                   {effects && view === 'start' && !typed.trim() && (
-                    <div className="border-t border-hairline px-4 py-3">
+                    <div className="min-h-0 overflow-y-auto overscroll-contain border-t border-hairline px-4 py-3">
                       <AddProjectEffects />
                     </div>
                   )}
