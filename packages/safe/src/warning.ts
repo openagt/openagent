@@ -1,7 +1,7 @@
 import type { AttentionFix } from '@openagt/hooks'
 
 /**
- * Something of the person's that agents can reach on this computer, as the page `/safe` lists it:
+ * Something of the person's that agents can reach on this computer, as Settings › Safe lists it:
  * a login of theirs, a repository an agent's account was given. Where a step of the first ones waits
  * on the person, a warning holds until what it says is no longer so: nothing dismisses it.
  */
@@ -29,4 +29,6 @@ export interface WarningsArgs {
    * password manager asks at each use).
    */
   again?: true
+  /** Settings › Safe asks, not the red bar: looked at with Safe Mode off too. */
+  page?: true
 }

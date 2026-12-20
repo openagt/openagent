@@ -13,7 +13,7 @@ test('safe is a beta plugin kept per computer, named Safe', () => {
   assert.match(module.plugin?.about ?? '', /^Beta\./)
 })
 
-test("it holds no automation: it says, on its page, to switch them off while the VM is on", () => {
+test("it holds no automation: it says, in Settings › Safe, to switch them off while the VM is on", () => {
   assert.equal(module.hooks['automation.limit'], undefined)
 })
 
@@ -48,10 +48,10 @@ test("in the VM, each run's agent is told the address the person opens what it r
   assert.match(VM_LINKS, /http:\/\/127\.42\.0\.0:<port>, not at localhost/)
 })
 
-test('a first step leads to the page /safe, until it was looked at, Safe Mode is on, or there is a VM', async () => {
+test('a first step leads to Settings › Safe, until it was looked at, Safe Mode is on, or there is a VM', async () => {
   const attention = (args: Parameters<NonNullable<typeof module.hooks['app.attention']>>[0]) => module.hooks['app.attention']!(args, fakeApp())
   const steps = async () => (await attention({})).map(item => item.fix)
-  assert.deepEqual(await steps(), [{ label: 'Open Safe', href: '/safe' }])
+  assert.deepEqual(await steps(), [{ label: 'Open Safe', settings: 'safe' }])
   assert.deepEqual(await attention({ project: { id: 'shop', name: 'Shop', dir: '/projects/shop' } }), [], "it is the computer's, in no project")
   changeSafety({ safeMode: true })
   assert.deepEqual(await steps(), [])

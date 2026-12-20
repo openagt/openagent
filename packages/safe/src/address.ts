@@ -1,4 +1,4 @@
-// Where the VM's programs are reached from its computer, for the page too: no Node.js here.
+// Where the VM's programs are reached from its computer, for the dashboard too: no Node.js here.
 
 /**
  * The address the VM's programs are reached at from its computer, OpenAgent among them: an address

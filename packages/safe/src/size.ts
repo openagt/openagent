@@ -1,5 +1,5 @@
 // How large the VM is: half of the computer by default, and as the person picks it. Plain words
-// and numbers, which the page reads too; what the computer has is `room.ts`'s.
+// and numbers, which Settings › Safe reads too; what the computer has is `room.ts`'s.
 
 /** The VM's size. */
 export interface VmSize {

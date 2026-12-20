@@ -16,8 +16,11 @@ const nothing: WarningsDeps = { logins: async () => [], own: async () => [], bro
 beforeEach(() => changeSafety({ safeMode: true }))
 after(() => changeSafety({ safeMode: false }))
 
-test('nothing is looked at while Safe Mode is off', async () => {
+test('with Safe Mode off, nothing is looked at for the red bar, and all of it for Settings › Safe', async () => {
   changeSafety({ safeMode: false })
+  const looked = githubWarnings({ ...nothing, ...with_('ann-agent'), own: async () => [{ place: 'gh', login: 'ann' }], browsers: () => ['Chrome'] })
+  assert.deepEqual((await looked({ page: true }, accounts)).map(warning => warning.id), ['gh:ann', 'browser:Chrome'])
+  assert.deepEqual(await looked({}, accounts), [], 'nor is what was found for Settings › Safe said')
   const warnings = githubWarnings({ ...nothing, ...with_('ann'), own: async () => assert.fail('looked'), browsers: () => assert.fail('looked') })
   assert.deepEqual(await warnings({}, accounts), [])
 })

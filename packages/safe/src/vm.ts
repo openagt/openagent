@@ -19,10 +19,10 @@ import { roomOf } from './room.js'
 import { wrongSize, type Room, type VmSize } from './size.js'
 import { vmTemplate } from './template.js'
 
-// The VM on its computer: set up, started, stopped, resized and deleted, by the page `/safe` and
+// The VM on its computer: set up, started, stopped, resized and deleted, by Settings › Safe and
 // by `openagent vm` alike. Whether it is on is the computer's word (`readSafety`); how it stands
 // is asked of Lima each time, so both say the same. One thing is done with it at a time, and how
-// that goes is in a file, so the page follows what a terminal started.
+// that goes is in a file, so Settings › Safe follows what a terminal started.
 
 /** What can be done with the VM. */
 export type Doing = 'set up' | 'start' | 'stop' | 'resize' | 'delete'
@@ -49,7 +49,7 @@ interface Work {
   failed?: string
 }
 
-/** The VM as the page and the command say it. */
+/** The VM as Settings › Safe and the command say it. */
 export interface VmState {
   /** Whether this computer has one, and whether it is to run. */
   vm: 'none' | 'on' | 'off'
