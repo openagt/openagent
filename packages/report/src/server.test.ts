@@ -8,7 +8,7 @@ import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
 import { GhFailed, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess } from './repository.js'
-import { reportServer, type Outcome, type Report } from './server.js'
+import { POSTING_ALREADY, reportServer, type Outcome, type Report } from './server.js'
 import { FILE_MAX, PART_MAX } from './limits.js'
 import { reportDir, stagedRoot } from './staging.js'
 
@@ -237,19 +237,41 @@ test('a post that fails says why in gh’s words, with nothing left behind; one 
   }
 })
 
-test('a report asked for twice is posted once; one never begun here is unknown', async () => {
+test('a second Post of a report is refused while the first one runs, and posts nothing; once it ended, it is answered how it ended', async () => {
   let release!: () => void
   const held = new Promise<void>(resolve => (release = resolve))
   const { server, host, created, done } = serving({ create: async () => (await held, ISSUE) })
   try {
     const { post } = await server.begin(host(), {})
-    assert.deepEqual(await server.post(host(), report(post)), { state: 'posting' })
-    assert.deepEqual(await server.post(host(), report(post)), { state: 'posting' })
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    // Both asked at once: the second comes while the first still reads its account and its files.
+    const [first, second] = await Promise.allSettled([server.post(host(), report(post)), server.post(host(), report(post))])
+    assert.deepEqual(first, { status: 'fulfilled', value: { state: 'posting' } })
+    assert.equal(second.status === 'rejected' && (second.reason as Error).message, POSTING_ALREADY)
+    // And later, while `gh` uploads.
+    await assert.rejects(server.post(host(), report(post)), { message: 'That report is being posted already.' })
+    assert.deepEqual(await server.outcome(host(), { post }), { state: 'posting' }, 'the refusal leaves the first one as it is')
     release()
     assert.equal((await ended({ server, host }, post)).state, 'posted')
     assert.equal((await server.post(host(), report(post))).state, 'posted')
     assert.equal(created.length, 1)
     assert.deepEqual(await server.outcome(host(), { post: '00000000-0000-4000-8000-000000000000' }), { state: 'unknown' })
+  } finally {
+    done()
+  }
+})
+
+test('a report that was refused stays refused: its files are gone, and a Post of it again is told the same', async () => {
+  const { server, host, root, created, done } = serving()
+  try {
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    const refused = { state: 'failed', error: 'A report needs a title.' }
+    assert.deepEqual(await server.post(host(), report(post, { title: '' })), refused)
+    assert.deepEqual(readdirSync(root), [])
+    assert.deepEqual(await server.post(host(), report(post)), refused, 'not posted without its picture')
+    assert.deepEqual(await server.outcome(host(), { post }), refused)
+    assert.equal(created.length, 0)
   } finally {
     done()
   }

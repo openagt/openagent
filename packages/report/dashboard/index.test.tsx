@@ -33,9 +33,14 @@ function Rail() {
 const POSTED: Outcome = { state: 'posted', url: 'https://github.com/openagt/openagent/issues/2791', number: 2791, as: 'suleimansh' }
 let account: Account
 let outcome: Outcome
+/** What a report's first call waits on, in a test that holds a Post under way. */
+let held: Promise<void> | undefined
 const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
   if (name === 'account') return { ok: true, output: account }
-  if (name === 'begin') return { ok: true, output: { post: 'report-1' } }
+  if (name === 'begin') {
+    await held
+    return { ok: true, output: { post: 'report-1' } }
+  }
   if (name === 'stage') return { ok: true, output: { file: (input as { file?: string }).file ?? `picture-${callComputer.mock.calls.filter(([called]) => called === 'stage').length}.png` } }
   if (name === 'post') return { ok: true, output: outcome }
   return { ok: false, error: `not in this test: ${name}` }
@@ -62,6 +67,7 @@ const capture = async (way: 'Page') => {
 beforeEach(() => {
   account = { login: 'suleimansh', version: '0.1.14' }
   outcome = POSTED
+  held = undefined
   callComputer.mockClear()
   vi.mocked(canShare).mockReturnValue(false)
   vi.mocked(captureScreen).mockReset()
@@ -248,6 +254,23 @@ test('Post sends each picture, then the report as the panel showed it; the panel
   fireEvent.click(within(panel()).getByRole('button', { name: 'Report another' }))
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('')
   expect(attached()).toEqual([])
+})
+
+test('a second press of Post while the first one runs sends nothing more: one report is posted', async () => {
+  let release!: () => void
+  held = new Promise<void>(resolve => (release = resolve))
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty')
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  const posting = await within(panel()).findByRole('button', { name: 'Posting…' })
+  expect(posting.getAttribute('aria-busy')).toBe('true')
+  fireEvent.click(posting)
+  fireEvent.click(posting)
+  release()
+  expect((await within(panel()).findByRole('status')).textContent).toBe('Posted as #2791')
+  expect([called('begin').length, called('post').length]).toEqual([1, 1])
 })
 
 test('a report that was posted is not there when the panel opens again: a new one is', async () => {

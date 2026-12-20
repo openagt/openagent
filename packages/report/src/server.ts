@@ -65,6 +65,12 @@ export interface ReportDeps {
 
 const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.slice(0, max) : '')
 
+/** A report that was not posted, and why. */
+type Refused = Outcome & { state: 'failed' }
+
+/** What a second Post of a report is told while the first one runs. */
+export const POSTING_ALREADY = 'That report is being posted already.'
+
 /** How long what GitHub said of an account's access is kept: it is asked as that account, a process each time. */
 const ACCESS_KEPT_MS = 10 * 60_000
 
@@ -89,7 +95,18 @@ export function reportServer(deps: ReportDeps) {
     if (!(await attaches(deps.gh, homedir()))) return 'gh-too-old'
     return as !== undefined && (await writes(as)) === false ? 'no-write-access' : undefined
   }
-  const refusal = (cannot: CannotAttach, login: string): Outcome & { state: 'failed' } => ({ state: 'failed', error: cannot === 'gh-too-old' ? GH_TOO_OLD : noWriteAccess(login), cannot })
+  const refusal = (cannot: CannotAttach, login: string): Refused => ({ state: 'failed', error: cannot === 'gh-too-old' ? GH_TOO_OLD : noWriteAccess(login), cannot })
+
+  /** What a report is posted with, the account and its files; or why it is not posted, checked before `gh` is run. */
+  async function readied(host: RpcComputerHost, input: Report): Promise<Refused | { as: PostsAs; files: string[] }> {
+    if (typeof input.title !== 'string' || input.title.trim() === '') return { state: 'failed', error: 'A report needs a title.' }
+    if (input.title.trim().length > TITLE_MAX) return { state: 'failed', error: `A title is at most ${TITLE_MAX} characters.` }
+    const as = await postsAs(host)
+    if (!as) return { state: 'failed', error: 'OpenAgent has no GitHub account to post as: add one in Settings › Accounts.' }
+    const files = await staged(deps.root, input.post)
+    const cannot = files.length > 0 ? await cannotAttach(as) : undefined
+    return cannot ? refusal(cannot, as.login) : { as, files }
+  }
 
   async function posting(id: string, report: Report, as: PostsAs, files: string[]): Promise<Outcome> {
     const folder = folderOf(deps.root, id)
@@ -145,26 +162,29 @@ export function reportServer(deps: ReportDeps) {
     /**
      * Post a report as an issue, with the files staged for it: started here, and answered at once
      * as `posting` ({@link ReportServer.outcome} says how it ended). Refused, with nothing posted,
-     * for a report with no title, with no account to post as, and with files where none can be attached.
+     * for a report with no title, with no account to post as, and with files where none can be
+     * attached. A report is posted once: a second Post of it while the first runs is refused, and
+     * one after it ended is answered how it ended.
      */
     post: act(
       async (host: RpcComputerHost, input: Report): Promise<Outcome> => {
         if (!isReportId(input.post)) throw new Error('That is no report.')
         const known = posts.get(input.post)
+        if (known?.state === 'posting') throw new Error(POSTING_ALREADY)
         if (known) return known
-        const refuse = async (outcome: Outcome & { state: 'failed' }): Promise<Outcome> => {
-          await removed(deps.root, input.post)
-          return outcome
-        }
-        if (typeof input.title !== 'string' || input.title.trim() === '') return refuse({ state: 'failed', error: 'A report needs a title.' })
-        if (input.title.trim().length > TITLE_MAX) return refuse({ state: 'failed', error: `A title is at most ${TITLE_MAX} characters.` })
-        const as = await postsAs(host)
-        if (!as) return refuse({ state: 'failed', error: 'OpenAgent has no GitHub account to post as: add one in Settings › Accounts.' })
-        const files = await staged(deps.root, input.post)
-        const cannot = files.length > 0 ? await cannotAttach(as) : undefined
-        if (cannot) return refuse(refusal(cannot, as.login))
+        // Said before anything is waited for: a second Post that comes meanwhile finds this one under way.
         posts.set(input.post, { state: 'posting' })
-        void posting(input.post, input, as, files).then(outcome => posts.set(input.post, outcome))
+        const ready = await readied(host, input).catch((err: unknown): Refused => ({ state: 'failed', error: err instanceof Error ? err.message : String(err) }))
+        if ('state' in ready) {
+          await removed(deps.root, input.post)
+          posts.set(input.post, ready)
+          return ready
+        }
+        void posting(input.post, input, ready.as, ready.files).then(
+          outcome => posts.set(input.post, outcome),
+          // Never left under way: a second Post would be refused for good.
+          (err: unknown) => posts.set(input.post, { state: 'failed', error: err instanceof Error ? err.message : String(err) }),
+        )
         return { state: 'posting' }
       },
       // The text may be long; the files are not in it.
