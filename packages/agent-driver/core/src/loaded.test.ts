@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadedEvents } from './loaded.js'
 
-test("what an agent loaded reads as a person says it: a file of its folder from there, any other from their home or whole, the one a link leads to; a skill with the program's description, else its SKILL.md's, else its name alone", () => {
+test("what an agent loaded reads as a person says it: a file of its folder from there, any other from their home or whole, the one a link leads to; the skills by name, each with the program's description, else its SKILL.md's, else its name alone", () => {
   const base = mkdtempSync(join(tmpdir(), 'loaded-'))
   try {
     const cwd = join(base, 'shop')
@@ -23,7 +23,7 @@ test("what an agent loaded reads as a person says it: a file of its folder from 
     assert.deepEqual(files.slice(0, 3), [{ path: 'AGENTS.md' }, { path: join('web', 'AGENTS.md') }, { path: join('~', 'no-such-folder', 'CLAUDE.md') }])
     assert.match(files[3]!.path, /rules\.md$/)
     assert.equal(files[3]!.text, 'Be brief.\n')
-    assert.deepEqual(skills, [{ name: 'said', description: 'By the program.' }, { name: 'deploy', description: 'Deploy the shop.' }, { name: 'gone' }, { name: 'built-in' }])
+    assert.deepEqual(skills, [{ name: 'built-in' }, { name: 'deploy', description: 'Deploy the shop.' }, { name: 'gone' }, { name: 'said', description: 'By the program.' }])
     assert.equal(system, 'Give every wait a time limit.')
     assert.deepEqual(loadedEvents({ cwd, later: ['**/CLAUDE.md'] })({ files: [], servers: [{ name: 'web' }, { name: 'docs' }], skills: [] }), { type: 'loaded', files: [], servers: [{ name: 'docs' }, { name: 'web' }], skills: [] }, 'the servers by name; no repository: no file of its to read later; no words of the caller in its system prompt: none said')
   } finally {
