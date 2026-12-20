@@ -1,11 +1,27 @@
 import { randomUUID } from 'node:crypto'
 import { appendFile, mkdir, readdir, rm, stat } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { FILE_MAX, FILES_MAX, PART_MAX } from './limits.js'
 
 // Where a report's pictures and videos wait on this computer between the page and `gh`: a folder
 // per report, filled a part at a time (a request to the dashboard carries a few megabytes at most),
 // handed to `gh issue create --attach`, then removed. One that was never posted is swept a day later.
+// They are pictures of a person's dashboard: kept in the plugin's own folder, which only the user
+// OpenAgent runs as reads, never in the temp folder every user of the computer shares.
+
+/**
+ * This plugin's own folder on this computer: `$XDG_CONFIG_HOME/openagent-report` when that is set,
+ * else `~/.openagent-report`, beside OpenAgent's other files. Never synced.
+ */
+export function reportDir(env: NodeJS.ProcessEnv = process.env): string {
+  return env['XDG_CONFIG_HOME'] ? join(env['XDG_CONFIG_HOME'], 'openagent-report') : join(env['HOME'] ?? homedir(), '.openagent-report')
+}
+
+/** Where the reports are staged, a folder each: in the plugin's own folder. */
+export function stagedRoot(env: NodeJS.ProcessEnv = process.env): string {
+  return join(reportDir(env), 'staged')
+}
 
 /** How long a folder that was never posted is kept. */
 const KEPT_MS = 24 * 60 * 60 * 1000
@@ -34,6 +50,7 @@ export function folderOf(root: string, id: string): string {
 export async function begun(root: string, now: number): Promise<string> {
   await swept(root, now)
   const id = randomUUID()
+  // The folders above it too, made here the first time: the user's alone.
   await mkdir(folderOf(root, id), { recursive: true, mode: 0o700 })
   return id
 }

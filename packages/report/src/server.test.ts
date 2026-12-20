@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -10,6 +10,7 @@ import { GhFailed, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess } from './repository.js'
 import { reportServer, type Outcome, type Report } from './server.js'
 import { FILE_MAX, PART_MAX } from './limits.js'
+import { reportDir, stagedRoot } from './staging.js'
 
 // Posting a report, against a `gh` that a test scripts: what it is run with, as which account, and
 // what the page is told. Nothing reaches GitHub.
@@ -251,6 +252,25 @@ test('a report asked for twice is posted once; one never begun here is unknown',
     assert.deepEqual(await server.outcome(host(), { post: '00000000-0000-4000-8000-000000000000' }), { state: 'unknown' })
   } finally {
     done()
+  }
+})
+
+test('the files of a report wait in the plugin’s own folder, the user’s alone, never in the shared temp folder', async () => {
+  assert.equal(reportDir({ XDG_CONFIG_HOME: '/home/someone/.config' }), '/home/someone/.config/openagent-report')
+  assert.equal(reportDir({ HOME: '/home/someone' }), '/home/someone/.openagent-report')
+  assert.equal(stagedRoot({ HOME: '/home/someone' }), '/home/someone/.openagent-report/staged')
+  // Made by the first report, with the folders above it: nobody else reads them, nor the files.
+  const home = mkdtempSync(join(tmpdir(), 'report-own-'))
+  const root = stagedRoot({ HOME: home })
+  const server = reportServer({ gh: async () => HELP, root, version: () => '0.1.14', now: Date.now })
+  try {
+    const { post } = await server.begin(computerRpcHost(), {})
+    const { file } = await server.stage(computerRpcHost(), { post, type: 'image/png', data: PNG })
+    const mode = (path: string) => statSync(path).mode & 0o777
+    assert.deepEqual([reportDir({ HOME: home }), root, join(root, post)].map(mode), [0o700, 0o700, 0o700])
+    assert.equal(mode(join(root, post, file)), 0o600)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
   }
 })
 

@@ -1,5 +1,5 @@
 import { writeFile } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { postsAs, type PostsAs } from './account.js'
@@ -7,7 +7,7 @@ import { bodyOf, TEXT_MAX, TITLE_MAX, type Reporter } from './body.js'
 import { attaches, GhFailed, issueIn, postingGh, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess, REPOSITORY, type CannotAttach } from './repository.js'
 import { PART_MAX } from './limits.js'
-import { begun, folderOf, isReportId, keepPart, removed, staged } from './staging.js'
+import { begun, folderOf, isReportId, keepPart, removed, staged, stagedRoot } from './staging.js'
 import { openagentVersion } from './version.js'
 
 // report's server part (`@openagt/hooks/rpc`), in no project: OpenAgent posts a report itself, as
@@ -180,7 +180,7 @@ export type ReportServer = ReturnType<typeof reportServer>
 
 const server = reportServer({
   gh: postingGh,
-  root: join(tmpdir(), `openagent-report-${process.getuid?.() ?? 'user'}`),
+  root: stagedRoot(),
   version: openagentVersion,
   now: Date.now,
 })
