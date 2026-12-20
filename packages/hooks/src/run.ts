@@ -141,7 +141,7 @@ export interface SkillsOptions {
    */
   project?: 'all' | 'none' | string[]
   /**
-   * The skills installed on the computer (the `/skills` page) the run gets or goes without, by
+   * The skills installed on the computer (Settings › Skills) the run gets or goes without, by
    * name: `true` on, `false` off. Absent, its profile's; a skill neither names follows its own
    * default, picked as it was installed. A named skill the computer does not have is not there.
    */

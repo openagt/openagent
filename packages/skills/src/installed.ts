@@ -6,8 +6,8 @@ import { fetchSkillFolder, MAX_SKILL_BYTES, MAX_SKILL_FILES, type FetchedFolder 
 import { frontMatter } from './project-skills.js'
 
 /**
- * The skills installed on this computer (#2847, Rom's design): a skill added once, on the
- * `/skills` page, from the address of its `SKILL.md` or its folder on GitHub, or pasted, which
+ * The skills installed on this computer (#2847, Rom's design): a skill added once, in
+ * Settings › Skills, from the address of its `SKILL.md` or its folder on GitHub, or pasted, which
  * every run of every project can get without the project keeping it. Installing asks whether it
  * applies to every agent by default (`on`); a profile, and a session, turn each on or off over that
  * (`SkillsOptions.installed`). The list is a setting of the computer's; each skill's files are a

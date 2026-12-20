@@ -331,12 +331,12 @@ describe('the Settings list', () => {
     expect(screen.getByText('for: gemstack')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'Data' }))
     expect(screen.getByText('The data of gemstack')).toBeTruthy()
-    // The person's entries are drawn for no project.
+    // The person's entries are drawn for the projects that have their package: a computer's package's for none, a project's package's for every one that has it.
     fireEvent.click(screen.getByRole('link', { name: 'Claude web' }))
     expect(title()).toBe('Claude web')
     expect(screen.getByText('for: no project')).toBeTruthy()
     fireEvent.click(screen.getByRole('link', { name: 'GitHub' }))
-    expect(screen.getByText('github for: no project')).toBeTruthy()
+    expect(screen.getByText('github for: gemstack')).toBeTruthy()
   })
 
   test("another project's row keeps the tab shown where that project has it, else opens on its first", () => {

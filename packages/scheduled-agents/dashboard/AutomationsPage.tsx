@@ -542,12 +542,12 @@ function PhoneRowShapes() {
   )
 }
 
-/** The Skills page, where a project's skills are listed, and skills are installed: the scheduler's among them. */
+/** Settings › Skills, where a project's skills are listed, and skills are installed: the scheduler's among them. */
 function SkillsLink() {
   const host = useModuleHost()
   return (
-    <a href={host.pageHref('skills')} onClick={inPlace(() => host.openPage('skills'))} className="focus-ring rounded-sm text-primary hover:underline">
-      Skills
+    <a href={host.settingsHref('skills')} onClick={inPlace(() => host.openSettings('skills'))} className="focus-ring rounded-sm text-primary hover:underline">
+      Settings › Skills
     </a>
   )
 }
