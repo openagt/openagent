@@ -115,6 +115,7 @@
     "@openagt/profiles": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/queue": "workspace:*",
+    "@openagt/report": "workspace:*",
     "@openagt/saved-prompts": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/skills": "workspace:*",
