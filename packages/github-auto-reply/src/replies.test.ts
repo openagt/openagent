@@ -1250,16 +1250,44 @@ test("a session with no project that worked on a copy of the project is the run 
   ])
 })
 
-test("on the run's own pull request, words that begin with @ and someone else are told as maybe not for it; the others, its own and those starting with its account, as for it (#2803)", () => {
-  const PR = 'https://github.com/o/r/pull/2802'
-  const on = (body: string) => answersFor(parseThreads(answer([pr(2802, { comments: { nodes: [comment('suleimansh', body, AFTER, 'MEMBER', 'IC_1')] } })])), [card('r1', 2802, { caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: 'suleimansh-agent' } })], 'this-box')
-  const toRom = on('@brillout Shall we land it as is?')
-  assert.deepEqual(told(toRom), [
-    { run: 'r1', text: `On your pull request #2802 (${PR}), since your last turn began:\n- @suleimansh commented (https://github.com/o/r/pull/1#c-suleimansh):\n@brillout Shall we land it as is?\n\n${ADDRESSED_TO_OTHERS}`, seen: ['IC_1'], as: 'suleimansh-agent', by: 'suleimansh' },
-  ])
-  assert.deepEqual(toRom[0]!.owed?.map(o => o.url), ['https://github.com/o/r/pull/1#c-suleimansh'], 'owed all the same: it clears one it leaves')
-  for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.'])
-    assert.ok(!on(body)[0]!.text.includes(ADDRESSED_TO_OTHERS), `${body}: for it`)
+/** The run r1, of suleimansh-agent, on its own pull request #2802, and on the issue #2597 it commented on; what it is told for `bodies`, suleimansh's and brillout's account. */
+const PERSONS = { agents: ['suleimansh-agent'], people: ['suleimansh', 'brillout'] }
+const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<RunCard> = {}, login = 'suleimansh-agent', given: Given[] = []) => {
+  const words = bodies.map((body, i) => comment('brillout', body, AFTER, 'MEMBER', `IC_${i + 1}`))
+  const its = { ...comment('suleimansh-agent', '[Agent session](https://x/openagent/r1)\n\nHere is a mock.\n\n<!-- openagent -->', BEFORE, 'COLLABORATOR', 'IC_mock') }
+  const read = kind === 'issue' ? answer([], [issue(2597, { comments: { nodes: [its, ...words] } })]) : answer([pr(2802, { comments: { nodes: words } })])
+  return answersFor(parseThreads(read, PERSONS), [card('r1', kind === 'issue' ? undefined : 2802, { ...over, caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: login } })], 'this-box', undefined, given, { people: PERSONS.people })
+}
+
+test("words that begin with @ and a person are for that person, on an issue as on the run's own pull request: they wake no ended run, and a working one has them as context, with no 👀 and nothing owed (#2597, #2803)", () => {
+  const body = '@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.'
+  for (const kind of ['issue', 'pull request'] as const) {
+    assert.deepEqual(onIts(kind, [body]), [], `${kind}: no run is woken`)
+    const [handed, ...more] = onIts(kind, [body], { status: 'running', startedAt: BEFORE })
+    assert.deepEqual(more, [])
+    assert.ok(handed!.text.endsWith(`${body}\n\n${ADDRESSED_TO_OTHERS}`), `${kind}: told as context, and nothing else`)
+    assert.deepEqual([handed!.seen, handed!.owed, handed!.hand, reached(handed!)], [[], undefined, true, ['IC_1']], `${kind}: no 👀, owed nothing, handed once`)
+  }
+})
+
+test('words written to a person come as context with what wakes the run next: only the others get 👀 and are owed', () => {
+  for (const kind of ['issue', 'pull request'] as const) {
+    const [woken, ...more] = onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'])
+    assert.deepEqual(more, [])
+    assert.match(woken!.text, /@suleimansh Shall we land it\?\n- @brillout commented .*\nPlease rename it\./)
+    assert.ok(woken!.text.endsWith(ADDRESSED_TO_OTHERS))
+    assert.equal(woken!.text.includes(MAYBE_NOT_FOR_YOU), kind === 'issue')
+    assert.deepEqual([woken!.seen, woken!.owed?.map(o => o.id), reached(woken!)], [['IC_2'], ['IC_2'], ['IC_1', 'IC_2']])
+    assert.deepEqual(onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'], {}, 'suleimansh-agent', [{ run: 'r1', since: woken!.since!, keys: woken!.keys! }]), [], 'each once')
+  }
+})
+
+test('who words are written to: the login they begin with, after a quote too; a call of the agent, a name further on, a team and a package are no person they are written to', () => {
+  const wakes = (body: string, login?: string) => onIts('pull request', [body], {}, login).length === 1
+  for (const body of ['@brillout: landing it?', '  @Suleimansh what do you think?', '> Which one?\n> A or B?\n\n@suleimansh B I think', '@rom-agent rename it.']) assert.equal(wakes(body), false, body)
+  for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.', '@suleimansh I let @suleimansh-agent fix it.', '@suleimansh fine. /agent fix it', '@openagt/hooks does not build.', '> @suleimansh B?\n\nYes, do B.']) assert.equal(wakes(body), true, body)
+  // A run that works as the person's own account: an @ of it names the person all the same (#2665).
+  assert.equal(wakes('@suleimansh what do you think?', 'suleimansh'), false)
 })
 
 test("a word that lands on the run's own pull request while its turn works wakes it once that turn ends; what came before the turn began, it was handed or left, and wakes it no more (vikejs/vike#3841)", () => {

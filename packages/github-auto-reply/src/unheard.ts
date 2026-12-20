@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, unseenArgs } from './replies.js'
+import { ADDRESSED_TO_OTHERS, AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
 import { owe, updateOwed } from './owed.js'
 
 /**
@@ -42,6 +42,8 @@ import { owe, updateOwed } from './owed.js'
  * wherever that is switched off. Each gets the account's 👀 once the session has it, and is owed:
  * the 👀 says an agent was prompted, and whether to answer is the agent's (#2770). Words that do not
  * call it may be people talking to each other: the run is told it may leave them, clearing them.
+ * Those that begin with @ and a person are for that person, as `replies.ts` has it: context for the
+ * session, with no 👀 and owed nothing. They resume no ended one, but are kept for what does.
  *
  * Issues, pull requests and discussions: their conversation, a pull request's reviews and line
  * comments, and the replies to a discussion's comments (#2909: brillout's call in the first message of
@@ -107,7 +109,14 @@ export interface UnheardStart {
 
 /** What the watcher keeps, per account, in the sessions home. */
 interface Kept {
-  accounts: Record<string, { since: string; heard: string[] }>
+  accounts: Record<string, KeptAccount>
+}
+
+interface KeptAccount {
+  since: string
+  heard: string[]
+  /** The words written to a person on an ended session's thread, by the thread's address: context its next resume brings. */
+  context?: Record<string, Word[]>
 }
 
 /** A run of this machine with where it is kept: its project's folder, or the sessions home. */
@@ -271,7 +280,7 @@ async function readKept(path: string): Promise<Kept> {
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Kept>, () => ({}) as Partial<Kept>)
   const accounts: Kept['accounts'] = {}
   for (const [login, one] of Object.entries(typeof read.accounts === 'object' && read.accounts !== null ? read.accounts : {})) {
-    if (typeof one?.since === 'string' && Array.isArray(one.heard)) accounts[login.toLowerCase()] = { since: one.since, heard: one.heard.filter(id => typeof id === 'string') }
+    if (typeof one?.since === 'string' && Array.isArray(one.heard)) accounts[login.toLowerCase()] = { since: one.since, heard: one.heard.filter(id => typeof id === 'string'), ...(typeof one.context === 'object' && one.context !== null ? { context: one.context } : {}) }
   }
   return { accounts }
 }
@@ -320,7 +329,7 @@ interface Look {
 }
 
 /** One account's look: what it heard, and from when the next look reads. */
-async function lookAs(account: string, was: Kept['accounts'][string], { deps, now, people, covered, log }: Look): Promise<Kept['accounts'][string]> {
+async function lookAs(account: string, was: KeptAccount, { deps, now, people, covered, log }: Look): Promise<KeptAccount> {
   const gh = await deps.ghAs(account)
   const heard = new Set(was.heard)
   const listed = JSON.parse(await gh(['api', `notifications?all=true&participating=true&per_page=50&since=${was.since}`], homedir())) as unknown
@@ -332,6 +341,7 @@ async function lookAs(account: string, was: Kept['accounts'][string], { deps, no
   }
   // The words not heard because their session could not start now are read again at the next look.
   let next = now - SLACK_MS
+  const context = { ...was.context }
   const cards = threads.size > 0 ? await deps.runs() : []
   for (const subject of threads.values()) {
     const read = await (subject.discussion ? readTalk(gh, account, subject) : readIssue(gh, account, subject, was.since))
@@ -351,30 +361,34 @@ async function lookAs(account: string, was: Kept['accounts'][string], { deps, no
     if (words.length === 0) continue
     // The runs the account's comments there name as theirs: a session that commented on the thread is on it.
     const linked = async (): Promise<string[]> => (await read.own()).flatMap(sessionsLinked)
-    const left = await hear(account, gh, on, words, sessionOf(on, account, cards, deps, linked), deps, log)
+    const { left, kept } = await hear(account, gh, on, words, context[on.url] ?? [], sessionOf(on, account, cards, deps, linked), deps, log)
+    if (kept.length > 0) context[on.url] = kept
+    else delete context[on.url]
     for (const word of words) if (!left.includes(word)) heard.add(word.id)
     for (const word of left) next = Math.min(next, Date.parse(word.at) - 1000)
   }
-  return { since: new Date(Math.max(next, Date.parse(was.since))).toISOString(), heard: [...heard].slice(-HEARD_KEPT) }
+  return { since: new Date(Math.max(next, Date.parse(was.since))).toISOString(), heard: [...heard].slice(-HEARD_KEPT), ...(Object.keys(context).length > 0 ? { context } : {}) }
 }
 
 /**
  * The new words of `on` heard as `account`: handed to its session there, or a session started for
- * the calls among them. Answers the words left unheard, to be read again at the next look.
+ * the calls among them. Answers the words `left` unheard, to be read again at the next look, and
+ * those `kept` for the session's next resume: written to a person, they resume it for nothing
+ * themselves. `before` are the ones kept so far.
  */
-async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], found: Promise<PlacedRun | undefined>, deps: UnheardDeps, log: (line: string) => void): Promise<Word[]> {
+async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], before: Word[], found: Promise<PlacedRun | undefined>, deps: UnheardDeps, log: (line: string) => void): Promise<{ left: Word[]; kept: Word[] }> {
   const session = await found
   if (session === undefined) {
     // A call that names the account and is its writer's to make; anything else on a thread no session is on is talk.
     const calls: Word[] = []
     for (const word of words) if (word.call && sameLogin(await deps.calledAs(word.by, account).catch(() => undefined), account)) calls.push(word)
-    if (calls.length === 0) return []
+    if (calls.length === 0) return { left: [], kept: [] }
     const eyes = await gh(eyesArgs(calls.map(word => word.id)), homedir()).then(answered => takenElsewhere(JSON.parse(answered) as unknown), (): string[] => [])
-    if (calls.some(word => eyes.includes(`${word.id} ${account.toLowerCase()}`))) return []
+    if (calls.some(word => eyes.includes(`${word.id} ${account.toLowerCase()}`))) return { left: [], kept: [] }
     const why = await deps.notReady(account)
     if (why !== undefined) {
       log(`[github-auto-reply] no session for @${calls[0]!.by}'s call on ${on.url} as @${account}: ${why}`)
-      return calls
+      return { left: calls, kept: [] }
     }
     // The 👀 first: another machine holding the account then leaves the call.
     const ids = calls.map(word => word.id)
@@ -391,24 +405,29 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], fou
       log(`[github-auto-reply] no session for @${by}'s call on ${on.url} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
       await gh(unseenArgs(ids), homedir()).catch(() => undefined)
       await updateOwed(owedFor, lines => lines.filter(line => !urls.includes(line.url)))
-      return calls
+      return { left: calls, kept: [] }
     }
-    return []
+    return { left: [], kept: [] }
   }
-  const talk = words.filter(word => !word.call)
-  const text = [`On ${on.repo}#${on.number} (${on.url}):`, ...words.map(word => wordLine(word, on)), ...(talk.length > 0 ? ['', MAYBE_NOT_FOR_YOU] : [])].join('\n')
-  const by = words.every(word => sameLogin(word.by, words[0]!.by)) ? words[0]!.by : undefined
+  const its = words.filter(word => word.call || !toSomeoneElse(word.body, account))
+  if (its.length === 0 && session.card.status !== 'running') return { left: [], kept: [...before, ...words] }
+  const told = [...before, ...words]
+  const after = [...(its.some(word => !word.call) ? ['', MAYBE_NOT_FOR_YOU] : []), ...(its.length < told.length ? ['', ADDRESSED_TO_OTHERS] : [])]
+  const text = [`On ${on.repo}#${on.number} (${on.url}):`, ...told.map(word => wordLine(word, on)), ...after].join('\n')
+  const whose = its.length > 0 ? its : words
+  const by = whose.every(word => sameLogin(word.by, whose[0]!.by)) ? whose[0]!.by : undefined
   const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(by !== undefined ? { for: by } : {}) } }
   const went = await (session.card.status === 'running' ? deps.hand(session, message) : deps.resume(session, text, by)).catch((err: unknown) => {
     log(`[github-auto-reply] the words on ${on.url} did not reach session ${session.card.id} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
     return false
   })
-  if (!went) return words
-  // Only now, the session has them: the 👀 says so, on every word, and each is owed. Whether to answer is the agent's (#2770).
-  await gh(seenArgs(words.map(word => word.id)), homedir()).catch(() => undefined)
+  if (!went) return { left: words, kept: before }
+  if (its.length === 0) return { left: [], kept: [] }
+  // Only now, the session has them: the 👀 says so, on every word but those written to a person, and each is owed. Whether to answer is the agent's (#2770).
+  await gh(seenArgs(its.map(word => word.id)), homedir()).catch(() => undefined)
   const handed = new Date().toISOString()
-  await updateOwed(deps.owed(session), lines => owe(lines, words.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
-  return []
+  await updateOwed(deps.owed(session), lines => owe(lines, its.map(word => ({ url: word.url, said: said(word, on), id: word.id, handed }))))
+  return { left: [], kept: [] }
 }
 
 /**

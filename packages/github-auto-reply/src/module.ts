@@ -36,19 +36,20 @@ async function bringsComments(ctx: RunContext): Promise<void> {
  * Puts 🚀 on the issue an answer-issue run is for as it starts, beside the 👀 its check put: an agent
  * works on it, whether it then fixes it, makes a ticket or asks back (#2829). And 👀 and 🚀 on the comments
  * whoever opened it wrote in it so far, which the run reads with it (#2886): one written since the check's
- * last look has no 👀 yet. What is written after the run started, the reply look hands it, with its 👀.
+ * last look has no 👀 yet; one written to a person, beginning with @ and them, gets none. What is written after the run started, the reply look hands it, with its 👀.
  * Put as the account the run works as (`GH_TOKEN`, set at `RunOrder.ACCOUNTS`), never a person's: a run
  * with no account of OpenAgent's puts none. Once, on the run's first start; one that cannot be put is
  * left, and the run goes on.
  */
-export async function workOnIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner()): Promise<void> {
+export async function workOnIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner(), people: () => Promise<readonly string[]> = () => peopleLogins()): Promise<void> {
   if (ctx.resume !== undefined || ctx.for === undefined || !ANSWER_ISSUE.test(ctx.prompt) || !ctx.env['GH_TOKEN']) return
   const put = issueReactionArgs(ctx.for, 'rocket')
   const read = issueCommentsArgs(ctx.for)
   if (put === undefined || read === undefined) return
   const cwd = ctx.project?.dir ?? homedir()
   await gh(put, cwd, ctx.env).catch(() => undefined)
-  const comments = await gh(read, cwd, ctx.env).then(answered => openerComments(JSON.parse(answered) as unknown), () => [])
+  const persons = await people().catch(() => [])
+  const comments = await gh(read, cwd, ctx.env).then(answered => openerComments(JSON.parse(answered) as unknown, persons), () => [])
   if (comments.length > 0) await gh(seenWorkingArgs(comments), cwd, ctx.env).catch(() => undefined)
 }
 

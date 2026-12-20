@@ -33,7 +33,9 @@ On a pull request of yours opened for review for an open choice, its ticket's pl
 
 On a pull request of yours that is merged or closed, the discussion may go on: a change it asks for goes on a new branch from the base branch, in a new pull request, which you link from there; never on the merged branch.
 
-For each call, comment or review: do what it asks, answer it, or leave it, and say which and why, also when your answer is that nothing changes. A comment that asks nothing and needs no answer, such as thanks for a merge, gets none: clear it with `github-auto-reply owed done <its address> --how "needs no answer"`.
+A comment that begins with @ and a person, and does not call you, is for that person, on an issue as on a pull request, one of yours too: it is context for you, nothing more. Do nothing it asks, do not answer it, and put no 🚀 on it.
+
+For each other call, comment or review: do what it asks, answer it, or leave it, and say which and why, also when your answer is that nothing changes. A comment that asks nothing and needs no answer, such as thanks for a merge, gets none: clear it with `github-auto-reply owed done <its address> --how "needs no answer"`.
 
 Answer each one where it was written, so its writer reads the answer there: a line comment (one said as on a file and a line) with a reply in its own thread, as your git host skill's comment command says, by the line comment's address as it is given below; a discussion's comment, or a reply to one, with a reply in its thread, by its address as it is given below, as the same command says; a comment or a review with a comment on the pull request or the issue.
 
