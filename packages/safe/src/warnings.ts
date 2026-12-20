@@ -40,8 +40,8 @@ export const OWN_FOUND_MS = 60_000
 /** How long what an account reaches stands: GitHub is asked a page per hundred repositories. */
 export const REACH_MS = 10 * 60_000
 
-/** An answer kept for a while: read again behind it once it is old, and awaited only when there is none, or the person asked to look again. */
-function keptFor<T>(read: (again: boolean) => Promise<T>, age: (value: T) => number, now: () => number): (again: boolean) => Promise<T> {
+/** An answer kept for a while: read again behind it once it is old, and awaited only when there is none, or the person asked to look again. `change` edits what is kept, as something done here changed it. */
+function keptFor<T>(read: (again: boolean) => Promise<T>, age: (value: T) => number, now: () => number): ((again: boolean) => Promise<T>) & { change: (edit: (value: T) => T) => void } {
   let kept: { value: T; at: number } | undefined
   let reading: Promise<T> | undefined
   const start = (again: boolean): Promise<T> => {
@@ -52,12 +52,17 @@ function keptFor<T>(read: (again: boolean) => Promise<T>, age: (value: T) => num
       })
     return (reading = mine)
   }
-  return async again => {
+  const answer = async (again: boolean): Promise<T> => {
     if (again) return start(true)
     if (kept === undefined) return reading ?? start(false)
     if (reading === undefined && now() - kept.at > age(kept.value)) void start(false).catch(() => {})
     return kept.value
   }
+  return Object.assign(answer, {
+    change: (edit: (value: T) => T) => {
+      if (kept !== undefined) kept = { ...kept, value: edit(kept.value) }
+    },
+  })
 }
 
 /** On a computer whose VM is on, its own OpenAgent says on every page that agents it runs are not in it. */
@@ -75,8 +80,8 @@ export function outsideVm({ vm }: Pick<Safety, 'vm'>): Warning[] {
   ]
 }
 
-/** GitHub's warnings, each look kept for a while. */
-export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: WarningsArgs, accounts: GitAccounts) => Promise<Warning[]> {
+/** GitHub's warnings, each look kept for a while; `loggedOut` says the person's `gh` was logged out of a login here, so its warning goes now. */
+export function githubWarnings(deps: Partial<WarningsDeps> = {}): ((args: WarningsArgs, accounts: GitAccounts) => Promise<Warning[]>) & { loggedOut: (login: string) => void } {
   const { logins, own, browsers, reach, now } = { ...realDeps, ...deps }
   const here = keptFor(
     async again => ({ logins: await own(again), browsers: browsers() }),
@@ -90,7 +95,7 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
     if (!read) reached.set(login, (read = keptFor(() => reach(login, accounts).catch(() => 'failed' as const), found => (found === 'failed' ? OWN_FOUND_MS : REACH_MS), now)))
     return read
   }
-  return async ({ again = false, page = false }, accounts) => {
+  const look = async ({ again = false, page = false }: { again?: boolean; page?: boolean }, accounts: GitAccounts): Promise<Warning[]> => {
     if (!page && !readSafety().safeMode) return []
     const theirs = await logins(accounts)
     const [found, reaches] = await Promise.all([here(again), Promise.all(theirs.map(async login => ({ login, reach: await reachOf(login, accounts)(again) })))])
@@ -102,6 +107,8 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
       ...found.browsers.map((name): Warning => ({ id: `browser:${name}`, words: `${name} is signed in to GitHub on this computer.`, detail: 'Agents run as you here, so they could use that browser. In a VM or on a second computer, they can\'t.' })),
     ]
   }
+  const loggedOut = (login: string) => here.change(found => ({ ...found, logins: found.logins.filter(one => one.place !== 'gh' || one.login === undefined || !sameLogin(one.login, login)) }))
+  return Object.assign(look, { loggedOut })
 }
 
 /** What one agent's account was given, in a line, with the repositories behind it, each with its access; nothing when it was given none. */

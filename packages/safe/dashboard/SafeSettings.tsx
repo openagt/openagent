@@ -37,7 +37,7 @@ export function SafeSettings() {
         </Panel>
         {read?.vm === 'on' && <AutomationsRow />}
       </PanelGroup>
-      <Warnings read={read} looking={looking} look={look} />
+      <Warnings read={read} looking={looking} look={look} reload={reload} />
     </SettingsSection>
   )
 }
@@ -225,7 +225,7 @@ function VmLine({ vm }: { vm: VmRead }) {
 }
 
 /** Every warning, the critical ones first, and "Check again". */
-function Warnings({ read, looking, look }: { read: WarningsRead | null; looking: boolean; look: () => Promise<void> }) {
+function Warnings({ read, looking, look, reload }: { read: WarningsRead | null; looking: boolean; look: () => Promise<void>; reload: () => Promise<void> }) {
   const items = [...(read?.items ?? [])].sort((a, b) => Number(b.critical === true) - Number(a.critical === true))
   return (
     <PanelGroup
@@ -245,16 +245,17 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
             {read === null ? 'Reading…' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
           </li>
         ) : (
-          items.map(item => <WarningRow key={item.id} item={item} />)
+          items.map(item => <WarningRow key={item.id} item={item} reload={reload} />)
         )}
       </Panel>
     </PanelGroup>
   )
 }
 
-function WarningRow({ item }: { item: Warning }) {
+/** A warning, with its fix; once a fix is done, the warnings are read again, so one it ended goes. */
+function WarningRow({ item, reload }: { item: Warning; reload: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
-  const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(undefined)
+  const { fixOf, hrefOf, pending, overlay } = useAttentionFixes(undefined, result => void (result.ok && reload()))
   const fix = fixOf({ ...item, module: 'safe' })
   return (
     <PanelRow
