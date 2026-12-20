@@ -17,7 +17,7 @@ const SINCE = '2026-10-09T10:00:00Z'
 
 test('what a run is handed of its check: the opening words, then what the check printed without its outer blank lines and without NUL characters', () => {
   assert.equal(checkFound('\n[{"number": 12}]\n', SINCE), `${FOUND_OPENING}\n[{"number": 12}]`)
-  assert.equal(FOUND_OPENING, 'The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.')
+  assert.equal(FOUND_OPENING, 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.')
   assert.equal(checkFound('a.md\0b.md\0', SINCE), `${FOUND_OPENING}\na.mdb.md`, 'a command-line argument can hold no NUL')
 })
 

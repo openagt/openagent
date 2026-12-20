@@ -56,20 +56,20 @@ test("Save in the profile editor keeps the keyboard while it waits and takes no 
   })
 })
 
-test('Next in "Add project" keeps the keyboard while it waits and takes no second press', needsChrome, async () => {
-  await flow('waiting-next', async page => {
-    // The address is read once as the panel opens: that read is refused, so the form with Next stands.
-    const next = hold(page, '%40openagt%2Fprojects/cloneTargetFor')
-    let reads = 0
-    await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects/cloneTargetFor', route =>
-      ++reads === 1 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'not read yet' }) }) : route.fallback(),
+test('Add in "Add project" keeps the keyboard while it waits and takes no second press', needsChrome, async () => {
+  await flow('waiting-add', async page => {
+    // The address picked is added as the panel opens: that add is refused, so the form with Add stands.
+    const add = hold(page, '%40openagt%2Fprojects/addFromAddress')
+    let adds = 0
+    await page.route(url => url.pathname === '/_rpc/%40openagt%2Fprojects/addFromAddress', route =>
+      ++adds === 1 ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'not cloned yet' }) }) : route.fallback(),
     )
     await openBoxMenu(page)
     await page.getByLabel('Search projects and repos').fill('github.com/demo/elsewhere')
     await page.getByRole('option', { name: /github\.com\/demo\/elsewhere/ }).click()
     const form = page.getByRole('dialog', { name: 'Add project' })
-    await form.getByText('not read yet').waitFor()
-    await waits(page, next, () => form.getByRole('button', { name: 'Next' }).click(), /^Next$/)
+    await form.getByText('not cloned yet').waitFor()
+    await waits(page, add, () => form.getByRole('button', { name: 'Add', exact: true }).click(), /^Cloning…$/)
   }, { callsEach: true })
 })
 

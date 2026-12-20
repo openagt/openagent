@@ -7,7 +7,7 @@ import { describedIn, type ReadDescription } from './about.js'
 import { checkoutsOf, type Checkouts } from './checkouts.js'
 import { addFolder, type AddResult } from './add.js'
 import { browseFolder as browse, expandHome, type Browsed } from './browse-folder.js'
-import { cloneProject, cloneTarget, cloneTargetOf } from './clone.js'
+import { cloneProject, cloneTargetOf } from './clone.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
 import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
 import { removeListed, type RemoveResult } from './remove.js'
@@ -56,9 +56,6 @@ export const addProject = act(async (host: RpcComputerHost, { path }: { path: st
  */
 export const browseFolder = read(async (_host: RpcComputerHost, { path }: { path: string }): Promise<Browsed> => browse(path))
 
-/** Where the repository a person typed the address of would be cloned to on this computer, or why what was typed is no address: asked before anything is cloned. */
-export const cloneTargetFor = read(async (_host: RpcComputerHost, { address }: { address: string }) => cloneTargetOf(typeof address === 'string' ? address : ''))
-
 /**
  * Add a project by its repository's address, for a computer that does not have its folder: the
  * repository is cloned into `~/projects/<its name>` as the account a module gives for its host
@@ -68,8 +65,8 @@ export const cloneTargetFor = read(async (_host: RpcComputerHost, { address }: {
  */
 export const addFromAddress = act(async (host: RpcComputerHost, { address, waitMs = WAIT_MS }: { address: string; waitMs?: number }): Promise<AddResult | Waiting> => {
   const typed = typeof address === 'string' ? address : ''
-  const target = cloneTarget(typed)
-  if (!target) return cloneTargetOf(typed) as AddResult
+  const target = cloneTargetOf(typed)
+  if (!target.ok) return target
   return answerOf(`clone ${target.path}`, async (): Promise<AddResult> => {
     const access = await host.gitAccess(`https://${target.address}`)
     const cloned = await cloneProject(typed, access ? { access } : {})

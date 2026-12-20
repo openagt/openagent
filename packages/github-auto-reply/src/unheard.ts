@@ -171,8 +171,6 @@ export function unheardPrompt(heard: Pick<Heard, 'repo' | 'number' | 'url' | 'ki
     `Then do what the call asks. For work on the code, clone the repository into your session's folder (\`gh repo clone ${heard.repo}\`) and work there${heard.kind === 'pull request' ? `, on the pull request's branch (\`gh pr checkout ${heard.number}\`) when the call is about changing it` : ', on a branch of your own'}. Push with \`branches push\`; a push refused for want of permission: \`github fork\`, then push again. Open a pull request with \`github open\`${heard.kind === 'discussion' ? '' : `, its body with \`Closes #${heard.number}\` when it fixes this issue`}.`,
     '',
     `${post} Put 🚀 on the call before you start: \`github-auto-reply working <its address>\`. It says you are on it: post no comment that only says so. When you are done, answer there: what you did, or why you did not.`,
-    '',
-    `OpenAgent brings you what @${by} or a teammate of theirs writes there next, as messages, as they come: do not look for new ones on GitHub yourself.`,
   ].join('\n')
 }
 

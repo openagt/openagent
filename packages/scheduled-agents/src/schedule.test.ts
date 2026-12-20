@@ -246,7 +246,7 @@ test("a command's prompt is its slash command; an automation kept on this machin
   assert.equal(commandPrompt(own), 'answer-comments')
   assert.equal(ownAttached(text), text, 'started by its pace alone: its text, and nothing after it')
   assert.equal(ownAttached(text, { stdout: '\n[{"url":"u"}]\n', lastRun: '2026-10-09T10:00:00Z' }), `${text}\n\n${FOUND_OPENING_OWN}\n[{"url":"u"}]`)
-  assert.equal(FOUND_OPENING_OWN, 'The scheduler starts this when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the text above says.')
+  assert.equal(FOUND_OPENING_OWN, 'The scheduler starts this because its check printed what is below. It says why this run started; what the work is, the text above says.')
   // A run is counted by its prompt, which is the name and nothing else: whatever the text says, and however it changes.
   const schedule = { commands: [{ name: 'work-queue', cap: 1, dir: '.claude/skills', dirs: ['.claude/skills'] }, own], unreadable: [] }
   assert.equal(promptCommand('answer-comments', schedule), 'answer-comments')

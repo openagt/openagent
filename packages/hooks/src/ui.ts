@@ -757,8 +757,8 @@ export interface OptionPlaces {
     repos(host: UiHost): Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }>
   }
   /**
-   * The panel that makes a repository a project: asked the trust question, cloned to this computer
-   * from its address, or taken as it is from its folder here, and added (the projects module's). The
+   * The panel that makes a repository a project as it opens, with no question first: cloned to this
+   * computer from its address, or taken as it is from its folder here, and added (the projects module's). The
    * Repos menu under a message box opens it for a repo only at an address, then copies the project's
    * folder into the session; the jump (⌘K) for a repo that is no project, then opens it. The first
    * module's.
@@ -852,7 +852,7 @@ export interface UiJumpPlace {
 
 /** What the panel that makes a repository a project is given (`project.add`). */
 export interface UiAddProjectProps {
-  /** The repository's address, as `UiWhereRepo.address` names it, cloned; or, with `folder`, none. The trust question is the first thing shown. */
+  /** The repository's address, as `UiWhereRepo.address` names it, cloned and added as the panel opens; or, with `folder`, none. */
   address?: string
   /** The repository's folder on this computer, as `UiWhereRepo.folder` names it: added as it is. */
   folder?: string

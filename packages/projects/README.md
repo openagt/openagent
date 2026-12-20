@@ -11,7 +11,7 @@ adds a repo to it and takes one off.
   unless a repo is in it), by its
   repository's address (cloned into `~/projects/<name>` as the account a module gives its host,
   `account.access`), or from the folder `openagent` was typed in (`app.lifecycle`'s
-  `folderGiven`). Each asks whether you trust the repository first. The other modules are told
+  `folderGiven`). A repo picked is added at once, with no question first. The other modules are told
   of a project added (`projectAdded`).
 - **The project picker**, in the row above the launcher's box (`composer.control` at `start`):
   no project, the projects, the repos every module offers (`composer.where`), this computer's

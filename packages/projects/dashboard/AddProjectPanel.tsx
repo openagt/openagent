@@ -1,23 +1,20 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost } from '@openagt/ui/module'
-import { addFromAddress, addProject, cloneTargetFor } from './calls.js'
-import { AddProjectEffects } from './AddProjectEffects.js'
+import { addFromAddress, addProject } from './calls.js'
 
 /** The dialog's title, as every dialog's. */
 const TITLE = 'mb-3 text-base font-semibold'
 /** Its presses, under what it says, primary last. */
 const PRESSES = cn('mt-6 flex gap-2', DIALOG_PRESSES_CLASS)
 
-// Add a project (#396/#1150): the panel that asks the trust question for a repo picked in the
-// Add a project dialog, the jump or the Repos menu, and then adds it. Given a folder on this
-// computer, the server installs and lists it as it is; given the repository's address, it says where
-// the project will be cloned to first, and only then is anything cloned. Opened with an empty
-// address, it asks for one. A folder comes from the dashboard's own folder browser (#2818), never
-// from the system's folder dialog, which was slow and unlike the page.
+// Add a project (#396/#1150): the panel that adds a repo picked in the Add a project dialog, the
+// jump or the Repos menu. The pick is the whole ask: a folder on this computer is added, and a
+// repository's address cloned and added, as the panel opens, with no question first (#2848). It
+// shows that the add is on its way, where the project is once added, or why it was not. Opened with
+// an empty address, it asks for one.
 //
-// The question is short: who adds a project wants it added. The agents' records stay on this
-// machine; the project's Agent data page shares them later.
+// The agents' records stay on this machine; the project's Agent data page shares them later.
 //
 // It behaves like the dialog it claims to be (#948): Esc closes, Tab stays inside, focus
 // returns to the opener on close.
@@ -25,26 +22,22 @@ export function AddProjectPanel({
   folder,
   address,
   opener,
-  effects = false,
   onAdded,
   onClose,
 }: {
   /** The repository's folder on this computer: added as it is. */
   folder?: string | undefined
-  /** The repository's address, when there is no folder: read at once when given, so the trust question is the first thing shown; empty, it is typed here. */
+  /** The repository's address, when there is no folder: cloned and added at once when given; empty, it is typed here. */
   address?: string | undefined
   /** The control that opened it, given focus back when it closes: the menu it was picked in is gone by then. */
   opener: RefObject<HTMLElement | null>
-  /** Say, under the trust question, what adding a project does to its folder: for a person adding their first. */
-  effects?: boolean
   /** The project was added: its folder, for the picker to pick it once the projects are read again. */
   onAdded: (path: string) => void
   onClose: () => void
 }) {
-  // By address: `typed` is what the field holds; `target` is that address once OpenAgent has said
-  // where it would clone it to, which is what the trust question shows.
   const [typed, setTyped] = useState(address ?? '')
-  const [target, setTarget] = useState<{ typed: string; address: string; path: string } | null>(null)
+  // The repo handed in is on its way: there is nothing to press yet.
+  const [adding, setAdding] = useState(folder !== undefined || Boolean(address?.trim()))
   const [added, setAdded] = useState<{ alreadyActivated: boolean; path?: string } | null>(null)
   const { busy, error, run } = useAction()
   const panelRef = useRef<HTMLDivElement>(null)
@@ -70,28 +63,28 @@ export function AddProjectPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [added])
 
-  // The address as typed -> where it would be cloned to, or why it is no address. Nothing is cloned yet.
-  const readAddress = async (event?: FormEvent) => {
-    event?.preventDefault()
-    const address = typed.trim()
-    if (busy || !address) return
-    const outcome = await run(() => cloneTargetFor(host, address), 'Could not reach the daemon.')
-    if (outcome.ok) setTarget({ typed: address, address: outcome.value.address, path: outcome.value.path })
+  // Install + register; by address, clone first.
+  const add = async () => {
+    const from = typed.trim()
+    if (busy || (folder === undefined && !from)) return
+    const outcome = await run(() => (folder === undefined ? addFromAddress(host, from) : addProject(host, folder)), 'Failed to add the project.')
+    setAdding(false)
+    if (!outcome.ok) return
+    const path = outcome.value.path ?? folder
+    projectsChanged({ added: true })
+    setAdded({ alreadyActivated: outcome.value.alreadyActivated, ...(outcome.value.path ? { path: outcome.value.path } : {}) })
+    if (path !== undefined) onAdded(path)
   }
   useEffect(() => {
-    if (folder === undefined && address) void readAddress()
+    if (!adding) return
+    // Escape is heard by what has the keyboard.
+    panelRef.current?.focus()
+    void add()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-
-  // Trust confirmed (#439) -> install + register; by address, clone first.
-  const confirmAdd = async () => {
-    if (busy || (folder === undefined && !target)) return
-    const outcome = await run(() => (target ? addFromAddress(host, target.typed) : addProject(host, folder!)), 'Failed to add the project.')
-    if (outcome.ok) {
-      projectsChanged({ added: true })
-      setAdded({ alreadyActivated: outcome.value.alreadyActivated, ...(outcome.value.path ? { path: outcome.value.path } : {}) })
-      onAdded(outcome.value.path ?? folder!)
-    }
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    void add()
   }
 
   // The dialog contract: Esc closes; Tab cycles inside rather than escaping to the page.
@@ -102,12 +95,16 @@ export function AddProjectPanel({
       return
     }
     if (e.key !== 'Tab' || !panelRef.current) return
+    // Nothing to press while the repo handed in is being added: the keyboard stays on the panel.
     const focusable = [...panelRef.current.querySelectorAll<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])')].filter(
       el => !el.hasAttribute('disabled'),
     )
     const first = focusable[0]
     const last = focusable[focusable.length - 1]
-    if (!first || !last) return
+    if (!first || !last) {
+      e.preventDefault()
+      return
+    }
     if (e.shiftKey && document.activeElement === first) {
       e.preventDefault()
       last.focus()
@@ -118,13 +115,14 @@ export function AddProjectPanel({
   }
 
   // On the page's body: opened from a control inside a form (the launcher's), its own form would be
-  // nested in that one, and a press of its Next would send the page's.
+  // nested in that one, and a press of its Add would send the page's.
   return createPortal(
     <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
       {/* Click-away closes, same as dismissing the dropdown it was opened from. */}
       <div className={BACKDROP_CLASS} onClick={onClose} />
       <div
         ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         data-overlay="dialog"
         aria-modal="true"
@@ -147,8 +145,17 @@ export function AddProjectPanel({
               </Button>
             </div>
           </>
-        ) : folder === undefined && !target ? (
-          <form onSubmit={event => void readAddress(event)}>
+        ) : adding ? (
+          <>
+            <p role="status" className={TITLE}>
+              {folder === undefined ? 'Cloning the repository…' : 'Adding the project…'}
+            </p>
+            <p className="flex">
+              <PathStrip path={folder ?? typed.trim()} />
+            </p>
+          </>
+        ) : folder === undefined ? (
+          <form onSubmit={submit}>
             <p className={TITLE}>Add project from a GitHub address</p>
             <label className="mb-2 block text-sm text-muted-foreground" htmlFor="add-project-address">
               The repository&rsquo;s address. Any git host works.
@@ -157,7 +164,7 @@ export function AddProjectPanel({
               id="add-project-address"
               autoFocus
               value={typed}
-              disabled={busy}
+              readOnly={busy}
               onChange={event => setTyped(event.target.value)}
               placeholder="github.com/you/project"
               spellCheck={false}
@@ -172,40 +179,23 @@ export function AddProjectPanel({
                 Cancel
               </Button>
               <Button type="submit" loading={busy} disabled={!typed.trim()}>
-                Next
+                {busy ? 'Cloning…' : 'Add'}
               </Button>
             </div>
           </form>
         ) : (
-          // The trust confirmation (#439): a plain-language prompt-injection warning before adding.
           <>
-            <p className={TITLE}>Do you trust this repository?</p>
+            <p className={TITLE}>The project was not added</p>
             <p className="flex">
-              <PathStrip path={target ? target.address : folder!} />
+              <PathStrip path={folder} />
             </p>
-            {target && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                It will be cloned to <PathStrip path={target.path} />.
-              </p>
-            )}
-            <p className="mt-3 text-sm text-foreground">
-              Agents will read its files. Hidden instructions in a repository can take over an agent, so add only the
-              ones you trust.
-            </p>
-            {effects && (
-              <div className="mt-3">
-                <AddProjectEffects />
-              </div>
-            )}
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
             <div className={cn(PRESSES, 'justify-end')}>
-              {/* A question about trust opens on the press that adds nothing: a second Enter, meant for the picker, trusts no repository unread.
-                  It says what it does, as a dialog's other press does (#2848): nothing is added, and the dialog closes. */}
-              <Button type="button" variant="secondary" autoFocus loading={busy} onClick={onClose}>
+              <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel
               </Button>
-              <Button type="button" loading={busy} onClick={() => void confirmAdd()}>
-                {busy ? (target ? 'Cloning…' : 'Adding…') : target ? 'I trust it, clone and add it' : 'I trust it, add it'}
+              <Button type="button" autoFocus loading={busy} onClick={() => void add()}>
+                {busy ? 'Adding…' : 'Try again'}
               </Button>
             </div>
           </>

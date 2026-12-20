@@ -55,7 +55,7 @@ export function FolderBrowser({
   escape,
   onChoose,
 }: {
-  /** What the field holds: kept by the dialog, so a trust question taken back returns to the folder it was on. */
+  /** What the field holds: kept by the dialog, so an add that failed returns to the folder it was on. */
   typed: string
   onTyped: (typed: string) => void
   /** The press that takes the folder in the field, named for what it does: "Add", "Search this folder". */

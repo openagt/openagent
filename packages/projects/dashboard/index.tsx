@@ -18,7 +18,7 @@ import { ProjectSettings } from './ProjectSettings.js'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { RepoFolders } from './RepoFolders.js'
 
-/** "Add your first project"'s press: the Add a project dialog, its trust question saying what adding one does. */
+/** "Add your first project"'s press: the Add a project dialog, saying what adding one does. */
 function AddFirstProject({ onDone }: { onDone(): void }) {
   const opener = useRef<HTMLElement>(null)
   return <AddProjectDialog opener={opener} effects onAdded={onDone} onClose={onDone} />

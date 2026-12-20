@@ -238,7 +238,7 @@ describe('repos only on GitHub', () => {
     const Panel = ({ address = '', onAdded, onClose }: { address?: string; onAdded: (path: string) => void; onClose: () => void }) => (
       <div role="dialog" aria-label={`Add ${address}`} data-host={useModuleHost().package}>
         <button type="button" onClick={() => (added(address), onAdded(`/home/me/${address.split('/').pop()}`), onClose())}>
-          I trust it, add it
+          Add it
         </button>
       </div>
     )
@@ -257,7 +257,7 @@ describe('repos only on GitHub', () => {
     fireEvent.click(away)
     expect(onChange).not.toHaveBeenCalled()
     expect((await screen.findByRole('dialog', { name: 'Add github.com/me/recipe-box' })).getAttribute('data-host')).toBe('@openagt/projects')
-    fireEvent.click(await screen.findByRole('button', { name: 'I trust it, add it' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Add it' }))
     expect(added).toHaveBeenCalledWith('github.com/me/recipe-box')
     expect(onChange).toHaveBeenLastCalledWith([{ from: '/home/me/notes', name: 'notes' }, { from: '/home/me/recipe-box', name: 'recipe-box' }])
     await waitFor(() => expect(screen.queryByRole('dialog', { name: /Add/ })).toBeNull())

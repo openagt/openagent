@@ -5,11 +5,11 @@ description: Where the project's tickets live, how to read and change them, how 
 
 # Tickets
 
-The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this machine, never in the repository; your checkout does not contain them.
+The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this machine, never in the repository.
 
-Read and change them with the `tickets` command, which is on your PATH: run it as `tickets`, never through `npx`, which would look for it on npm, where it is not. Never pass `--force`: it is a person's.
+Read and change them with the `tickets` command, which is on your PATH: run it as `tickets`, never through `npx` (it is not on npm). Never pass `--force`: it is a person's.
 
-Every command prints one JSON document; a refusal is `{"ok":false,"reason":…}` with why on stderr, exit 1; a wrong command line prints what was wrong and a pointer to `--help` on stderr, nothing on stdout, exit 2. Every `<file>` below is a ticket's filename (`2042-01-01_some-ticket.md`) or the `tickets/…` path a queue entry links to; `put` also takes the ticket's `.plan.md` and `meta.json`.
+Every command prints one JSON document; a refusal is `{"ok":false,"reason":…}` with why on stderr, exit 1. Every `<file>` below is a ticket's filename (`2042-01-01_some-ticket.md`) or the `tickets/…` path a queue entry links to; `put` also takes the ticket's `.plan.md` and `meta.json`.
 
 ## Read
 
@@ -100,10 +100,6 @@ Waiting: what it waits on [optional: no agent is handed it until a person remove
 ```
 
 A ticket with a `PR:` line is in review: skip it when choosing work, and never queue it while the line stands; remove the line to have it worked again. A `Waiting:` line names what the ticket waits on outside the work: skip the ticket when choosing work, and never queue it, nor a plan for it, while the line stands; only a person removes the line, when the wait is over. `Priority:` is a bare whole number from 0 to 10 above the `# ` title; anything else queues at 5.
-
-### A claim: `tickets/<DATE>_<SLUG>.lock.md`
-
-One line, `CLAIMED: <holder>`. Written by `claim`, removed by `release` or `close`. A second line, `MERGED: <url>`, says a pull request that closes the ticket merged while it was held: the ticket closes once the claim is released, or its session ends.
 
 ### A plan: `tickets/<DATE>_<SLUG>.plan.md`
 

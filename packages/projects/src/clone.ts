@@ -64,7 +64,7 @@ const SAID_EVERY_TIME = /^(Cloning into |Please make sure you have the correct a
 
 const NOT_AN_ADDRESS = "is not a repository's address. One looks like github.com/you/project."
 
-/** Where what a person typed would be cloned to, before anything is cloned: what the page shows to be confirmed. */
+/** Where what a person typed would be cloned to, or why what they typed is no address. */
 export function cloneTargetOf(typed: string, home?: string): { ok: true; address: string; path: string } | { ok: false; error: string } {
   const target = cloneTarget(typed, home)
   return target ? { ok: true, address: target.address, path: target.path } : { ok: false, error: `"${typed.trim().slice(0, 80)}" ${NOT_AN_ADDRESS}` }

@@ -6,7 +6,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
-import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, cloneTargetFor, identityRights, removeFolderToSearch, removeProject, repoFolders } from './server.js'
+import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, identityRights, removeFolderToSearch, removeProject, repoFolders } from './server.js'
 import { REPO_FOLDERS } from './list.js'
 
 // The functions the module's UI calls, with this computer's host faked: its settings in memory,
@@ -61,9 +61,7 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
 
 test('what is no repository address is said so before anything is cloned', async () => {
   const host = computerRpcHost({ gitAccess: async () => assert.fail('no account is asked for what is no address') })
-  const refused = await cloneTargetFor(host, { address: 'not an address' })
-  assert.equal(refused.ok, false)
-  assert.deepEqual(await addFromAddress(host, { address: 'not an address' }), refused)
+  assert.deepEqual(await addFromAddress(host, { address: 'not an address' }), { ok: false, error: '"not an address" is not a repository\'s address. One looks like github.com/you/project.' })
 })
 
 test('Settings › Repos reads the folders searched; an add or a removal that names no folder, or one not there, is refused before the list is changed', async () => {
