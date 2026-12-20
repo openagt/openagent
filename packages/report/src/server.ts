@@ -2,10 +2,9 @@ import { writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
-import { accountLogins, accountsRoot, ghAs, picksPath, type GhRunner } from '@openagt/github'
-import { postsAs, type Accounts } from './account.js'
+import { postsAs, type PostsAs } from './account.js'
 import { bodyOf, TEXT_MAX, TITLE_MAX, type Reporter } from './body.js'
-import { attaches, GhFailed, issueIn, postingGh } from './gh.js'
+import { attaches, GhFailed, issueIn, postingGh, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess, REPOSITORY, type CannotAttach } from './repository.js'
 import { PART_MAX } from './limits.js'
 import { begun, folderOf, isReportId, keepPart, removed, staged } from './staging.js'
@@ -56,11 +55,8 @@ export interface Report {
 
 /** What the server part works with: tests give their own. */
 export interface ReportDeps {
-  /** `gh` on this computer, as nobody: asked what it can do. */
-  gh: GhRunner
-  /** `gh` working as one of OpenAgent's accounts. */
-  ghAs: (login: string) => Promise<GhRunner>
-  accounts: () => Accounts
+  /** `gh` on this computer: as nobody when asked what it can do, else as one of OpenAgent's accounts, by the environment the host gives for it. */
+  gh: Gh
   /** Where reports are staged. */
   root: string
   version: () => string
@@ -78,37 +74,33 @@ export function reportServer(deps: ReportDeps) {
   /** Whether each account can write to the repository, as GitHub last said. */
   const access = new Map<string, { at: number; writes: boolean }>()
 
-  /** Whether `login` can write to the repository, asked of GitHub as that account; undefined when it cannot be asked. */
-  async function writes(login: string): Promise<boolean | undefined> {
+  /** Whether the account can write to the repository, asked of GitHub as that account; undefined when it cannot be asked. */
+  async function writes({ login, env }: PostsAs): Promise<boolean | undefined> {
     const kept = access.get(login)
     if (kept && deps.now() - kept.at < ACCESS_KEPT_MS) return kept.writes
-    const said = await deps
-      .ghAs(login)
-      .then(gh => gh(['api', `repos/${REPOSITORY}`, '--jq', '.permissions.push'], homedir()))
-      .then(out => out.trim(), () => undefined)
+    const said = await deps.gh(['api', `repos/${REPOSITORY}`, '--jq', '.permissions.push'], homedir(), env).then(out => out.trim(), () => undefined)
     if (said !== 'true' && said !== 'false') return undefined
     access.set(login, { at: deps.now(), writes: said === 'true' })
     return said === 'true'
   }
 
-  /** Why a report posted as `login` can carry no file, if it cannot. What cannot be found out is not a reason: `gh` says it when it is run. */
-  async function cannotAttach(login: string | undefined): Promise<CannotAttach | undefined> {
+  /** Why a report posted as the account `as` can carry no file, if it cannot. What cannot be found out is not a reason: `gh` says it when it is run. */
+  async function cannotAttach(as: PostsAs | undefined): Promise<CannotAttach | undefined> {
     if (!(await attaches(deps.gh, homedir()))) return 'gh-too-old'
-    return login !== undefined && (await writes(login)) === false ? 'no-write-access' : undefined
+    return as !== undefined && (await writes(as)) === false ? 'no-write-access' : undefined
   }
   const refusal = (cannot: CannotAttach, login: string): Outcome & { state: 'failed' } => ({ state: 'failed', error: cannot === 'gh-too-old' ? GH_TOO_OLD : noWriteAccess(login), cannot })
 
-  async function posting(id: string, report: Report, as: { login: string; reporter?: Reporter }, files: string[]): Promise<Outcome> {
+  async function posting(id: string, report: Report, as: PostsAs, files: string[]): Promise<Outcome> {
     const folder = folderOf(deps.root, id)
     try {
       await writeFile(join(folder, 'body.md'), bodyOf({ text: text(report.text, TEXT_MAX), seen: { page: text(report.page, 200), browser: text(report.browser, 80), window: text(report.window, 20), version: deps.version() }, reporter: as.reporter }))
-      const gh = await deps.ghAs(as.login)
       // A picture's alt text follows its path after `#`; a video has none.
       const attach = files.flatMap((file, index) => ['--attach', `./${file}${file.startsWith('picture-') ? `#${text(report.alts?.[index], 60).replace(/[#\r\n]+/g, ' ').trim() || 'Picture'}` : ''}`])
       let said: string
       let missing: string | undefined
       try {
-        said = await gh(['issue', 'create', '--repo', REPOSITORY, '--title', report.title.trim(), '--body-file', 'body.md', ...attach], folder)
+        said = await deps.gh(['issue', 'create', '--repo', REPOSITORY, '--title', report.title.trim(), '--body-file', 'body.md', ...attach], folder, as.env)
       } catch (err) {
         // The issue is made with what went up: `gh` then fails, and still prints the issue's address.
         if (!(err instanceof GhFailed) || !issueIn(err.stdout)) throw err
@@ -132,8 +124,8 @@ export function reportServer(deps: ReportDeps) {
   return {
     /** The account a report goes out as, and whether a picture or a video can go with it. */
     account: read(async (host: RpcComputerHost, _input: object): Promise<Account> => {
-      const as = await postsAs(host, deps.accounts())
-      const cannot = await cannotAttach(as?.login)
+      const as = await postsAs(host)
+      const cannot = await cannotAttach(as)
       return { ...(as ? { login: as.login, ...(as.reporter ? { reporter: as.reporter } : {}) } : {}), ...(cannot ? { cannotAttach: cannot } : {}), version: deps.version() }
     }),
 
@@ -166,10 +158,10 @@ export function reportServer(deps: ReportDeps) {
         }
         if (typeof input.title !== 'string' || input.title.trim() === '') return refuse({ state: 'failed', error: 'A report needs a title.' })
         if (input.title.trim().length > TITLE_MAX) return refuse({ state: 'failed', error: `A title is at most ${TITLE_MAX} characters.` })
-        const as = await postsAs(host, deps.accounts())
+        const as = await postsAs(host)
         if (!as) return refuse({ state: 'failed', error: 'OpenAgent has no GitHub account to post as: add one in Settings › Accounts.' })
         const files = await staged(deps.root, input.post)
-        const cannot = files.length > 0 ? await cannotAttach(as.login) : undefined
+        const cannot = files.length > 0 ? await cannotAttach(as) : undefined
         if (cannot) return refuse(refusal(cannot, as.login))
         posts.set(input.post, { state: 'posting' })
         void posting(input.post, input, as, files).then(outcome => posts.set(input.post, outcome))
@@ -188,8 +180,6 @@ export type ReportServer = ReturnType<typeof reportServer>
 
 const server = reportServer({
   gh: postingGh,
-  ghAs: login => ghAs(login, { gh: postingGh, cwd: homedir(), env: process.env }),
-  accounts: () => ({ logins: accountLogins(accountsRoot(process.env)), picks: picksPath(process.env) }),
   root: join(tmpdir(), `openagent-report-${process.getuid?.() ?? 'user'}`),
   version: openagentVersion,
   now: Date.now,

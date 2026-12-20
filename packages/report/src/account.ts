@@ -1,24 +1,22 @@
 import { PERSON_INFO, sameLogin } from '@openagt/hooks'
 import type { RpcComputerHost } from '@openagt/hooks/rpc'
-import { ownLoginsFor, runsAccount, runsLoginFor } from '@openagt/github'
 import type { Reporter } from './body.js'
 
 // The account a report goes out as (#2768): one of OpenAgent's GitHub accounts, never the person's
-// own `gh`. The person's own account when OpenAgent has it, so the issue is theirs; else the one
-// their runs use, an agent's, and the issue's text then opens with who reported it.
+// own `gh`, asked of the module that keeps them through the host (`host.accounts`). The person's own
+// account when OpenAgent has it, so the issue is theirs; else the one their runs use, an agent's,
+// and the issue's text then opens with who reported it.
+
+/** Where the reports go: the git host OpenAgent's repository is on. */
+const HOST = 'github.com'
 
 /** The account a report is posted as, and who reported it when that is somebody else's account. */
 export interface PostsAs {
   login: string
+  /** What `gh` takes in its environment to work as the account. */
+  env: Record<string, string>
   /** Who reported it: set when the account is not the person's own, and something is known of them. */
   reporter?: Reporter
-}
-
-/** OpenAgent's GitHub accounts on this computer, and where the picks among them are kept. */
-export interface Accounts {
-  logins: readonly string[]
-  /** The file of the picks: which account runs use, and on a machine shared by a team, whose each is. */
-  picks: string
 }
 
 /** Who is reporting, as the dashboard knows them: on a machine shared by a team their sign-in, else their profile. */
@@ -29,18 +27,14 @@ async function personOf(host: RpcComputerHost): Promise<Reporter> {
 }
 
 /** The account the person calling posts as; none when OpenAgent has no GitHub account they may use. */
-export async function postsAs(host: RpcComputerHost, { logins, picks }: Accounts): Promise<PostsAs | undefined> {
+export async function postsAs(host: RpcComputerHost): Promise<PostsAs | undefined> {
   const person = await personOf(host)
-  // The ones they added; on a machine of one person, every one.
-  const own = ownLoginsFor(host.caller, logins, picks)
-  const theirs = person.login === undefined ? undefined : own.find(login => sameLogin(login, person.login!))
-  if (theirs !== undefined) return { login: theirs }
-  const login = host.caller ? agentAccount(own, runsLoginFor(host.caller, logins, picks)) : runsAccount(logins.map(each => ({ login: each, ok: true })), picks)
-  if (login === undefined) return undefined
-  return { login, ...(person.name !== undefined || person.login !== undefined ? { reporter: person } : {}) }
-}
-
-/** On a machine shared by a team: an account the person added before one shared with them, the one their runs use first. */
-function agentAccount(own: readonly string[], runs: string | undefined): string | undefined {
-  return (runs !== undefined && own.includes(runs) ? runs : own[0]) ?? runs
+  // The accounts the person may use: on a machine shared by a team, theirs and the shared ones.
+  const logins = (await host.accounts.hosts()).find(each => each.host === HOST)?.logins ?? []
+  const theirs = person.login === undefined ? undefined : logins.find(login => sameLogin(login, person.login!))
+  // In no project: a report is about OpenAgent, whatever page it is written on.
+  const account = await host.accounts.runAs(undefined, theirs)
+  if (!account?.ok || account.login === '') return undefined
+  const own = person.login !== undefined && sameLogin(account.login, person.login)
+  return { login: account.login, env: account.env, ...(!own && (person.name !== undefined || person.login !== undefined) ? { reporter: person } : {}) }
 }
