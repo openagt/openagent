@@ -538,13 +538,13 @@ test('on a machine shared by a team, a run works as its person’s account or a 
     }
     writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [], runsFor: {} } }))
     const step = accountStep([SHOP.dir], { 'dani-bot': 'dani-token', 'suleiman-bot': 'suleiman-token' }, 'dani-bot')
-    const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, teamOwner: 'nitedani' }
+    const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, owners: ['nitedani'] }
     const run = fakeRun({ project: SHOP, options: { caller } })
     await step.run(run)
     assert.deepEqual(run.env, { GH_TOKEN: 'suleiman-token' })
     assert.deepEqual(run.facts.github, { account: 'suleiman-bot' })
     await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller, github: { account: 'dani-bot' } } })), /@dani-bot is not your GitHub account here/)
-    const stranger = { login: 'jo-dev', owner: false, teamOwner: 'nitedani' }
+    const stranger = { login: 'jo-dev', owner: false, owners: ['nitedani'] }
     await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller: stranger } })), /You have no GitHub account on this computer: add yours in Settings › Accounts, or ask @nitedani to share one/)
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
@@ -565,7 +565,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
     // As on experiment: nothing shared with the team.
     writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [], runsFor: {} } }))
     const step = accountStep([SHOP.dir], { 'brillout-agent': 'brillout-token', 'suleimansh-agent': 'suleimansh-token' }, 'suleimansh-agent')
-    const rom = { login: 'brillout', name: 'Rom', owner: false, teamOwner: 'suleimansh' }
+    const rom = { login: 'brillout', name: 'Rom', owner: false, owners: ['suleimansh'] }
     const called = fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'Suleimansh-Agent', calledOn: 'https://github.com/o/r/issues/2671' } } })
     await step.run(called)
     assert.deepEqual([called.env, called.facts.github], [{ GH_TOKEN: 'suleimansh-token' }, { account: 'suleimansh-agent' }])
@@ -574,7 +574,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
     // An account the call named that this computer no longer has: refused, not another one worked as.
     await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'gone-agent', calledOn: 'https://github.com/o/r/issues/2671' } } })), /@gone-agent on GitHub, the account its call named, and this computer no longer has it/)
     // A guest's run that named none: the project's agent, the account runs use, as a run of the machine's.
-    const guest = fakeRun({ project: SHOP, options: { caller: { login: 'passer-by', owner: false, teamOwner: 'suleimansh', guest: true }, github: { calledOn: 'https://github.com/o/r/issues/7' } } })
+    const guest = fakeRun({ project: SHOP, options: { caller: { login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true }, github: { calledOn: 'https://github.com/o/r/issues/7' } } })
     await step.run(guest)
     assert.deepEqual(guest.facts.github, { account: 'suleimansh-agent' })
   } finally {

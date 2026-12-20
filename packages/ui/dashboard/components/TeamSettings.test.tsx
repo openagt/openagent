@@ -49,7 +49,7 @@ describe('the sign-in page', () => {
   test('asks GitHub for a code, shows it with GitHub’s page, and goes on by itself once GitHub says yes', async () => {
     answers['/sign-in'] = [CODE]
     answers['/sign-in/wait'] = [{ state: 'pending', interval: 0 }, { state: 'done', person: SULEIMAN }]
-    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     expect(screen.getByText('Sign in to experiment')).toBeTruthy()
     // GitHub says who they are, and that is all: no access to their account or repos.
     expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
@@ -61,26 +61,26 @@ describe('the sign-in page', () => {
   })
 
   test('shows the mark in color, not the gray knot of a dashboard where no agent works', () => {
-    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     expect(screen.getByRole('img', { name: 'OpenAgent' }).getAttribute('src')).toBe('/logo.svg')
   })
 
   test('cancelled, the server stops waiting on the code', async () => {
     answers['/sign-in'] = [{ ...CODE, interval: 60 }]
-    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(calls.find(c => c.path === '/sign-in/cancel')?.body).toEqual({ id: 'abc' }))
   })
 
-  test('someone the owner has not added is told whom to ask', async () => {
+  test('someone no owner has added is told whom to ask', async () => {
     answers['/sign-in'] = [CODE]
-    answers['/sign-in/wait'] = [{ state: 'not-member', login: 'jo-dev', owner: 'nitedani' }]
-    render(<TeamSignInPage team={{ on: true, name: 'experiment', owner: DANI }} />)
+    answers['/sign-in/wait'] = [{ state: 'not-member', login: 'jo-dev', owners: ['nitedani', 'suleimansh'] }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     expect(await screen.findByText('@jo-dev isn’t on this computer’s team')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toContain('Ask Dani (@nitedani) to add jo-dev in Settings › Team')
+    expect(screen.getByRole('alert').textContent).toContain('Ask @nitedani or @suleimansh to add jo-dev in Settings › Team')
     expect(reload).not.toHaveBeenCalled()
   })
 })
@@ -117,9 +117,9 @@ describe('Settings › Team', () => {
     expect(screen.queryByText('The code ran out. Start again.')).toBeNull()
   })
 
-  test('on, for the owner: the team, a way to add and remove people, and the switch', async () => {
+  test('on, for the first owner: the team, a way to add and remove people, and the switch', async () => {
     answers['/members/add'] = [{ ok: true }]
-    const team: TeamState = { on: true, name: 'experiment', owner: DANI, person: DANI, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', person: SULEIMAN, signedIn: new Date().toISOString() }, { login: 'brillout', added: '2026-11-27T10:00:00Z' }] }
+    const team: TeamState = { on: true, name: 'experiment', owners: [DANI], person: DANI, owner: true, first: true, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', person: SULEIMAN, signedIn: new Date().toISOString() }, { login: 'brillout', added: '2026-11-27T10:00:00Z' }] }
     inTeam(team, <TeamSettings />)
     const rows = screen.getAllByRole('listitem').map(row => row.textContent)
     expect(rows[0]).toContain('Dani@nitedani · owner')
@@ -131,13 +131,36 @@ describe('Settings › Team', () => {
     await waitFor(() => expect(calls.find(c => c.path === '/members/add')?.body).toEqual({ login: 'jo-dev' }))
   })
 
-  test('on, for a teammate: the team, and nothing to change', () => {
-    const team: TeamState = { on: true, name: 'experiment', owner: DANI, person: SULEIMAN, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', person: SULEIMAN }] }
+  test('on, for another owner: they make a teammate an owner and an owner a member, and remove them; the switch and the first owner’s row stay the first owner’s', async () => {
+    answers['/members/role'] = [{ ok: true }, { error: '@brillout is not on the team.' }]
+    answers['/members/remove'] = [{ ok: true }]
+    const team: TeamState = { on: true, name: 'experiment', owners: [DANI, SULEIMAN, { login: 'ana', id: 4 }], person: SULEIMAN, owner: true, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', owner: true, person: SULEIMAN }, { login: 'ana', added: '2026-11-27T10:00:00Z', owner: true }, { login: 'brillout', added: '2026-11-27T10:00:00Z' }] }
+    inTeam(team, <TeamSettings />)
+    expect(screen.getAllByRole('listitem').map(row => row.textContent)[2]).toContain('ana@ana · owner · not signed in yet')
+    expect(screen.getByRole('switch').getAttribute('aria-disabled') === 'true' || (screen.getByRole('switch') as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Only @nitedani turns this off.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'More for @nitedani' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'GitHub username' })).toBeTruthy()
+    const press = async (login: string, item: string) => {
+      fireEvent.click(screen.getByRole('button', { name: `More for @${login}` }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: item }))
+    }
+    await press('ana', 'Make member')
+    await waitFor(() => expect(calls.at(-1)).toEqual({ path: '/members/role', body: { login: 'ana', owner: false } }))
+    await press('brillout', 'Make owner')
+    await waitFor(() => expect(calls.at(-1)).toEqual({ path: '/members/role', body: { login: 'brillout', owner: true } }))
+    expect((await screen.findByRole('alert')).textContent).toBe('@brillout is not on the team.')
+    await press('brillout', 'Remove from the team')
+    await waitFor(() => expect(calls.at(-1)).toEqual({ path: '/members/remove', body: { login: 'brillout' } }))
+  })
+
+  test('on, for a member: the team, and nothing to change', () => {
+    const team: TeamState = { on: true, name: 'experiment', owners: [DANI], person: SULEIMAN, members: [{ login: 'suleimansh', added: '2026-11-27T10:00:00Z', person: SULEIMAN }] }
     inTeam(team, <TeamSettings />)
     expect(screen.getAllByRole('listitem')).toHaveLength(2)
     expect(screen.queryByRole('textbox', { name: 'GitHub username' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'More for @suleimansh' })).toBeNull()
-    expect(screen.getByText('Only @nitedani changes this.')).toBeTruthy()
+    expect(screen.getByText('Only @nitedani turns this off.')).toBeTruthy()
     expect(screen.queryByText(/Locked out\?/)).toBeNull()
   })
 })

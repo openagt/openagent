@@ -1,5 +1,5 @@
 import { readAccounts, renameAccount, shareAccount, shownAccounts, chooseFirst } from './accounts.js'
-import { callerFromEnv, ownsIt } from '@openagt/hooks'
+import { callerFromEnv, ownsIt, whoseIs } from '@openagt/hooks'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
 import { logOut, removeAdded } from './login.js'
 import { addingAll, listed, listing } from './reads.js'
@@ -86,7 +86,7 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     const account = readAccounts(wiring.path(list)).find(a => (named === undefined ? a.login === undefined : a.name === named))
     return account === undefined || ownsIt(caller, account)
   }
-  const notTheirs = (named: string | undefined): number => refuse(`That ${list} account is ${named === undefined ? 'the team owner’s' : 'someone else’s'}: only they change it.`)
+  const notTheirs = (named: string | undefined): number => refuse(`That ${list} account is ${named === undefined && caller ? whoseIs(caller, {}) : 'someone else’s'}: only they change it.`)
   if (command === 'share' && argv.length === 4 && name !== undefined && (argv[3] === 'on' || argv[3] === 'off')) {
     if (!caller) return refuse('Sharing is for a machine shared by a team.')
     try {

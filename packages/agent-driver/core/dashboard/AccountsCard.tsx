@@ -77,7 +77,7 @@ interface Account {
   limitedAt?: number
   /** Who its login is at the agent's service, where the agent keeps that. */
   signedInAs?: { name?: string; email?: string; plan?: string }
-  /** On a machine shared by a team: whose it is (a GitHub username), whether it is the caller's, and whether its owner shares it. */
+  /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
   shared?: true
@@ -142,7 +142,7 @@ function source(account: Account): string {
       ? `added ${new Date(account.added).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
       : 'added'
   if (account.of === undefined) return where
-  const whose = account.mine ? 'yours' : `@${account.of}'s`
+  const whose = account.mine ? 'yours' : account.of
   return [whose, account.shared ? 'shared with the team' : where].join(' · ')
 }
 
@@ -189,7 +189,7 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
       <Fact name="Signed in as">{account.signedOut ? <span className="text-warning">Signed out</span> : signedIn || <span className="text-muted-foreground">Not said by {agent.name}</span>}</Fact>
       {who?.plan !== undefined && <Fact name="Plan">{who.plan}</Fact>}
       <Fact name="From">{from}</Fact>
-      {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : `@${account.of}'s`, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
+      {account.of !== undefined && <Fact name="Whose">{[account.mine ? 'Yours' : account.of, account.shared ? 'shared with the team' : 'not shared'].join(' · ')}</Fact>}
       <Fact name="Usage">
         {windows.length === 0 ? (
           <span className="text-muted-foreground">{reading || reads?.unread ? 'Reading…' : account.own ? 'No reading yet' : 'Not used yet'}</span>

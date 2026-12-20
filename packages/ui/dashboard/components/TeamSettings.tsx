@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { CircleAlert, MoreHorizontal } from 'lucide-react'
 import { SettingsRow, SettingsSection } from './SettingsRows.js'
 import { Switch } from './ui/switch.js'
@@ -9,12 +9,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Avatar } from './PersonMenu.js'
 import { SignInSteps } from './TeamSignIn.js'
 import { formatAge } from '../lib/format-date.js'
-import { teamCall, useTeam, type TeamPerson } from '../lib/team.js'
+import { teamCall, useTeam, type TeamMember, type TeamPerson } from '../lib/team.js'
 
 // Settings › Team (his pick 2A, 11-27): Team mode, which shares this machine with a team. Off, as
-// on every laptop, nobody signs in. Turning it on is signing in with GitHub: whoever does owns it,
-// and alone adds people by their GitHub username, removes them, and turns it off. The people added
-// see the list, without its presses.
+// on every laptop, nobody signs in. Turning it on is signing in with GitHub: whoever does is the first
+// owner, who alone turns it off. An owner adds people by their GitHub username, removes them, and
+// makes a teammate an owner too, or a member again (#2929); the first owner stays one. A member sees
+// the list, without its presses.
 
 const SWITCH_WORDS = 'The people you add here can sign in and run agents on this computer. Nobody gets in without signing in.'
 
@@ -45,15 +46,17 @@ export function TeamSettings() {
         )}
       </SettingsSection>
     )
-  const isOwner = team.person !== undefined && team.person.login.toLowerCase() === team.owner.login.toLowerCase()
+  const isOwner = team.owner === true
+  const isFirst = team.first === true
+  const first = team.owners[0]!
   return (
     <SettingsSection description="Share this computer with your team: each person signs in with GitHub, as themselves.">
       <SettingsRow
         label="Share this computer with your teammates"
-        description={isOwner ? SWITCH_WORDS : `Only @${team.owner.login} changes this.`}
+        description={isFirst ? SWITCH_WORDS : `Only @${first.login} turns this off.`}
         labelFor="team-mode"
-        dimmed={!isOwner}
-        control={<Switch id="team-mode" checked disabled={!isOwner} onCheckedChange={on => !on && setTurningOff(true)} />}
+        dimmed={!isFirst}
+        control={<Switch id="team-mode" checked disabled={!isFirst} onCheckedChange={on => !on && setTurningOff(true)} />}
       />
       <ConfirmDialog
         open={turningOff}
@@ -67,31 +70,40 @@ export function TeamSettings() {
         }}
         onSuccess={() => location.reload()}
       />
-      <Members owner={team.owner} members={team.members ?? []} isOwner={isOwner} onChanged={reload} />
+      <Members first={first} members={team.members ?? []} isOwner={isOwner} onChanged={reload} />
       {isOwner && <AddTeammate onAdded={reload} />}
-      {isOwner && <p className="text-xs text-faint-foreground">Locked out? On this computer, delete ~/.openagent-team.json: Team mode is then off.</p>}
+      {isFirst && <p className="text-xs text-faint-foreground">Locked out? On this computer, delete ~/.openagent-team.json: Team mode is then off.</p>}
     </SettingsSection>
   )
 }
 
-function Members({ owner, members, isOwner, onChanged }: { owner: TeamPerson; members: { login: string; added: string; person?: TeamPerson; signedIn?: string }[]; isOwner: boolean; onChanged: () => Promise<void> }) {
+function Members({ first, members, isOwner, onChanged }: { first: TeamPerson; members: TeamMember[]; isOwner: boolean; onChanged: () => Promise<void> }) {
   const [error, setError] = useState<string | undefined>()
-  const remove = async (login: string) => {
-    const answer = await teamCall<{ ok: true }>('/members/remove', { login })
+  const change = async (path: '/members/remove' | '/members/role', body: { login: string; owner?: boolean }) => {
+    const answer = await teamCall<{ ok: true }>(path, body)
     setError('error' in answer ? answer.error : undefined)
     await onChanged()
   }
   return (
     <div className="space-y-2">
       <ul aria-label="Teammates" className="divide-y divide-hairline rounded-lg border border-hairline bg-card px-4">
-        <MemberRow person={owner} login={owner.login} detail="owner" />
+        <MemberRow person={first} login={first.login} detail="owner" />
         {members.map(member => (
           <MemberRow
             key={member.login}
             {...(member.person ? { person: member.person } : {})}
             login={member.login}
-            detail={member.signedIn ? `signed in ${formatAge(member.signedIn)}` : 'not signed in yet'}
-            {...(isOwner ? { onRemove: () => void remove(member.login) } : {})}
+            detail={[member.owner ? 'owner' : undefined, member.signedIn ? `signed in ${formatAge(member.signedIn)}` : 'not signed in yet'].filter(Boolean).join(' · ')}
+            {...(isOwner
+              ? {
+                  menu: (
+                    <>
+                      <DropdownMenuItem onClick={() => void change('/members/role', { login: member.login, owner: !member.owner })}>{member.owner ? 'Make member' : 'Make owner'}</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void change('/members/remove', { login: member.login })}>Remove from the team</DropdownMenuItem>
+                    </>
+                  ),
+                }
+              : {})}
           />
         ))}
       </ul>
@@ -105,7 +117,7 @@ function Members({ owner, members, isOwner, onChanged }: { owner: TeamPerson; me
   )
 }
 
-function MemberRow({ person, login, detail, onRemove }: { person?: TeamPerson; login: string; detail: string; onRemove?: () => void }) {
+function MemberRow({ person, login, detail, menu }: { person?: TeamPerson; login: string; detail: string; /** What its menu offers; none: no menu. */ menu?: ReactNode }) {
   const name = person?.name ?? login
   return (
     <li className="flex items-center gap-3 py-3">
@@ -116,14 +128,12 @@ function MemberRow({ person, login, detail, onRemove }: { person?: TeamPerson; l
           @{login} · {detail}
         </p>
       </div>
-      {onRemove && (
+      {menu && (
         <DropdownMenu>
           <DropdownMenuTrigger aria-label={`More for @${login}`} className="focus-ring flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
             <MoreHorizontal className="size-4" aria-hidden />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={onRemove}>Remove from the team</DropdownMenuItem>
-          </DropdownMenuContent>
+          <DropdownMenuContent align="end">{menu}</DropdownMenuContent>
         </DropdownMenu>
       )}
     </li>

@@ -99,7 +99,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                 title={`@${account.login}`}
                 meta={[
                   // On a machine shared by a team, whose it is first, and whether it is shared.
-                  account.of !== undefined && <span>{account.mine ? 'yours' : `@${account.of}'s`}</span>,
+                  account.of !== undefined && <span>{account.mine ? 'yours' : account.of}</span>,
                   <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
                   account.runs && <span className="text-success">Runs use this</span>,
                 ]}

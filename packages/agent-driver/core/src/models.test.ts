@@ -119,8 +119,8 @@ test("on a team, the account a caller's runs take first is the one they picked, 
     const env = { XDG_CONFIG_HOME: dir }
     const path = accountsPath('codex', env)
     const codex = testLogins('codex')
-    const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
-    const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+    const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
+    const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'] }
     addAccount('Suleiman', 'codex-free', path)
     useFirst('Suleiman', path)
     addAccount('Rom', 'codex-pro', path, new Date(), undefined, 'brillout')
@@ -137,7 +137,7 @@ test("on a team, the account a caller's runs take first is the one they picked, 
 test("each account's models are kept apart: a caller on another account reads its own, and back again asks nobody", async () => {
   const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]
   const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
-  const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
+  const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'] }
   const asked: string[] = []
   const models = modelsAskedOnce(
     async caller => {

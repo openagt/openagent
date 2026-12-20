@@ -85,7 +85,7 @@ test('an ask goes to the session that made the design, waking it, a picture with
     await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><html><head></head><body><button id="pay">Pay</button></body></html>')
     const said: Array<[string, InboxLine]> = []
     let live = new Set(['maker'])
-    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, teamOwner: 'ana' }, run: async id => (live.has(id) ? ({ id } as never) : undefined), say: async (id, line) => void said.push([id, line]) })
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, run: async id => (live.has(id) ? ({ id } as never) : undefined), say: async (id, line) => void said.push([id, line]) })
     const element = { label: 'button · Pay', selector: 'button#pay', rect: { x: 8, y: 8, w: 40, h: 20 } }
 
     const asked = await comment(host, { folder: '2026-12-10_pay', kind: 'ask', board: 'a.html', state: 'dark', element, marks: [{ kind: 'box', colour: '#e5484d', from: [4, 4], to: [60, 40] }], at: [48, 8], text: 'Make it green' })
@@ -184,8 +184,8 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
     const folder = '2026-12-10_pay'
     await mkdir(join(data, folder, 'comments'), { recursive: true })
     await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
-    const as = (login: string, owner = false) => rpcHost({ root, settings: memorySettings(), caller: { login, name: login, owner, teamOwner: 'olga' }, run: async () => undefined })
-    const [ana, ben, olga] = [as('ana'), as('ben'), as('olga', true)]
+    const as = (login: string, owner = false) => rpcHost({ root, settings: memorySettings(), caller: { login, name: login, owner, owners: ['olga', 'oscar'] }, run: async () => undefined })
+    const [ana, ben, olga, oscar] = [as('ana'), as('ben'), as('olga', true), as('oscar', true)]
     const note = async (host: ReturnType<typeof as>, text: string) => {
       const made = await comment(host, { folder, kind: 'note', board: 'a.html', marks: [], at: [0, 0], text })
       assert.ok(made.ok)
@@ -198,7 +198,8 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
     const seen = async (host: ReturnType<typeof as>) => (await comments(host, { folder })).map(each => [each.text, each.mine ?? false, each.removable ?? false])
     assert.deepEqual(await seen(ana), [['Tighter', true, true], ['Bolder', true, true]])
     assert.deepEqual(await seen(ben), [['Tighter', false, false], ['Bolder', false, false]])
-    assert.deepEqual(await seen(olga), [['Tighter', false, true], ['Bolder', false, true]], 'the owner deletes anyone\'s')
+    assert.deepEqual(await seen(olga), [['Tighter', false, true], ['Bolder', false, true]], 'an owner deletes anyone\'s')
+    assert.deepEqual(await seen(oscar), await seen(olga), 'so does every other owner')
 
     // Anyone resolves, and opens again; resolved, nothing is owed.
     const asked = await comment(ana, { folder, kind: 'ask', board: 'a.html', marks: [], at: [0, 0], text: 'Greener' })
@@ -284,7 +285,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
     await writeFile(at('design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
     await writeFile(at('a.html'), page('Pay', 'first'))
     const said: string[] = []
-    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, teamOwner: 'ana' }, run: async id => ({ id }) as never, say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
+    const host = rpcHost({ root, settings: memorySettings(), caller: { login: 'ana', name: 'Ana', owner: false, owners: ['ana'] }, run: async id => ({ id }) as never, say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
     // The agent's work for an ask, as `designs put` and `designs answer` leave it: the boards kept as the answer leaves them.
     const answers = async (id: string, html: string, more: string | undefined, text: string) => {
       await writeFile(at('a.html'), html)

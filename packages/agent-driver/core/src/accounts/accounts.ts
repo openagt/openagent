@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { configFile, writePrivate } from '../private-files.js'
-import { ownedFor, ownerOf, ownsIt, type AgentAccount, type DriverRateWindow, type TeamCaller } from '@openagt/hooks'
+import { inTurnFor, ownsIt, whoseIs, type AgentAccount, type DriverRateWindow, type TeamCaller } from '@openagt/hooks'
 
 // The accounts an agent's runs may use, when a person has more than one: their own login, which the
 // agent keeps where it always does, and the ones added beside it. What an added account's login is,
@@ -222,12 +222,12 @@ export function freesIn(until: number, now: number): string {
 /**
  * The accounts as a page shows them: everything but the logins. On a machine shared by a team,
  * only the caller's and the shared ones, in the order their runs try them ({@link accountsFor}),
- * each saying whose it is (`of`) and whether the caller may change it (`mine`).
+ * each saying whose it is in words (`of`) and whether the caller may change it (`mine`).
  */
 export type ShownAccount = Omit<AgentAccount, 'login'> & { own: boolean; of?: string; mine?: boolean }
 
 export function shownAccounts(accounts: AgentAccount[], caller?: TeamCaller): ShownAccount[] {
-  return accountsFor(accounts, caller).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: ownerOf(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
+  return accountsFor(accounts, caller).map(({ login, ...rest }) => ({ ...rest, own: login === undefined, ...(caller ? { of: whoseIs(caller, rest), mine: ownsIt(caller, rest) } : {}) }))
 }
 
 /** The account named `name` shared with the team, or not. Only its owner shares it. */
@@ -245,13 +245,12 @@ export function shareAccount(name: string, shared: boolean, caller: TeamCaller, 
 
 /**
  * The accounts a run started for `caller` may use, in the order it tries them: theirs, then the
- * ones teammates share, each in the file's order. A teammate's account is taken only when all of
+ * ones teammates share ({@link inTurnFor}). A teammate's account is taken only when all of
  * the caller's own are at a limit (or past their line, for unattended work). All of them in the
  * file's order, with no caller.
  */
 export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undefined): AgentAccount[] {
-  const theirs = accounts.filter(a => ownsIt(caller, a))
-  return [...theirs, ...accounts.filter(a => !theirs.includes(a) && ownedFor(caller, a))]
+  return inTurnFor(caller, accounts, account => account)
 }
 
 /** The accounts of the list at `path` a run started for `caller` takes, in the order it tries them: the one they put first, then theirs, then the shared ones. */

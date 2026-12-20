@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
 
 export type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
-export type { TeamPerson } from '@openagt/hooks'
+export type { TeamMember, TeamPerson } from '@openagt/hooks'
 
 // Team mode, as the page sees it (src/team/team-gate.ts): read once before the dashboard is drawn
 // (main.tsx), so a browser not signed in gets the sign-in and nothing else, and read again where
@@ -74,7 +74,7 @@ export function signedOutByServer(): void {
 export function useSignIn(turnOn: boolean, onDone: () => void) {
   const [code, setCode] = useState<SignInCode | undefined>()
   const [asking, setAsking] = useState(false)
-  const [end, setEnd] = useState<{ kind: 'error'; words: string } | { kind: 'not-member'; login: string; owner: string } | undefined>()
+  const [end, setEnd] = useState<{ kind: 'error'; words: string } | { kind: 'not-member'; login: string; owners: string[] } | undefined>()
   // The page draws again while it waits (its reads go on): the asking follows the code alone, and a
   // new `onDone` each drawing must not start it again, or the answer GitHub gave the first asking is lost.
   const done = useRef(onDone)
@@ -100,7 +100,7 @@ export function useSignIn(turnOn: boolean, onDone: () => void) {
         if (answer.state === 'pending') return void ask(answer.interval)
         setCode(undefined)
         if (answer.state === 'done') return done.current()
-        if (answer.state === 'not-member') return setEnd({ kind: 'not-member', login: answer.login, owner: answer.owner })
+        if (answer.state === 'not-member') return setEnd({ kind: 'not-member', login: answer.login, owners: answer.owners })
         setEnd({ kind: 'error', words: answer.reason })
       }, interval * 1000)
     }

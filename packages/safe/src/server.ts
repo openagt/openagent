@@ -1,4 +1,4 @@
-import type { TeamCaller } from '@openagt/hooks'
+import { anyOwner, type TeamCaller } from '@openagt/hooks'
 import { changeSafety, readSafety, type Safety } from './safety.js'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { asksNoPassword, withPassword } from './admin.js'
@@ -18,9 +18,9 @@ export type { Warning } from './warning.js'
 /** What a press answered: done or started, or why not, in words. */
 export type Pressed = { ok: true } | { ok: false; error: string }
 
-/** On a machine shared by a team, only its owner changes how it is kept. */
+/** On a machine shared by a team, only its owners change how it is kept. */
 function refused(caller: TeamCaller | undefined): Pressed | undefined {
-  return caller && !caller.owner ? { ok: false, error: `Only @${caller.teamOwner} changes this.` } : undefined
+  return caller && !caller.owner ? { ok: false, error: `Only ${anyOwner(caller.owners)} changes this.` } : undefined
 }
 
 /** Switch Safe Mode on or off: whether the critical warnings show as the red bar across every page. */

@@ -138,7 +138,7 @@ function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined;
         <div className="flex items-center gap-2">
           <Logo className="size-4 shrink-0 text-muted-foreground" title={label} />
           <span className="truncate text-sm font-medium">{account.name}</span>
-          {account.sharedBy !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{`@${account.sharedBy}'s`}</span>}
+          {account.sharedBy !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{account.sharedBy}</span>}
           {account.state === 'in-use' && <span className="shrink-0 text-xs text-success">in use</span>}
         </div>
         <p className="pl-6 text-xs text-muted-foreground" {...(title !== undefined ? { title } : {})}>
@@ -271,7 +271,7 @@ function AccountRows({ rows, shown, now, offset, onPick }: { rows: PoolRow[]; sh
               type="button"
               aria-label={`${account.name} (${label})${words ? `: ${words}` : ''}`}
               aria-pressed={key === shown}
-              {...(account.sharedBy !== undefined ? { title: `@${account.sharedBy}'s, shared with the team` } : {})}
+              {...(account.sharedBy !== undefined ? { title: `${account.sharedBy}, shared with the team` } : {})}
               onClick={() => onPick(key)}
               className={cn('flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/50', key === shown && 'bg-muted hover:bg-muted')}
             >

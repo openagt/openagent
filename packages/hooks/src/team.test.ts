@@ -1,0 +1,67 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { anyOwner, inTurnFor, ownsIt, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
+import { ownersOf, readTeam, teammateOf, type Team } from './team-file.js'
+
+// A team with several owners: the first, who turned Team mode on, and each teammate made one.
+
+const TEAM: Team = {
+  on: true,
+  owner: { login: 'suleimansh', id: 2 },
+  members: [
+    { login: 'brillout', added: '2026-12-01T00:00:00Z', owner: true, person: { login: 'brillout', id: 1, name: 'Rom' } },
+    { login: 'ana', added: '2026-12-01T00:00:00Z', owner: true },
+    { login: 'jo-dev', added: '2026-12-01T00:00:00Z' },
+  ],
+  sessions: [],
+}
+const OWNERS = ['suleimansh', 'brillout', 'ana']
+
+test('the team file keeps who is an owner, and nothing but true makes one', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'team-file-'))
+  try {
+    const path = join(dir, 'team.json')
+    await writeFile(path, JSON.stringify(TEAM))
+    assert.deepEqual(await readTeam(path), TEAM)
+    await writeFile(path, JSON.stringify({ ...TEAM, members: [{ login: 'jo-dev', added: '2026-12-01T00:00:00Z', owner: 'yes' }] }))
+    assert.deepEqual((await readTeam(path)).members, [{ login: 'jo-dev', added: '2026-12-01T00:00:00Z' }])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('a call or a run is for an owner, the first one or another, or for a member; each knows every owner, the first one first', () => {
+  assert.deepEqual(ownersOf(TEAM).map(owner => owner.login), OWNERS)
+  assert.deepEqual(teammateOf(TEAM, 'SuleimanSh'), { login: 'suleimansh', id: 2, owner: true, first: true, owners: OWNERS })
+  assert.deepEqual(teammateOf(TEAM, 'brillout'), { login: 'brillout', name: 'Rom', id: 1, owner: true, owners: OWNERS })
+  assert.deepEqual(teammateOf(TEAM, 'jo-dev'), { login: 'jo-dev', owner: false, owners: OWNERS })
+  assert.equal(teammateOf(TEAM, 'stranger'), undefined)
+  for (const login of ['suleimansh', 'brillout', 'jo-dev']) assert.deepEqual(teamCallerOf(JSON.parse(JSON.stringify(teammateOf(TEAM, login)))), teammateOf(TEAM, login))
+})
+
+test('a run recorded before there were several owners is still its person’s', () => {
+  assert.deepEqual(teamCallerOf({ login: 'brillout', owner: false, teamOwner: 'suleimansh' }), { login: 'brillout', owner: false, owners: [] })
+})
+
+test('what has no owner is every owner’s, and no member’s', () => {
+  assert.deepEqual(['suleimansh', 'brillout', 'jo-dev'].map(login => ownsIt(teammateOf(TEAM, login), {})), [true, true, false])
+  assert.equal(whoseIs(teammateOf(TEAM, 'jo-dev')!, {}), "the owners'")
+  assert.equal(whoseIs(teammateOf(TEAM, 'jo-dev')!, { owner: 'brillout' }), "@brillout's")
+  assert.equal(whoseIs({ login: 'jo-dev', owner: false, owners: ['suleimansh'] }, {}), "@suleimansh's")
+})
+
+test('an owner’s runs take what they added first; only the first owner’s have the computer’s own among theirs', () => {
+  const things: { name: string; owner?: string; shared?: boolean }[] = [{ name: 'computer' }, { name: 'jo', owner: 'jo-dev' }, { name: 'jo shared', owner: 'jo-dev', shared: true }, { name: 'rom', owner: 'brillout' }, { name: 'sul', owner: 'suleimansh' }]
+  const names = (caller: TeamCaller | undefined) => inTurnFor(caller, things, thing => thing).map(thing => thing.name)
+  assert.deepEqual(names(teammateOf(TEAM, 'suleimansh')), ['computer', 'sul', 'jo shared'])
+  assert.deepEqual(names(teammateOf(TEAM, 'brillout')), ['rom', 'computer', 'jo shared'])
+  assert.deepEqual(names(teammateOf(TEAM, 'jo-dev')), ['jo', 'jo shared'])
+  assert.deepEqual(names(undefined), things.map(thing => thing.name))
+})
+
+test('a refusal names every owner', () => {
+  assert.deepEqual([[], ['a'], ['a', 'b'], ['a', 'b', 'c']].map(anyOwner), ['an owner', '@a', '@a or @b', '@a, @b or @c'])
+})

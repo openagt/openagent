@@ -31,7 +31,7 @@ const { UpdateNoticeContext } = await import('../lib/update-notice.js')
 const COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const NEXT = 'fedcba9876543210fedcba9876543210fedcba98'
 const owner = { login: 'dan', name: 'Dan', id: 1 }
-const teammate: TeamState = { on: true, name: 'box', owner, person: { login: 'rom', name: 'Rom', id: 2 } }
+const teammate: TeamState = { on: true, name: 'box', owners: [owner], person: { login: 'rom', name: 'Rom', id: 2 } }
 const available = { step: 'available', to: NEXT, behind: 3, at: '2026-12-04T09:00:00Z' } as const
 const onlyDan = 'Only @dan updates OpenAgent on this computer.'
 

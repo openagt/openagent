@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { addressOfRemote, repositoryAddress, PROJECTS } from '@openagt/hooks'
+import { addressOfRemote, anyOwner, repositoryAddress, PROJECTS } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { describedIn, type ReadDescription } from './about.js'
 import { checkoutsOf, type Checkouts } from './checkouts.js'
@@ -107,10 +107,7 @@ export const removeProject = act(async (host: RpcComputerHost, { projectId, file
   return removeListed(host, projectId, files === true)
 })
 
-/** What Settings › Project says to a teammate, on a machine shared by a team: only the owner changes it. */
-export const OWNER_ONLY = "Only the computer's owner changes a project's name, description, logo and repos."
-
-/** Whether the caller may change a project's name, description, logo and repos: the machine's owner, or anyone with Team mode off. */
+/** Whether the caller may change a project's name, description, logo and repos: an owner, or anyone with Team mode off. */
 const mayChange = (host: RpcComputerHost): boolean => host.caller === undefined || host.caller.owner
 
 /** Settings › Project: whether the person may change what it shows, or only see it. */
@@ -118,11 +115,11 @@ export const identityRights = read(async (host: RpcComputerHost, _input: object)
 
 /**
  * Settings › Project: change a project's name, its description, its mark's colour and picture, and the repos added
- * beside its own in every session of it (each part named changes, `null` takes it off). Only the
- * machine's owner, on a machine shared by a team: a project is the machine's, every teammate's.
+ * beside its own in every session of it (each part named changes, `null` takes it off). Only an
+ * owner, on a machine shared by a team: a project is the machine's, every teammate's.
  */
 export const changeIdentity = act(async (host: RpcComputerHost, { projectId, ...change }: { projectId: string } & ProjectIdentity): Promise<{ ok: true } | { ok: false; error: string }> => {
-  if (!mayChange(host)) return { ok: false, error: OWNER_ONLY }
+  if (!mayChange(host)) return { ok: false, error: `Only ${anyOwner(host.caller?.owners ?? [])} changes a project's name, description, logo and repos.` }
   if (typeof projectId !== 'string' || !projectId) return { ok: false, error: 'a project id is required' }
   const record = (await host.settings.get(PROJECTS)).find(project => project.id === projectId)
   const own = record && (await repositoryAddress(record.path).catch(() => undefined))

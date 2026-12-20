@@ -4,13 +4,17 @@ import type { RpcComputerHost } from '@openagt/hooks/rpc'
 import { changeSafety, readSafety } from './safety.js'
 import { remove, resize, setSafeMode, setUp, start, stop, warnings } from './server.js'
 
-test("on a machine shared by a team, only its owner switches Safe Mode and sets up, starts, stops, resizes or deletes the VM", async () => {
-  const member = { caller: { login: 'bob', owner: false, teamOwner: 'ann' } } as unknown as RpcComputerHost
+test("on a machine shared by a team, only its owners switch Safe Mode and set up, start, stop, resize or delete the VM", async () => {
+  const member = { caller: { login: 'bob', owner: false, owners: ['ann', 'cy'] } } as unknown as RpcComputerHost
   const size = { cpus: 2, memory: 4, disk: 20 }
   const before = readSafety()
   const answers = await Promise.all([setSafeMode(member, { on: !before.safeMode }), setUp(member, { size, password: 'x' }), start(member, {}), stop(member, {}), resize(member, { size }), remove(member, {})])
-  for (const answer of answers) assert.deepEqual(answer, { ok: false, error: 'Only @ann changes this.' })
+  for (const answer of answers) assert.deepEqual(answer, { ok: false, error: 'Only @ann or @cy changes this.' })
   assert.deepEqual(readSafety(), before, 'nothing was changed')
+  const owner = { caller: { login: 'cy', owner: true, owners: ['ann', 'cy'] } } as unknown as RpcComputerHost
+  assert.deepEqual(await setSafeMode(owner, { on: !before.safeMode }), { ok: true }, 'an owner who is not the first changes it')
+  assert.equal(readSafety().safeMode, !before.safeMode)
+  changeSafety(before)
 })
 
 test("with Safe Mode off, the red bar's read asks for no account and says the VM's warning; Settings › Safe's asks", async () => {

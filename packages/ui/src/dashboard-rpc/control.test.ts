@@ -115,7 +115,7 @@ test("on a machine shared by a team, who pressed Stop, sent a message or changed
       note: async (run, act) => void noted.push([run.id, act]),
     }
     provideTestContext({ host, otherHosts: async () => [] })
-    const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom', owner: false, teamOwner: 'suleimansh' }
+    const rom = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom', owner: false, owners: ['suleimansh'] }
     const by = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }
     const logged = mock.method(console, 'log', () => {})
     await asCaller(rom, async () => {

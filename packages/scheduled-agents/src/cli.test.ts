@@ -176,7 +176,7 @@ test('who switched a command on is kept with its switch: the teammate it was run
     delete process.env[AGENT_ID_ENV]
     delete process.env[CALLER_ENV]
     await run(repo, 'switch', 'triage quick', 'on')
-    Object.assign(process.env, callerEnv({ login: 'rom', name: 'Rom', owner: false, teamOwner: 'suleimansh' }), { [AGENT_ID_ENV]: 'run-7' })
+    Object.assign(process.env, callerEnv({ login: 'rom', name: 'Rom', owner: false, owners: ['suleimansh'] }), { [AGENT_ID_ENV]: 'run-7' })
     await run(repo, 'switch', 'triage deep', 'on')
     assert.deepEqual((await readState(repo)).switchedBy, { 'triage quick': {}, 'triage deep': { login: 'rom', name: 'Rom', agent: 'run-7' } })
     // Switched on again by someone else, it stays the first one's.

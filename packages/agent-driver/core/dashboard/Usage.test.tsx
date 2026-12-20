@@ -42,7 +42,7 @@ const LISTED = {
   claude: [
     { name: 'This computer', who: 'Suleiman', own: true, of: 'suleimansh', mine: true },
     { name: 'Suleiman work', own: false, of: 'suleimansh', mine: true },
-    { name: 'Rom', own: false, of: 'brillout', mine: false },
+    { name: 'Rom', own: false, of: "@brillout's", mine: false },
   ],
   codex: [{ name: 'This computer', who: 'Sulieman', own: true, of: 'suleimansh', mine: true }],
   notInstalled: [],

@@ -504,7 +504,7 @@ test("on a computer shared by a team, a row of a session someone else started sa
     { number: 2, title: 'mine', url: 'u2', isDraft: false, headRefName: 'agent-mine' },
     { number: 3, title: 'before Team mode', url: 'u3', isDraft: false, headRefName: 'agent-old' },
   ]
-  const team = (login: string, name?: string) => ({ login, ...(name !== undefined ? { name } : {}), owner: login === 'suleimansh', teamOwner: 'suleimansh' })
+  const team = (login: string, name?: string) => ({ login, ...(name !== undefined ? { name } : {}), owner: login === 'suleimansh', owners: ['suleimansh'] })
   const agents = async () => [
     doneMeta({ id: 'r1', branch: 'agent-rom', startedAt: '2026-07-16T00:03:00Z', options: { caller: team('brillout', 'Rom Brillout') } }),
     doneMeta({ id: 'r2', branch: 'agent-mine', startedAt: '2026-07-16T00:02:00Z', options: { caller: team('SuleimanSh', 'Suleiman Shahbari') } }),
@@ -514,5 +514,8 @@ test("on a computer shared by a team, a row of a session someone else started sa
   // Who sees what, and in what order, stays: only the words say whose.
   assert.deepEqual(await words(team('suleimansh', 'Suleiman Shahbari')), [['r1', 'Rom · Needs merge'], ['r2', 'Needs merge'], ['r3', 'Needs merge']], "a run with no caller is from before Team mode: the team owner's")
   assert.deepEqual(await words(team('brillout')), [['r1', 'Needs merge'], ['r2', 'Suleiman · Needs merge'], ['r3', 'suleimansh · Needs merge']], 'no name: the login')
+  const owners = ['suleimansh', 'brillout']
+  assert.deepEqual(await words({ ...team('brillout'), owner: true, owners }), [['r1', 'Needs merge'], ['r2', 'Suleiman · Needs merge'], ['r3', 'Needs merge']], 'every owner’s, with several')
+  assert.deepEqual((await words({ ...team('jo-dev'), owners }))[2], ['r3', 'Owners · Needs merge'])
   assert.deepEqual(await words(undefined), [['r1', 'Needs merge'], ['r2', 'Needs merge'], ['r3', 'Needs merge']])
 })
