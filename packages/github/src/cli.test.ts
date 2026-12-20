@@ -604,7 +604,41 @@ test('comment: a new one on a pull request; GitHub answers its id and url; the u
   assert.deepEqual(failed.out, { ok: false, reason: 'git-host-failed', detail: 'GitHub answered no comment' })
 })
 
-test('comment --edit: the comment, by its url or its id, written anew, opened and marked as a new one; no number nor --reply-to with it, nor another kind of comment', async () => {
+test("issue: opened in the repository the working directory is in, its body opened and marked as a comment's; GitHub answers its number and url; the usage errors and the refusal", async () => {
+  const asked: string[][] = []
+  const gh: GhRunner = async args => {
+    asked.push(args)
+    return JSON.stringify({ number: 12, url: 'https://github.com/o/r/issues/12' })
+  }
+  const opened = await run('/r', ['issue', '--title', ' `tickets put` writes an empty ticket ', '--body', 'Ran `tickets put x.md < /dev/null`.'], { gh, env: {} })
+  assert.equal(opened.code, 0)
+  assert.deepEqual(opened.out, { ok: true, number: 12, url: 'https://github.com/o/r/issues/12' })
+  assert.deepEqual(asked[0], ['api', 'repos/{owner}/{repo}/issues', '-f', 'title=`tickets put` writes an empty ticket', '-f', 'body=🤖 *automated*\n\nRan `tickets put x.md < /dev/null`.\n\n<!-- openagent -->', '--jq', '{number: .number, url: .html_url}'], 'no run record: the 🤖 line first; the hidden mark after the text')
+
+  // An agent a runner started: the run record beside its log says the coding agent, the model and the effort.
+  const dir = await mkdtemp(join(tmpdir(), 'issue-byline-'))
+  try {
+    await writeFile(join(dir, 'r1.json'), JSON.stringify({ id: 'r1', driver: 'claude-code', model: 'claude-sonnet-5-5', effort: 'high' }))
+    await run('/r', ['issue', '--title', 'x', '--body', 'What went wrong'], { gh, env: { AGENT_DIARY: join(dir, 'r1.jsonl') } })
+    assert.equal(asked[1]![5], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (sonnet-5-5, high effort)\n\nWhat went wrong\n\n<!-- openagent -->`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+  asked.length = 0
+
+  assert.equal((await run('/r', ['issue', '--body', 'x'], { gh })).code, 2, '--title is required')
+  assert.equal((await run('/r', ['issue', '--title', ' ', '--body', 'x'], { gh })).code, 2, 'a blank title')
+  assert.equal((await run('/r', ['issue', '--title', 'x'], { gh })).code, 2, '--body is required')
+  assert.equal((await run('/r', ['issue', '--title', 'x', '--body', ' '], { gh })).code, 2, 'a blank body')
+  assert.equal((await run('/r', ['issue', '7', '--title', 'x', '--body', 'x'], { gh })).code, 2, 'no number: it opens a new one')
+  assert.equal(asked.length, 0, 'a usage error asks GitHub nothing')
+
+  const failed = await run('/r', ['issue', '--title', 'x', '--body', 'x'], { gh: async () => JSON.stringify({ message: 'Not Found' }) })
+  assert.equal(failed.code, 1)
+  assert.deepEqual(failed.out, { ok: false, reason: 'git-host-failed', detail: 'GitHub answered no issue' })
+})
+
+test('comment --edit:the comment, by its url or its id, written anew, opened and marked as a new one; no number nor --reply-to with it, nor another kind of comment', async () => {
   const asked: string[][] = []
   const gh: GhRunner = async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' }))
   const edited = await run('/r', ['comment', '--edit', 'https://github.com/o/r/pull/7#issuecomment-99', '--body', 'Merged main in to fix the conflict; tests pass.'], { gh, env: {} })

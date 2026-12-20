@@ -17,7 +17,7 @@ import { createRepository, offerRepository, type CreateOffer, type CreateOutcome
 import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
 import { noteOpened, openedNoteBeside, openedNoteIn, readOpened } from './opened.js'
-import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, projectUrl, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
+import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, projectUrl, writeComment, editComment, editedOf, openIssue, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
@@ -47,6 +47,7 @@ ${helpRows([
   ['check-log <url>', `the end of the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }, none for a check of another app or a log GitHub no longer has`],
   ['comment --edit <comment> --body <text>', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended`],
   ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then each ticket the text names (a line \`Ticket: tickets/<file>\`, then left out of the text) as a link to its page, with its plan's effort and uncertainty (effort=…, uncertainty=…), and a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
+  ['issue --title <t> --body <text>', `open an issue in the repository the working directory is in: its number and url. Its body opens with the line a comment opens with (what writes it, a link to the run's session) and ends with the comment's hidden mark: its readers see an agent wrote it`],
   ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with, then each ticket the body closes (a line \`Closes tickets/<file>\`) as a link to its page on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200), and whether an automation or a person's session started the run, a link to that run; it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused); or where a ticket it closes (a line \`Closes tickets/<file>\`) has a plan that rates the uncertainty above 1: then it is opened for review, its body ending with why it waits, or a comment saying so on one open already (merge-unsure). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
   ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is (for uncertainty, with a comment on it saying why it waits)`],
@@ -418,6 +419,16 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       return writeComment(cwd, number, withoutTicketLines(body, first.linked), first.line, gh, replyTo)
     })
     return { ok: true, ...comment }
+  }),
+
+  issue: asOpenAgent(async (args, { cwd, gh, git, env, writer }) => {
+    const { values } = parseCommandArgs(args, { title: { type: 'string' }, body: { type: 'string' } }, 0)
+    const title = values.title?.trim()
+    if (!title) throw new UsageError('--title is required: one line naming what goes wrong')
+    const body = values.body
+    if (body === undefined || !body.trim()) throw new UsageError('--body is required: the text of the issue')
+    const issue = await gitHostAnswer('the issue could not be opened', async () => openIssue(cwd, title, body, (await firstLine(writer, env, cwd, git)).line, gh))
+    return { ok: true, ...issue }
   }),
 
   open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer, stderr }) => {

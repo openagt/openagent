@@ -292,3 +292,25 @@ export function editArgs(id: number, body: string, first: string): string[] {
 export async function editComment(cwd: string, id: number, body: string, first: string, gh: GhRunner): Promise<Comment> {
   return commentOf(await gh(editArgs(id, body, first), cwd))
 }
+
+/** An issue as GitHub answered it: its number and its address. */
+export interface Issue {
+  number: number
+  url: string
+}
+
+/** The gh command line of a new issue in the repository the working directory is in: its title, and a body opened and marked as a comment's. */
+export function issueArgs(title: string, body: string, first: string): string[] {
+  return ['api', 'repos/{owner}/{repo}/issues', '-f', `title=${title}`, '-f', `body=${bodyOf(body, first)}`, '--jq', '{number: .number, url: .html_url}']
+}
+
+/**
+ * Open an issue, its body opened with `first`: an agent reports a shortcoming it met where its
+ * readers see an agent wrote it (#2862). The issue as GitHub answered. Throws when GitHub cannot
+ * answer, or answers no issue.
+ */
+export async function openIssue(cwd: string, title: string, body: string, first: string, gh: GhRunner): Promise<Issue> {
+  const issue = JSON.parse(await gh(issueArgs(title, body, first), cwd)) as Partial<Issue> | null
+  if (typeof issue?.number !== 'number' || typeof issue.url !== 'string') throw new Error('GitHub answered no issue')
+  return { number: issue.number, url: issue.url }
+}

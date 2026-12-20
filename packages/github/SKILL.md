@@ -61,6 +61,16 @@ github comment <discussion number> --reply-to <the comment's url, …#discussion
 
 When your work answers a question or a request someone wrote on GitHub (you were started from a link to an issue, a pull request, a comment or a line comment, or your task names one), post the answer there, not only in your final message: whoever asked reads GitHub, not your chat. Say what you found and what you did or did not change, also when the answer is that nothing changes, such as "a better type cannot replace the `!` here, because …". A line comment's question is answered in its own thread (`--reply-to`), a discussion comment's in its thread too (`--reply-to`), anything else with a comment on its issue, pull request or discussion.
 
+## Opening an issue
+
+Only when your task or a skill asks you to report something as an issue:
+
+```
+github issue --title "<what goes wrong>" --body "<text>"
+```
+
+It opens the issue in the repository your working directory is in, opened with what you run on and a link to your session, as a comment is, and prints its `number` and `url`. Always open an issue this way, never with `gh`.
+
 ## Reading pull requests and issues
 
 ```
