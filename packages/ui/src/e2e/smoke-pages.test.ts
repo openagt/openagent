@@ -112,7 +112,6 @@ test('a repository on the computer is added as a project from the picker, and it
     const button = page.getByRole('button', { name: /^Session setup/ })
     await button.click()
     await page.getByRole('option', { name: /blog/ }).click()
-    await page.getByRole('button', { name: 'I trust it, add it' }).click()
     // The launcher picks the project added.
     await button.filter({ hasText: 'blog' }).waitFor()
     const projects = await demo().call<Array<{ path: string }>>('onProjects')

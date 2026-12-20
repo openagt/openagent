@@ -33,6 +33,7 @@ import { addressOfRemote, typedRepository } from '@openagt/hooks/repository-addr
 import type { ReposRead } from '../src/server.js'
 import { newProject, readRepos } from './calls.js'
 import { FolderBrowser, HOME_PATH, SearchFolderDialog } from './FolderBrowser.js'
+import { AddProjectEffects } from './AddProjectEffects.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
 
 /** How many repos the list shows before a search: the search reaches the rest. */
@@ -236,8 +237,8 @@ interface NoneRow {
 /**
  * Where a session works, as a list picks it — no project, one of the projects, any repo on this
  * computer, or one a module's accounts reach (`composer.where`) — for the sidebar's select and the
- * box's menu alike. A repo that is not a project is asked the trust question for its folder, and
- * on a yes it is a project (a sticky repo) and picked. The repos are read when the list is drawn,
+ * box's menu alike. A repo that is not a project is made one (a sticky repo) by the pick,
+ * and picked. The repos are read when the list is drawn,
  * so the crawl that finds them has run by the time it is opened, and again each time it opens.
  */
 export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly = false }: { open: boolean; typed: string; none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void; /** Only what could be a project: the rail's "Add a project". */ reposOnly?: boolean }) {
@@ -301,13 +302,12 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
     else if (row.pick.kind === 'where') setAdding({ address: row.pick.address })
     else setAdding({ address: row.pick.typed })
   }
-  /** The panel that makes a repo a project, while one is being added: given back the focus to `opener` as it closes; with `effects`, it says what adding one does. */
-  const panel = (opener: RefObject<HTMLElement | null>, effects = false) =>
+  /** The panel that makes a repo a project, while one is being added: given back the focus to `opener` as it closes. */
+  const panel = (opener: RefObject<HTMLElement | null>) =>
     adding !== null && (
       <AddProjectPanel
         {...adding}
         opener={opener}
-        effects={effects}
         onAdded={path => setAdded({ path, over: picked })}
         onClose={() => setAdding(null)}
       />
@@ -320,7 +320,7 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
     /** A folder was added to look in: the repos are read again. */
     folderAdded: () => setFolders(k => k + 1),
     pickRow,
-    /** A folder picked in the folder browser: asked the trust question. */
+    /** A folder picked in the folder browser: made a project. */
     pickFolder: (folder: string) => setAdding({ folder }),
     /** Add one by an address the person types in the panel. */
     addByAddress: () => setAdding({ address: '' }),
@@ -508,7 +508,7 @@ const asDialog = (groups: readonly Group[]): DialogGroup[] => groups.map(group =
  * "Add a project", over the page, as the mock he and Rom picked (2026-11-27) and T3 Code's: a search
  * of the repos that could be a project, or a GitHub address pasted, over "Start from": a GitHub
  * repository, a Git URL, a folder on this machine, or a new project from a name. Each repo picked is
- * asked the trust question, made a project, and the dialog closes on it. "Folder on this machine" is
+ * made a project at once (#2848), and the dialog closes on it. "Folder on this machine" is
  * the dashboard's own folder browser (#2818), at the home folder, a press on a folder with a repo
  * picking it; the repos the crawl found here are a search away on the first page. The arrows move,
  * Enter picks, Escape steps back, then closes.
@@ -520,7 +520,7 @@ export function AddProjectDialog({
   onClose,
 }: {
   opener: RefObject<HTMLElement | null>
-  /** Say, under the trust question, what adding a project does to its folder: for a person adding their first. */
+  /** Say, under where a project starts from, what adding one does to its folder: for a person adding their first. */
   effects?: boolean
   onAdded: (projectId: string) => void
   onClose: () => void
@@ -530,7 +530,7 @@ export function AddProjectDialog({
   const [typed, setTyped] = useState('')
   const [name, setName] = useState('')
   const [making, setMaking] = useState<{ busy: boolean; error?: string }>({ busy: false })
-  // The folder browser's field: kept here, so the trust question taken back returns to the folder it was on.
+  // The folder browser's field: kept here, so an add that failed returns to the folder it was on.
   const [browsed, setBrowsed] = useState(HOME_PATH)
   const none: NoneRow = { label: 'Add a project', tip: 'Add a project' }
   const choices = useProjectChoices({ open: true, typed, none, picked: null, onPick: id => id !== null && onAdded(id), reposOnly: true })
@@ -657,6 +657,11 @@ export function AddProjectDialog({
                         .filter(one => `where:${one.key}` !== HERE)
                         .map(one => (one.loading ? <p key={one.key} role="status" className="px-2 py-1.5 text-xs text-muted-foreground">{one.loadingWords}</p> : one.unreached || one.hint ? <p key={one.key} className="px-2 py-1.5 text-xs text-muted-foreground">{one.unreached ?? one.hint}</p> : null))}
                   </div>
+                  {effects && view === 'start' && !typed.trim() && (
+                    <div className="border-t border-hairline px-4 py-3">
+                      <AddProjectEffects />
+                    </div>
+                  )}
                   <div className="flex gap-4 border-t border-hairline px-4 py-2 text-xs text-muted-foreground max-md:hidden">
                     <span>
                       <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
@@ -674,7 +679,7 @@ export function AddProjectDialog({
           </div>,
           document.body,
         )}
-      {choices.panel(opener, effects)}
+      {choices.panel(opener)}
     </>
   )
 }
@@ -688,8 +693,8 @@ function Kbd({ children }: { children: ReactNode }) {
  * Where the next session works, as the left column of the box's menu (his pick A, 2026-11-27): the
  * search, the agent's pick, the projects, the repos that could be one (on this computer, and those
  * a module's accounts reach), "Add a project…" and "Search another folder…". The list is the menu's
- * own, there whenever the menu is open; a pick of a project closes the menu, and one of a repo asks
- * the trust question first.
+ * own, there whenever the menu is open; a pick of a project closes the menu, and one of a repo
+ * makes it a project first.
  */
 export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: string | null; onPick: (projectId: string | null) => void }) {
   const menu = useBoxMenu()
@@ -722,7 +727,7 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
         inputValue={typed}
         onInputValueChange={setTyped}
         onValueChange={row => {
-          // A repo is asked the trust question in a dialog of its own, over the page: the menu shuts first.
+          // A repo is made a project in a dialog of its own, over the page: the menu shuts first.
           if (row && row.pick.kind !== 'none' && row.pick.kind !== 'project') menu.close()
           choices.pickRow(row)
         }}
