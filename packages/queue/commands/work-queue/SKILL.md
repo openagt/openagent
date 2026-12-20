@@ -3,7 +3,7 @@ name: work-queue
 description: Work one queued task off the project's agent queue, unattended.
 disable-model-invocation: true
 schedule:
-  takes-first: true
+  takes: first
   waits-for: when the queue holds a task nobody has claimed
   when: |-
     queue | jq --argjson t "$(tickets list)" '[.[] | . as $e | select($t | any(.[]; .locked and ((.file | rtrimstr(".md")) as $s | $e | contains($s))) | not)]'
