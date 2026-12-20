@@ -1,6 +1,7 @@
 // Keeps a change to the architecture red until the architecture's reviewer validates it (#2841). Such a
 // change is one to the Hooks API (the public types of `@openagt/hooks`), or a package that gains an
-// `@openagt/*` dependency; one that goes is fine. `.github/workflows/architecture.yml` runs it:
+// `@openagt/*` dependency; one that goes is fine, and so is one on `@openagt/hooks`, which every plugin
+// has (#2960). `.github/workflows/architecture.yml` runs it:
 //
 //   node scripts/architecture-check.mjs check      the pull request's check: red while such a change waits
 //   node scripts/architecture-check.mjs validate   answers the reviewer's `/validate`, and repeats the check
@@ -119,7 +120,7 @@ export function lineChanges(before, after) {
 
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']
 
-/** Every dependency on an `@openagt/*` package that a package.json of the commit `ref` has: `<package> -> @openagt/<name>`. */
+/** Every dependency on an `@openagt/*` package other than `@openagt/hooks` that a package.json of the commit `ref` has: `<package> -> @openagt/<name>`. */
 export function openagtDependencies(repo, ref) {
   const git = gitIn(repo)
   const found = new Set()
@@ -130,9 +131,9 @@ export function openagtDependencies(repo, ref) {
     const name = String(manifest.name ?? file).replace(/\s+/g, ' ')
     for (const field of DEPENDENCY_FIELDS) {
       for (const [dependency, spec] of Object.entries(manifest[field] ?? {})) {
-        // In its version too: `"hooks": "workspace:@openagt/hooks@*"` is the same dependency by another name
-        const on = /@openagt\/[\w.-]+/.exec(`${dependency} ${spec}`)
-        if (on) found.add(`${name} -> ${on[0]}`)
+        // The version first: `"tasks": "workspace:@openagt/queue@*"` is a dependency on the queue, whatever its name
+        const on = /@openagt\/[\w.-]+/.exec(`${spec} ${dependency}`)?.[0]
+        if (on && on !== '@openagt/hooks') found.add(`${name} -> ${on}`)
       }
     }
   }
@@ -203,7 +204,7 @@ function check({ repository, number, baseRef, head, reviewer }) {
   git('fetch', '--quiet', 'origin', `+refs/heads/${baseRef}:${base}`, head)
   const change = architectureChange(ROOT, base, head)
   if (isNothing(change)) {
-    say('The Hooks API is unchanged and no package gains an `@openagt/*` dependency: nothing to validate.')
+    say('The Hooks API is unchanged and no package gains an `@openagt/*` dependency other than `@openagt/hooks`: nothing to validate.')
     return true
   }
 

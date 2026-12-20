@@ -92,10 +92,10 @@ test('a name the Hooks API gives anew, and a new entry of its package, are chang
 test("a package's new dependency on an @openagt package is found, in any field, under another name, and a new package's; one removed, or on another package, is not", () => {
   inProject(({ commit, change }) => {
     const added = commit({
-      'packages/logs/package.json': manifest('@openagt/logs', { peerDependencies: { '@openagt/hooks': 'workspace:*' }, dependencies: { tasks: 'workspace:@openagt/queue@*', vue: '^3.0.0' } }),
+      'packages/logs/package.json': manifest('@openagt/logs', { peerDependencies: { '@openagt/ask': 'workspace:*' }, dependencies: { tasks: 'workspace:@openagt/queue@*', vue: '^3.0.0' } }),
       'packages/new/package.json': manifest('@openagt/new', { devDependencies: { '@openagt/logs': 'workspace:*' } }),
     })
-    assert.deepEqual(change(added), { api: [], dependencies: ['@openagt/logs -> @openagt/hooks', '@openagt/logs -> @openagt/queue', '@openagt/new -> @openagt/logs'] })
+    assert.deepEqual(change(added), { api: [], dependencies: ['@openagt/logs -> @openagt/ask', '@openagt/logs -> @openagt/queue', '@openagt/new -> @openagt/logs'] })
     const removed = commit({
       'package.json': manifest('openagent'),
       'packages/queue/package.json': manifest('@openagt/queue'),
@@ -106,10 +106,22 @@ test("a package's new dependency on an @openagt package is found, in any field, 
   })
 })
 
+test('a dependency on @openagt/hooks is no change, of a new package or an old one; another package under its name is', () => {
+  inProject(({ commit, change }) => {
+    const plugin = commit({
+      'packages/logs/package.json': manifest('@openagt/logs', { peerDependencies: { '@openagt/hooks': 'workspace:*' } }),
+      'packages/new/package.json': manifest('@openagt/new', { dependencies: { '@openagt/hooks': 'workspace:*' }, devDependencies: { api: 'workspace:@openagt/hooks@*' } }),
+    })
+    assert.deepEqual(change(plugin), NOTHING)
+    const renamed = commit({ 'packages/new/package.json': manifest('@openagt/new', { dependencies: { '@openagt/hooks': 'workspace:@openagt/queue@*' } }) })
+    assert.deepEqual(change(renamed), { api: [], dependencies: ['@openagt/new -> @openagt/queue'] })
+  })
+})
+
 test('a validation holds through pushes that change neither, main merged in with its own changes included, and ends with one that does', () => {
   inProject(({ git, commit, change }) => {
     const withBy = START.replace('at: number', 'at: number\n  by?: string')
-    const validated = commit({ 'packages/hooks/src/start.ts': withBy, 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/hooks': 'workspace:*' } }) })
+    const validated = commit({ 'packages/hooks/src/start.ts': withBy, 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/ask': 'workspace:*' } }) })
     const waits = head => unvalidated(change(head), change(validated))
     assert.deepEqual(unvalidated(change(validated), null), change(validated))
     assert.deepEqual(waits(validated), NOTHING)
