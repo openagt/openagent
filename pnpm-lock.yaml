@@ -1179,6 +1179,9 @@ importers:
 
   packages/report:
     dependencies:
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks

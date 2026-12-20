@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useRef, useState } from 'react'
+import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import type { Account, Outcome } from '../src/server.js'
 import { domToCanvas } from 'modern-screenshot'
 import { OWN, type Draw } from './capture.js'
 import report from './index.js'
@@ -24,7 +26,21 @@ function Rail() {
   )
 }
 
-const mount = () => renderWithHost(<Rail />, fakeHost('@openagt/report'))
+// The package's server part as a test answers it: the account, and what a Post gives.
+const POSTED: Outcome = { state: 'posted', url: 'https://github.com/openagt/openagent/issues/2791', number: 2791, as: 'suleimansh' }
+let account: Account
+let outcome: Outcome
+const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
+  if (name === 'account') return { ok: true, output: account }
+  if (name === 'begin') return { ok: true, output: { post: 'report-1' } }
+  if (name === 'stage') return { ok: true, output: { file: (input as { file?: string }).file ?? `picture-${callComputer.mock.calls.filter(([called]) => called === 'stage').length}.png` } }
+  if (name === 'post') return { ok: true, output: outcome }
+  return { ok: false, error: `not in this test: ${name}` }
+})
+const called = (name: string) => callComputer.mock.calls.filter(([each]) => each === name).map(([, input]) => input)
+
+let host: ReturnType<typeof fakeHost>
+const mount = () => renderWithHost(<Rail />, (host = fakeHost('@openagt/report', { callComputer })))
 const press = () => screen.getByRole('button', { name: 'Report a bug' })
 const panel = () => screen.getByRole('dialog', { name: 'Report a bug' })
 const attached = () => within(panel()).queryAllByRole('listitem').map(item => item.textContent)
@@ -41,6 +57,11 @@ const capture = async (way: 'Page') => {
 }
 
 beforeEach(() => {
+  account = { login: 'suleimansh', attach: true, version: '0.1.14' }
+  outcome = POSTED
+  callComputer.mockClear()
+  forgetRemembered()
+  window.history.replaceState(null, '', '/shop/designs')
   fakeCanvases()
   draw.mockReset()
   draw.mockImplementation(async () => canvasOf(1024, 768))
@@ -161,4 +182,127 @@ test('a picture that cannot be taken is said in the panel, and the draft stays',
   await pick('Page')
   expect((await within(panel()).findByRole('alert')).textContent).toBe('The picture could not be taken: the page is too large')
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('Kept')
+})
+
+const write = (title: string, text = '') => {
+  fireEvent.change(within(panel()).getByRole('textbox', { name: 'Title' }), { target: { value: title } })
+  fireEvent.change(within(panel()).getByRole('textbox', { name: 'What is wrong' }), { target: { value: text } })
+}
+const postButton = () => within(panel()).getByRole<HTMLButtonElement>('button', { name: 'Post' })
+
+test('the panel says which account the report goes out as, that the repository is public, and what is added to the text; Post waits for a title', async () => {
+  mount()
+  fireEvent.click(press())
+  await waitFor(() => expect(panel().textContent).toContain('Posts as @suleimansh · the repository is public'))
+  expect(panel().textContent).toMatch(/Added to the text: Page \/shop\/designs · OpenAgent 0\.1\.14 · .+ · \d+×\d+/)
+  expect(postButton().disabled).toBe(true)
+  write('The Designs tab is empty')
+  expect(postButton().disabled).toBe(false)
+  write('   ')
+  expect(postButton().disabled).toBe(true)
+})
+
+test('posted as an account that is not theirs, the panel says the text will name them', async () => {
+  account = { login: 'suleimansh-agent', reporter: { name: 'Suleiman Shahbari' }, attach: true, version: '0.1.14' }
+  mount()
+  fireEvent.click(press())
+  await waitFor(() => expect(panel().textContent).toContain('Posts as @suleimansh-agent, naming you · the repository is public'))
+})
+
+test('with no GitHub account in OpenAgent, Post is off and the panel says where one is added', async () => {
+  account = { attach: true, version: '0.1.14' }
+  mount()
+  fireEvent.click(press())
+  const accounts = await within(panel()).findByRole('link', { name: 'Settings › Accounts' })
+  expect(panel().textContent).toContain('OpenAgent has no GitHub account to post as: add one in Settings › Accounts.')
+  write('The Designs tab is empty')
+  expect(postButton().disabled).toBe(true)
+  expect(accounts.getAttribute('href')).toBe('/settings/accounts')
+  fireEvent.click(accounts)
+  expect(host.openSettings).toHaveBeenCalledWith('accounts')
+})
+
+test('Post sends each picture, then the report as the panel showed it; the panel then says the issue, with its link, and the draft is cleared', async () => {
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty', 'It says no design.')
+  await capture('Page')
+  await waitFor(() => expect(attached()).toEqual(['Page']))
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('status')).textContent).toBe('Posted as #2791')
+  expect(panel().textContent).toContain('The Designs tab is empty, with a picture.')
+  expect(within(panel()).getByRole('link', { name: 'Open on GitHub' }).getAttribute('href')).toBe('https://github.com/openagt/openagent/issues/2791')
+  expect(called('stage')).toEqual([{ post: 'report-1', type: 'image/png', data: btoa('png 1024x768') }])
+  expect(called('post')).toEqual([{ post: 'report-1', title: 'The Designs tab is empty', text: 'It says no design.', page: '/shop/designs', browser: expect.any(String), window: `${window.innerWidth}×${window.innerHeight}`, alts: ['Page'] }])
+  expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picture-1')
+
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Report another' }))
+  expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('')
+  expect(attached()).toEqual([])
+})
+
+test('a report that was posted is not there when the panel opens again: a new one is', async () => {
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty')
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  expect(await within(panel()).findByText('The Designs tab is empty.')).toBeTruthy()
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Close' }))
+  fireEvent.click(press())
+  expect(within(panel()).queryByRole('status')).toBeNull()
+  expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('')
+})
+
+test('a Post that made no issue says why, and the draft stays to be posted again', async () => {
+  outcome = { state: 'failed', error: 'HTTP 403: Resource not accessible by personal access token' }
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty', 'It says no design.')
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. HTTP 403: Resource not accessible by personal access token')
+  expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('The Designs tab is empty')
+  outcome = POSTED
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('status')).textContent).toBe('Posted as #2791')
+})
+
+test('when only some attachments went up, the panel says the issue and what is missing, and keeps the pictures: it is not posted twice', async () => {
+  outcome = { ...POSTED, state: 'posted', missing: 'failed to upload picture-1.png' } as Outcome
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty')
+  await capture('Page')
+  await waitFor(() => expect(attached()).toEqual(['Page']))
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('Not everything was attached: failed to upload picture-1.png. Add what is missing on the issue’s page.')
+  expect(within(panel()).getByRole('status').textContent).toBe('Posted as #2791')
+  expect(attached()).toEqual(['Page'])
+  expect(within(panel()).queryByRole('button', { name: 'Post' })).toBeNull()
+  expect(within(panel()).queryByRole('button', { name: /^Remove/ })).toBeNull()
+})
+
+test('a gh too old to attach files: Capture is off and the panel says to update gh, with where; a text alone is still posted', async () => {
+  account = { login: 'suleimansh', attach: false, version: '0.1.14' }
+  mount()
+  fireEvent.click(press())
+  await waitFor(() => expect(panel().textContent).toContain('The GitHub CLI (gh) on this computer is too old to attach a picture: update it first.'))
+  expect(within(panel()).getByRole<HTMLButtonElement>('button', { name: 'Capture' }).disabled).toBe(true)
+  expect(within(panel()).getByRole('link', { name: 'update it' }).getAttribute('href')).toBe('https://github.com/cli/cli#installation')
+  write('The Designs tab is empty')
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('status')).textContent).toBe('Posted as #2791')
+})
+
+test('a Post refused because gh is too old says so, with how to update it', async () => {
+  outcome = { state: 'failed', error: 'The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again.', old: true }
+  mount()
+  fireEvent.click(press())
+  write('The Designs tab is empty')
+  await waitFor(() => expect(postButton().disabled).toBe(false))
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again. How to update gh')
+  expect(within(panel()).getByRole('link', { name: 'How to update gh' }).getAttribute('href')).toBe('https://github.com/cli/cli#installation')
 })

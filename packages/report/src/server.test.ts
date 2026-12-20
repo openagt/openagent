@@ -1,0 +1,284 @@
+import { strict as assert } from 'node:assert'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { PERSON_INFO, type TeamCaller } from '@openagt/hooks'
+import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
+import type { GhRunner } from '@openagt/github'
+import { GhFailed } from './gh.js'
+import { GH_TOO_OLD } from './repository.js'
+import { reportServer, type Outcome, type Report } from './server.js'
+import { FILE_MAX, PART_MAX } from './limits.js'
+
+// Posting a report, against a `gh` that a test scripts: what it is run with, as which account, and
+// what the page is told. Nothing reaches GitHub.
+
+const HELP = 'Create an issue on GitHub.\n\n      --attach file   Attach an image or video file\n  -t, --title string'
+const OLD_HELP = 'Create an issue on GitHub.\n\n  -t, --title string'
+const ISSUE = 'https://github.com/openagt/openagent/issues/2791\n'
+
+interface Created {
+  as: string
+  args: string[]
+  /** The body file as `gh` read it, and the files beside it. */
+  body: string
+  files: string[]
+}
+
+/** A server whose `gh` answers as `create` says, with the accounts `logins`; `created` holds each issue asked for. */
+function serving({ logins = ['suleimansh-agent'], runs = logins[0], team, help = HELP, create = async () => ISSUE }: { logins?: string[]; runs?: string | undefined; team?: object; help?: string; create?: (made: Created) => Promise<string> } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'report-server-'))
+  const root = join(dir, 'staged')
+  mkdirSync(root)
+  const picks = join(dir, 'openagent-github.json')
+  writeFileSync(picks, JSON.stringify({ runs: runs === undefined ? {} : { 'github.com': runs }, ...(team ? { team } : {}) }))
+  const created: Created[] = []
+  const helped: string[][] = []
+  const gh: GhRunner = async args => {
+    helped.push(args)
+    return help
+  }
+  const ghAs = async (login: string): Promise<GhRunner> => async (args, cwd) => {
+    const made = { as: login, args, body: readFileSync(join(cwd, args[args.indexOf('--body-file') + 1]!), 'utf8'), files: readdirSync(cwd).sort() }
+    created.push(made)
+    return create(made)
+  }
+  let now = Date.parse('2026-12-20T12:00:00Z')
+  const server = reportServer({ gh, ghAs, accounts: () => ({ logins, picks }), root, version: () => '0.1.14', now: () => now })
+  return { server, root, created, helped, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }
+}
+
+const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost(given)
+const report = (post: string, more: Partial<Report> = {}): Report => ({ post, title: 'The Designs tab is empty', text: 'It says no design.', page: '/shop/designs', browser: 'Chrome 143 on macOS', window: '1280×800', ...more })
+const PNG = Buffer.from('a picture').toString('base64')
+
+/** Ask how the post went until it is no longer under way. */
+async function ended(server: ReturnType<typeof serving>['server'], post: string): Promise<Outcome> {
+  for (let tries = 0; tries < 200; tries++) {
+    const outcome = await server.outcome(host(), { post })
+    if (outcome.state !== 'posting') return outcome
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+  throw new Error('the post never ended')
+}
+
+test('reading the account and how a post went only reads; beginning, staging and posting change something', () => {
+  const { server, done } = serving()
+  assert.deepEqual([server.account, server.outcome, server.begin, server.stage, server.post].map(rpcKind), ['read', 'read', 'act', 'act', 'act'])
+  done()
+})
+
+test('a report is posted as an issue on openagt/openagent: its title, its body from a file, and every file staged attached, in order', async () => {
+  const { server, root, created, done } = serving()
+  try {
+    const { post } = await server.begin(host(), {})
+    assert.deepEqual(await server.stage(host(), { post, type: 'image/png', data: PNG }), { file: 'picture-1.png' })
+    assert.deepEqual(await server.stage(host(), { post, type: 'video/webm', data: PNG }), { file: 'video-2.webm' })
+    assert.deepEqual(await server.stage(host(), { post, type: 'image/png', data: PNG }), { file: 'picture-3.png' })
+    assert.deepEqual(await server.post(host(), report(post, { alts: ['Area', '', 'Page #2\n'] })), { state: 'posting' })
+    assert.deepEqual(await ended(server, post), { state: 'posted', url: 'https://github.com/openagt/openagent/issues/2791', number: 2791, as: 'suleimansh-agent' })
+    assert.equal(created.length, 1)
+    assert.deepEqual(created[0]!.args, ['issue', 'create', '--repo', 'openagt/openagent', '--title', 'The Designs tab is empty', '--body-file', 'body.md', '--attach', './picture-1.png#Area', '--attach', './video-2.webm', '--attach', './picture-3.png#Page  2'])
+    assert.deepEqual(created[0]!.files, ['body.md', 'picture-1.png', 'picture-3.png', 'video-2.webm'])
+    assert.equal(created[0]!.body, 'It says no design.\n\n<sub>Page `/shop/designs` · OpenAgent 0.1.14 · Chrome 143 on macOS · 1280×800</sub>\n')
+    assert.deepEqual(readdirSync(root), [], 'the folder is gone once it is posted')
+  } finally {
+    done()
+  }
+})
+
+test('a report goes out as the person’s own GitHub account when OpenAgent has it; else as the one runs use, its text opening with who reported it', async () => {
+  const settings = memorySettings()
+  await settings.set(PERSON_INFO, { name: 'Suleiman Shahbari', login: 'SuleimanSh' })
+  const own = serving({ logins: ['suleimansh-agent', 'suleimansh'], runs: 'suleimansh-agent' })
+  const agents = serving({ logins: ['suleimansh-agent', 'other-agent'], runs: 'other-agent' })
+  try {
+    assert.deepEqual(await own.server.account(host({ settings }), {}), { login: 'suleimansh', attach: true, version: '0.1.14' })
+    const first = (await own.server.begin(host(), {})).post
+    await own.server.post(host({ settings }), report(first))
+    assert.equal((await ended(own.server, first)).state, 'posted')
+    assert.equal(own.created[0]!.as, 'suleimansh')
+    assert.ok(own.created[0]!.body.startsWith('It says no design.'), 'their own issue names nobody')
+
+    assert.deepEqual(await agents.server.account(host({ settings }), {}), { login: 'other-agent', reporter: { name: 'Suleiman Shahbari', login: 'SuleimanSh' }, attach: true, version: '0.1.14' })
+    const second = (await agents.server.begin(host(), {})).post
+    await agents.server.post(host({ settings }), report(second))
+    await ended(agents.server, second)
+    assert.equal(agents.created[0]!.as, 'other-agent')
+    assert.ok(agents.created[0]!.body.startsWith("_Reported by Suleiman Shahbari (@SuleimanSh), from OpenAgent's dashboard._\n\nIt says no design."))
+    // Nothing known of the person: nobody is named.
+    assert.deepEqual(await agents.server.account(host(), {}), { login: 'other-agent', attach: true, version: '0.1.14' })
+  } finally {
+    own.done()
+    agents.done()
+  }
+})
+
+test('on a machine shared by a team, a person posts as their own sign-in’s account, else one they added, else the one their runs use; never as another’s that is not shared', async () => {
+  const DANI: TeamCaller = { login: 'nitedani', name: 'Dani', owner: true, teamOwner: 'nitedani' }
+  const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, teamOwner: 'nitedani' }
+  const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'nitedani' }
+  const team = { owners: { 'dani-bot': 'nitedani', nitedani: 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [] as string[], runsFor: { nitedani: 'dani-bot' } }
+  const { server, done } = serving({ logins: ['dani-bot', 'nitedani', 'suleiman-bot'], runs: 'dani-bot', team })
+  const shared = serving({ logins: ['dani-bot', 'nitedani', 'suleiman-bot'], runs: 'dani-bot', team: { ...team, shared: ['dani-bot'] } })
+  try {
+    assert.deepEqual(await server.account(host({ caller: DANI }), {}), { login: 'nitedani', attach: true, version: '0.1.14' })
+    assert.deepEqual(await server.account(host({ caller: SULEIMAN }), {}), { login: 'suleiman-bot', reporter: { login: 'suleimansh' }, attach: true, version: '0.1.14' })
+    assert.deepEqual(await server.account(host({ caller: ROM }), {}), { attach: true, version: '0.1.14' }, 'no account of theirs, and none shared')
+    assert.deepEqual(await shared.server.account(host({ caller: ROM }), {}), { login: 'dani-bot', reporter: { login: 'brillout' }, attach: true, version: '0.1.14' })
+  } finally {
+    done()
+    shared.done()
+  }
+})
+
+test('with no GitHub account in OpenAgent, nothing is posted, and the page is told where one is added', async () => {
+  const { server, root, created, done } = serving({ logins: [], runs: undefined })
+  try {
+    assert.deepEqual(await server.account(host(), {}), { attach: true, version: '0.1.14' })
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: 'OpenAgent has no GitHub account to post as: add one in Settings › Accounts.' })
+    assert.deepEqual([created.length, readdirSync(root).length], [0, 0])
+  } finally {
+    done()
+  }
+})
+
+test('a gh too old to attach files: the page is told to update it, and nothing is posted; a text alone still goes', async () => {
+  const { server, created, helped, done } = serving({ help: OLD_HELP })
+  try {
+    assert.deepEqual(await server.account(host(), {}), { login: 'suleimansh-agent', attach: false, version: '0.1.14' })
+    assert.deepEqual(helped[0], ['issue', 'create', '--help'])
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: GH_TOO_OLD, old: true })
+    assert.match(GH_TOO_OLD, /too old to attach .* update gh/)
+    assert.equal(created.length, 0)
+
+    const text = (await server.begin(host(), {})).post
+    await server.post(host(), report(text))
+    assert.equal((await ended(server, text)).state, 'posted')
+    assert.deepEqual(created[0]!.args.includes('--attach'), false)
+  } finally {
+    done()
+  }
+})
+
+test('a gh that says so only once it is run is too old all the same', async () => {
+  const { server, done } = serving({ create: async () => Promise.reject(new GhFailed('unknown flag: --attach\n\nUsage:  gh issue create [flags]', '')) })
+  try {
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    await server.post(host(), report(post))
+    assert.deepEqual(await ended(server, post), { state: 'failed', error: GH_TOO_OLD, old: true })
+  } finally {
+    done()
+  }
+})
+
+test('when only some attachments upload, the issue is made all the same: its address is answered with what did not go', async () => {
+  const { server, root, done } = serving({ create: async () => Promise.reject(new GhFailed('failed to upload video-2.webm: file is too large', ISSUE)) })
+  try {
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    await server.stage(host(), { post, type: 'video/webm', data: PNG })
+    await server.post(host(), report(post))
+    assert.deepEqual(await ended(server, post), { state: 'posted', url: 'https://github.com/openagt/openagent/issues/2791', number: 2791, as: 'suleimansh-agent', missing: 'failed to upload video-2.webm: file is too large' })
+    assert.deepEqual(readdirSync(root), [])
+  } finally {
+    done()
+  }
+})
+
+test('a post that fails says why in gh’s words, with nothing left behind; one that printed no issue is no post', async () => {
+  const failing = serving({ create: async () => Promise.reject(new GhFailed('HTTP 403: Resource not accessible by personal access token', '')) })
+  const silent = serving({ create: async () => 'done\n' })
+  try {
+    const first = (await failing.server.begin(host(), {})).post
+    await failing.server.post(host(), report(first))
+    assert.deepEqual(await ended(failing.server, first), { state: 'failed', error: 'HTTP 403: Resource not accessible by personal access token' })
+    assert.deepEqual(readdirSync(failing.root), [])
+    const second = (await silent.server.begin(host(), {})).post
+    await silent.server.post(host(), report(second))
+    assert.deepEqual(await ended(silent.server, second), { state: 'failed', error: 'gh did not say which issue it made: done' })
+  } finally {
+    failing.done()
+    silent.done()
+  }
+})
+
+test('a report asked for twice is posted once; one never begun here is unknown', async () => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => (release = resolve))
+  const { server, created, done } = serving({ create: async () => (await held, ISSUE) })
+  try {
+    const { post } = await server.begin(host(), {})
+    assert.deepEqual(await server.post(host(), report(post)), { state: 'posting' })
+    assert.deepEqual(await server.post(host(), report(post)), { state: 'posting' })
+    release()
+    assert.equal((await ended(server, post)).state, 'posted')
+    assert.equal((await server.post(host(), report(post))).state, 'posted')
+    assert.equal(created.length, 1)
+    assert.deepEqual(await server.outcome(host(), { post: '00000000-0000-4000-8000-000000000000' }), { state: 'unknown' })
+  } finally {
+    done()
+  }
+})
+
+test('a report needs a title, of at most 256 characters', async () => {
+  const { server, created, done } = serving()
+  try {
+    const { post } = await server.begin(host(), {})
+    assert.deepEqual(await server.post(host(), report(post, { title: '   ' })), { state: 'failed', error: 'A report needs a title.' })
+    const long = (await server.begin(host(), {})).post
+    assert.deepEqual(await server.post(host(), report(long, { title: 'x'.repeat(257) })), { state: 'failed', error: 'A title is at most 256 characters.' })
+    assert.equal(created.length, 0)
+  } finally {
+    done()
+  }
+})
+
+test('a file comes a part at a time; one larger than GitHub takes, of another kind, or of no report is refused', async () => {
+  const { server, root, done } = serving()
+  try {
+    const { post } = await server.begin(host(), {})
+    const part = Buffer.alloc(PART_MAX, 7).toString('base64')
+    const { file } = await server.stage(host(), { post, type: 'video/mp4', data: part })
+    assert.equal(file, 'video-1.mp4')
+    assert.deepEqual(await server.stage(host(), { post, file, data: part }), { file })
+    assert.deepEqual(await server.stage(host(), { post, file, data: part }), { file })
+    assert.equal(readFileSync(join(root, post, file)).length, 3 * PART_MAX)
+    assert.ok(4 * PART_MAX > FILE_MAX)
+    await assert.rejects(server.stage(host(), { post, file, data: part }), /at most 10 MB each/)
+    await assert.rejects(server.stage(host(), { post, data: Buffer.alloc(PART_MAX + 1).toString('base64'), type: 'image/png' }), /at most 3 MB/)
+    await assert.rejects(server.stage(host(), { post, type: 'image/svg+xml', data: PNG }), /PNG pictures, and MP4 or WebM videos/)
+    await assert.rejects(server.stage(host(), { post, file: '../../etc/passwd', data: PNG }), /not of this report/)
+    await assert.rejects(server.stage(host(), { post: '../elsewhere', type: 'image/png', data: PNG }), /no report/)
+    await assert.rejects(server.stage(host(), { post: '00000000-0000-4000-8000-000000000000', type: 'image/png', data: PNG }), /not being sent any more/)
+    assert.ok((server.stage.maxInput ?? 0) > (PART_MAX * 4) / 3, 'a part fits a call')
+    assert.ok((server.stage.maxInput ?? 0) < 6 * 1024 * 1024, 'and a call fits a request to the dashboard')
+  } finally {
+    done()
+  }
+})
+
+test('a report whose Post never came is swept a day later, when the next one begins', async () => {
+  const { server, root, later, done } = serving()
+  try {
+    const { post: left } = await server.begin(host(), {})
+    await server.stage(host(), { post: left, type: 'image/png', data: PNG })
+    later(60 * 60 * 1000)
+    const old = new Date('2026-12-19T11:00:00Z')
+    utimesSync(join(root, left), old, old)
+    const { post: recent } = await server.begin(host(), {})
+    assert.equal(existsSync(join(root, left)), false)
+    later(60 * 60 * 1000)
+    const { post: next } = await server.begin(host(), {})
+    assert.deepEqual(readdirSync(root).sort(), [recent, next].sort())
+  } finally {
+    done()
+  }
+})

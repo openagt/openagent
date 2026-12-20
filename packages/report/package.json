@@ -35,6 +35,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "modern-screenshot": "^4.7.0"
   },

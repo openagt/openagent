@@ -1,0 +1,168 @@
+import { writeFile } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
+import { accountLogins, accountsRoot, ghAs, picksPath, type GhRunner } from '@openagt/github'
+import { postsAs, type Accounts } from './account.js'
+import { bodyOf, TEXT_MAX, TITLE_MAX, type Reporter } from './body.js'
+import { attaches, GhFailed, issueIn, postingGh } from './gh.js'
+import { GH_TOO_OLD, REPOSITORY } from './repository.js'
+import { PART_MAX } from './limits.js'
+import { begun, folderOf, isReportId, keepPart, removed, staged } from './staging.js'
+import { openagentVersion } from './version.js'
+
+// report's server part (`@openagt/hooks/rpc`), in no project: OpenAgent posts a report itself, as
+// an issue on its own repository (Suleiman's decision on #2768), with `gh issue create --attach`,
+// which uploads the pictures and the video. The page sends each file a part at a time (`stage`),
+// then `post` starts `gh` and answers at once: an upload takes longer than a call may, so the page
+// asks how it ended (`outcome`). What a caller sends is checked here, whatever its type says: it
+// comes from a page.
+
+/** What the panel says before Post: the account the report goes out as, and what this computer can do. */
+export interface Account {
+  /** The GitHub account a report is posted as; none when OpenAgent has none the person may use. */
+  login?: string
+  /** Who the report's text says reported it: set when the account is not the person's own. */
+  reporter?: Reporter
+  /** Whether this computer's `gh` attaches files: an older one posts a text alone. */
+  attach: boolean
+  /** OpenAgent's version, as the report says it. */
+  version: string
+}
+
+/** How a post goes, or went. */
+export type Outcome =
+  | { state: 'posting' }
+  /** The issue is made; `missing` says, in `gh`'s words, what of its attachments did not go up. */
+  | { state: 'posted'; url: string; number: number; as: string; missing?: string }
+  /** No issue was made; `old`: because `gh` cannot attach files. */
+  | { state: 'failed'; error: string; old?: true }
+  /** Nothing is known of that report here: its post never came, or OpenAgent started again since. */
+  | { state: 'unknown' }
+
+/** What a report says beside its files. */
+export interface Report {
+  /** The report's id, from {@link ReportServer.begin}. */
+  post: string
+  title: string
+  text: string
+  /** The page's path, the browser in a few words and the window's size, as the panel showed them. */
+  page: string
+  browser: string
+  window: string
+  /** What each picture staged shows, in a word, in the order they were sent: its alt text. */
+  alts?: string[]
+}
+
+/** What the server part works with: tests give their own. */
+export interface ReportDeps {
+  /** `gh` on this computer, as nobody: asked what it can do. */
+  gh: GhRunner
+  /** `gh` working as one of OpenAgent's accounts. */
+  ghAs: (login: string) => Promise<GhRunner>
+  accounts: () => Accounts
+  /** Where reports are staged. */
+  root: string
+  version: () => string
+  now: () => number
+}
+
+const text = (value: unknown, max: number): string => (typeof value === 'string' ? value.slice(0, max) : '')
+
+export function reportServer(deps: ReportDeps) {
+  /** The posts this process started, by their report: asked twice, a report is posted once. */
+  const posts = new Map<string, Outcome>()
+
+  async function posting(id: string, report: Report, as: { login: string; reporter?: Reporter }, files: string[]): Promise<Outcome> {
+    const folder = folderOf(deps.root, id)
+    try {
+      await writeFile(join(folder, 'body.md'), bodyOf({ text: text(report.text, TEXT_MAX), seen: { page: text(report.page, 200), browser: text(report.browser, 80), window: text(report.window, 20), version: deps.version() }, reporter: as.reporter }))
+      const gh = await deps.ghAs(as.login)
+      // A picture's alt text follows its path after `#`; a video has none.
+      const attach = files.flatMap((file, index) => ['--attach', `./${file}${file.startsWith('picture-') ? `#${text(report.alts?.[index], 60).replace(/[#\r\n]+/g, ' ').trim() || 'Picture'}` : ''}`])
+      let said: string
+      let missing: string | undefined
+      try {
+        said = await gh(['issue', 'create', '--repo', REPOSITORY, '--title', report.title.trim(), '--body-file', 'body.md', ...attach], folder)
+      } catch (err) {
+        // The issue is made with what went up: `gh` then fails, and still prints the issue's address.
+        if (!(err instanceof GhFailed) || !issueIn(err.stdout)) throw err
+        said = err.stdout
+        missing = err.message
+      }
+      const issue = issueIn(said)
+      if (!issue) throw new Error(`gh did not say which issue it made: ${said.trim() || 'it printed nothing'}`)
+      return { state: 'posted', ...issue, as: as.login, ...(missing !== undefined ? { missing } : {}) }
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      return /unknown flag: --attach/.test(error) ? { state: 'failed', error: GH_TOO_OLD, old: true } : { state: 'failed', error }
+    } finally {
+      await removed(deps.root, id)
+    }
+  }
+
+  return {
+    /** The account a report goes out as, and whether this computer's `gh` attaches files. */
+    account: read(async (host: RpcComputerHost, _input: object): Promise<Account> => {
+      const [as, attach] = await Promise.all([postsAs(host, deps.accounts()), attaches(deps.gh, homedir())])
+      return { ...(as ? { login: as.login, ...(as.reporter ? { reporter: as.reporter } : {}) } : {}), attach, version: deps.version() }
+    }),
+
+    /** Begin a report: its id, which its files are staged under and it is posted by. */
+    begin: act(async (_host: RpcComputerHost, _input: object): Promise<{ post: string }> => ({ post: await begun(deps.root, deps.now()) })),
+
+    /** Keep one part of a picture or a video of a report, in base64: the first of a file of `type`, or the next of `file`. Answers the file. */
+    stage: act(
+      async (_host: RpcComputerHost, input: { post: string; type?: string; file?: string; data: string }): Promise<{ file: string }> => {
+        if (!isReportId(input.post)) throw new Error('That is no report.')
+        if (typeof input.data !== 'string') throw new Error('A part of a file is sent in base64.')
+        return { file: await keepPart(deps.root, input.post, { type: input.type, file: input.file, data: Buffer.from(input.data, 'base64') }) }
+      },
+      { maxInput: Math.ceil(PART_MAX / 3) * 4 + 1024 },
+    ),
+
+    /**
+     * Post a report as an issue, with the files staged for it: started here, and answered at once
+     * as `posting` ({@link ReportServer.outcome} says how it ended). Refused, with nothing posted,
+     * for a report with no title, with no account to post as, and with files where `gh` attaches none.
+     */
+    post: act(
+      async (host: RpcComputerHost, input: Report): Promise<Outcome> => {
+        if (!isReportId(input.post)) throw new Error('That is no report.')
+        const known = posts.get(input.post)
+        if (known) return known
+        const refuse = async (outcome: Outcome & { state: 'failed' }): Promise<Outcome> => {
+          await removed(deps.root, input.post)
+          return outcome
+        }
+        if (typeof input.title !== 'string' || input.title.trim() === '') return refuse({ state: 'failed', error: 'A report needs a title.' })
+        if (input.title.trim().length > TITLE_MAX) return refuse({ state: 'failed', error: `A title is at most ${TITLE_MAX} characters.` })
+        const as = await postsAs(host, deps.accounts())
+        if (!as) return refuse({ state: 'failed', error: 'OpenAgent has no GitHub account to post as: add one in Settings › Accounts.' })
+        const files = await staged(deps.root, input.post)
+        if (files.length > 0 && !(await attaches(deps.gh, homedir()))) return refuse({ state: 'failed', error: GH_TOO_OLD, old: true })
+        posts.set(input.post, { state: 'posting' })
+        void posting(input.post, input, as, files).then(outcome => posts.set(input.post, outcome))
+        return { state: 'posting' }
+      },
+      // The text may be long; the files are not in it.
+      { maxInput: 2 * TEXT_MAX },
+    ),
+
+    /** How the post of a report goes, or went. */
+    outcome: read(async (_host: RpcComputerHost, input: { post: string }): Promise<Outcome> => posts.get(input.post) ?? { state: 'unknown' }),
+  }
+}
+
+export type ReportServer = ReturnType<typeof reportServer>
+
+const server = reportServer({
+  gh: postingGh,
+  ghAs: login => ghAs(login, { gh: postingGh, cwd: homedir(), env: process.env }),
+  accounts: () => ({ logins: accountLogins(accountsRoot(process.env)), picks: picksPath(process.env) }),
+  root: join(tmpdir(), `openagent-report-${process.getuid?.() ?? 'user'}`),
+  version: openagentVersion,
+  now: Date.now,
+})
+
+export const { account, begin, stage, post, outcome } = server
