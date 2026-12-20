@@ -195,10 +195,10 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
     put.length = 0
     await look()
     assert.deepEqual(put, [], 'no second 👀')
-    // One written to a person is for that person: no 👀 (#2597).
+    // One written to a person is for that person, and gets its 👀 all the same: OpenAgent saw it (#2932).
     open = [rom(said('c1'), said('c2'), said('c4'), { ...said('c5'), body: '@suleimansh What do you think?' })]
     await look()
-    assert.deepEqual(put, ['brillout-agent c4 EYES'])
+    assert.deepEqual(put, ['brillout-agent c4 EYES, c5 EYES'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
