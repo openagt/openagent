@@ -92,7 +92,7 @@ test('a reminder after news in one message: the news, then the owed words', () =
 })
 
 test("what reads as no such thing is shown as sent: another row's check, a start whose check's words are not named apart, a person's message", () => {
-  expect(schedulerNews(driver({ type: 'start', prompt: `/work-queue\n\n${RESUMED}\n["one entry"]`, by: scheduler }))).toBeUndefined()
+  expect(schedulerNews(driver({ type: 'start', prompt: `/plan-tickets\n\n${RESUMED}\n["one entry"]`, by: scheduler }))).toBeUndefined()
   expect(schedulerNews(driver({ type: 'start', prompt: '/reply', attached: `${FOUND}\nYou are called on issue #1 (u):\n- @a commented (u):\nhi`, by: scheduler }))).toBeUndefined()
   expect(schedulerNews(driver({ type: 'start', prompt: `New on your pull request #1 (${PR}):\n- @a commented (u):\nhi` }))).toBeUndefined()
 })
@@ -159,4 +159,16 @@ test('what a check printed, as it was printed, for the page to show when it read
   expect(schedulerPrinted(driver({ type: 'steered', text: 'Something new', by: { openagent: 'scheduler', row: 'mine' } }))).toBe('Something new')
   expect(schedulerPrinted(driver({ type: 'start', prompt: '/update-tickets', by }))).toBeUndefined()
   expect(schedulerPrinted(driver({ type: 'start', prompt: 'go on' }))).toBeUndefined()
+})
+
+test("work-queue's check: the first of the queue's entries, the one the session works, and how many wait after it; a list of another command, or no list, is no entry", () => {
+  const by = { openagent: 'scheduler' as const, row: 'work-queue' }
+  const of = (printed: string, prompt = '/work-queue') => schedulerNews(driver({ type: 'start', prompt, found: `${FOUND}\n${printed}`, by }))?.items
+  expect(of('[\n  "Create tickets/2026-08-01_login-page.plan.md"\n]')).toEqual([{ kind: 'queued', entry: 'Create tickets/2026-08-01_login-page.plan.md', more: 0 }])
+  expect(of('[\n  "[Login \\"page\\"](tickets/a.md)",\n  "b",\n  "c"\n]')).toEqual([{ kind: 'queued', entry: '[Login "page"](tickets/a.md)', more: 2 }])
+  // A long list the scheduler cut after a whole line: how many wait is not known.
+  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 12; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ kind: 'queued', entry: 'a', more: 1, cut: true }])
+  expect(of('[\n  "2026-08-01_login-page.md"\n]', '/plan-tickets')).toBeUndefined()
+  expect(of('two entries')).toBeUndefined()
+  expect(of('[]')).toBeUndefined()
 })

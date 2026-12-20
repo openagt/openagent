@@ -51,7 +51,7 @@ function cannotWorkAs(login: string, error: string): string {
   return `This session works as @${login} at the git host, and it cannot be used here: ${error}`
 }
 
-/** The command line of a spawned run: the model, the coding agent, the publish level, the attached text, the base, the pull request's base, the branch and what it is for named only when the run has them, so the run's own defaults apply otherwise. */
+/** The command line of a spawned run: the model, the coding agent, the publish level, the attached text, the task, the base, the pull request's base, the branch and what it is for named only when the run has them, so the run's own defaults apply otherwise. */
 export function runArgs(run: SpawnedRun): string[] {
   const args = ['run', run.prompt, '--id', run.id]
   if (run.startedAt !== undefined) args.push('--started', run.startedAt)
@@ -63,6 +63,7 @@ export function runArgs(run: SpawnedRun): string[] {
   if (run.publish !== undefined) args.push('--publish', run.publish)
   // One argument, flag and text: a text that opens with a dash would read as a flag of its own.
   if (run.attached !== undefined) args.push(`--attach=${run.attached}`)
+  if (run.task !== undefined) args.push(`--task=${run.task}`)
   for (const image of run.images ?? []) args.push('--image', image)
   for (const file of run.files ?? []) args.push('--file', file)
   if (run.base !== undefined) args.push('--base', run.base)

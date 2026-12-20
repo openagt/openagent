@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { UiAction, UiActionAt, UiOption } from '@openagt/ui/module'
+import type { UiAction, UiActionAt, UiOption, UiView } from '@openagt/ui/module'
 import tickets from './index.js'
 import { fakeHost } from './test-host.js'
 import { POPULATE_ACTION, populateId, UPDATE_TICKETS_PROMPT } from '../src/module.js'
@@ -36,5 +36,26 @@ describe('the tickets the jump finds', () => {
       { id: '2026-12-03_seat-map.md', name: 'Venues with a seat map: pick your seat', also: ['2026-12-03_seat-map.md'], projectId: 'p1', page: 'tickets', path: ['2026-12-03_seat-map.md'] },
       { id: '2026-12-03_refunds.md', name: 'Refunds', also: ['2026-12-03_refunds.md'], projectId: 'p2', page: 'tickets', path: ['2026-12-03_refunds.md'] },
     ])
+  })
+})
+
+// Another page that shows `tickets/<file>` (a queue's entry) calls it by the ticket's title.
+describe('the names of the tickets other pages show', () => {
+  const page = tickets.hooks['ui.view']!.find(view => view.place === 'app.page')! as Extract<UiView, { place: 'app.page' }>
+  const ticket = (file: string, title: string) => ({ file, title, summary: '', date: '2026-08-01T00:00:00.000Z', planned: false })
+
+  test('an open ticket by the list, a closed one read by its own file, its plan too; one that is gone has none', async () => {
+    const host = fakeHost({
+      p1: {
+        list: [ticket('2026-12-03_seat-map.md', 'Seat map')],
+        'show 2026-12-01_refunds.md': { ticket: { ...ticket('2026-12-01_refunds.md', 'Refunds'), closed: {}, content: '' } },
+        'show 2026-01-01_gone.md': null,
+      },
+    })
+    expect(await page.names!(host, 'p1', ['tickets/2026-12-03_seat-map.md', 'tickets/2026-12-01_refunds.md', 'tickets/2026-12-01_refunds.plan.md', 'tickets/2026-01-01_gone.md'])).toEqual({
+      'tickets/2026-12-03_seat-map.md': { title: 'Seat map' },
+      'tickets/2026-12-01_refunds.md': { title: 'Refunds' },
+      'tickets/2026-12-01_refunds.plan.md': { title: 'Plan: Refunds', href: 'tickets/2026-12-01_refunds.md' },
+    })
   })
 })

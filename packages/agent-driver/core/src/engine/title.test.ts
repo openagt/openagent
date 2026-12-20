@@ -122,6 +122,13 @@ test('from what a bare command was handed, the model is told it reads what peopl
   assert.doesNotMatch(asked, /What the person asked|What the agent reported/)
 })
 
+test('from the task a bare command is started for, the model is told it reads a task, and names its subject', () => {
+  const asked = titlePrompt('Create tickets/2026-12-14_jump-closes-on-one-esc.plan.md', 'task')
+  assert.match(asked, /The task the agent is to do/)
+  assert.match(asked, /Name that subject, not the list or the file/)
+  assert.doesNotMatch(asked, /What the person asked|What the agent reported|what people wrote/)
+})
+
 test('the agent is asked in a session of its own, on its small model', async () => {
   const driver = naming('README.md condensing')
   assert.equal(await nameRun(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')

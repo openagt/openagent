@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { claimState, heldBack, holderAgent, hotLane, isHighPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'
+import { unlistedOf, claimState, heldBack, holderAgent, hotLane, isHighPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'
 
 const FILE = '2026-08-30_login-page.md'
 
@@ -103,8 +103,12 @@ test('a path under tickets/ is called what its ticket is called: a ticket by its
     [`tickets/${FILE}`]: { title: 'Login page' },
     'tickets/2026-08-30_login-page.plan.md': { title: 'Plan: Login page', href: `tickets/${FILE}` },
   })
-  // A ticket that is not listed (closed, deleted), its plan, and a path that is no ticket's have no name.
+  // A ticket that is not among them (deleted), its plan, and a path that is no ticket's have no name.
   assert.deepEqual(namesOf(['tickets/2026-01-01_gone.md', 'tickets/2026-01-01_gone.plan.md', 'docs/readme.md', 'tickets/'], tickets), {})
+})
+
+test('the tickets paths name that the list does not hold, each once, by their file or their plan\'s: what is left to read by name', () => {
+  assert.deepEqual(unlistedOf([`tickets/${FILE}`, 'tickets/2026-01-01_gone.md', 'tickets/2026-01-01_gone.plan.md', 'docs/readme.md'], [{ file: FILE }]), ['2026-01-01_gone.md'])
 })
 
 test('a plan its ticket already has is done, unless it is outdated: the ask to write it again is left over, and only that ask is called written already', () => {
