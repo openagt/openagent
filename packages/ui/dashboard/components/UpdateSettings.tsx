@@ -20,12 +20,13 @@ import { useAction } from '../lib/use-action.js'
 import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
 import { useMountedModules } from '../lib/use-modules.js'
-import { shortId, useUpdateNotice } from '../lib/update-notice.js'
+import { useUpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { cardSurface } from './ui/card.js'
 import { Input } from './ui/input.js'
 import { Section } from './ui/section.js'
+import { Commit } from './Commit.js'
 import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
 import { ModuleSlot } from './ModulePageView.js'
 
@@ -257,18 +258,8 @@ interface Status {
   checked?: string
 }
 
-/** A commit (in mono) or a release, linked to where it is read once that is known: underlined, so it reads as a link. */
-function Linked({ href, mono, children }: { href: string | undefined; mono: boolean; children: string }) {
-  if (href === undefined) return <span className={cn(mono && 'font-mono')}>{children}</span>
-  return (
-    <a href={href} target="_blank" rel="noreferrer" className={cn('underline underline-offset-2 hover:text-foreground', mono && 'font-mono')}>
-      {children}
-    </a>
-  )
-}
-
 /** What runs, as the card says it, linked to its page: "Currently using main~3 (released 4h ago, 3 versions behind)", "Currently using 0.69.7 (released 2d ago)". */
-function Runs({ running, mono, behind }: { running: UpdateChange; mono: boolean; behind?: number }) {
+function Runs({ running, behind }: { running: UpdateChange; behind?: number }) {
   // Each phrase kept whole on a narrow screen: the line breaks between them, never inside "1h ago".
   const age = running.at !== undefined && (
     <span className="whitespace-nowrap">
@@ -282,9 +273,7 @@ function Runs({ running, mono, behind }: { running: UpdateChange; mono: boolean;
   return (
     <>
       {'Currently using '}
-      <Linked href={running.url} mono={mono}>
-        {running.name ?? shortId(running.id)}
-      </Linked>
+      <Commit id={running.id} name={running.name} url={running.url} />
       {(age || lag) && (
         <>
           {' ('}
@@ -304,13 +293,9 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
   const checkout = update.from === 'checkout'
   const branch = update.branch ?? 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
-  const runs = list ? <Runs running={list.running} mono={checkout} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
+  const runs = list ? <Runs running={list.running} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
   // What an update goes to, linked to where the newest is read: for a checkout, its branch's newest as of the last look; else the release.
-  const target = (to: string) => (
-    <Linked href={list?.newest} mono={checkout}>
-      {checkout ? branch : to}
-    </Linked>
-  )
+  const target = (to: string) => <Commit id={to} name={checkout ? branch : undefined} url={list?.newest} />
   if (state.step === 'checking' || (searching && state.step === 'idle')) return { ...busy, title: 'Checking for updates', line: runs ?? (checkout ? `Looking at GitHub ${branch}…` : 'Looking at npm’s releases…') }
   switch (state.step) {
     case 'idle':
@@ -403,7 +388,7 @@ function Updates({ list }: { list: UpdateList }) {
       <ul className="divide-y divide-hairline">
         {list.changes.map(change => (
           <li key={change.id} className="flex min-w-0 items-baseline gap-3 py-3 text-sm">
-            <span className="w-16 shrink-0 font-mono text-xs text-muted-foreground">{change.name ?? shortId(change.id)}</span>
+            <Commit id={change.id} name={change.name} className="w-16 shrink-0 text-xs text-muted-foreground" />
             {change.url !== undefined ? (
               <a href={change.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline">
                 {change.title ?? ''}

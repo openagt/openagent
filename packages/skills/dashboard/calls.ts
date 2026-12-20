@@ -4,7 +4,7 @@ import { NO_PROJECT, rpcClient, type ModuleHost } from '@openagt/ui/module'
 // is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's.
 // Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { Installed, InstalledChoice, InstalledSkill, ListedSkill, PluginChoice, ProjectSkills, SkillChoices } from '../src/server.js'
+export type { Installed, InstalledChoice, InstalledSkill, ListedSkill, PluginChoice, ProjectSkills, SkillChoices, SkillStanding } from '../src/server.js'
 
 /** Settings › Skills, by its id: its address `/settings/skills`, and what the links to it open. */
 export const SKILLS_SETTINGS = 'skills'
@@ -26,6 +26,9 @@ export const readCommands = (host: Pick<ModuleHost, 'call'>, projectId: string) 
 
 /** The skills installed on the computer. */
 export const readInstalled = (host: ModuleHost) => server(host).installedSkills(NO_PROJECT, {})
+
+/** Where an installed skill's commit stands on the branch its Update follows; null where it has none, or GitHub cannot be read. */
+export const readStanding = (host: ModuleHost, name: string) => server(host).skillStanding(NO_PROJECT, { name })
 
 /** Install a skill from its address on GitHub, or its `SKILL.md` pasted; every run getting it by default (`on`), or none. */
 export const sendInstall = (host: ModuleHost, ask: ({ address: string } | { text: string }) & { on: boolean }) => server(host).installSkill(NO_PROJECT, ask)

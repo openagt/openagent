@@ -98,11 +98,11 @@ export function SettingsItems({ className, ...props }: { className?: string; chi
 
 /**
  * One row of {@link SettingsItems}: its icon (16, on the name's line) on the inset, its name 12 after,
- * what is known of it under the name; at its right what it is now (`end`, with a chevron when the row
- * opens a page) on the name's line, which under the pointer and the keyboard gives its room to the
- * row's own presses (`actions`, centred on the row; always shown where no mouse points, and on a
- * phone-width screen, where the end gives way to them), as a {@link PanelRow}'s fact does. With
- * `onClick` or `href` the whole row is the press.
+ * what is known of it under the name; at its right, on the name's line, what it is now (`end`, with a
+ * chevron when the row opens a page), and before it the row's own presses (`actions`), always shown
+ * (#2919): what can be done with a thing is read off its row, never found by pointing at it. On a
+ * phone-width screen, presses beside an end go under the row's words. With `onClick` or `href` the
+ * whole row is the press.
  */
 export function SettingsItem({ icon: Icon, title, detail, end, actions, onClick, href }: {
   icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -126,10 +126,11 @@ export function SettingsItem({ icon: Icon, title, detail, end, actions, onClick,
     ) : (
       <span className="block min-w-0 truncate font-medium">{title}</span>
     )
+  const both = end !== undefined && actions !== undefined
   return (
     <li
       className={cn(
-        'group/item relative grid grid-cols-subgrid items-start rounded-md px-4 py-3 text-sm',
+        'relative grid grid-cols-subgrid items-start rounded-md px-4 py-3 text-sm',
         (onClick !== undefined || href !== undefined || actions !== undefined) && 'transition-colors pointer-fine:hover:bg-foreground/4 has-[[aria-expanded=true]]:bg-foreground/4 has-[[data-cover]:active]:bg-foreground/8',
       )}
     >
@@ -144,16 +145,15 @@ export function SettingsItem({ icon: Icon, title, detail, end, actions, onClick,
           {detail !== undefined && <span className="mt-0.5 block truncate text-xs text-faint-foreground">{detail}</span>}
         </span>
       </div>
-      {/* The end and the presses share the list's last column and take the row's whole height (their margins
-          undo the row's padding): the end on the name's line, the presses centred on the row over it. */}
+      {/* Both on the name's line (20 high), which a taller press stands out of evenly, into the row's padding. */}
       {(end !== undefined || actions !== undefined) && (
-        <span className="col-start-2 -my-3 ml-3 grid self-stretch justify-items-end">
-          {end !== undefined && (
-            <span className={cn('col-start-1 row-start-1 mt-3 flex h-5 items-center gap-1 self-start text-xs text-muted-foreground [&>svg]:size-4 [&>svg]:text-faint-foreground', actions !== undefined && 'not-pointer-fine:invisible max-md:invisible pointer-fine:group-hover/item:invisible pointer-fine:group-focus-within/item:invisible pointer-fine:group-has-[[aria-expanded=true]]/item:invisible')}>{end}</span>
-          )}
+        <span className={cn('col-start-2 ml-3 flex h-5 items-center justify-end gap-3', both && 'max-md:contents')}>
           {/* A press with no painted box is pulled out by its own padding by its caller, so its glyph ends on the inset. */}
           {actions !== undefined && (
-            <span className="relative col-start-1 row-start-1 flex items-center gap-1 self-center md:pointer-fine:opacity-0 md:pointer-fine:group-hover/item:opacity-100 md:pointer-fine:group-focus-within/item:opacity-100 md:pointer-fine:group-has-[[aria-expanded=true]]/item:opacity-100">{actions}</span>
+            <span className={cn('relative flex items-center gap-1', both && cn('max-md:col-span-full max-md:row-start-2 max-md:mt-2 max-md:-ml-2', Icon && 'max-md:pl-7'))}>{actions}</span>
+          )}
+          {end !== undefined && (
+            <span className={cn('flex h-5 items-center gap-1 text-xs text-muted-foreground [&>svg]:size-4 [&>svg]:text-faint-foreground', both && 'max-md:col-start-2 max-md:row-start-1 max-md:ml-3 max-md:justify-self-end')}>{end}</span>
           )}
         </span>
       )}
