@@ -14,7 +14,9 @@ import { usePolled } from './use-async.js'
 /** A path that has a name: what to show for it, and how to open it. */
 export interface NamedFile {
   title: string
-  /** Open the page that shows it. */
+  /** The address of the page that shows it. */
+  href: string
+  /** Open that page. */
   open(): void
   /** The ask for what it names, word for word, once it is there already: an entry saying just this is left over, and reads as this `title`. */
   done?: { ask: string; title: string }
@@ -86,6 +88,6 @@ export function useFileNames(asked: readonly { projectId: string; paths: readonl
   return (projectId, path) => {
     const name = names[`${projectId}\n${path}`]
     const parts = name && dataLinkParts(name.href)
-    return name && parts ? { title: name.title, open: () => services.openPage(parts.segment, parts.rest, projectId), ...(name.done !== undefined ? { done: name.done } : {}) } : undefined
+    return name && parts ? { title: name.title, href: services.pageHref(parts.segment, parts.rest, projectId), open: () => services.openPage(parts.segment, parts.rest, projectId), ...(name.done !== undefined ? { done: name.done } : {}) } : undefined
   }
 }

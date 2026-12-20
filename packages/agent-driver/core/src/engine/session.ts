@@ -11,7 +11,7 @@ import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAski
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
-import { isBareCommand, nameRun } from './title.js'
+import { isBareCommand, nameRun, type NamedFrom } from './title.js'
 import { Told } from './told.js'
 import { fromLine } from './who.js'
 import { pausedFor } from './paused-for.js'
@@ -363,7 +363,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
  * A bare command is named later, from its agent's report (`fromReport`); but one run for a thread on
  * the git host (`/reply`), handed what was written there, is named after that as it starts, and
  * from its report only when that gave no name: an issue of one short line and two images (#2689)
- * gave none, and the run kept its command ("/answer-issue").
+ * gave none, and the run kept its command ("/answer-issue"). So is one started for a task that is
+ * known (`run --task`: the queue entry `/work-queue` was handed), after that task.
  *
  * A bare command still unnamed is named from the report of whichever leg first ends done, not the
  * first leg's alone: a run an update paused in its first minute (#2452), or one that ended on a
@@ -375,7 +376,8 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
   const mayName = unnamed && leg.earlier === undefined
   // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
   const bare = isBareCommand(leg.card.intent ?? leg.prompt)
-  const handed = mayName && bare && leg.mark.for !== undefined ? leg.attached : undefined
+  const handed: { prompt: string; from: NamedFrom } | undefined =
+    !mayName || !bare ? undefined : leg.task !== undefined ? { prompt: leg.task, from: 'task' } : leg.mark.for !== undefined && leg.attached !== undefined ? { prompt: leg.attached, from: 'handed' } : undefined
   let fromReport = unnamed && bare
   // A fresh run's name was asked for as the run began (`runCommand`): it is dropped when the run will
   // not take it, and stopped with the run.
@@ -390,7 +392,7 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
   if (asking) void session?.log?.patch({ caller: { naming: true } })
   // The name asked as the run starts; none when it was not asked, or the ask gave none.
   const atStart: Promise<string | undefined> = asking
-    ? (asked?.title ?? nameRun(leg.driver, handed !== undefined ? { prompt: handed, from: 'handed', signal: stopped } : { prompt: leg.prompt, signal: stopped })).catch(() => undefined)
+    ? (asked?.title ?? nameRun(leg.driver, { ...(handed ?? { prompt: leg.prompt }), signal: stopped })).catch(() => undefined)
     : Promise.resolve(undefined)
   return {
     done: asking ? atStart.then(titled).then(() => session?.log?.patch({ caller: { naming: undefined } })) : Promise.resolve(),

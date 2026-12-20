@@ -109,6 +109,8 @@ function rowBox(e: RunEvent): string {
 interface ChatOfRows {
   /** The chat's own run, whose open question a row answers in place; none, and an open question is its log text. */
   asks?: { projectId: string; agentId: string }
+  /** The log's own project: whose queue and tickets its messages name. */
+  projectId: string | undefined
   /** The agent is writing its next message: the question it will follow waits for it. */
   writing: boolean
   /** The open question the keys answer, and the one the chat opened on, which takes the focus. */
@@ -144,7 +146,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, 
   if (answer) return <Answer {...answer} sent={sent} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
-    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
         <Prompt text={message} at={e.at} sent={sent} attachments={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? attachmentsOf(e.event) : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
@@ -565,6 +567,7 @@ export function EventList({
   // What every row's body is told of the chat.
   const chat: ChatOfRows = {
     ...(projectId !== undefined && agentId !== undefined ? { asks: { projectId, agentId } } : {}),
+    projectId,
     writing: written !== '',
     asking,
     openedOn: openedOn.current ?? undefined,

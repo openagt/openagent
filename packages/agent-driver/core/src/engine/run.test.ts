@@ -293,6 +293,35 @@ test('a bare command run for a thread on the git host is named, as it starts, af
   }
 })
 
+test('a bare command started for a known task is named after that task as it starts, once, and its agent is told nothing of it', async () => {
+  const repo = await testRepo()
+  try {
+    const asked: string[] = []
+    const driver: Driver = {
+      id: 'claude-code',
+      namingModel: 'haiku',
+      start: opts =>
+        new FakeDriver({
+          respond: prompt => {
+            if (!prompt.includes('Name this coding session')) return 'I opened the pull request.'
+            asked.push(prompt)
+            return 'Login page'
+          },
+        }).start(opts),
+    }
+    const task = '[Login page](tickets/2026-08-01_login-page.md)'
+    const run = await runCommand(repo, { prompt: '/work-queue', attached: `Found:\n["${task}","Another task"]`, task, driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.equal(asked.length, 1, 'named once, not also from its report')
+    assert.ok(asked[0]!.includes(`--------\n${task}\n--------`), 'asked from the task alone, not the rest of what was found')
+    const card = await findRun(repo, run.id)
+    assert.equal(card?.title, 'Login page')
+    assert.equal(card?.intent, '/work-queue')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a bare command run for a thread on the git host that its thread gives no name is named from its report', async () => {
   const repo = await testRepo()
   try {

@@ -340,6 +340,14 @@ test('a row may have its check print one item per run: it needs the check, and n
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
+test('a row may say a run works the first of the tasks its check lists: it needs the check, and takes no each', () => {
+  assert.deepEqual(read('work', skill('work', 'schedule:\n  takes-first: true\n  when: npx queue\n')), { commands: [{ name: 'work', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE], takesFirst: true }], unreadable: [] })
+  const refused = (frontMatter: string): string | undefined => read('work', skill('work', frontMatter)).unreadable[0]?.reason
+  assert.equal(refused('schedule:\n  takes-first: true\n  every: 1h\n'), 'a row with takes-first needs when, the check that lists the tasks')
+  assert.equal(refused('schedule:\n  takes-first: 1\n  when: npx queue\n'), 'takes-first is true, or left out')
+  assert.equal(refused('schedule:\n  takes-first: true\n  each: true\n  when: npx queue\n'), 'a row has each or takes-first, not both')
+})
+
 test('a row may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of a row', () => {
   assert.equal(read('plan-tickets', skill('plan-tickets', 'schedule:\n  when: npx queue\n  finishes: Only updates tickets. It never opens a pull request.\n')).commands[0]?.finishes, 'Only updates tickets. It never opens a pull request.')
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request for review, or merges as its person picks')

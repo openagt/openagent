@@ -29,6 +29,12 @@ export function listTickets(host: UiHost, projectId: string): Promise<{ tickets:
   return read
 }
 
+/** The closed tickets among `files`, which no list holds, each read by its name; one that is gone, or cannot be read, is left out. */
+export async function closedTickets(host: UiHost, projectId: string, files: readonly string[]): Promise<Ticket[]> {
+  const read = await Promise.all(files.map(file => rpcClient<typeof import('../../src/server.js')>(host).show(projectId, { file }).catch(() => null)))
+  return read.flatMap(shown => (shown?.ticket.closed ? [shown.ticket] : []))
+}
+
 /** A project's tickets just changed here: a list on its way was asked before, and is no one's answer from now on. */
 export function ticketsChanged(projectId: string): void {
   reading.delete(projectId)
