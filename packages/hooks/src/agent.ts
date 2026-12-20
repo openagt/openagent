@@ -308,10 +308,12 @@ export interface ListedSkill {
 /**
  * An instruction file of an agent's, by the path a person reads (`AGENTS.md`, `~/.claude/CLAUDE.md`). `only`: the folder
  * (`web/`) or the globs (`*.css`) it is for, when the agent reads it only once it works there; none for one it always reads.
+ * `text`: what it says, unless it is empty or could not be read.
  */
 export interface ListedFile {
   path: string
   only?: string[]
+  text?: string
 }
 
 /**

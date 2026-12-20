@@ -46,7 +46,7 @@ import { execFile, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { BACKGROUND_WAITS, FakeDriver, Told, loadedEvent, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { BACKGROUND_WAITS, FakeDriver, Told, loadedEvents, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
@@ -287,7 +287,7 @@ async function recorded(id: string): Promise<RunCard> {
 async function loadedIn(checkout: string): Promise<DriverEvent> {
   const skills = join(checkout, '.claude', 'skills')
   const names = (await readdir(skills).catch(() => [])).filter(name => existsSync(join(skills, name, 'SKILL.md')))
-  return loadedEvent({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) }, { cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })
+  return loadedEvents({ cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) })
 }
 
 /** One session of the run in `checkout`: the prompt, the log, the inbox, the record, the reclaim. */
