@@ -1266,35 +1266,63 @@ const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<R
   return answersFor(parseThreads(read, PERSONS), [card('r1', kind === 'issue' ? undefined : 2802, { ...over, caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: login } })], 'this-box', undefined, given, { people: PERSONS.people })
 }
 
-test("words that begin with @ and a person are for that person, on an issue as on the run's own pull request: they wake no ended run, and a working one has them as context, with no 👀 and nothing owed (#2597, #2803)", () => {
+test("words that begin with @ and a person are for that person, on an issue as on the run's own pull request: they wake no ended run, and a working one has them as context, owed nothing; they get their 👀 all the same (#2597, #2803, #2932)", () => {
   const body = '@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.'
   for (const kind of ['issue', 'pull request'] as const) {
-    assert.deepEqual(onIts(kind, [body]), [], `${kind}: no run is woken`)
+    assert.deepEqual(onIts(kind, [body]), [{ run: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
     const [handed, ...more] = onIts(kind, [body], { status: 'running', startedAt: BEFORE })
     assert.deepEqual(more, [])
     assert.ok(handed!.text.endsWith(`${body}\n\n${ADDRESSED_TO_OTHERS}`), `${kind}: told as context, and nothing else`)
-    assert.deepEqual([handed!.seen, handed!.owed, handed!.hand, reached(handed!)], [[], undefined, true, ['IC_1']], `${kind}: no 👀, owed nothing, handed once`)
+    assert.deepEqual([handed!.seen, handed!.owed, handed!.hand, reached(handed!)], [['IC_1'], undefined, true, ['IC_1']], `${kind}: 👀, owed nothing, handed once`)
   }
 })
 
-test('words written to a person come as context with what wakes the run next: only the others get 👀 and are owed', () => {
+test('words written to a person come as context with what wakes the run next: all get 👀, only the others are owed', () => {
   for (const kind of ['issue', 'pull request'] as const) {
     const [woken, ...more] = onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'])
     assert.deepEqual(more, [])
     assert.match(woken!.text, /@suleimansh Shall we land it\?\n- @brillout commented .*\nPlease rename it\./)
     assert.ok(woken!.text.endsWith(ADDRESSED_TO_OTHERS))
     assert.equal(woken!.text.includes(MAYBE_NOT_FOR_YOU), kind === 'issue')
-    assert.deepEqual([woken!.seen, woken!.owed?.map(o => o.id), reached(woken!)], [['IC_2'], ['IC_2'], ['IC_1', 'IC_2']])
+    assert.deepEqual([woken!.seen, woken!.owed?.map(o => o.id), reached(woken!)], [['IC_1', 'IC_2'], ['IC_2'], ['IC_1', 'IC_2']])
     assert.deepEqual(onIts(kind, ['@suleimansh Shall we land it?', 'Please rename it.'], {}, 'suleimansh-agent', [{ run: 'r1', since: woken!.since!, keys: woken!.keys! }]), [], 'each once')
   }
 })
 
 test('who words are written to: the login they begin with, after a quote too; a call of the agent, a name further on, a team and a package are no person they are written to', () => {
-  const wakes = (body: string, login?: string) => onIts('pull request', [body], {}, login).length === 1
+  const wakes = (body: string, login?: string) => onIts('pull request', [body], {}, login).filter(answer => !answer.eyesOnly).length === 1
   for (const body of ['@brillout: landing it?', '  @Suleimansh what do you think?', '> Which one?\n> A or B?\n\n@suleimansh B I think', '@rom-agent rename it.']) assert.equal(wakes(body), false, body)
   for (const body of ['Please rename it.', 'Thanks @brillout, landing it.', '@suleimansh-agent rename it.', '@Suleimansh-Agent: rename it.', '@suleimansh I let @suleimansh-agent fix it.', '@suleimansh fine. /agent fix it', '@openagt/hooks does not build.', '> @suleimansh B?\n\nYes, do B.']) assert.equal(wakes(body), true, body)
   // A run that works as the person's own account: an @ of it names the person all the same (#2665).
   assert.equal(wakes('@suleimansh what do you think?', 'suleimansh'), false)
+})
+
+test("words written to a person on an ended run's thread get its account's 👀 at once, and once, though they wake it for nothing: with what wakes it next, the rest get theirs (#2932)", async () => {
+  // #2932: Rom's "@suleimansh I'll let you merge this" on the agent's pull request got no 👀, and looked missed.
+  const dir = await mkdtemp(join(tmpdir(), 'replies-eyes-to-person-'))
+  try {
+    let etag = 0
+    const words = [comment('brillout', "@suleimansh I'll let you merge this.", AFTER, 'OWNER', 'IC_1')]
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(2932, { comments: { nodes: words } })])))
+    const reacted: { as: string | undefined; ids: string[] }[] = []
+    const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
+    const runs = [card('r1', 2932, { caller: { host: 'this-box', runner: { host: 'this-box' }, gitAccount: 'suleimansh-agent' } })]
+    let clock = Date.parse(AFTER) + 60_000
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), now: () => clock, people: async () => PERSONS.people, agents: () => PERSONS.agents, runsAs: () => undefined })
+    assert.deepEqual(await look(), [], 'it wakes no run')
+    assert.deepEqual(reacted, [{ as: 'suleimansh-agent', ids: ['IC_1'] }])
+    assert.deepEqual(await readOwed(owedPath(dir, 'r1')), [], 'owed nothing')
+    clock += WHOLE_READ_EVERY_MS
+    assert.deepEqual(await look(), [])
+    assert.equal(reacted.length, 1, 'its 👀 once')
+    words.push(comment('brillout', 'Please rename it.', AFTER, 'OWNER', 'IC_2'))
+    clock += WHOLE_READ_EVERY_MS
+    assert.deepEqual(who(await look()), ['r1'], 'woken by the next')
+    assert.deepEqual(reacted.slice(1), [{ as: 'suleimansh-agent', ids: ['IC_2'] }])
+    assert.deepEqual((await readOwed(owedPath(dir, 'r1'))).map(line => line.id), ['IC_2'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("a word that lands on the run's own pull request while its turn works wakes it once that turn ends; what came before the turn began, it was handed or left, and wakes it no more (vikejs/vike#3841)", () => {

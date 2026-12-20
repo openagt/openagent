@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, addressedTo, callIn, callable, changedSince, issueOpener, issueReactionArgs, lastLook, lookedPath, seenArgs, type Working } from './replies.js'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, callable, changedSince, issueOpener, issueReactionArgs, lastLook, lookedPath, seenArgs, type Working } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -37,8 +37,8 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, addressedTo
  * quota); the 🚀 comes as its run starts (`module.ts`). It is told again at each look until then: this
  * check's own 👀, kept in its cache, takes it from no run of this machine (#2829), another agent's does.
  * The comments its opener wrote in it get their 👀 with it, or at the first look after they were
- * written: the run reads them with the issue, and its 🚀 goes on them too (#2886).
- * One that begins with @ and a person is for that person, and gets neither (#2597).
+ * written: the run reads them with the issue, and its 🚀 goes on them too (#2886), but for one that
+ * begins with @ and a person, which is for that person (#2597).
  *
  * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last, a GraphQL read, which costs
  * the account it reads as a point of the 5000 it has an hour for everything. A look is every
@@ -124,7 +124,7 @@ export interface NewIssue {
 }
 
 /**
- * A new issue as the check finds it: with the comments its opener wrote in it, by GitHub's ids, which its run reads with it, but for those written to a person;
+ * A new issue as the check finds it: with the comments its opener wrote in it, by GitHub's ids, which its run reads with it;
  * for a report from the dashboard, `reported`: `by` is the person it was posted for, whose write access to the project is still to be asked.
  */
 export interface FoundIssue extends NewIssue {
@@ -196,7 +196,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
     const taker = (comment: Node): boolean => (opener(comment) ? calls(text(comment['body'])) : maintainer(comment))
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || taker(comment))) return []
-    const comments = nodes(issue['comments']).flatMap(comment => (opener(comment) && typeof comment['id'] === 'string' && addressedTo(text(comment['body'])) === undefined ? [comment['id']] : []))
+    const comments = nodes(issue['comments']).flatMap(comment => (opener(comment) && typeof comment['id'] === 'string' ? [comment['id']] : []))
     const who = reported ? `reported from OpenAgent's dashboard by @${by}, who can write to the project, and posted as @${author(issue)}` : `opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project`
     return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), ${who}.`, ...(by !== undefined ? { by } : {}), comments, ...(reported ? { reported: true as const } : {}) }]
   })

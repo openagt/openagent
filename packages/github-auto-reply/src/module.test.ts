@@ -162,7 +162,7 @@ test("an answer-issue run puts 👀 and 🚀 on the comments its issue's opener 
   assert.equal(asked[1]!.args[9], 'number=2886')
   const put = asked[2]!
   assert.equal(put.env, ctx.env)
-  assert.deepEqual([...put.args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`), ['IC_1 EYES', 'IC_1 ROCKET', 'IC_2 EYES', 'IC_2 ROCKET', 'IC_6 EYES', 'IC_6 ROCKET'], "the opener's only, in one call, and none on one written to a person (#2597)")
+  assert.deepEqual([...put.args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`), ['IC_1 EYES', 'IC_2 EYES', 'IC_5 EYES', 'IC_6 EYES', 'IC_1 ROCKET', 'IC_2 ROCKET', 'IC_6 ROCKET'], "the opener's only, in one call: one written to a person gets its 👀, but no 🚀 (#2597, #2932)")
   assert.equal(asked.length, 3)
   // GitHub not answering the read leaves the run going, the issue's 🚀 put.
   asked.length = 0
