@@ -114,7 +114,7 @@ export interface State {
 /**
  * A person's pick of how a scheduled command's runs end on their machine: their pull request opened
  * for review, or set to merge by itself once its checks pass. A run told to merge sets it so only
- * for a sure fix, its ticket's uncertainty 1 or less before and after the work; any other it opens
+ * at low uncertainty, its ticket's 1 or less before and after the work; any other it opens
  * for review, and `github open --merge` holds that line too.
  */
 export type PublishPick = Extract<Publish, 'pr' | 'merge'>

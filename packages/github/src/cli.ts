@@ -146,26 +146,26 @@ function outsidersLine(issues: OutsidersIssue[]): string {
   return `it closes an issue opened by someone who cannot write to the project (${each.join(', ')}): a person with write access merges it`
 }
 
-/** The most uncertainty a ticket's plan may rate the work at for its pull request to merge by itself in an agent's run: a sure fix. */
-const SURE_FIX = 1
+/** The most uncertainty a ticket's plan may rate the work at for its pull request to merge by itself in an agent's run. */
+const LOW_UNCERTAINTY = 1
 
-/** The tickets of `rated` whose plan rates the work above a sure fix: their pull request waits for a review. */
+/** The tickets of `rated` whose plan rates the work above low uncertainty: their pull request waits for a review. */
 function unsure(rated: readonly RatedTicket[]): (RatedTicket & { uncertainty: number })[] {
-  return rated.filter((ticket): ticket is RatedTicket & { uncertainty: number } => ticket.uncertainty !== undefined && ticket.uncertainty > SURE_FIX)
+  return rated.filter((ticket): ticket is RatedTicket & { uncertainty: number } => ticket.uncertainty !== undefined && ticket.uncertainty > LOW_UNCERTAINTY)
 }
 
-/** Why a request waits for a review, its tickets rated above a sure fix: the end of a line for a person, and what the request says on GitHub. */
+/** Why a request waits for a review, its tickets rated above low uncertainty: the end of a line for a person, and what the request says on GitHub. */
 function unsureLine(tickets: readonly (RatedTicket & { uncertainty: number })[]): string {
   const each = tickets.map(ticket => `tickets/${ticket.file} at ${ticket.uncertainty}`)
-  return `its ticket's plan rates the uncertainty above ${SURE_FIX} (${each.join(', ')}), and only a sure fix, at ${SURE_FIX} or less, merges by itself: a person reviews and merges it`
+  return `its ticket's plan rates the uncertainty above ${LOW_UNCERTAINTY} (${each.join(', ')}), and only one with low uncertainty, ${LOW_UNCERTAINTY} or less, merges by itself: a person reviews and merges it`
 }
 
 /** What a request whose merge is held for its tickets' uncertainty says on GitHub. */
 const waitsLine = (tickets: readonly (RatedTicket & { uncertainty: number })[]): string => `**Waits for a review:** ${unsureLine(tickets)}.`
 
 /**
- * The tickets request `number` closes, as its body names them, whose plan rates the work above a
- * sure fix, read in the project the run is in. For `merge` and `watch` in an agent's run, as
+ * The tickets request `number` closes, as its body names them, whose plan rates the work above
+ * low uncertainty, read in the project the run is in. For `merge` and `watch` in an agent's run, as
  * `open --merge` reads them from the body it is given.
  */
 async function unsureOf(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, number: number, gh: GhRunner, git: GitRunner): Promise<(RatedTicket & { uncertainty: number })[]> {
@@ -432,7 +432,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const body = closingOnlyOnOwnLines(values.body?.trim() ?? '')
     // Opened with what wrote it, as a comment is: the request is posted with a person's account.
     const first = await firstLine(writer, env, cwd, git, namedInBody(values.body))
-    // In an agent's run, only a sure fix merges by itself: a request whose tickets' plans rate the work above it is opened for review, and says why.
+    // In an agent's run, only a request with low uncertainty merges by itself: one whose tickets' plans rate the work above it is opened for review, and says why.
     const held = values.merge && !byPerson(env) ? unsure(first.rated) : []
     const outcome = await openRequest(cwd, {
       ...(values.branch ? { branch: values.branch } : {}),
@@ -647,7 +647,7 @@ function createRefusalLine(outcome: (CreateOffer | CreateOutcome) & { ok: false 
 }
 
 /**
- * In an agent's run, a request whose tickets' plans rate the work above a sure fix merges not by
+ * In an agent's run, a request whose tickets' plans rate the work above low uncertainty merges not by
  * itself: refused (merge-unsure), the request saying why in a comment, as `open --merge` says it.
  */
 async function holdUnsure(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, number: number, gh: GhRunner, git: GitRunner): Promise<void> {

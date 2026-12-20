@@ -9,8 +9,8 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 
 // The Edit dialog of the Automations page: one dialog over the page, with the same parts in the same order, for
 // every row. What it does; when it runs: what it waits for, and how long it waits after a start; how many agents at once; what it runs on, a coding agent,
-// a model, how hard it thinks and the account; when it finishes: its pull request opened for review, or a sure fix
-// merged by itself, with the account at the git host they push and open pull requests as, which is the computer's and
+// a model, how hard it thinks and the account; when it finishes: its pull request opened for review, or merged
+// by itself when its uncertainty is low, with the account at the git host they push and open pull requests as, which is the computer's and
 // no pick of the row's; or, for a row whose skill says how its runs end, that one line and no choice. A row that also
 // resumes runs says those go on with their own.
 //

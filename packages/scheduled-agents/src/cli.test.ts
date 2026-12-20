@@ -194,7 +194,7 @@ test('who switched a command on is kept with its switch: the teammate it was run
   }
 })
 
-test('publish writes whether this machine\'s runs of a scheduled command merge sure fixes by themselves; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
+test('publish writes whether this machine\'s runs of a scheduled command merge PRs with low uncertainty; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
   const repo = await testRepo()
   try {
     const none = await run(repo, 'publish', 'work-queue', 'merge')
