@@ -66,7 +66,7 @@ describe('the installed skills', () => {
     await waitFor(() => expect(rows[0]!.textContent).toContain('·shop uses its own copy'))
     expect(rows[1]!.textContent).toContain('·shop and blog use their own copies')
     expect(screen.queryByText('deploy')).toBeNull()
-    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Installed 2'])
+    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Add a skill', 'Installed 2'])
   })
 
   test('no installed skill asks no project for its own', async () => {
@@ -135,6 +135,15 @@ describe('the installed skills', () => {
 })
 
 describe('installing', () => {
+  test('the form stands over the list of installed skills, and over its heading (#2957)', async () => {
+    render({ installed: [STYLE] })
+    const list = await screen.findByRole('list', { name: 'Installed skills' })
+    const form = screen.getByRole('form', { name: 'Add a skill' })
+    const heading = screen.getByRole('heading', { name: 'Installed 1' })
+    expect(form.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(heading.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   test('from its address: Add asks whether every agent gets it by default, and adds it so', async () => {
     const call = render({ answers: { installSkill: { ok: true, skill: STYLE } } })
     const install = screen.getByRole('button', { name: 'Add' })
