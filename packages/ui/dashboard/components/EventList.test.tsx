@@ -755,7 +755,7 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'] }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+  const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md', text: '# Shop\n\nBe brief.\n' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'], text: 'No frames.' }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
   const FILES = [
     'AGENTS.md (agent always reads it)',
     '~/.claude/CLAUDE.md (agent always reads it)',
@@ -768,20 +768,23 @@ describe('EventList, the session being set up', () => {
     const { container } = render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(container.textContent).not.toContain('AGENTS.md')
     expect(openSent()).toEqual([['Your message', 'go'], ['Injected by OpenAgent', 'Give every wait a time limit.']])
-    expect(listed('Files'), 'folded').toEqual([])
+    expect(listed('Files')).toEqual(FILES)
     expect(listed('MCP servers')).toEqual(['chrome-devtools', 'docs', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
     expect(listed('Skills')).toEqual(['branches', 'init'])
     const parts = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading').map(heading => heading.textContent)
     expect(parts('User prompt')).toEqual(['User prompt', 'Your message'])
     expect(parts('System prompt')).toEqual(['System prompt', "Injected by OpenAgent (after the agent's built-in system prompt)"])
-    expect(parts('Additional context')).toEqual(['Additional context', 'Files (4)', 'MCP servers (agent always reads the following MCP descriptions)', 'Skills (agent always reads the following skill descriptions)'])
+    expect(parts('Additional context')).toEqual(['Additional context', 'Files', 'MCP servers (agent always reads the following MCP descriptions)', 'Skills (agent always reads the following skill descriptions)'])
   })
 
-  test('the files open with one press, and each description with a press on its own name (#2925)', () => {
+  test("a press anywhere on a file's line opens what it says, and one on a skill's or an MCP server's its description; a section does not fold, and one with nothing to open is no button (#2925, #2938)", () => {
     render(<EventList events={[prompt, loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     openSent()
-    fireEvent.click(screen.getByRole('button', { name: 'Files (4)' }))
-    expect(listed('Files')).toEqual(FILES)
+    const buttons = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('button').map(button => button.textContent)
+    expect(buttons('Files'), 'the whole line').toEqual([FILES[0], FILES[2]])
+    expect(buttons('Additional context')).toEqual([FILES[0], FILES[2], 'docs', 'branches'])
+    fireEvent.click(screen.getByRole('button', { name: /^AGENTS\.md/ }))
+    expect(listed('Files')).toEqual([`${FILES[0]}# Shop\n\nBe brief.`, ...FILES.slice(1)])
     fireEvent.click(screen.getByRole('button', { name: 'docs' }))
     expect(listed('MCP servers')[1]).toBe('docsSearch first.')
     expect(listed('Skills')).toEqual(['branches', 'init'])
@@ -789,21 +792,21 @@ describe('EventList, the session being set up', () => {
     expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
     fireEvent.click(screen.getByRole('button', { name: 'branches' }))
     expect(listed('Skills')).toEqual(['branches', 'init'])
-    expect(screen.queryByRole('button', { name: 'init' }), 'nothing to open').toBeNull()
   })
 
-  test('"See entire context" opens a popup with all of it, nothing folded, the panel left as it was (#2925)', async () => {
+  test('"See entire context" opens a popup with all of it and nothing to fold, the panel left as it was (#2925, #2938)', async () => {
     render(<EventList events={[prompt, loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     openSent()
     fireEvent.click(screen.getByRole('button', { name: 'See entire context' }))
     const popup = await screen.findByRole('dialog', { name: 'Entire context' })
-    expect([...popup.querySelectorAll('pre')].map(pre => pre.textContent)).toEqual(['go', 'Give every wait a time limit.'])
-    expect(listed('Files', popup)).toEqual(FILES)
+    expect([...popup.querySelectorAll('pre')].map(pre => pre.textContent)).toEqual(['go', 'Give every wait a time limit.', '# Shop\n\nBe brief.', 'No frames.'])
+    expect(listed('Files', popup)).toEqual([`${FILES[0]}# Shop\n\nBe brief.`, FILES[1], `${FILES[2]}No frames.`, FILES[3]])
     expect(listed('MCP servers', popup)).toEqual(['chrome-devtools', 'docsSearch first.', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
     expect(listed('Skills', popup)).toEqual(['branchesWhere your work goes.', 'init'])
+    expect(within(popup).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Close'])
     fireEvent.click(within(popup).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(listed('Files')).toEqual([])
+    expect(listed('Files')).toEqual(FILES)
   })
 
   test('"Sent prompt", the time and the copy are one line, shown under the pointer, and for as long as its panel is open (#2925)', () => {

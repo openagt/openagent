@@ -9,7 +9,7 @@ import { serverInstructions } from './claude-code-instructions.js'
 import { CLAUDE_LATER_FILES, StreamJsonParser } from './claude-code-stream.js'
 import { userContent } from './claude-code-content.js'
 import { accountEnv, CLAUDE_TOKEN_ENV } from './claude-accounts.js'
-import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvent, withInstructions, type Loaded, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
+import { accountTurn, type AgentCliParser, type CliIo, readyPrompt, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, runCliSession, continuingTurn, checkCliReady, type CliSpec, type DriverReadyOptions, finishTurn, agentEnv, attachLog, loadedEvents, withInstructions, type Loaded, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
 import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverQuota, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Claude Code permission modes we pass through to the CLI. */
@@ -220,9 +220,10 @@ export class ClaudeCodeSession implements DriverSession {
   private turnOn(said: string, sent: DriverPromptOptions, parser: StreamJsonParser, env: NodeJS.ProcessEnv, emit: (event: DriverEvent) => void): Promise<DriverTurn> {
     const resumeId = sent.resume ? this.lastSessionId : undefined
     const turnEnv = this.envOf(env)
+    const loadedEvent = loadedEvents({ cwd: this.cwd, system: this.startOpts.system, later: CLAUDE_LATER_FILES })
     const sayLoaded = (loaded: Loaded, sessionId: string | undefined): DriverEvent => {
       const instructions = serverInstructions(sessionId, turnEnv)
-      return loadedEvent({ ...loaded, servers: withInstructions(loaded.servers, name => instructions.get(name)) }, { cwd: this.cwd, system: this.startOpts.system, later: CLAUDE_LATER_FILES })
+      return loadedEvent({ ...loaded, servers: withInstructions(loaded.servers, name => instructions.get(name)) })
     }
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({

@@ -8,10 +8,13 @@ const conversation = (sessionId: string): RunEvent => ({ kind: 'session-update',
 const none = { added: [], changed: [], gone: [] }
 
 describe('the context of each message', () => {
-  test("a server's text or a skill's description that only one of two turns has is no change", () => {
+  test("a file's text, a server's or a skill's description that only one of two turns has is no change; another text is one", () => {
     const later = prompt('two')
-    const late = loaded({ servers: [{ name: 'docs' }], skills: [{ name: 'deploy' }] })
-    for (const events of [[prompt('one'), loaded(), later, late], [prompt('one'), late, later, loaded()]]) expect(messageContexts(events).get(later)).toEqual({ first: false })
+    const file = (text?: string) => ({ path: 'AGENTS.md', ...(text !== undefined ? { text } : {}) })
+    const full = loaded({ files: [file('Be brief.')] })
+    const late = loaded({ files: [file()], servers: [{ name: 'docs' }], skills: [{ name: 'deploy' }] })
+    for (const events of [[prompt('one'), full, later, late], [prompt('one'), late, later, full]]) expect(messageContexts(events).get(later)).toEqual({ first: false })
+    expect(messageContexts([prompt('one'), full, later, loaded({ files: [file('Be thorough.')] })]).get(later)?.change?.files).toEqual({ ...none, changed: [file('Be thorough.')] })
   })
 
   test('a change OpenAgent restarted into counts for the message whose work went on, and is not said again', () => {
