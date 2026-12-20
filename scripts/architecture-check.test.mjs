@@ -1,0 +1,148 @@
+import { strict as assert } from 'node:assert'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { architectureChange, asksToValidate, changeText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
+
+const NOTHING = { api: [], dependencies: [] }
+
+const INDEX = `export { start, type Started } from './start.js'\n`
+const START = `
+/** What starting gives. */
+export interface Started {
+  /** Its name. */
+  name: string
+  at: number
+}
+const greeting = 'hello'
+export function start(name: string): Started {
+  return { name: greeting + name, at: 1 }
+}
+`
+const manifest = (name, more = {}) => JSON.stringify({ name, ...more })
+const HOOKS_MANIFEST = { exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } }
+
+/** Runs `body` with a project of a hooks package and two others, on main, and what commits to it: `commit(files)` gives the commit. */
+function inProject(body) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'architecture-test-')))
+  const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+  const commit = files => {
+    for (const [file, text] of Object.entries(files)) {
+      const path = join(root, file)
+      if (text === null) rmSync(path)
+      else {
+        mkdirSync(dirname(path), { recursive: true })
+        writeFileSync(path, text)
+      }
+    }
+    git('add', '-A')
+    git('commit', '-q', '--allow-empty', '-m', 'a commit')
+    return git('rev-parse', 'HEAD')
+  }
+  try {
+    git('init', '-q', '-b', 'main')
+    commit({
+      'package.json': manifest('openagent', { devDependencies: { '@openagt/queue': 'workspace:*' } }),
+      'packages/hooks/package.json': manifest('@openagt/hooks', HOOKS_MANIFEST),
+      'packages/hooks/src/index.ts': INDEX,
+      'packages/hooks/src/start.ts': START,
+      'packages/queue/package.json': manifest('@openagt/queue', { dependencies: { '@openagt/hooks': 'workspace:*' } }),
+      'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { react: '^19.0.0' } }),
+    })
+    git('switch', '-q', '-c', 'work')
+    body({ git, commit, change: ref => architectureChange(root, 'main', ref) })
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
+test('what the Hooks API does inside, its comments, its tests and the files it does not give are no change of it', () => {
+  inProject(({ commit, change }) => {
+    const head = commit({
+      'packages/hooks/src/start.ts': START.replace("'hello'", "'good morning'").replace('Its name.', 'The name it has.'),
+      'packages/hooks/src/start.test.ts': 'export const tested: number = 1\n',
+      'packages/hooks/src/inside.ts': 'export const inside: number = 1\n',
+    })
+    assert.deepEqual(change(head), NOTHING)
+  })
+})
+
+test('a change to a public type is found, said with the declaration it is in', () => {
+  inProject(({ commit, change }) => {
+    const head = commit({ 'packages/hooks/src/start.ts': START.replace('at: number', 'at: number\n  by?: string') })
+    assert.deepEqual(change(head), { api: ['+ start.d.ts › export interface Started { › by?: string;'], dependencies: [] })
+    assert.match(changeText(change(head)), /Changes to the Hooks API[^]*by\?: string;/)
+  })
+})
+
+test('a name the Hooks API gives anew, and a new entry of its package, are changes of it', () => {
+  inProject(({ commit, change }) => {
+    const named = commit({ 'packages/hooks/src/index.ts': `${INDEX}export { more } from './more.js'\n`, 'packages/hooks/src/more.ts': 'export const more = 1\n' })
+    assert.deepEqual(change(named).api, ["+ index.d.ts › export { more } from './more.js';", '+ more.d.ts › export declare const more = 1;'])
+    const entry = commit({
+      'packages/hooks/src/index.ts': INDEX,
+      'packages/hooks/package.json': manifest('@openagt/hooks', { exports: { ...HOOKS_MANIFEST.exports, './more': { types: './dist/more.d.ts', default: './dist/more.js' } } }),
+    })
+    assert.deepEqual(change(entry).api, ['+ package.json › "./more": ./dist/more.d.ts', '+ more.d.ts › export declare const more = 1;'])
+  })
+})
+
+test("a package's new dependency on an @openagt package is found, in any field, under another name, and a new package's; one removed, or on another package, is not", () => {
+  inProject(({ commit, change }) => {
+    const added = commit({
+      'packages/logs/package.json': manifest('@openagt/logs', { peerDependencies: { '@openagt/hooks': 'workspace:*' }, dependencies: { tasks: 'workspace:@openagt/queue@*', vue: '^3.0.0' } }),
+      'packages/new/package.json': manifest('@openagt/new', { devDependencies: { '@openagt/logs': 'workspace:*' } }),
+    })
+    assert.deepEqual(change(added), { api: [], dependencies: ['@openagt/logs -> @openagt/hooks', '@openagt/logs -> @openagt/queue', '@openagt/new -> @openagt/logs'] })
+    const removed = commit({
+      'package.json': manifest('openagent'),
+      'packages/queue/package.json': manifest('@openagt/queue'),
+      'packages/logs/package.json': manifest('@openagt/logs'),
+      'packages/new/package.json': null,
+    })
+    assert.deepEqual(change(removed), NOTHING)
+  })
+})
+
+test('a validation holds through pushes that change neither, main merged in with its own changes included, and ends with one that does', () => {
+  inProject(({ git, commit, change }) => {
+    const withBy = START.replace('at: number', 'at: number\n  by?: string')
+    const validated = commit({ 'packages/hooks/src/start.ts': withBy, 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/hooks': 'workspace:*' } }) })
+    const waits = head => unvalidated(change(head), change(validated))
+    assert.deepEqual(unvalidated(change(validated), null), change(validated))
+    assert.deepEqual(waits(validated), NOTHING)
+
+    // Main changes the same file of the Hooks API, and the dependencies, meanwhile
+    git('switch', '-q', 'main')
+    commit({
+      'packages/hooks/src/start.ts': START.replace('export interface Started {', 'export interface Stopped {\n  why: string\n}\nexport interface Started {'),
+      'packages/hooks/src/index.ts': INDEX.replace('type Started', 'type Started, type Stopped'),
+      'packages/queue/package.json': manifest('@openagt/queue', { dependencies: { '@openagt/hooks': 'workspace:*', '@openagt/logs': 'workspace:*' } }),
+    })
+    git('switch', '-q', 'work')
+    git('merge', '-q', '-m', 'main', 'main')
+    assert.deepEqual(waits(commit({ 'README.md': 'An unrelated push\n' })), NOTHING)
+
+    // The dependency goes again, which is fine, and another comes
+    const other = commit({ 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/queue': 'workspace:*' } }) })
+    assert.deepEqual(waits(other), { api: [], dependencies: ['@openagt/logs -> @openagt/queue'] })
+
+    // The same member, in another type than the validated one
+    const moved = commit({ 'packages/hooks/src/start.ts': START.replace('export interface Started {', 'export interface Stopped {\n  why: string\n  by?: string\n}\nexport interface Started {') })
+    assert.deepEqual(waits(moved).api, ['+ start.d.ts › export interface Stopped { › by?: string;'])
+  })
+})
+
+test("the commit validated is the workflow's last answer's, and nobody else's", () => {
+  const [first, last] = ['a'.repeat(40), 'b'.repeat(40)]
+  const bot = { login: 'github-actions[bot]' }
+  assert.equal(validatedCommit([{ user: { login: 'someone' }, body: validationReply(first) }, { user: null, body: validationReply(first) }, { user: bot, body: 'Deployed.' }]), null)
+  assert.equal(validatedCommit([{ user: bot, body: validationReply(first) }, { user: bot, body: validationReply(last) }, { user: { login: 'someone' }, body: validationReply(first) }]), last)
+})
+
+test('a comment validates when its first line is /validate alone', () => {
+  for (const body of ['/validate', '/validate ', '/validate\r\n', '/validate\n\nNice.']) assert.ok(asksToValidate(body), JSON.stringify(body))
+  for (const body of ['/validated', '/validate once the name is changed', 'I will /validate', '> /validate']) assert.ok(!asksToValidate(body), JSON.stringify(body))
+})
