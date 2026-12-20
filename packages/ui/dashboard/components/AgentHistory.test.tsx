@@ -95,7 +95,7 @@ describe('AgentHistory (#785)', () => {
     renderRail(
       <AgentHistory projectId="p1" scope="p1" agents={[]} selectedAgentId={null} onSelect={() => {}} onSelectRecent={onSelectRecent} onDashboard={onDashboard} homeHref="/p1" waiting={[1, 2, 3, 4, 5, 6].map(asks)} hrefOf={route => `/${route.projectId}/${route.agentId}`} />,
     )
-    expect(screen.getByText('Waiting on you')).toBeTruthy()
+    expect(screen.getByText('Waiting on human')).toBeTruthy()
     const row = screen.getByRole('link', { name: 'Run 1 · Needs answer' })
     expect(row.getAttribute('href')).toBe('/p1/r1')
     // Two lines: the name and its age, then what it needs, in the waiting colour.
@@ -108,11 +108,11 @@ describe('AgentHistory (#785)', () => {
     expect(screen.queryByRole('link', { name: /^Run 6/ })).toBeNull()
     fireEvent.click(screen.getByRole('link', { name: '1 more' }))
     expect(onDashboard).toHaveBeenCalled()
-    // The Overview row carries the Human Queue's count.
+    // The Overview row carries the count of "Waiting on human".
     expect(screen.getByRole('link', { name: /^Overview/ }).textContent).toBe('Overview6')
   })
 
-  test('a run waiting on the person is listed once, under "Waiting on you", picked there while it is the page shown; the Log lists the others', () => {
+  test('a run waiting on the person is listed once, under "Waiting on human", picked there while it is the page shown; the Log lists the others', () => {
     const asked = { projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'ask', scope: 'run' as const, run: 'run-2', id: 'run-2:q1', words: 'Needs answer', title: 'Pick a colour', mark: 'question' as const, since: new Date().toISOString() }
     renderRail(
       <AgentHistory projectId="p1" scope="p1" agents={[agent({ intent: 'Make the cart', status: 'done' }), agent({ id: 'run-2', intent: 'Pick a colour', status: 'waiting' })]} selectedAgentId="run-2" onSelect={() => {}} waiting={[asked]} hrefOf={route => `/${route.projectId}/${route.agentId}`} />,
@@ -130,7 +130,7 @@ describe('AgentHistory (#785)', () => {
     expect(screen.queryByText('No sessions yet.')).toBeNull()
   })
 
-  test('what waits has its mark in the colour of what it needs, as the Overview\'s Human Queue says it: an answer yellow, a merge green; its words quiet', () => {
+  test('what waits has its mark in the colour of what it needs, as the Overview says it: an answer yellow, a merge green; its words quiet', () => {
     const base = { projectId: 'p1', projectName: 'p1', kind: 'waiting' as const, module: 'ask', scope: 'run' as const, since: new Date().toISOString() }
     const asked = { ...base, run: 'run-2', id: 'run-2:q1', words: 'Needs answer', title: 'Pick a colour', mark: 'question' as const }
     const merge = { ...base, module: 'github', run: 'run-3', id: 'run-3:pr', words: 'Needs merge', title: 'Fix the cart', mark: 'pull-request' as const }
@@ -183,9 +183,9 @@ describe('AgentHistory (#785)', () => {
     expect(screen.queryByRole('button', { name: '2 waiting' })).toBeNull()
   })
 
-  test('with nothing waiting there is no "Waiting on you" part', () => {
+  test('with nothing waiting there is no "Waiting on human" part', () => {
     renderRail(<AgentHistory projectId="p1" scope="p1" agents={[agent()]} selectedAgentId={null} onSelect={() => {}} />)
-    expect(screen.queryByText('Waiting on you')).toBeNull()
+    expect(screen.queryByText('Waiting on human')).toBeNull()
   })
 
   test('a row and a nav item are links to their pages: a plain click goes there in place, a Ctrl+click is the browser\'s, for a new tab', () => {

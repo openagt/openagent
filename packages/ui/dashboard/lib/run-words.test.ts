@@ -10,7 +10,7 @@ describe('a run whose agent ended its turn and waits, idle, on commands in the b
     expect(runState({ status: 'running', backgroundSince: '2026-12-14T18:10:00.000Z' }, { words: 'Needs answer' }, now)).toEqual({ state: 'waiting', word: 'Needs answer' })
     expect(runState({ status: 'running' }).state).toBe('running')
     expect(runState({ status: 'done', backgroundSince: '2026-12-14T18:10:00.000Z' }).state).toBe('done')
-    // It goes on by itself: never in "Waiting on you".
+    // It goes on by itself: never in "Waiting on human".
     expect(stateGroupOf('running')).toBe('Working')
   })
 })

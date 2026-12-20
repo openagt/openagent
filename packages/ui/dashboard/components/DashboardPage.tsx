@@ -23,7 +23,7 @@ const START = 'start'
 
 // The Overview landing page (#1139): what a new install can still set up ("Set up OpenAgent") while a step is open,
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
-// board — what needs a human (the Human Queue, `ui-card-waiting`'s card) with the notices under it, then the agents
+// board — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with the notices under it, then the agents
 // working now and the account's usage, then the other cards the installed packages declare, in two columns (#1818: the
 // queue package's AI Queue, the tickets package's hot tickets, the scheduler package's
 // Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
@@ -188,7 +188,7 @@ export function DashboardPage({
         {/* What a new install can still set up, first while a step is open (his pick): a session cannot start before its first one. */}
         {!onboardingDismissed && <OnboardingChecklist />}
         {!layoutRead ? null : editing || arranged.some(({ hidden }) => !hidden) ? (
-          // On a first visit the parts come in from the top: none is drawn under the Human Queue until it has answered, as it grows from its waiting room by more than a line.
+          // On a first visit the parts come in from the top: none is drawn under "Waiting on human" until it has answered, as it grows from its waiting room by more than a line.
           <OverviewCards arranged={arranged} under={underNeedsYou} until={needsYouWaits ? needsYou : undefined} arranging={editing ? arranging : undefined} />
         ) : (
           <>

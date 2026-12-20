@@ -99,7 +99,7 @@ describe('the jump', () => {
     box.remove()
   })
 
-  test('empty, it lists the picked project’s recent sessions, one waiting on you among them, then every project, what else waits on you and the pages', async () => {
+  test('empty, it lists the picked project’s recent sessions, one waiting on human among them, then every project, what else waits on you and the pages', async () => {
     const elsewhere: Waiting = { ...WAITING, projectId: 'blog', projectName: 'blog', run: 'r-post', title: 'Name the post' }
     draw({ scope: 'shop', waiting: [WAITING, elsewhere] })
     act(() => openJump())
@@ -107,7 +107,7 @@ describe('the jump', () => {
     expect(shown()).toEqual({
       'Recent sessions': ['Cart page', 'Pick a colour'],
       Projects: ['shop', 'blog'],
-      'Waiting on you': ['Name the post'],
+      'Waiting on human': ['Name the post'],
       Pages: ['Overview', 'Tickets', 'Settings'],
     })
     // The one waiting is drawn as it waits, among the recent ones too.
@@ -184,7 +184,7 @@ describe('the jump', () => {
     expect(document.querySelector('[data-whose]')?.textContent).toBe('All projects')
   })
 
-  test('a run waiting on you is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
+  test('a run waiting on human is marked in the colour of what it needs, as the sidebar marks it: a request to merge green, a question amber', async () => {
     const merge: Waiting = { ...WAITING, module: 'github', run: 'r-cart', words: 'Needs merge', title: 'Cart page', mark: 'pull-request' }
     draw({ waiting: [WAITING, merge] })
     act(() => openJump())
@@ -489,7 +489,7 @@ describe('the jump', () => {
     expect(details()).toBe('PluginsProjectSshopInSettingsEnter opens it.')
     fireEvent.keyDown(input, { key: 'ArrowUp' })
     expect(details()).toContain('Newest sessions')
-    expect(details()).toContain('1 waiting on you')
+    expect(details()).toContain('1 waiting on human')
     expect(details()).toMatch(/Type\s*s\s*and Enter/)
   })
 

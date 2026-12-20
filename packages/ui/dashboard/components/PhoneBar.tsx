@@ -85,7 +85,7 @@ export function PagesBar({
     <nav aria-label="Pages" data-pages-bar="" className="sticky bottom-0 z-20 flex h-(--pages-bar) shrink-0 border-t border-hairline bg-background">
       {pages && (
         <>
-          <a href={overviewHref} onClick={inPlace(onOverview)} aria-current={overviewActive ? 'page' : undefined} aria-label={waiting > 0 ? `Overview, ${waiting} waiting on you` : 'Overview'} className={item(overviewActive)}>
+          <a href={overviewHref} onClick={inPlace(onOverview)} aria-current={overviewActive ? 'page' : undefined} aria-label={waiting > 0 ? `Overview, ${waiting} waiting on human` : 'Overview'} className={item(overviewActive)}>
             <span className={pill(overviewActive)}>
               <LayoutDashboard className="size-5" aria-hidden />
               {/* The waiting pill's soft amber, on the page's colour so the icon under it does not show through, and ringed by it. */}

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/ui-card-waiting",
   "version": "0.0.1",
-  "description": "The Overview's Human Queue: what waits on the person in every project, as the modules say it through app.attention.",
+  "description": "The Overview's card \"Waiting on human\": what waits on the person in every project, as the modules say it through app.attention.",
   "license": "MIT",
   "repository": {
     "type": "git",

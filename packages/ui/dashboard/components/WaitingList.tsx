@@ -55,8 +55,8 @@ interface WaitingRow {
 }
 
 /**
- * What waits on the person, row by row, as every list of it says it (the Human Queue, the launcher's
- * "Waiting on you"): the first few, the press that shows the rest, and whether the rows are of
+ * What waits on the person, row by row, as every "Waiting on human"
+ * list says it: the first few, the press that shows the rest, and whether the rows are of
  * several projects, which only then name theirs. Every row about a run opens it; a request
  * opened anywhere else, by hand or by a session this dashboard never ran, opens on the git host.
  */
@@ -93,7 +93,7 @@ export function holdsBack(items: readonly Waiting[]): boolean {
 }
 
 /**
- * The things only a person can clear (#632/#1139), one row each, as the Human Queue
+ * The things only a person can clear (#632/#1139), one row each, as "Waiting on human"
  * lists them: what is needed, by the sidebar's waiting hexagon in its colour, the
  * run's name as the sidebar says it, then what it is about, its project, how long ago, and an arrow
  * to where the row goes. A row is one line that lights up under the pointer, with no rule between

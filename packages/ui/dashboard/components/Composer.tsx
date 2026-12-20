@@ -156,7 +156,7 @@ export const Composer = forwardRef<ComposerHandle, {
   /**
    * The notes go under the box's row, in the page's flow, where the page has something of its own right above the box (the
    * Overview: a card, or Customize): above, a note would be drawn across them, and laid over what follows the box, it would
-   * hide that (the Human Queue's heading and first row). The box stays where it is; what follows it moves down.
+   * hide that (the heading and first row of "Waiting on human"). The box stays where it is; what follows it moves down.
    */
   notesUnder?: boolean | undefined
   /** What the caller says about the box: laid over the page above it with the box's own notes,
