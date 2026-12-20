@@ -216,7 +216,7 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
           if (!overflows) viewport.current?.scrollBy({ top: event.deltaY })
         }}
       >
-        <span aria-hidden data-testid="prompt-rail-surface" className={cn(MENU_SURFACE_CLASS, 'pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-150 group-data-open/rail:opacity-100 motion-reduce:transition-none')} />
+        <span aria-hidden data-testid="prompt-rail-surface" className={cn(MENU_SURFACE_CLASS, 'pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-140 group-data-open/rail:opacity-100 motion-reduce:transition-none')} />
         <Arrow previous to={before} reach={width >= ARROWS_REACH} onJump={jump} />
         <div
           ref={scroller}
