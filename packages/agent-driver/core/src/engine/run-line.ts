@@ -28,6 +28,7 @@ export const RUN_FLAGS = {
   driver: { type: 'string' },
   publish: { type: 'string' },
   attach: { type: 'string' },
+  task: { type: 'string' },
   image: { type: 'string', multiple: true },
   file: { type: 'string', multiple: true },
   started: { type: 'string' },
@@ -87,6 +88,7 @@ export function readRunLine(args: string[]): RunLine {
     if (values.driver !== undefined) throw new UsageError('--resume takes no --driver: a run continues on the coding agent its record names')
     if (values.id !== undefined) throw new UsageError('--resume takes no --id: a run continues under its own')
     if (values.attach !== undefined) throw new UsageError('--resume takes no --attach: a text is handed over with a run\'s first prompt only')
+    if (values.task !== undefined) throw new UsageError('--resume takes no --task: a run is named as it first starts')
     if (values.started !== undefined) throw new UsageError('--resume takes no --started: a run continues from the start its record names')
     if (values.base !== undefined) throw new UsageError('--resume takes no --base: a run continues on its own branch')
     if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a run continues into the branch its record names')
@@ -117,6 +119,7 @@ export function readRunLine(args: string[]): RunLine {
   if (notAFile !== undefined) throw new UsageError(`--file names a file of the file store, like <sha256>/report.pdf: not ${JSON.stringify(notAFile)}`)
   if (files.length > 0 && values.answer !== undefined) throw new UsageError('--answer takes no --file: files go with a text')
   if (values.attach !== undefined && !values.attach.trim()) throw new UsageError('--attach needs a text')
+  if (values.task !== undefined && !values.task.trim()) throw new UsageError('--task needs a text')
   const projects = values.projects !== undefined ? projectsFlag(values.projects) : undefined
   if (values.started !== undefined && (values.id === undefined || Number.isNaN(Date.parse(values.started)))) throw new UsageError('--started is the time a run spawned with --id was asked for, like 2026-10-09T10:00:00.000Z')
   if (values.resume === undefined && positionals[0] === undefined) throw new UsageError('expected 1 argument(s), got 0')

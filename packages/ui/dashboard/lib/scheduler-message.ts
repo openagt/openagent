@@ -9,7 +9,8 @@ import { fromScheduler } from './who-acted.js'
 // as it was sent. update-tickets' check says an issue that changed, or a pull request that merged and the tickets it
 // closes, a line each. Under `On GitHub, you were handed these and have not cleared them:`, the words an ended session
 // is woken for, which it was handed before (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: the chat
-// says how many, no more, as the session's Owed on GitHub list names them.
+// says how many, no more, as the session's Owed on GitHub list names them. work-queue's check prints the queue's open
+// entries, a JSON list of texts: its session works the first.
 
 /** Where an item is: a pull request, an issue or a discussion by its number, or a file and its line; and its address on GitHub. */
 export interface NewsPlace {
@@ -33,6 +34,8 @@ export type NewsItem =
   | { kind: 'changed'; place: NewsPlace; title: string }
   /** A pull request that merged, update-tickets' check's: who merged it, when GitHub says, its title, and the titles of the tickets it closes. */
   | { kind: 'merged'; login?: string; place: NewsPlace; title: string; tickets: string[] }
+  /** The queue's entry a `/work-queue` session works, the first of those its check printed, as it is written, and how many more it printed after it; `cut` when there were more than its message holds. */
+  | { kind: 'queued'; entry: string; more: number; cut?: true }
   /** Words the agent was handed before and has not cleared, said again as its ended session is woken for them: no news. */
   | { kind: 'owed' }
 
@@ -189,6 +192,23 @@ function threadItem(line: string, thread: { label: string; url: string }): NewsI
 /** A comment of the reminder, its words after it on the line. */
 const owedItem = (line: string): NewsItem | undefined => (OWED.test(line) ? { kind: 'owed' } : undefined)
 
+/** The line that ends a long print the scheduler cut after a whole line (`scheduled-agents`' `check.ts`): a list cut so misses its end. */
+const CUT = /,?\n\(cut: the check printed .*\)$/
+
+/** The queue's entries work-queue's check printed, as the one its session works: undefined when they read as no list of entries. */
+function queuedItem(printed: string): NewsItem[] | undefined {
+  const cut = CUT.test(printed)
+  let entries: unknown
+  try {
+    entries = JSON.parse(cut ? printed.replace(CUT, ']') : printed)
+  } catch {
+    return undefined
+  }
+  if (!Array.isArray(entries) || !entries.every(entry => typeof entry === 'string')) return undefined
+  const [entry, ...rest] = entries as string[]
+  return entry !== undefined ? [{ kind: 'queued', entry: entry.trim(), more: rest.length, ...(cut ? { cut: true as const } : {}) }] : undefined
+}
+
 /**
  * What the scheduler's message `e` brought, as items, when it is the scheduler's and its text reads as such: a new session's by what its check found, a session it went on with by its
  * prompt, a working one by the message it was handed.
@@ -198,7 +218,8 @@ export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   const event = e.event
   const sent = event.type === 'steered' ? event.text : event.found !== undefined ? event.found : event.prompt
   const opening = OPENING.exec(sent)
-  const items = newsItems(opening ? sent.slice(opening.index + opening[0].length) : sent)
+  const printed = opening ? sent.slice(opening.index + opening[0].length) : sent
+  const items = schedulerCommand(e) === 'work-queue' ? queuedItem(printed) : newsItems(printed)
   return items !== undefined ? { items } : undefined
 }
 
