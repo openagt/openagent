@@ -77,7 +77,7 @@ export function AgentOnEntry({ projectId, agent }: { projectId: string; agent: M
           />
         }
       >
-        {asking ? 'Waiting on you' : 'An agent is on it'}
+        {asking ? 'Waiting on human' : 'An agent is on it'}
         {Number.isFinite(since) && ` · ${formatDuration(Date.now() - since)}`}
       </TooltipTrigger>
       <TooltipContent>{asking ? 'The agent on this entry asks you something: open it' : 'An agent is working on this entry: open it'}</TooltipContent>

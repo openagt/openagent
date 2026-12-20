@@ -21,15 +21,15 @@ export { waitingKey } from './keys.js'
 // `AppContext.runs`). Each is said in the hook's shape, by the module it is whose. #627 notifications ride this whole set.
 
 /**
- * One thing waiting on the person, as every list of them shows it (the Human Queue, a project's
- * "Waiting on you", the sidebar, the notifications): a `waiting` item of `app.attention`, with the
+ * One thing waiting on the person, as every list of them shows it ("Waiting on human" on the Overview
+ * and in the sidebar, the notifications): a `waiting` item of `app.attention`, with the
  * project it is in.
  */
 export interface Waiting extends Attention {
   kind: 'waiting'
   projectId: string
   projectName: string
-  /** A session with no project's: the projects it is listed under (`projects-under.ts`), by id, whose "Waiting on you" says it too. */
+  /** A session with no project's: the projects it is listed under (`projects-under.ts`), by id, whose "Waiting on human" says it too. */
   under?: string[]
 }
 
@@ -122,7 +122,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
 /**
  * What waits on the person in the sessions with no project, whose home is `home`: what the modules
  * say of the ones that wait, as a session's question. They are in no project's list, so nothing
- * said they waited: not "Waiting on you", not its count, not a notification.
+ * said they waited: not "Waiting on human", not its count, not a notification.
  */
 async function sessionsWaiting(home: string, projects: readonly ProjectSummary[], deps: WaitingDeps, hooks: Hooks): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
   const live = (deps.agents ?? contextRuns)(undefined).catch(() => undefined)

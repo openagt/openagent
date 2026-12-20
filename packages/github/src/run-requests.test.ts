@@ -6,7 +6,7 @@ import { runRequestsOpen } from './pulls.js'
 import type { Request } from './requests.js'
 
 // A request a session just opened is on its record, and its page reads it by its branch at once:
-// "Waiting on you" says it then too, not once the project's listing of open requests has it.
+// "Waiting on human" says it then too, not once the project's listing of open requests has it.
 
 const NOW = Date.parse('2026-12-04T03:00:00Z')
 

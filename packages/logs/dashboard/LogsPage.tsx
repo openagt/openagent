@@ -110,7 +110,7 @@ const NOTHING_READ: Read = { rows: [], failed: [] }
 /** The states a chip picks, in this order: what waits on the person, what is going, then how runs ended. */
 const STATES = ['waiting', 'running', 'background', 'paused', 'done', 'merged', 'stopped', 'failed']
 
-/** A chip's word for a state: what waits on the person is "Waiting", as the sidebar's "Waiting on you"; any other the state's own word. */
+/** A chip's word for a state: what waits on the person is "Waiting", as the sidebar's "Waiting on human"; any other the state's own word. */
 function chipWord(state: string): string {
   const word = state === 'waiting' ? 'waiting' : runWord(state)
   return word[0]!.toUpperCase() + word.slice(1)
@@ -118,13 +118,13 @@ function chipWord(state: string): string {
 
 /**
  * How much of a run's work still waits before it leaves this machine, as a fact of its line after
- * what it needs, which its item of "Waiting on you" says ("Needs commit"): "2 files", "1 commit".
+ * what it needs, which its item of "Waiting on human" says ("Needs commit"): "2 files", "1 commit".
  */
 export function leftParts(need: WaitingItem | undefined): string[] {
   return (need?.mark === 'changes' || need?.mark === 'branch') && need.detail !== undefined ? [need.detail] : []
 }
 
-/** How a row stands: by the sidebar's rule ({@link runState}), given what waits on the person for its run, the sidebar's "Waiting on you". */
+/** How a row stands: by the sidebar's rule ({@link runState}), given what waits on the person for its run, the sidebar's "Waiting on human". */
 type Standing = ReturnType<typeof runState>
 
 /** The runs in order, cut into their days, each day with what its runs cost together. */
@@ -234,7 +234,7 @@ export function LogsPage({ projects }: UiPageProps) {
   const read = { ...recorded, rows: oneRowPerRun(withLiveRuns(recorded.rows, live)) }
   // The runs the dashboard lists show while the records are read; with none of those, the list waits for the records.
   const state: ReadState = recordedState === 'unknown' ? (read.rows.length > 0 ? liveState : 'unknown') : liveState === 'kept' ? 'kept' : recordedState
-  // What waits on the person, every project's, as the shell read it for the sidebar's "Waiting on you": a run there waits here too, in its words.
+  // What waits on the person, every project's, as the shell read it for the sidebar's "Waiting on human": a run there waits here too, in its words.
   // Newest last, so a run that waits on two things is said by its newest.
   const needs = new Map([...useWaiting().all.items].reverse().flatMap(item => (item.scope === 'run' && item.run !== undefined ? [[`${item.projectId}/${item.run}`, item] as const] : [])))
   const needOf = (row: RunRow): WaitingItem | undefined => needs.get(`${row.in ?? row.project.id}/${row.card.id}`)
@@ -306,7 +306,7 @@ export function LogsPage({ projects }: UiPageProps) {
                 {days.map(({ day, rows, cost }) => (
                   <PanelGroup key={day} title={day} {...(cost > 0 ? { count: dollars(cost) } : {})}>
                     {rows.map(row => ({ ...row, standing: standingOf(row), need: needOf(row) })).map(({ project, in: home, copies, card, standing, need }) => {
-                      // A run waiting on the person is in the colour of what it needs, as "Waiting on you" and the Overview say it.
+                      // A run waiting on the person is in the colour of what it needs, as "Waiting on human" and the Overview say it.
                       const tone = standing.state === 'waiting' && need !== undefined ? waitingTone(need) : undefined
                       return (
                       <PanelRow

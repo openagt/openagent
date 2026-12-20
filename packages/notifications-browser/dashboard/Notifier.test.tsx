@@ -56,7 +56,7 @@ describe('the notifier', () => {
     waiting('fresh', [question('r1')])
     await waitFor(() => expect(callComputer).toHaveBeenCalledWith('kinds', {}))
     waiting('fresh', [question('r1'), question('r2')])
-    await waitFor(() => expect(made.map(each => each.title)).toEqual(['Human Queue · p']))
+    await waitFor(() => expect(made.map(each => each.title)).toEqual(['Waiting on human · p']))
     made[0]!.click()
     expect(host.openAgent).toHaveBeenCalledWith('p', 'r2')
   })
@@ -71,10 +71,10 @@ describe('the notifier', () => {
     await act(async () => {})
     expect(made).toEqual([])
     waiting('fresh', [question('r1'), question('r2')])
-    await waitFor(() => expect(made.map(each => each.title)).toEqual(['Human Queue · p']))
+    await waitFor(() => expect(made.map(each => each.title)).toEqual(['Waiting on human · p']))
   })
 
-  test('with the Human Queue switched off, nothing is told', async () => {
+  test('with Waiting on human switched off, nothing is told', async () => {
     kinds = { waiting: false, activity: false }
     const { waiting } = render()
     await waitFor(() => expect(callComputer).toHaveBeenCalled())

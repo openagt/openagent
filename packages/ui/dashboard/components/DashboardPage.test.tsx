@@ -20,11 +20,11 @@ vi.mock('./ModuleCards.js', async () => {
   )
   // The card of what needs the person, a package's as ui-card-waiting's is.
   const queue = (
-    <Section title="Human Queue">
+    <Section title="Waiting on human">
       <div>what waits on you</div>
     </Section>
   )
-  const waiting = { id: 'human-queue', label: 'Human Queue', order: 5, width: '2/3', minWidth: '1/2', needsYou: true, node: queue }
+  const waiting = { id: 'waiting-on-human', label: 'Waiting on human', order: 5, width: '2/3', minWidth: '1/2', needsYou: true, node: queue }
   // The coding agents' package's usage card, a half wide, after the agents at work.
   const usage = { id: '@x/usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', node: <div>usage</div> }
   // A package's card a third wide, beside the Overview's own.
@@ -54,7 +54,7 @@ const show = (...args: Parameters<typeof overview>) => render(overview(...args))
 const drawn = () => [...document.querySelectorAll<HTMLElement>('[data-card]')].map(el => ({ id: el.dataset['card'], spans: el.className }))
 
 /** Every card's id, in the cards' own order. */
-const ALL = ['start', 'human-queue', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']
+const ALL = ['start', 'waiting-on-human', 'working', '@x/usage', '@x/notes/recent', '@x/tickets/hot']
 
 beforeEach(() => {
   working = []
@@ -70,7 +70,7 @@ describe('the Overview', () => {
   test('with no layout picked, the cards stand in their own order and widths; the agents at work show even while none works', async () => {
     working = []
     show()
-    await screen.findByText('Human Queue')
+    await screen.findByText('Waiting on human')
     expect(drawn().map(card => card.id)).toEqual(ALL)
     expect(screen.getByText('No agent is at work.')).toBeTruthy()
     // Two columns once the page has the room: what needs the person two thirds wide, what is at work
@@ -94,7 +94,7 @@ describe('the Overview', () => {
     cleanup()
     // With a project picked, only that project's agents count.
     show('p2')
-    await screen.findByText('Human Queue')
+    await screen.findByText('Waiting on human')
     expect(screen.queryByText('working on r1')).toBeNull()
     cleanup()
     // A session with no project counts in each project it has a copy of.
@@ -103,7 +103,7 @@ describe('the Overview', () => {
     expect(await screen.findByText('working on s1')).toBeTruthy()
     cleanup()
     show('p1')
-    await screen.findByText('Human Queue')
+    await screen.findByText('Waiting on human')
     expect(screen.queryByText('working on s1')).toBeNull()
   })
 
@@ -130,11 +130,11 @@ describe('the Overview', () => {
     working = []
     prefs.value = {
       onboardingDismissed: true,
-      overviewLayouts: { '*': [{ id: '@x/tickets/hot', width: '1/3' }, { id: '@x/usage', hidden: true }, { id: 'human-queue', width: '1/4' }, { id: 'gone' }, { id: '@x/notes/recent', width: '1/4' }] },
+      overviewLayouts: { '*': [{ id: '@x/tickets/hot', width: '1/3' }, { id: '@x/usage', hidden: true }, { id: 'waiting-on-human', width: '1/4' }, { id: 'gone' }, { id: '@x/notes/recent', width: '1/4' }] },
     }
     show()
-    await screen.findByText('Human Queue')
-    expect(drawn().map(card => card.id)).toEqual(['@x/tickets/hot', 'human-queue', '@x/notes/recent', 'start', 'working'])
+    await screen.findByText('Waiting on human')
+    expect(drawn().map(card => card.id)).toEqual(['@x/tickets/hot', 'waiting-on-human', '@x/notes/recent', 'start', 'working'])
     expect(screen.queryByText('usage')).toBeNull()
     expect(drawn()[0]!.spans).toContain('@4xl:basis-[calc(33.333%_-_1.333rem)]')
     // What needs the person fits half at the narrowest: a quarter is passed over for its own width, two thirds.
@@ -144,14 +144,14 @@ describe('the Overview', () => {
 
   test("a project's layout is its own; a project never arranged is laid out as all projects are", async () => {
     working = []
-    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: 'human-queue' }], p1: [{ id: '@x/tickets/hot' }] } }
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: 'waiting-on-human' }], p1: [{ id: '@x/tickets/hot' }] } }
     show('p1')
-    await screen.findByText('Human Queue')
+    await screen.findByText('Waiting on human')
     expect(drawn()[0]!.id).toBe('@x/tickets/hot')
     cleanup()
     show('p2')
-    await screen.findByText('Human Queue')
-    expect(drawn()[0]!.id).toBe('human-queue')
+    await screen.findByText('Waiting on human')
+    expect(drawn()[0]!.id).toBe('waiting-on-human')
   })
 
   test('the page has no header: its name is said to a screen reader only, and Customize is a press named by its label', async () => {
@@ -177,14 +177,14 @@ describe('the Overview', () => {
     expect(screen.queryByRole('group', { name: 'Width of Prompt box' })).toBeNull()
     const saved = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true }[]> }).overviewLayouts['*']!
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Prompt box: arrow keys' }), { key: 'ArrowDown' })
-    expect(saved().map(place => place.id).slice(0, 2)).toEqual(['human-queue', 'start'])
+    expect(saved().map(place => place.id).slice(0, 2)).toEqual(['waiting-on-human', 'start'])
     fireEvent.click(screen.getByRole('button', { name: 'Take Prompt box off the page' }))
     expect(saved()[0]).toEqual({ id: 'start', hidden: true })
     cleanup()
     // Off the page it is not drawn; + puts it back first, where it stood.
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': saved() } }
     show()
-    await screen.findByText('Human Queue')
+    await screen.findByText('Waiting on human')
     expect(screen.queryByText('the box')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Customize' }))
     fireEvent.click(screen.getByRole('button', { name: 'Add Prompt box' }))
@@ -195,10 +195,10 @@ describe('the Overview', () => {
   test('the notices stand under what needs the person, and with that card off the page under the box', async () => {
     const place = (): string[] => [...document.querySelector('[data-card]')!.parentElement!.children].map(el => (el.hasAttribute('data-card') ? el.getAttribute('data-card')! : 'notices')).slice(0, 3)
     show()
-    await screen.findByText('Human Queue')
-    expect(place()).toEqual(['start', 'human-queue', 'notices'])
+    await screen.findByText('Waiting on human')
+    expect(place()).toEqual(['start', 'waiting-on-human', 'notices'])
     cleanup()
-    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, ...(id === 'human-queue' ? { hidden: true } : {}) })) } }
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': ALL.map(id => ({ id, ...(id === 'waiting-on-human' ? { hidden: true } : {}) })) } }
     show()
     await screen.findByText('the box')
     expect(place()).toEqual(['start', 'notices', 'working'])
@@ -211,7 +211,7 @@ describe('the Overview', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     expect(screen.getByRole('status').textContent).toMatch(/Arranging the layout for alpha/)
     // Every shown card has its bar; the agents at work, though none works, are there to be placed.
-    expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Prompt box', 'Human Queue', 'At work', 'Hot tickets'])
+    expect(screen.getAllByRole('toolbar').map(bar => bar.getAttribute('aria-label'))).toEqual(['Usage', 'Prompt box', 'Waiting on human', 'At work', 'Hot tickets'])
     // The card hidden waits in the tray.
     const tray = within(screen.getByRole('region', { name: 'Cards not on the page' }))
     expect(tray.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Notes'])
@@ -222,15 +222,15 @@ describe('the Overview', () => {
     fireEvent.click(widths.getByRole('button', { name: 'Full' }))
     expect(saved()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot', width: '1' })
     // ✕ takes a card off the page.
-    fireEvent.click(screen.getByRole('button', { name: 'Take Human Queue off the page' }))
-    expect(saved()['p1']!.find(place => place.id === 'human-queue')).toEqual({ id: 'human-queue', hidden: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Take Waiting on human off the page' }))
+    expect(saved()['p1']!.find(place => place.id === 'waiting-on-human')).toEqual({ id: 'waiting-on-human', hidden: true })
     // + brings one back, where it stood.
     fireEvent.click(tray.getByRole('button', { name: 'Add Notes' }))
     expect(saved()['p1']![1]).toEqual({ id: '@x/notes/recent' })
     // The arrow keys on a card's handle move it among the cards on the page: Usage passes the box.
     // (Each press here is read against the layout the page started with: the stand-in preferences do not change.)
     fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
-    expect(saved()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'start', '@x/usage', 'human-queue', 'working', '@x/tickets/hot'])
+    expect(saved()['p1']!.map(place => place.id)).toEqual(['@x/notes/recent', 'start', '@x/usage', 'waiting-on-human', 'working', '@x/tickets/hot'])
     // Back to the all-projects layout: the project's own is forgotten, and the other layouts stay.
     fireEvent.click(screen.getByRole('button', { name: 'Use the all-projects layout' }))
     expect(saved()).toEqual({ '*': [{ id: '@x/usage' }] })
@@ -348,7 +348,7 @@ describe('the Overview', () => {
     window.removeEventListener('error', caught)
     expect(thrown).toEqual([])
     expect(prefs.updatePreferences).not.toHaveBeenCalled()
-    expect(drawn().map(card => card.id)).toEqual(['start', 'human-queue', 'working', '@x/usage', '@x/notes/recent'])
+    expect(drawn().map(card => card.id)).toEqual(['start', 'waiting-on-human', 'working', '@x/usage', '@x/notes/recent'])
   })
 
   test('a card dragged on the page leaves the page still, shows where it lands, and moves only when dropped', async () => {
@@ -358,14 +358,14 @@ describe('the Overview', () => {
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     const before = drawn().map(card => card.id)
     fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
-    fireEvent.dragOver(document.querySelector('[data-card="human-queue"]')!, { ...transfer, clientX: 0 })
+    fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, clientX: 0 })
     // Nothing has moved; the bar says where it goes.
     expect(drawn().map(card => card.id)).toEqual(before)
-    expect(document.querySelector('[data-card="human-queue"] [data-drop="before"]')).toBeTruthy()
+    expect(document.querySelector('[data-card="waiting-on-human"] [data-drop="before"]')).toBeTruthy()
     expect(prefs.updatePreferences).not.toHaveBeenCalled()
-    fireEvent.drop(document.querySelector('[data-card="human-queue"]')!, transfer)
+    fireEvent.drop(document.querySelector('[data-card="waiting-on-human"]')!, transfer)
     const order = (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string }[]> }).overviewLayouts['*']!.map(place => place.id)
-    expect(order).toEqual(['start', '@x/notes/recent', 'human-queue', 'working', '@x/usage', '@x/tickets/hot'])
+    expect(order).toEqual(['start', '@x/notes/recent', 'waiting-on-human', 'working', '@x/usage', '@x/tickets/hot'])
   })
 
   test('the cards slide to their places after a drag, never after a key or a press, nor under reduced motion', async () => {
@@ -382,14 +382,14 @@ describe('the Overview', () => {
       expect(slide).not.toHaveBeenCalled()
       const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
       fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
-      fireEvent.dragOver(document.querySelector('[data-card="human-queue"]')!, { ...transfer, clientX: 0 })
-      fireEvent.drop(document.querySelector('[data-card="human-queue"]')!, transfer)
+      fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, clientX: 0 })
+      fireEvent.drop(document.querySelector('[data-card="waiting-on-human"]')!, transfer)
       expect(slide).toHaveBeenCalledTimes(1)
       // Under reduced motion a drag moves the cards with no slide.
       window.matchMedia = reduced
       fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
-      fireEvent.dragOver(document.querySelector('[data-card="human-queue"]')!, { ...transfer, clientX: 0 })
-      fireEvent.drop(document.querySelector('[data-card="human-queue"]')!, transfer)
+      fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, clientX: 0 })
+      fireEvent.drop(document.querySelector('[data-card="waiting-on-human"]')!, transfer)
       expect(slide).toHaveBeenCalledTimes(1)
       expect(prefs.updatePreferences).toHaveBeenCalledTimes(4)
     } finally {
@@ -441,10 +441,10 @@ describe('the Overview', () => {
     }
   })
 
-  test('on a first visit nothing is drawn under the Human Queue until it has answered, so nothing is pushed when it does', async () => {
+  test('on a first visit nothing is drawn under Waiting on human until it has answered, so nothing is pushed when it does', async () => {
     const { rerender } = show(null, { waiting: false, active: false }, false)
-    await screen.findByText('Human Queue')
-    expect(drawn().map(card => card.id)).toEqual(['start', 'human-queue'])
+    await screen.findByText('Waiting on human')
+    expect(drawn().map(card => card.id)).toEqual(['start', 'waiting-on-human'])
     rerender(overview())
     await waitFor(() => expect(drawn().map(card => card.id)).toEqual(ALL))
   })

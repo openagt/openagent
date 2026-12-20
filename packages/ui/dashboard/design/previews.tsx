@@ -608,7 +608,7 @@ function Panels() {
           onClick={() => {}}
         />
       </PanelGroup>
-      <PanelGroup title="Human Queue: the press at rest">
+      <PanelGroup title="Waiting on human: the press at rest">
         <PanelRow
           state={<StateCell state="waiting" />}
           title="A row whose press is what the person comes for"

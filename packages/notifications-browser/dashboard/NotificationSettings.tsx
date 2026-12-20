@@ -18,7 +18,7 @@ function kindSaid(about: string, permission: Permission): string {
 }
 
 const KINDS: { kind: Kind; label: string; about: string }[] = [
-  { kind: 'waiting', label: 'Human Queue', about: 'An agent awaiting your answer, or a PR ready to review.' },
+  { kind: 'waiting', label: 'Waiting on human', about: 'An agent awaiting your answer, or a PR ready to review.' },
   { kind: 'activity', label: 'New activity', about: 'An agent starts or finishes.' },
 ]
 

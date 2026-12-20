@@ -39,7 +39,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/saved-prompts' },
   // How a text in markdown looks, wherever the dashboard shows one.
   { package: '@openagt/ui-renderer-markdown', for: 'computer' },
-  // The Overview's Human Queue: what waits on the person, in every project.
+  // The Overview's "Waiting on human": what waits on the person, in every project.
   { package: '@openagt/ui-card-waiting', for: 'computer' },
   // The person's name and picture, Settings › Profile.
   { package: '@openagt/user-info', for: 'computer' },

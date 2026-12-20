@@ -4,11 +4,12 @@ name: Architecture
 # new @openagt/* dependency. scripts/architecture-check.mjs says what counts. `architecture` is in the
 # required checks of main's branch protection: without that, a red one stops no merge.
 #
-# On pull_request_target, not pull_request: GitHub then runs main's copy of this file, so a pull request
-# cannot edit its own check away. It also runs with the project's token, so no step may install or run
-# anything of the pull request: main is what is checked out, and the script only reads the other's files.
+# On pull_request: GitHub blocks pull_request_target on public repositories, unless an admin allows it by
+# an Actions policy. So the copy of this file that runs is the pull request's own: one that edits this file
+# can edit its check away, and its diff shows it. The script is main's: main is what is checked out, and
+# the script only reads the pull request's files.
 on:
-  pull_request_target:
+  pull_request:
     # `edited` too: a pull request moved to another base branch changes other things than before
     types: [ opened, synchronize, reopened, edited ]
   issue_comment:
@@ -23,7 +24,7 @@ env:
 jobs:
   # The check, by this name. Never skipped on a pull request: GitHub takes a skipped check for a passed one.
   architecture:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

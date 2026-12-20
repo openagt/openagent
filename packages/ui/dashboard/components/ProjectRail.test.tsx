@@ -64,8 +64,8 @@ describe('ProjectRail', () => {
 
   test('a project says how many things wait on you there, an agent at work, and what is wrong with it', () => {
     const { rail } = renderRail({ waiting: [item('app-1'), item('app-1'), item('__sessions__', ['app-1', 'site-2'])], workingIn: new Set(['site-2']) })
-    expect(rail.getByRole('link', { name: 'app, 3 waiting on you' }).textContent).toBe('AP3')
-    const site = rail.getByRole('link', { name: 'my-site, 1 waiting on you, an agent is working' })
+    expect(rail.getByRole('link', { name: 'app, 3 waiting on human' }).textContent).toBe('AP3')
+    const site = rail.getByRole('link', { name: 'my-site, 1 waiting on human, an agent is working' })
     expect(site.querySelector('.bg-danger')).not.toBeNull()
   })
 

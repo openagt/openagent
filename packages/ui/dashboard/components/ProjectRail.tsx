@@ -112,7 +112,7 @@ export function ProjectRail({
             return (
               <RailPress
                 key={project.id}
-                label={`${name}${count > 0 ? `, ${count} waiting on you` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
+                label={`${name}${count > 0 ? `, ${count} waiting on human` : ''}${workingIn.has(project.id) ? ', an agent is working' : ''}`}
                 name={name}
                 lit={!pending && !settingsShown && scope === project.id}
                 href={projectHref(project.id)}

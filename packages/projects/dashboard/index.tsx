@@ -34,7 +34,7 @@ export default defineUiModule({
       { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderSearch, order: 60, View: RepoFolders },
       // A project's first tab: the project itself, its name, logo and repos, and Remove project at its foot.
       { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, View: ProjectSettings },
-      // Right after the Human Queue (5, two thirds wide), in the third beside it.
+      // Right after "Waiting on human" (5, two thirds wide), in the third beside it.
       { place: 'overview.card', id: 'project-info', label: 'Projects', order: 6, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
     ],
     'ui.action': [

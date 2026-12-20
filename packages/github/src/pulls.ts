@@ -695,7 +695,7 @@ const OPEN_PRS_TTL_MS = 20_000
 const OPEN_PRS_FIRST_MS = 15_000
 
 /**
- * The cached form of {@link openPrs} (#1028), for the Human Queue: it asked the git host at every
+ * The cached form of {@link openPrs} (#1028), for "Waiting on human": it asked the git host at every
  * poll of every page that shows it, and the page waited. The first ask waits for the answer; after
  * that the list last read answers at once and is read again behind it once it is
  * {@link OPEN_PRS_TTL_MS} old. A request opened or merged here is read again at once
@@ -725,7 +725,7 @@ const runRequestAsked = new Map<string, number>()
  * The open requests the project's runs' records name that its listing of open ones (`listed`) does
  * not have yet, as the newest read of each says: a request a session opened is on its record, and
  * its page reads it by its branch, at once, while the listing is read again only once it is 20 s
- * old, and GitHub lists a new request a few seconds late. So "Waiting on you" says it the moment
+ * old, and GitHub lists a new request a few seconds late. So "Waiting on human" says it the moment
  * the session's page does. A request no read has yet, of a run working or ended in the last
  * {@link RUN_REQUEST_RECENT_MS}, is read by its branch now.
  */

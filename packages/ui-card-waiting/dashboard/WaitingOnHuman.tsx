@@ -12,14 +12,14 @@ import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceS
  * card waits in a sentence's room, not saying that nothing waits; while it is only an earlier
  * visit's, the card is faded.
  */
-export function HumanQueue(_: UiCardProps) {
+export function WaitingOnHuman(_: UiCardProps) {
   const host = useModuleHost()
   // Not cut down to the projects the card is given: a session with no project is of none of them,
   // and its question was left out of the card while the sidebar and the page's count had it.
   const { items: shown, state } = useWaiting()
   return (
     <FadeWhileStale stale={state === 'kept'} className="flex flex-col *:flex-1">
-      <PanelGroup bare title="Human Queue" count={holdsBack(shown) ? shown.length : undefined}>
+      <PanelGroup bare title="Waiting on human" count={holdsBack(shown) ? shown.length : undefined}>
         <PartDescription>Agents awaiting your approval, review, or input</PartDescription>
         <Slot of={{ state, value: shown }} shape={<SentenceShape />}>
           {() =>

@@ -64,7 +64,7 @@ export function inBackground(since: string, now: number = Date.now()): string {
 /**
  * How a run stands, as every row of it says it, the one rule for them: the state its mark draws
  * ({@link runCell}) and the word its line opens with. A run something waits on the person for (an
- * item of "Waiting on you": its question, its files to commit, its pull request to merge) waits, in
+ * item of "Waiting on human": its question, its files to commit, its pull request to merge) waits, in
  * that item's words; else a run still going says so, in the background since when its agent's turn
  * ended on commands it waits on there; else one whose pull request merged is merged, however it
  * ended; else it is as it ended.
@@ -76,10 +76,10 @@ export function runState(run: { status: string; saving?: boolean | undefined; me
 }
 
 /** The groups a list of runs cut by state has, in their order. */
-export const STATE_GROUPS = ['Working', 'Waiting on you', 'Done'] as const
+export const STATE_GROUPS = ['Working', 'Waiting on human', 'Done'] as const
 
 /** The group of {@link STATE_GROUPS} a run of `status` stands in: one that failed or was stopped is done too; one paused for an update goes on by itself. */
 export function stateGroupOf(status: string): (typeof STATE_GROUPS)[number] {
   if (status === 'running' || status === 'paused') return 'Working'
-  return status === 'waiting' ? 'Waiting on you' : 'Done'
+  return status === 'waiting' ? 'Waiting on human' : 'Done'
 }
