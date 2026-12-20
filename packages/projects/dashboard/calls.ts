@@ -24,9 +24,6 @@ export const addProject = (host: Pick<ModuleHost, 'callComputer'>, path: string)
 /** Start a project from a name: an empty repository in `~/projects/<name>`. */
 export const newProject = (host: Pick<ModuleHost, 'callComputer'>, name: string) => server(host).newProject({ name })
 
-/** Where what was typed would be cloned to, or why it is no address. */
-export const cloneTargetFor = (host: Pick<ModuleHost, 'callComputer'>, address: string) => server(host).cloneTargetFor({ address })
-
 /** Clone the repository at `address` and add it as a project, however long the clone takes. */
 export const addFromAddress = (host: Pick<ModuleHost, 'callComputer'>, address: string) => untilAnswered(() => server(host).addFromAddress({ address }))
 

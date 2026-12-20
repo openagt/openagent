@@ -1,5 +1,5 @@
 // What adding a project does to the folder, said before the person adds it: in the dialog "Add
-// your first project" opens, under the trust question it asks.
+// your first project" opens, under where a project starts from.
 export function AddProjectEffects() {
   const code = 'rounded-sm bg-muted px-1 font-mono'
   return (
