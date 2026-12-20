@@ -60,7 +60,7 @@ const capture = async (way: 'Page') => {
 }
 
 beforeEach(() => {
-  account = { login: 'suleimansh', attach: true, version: '0.1.14' }
+  account = { login: 'suleimansh', version: '0.1.14' }
   outcome = POSTED
   callComputer.mockClear()
   vi.mocked(canShare).mockReturnValue(false)
@@ -211,14 +211,14 @@ test('the panel says which account the report goes out as, that the repository i
 })
 
 test('posted as an account that is not theirs, the panel says the text will name them', async () => {
-  account = { login: 'suleimansh-agent', reporter: { name: 'Suleiman Shahbari' }, attach: true, version: '0.1.14' }
+  account = { login: 'suleimansh-agent', reporter: { name: 'Suleiman Shahbari' }, version: '0.1.14' }
   mount()
   fireEvent.click(press())
   await waitFor(() => expect(panel().textContent).toContain('Posts as @suleimansh-agent, naming you · the repository is public'))
 })
 
 test('with no GitHub account in OpenAgent, Post is off and the panel says where one is added', async () => {
-  account = { attach: true, version: '0.1.14' }
+  account = { version: '0.1.14' }
   mount()
   fireEvent.click(press())
   const accounts = await within(panel()).findByRole('link', { name: 'Settings › Accounts' })
@@ -293,7 +293,7 @@ test('when only some attachments went up, the panel says the issue and what is m
 })
 
 test('a gh too old to attach files: Capture is off and the panel says to update gh, with where; a text alone is still posted', async () => {
-  account = { login: 'suleimansh', attach: false, version: '0.1.14' }
+  account = { login: 'suleimansh', cannotAttach: 'gh-too-old', version: '0.1.14' }
   mount()
   fireEvent.click(press())
   await waitFor(() => expect(panel().textContent).toContain('The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update it first.'))
@@ -305,7 +305,7 @@ test('a gh too old to attach files: Capture is off and the panel says to update 
 })
 
 test('a Post refused because gh is too old says so, with how to update it', async () => {
-  outcome = { state: 'failed', error: 'The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again.', old: true }
+  outcome = { state: 'failed', error: 'The GitHub CLI (gh) on this computer is too old to attach a picture or a video: update gh, then post again.', cannot: 'gh-too-old' }
   mount()
   fireEvent.click(press())
   write('The Designs tab is empty')
@@ -429,4 +429,20 @@ test('a recording ends by itself when the sharing is stopped from the browser’
   FakeRecorder.last.give(2000)
   act(() => void stream.track.dispatchEvent(new Event('ended')))
   await waitFor(() => expect(attached()).toEqual(['0:00']))
+})
+
+test('an account that cannot write to the repository: Capture is off and the panel says why; a text alone is still posted, and a Post refused for it says the same', async () => {
+  account = { login: 'outsider', cannotAttach: 'no-write-access', version: '0.1.14' }
+  mount()
+  fireEvent.click(press())
+  await waitFor(() => expect(panel().textContent).toContain('@outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can.'))
+  expect(within(panel()).getByRole<HTMLButtonElement>('button', { name: 'Capture' }).disabled).toBe(true)
+  outcome = { state: 'failed', error: '@outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.', cannot: 'no-write-access' }
+  write('The Designs tab is empty')
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('alert')).textContent).toBe('It was not posted. @outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.')
+  expect(within(panel()).queryByRole('link', { name: 'How to update gh' })).toBeNull()
+  outcome = POSTED
+  fireEvent.click(postButton())
+  expect((await within(panel()).findByRole('status')).textContent).toBe('Posted as #2791')
 })

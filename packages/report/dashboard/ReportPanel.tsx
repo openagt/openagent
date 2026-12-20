@@ -106,8 +106,8 @@ export function ReportPanel({
   }, [opener])
   useEffect(() => title.current?.focus(), [])
 
-  /** `gh` here attaches no file: nothing is captured for a report that could not carry it. */
-  const noAttach = account?.attach === false
+  /** No file can go with the report: nothing is captured for a report that could not carry it. */
+  const cannot = account?.cannotAttach
   const canPost = account?.login !== undefined && draft.title.trim() !== '' && !posting && !capturing
 
   const close = () => {
@@ -177,7 +177,7 @@ export function ReportPanel({
             <Attached attachments={draft.attachments} onShow={setShown} onRemove={posting ? undefined : onRemove} />
             <div className="flex items-center gap-2">
               <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-                <DropdownMenuTrigger render={<Button type="button" variant="secondary" size="sm" loading={capturing} disabled={posting || noAttach} />}>
+                <DropdownMenuTrigger render={<Button type="button" variant="secondary" size="sm" loading={capturing} disabled={posting || cannot !== undefined} />}>
                   <Camera className="size-4" aria-hidden />
                   Capture
                   <ChevronDown className="size-3.5 text-muted-foreground" aria-hidden />
@@ -196,9 +196,13 @@ export function ReportPanel({
                 <span role="status" className="text-xs text-muted-foreground">
                   Taking the picture…
                 </span>
-              ) : noAttach ? (
+              ) : cannot === 'gh-too-old' ? (
                 <span className="text-xs text-muted-foreground">
                   The GitHub CLI (gh) on this computer is too old to attach a picture or a video: <UpdateGh /> first.
+                </span>
+              ) : cannot === 'no-write-access' ? (
+                <span className="text-xs text-muted-foreground">
+                  @{account?.login} cannot write to {REPOSITORY}, and GitHub takes a picture or a video only from an account that can.
                 </span>
               ) : (
                 draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">A picture or a video goes with the report</span>
@@ -212,7 +216,7 @@ export function ReportPanel({
             {failure !== undefined && (
               <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
                 It was not posted. {failure.error}
-                {failure.old && (
+                {failure.cannot === 'gh-too-old' && (
                   <>
                     {' '}
                     <UpdateGh words="How to update gh" />

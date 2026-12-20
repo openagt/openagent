@@ -8,7 +8,7 @@ import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
 import type { GhRunner } from '@openagt/github'
 import { GhFailed } from './gh.js'
-import { GH_TOO_OLD } from './repository.js'
+import { GH_TOO_OLD, noWriteAccess } from './repository.js'
 import { reportServer, type Outcome, type Report } from './server.js'
 import { FILE_MAX, PART_MAX } from './limits.js'
 
@@ -27,8 +27,12 @@ interface Created {
   files: string[]
 }
 
-/** A server whose `gh` answers as `create` says, with the accounts `logins`; `created` holds each issue asked for. */
-function serving({ logins = ['suleimansh-agent'], runs = logins[0], team, help = HELP, create = async () => ISSUE }: { logins?: string[]; runs?: string | undefined; team?: object; help?: string; create?: (made: Created) => Promise<string> } = {}) {
+/**
+ * A server whose `gh` answers as `create` says, with the accounts `logins`, each able to write to
+ * the repository unless `readers` names it; `created` holds each issue asked for, `asked` each
+ * time GitHub was asked what an account may do.
+ */
+function serving({ logins = ['suleimansh-agent'], runs = logins[0], team, help = HELP, readers = [], create = async () => ISSUE }: { logins?: string[]; runs?: string | undefined; team?: object; help?: string; readers?: string[]; create?: (made: Created) => Promise<string> } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'report-server-'))
   const root = join(dir, 'staged')
   mkdirSync(root)
@@ -36,18 +40,23 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], team, help =
   writeFileSync(picks, JSON.stringify({ runs: runs === undefined ? {} : { 'github.com': runs }, ...(team ? { team } : {}) }))
   const created: Created[] = []
   const helped: string[][] = []
+  const asked: { as: string; args: string[] }[] = []
   const gh: GhRunner = async args => {
     helped.push(args)
     return help
   }
   const ghAs = async (login: string): Promise<GhRunner> => async (args, cwd) => {
+    if (args[0] === 'api') {
+      asked.push({ as: login, args })
+      return readers.includes(login) ? 'false\n' : 'true\n'
+    }
     const made = { as: login, args, body: readFileSync(join(cwd, args[args.indexOf('--body-file') + 1]!), 'utf8'), files: readdirSync(cwd).sort() }
     created.push(made)
     return create(made)
   }
   let now = Date.parse('2026-12-20T12:00:00Z')
   const server = reportServer({ gh, ghAs, accounts: () => ({ logins, picks }), root, version: () => '0.1.14', now: () => now })
-  return { server, root, created, helped, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }
+  return { server, root, created, helped, asked, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
 const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost(given)
@@ -95,21 +104,21 @@ test('a report goes out as the person’s own GitHub account when OpenAgent has 
   const own = serving({ logins: ['suleimansh-agent', 'suleimansh'], runs: 'suleimansh-agent' })
   const agents = serving({ logins: ['suleimansh-agent', 'other-agent'], runs: 'other-agent' })
   try {
-    assert.deepEqual(await own.server.account(host({ settings }), {}), { login: 'suleimansh', attach: true, version: '0.1.14' })
+    assert.deepEqual(await own.server.account(host({ settings }), {}), { login: 'suleimansh', version: '0.1.14' })
     const first = (await own.server.begin(host(), {})).post
     await own.server.post(host({ settings }), report(first))
     assert.equal((await ended(own.server, first)).state, 'posted')
     assert.equal(own.created[0]!.as, 'suleimansh')
     assert.ok(own.created[0]!.body.startsWith('It says no design.'), 'their own issue names nobody')
 
-    assert.deepEqual(await agents.server.account(host({ settings }), {}), { login: 'other-agent', reporter: { name: 'Suleiman Shahbari', login: 'SuleimanSh' }, attach: true, version: '0.1.14' })
+    assert.deepEqual(await agents.server.account(host({ settings }), {}), { login: 'other-agent', reporter: { name: 'Suleiman Shahbari', login: 'SuleimanSh' }, version: '0.1.14' })
     const second = (await agents.server.begin(host(), {})).post
     await agents.server.post(host({ settings }), report(second))
     await ended(agents.server, second)
     assert.equal(agents.created[0]!.as, 'other-agent')
     assert.ok(agents.created[0]!.body.startsWith("_Reported by Suleiman Shahbari (@SuleimanSh), from OpenAgent's dashboard._\n\nIt says no design."))
     // Nothing known of the person: nobody is named.
-    assert.deepEqual(await agents.server.account(host(), {}), { login: 'other-agent', attach: true, version: '0.1.14' })
+    assert.deepEqual(await agents.server.account(host(), {}), { login: 'other-agent', version: '0.1.14' })
   } finally {
     own.done()
     agents.done()
@@ -124,10 +133,10 @@ test('on a machine shared by a team, a person posts as their own sign-in’s acc
   const { server, done } = serving({ logins: ['dani-bot', 'nitedani', 'suleiman-bot'], runs: 'dani-bot', team })
   const shared = serving({ logins: ['dani-bot', 'nitedani', 'suleiman-bot'], runs: 'dani-bot', team: { ...team, shared: ['dani-bot'] } })
   try {
-    assert.deepEqual(await server.account(host({ caller: DANI }), {}), { login: 'nitedani', attach: true, version: '0.1.14' })
-    assert.deepEqual(await server.account(host({ caller: SULEIMAN }), {}), { login: 'suleiman-bot', reporter: { login: 'suleimansh' }, attach: true, version: '0.1.14' })
-    assert.deepEqual(await server.account(host({ caller: ROM }), {}), { attach: true, version: '0.1.14' }, 'no account of theirs, and none shared')
-    assert.deepEqual(await shared.server.account(host({ caller: ROM }), {}), { login: 'dani-bot', reporter: { login: 'brillout' }, attach: true, version: '0.1.14' })
+    assert.deepEqual(await server.account(host({ caller: DANI }), {}), { login: 'nitedani', version: '0.1.14' })
+    assert.deepEqual(await server.account(host({ caller: SULEIMAN }), {}), { login: 'suleiman-bot', reporter: { login: 'suleimansh' }, version: '0.1.14' })
+    assert.deepEqual(await server.account(host({ caller: ROM }), {}), { version: '0.1.14' }, 'no account of theirs, and none shared')
+    assert.deepEqual(await shared.server.account(host({ caller: ROM }), {}), { login: 'dani-bot', reporter: { login: 'brillout' }, version: '0.1.14' })
   } finally {
     done()
     shared.done()
@@ -137,7 +146,7 @@ test('on a machine shared by a team, a person posts as their own sign-in’s acc
 test('with no GitHub account in OpenAgent, nothing is posted, and the page is told where one is added', async () => {
   const { server, root, created, done } = serving({ logins: [], runs: undefined })
   try {
-    assert.deepEqual(await server.account(host(), {}), { attach: true, version: '0.1.14' })
+    assert.deepEqual(await server.account(host(), {}), { version: '0.1.14' })
     const { post } = await server.begin(host(), {})
     await server.stage(host(), { post, type: 'image/png', data: PNG })
     assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: 'OpenAgent has no GitHub account to post as: add one in Settings › Accounts.' })
@@ -150,11 +159,11 @@ test('with no GitHub account in OpenAgent, nothing is posted, and the page is to
 test('a gh too old to attach files: the page is told to update it, and nothing is posted; a text alone still goes', async () => {
   const { server, created, helped, done } = serving({ help: OLD_HELP })
   try {
-    assert.deepEqual(await server.account(host(), {}), { login: 'suleimansh-agent', attach: false, version: '0.1.14' })
+    assert.deepEqual(await server.account(host(), {}), { login: 'suleimansh-agent', cannotAttach: 'gh-too-old', version: '0.1.14' })
     assert.deepEqual(helped[0], ['issue', 'create', '--help'])
     const { post } = await server.begin(host(), {})
     await server.stage(host(), { post, type: 'image/png', data: PNG })
-    assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: GH_TOO_OLD, old: true })
+    assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: GH_TOO_OLD, cannot: 'gh-too-old' })
     assert.match(GH_TOO_OLD, /too old to attach .* update gh/)
     assert.equal(created.length, 0)
 
@@ -173,7 +182,7 @@ test('a gh that says so only once it is run is too old all the same', async () =
     const { post } = await server.begin(host(), {})
     await server.stage(host(), { post, type: 'image/png', data: PNG })
     await server.post(host(), report(post))
-    assert.deepEqual(await ended(server, post), { state: 'failed', error: GH_TOO_OLD, old: true })
+    assert.deepEqual(await ended(server, post), { state: 'failed', error: GH_TOO_OLD, cannot: 'gh-too-old' })
   } finally {
     done()
   }
@@ -278,6 +287,44 @@ test('a report whose Post never came is swept a day later, when the next one beg
     later(60 * 60 * 1000)
     const { post: next } = await server.begin(host(), {})
     assert.deepEqual(readdirSync(root).sort(), [recent, next].sort())
+  } finally {
+    done()
+  }
+})
+
+test('an account that cannot write to the repository attaches no file: the page is told before, a Post with files posts nothing, and a text alone still goes', async () => {
+  const { server, created, asked, later, done } = serving({ logins: ['outsider'], readers: ['outsider'] })
+  try {
+    assert.deepEqual(await server.account(host(), {}), { login: 'outsider', cannotAttach: 'no-write-access', version: '0.1.14' })
+    assert.deepEqual(asked, [{ as: 'outsider', args: ['api', 'repos/openagt/openagent', '--jq', '.permissions.push'] }])
+    // What GitHub said is kept a while: the panel reads the account every minute.
+    await server.account(host(), {})
+    assert.equal(asked.length, 1)
+    later(11 * 60 * 1000)
+    await server.account(host(), {})
+    assert.equal(asked.length, 2)
+
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    assert.deepEqual(await server.post(host(), report(post)), { state: 'failed', error: noWriteAccess('outsider'), cannot: 'no-write-access' })
+    assert.equal(noWriteAccess('outsider'), '@outsider cannot write to openagt/openagent, and GitHub takes a picture or a video only from an account that can: remove them to post the text alone.')
+    assert.equal(created.length, 0)
+
+    const text = (await server.begin(host(), {})).post
+    await server.post(host(), report(text))
+    assert.equal((await ended(server, text)).state, 'posted')
+  } finally {
+    done()
+  }
+})
+
+test('a gh that refuses the files for want of write access only once it is run says the same, and no issue is made', async () => {
+  const { server, done } = serving({ create: async () => Promise.reject(new GhFailed('attaching files requires write access to the repository', '')) })
+  try {
+    const { post } = await server.begin(host(), {})
+    await server.stage(host(), { post, type: 'image/png', data: PNG })
+    await server.post(host(), report(post))
+    assert.deepEqual(await ended(server, post), { state: 'failed', error: noWriteAccess('suleimansh-agent'), cannot: 'no-write-access' })
   } finally {
     done()
   }
