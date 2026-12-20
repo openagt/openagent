@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, GraduationCap, SquareSlash } from 'lucide-react'
 import {
   AlertDialog,
@@ -202,6 +202,8 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
   const [address, setAddress] = useState('')
   const [text, setText] = useState('')
   const [asking, setAsking] = useState(false)
+  const addressField = useRef<HTMLInputElement>(null)
+  const textField = useRef<HTMLTextAreaElement>(null)
   const installing = useAction()
   const given = how === 'address' ? address.trim() : text.trim()
   const submit = (event: FormEvent) => {
@@ -238,14 +240,14 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       </div>
       {how === 'address' ? (
         <>
-          <Input aria-label="The address of its SKILL.md, or of its folder" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://github.com/you/skills/blob/main/skills/style/SKILL.md" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
+          <Input ref={addressField} aria-label="The address of its SKILL.md, or of its folder" value={address} onChange={event => setAddress(event.target.value)} placeholder="https://github.com/you/skills/blob/main/skills/style/SKILL.md" spellCheck={false} autoCapitalize="none" autoCorrect="off" />
         </>
       ) : (
         <>
           <label htmlFor="install-skill-text" className="block text-sm text-muted-foreground">
             Its SKILL.md, with a name and a description in its front matter.
           </label>
-          <Textarea id="install-skill-text" value={text} onChange={event => setText(event.target.value)} rows={8} spellCheck={false} placeholder={'---\nname: style\ndescription: How to write for people. Read it before a long message.\n---\n'} className="font-mono text-xs" />
+          <Textarea ref={textField} id="install-skill-text" value={text} onChange={event => setText(event.target.value)} rows={8} spellCheck={false} placeholder={'---\nname: style\ndescription: How to write for people. Read it before a long message.\n---\n'} className="font-mono text-xs" />
         </>
       )}
       <div className="flex justify-end">
@@ -256,7 +258,8 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       <AlertDialog.Root open={asking} onOpenChange={open => !installing.busy && setAsking(open)}>
         <AlertDialog.Portal>
           <AlertDialog.Backdrop className={BACKDROP_CLASS} />
-          <AlertDialog.Popup data-overlay="question" className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
+          {/* Once added, the field is empty and Add disabled, which takes no keyboard: the field has it, for the next skill. */}
+          <AlertDialog.Popup data-overlay="question" finalFocus={given ? undefined : how === 'address' ? addressField : textField} className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
             <AlertDialog.Title className="text-base font-semibold">Apply it to every agent by default?</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
               Yes: every run gets it, unless its profile or its session turns it off. No: no run gets it until a profile or a session turns it on. The switch on its row changes this later.
