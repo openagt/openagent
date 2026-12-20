@@ -48,17 +48,17 @@ const PICTURES = [
       { window: 358, width: 358, media: '', keep: 'window', rows: [undefined, 'main >> role=button[name=/^Submit/]'] },
     ],
   },
-  // The launcher's "Waiting on you": the Human Queue as a person meets it, in two thirds of the column (the
+  // The launcher's "Waiting on human", as a person meets it, in two thirds of the column (the
   // dashboard's sidebar beside it in the window).
   {
     name: 'waiting',
     path: demo => demo.project.id,
-    ready: 'main >> text=Waiting on you',
+    ready: 'main >> text=Waiting on human',
     shots: [
-      { window: 970, width: 714, media: '(min-width: 1184px)', keep: 'main', rows: ['main >> text=Waiting on you', 'main >> text=Needs push'] },
-      { window: 499, width: 499, media: '(min-width: 861px)', keep: 'main', rows: ['main >> text=Waiting on you', 'main >> text=Needs push'] },
-      { window: 960, width: 704, media: '(min-width: 768px)', keep: 'main', rows: ['main >> text=Waiting on you', 'main >> text=Needs push'] },
-      { window: 358, width: 358, media: '', keep: 'main', rows: ['main >> text=Waiting on you', 'main >> text=Needs push'] },
+      { window: 970, width: 714, media: '(min-width: 1184px)', keep: 'main', rows: ['main >> text=Waiting on human', 'main >> text=Needs push'] },
+      { window: 499, width: 499, media: '(min-width: 861px)', keep: 'main', rows: ['main >> text=Waiting on human', 'main >> text=Needs push'] },
+      { window: 960, width: 704, media: '(min-width: 768px)', keep: 'main', rows: ['main >> text=Waiting on human', 'main >> text=Needs push'] },
+      { window: 358, width: 358, media: '', keep: 'main', rows: ['main >> text=Waiting on human', 'main >> text=Needs push'] },
     ],
   },
   // The project's tickets, each a plan away, under both lists of "Autonomous AI": from the title and its presses;
