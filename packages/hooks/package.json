@@ -36,6 +36,10 @@
       "types": "./dist/command.d.ts",
       "default": "./dist/command.js"
     },
+    "./reported-by": {
+      "types": "./dist/reported-by.d.ts",
+      "default": "./dist/reported-by.js"
+    },
     "./secure-address": {
       "types": "./dist/secure-address.d.ts",
       "default": "./dist/secure-address.js"

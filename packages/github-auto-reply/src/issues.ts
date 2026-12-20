@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, addressedTo, callIn, callable, changedSince, issueReactionArgs, lastLook, lookedPath, seenArgs, type Working } from './replies.js'
+import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, addressedTo, callIn, callable, changedSince, issueOpener, issueReactionArgs, lastLook, lookedPath, seenArgs, type Working } from './replies.js'
 
 /**
  * The new issues an agent answers within a minute or two (#2588): the check of the answer-issue
@@ -22,8 +22,11 @@ import { AGENT_MARK, ANSWER_ISSUE, MAINTAINERS, WHOLE_READ_EVERY_MS, addressedTo
  *   run has a record;
  * - one an agent answered, from this machine or another (a comment with an agent's mark), or took:
  *   someone other than whoever opened it put 👀 on it, as this check does (#2665);
- * - one an agent opened: one of OpenAgent's accounts, whatever its body says. A person may write
- *   🤖 or paste an agent's words in their own issue, and it is still theirs to be answered;
+ * - one an agent opened: one of OpenAgent's accounts, whatever its body says, but a report from the
+ *   dashboard posted for a person, its first line naming them (`reportedBy`): that is the person's
+ *   issue, answered as one they opened when they can write to the project, which GitHub is asked
+ *   ({@link writesArgs}), and none else (#2973). A person may write 🤖 or paste an agent's words in
+ *   their own issue, and it is still theirs to be answered;
  * - one a maintainer other than whoever opened it commented on before its run started: a person took it.
  *   Whoever opened it adding to it in a comment takes nothing, it is more of the report (#2877: #2848
  *   waited for a free run, its opener commented twice meanwhile, and no look listed it again), unless
@@ -120,9 +123,18 @@ export interface NewIssue {
   guest?: true
 }
 
-/** A new issue as the check finds it: with the comments its opener wrote in it, by GitHub's ids, which its run reads with it, but for those written to a person. */
+/**
+ * A new issue as the check finds it: with the comments its opener wrote in it, by GitHub's ids, which its run reads with it, but for those written to a person;
+ * for a report from the dashboard, `reported`: `by` is the person it was posted for, whose write access to the project is still to be asked.
+ */
 export interface FoundIssue extends NewIssue {
   comments: string[]
+  reported?: true
+}
+
+/** The gh command line that asks whether `login` can write to the repository the working directory is in: `true` or `false`. */
+export function writesArgs(login: string): string[] {
+  return ['api', `repos/{owner}/{repo}/collaborators/${login}/permission`, '--jq', '.user.permissions.push']
 }
 
 type Node = Record<string, unknown>
@@ -150,19 +162,20 @@ const agentWrote = (node: Node, agents: readonly string[]): boolean => {
 /** A 👀 on an issue, as the check's cache keeps its own. */
 const eyeOf = (url: string, login: string): string => `${url} ${login.toLowerCase()}`
 
-/** Whether someone other than whoever opened the issue at `url` put 👀 on it, and not this check (`ours`): an agent elsewhere took it. */
-const takenElsewhere = (issue: Node, url: string, ours: readonly string[]): boolean => {
-  const opener = author(issue)?.toLowerCase()
+/** Whether someone other than whoever opened the issue at `url`, or it is of (`whose`), put 👀 on it, and not this check (`ours`): an agent elsewhere took it. */
+const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose: string | undefined): boolean => {
+  const openers = [author(issue), whose].flatMap(login => (login !== undefined ? [login.toLowerCase()] : []))
   return nodes(issue['reactions']).some(eye => {
     const by = (eye['user'] as Node | null | undefined)?.['login']
-    return typeof by === 'string' && by.toLowerCase() !== opener && !ours.includes(eyeOf(url, by))
+    return typeof by === 'string' && !openers.includes(by.toLowerCase()) && !ours.includes(eyeOf(url, by))
   })
 }
 
 /**
  * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since` by
- * someone who can write to the project, none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
- * accounts opened or an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
+ * someone who can write to the project, or a report one of OpenAgent's accounts posted for a person (`reported`, `by` that
+ * person, whose write access is still to be asked), none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
+ * accounts opened otherwise or an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
@@ -175,13 +188,17 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     if (typeof url !== 'string' || typeof number !== 'number' || !(Date.parse(at) > Date.parse(since)) || taken.has(url)) return []
     const body = text(issue['body'])
     const calls = (words: string): boolean => callIn(words, callable(agents, people)) !== undefined
-    if (!maintainer(issue) || byAgent(issue, agents) || takenElsewhere(issue, url, ours) || calls(body)) return []
-    const by = author(issue)
+    const whose = byAgent(issue, agents) ? issueOpener(issue, agents) : undefined
+    const reported = whose?.reported === true
+    if (byAgent(issue, agents) ? !reported : !maintainer(issue)) return []
+    const by = whose?.reported ? whose.login : author(issue)
+    if (takenElsewhere(issue, url, ours, by) || calls(body)) return []
     const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
     const taker = (comment: Node): boolean => (opener(comment) ? calls(text(comment['body'])) : maintainer(comment))
     if (nodes(issue['comments']).some(comment => agentWrote(comment, agents) || taker(comment))) return []
     const comments = nodes(issue['comments']).flatMap(comment => (opener(comment) && typeof comment['id'] === 'string' && addressedTo(text(comment['body'])) === undefined ? [comment['id']] : []))
-    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project.`, ...(by !== undefined ? { by } : {}), comments }]
+    const who = reported ? `reported from OpenAgent's dashboard by @${by}, who can write to the project, and posted as @${author(issue)}` : `opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project`
+    return [{ for: url, text: `A new issue: #${number}, "${text(issue['title'])}" (${url}), ${who}.`, ...(by !== undefined ? { by } : {}), comments, ...(reported ? { reported: true as const } : {}) }]
   })
 }
 
@@ -303,7 +320,16 @@ export async function listNewIssues(
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
   const answered = await gh(issuesArgs(), repo)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  const found = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people, looked.seen)
+  const candidates = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people, looked.seen)
+  // A report posted for a person is theirs when they can write to the project, asked of GitHub once a look for each; else nothing starts.
+  const writes = new Map<string, Promise<boolean>>()
+  const mayWrite = (login: string): Promise<boolean> => {
+    const key = login.toLowerCase()
+    if (!writes.has(key)) writes.set(key, gh(writesArgs(login), repo).then(said => said.trim() === 'true', () => false))
+    return writes.get(key)!
+  }
+  const kept = await Promise.all(candidates.map(async issue => !issue.reported || (issue.by !== undefined && (await mayWrite(issue.by)))))
+  const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
   // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
   const asked = new Map<string, Promise<string | undefined>>()

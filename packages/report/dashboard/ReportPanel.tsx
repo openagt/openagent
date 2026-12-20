@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { createPortal } from 'react-dom'
 import { AppWindow, Bug, Camera, Check, ChevronDown, CircleDot, ExternalLink, Image as ImageIcon, Monitor, Play, Send, SquareDashed, Video, X, type LucideIcon } from 'lucide-react'
 import { ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
-import { reporterLine, TEXT_MAX, TITLE_MAX } from '../src/body.js'
+import { reportedByLine } from '@openagt/hooks/reported-by'
+import { TEXT_MAX, TITLE_MAX } from '../src/body.js'
 import { GH_UPDATE_URL, REPOSITORY } from '../src/repository.js'
 import type { Account } from '../src/server.js'
 import { OWN } from './capture.js'
@@ -240,7 +241,7 @@ export function ReportPanel({
                 <>
                   Posts as <b className="font-medium text-foreground">@{account.login}</b>
                   {/* An agent's account: the text says who reported it, and the person sees that it will. */}
-                  {account.reporter && reporterLine(account.reporter) !== undefined && ', naming you'} · the repository is public
+                  {account.reporter && reportedByLine(account.reporter) !== undefined && ', naming you'} · the repository is public
                 </>
               )}
             </p>

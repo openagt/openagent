@@ -1,6 +1,6 @@
 import { PERSON_INFO, sameLogin } from '@openagt/hooks'
+import type { Reporter } from '@openagt/hooks/reported-by'
 import type { RpcComputerHost } from '@openagt/hooks/rpc'
-import type { Reporter } from './body.js'
 
 // The account a report goes out as (#2768): one of OpenAgent's GitHub accounts, never the person's
 // own `gh`, asked of the module that keeps them through the host (`host.accounts`). The person's own

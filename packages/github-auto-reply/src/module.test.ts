@@ -170,6 +170,20 @@ test("an answer-issue run puts 👀 and 🚀 on the comments its issue's opener 
   assert.equal(asked.length, 2)
 })
 
+test("for a report posted from the dashboard for a person, the comments that person wrote in it get 👀 and 🚀 as the run starts, as its opener's would (#2973)", async () => {
+  const asked: string[][] = []
+  const comments = [
+    { id: 'IC_1', body: 'It is on the Safe page.', author: { login: 'suleimansh' } },
+    { id: 'IC_2', body: 'Fixing it.', author: { login: 'suleimansh-agent' } },
+  ]
+  const issue = { author: { login: 'suleimansh-agent' }, body: "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Log out button.", comments: { nodes: comments } }
+  const read = { data: { viewer: { login: 'suleimansh-agent' }, repository: { issue } } }
+  const gh = async (args: string[]) => (asked.push(args), args.some(arg => arg.startsWith('query=query')) ? JSON.stringify(read) : '{}')
+  const ctx = { id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/2971', env: { GH_TOKEN: 'gho_octo' }, context: [] } as unknown as RunContext
+  await workOnIssue(ctx, gh, people, () => ['suleimansh-agent'])
+  assert.deepEqual([...asked[2]!.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`), ['IC_1 EYES', 'IC_1 ROCKET'])
+})
+
 test("the watcher of pings off this machine's projects looks while the plugin is on in some project, one look at a time, and stops with the app", async () => {
   const stop = new AbortController()
   let on: ProjectRef[] = []

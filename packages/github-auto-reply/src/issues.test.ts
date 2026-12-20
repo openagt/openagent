@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { ISSUES_READ_EVERY_MS, LOOKING_MS, answered, answering, issuesArgs, listAnswered, listAnswering, listNewIssues, newIssues } from './issues.js'
+import { ISSUES_READ_EVERY_MS, LOOKING_MS, answered, answering, issuesArgs, listAnswered, listAnswering, listNewIssues, newIssues, writesArgs } from './issues.js'
 import { lastLook } from './replies.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
@@ -71,6 +71,58 @@ test("a maintainer's @ of a person's own account calls nobody, even when OpenAge
     issue(4, eyes('dani')),
   ]
   assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4])
+})
+
+test("a report posted from the dashboard as an agent's account for a person is that person's issue (#2973): their comments are more of it, their 👀 takes nothing; one with no reporter, or naming an agent, is the agent's and left out", () => {
+  const reported = (number: number, line: string, over: Record<string, unknown> = {}) =>
+    issue(number, { author: { login: 'suleimansh-agent' }, authorAssociation: 'COLLABORATOR', body: `${line}\n\nThe warning only says to run a command.\n\n<sub>Page \`/settings/safe\`</sub>`, ...over })
+  const by = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._"
+  const issues = [
+    reported(1, by),
+    // An outsider's report, as GitHub says of the account it was posted as: whether they can write is asked after.
+    reported(2, "_Reported by @eve, from OpenAgent's dashboard._", { authorAssociation: 'NONE' }),
+    reported(3, "_Reported by Suleiman, from OpenAgent's dashboard._"),
+    reported(4, "_Reported by @octo-agent, from OpenAgent's dashboard._"),
+    reported(5, 'Found by a run.'),
+    reported(6, by, { comments: { nodes: [comment('suleimansh', 'It is on the Safe page.', 'OWNER')] }, reactions: { nodes: [{ user: { login: 'suleimansh' } }] } }),
+    reported(7, by, { comments: { nodes: [comment('rom', 'Known, see #3.', 'MEMBER')] } }),
+  ]
+  const found = newIssues(answer(issues), [], SINCE, ['suleimansh-agent', 'octo-agent'])
+  assert.deepEqual(numbers(found), [1, 2, 6])
+  assert.deepEqual(found[0], {
+    for: 'https://github.com/o/r/issues/1',
+    text: `A new issue: #1, "Issue 1" (https://github.com/o/r/issues/1), reported from OpenAgent's dashboard by @suleimansh, who can write to the project, and posted as @suleimansh-agent.`,
+    by: 'suleimansh',
+    comments: [],
+    reported: true,
+  })
+  assert.deepEqual(found[1]!.by, 'eve')
+  // A person who writes the line in their own issue opens it as themselves: it is theirs.
+  assert.deepEqual(newIssues(answer([issue(8, { body: by })]), [], SINCE, ['suleimansh-agent']).map(one => one.by), ['dani'])
+})
+
+test("a report posted for a person starts a run, theirs, only when GitHub says they can write to the project; asked once a look for each (#2973)", async () => {
+  const report = (number: number, login: string) => issue(number, { author: { login: 'suleimansh-agent' }, body: `_Reported by @${login}, from OpenAgent's dashboard._\n\nIt breaks.` })
+  const asked: string[][] = []
+  const found = await listNewIssues('/repo', {
+    since: SINCE,
+    gh: async args => {
+      asked.push(args)
+      if (args[1] === 'graphql') return JSON.stringify(answer([report(1, 'suleimansh'), report(2, 'eve'), report(3, 'suleimansh'), report(4, 'mallory'), issue(5)]))
+      if (args[1]!.endsWith('/permission')) return args[1]!.includes('/suleimansh/') ? 'true\n' : args[1]!.includes('/eve/') ? 'false\n' : Promise.reject(new Error('HTTP 404'))
+      return 'HTTP/2.0 200 OK\n\n[]'
+    },
+    runs: async () => [],
+    agents: () => ['suleimansh-agent'],
+    people: async () => ['suleimansh'],
+    calledAs: async opener => (opener === 'suleimansh' ? 'suleimansh-agent' : undefined),
+  })
+  assert.deepEqual(
+    found.map(({ text: _text, ...item }) => ({ ...item, for: Number(item.for.split('/').at(-1)) })),
+    [{ for: 1, by: 'suleimansh', gitAccount: 'suleimansh-agent' }, { for: 3, by: 'suleimansh', gitAccount: 'suleimansh-agent' }, { for: 5, by: 'dani', guest: true }],
+  )
+  assert.deepEqual(asked.filter(args => args[1]!.endsWith('/permission')), [writesArgs('suleimansh'), writesArgs('eve'), writesArgs('mallory')])
+  assert.deepEqual(writesArgs('suleimansh'), ['api', 'repos/{owner}/{repo}/collaborators/suleimansh/permission', '--jq', '.user.permissions.push'])
 })
 
 test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
