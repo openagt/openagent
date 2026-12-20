@@ -160,6 +160,20 @@ describe('installing', () => {
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'installSkill', { text, on: false }))
   })
 
+  test('once added, the keyboard is in the emptied field, as Add is disabled by then; a Cancel gives it back to Add', async () => {
+    render({ answers: { installSkill: { ok: true, skill: STYLE } } })
+    const field = screen.getByLabelText(/The address of its SKILL.md/)
+    const add = screen.getByRole('button', { name: 'Add' })
+    fireEvent.change(field, { target: { value: STYLE.source!.address } })
+    add.focus()
+    fireEvent.click(add)
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(document.activeElement).toBe(add))
+    fireEvent.click(add)
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Yes, every agent' }))
+    await waitFor(() => expect(document.activeElement).toBe(field))
+  })
+
   test('a refusal is said in the question, which stays', async () => {
     render({ answers: { installSkill: { ok: false, error: 'There is no SKILL.md there.' } } })
     fireEvent.change(screen.getByLabelText(/The address of its SKILL.md/), { target: { value: 'https://github.com/me/skills/tree/main/nothing' } })
