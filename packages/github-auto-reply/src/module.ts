@@ -36,7 +36,7 @@ async function bringsComments(ctx: RunContext): Promise<void> {
  * Puts 🚀 on the issue an answer-issue run is for as it starts, beside the 👀 its check put: an agent
  * works on it, whether it then fixes it, makes a ticket or asks back (#2829). And 👀 and 🚀 on the comments
  * whoever opened it wrote in it so far, which the run reads with it (#2886): one written since the check's
- * last look has no 👀 yet; one written to a person, beginning with @ and them, gets none. What is written after the run started, the reply look hands it, with its 👀.
+ * last look has no 👀 yet; one written to a person, beginning with @ and them, gets its 👀 but no 🚀 (#2597). What is written after the run started, the reply look hands it, with its 👀.
  * Put as the account the run works as (`GH_TOKEN`, set at `RunOrder.ACCOUNTS`), never a person's: a run
  * with no account of OpenAgent's puts none. Once, on the run's first start; one that cannot be put is
  * left, and the run goes on.
@@ -49,8 +49,8 @@ export async function workOnIssue(ctx: RunContext, gh: GhRunner = nodeGhRunner()
   const cwd = ctx.project?.dir ?? homedir()
   await gh(put, cwd, ctx.env).catch(() => undefined)
   const persons = await people().catch(() => [])
-  const comments = await gh(read, cwd, ctx.env).then(answered => openerComments(JSON.parse(answered) as unknown, persons), () => [])
-  if (comments.length > 0) await gh(seenWorkingArgs(comments), cwd, ctx.env).catch(() => undefined)
+  const comments = await gh(read, cwd, ctx.env).then(answered => openerComments(JSON.parse(answered) as unknown, persons), () => ({ seen: [], working: [] }))
+  if (comments.seen.length > 0) await gh(seenWorkingArgs(comments.seen, comments.working), cwd, ctx.env).catch(() => undefined)
 }
 
 /** The repositories, `owner/name`, of the projects `app` is on in, on GitHub: their reply check reads them. */

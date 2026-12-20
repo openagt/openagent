@@ -54,7 +54,16 @@ test("the person's own accounts are critical, with how to end each, and so is an
     "the gh login that is their agents' own account is none of the person's; theirs is said, though OpenAgent has it too",
   )
   assert.equal(said[1]!.detail, 'Run `gh auth logout` in a terminal.')
-  assert.deepEqual(said[3]!.list, ['acme/app (private, read only)', 'acme/tools (private, read and write)', 'ann-agent/notes (private, read and write)', 'vikejs/vike (public, read and write)'], 'each with its access')
+  assert.deepEqual(
+    said[3]!.list?.map(repo => [repo.name, repo.private, repo.writes]),
+    [
+      ['acme/app', true, false],
+      ['acme/tools', true, true],
+      ['ann-agent/notes', true, true],
+      ['vikejs/vike', false, true],
+    ],
+    'each with its visibility and its access',
+  )
   assert.deepEqual(said[0]!.fix, { label: 'Open accounts', settings: 'accounts' })
 })
 

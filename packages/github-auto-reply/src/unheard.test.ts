@@ -275,7 +275,7 @@ test("the caller's next words reach the thread's session: handed while it works,
   }
 })
 
-test('words written to a person, beginning with @ and them, get no 👀 and are owed nothing: a working session has them as context, an ended one with what resumes it next (#2597)', async () => {
+test('words written to a person, beginning with @ and them, get their 👀 at once and are owed nothing: a working session has them as context, an ended one with what resumes it next (#2597, #2932)', async () => {
   const toPerson = words('C2', 'brillout', '@suleimansh Is there a version of this?')
   const line = `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\n@suleimansh Is there a version of this?`
   const working = await fixture({ ...PING, comments: [toPerson] }, { runs: async () => [session('running')] })
@@ -284,14 +284,14 @@ test('words written to a person, beginning with @ and them, get no 👀 and are 
   try {
     await working.looks()
     assert.deepEqual(working.handed.map(one => one.text), [[`On nitedani/slopzero#2 (${THREAD}):`, line, '', ADDRESSED_TO_OTHERS].join('\n')])
-    assert.deepEqual([working.eyed(), await readOwed(working.owedOf('s1'))], [[], []])
+    assert.deepEqual([working.eyed(), await readOwed(working.owedOf('s1'))], [[{ as: 'brillout-agent', ids: ['C2'] }], []])
     await ended.looks()
-    assert.deepEqual([ended.resumed, ended.eyed()], [[], []])
+    assert.deepEqual([ended.resumed, ended.eyed()], [[], [{ as: 'brillout-agent', ids: ['C2'] }]])
     world.comments = [toPerson, words('C3', 'brillout', '@brillout-agent and the docs', '2026-12-12T10:01:30Z')]
     ended.at('2026-12-12T10:02:00Z')
     await ended.again()
     assert.deepEqual(ended.resumed.map(one => one.text), [[`On nitedani/slopzero#2 (${THREAD}):`, line, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', ADDRESSED_TO_OTHERS].join('\n')])
-    assert.deepEqual([ended.eyed(), (await readOwed(ended.owedOf('s1'))).map(one => one.id)], [[{ as: 'brillout-agent', ids: ['C3'] }], ['C3']])
+    assert.deepEqual([ended.eyed(), (await readOwed(ended.owedOf('s1'))).map(one => one.id)], [[{ as: 'brillout-agent', ids: ['C2'] }, { as: 'brillout-agent', ids: ['C3'] }], ['C3']])
     await ended.again()
     assert.equal(ended.resumed.length, 1, 'each once')
   } finally {

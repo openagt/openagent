@@ -45,7 +45,15 @@ test('on top, how the computer stands; under it every warning, the critical ones
     whole: true,
     safeMode: true,
     items: [
-      { id: 'reach:me-agent', words: '@me-agent can read **3** private repos', list: ['me/a', 'me/b', 'me/c'] },
+      {
+        id: 'reach:me-agent',
+        words: '@me-agent can read **3** private repos',
+        list: [
+          { name: 'me/a', private: true, writes: true, own: true },
+          { name: 'acme/b', private: true, writes: false, own: false },
+          { name: 'vikejs/vike', private: false, writes: true, own: false },
+        ],
+      },
       { id: 'gh:me', critical: true, words: 'Your own GitHub account @me is logged in with `gh`', fix: { label: 'Remove it', href: '/settings/accounts' } },
       { id: 'account:me', critical: true, words: '@me is in OpenAgent' },
     ],
@@ -60,7 +68,13 @@ test('on top, how the computer stands; under it every warning, the critical ones
   expect(rows).toEqual(['Your own GitHub account @me is logged in with `gh`', '@me is in OpenAgent', '@me-agent can read **3** private repos'])
   expect(screen.getByRole('link', { name: 'Remove it' }).getAttribute('href')).toBe('/settings/accounts')
   fireEvent.click(screen.getByRole('button', { name: 'Show all 3' }))
-  expect(screen.getByText('me/b')).toBeTruthy()
+  const table = screen.getByRole('table')
+  expect(within(table).getAllByRole('row').map(row => [...row.querySelectorAll('th, td')].map(cell => cell.textContent))).toEqual([
+    ['Repo', 'Repo visibility', 'Agent access'],
+    ['me/a', '🔒 Private', '✏️ Read and write'],
+    ['acme/b', '🔒 Private', '👀 Read only'],
+    ['vikejs/vike', '🌐 Public', '✏️ Read and write'],
+  ])
 })
 
 test('"Check again" asks every check to look now', async () => {
