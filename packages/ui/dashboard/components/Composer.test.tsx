@@ -649,9 +649,17 @@ describe('the box', () => {
     expect(cls.filter(c => c.includes('outline') || c.includes('ring') || c.includes('border-primary'))).toEqual([])
   })
 
-  test('the button under it is lit with it, the same edge and shadow, with the keyboard in the box or in the menu its + opened (#2714)', () => {
+  test('lit, it is raised over a tray that holds it and the row under it, a grey sunk by an inner shadow, with the keyboard in the box or in the menu its + opened (#2881)', () => {
     renderWithRowControl()
-    const lit = (when: string) => [`group-has-[[data-slot=message-box]${when}]/composer:border-(--box-edge-lit)`, `group-has-[[data-slot=message-box]${when}]/composer:shadow-(--box-shadow-lit)`]
+    const tray = box().parentElement!
+    const lit = (when: string) => [`has-[[data-slot=message-box]${when}]:before:bg-(--box-tray)`, `has-[[data-slot=message-box]${when}]:before:shadow-(--box-tray-shadow)`]
+    expect(tray.className.split(' ')).toEqual(expect.arrayContaining([...lit(':focus-within'), ...lit('_[aria-expanded=true]')]))
+    expect(tray.contains(gear())).toBe(true)
+  })
+
+  test('the button under it stands on the tray with no edge and no fill of its own, with the keyboard in the box or in the menu its + opened (#2714, #2881)', () => {
+    renderWithRowControl()
+    const lit = (when: string) => [`group-has-[[data-slot=message-box]${when}]/composer:border-transparent`, `group-has-[[data-slot=message-box]${when}]/composer:bg-transparent`]
     expect(gear().className.split(' ')).toEqual(expect.arrayContaining([...lit(':focus-within'), ...lit('_[aria-expanded=true]')]))
     // What those classes look for: the box, in the group the button is in too.
     const card = gear().closest('.group\\/composer')!

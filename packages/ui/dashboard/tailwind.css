@@ -204,21 +204,27 @@
 
 /* A sent message and the message box, as Claude Code on the web draws them (his picks, 12-09,
    measured there on light): the message a faint fill with no edge; the box a thin edge and a wide
-   soft shadow, which deepens with the caret in it. Dark has no page to shade, so its box's edge
-   brightens instead, over a deep shadow. */
+   soft shadow. With the caret in it, the box is raised over a tray (D5, @brillout's pick on #2881,
+   2026-12-20): a closer, deeper shadow, and behind it and the row under it a faint grey sunk by an
+   inner shadow. Dark has no page to shade, so its box's edge brightens too, and its tray is a step
+   lighter than the page, under the box's own card. */
 :root {
   --sent: rgb(0 0 0 / 5%);
   --box-edge: rgb(0 0 0 / 12%);
   --box-edge-lit: rgb(0 0 0 / 12%);
   --box-shadow: 0 4px 20px rgb(0 0 0 / 3.5%);
-  --box-shadow-lit: 0 4px 20px rgb(0 0 0 / 7.5%);
+  --box-shadow-lit: 0 1px 2px rgb(0 0 0 / 10%), 0 4px 12px rgb(0 0 0 / 9%);
+  --box-tray: rgb(0 0 0 / 6%);
+  --box-tray-shadow: inset 0 1px 3px rgb(0 0 0 / 9%);
 }
 :root.dark {
   --sent: rgb(255 255 255 / 8%);
   --box-edge: rgb(255 255 255 / 10%);
   --box-edge-lit: rgb(255 255 255 / 20%);
   --box-shadow: 0 0 #0000;
-  --box-shadow-lit: 0 6px 24px rgb(0 0 0 / 60%);
+  --box-shadow-lit: 0 1px 2px rgb(0 0 0 / 60%), 0 4px 12px rgb(0 0 0 / 50%);
+  --box-tray: rgb(255 255 255 / 4%);
+  --box-tray-shadow: inset 0 1px 3px rgb(0 0 0 / 60%);
 }
 
 /* A menu's surface (dropdowns, selects, the composer's suggestions), as Claude Code on the web
