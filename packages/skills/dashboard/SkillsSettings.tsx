@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CheckCircle2, GraduationCap, SquareSlash } from 'lucide-react'
+import { CheckCircle2, GraduationCap } from 'lucide-react'
 import {
   AlertDialog,
   BACKDROP_CLASS,
@@ -21,6 +21,7 @@ import {
   Textarea,
   cn,
   formatRelative,
+  inWords,
   isUnreachable,
   useAction,
   useModuleHost,
@@ -28,66 +29,67 @@ import {
   type UiProject,
   type UiSettingsProps,
 } from '@openagt/ui/module'
-import { readInstalled, readSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, type InstalledSkill, type ProjectSkills, type SkillStanding } from './calls.js'
+import { readInstalled, readProjectSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, type InstalledSkill, type SkillStanding } from './calls.js'
 
 // Settings › Skills (#2847, in Settings since #2917): the skills installed on this computer, which
-// every run of every project can get, and each project's own skills. A skill is installed from the
-// address of its `SKILL.md` or its folder on GitHub, or pasted; installing asks whether every agent
-// gets it by default, which its row's switch changes after. A profile and a session turn each one on
-// or off over that, in the gear's Skills line. A project's own skills OpenAgent never changes: the
-// entry lists them, and says where one takes the place of an installed skill of its name.
+// every run of every project can get. A skill is installed from the address of its `SKILL.md` or its
+// folder on GitHub, or pasted; installing asks whether every agent gets it by default, which its
+// row's switch changes after. A profile and a session turn each one on or off over that, in the
+// gear's Skills line. A project's own skills are not listed here (#2884): that line lists them, in
+// the project. A row only says which projects have a skill of its name, which their runs get instead.
 
-/** How often the entry reads again: a skill installed from another device, or committed to a project, shows within this. */
+/** How often the entry reads again: a skill installed from another device, or a project's own of its name, shows within this. */
 const EVERY_MS = 15_000
 
 /** How often a row asks again where its skill stands on its branch, which the server reads from GitHub every ten minutes at most. */
 const STANDING_EVERY_MS = 60_000
 
-/** A read of one project's skills: what it answered, or why it could not. */
-type Read = ProjectSkills | { error: string }
-
 export function SkillsSettings({ projects }: UiSettingsProps) {
   const host = useModuleHost()
   const installed = usePolled<InstalledSkill[] | undefined>(() => readInstalled(host).then(answer => answer.skills), undefined, EVERY_MS, [], { remember: 'skills:installed' })
-  const names = installed.value?.map(skill => skill.name) ?? []
   return (
-    <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and its project’s own.">
+    <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and the ones in its project’s repository.">
       <Section title="Installed" {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}>
         <div className="space-y-6">
           <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
-            {skills => (skills === undefined ? null : <InstalledList skills={skills} again={installed.reload} />)}
+            {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
           </Slot>
           <InstallForm again={installed.reload} />
         </div>
       </Section>
-      {projects.map(project => (
-        // Where they come from in its heading, and the line under it says the rest (#2884).
-        <Section key={project.id} title={`In ${project.name}’s repository`}>
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              The skills {project.name} keeps in <Code>.claude/skills</Code> or <Code>.agents/skills</Code>. Its runs get them, unless a profile or a session leaves one out; OpenAgent never changes them.
-            </p>
-            <ProjectSkillList project={project} installed={names} />
-          </div>
-        </Section>
-      ))}
     </SettingsSection>
   )
 }
 
-/** The installed skills, a row each: what it says of itself, where it came from and where that stands on its branch, its default switch, Update and Remove. */
-function InstalledList({ skills, again }: { skills: InstalledSkill[]; again: () => Promise<void> }) {
+/** The installed skills, a row each: what it says of itself, where it came from and where that stands on its branch, the projects that have their own of its name, its default switch, Update and Remove. */
+function InstalledList({ skills, projects, again }: { skills: InstalledSkill[]; projects: UiProject[]; again: () => Promise<void> }) {
+  const host = useModuleHost()
+  // Each project with the names of its own skills: one that cannot be read has none to say, and takes nothing from the others.
+  const { value: own } = usePolled<{ project: string; names: string[] }[]>(
+    skills.length === 0 ? null : () => Promise.all(projects.map(async ({ id, name }) => ({
+      project: name,
+      names: await readProjectSkills(host, id).then(answer => answer.names, (error: unknown) => {
+        if (isUnreachable(error)) throw error
+        return []
+      }),
+    }))),
+    [],
+    EVERY_MS,
+    [skills.length === 0, projects.map(project => project.id).join(' ')],
+    { remember: 'skills:own' },
+  )
   if (skills.length === 0) return <p className="text-sm text-muted-foreground">No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.</p>
   return (
     <SettingsItems aria-label="Installed skills">
       {skills.map(skill => (
-        <InstalledRow key={skill.name} skill={skill} again={again} />
+        <InstalledRow key={skill.name} skill={skill} own={own.filter(({ names }) => names.includes(skill.name)).map(({ project }) => project)} again={again} />
       ))}
     </SettingsItems>
   )
 }
 
-function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Promise<void> }) {
+/** `own`: the projects whose repository has a skill of this name, by their names: their runs get that one, which neither the switch nor Update changes. */
+function InstalledRow({ skill, own, again }: { skill: InstalledSkill; own: readonly string[]; again: () => Promise<void> }) {
   const host = useModuleHost()
   const switching = useAction()
   const updating = useAction()
@@ -104,6 +106,7 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
       {standing?.newest && <CheckCircle2 role="img" aria-label={`Up to date with ${standing.branch}`} className="mr-1 inline size-3.5 align-text-bottom text-success" />}
       {`${source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`}
     </>,
+    ...(own.length > 0 ? [{ fact: `${inWords(own)} ${own.length === 1 ? 'uses its own copy' : 'use their own copies'}`, className: 'whitespace-normal' }] : []),
     // Said in words only where no check says it: for a tag, or where GitHub does not say where the commit stands.
     ...(upToDate !== undefined && !standing?.newest ? [`Already up to date with ${upToDate}`] : []),
     ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []),
@@ -276,61 +279,4 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
       </AlertDialog.Root>
     </form>
   )
-}
-
-/**
- * One project's own skills: a row each, a command marked as one, a skill its runs do not have yet
- * said so, and one that takes the place of the installed skill of its name in the project's runs.
- */
-function ProjectSkillList({ project, installed }: { project: UiProject; installed: readonly string[] }) {
-  const host = useModuleHost()
-  const read = usePolled<Read | undefined>(
-    () => readSkills(host, project.id).catch((error: unknown) => {
-      if (isUnreachable(error)) throw error
-      return { error: error instanceof Error ? error.message : String(error) }
-    }),
-    undefined,
-    EVERY_MS,
-    [project.id],
-    { remember: `skills:${project.id}` },
-  )
-  return (
-    <Slot of={read} shape={<SettingsRowShapes rows={2} />}>
-      {answer =>
-        answer === undefined ? null : 'error' in answer ? (
-          <p role="alert" className="text-sm text-danger">
-            The skills of {project.name} could not be read: {answer.error}
-          </p>
-        ) : answer.skills.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{project.name} keeps none yet.</p>
-        ) : (
-          <SettingsItems aria-label={`Skills of ${project.name}`}>
-            {answer.skills.map(skill => {
-              // A command by what is typed in the message box; a skill not yet where runs start from, by that branch.
-              const facts = [
-                skill.command ? `/${skill.name}` : undefined,
-                installed.includes(skill.name) ? 'In place of the installed one' : undefined,
-                skill.waiting ? { fact: `Not on ${answer.startBranch ?? 'its branch'} yet`, className: 'text-warning' } : undefined,
-              ].filter(fact => fact !== undefined)
-              return (
-                <SettingsItem
-                  key={skill.name}
-                  icon={skill.command ? SquareSlash : GraduationCap}
-                  title={skill.name}
-                  // Said whole: what a skill says of itself is what tells it apart, and a cut line would hide it.
-                  detail={skill.description !== undefined ? <span className="whitespace-normal">{skill.description}</span> : undefined}
-                  {...(facts.length > 0 ? { end: <Facts facts={facts} /> } : {})}
-                />
-              )
-            })}
-          </SettingsItems>
-        )
-      }
-    </Slot>
-  )
-}
-
-/** A path or a command in a sentence. */
-function Code({ children }: { children: string }) {
-  return <code className="rounded-sm bg-muted px-1 font-mono text-xs">{children}</code>
 }

@@ -4,15 +4,15 @@ import { NO_PROJECT, rpcClient, type ModuleHost } from '@openagt/ui/module'
 // is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's.
 // Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { Installed, InstalledChoice, InstalledSkill, ListedSkill, PluginChoice, ProjectSkills, SkillChoices, SkillStanding } from '../src/server.js'
+export type { Installed, InstalledChoice, InstalledSkill, PluginChoice, SkillChoices, SkillStanding } from '../src/server.js'
 
 /** Settings › Skills, by its id: its address `/settings/skills`, and what the links to it open. */
 export const SKILLS_SETTINGS = 'skills'
 
 const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
-/** The project's own skills, each said waiting while its runs do not have it yet. */
-export const readSkills = (host: ModuleHost, projectId: string) => server(host).projectSkills(projectId, {})
+/** The names of the project's own skills, as a run started now gets them. */
+export const readProjectSkills = (host: ModuleHost, projectId: string) => server(host).projectSkills(projectId, {})
 
 /**
  * What the Skills line picks from in the project (none: a session with no project, or with `every`
