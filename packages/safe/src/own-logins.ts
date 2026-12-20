@@ -123,7 +123,7 @@ export function ownLoginWords({ place, login }: OwnLogin): { words: string; deta
   const whose = login !== undefined ? `@${login}` : 'your GitHub account'
   switch (place) {
     case 'gh':
-      return { words: `Agents can use ${whose}: \`gh\` is signed in on this computer.`, detail: `Run \`gh auth logout --hostname ${HOST}${login !== undefined ? ` --user ${login}` : ''}\` in a terminal.` }
+      return { words: `Agents can use ${whose}: \`gh\` is signed in on this computer.`, detail: 'Run `gh auth logout` in a terminal.' }
     case 'git':
       return { words: `Agents can use ${whose}: git keeps its login on this computer.`, detail: `Run \`printf 'protocol=https\\nhost=${HOST}\\n\\n' | git credential reject\` in a terminal.` }
     case 'ssh':
