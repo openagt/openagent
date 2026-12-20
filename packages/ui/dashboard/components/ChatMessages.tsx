@@ -1,5 +1,5 @@
 import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
-import { Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useFileStore, useImageStore } from '../lib/box-attachments.js'
@@ -14,6 +14,7 @@ import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
 import { GitHubMark } from './TeamSignIn.js'
 import { Caret, OpenChevron } from './ToolCalls.js'
+import { Dialog } from './ui/dialog.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), the agent's
 // replies, and a question's answer.
@@ -185,9 +186,9 @@ export function Answer({ question, answer, next = [], sent }: QuestionAnswered &
   )
   if (sent === undefined) return box
   return (
-    <div className="flex w-full min-w-0 flex-col items-start">
+    <div className="group/prompt flex w-full min-w-0 flex-col items-start">
       {box}
-      <SentPromptLine sent={sent} label="Your answer, in OpenAgent's words" className="items-start" />
+      <MessageLine sent={sent} label="Your answer, in OpenAgent's words" className="items-start" />
     </div>
   )
 }
@@ -233,10 +234,9 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
 }
 
 // The user's own message: a soft box on the right, as Markdown in the page's font. No label says
-// whose it is; the place and the box do. A long one is cut short with "Show more" under it. The
-// time it was sent and its copy sit under the box and show while the pointer is on the message;
-// their line is always there, so nothing moves when they show.
-// `sent`: the text the agent was sent, folded under the box when it is more than the person's words.
+// whose it is; the place and the box do. A long one is cut short with "Show more" under it. Under
+// the box, its line ({@link MessageLine}).
+// `sent`: the text the agent was sent, opened from that line when it is more than the person's words.
 // `attachments`: the images and files it went with, by their names, as tiles in a row over the box,
 // at its right; shown from the modules that keep them; an image this computer no longer keeps (a
 // record from another computer) says so on its tile.
@@ -250,13 +250,10 @@ export function Prompt({ text, at, sent, attachments, fresh = false, from }: { t
       {from !== undefined && <SentBy by={from} />}
       <MessageAttachments attachments={attachments} />
       <MessageBox text={text} label={label} />
-      {sent !== undefined && (sent.injected.length > 0 || sent.loaded !== undefined) && <SentPromptLine sent={sent} label={label} />}
-      {/* When it was sent and a copy of it, under the box, shown while the pointer is on the
-          message, and always to a finger. */}
-      <div className="mt-1 flex h-6 items-center gap-2 pr-1 text-muted-foreground opacity-0 transition-opacity focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100">
+      <MessageLine sent={sent !== undefined && (sent.injected.length > 0 || sent.loaded !== undefined) ? sent : undefined} label={label} className="items-end">
         {at !== undefined && <SaidAt at={at} />}
         <CopyMessage text={text} />
-      </div>
+      </MessageLine>
     </div>
   )
 }
@@ -283,17 +280,69 @@ export interface WaitingMessage extends Waiting {
   attachments?: string[] | undefined
 }
 
-// The text the agent was sent for a message, folded, since it can be long ({@link SentText}).
-function SentPromptLine({ sent, label, className }: { sent: SentPrompt; label: string; className?: string }) {
+/**
+ * The one line under a message's box: "Sent prompt", which opens what the agent was given for it ({@link SentPanel}), then
+ * its time and its copy (`children`). Shown while the pointer is on the message (its `group/prompt`), always to a finger,
+ * and while its panel is open, so the press that closes it stays. Its room is always there, so nothing moves when it shows.
+ */
+function MessageLine({ sent, label, className, children }: { sent: SentPrompt | undefined; label: string; className: string; children?: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className={cn('mt-1 flex max-w-[80%] min-w-0 flex-col items-end text-xs text-muted-foreground', className)}>
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1 hover:text-foreground">
-        <span>Sent prompt</span>
-        <OpenChevron open={open} className="h-3.5 w-3.5 shrink-0" />
-      </button>
-      {open && <SentText sent={sent} label={label} />}
+    <div className={cn('mt-1 flex w-full max-w-[80%] min-w-0 flex-col', className)}>
+      <div className={cn('flex h-6 items-center gap-2 text-xs text-muted-foreground transition-opacity', !open && 'opacity-0 focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100')}>
+        {sent !== undefined && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex items-center gap-1 whitespace-nowrap hover:text-foreground">
+            <span>Sent prompt</span>
+            <OpenChevron open={open} className="size-3.5 shrink-0" />
+          </button>
+        )}
+        {children}
+      </div>
+      {open && sent !== undefined && <SentPanel sent={sent} label={label} />}
     </div>
+  )
+}
+
+/**
+ * What the agent was given for a message ({@link SentText}) at a glance, under the message: its files and descriptions
+ * folded, in a box that scrolls. "See entire context" over the box opens all of it, nothing folded, in a popup.
+ */
+function SentPanel({ sent, label }: { sent: SentPrompt; label: string }) {
+  const [whole, setWhole] = useState(false)
+  return (
+    <div className="mt-1 flex w-full min-w-0 flex-col items-end gap-1">
+      <button type="button" onClick={() => setWhole(true)} className="text-xs text-muted-foreground hover:text-foreground">
+        See entire context
+      </button>
+      <div className="max-h-96 w-full overflow-auto rounded-lg border border-border">
+        <SentText sent={sent} label={label} />
+      </div>
+      <Dialog open={whole} onOpenChange={setWhole} title="Entire context" wide>
+        <Unfolded.Provider value>
+          <SentText sent={sent} label={label} />
+        </Unfolded.Provider>
+      </Dialog>
+    </div>
+  )
+}
+
+/** Whether the folds of what the agent was given start open, as in the popup of all of it. */
+const Unfolded = createContext(false)
+
+/** A thing under its name, a press on which opens it. `note`: what stays in view beside the name. */
+function Fold({ name, note, as: Line = 'div', children }: { name: ReactNode; note?: ReactNode; as?: 'div' | 'h5'; children: ReactNode }) {
+  const [open, setOpen] = useState(useContext(Unfolded))
+  return (
+    <>
+      <Line>
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex max-w-full items-center gap-1 text-left text-muted-foreground hover:text-foreground">
+          <span className="min-w-0">{name}</span>
+          <OpenChevron open={open} className="size-3 shrink-0" />
+        </button>
+        {note}
+      </Line>
+      {open && children}
+    </>
   )
 }
 
@@ -319,7 +368,7 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
     </>
   )
   return (
-    <div className="mt-1 max-h-96 w-full overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">
+    <div className="text-left text-xs text-muted-foreground">
       {loaded === undefined ? (
         <div className="divide-y divide-border">{prompt}</div>
       ) : (
@@ -343,12 +392,12 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
   )
 }
 
-/** All the agent has beside its prompts, as its program said: the instruction files, each with when it reads it, its MCP servers, and the skills. */
+/** All the agent has beside its prompts, as its program said: the instruction files, each with when it reads it, its MCP servers, and the skills. The files are folded as one, each description under its own name. */
 function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEvent }) {
   return (
     <>
       {files.length > 0 && (
-        <SentPart label="Files">
+        <SentPart label="Files" count={files.length}>
           <ul className="flex flex-col gap-1">
             {files.map(({ path, only }) => (
               <li key={path}>
@@ -376,30 +425,42 @@ function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEve
       )}
       {servers.length > 0 && (
         <SentPart label="MCP servers" {...(servers.some(server => server.instructions !== undefined) ? { note: 'agent always reads the following MCP descriptions' } : {})}>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-1">
             {servers.map(({ name, without, instructions }) => (
-              <li key={name}>
-                <Code>{name}</Code>
-                {without !== undefined && <span className="text-muted-foreground"> ({without === 'login' ? 'not connected: it needs a login' : 'it failed to connect'})</span>}
-                {instructions !== undefined && <div className="mt-0.5 wrap-anywhere whitespace-pre-wrap">{instructions}</div>}
-              </li>
+              <Described key={name} name={name} description={instructions} {...(without !== undefined ? { note: without === 'login' ? 'not connected: it needs a login' : 'it failed to connect' } : {})} />
             ))}
           </ul>
         </SentPart>
       )}
       {skills.length > 0 && (
         <SentPart label="Skills" note="agent always reads the following skill descriptions">
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col gap-1">
             {skills.map(({ name, description }) => (
-              <li key={name}>
-                <Code>{name}</Code>
-                {description !== undefined && <div className="mt-0.5">{description}</div>}
-              </li>
+              <Described key={name} name={name} description={description} />
             ))}
           </ul>
         </SentPart>
       )}
     </>
+  )
+}
+
+/** A skill or an MCP server: its name, its description, when it has one, folded under it. `note`: what is wrong with it. */
+function Described({ name, description, note }: { name: string; description: string | undefined; note?: string }) {
+  const aside = note !== undefined && <span className="text-muted-foreground"> ({note})</span>
+  return (
+    <li>
+      {description === undefined ? (
+        <>
+          <Code>{name}</Code>
+          {aside}
+        </>
+      ) : (
+        <Fold name={<Code>{name}</Code>} note={aside}>
+          <div className="mt-0.5 mb-2 wrap-anywhere whitespace-pre-wrap">{description}</div>
+        </Fold>
+      )}
+    </li>
   )
 }
 
@@ -413,21 +474,37 @@ function SentCategory({ name, children }: { name: string; children: ReactNode })
   )
 }
 
-/** One part of what the agent was given, under who put it there (`name`: its package), or what it is (`note`: more on that). */
-function SentPart({ label, name, note, children }: { label: string; name?: string; note?: string; children: ReactNode }) {
+/** One part of what the agent was given, under who put it there (`name`: its package), or what it is (`note`: more on that). One with a `count` of what it lists is folded. */
+function SentPart({ label, name, note, count, children }: { label: string; name?: string; note?: string; count?: number; children: ReactNode }) {
+  const body = <div className="mt-1 text-foreground">{children}</div>
   return (
     <section aria-label={name !== undefined ? `${label} ${name}` : label} className="px-3 py-2">
-      <h5 className="select-none">
-        <span className="font-medium">{label}</span>
-        {name !== undefined && (
-          <>
-            {' '}
-            <Code>{name}</Code>
-          </>
-        )}
-        {note !== undefined && ` (${note})`}
-      </h5>
-      <div className="mt-1 text-foreground">{children}</div>
+      {count !== undefined ? (
+        <Fold
+          as="h5"
+          name={
+            <>
+              <span className="font-medium">{label}</span> ({count})
+            </>
+          }
+        >
+          {body}
+        </Fold>
+      ) : (
+        <>
+          <h5 className="select-none">
+            <span className="font-medium">{label}</span>
+            {name !== undefined && (
+              <>
+                {' '}
+                <Code>{name}</Code>
+              </>
+            )}
+            {note !== undefined && ` (${note})`}
+          </h5>
+          {body}
+        </>
+      )}
     </section>
   )
 }
@@ -494,7 +571,7 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
       </div>
       {open && sent !== undefined && (
         <div className="flex w-full max-w-[85%] min-w-0">
-          <SentText sent={sent} label="Message from the scheduler" />
+          <SentPanel sent={sent} label="Message from the scheduler" />
         </div>
       )}
     </div>
