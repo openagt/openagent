@@ -340,12 +340,13 @@ test('a row may have its check print one item per run: it needs the check, and n
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
-test('a row may say a run works the first of the tasks its check lists: it needs the check, and takes no each', () => {
-  assert.deepEqual(read('work', skill('work', 'schedule:\n  takes-first: true\n  when: npx queue\n')), { commands: [{ name: 'work', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE], takesFirst: true }], unreadable: [] })
+test('a row may say a run takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {
+  assert.deepEqual(read('work', skill('work', 'schedule:\n  takes: first\n  when: npx queue\n')), { commands: [{ name: 'work', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE], takes: 'first' }], unreadable: [] })
+  assert.deepEqual(read('plan', skill('plan', 'schedule:\n  takes: all\n  when: npx tickets\n')).commands[0]?.takes, 'all')
   const refused = (frontMatter: string): string | undefined => read('work', skill('work', frontMatter)).unreadable[0]?.reason
-  assert.equal(refused('schedule:\n  takes-first: true\n  every: 1h\n'), 'a row with takes-first needs when, the check that lists the tasks')
-  assert.equal(refused('schedule:\n  takes-first: 1\n  when: npx queue\n'), 'takes-first is true, or left out')
-  assert.equal(refused('schedule:\n  takes-first: true\n  each: true\n  when: npx queue\n'), 'a row has each or takes-first, not both')
+  assert.equal(refused('schedule:\n  takes: first\n  every: 1h\n'), 'a row with takes needs when, the check that lists the tasks')
+  assert.equal(refused('schedule:\n  takes: true\n  when: npx queue\n'), 'takes is first or all, or left out')
+  assert.equal(refused('schedule:\n  takes: all\n  each: true\n  when: npx queue\n'), 'a row has each or takes, not both')
 })
 
 test('a row may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of a row', () => {

@@ -10,7 +10,8 @@ import { fromScheduler } from './who-acted.js'
 // closes, a line each. Under `On GitHub, you were handed these and have not cleared them:`, the words an ended session
 // is woken for, which it was handed before (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: the chat
 // says how many, no more, as the session's Owed on GitHub list names them. work-queue's check prints the queue's open
-// entries, a JSON list of texts: its session works the first.
+// entries, a JSON list of texts: its session works the first. plan-tickets' and triage's print the tickets their
+// session queues work for, a JSON list of their paths: the chat says what the list is, then each.
 
 /** Where an item is: a pull request, an issue or a discussion by its number, or a file and its line; and its address on GitHub. */
 export interface NewsPlace {
@@ -36,6 +37,8 @@ export type NewsItem =
   | { kind: 'merged'; login?: string; place: NewsPlace; title: string; tickets: string[] }
   /** The queue's entry a `/work-queue` session works, the first of those its check printed, as it is written, and how many more it printed after it; `cut` when there were more than its message holds. */
   | { kind: 'queued'; entry: string; more: number; cut?: true }
+  /** What another automation's check listed, a JSON list of texts (the tickets `/plan-tickets` queues a plan for), as written, under a line saying what the list is; `cut` when there were more than its message holds. */
+  | { kind: 'listed'; what: string; entries: string[]; cut?: true }
   /** Words the agent was handed before and has not cleared, said again as its ended session is woken for them: no news. */
   | { kind: 'owed' }
 
@@ -195,18 +198,34 @@ const owedItem = (line: string): NewsItem | undefined => (OWED.test(line) ? { ki
 /** The line that ends a long print the scheduler cut after a whole line (`scheduled-agents`' `check.ts`): a list cut so misses its end. */
 const CUT = /,?\n\(cut: the check printed .*\)$/
 
-/** The queue's entries work-queue's check printed, as the one its session works: undefined when they read as no list of entries. */
-function queuedItem(printed: string): NewsItem[] | undefined {
+/** What the list a row's check printed is, by the row: said over its entries. */
+const LISTS: Record<string, string> = {
+  'plan-tickets': 'Tickets that need a plan',
+  'triage quick': 'Quick wins and settled work to queue',
+  'triage consensual': 'Consensual work to queue',
+}
+
+/** What the list of a row {@link LISTS} does not name is. */
+const LISTED = 'Listed by its check'
+
+/**
+ * What a row's check printed, a JSON list of texts, as items: for work-queue, the queue's entry its session works;
+ * for any other row, what the list is and its entries. Undefined when it reads as no list of texts.
+ */
+function listedItems(printed: string, row: string | undefined): NewsItem[] | undefined {
   const cut = CUT.test(printed)
-  let entries: unknown
+  let value: unknown
   try {
-    entries = JSON.parse(cut ? printed.replace(CUT, ']') : printed)
+    value = JSON.parse(cut ? printed.replace(CUT, ']') : printed)
   } catch {
     return undefined
   }
-  if (!Array.isArray(entries) || !entries.every(entry => typeof entry === 'string')) return undefined
-  const [entry, ...rest] = entries as string[]
-  return entry !== undefined ? [{ kind: 'queued', entry: entry.trim(), more: rest.length, ...(cut ? { cut: true as const } : {}) }] : undefined
+  if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) return undefined
+  const entries = (value as string[]).map(entry => entry.trim()).filter(entry => entry !== '')
+  const cutField = cut ? { cut: true as const } : {}
+  if (entries.length === 0) return undefined
+  if (row === 'work-queue') return [{ kind: 'queued', entry: entries[0]!, more: entries.length - 1, ...cutField }]
+  return [{ kind: 'listed', what: (row !== undefined ? LISTS[row] : undefined) ?? LISTED, entries, ...cutField }]
 }
 
 /**
@@ -219,7 +238,7 @@ export function schedulerNews(e: RunEvent): SchedulerNews | undefined {
   const sent = event.type === 'steered' ? event.text : event.found !== undefined ? event.found : event.prompt
   const opening = OPENING.exec(sent)
   const printed = opening ? sent.slice(opening.index + opening[0].length) : sent
-  const items = schedulerCommand(e) === 'work-queue' ? queuedItem(printed) : newsItems(printed)
+  const items = listedItems(printed, schedulerRow(e)) ?? newsItems(printed)
   return items !== undefined ? { items } : undefined
 }
 
@@ -237,6 +256,16 @@ export function schedulerPrinted(e: RunEvent): string | undefined {
   if (event.type === 'start' && opening === null) return undefined
   const printed = (opening ? sent.slice(opening.index + opening[0].length) : sent).trim()
   return printed !== '' ? printed : undefined
+}
+
+/**
+ * The row of the automation whose message `e` is, its command without its slash and its word (`triage quick`): the
+ * one that started or went on with it, or handed it the message. None for a message of no row.
+ */
+function schedulerRow(e: RunEvent): string | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
+  const by = e.event.by
+  return by !== undefined && 'openagent' in by && by.openagent === 'scheduler' ? by.row : undefined
 }
 
 /**

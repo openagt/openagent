@@ -52,7 +52,7 @@ const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as co
 interface Seen {
   markers: RunCard[]
   withdrawn: string[]
-  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; task?: string; branch?: string; for?: string; row?: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }[]
+  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row?: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }[]
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
@@ -238,19 +238,20 @@ test("a skill that is missing where a run's checkout starts says how the start p
   assert.match((await tick(stale.deps)).decisions[0]!.outcome, /^started /)
 })
 
-test("a row whose runs work the first task its check lists hands its run that task, to be named after; one that prints no list of texts, and any other row, hands none", async () => {
+test("a row whose runs take the first task its check lists hands its run that task, one that takes all hands it all as the items its command works on, to be named after; one that prints no list of texts, and any other row, hands neither", async () => {
   const spawned = async (over: Partial<ScheduledCommand>, stdout: string) => {
     const { deps: d, seen } = deps({ commands: [command('work-queue', { when: 'npx queue', ...over })], check: async () => ({ ok: true, stdout, stderr: '' }) })
     await tick(d)
     assert.equal(seen.spawned.length, 1)
     assert.equal(seen.spawned[0]!.attached, `${FOUND_OPENING}\n${stdout}`, 'handed all the check printed either way')
-    return seen.spawned[0]!.task
+    return [seen.spawned[0]!.task, seen.spawned[0]!.items]
   }
-  const entries = '["[Login page](tickets/2026-08-01_login-page.md)","Tidy the loader"]'
-  assert.equal(await spawned({ takesFirst: true }, entries), '[Login page](tickets/2026-08-01_login-page.md)')
-  assert.equal(await spawned({}, entries), undefined)
-  assert.equal(await spawned({ takesFirst: true }, '[{"file":"a.md"}]'), undefined)
-  assert.equal(await spawned({ takesFirst: true }, 'two entries'), undefined)
+  const entries = '["[Login page](tickets/2026-08-01_login-page.md)","Tidy the loader"," "]'
+  assert.deepEqual(await spawned({ takes: 'first' }, entries), ['[Login page](tickets/2026-08-01_login-page.md)', undefined])
+  assert.deepEqual(await spawned({ takes: 'all' }, entries), [undefined, ['[Login page](tickets/2026-08-01_login-page.md)', 'Tidy the loader']])
+  assert.deepEqual(await spawned({}, entries), [undefined, undefined])
+  assert.deepEqual(await spawned({ takes: 'first' }, '[{"file":"a.md"}]'), [undefined, undefined])
+  assert.deepEqual(await spawned({ takes: 'all' }, 'two entries'), [undefined, undefined])
 })
 
 test("an automation kept on this machine starts like any command: its run's prompt is its name, and it is handed its text, then what its check printed; no skill folder is asked for, and nothing is asked of where a run's checkout starts; the tick lists it as this machine's", async () => {

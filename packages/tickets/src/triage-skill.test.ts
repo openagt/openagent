@@ -22,7 +22,7 @@ async function whenCheck(word: string): Promise<string> {
   return block.join('\n')
 }
 
-/** The files the row `word`'s check prints as due, run through `sh` as the scheduler does, against these tickets and this queue. */
+/** The tickets the row `word`'s check prints as due, by their paths, run through `sh` as the scheduler does, against these tickets and this queue. */
 async function due(word: string, tickets: object[], queue: string[] = []): Promise<string[]> {
   const bin = await mkdtemp(join(tmpdir(), 'triage-when-'))
   try {
@@ -51,8 +51,8 @@ test('quick queues the quick wins and settled work, uncertainty 1 or less at any
     planned('open.md', 5, 3),
     planned('unsure.md', 2, 4),
   ]
-  assert.deepEqual(await due('quick', tickets), ['quick.md', 'settled.md', 'settled-large.md'])
-  assert.deepEqual(await due('consensual', tickets), ['consensual.md', 'open.md'])
+  assert.deepEqual(await due('quick', tickets), ['tickets/quick.md', 'tickets/settled.md', 'tickets/settled-large.md'])
+  assert.deepEqual(await due('consensual', tickets), ['tickets/consensual.md', 'tickets/open.md'])
 })
 
 test('settled work held, in review, waiting, outdated or queued already is not queued again', async () => {
@@ -64,5 +64,5 @@ test('settled work held, in review, waiting, outdated or queued already is not q
     planned('queued.md', 3, 1),
     planned('free.md', 3, 1),
   ]
-  assert.deepEqual(await due('quick', tickets, ['[Queued](tickets/queued.md)']), ['free.md'])
+  assert.deepEqual(await due('quick', tickets, ['[Queued](tickets/queued.md)']), ['tickets/free.md'])
 })

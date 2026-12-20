@@ -78,6 +78,8 @@ export interface Leg {
   readonly attached?: string
   /** The one task a fresh run's bare command is started for (`run --task`): it is named after it. */
   readonly task?: string
+  /** What a fresh run's bare command works on (`run --item`): it is named after the command and them. */
+  readonly items?: readonly string[]
   /** Who that prompt is from: the person the run was started for, or who said what continues it. */
   readonly by?: By
   /** The images that prompt goes with, by their names in the image store (`run --image`). */

@@ -322,6 +322,40 @@ test('a bare command started for a known task is named after that task as it sta
   }
 })
 
+test('a bare command started for the items it works on is named after the command and them as it starts, once, and its agent is told nothing of them', async () => {
+  const repo = await testRepo()
+  try {
+    const asked: string[] = []
+    const told: string[] = []
+    const driver: Driver = {
+      id: 'claude-code',
+      namingModel: 'haiku',
+      start: opts =>
+        new FakeDriver({
+          respond: prompt => {
+            if (!prompt.includes('Name this coding session')) {
+              told.push(prompt)
+              return 'I queued two plans.'
+            }
+            asked.push(prompt)
+            return 'Plan login page and cart totals'
+          },
+        }).start(opts),
+    }
+    const items = ['tickets/2026-08-01_login-page.md', 'tickets/2026-08-02_cart-totals.md']
+    const run = await runCommand(repo, { prompt: '/plan-tickets', attached: `Found:\n${JSON.stringify(items)}`, items, driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.equal(asked.length, 1, 'named once, not also from its report')
+    assert.ok(asked[0]!.includes(`--------\n/plan-tickets\n${items.join('\n')}\n--------`), 'asked from the command and its items alone')
+    assert.ok(told.every(prompt => !prompt.includes('/plan-tickets\ntickets/')), 'the agent is handed what was found, never the naming text')
+    const card = await findRun(repo, run.id)
+    assert.equal(card?.title, 'Plan login page and cart totals')
+    assert.equal(card?.intent, '/plan-tickets')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test('a bare command run for a thread on the git host that its thread gives no name is named from its report', async () => {
   const repo = await testRepo()
   try {

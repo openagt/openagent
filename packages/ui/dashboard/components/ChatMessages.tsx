@@ -583,7 +583,8 @@ const sentText = (sent: SentPrompt): string => [...(sent.words !== undefined ? [
 // went on with an ended one, or was handed to one at work. In its bubble each thing it brought
 // (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
 // GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark. The queue's entry a
-// session works stands the same way, under "From the queue".
+// session works stands the same way, under "From the queue"; what another automation's check listed (the tickets
+// /plan-tickets queues a plan for), under a line saying what the list is, each entry on its own line.
 // What was written for the agent around them is not in the bubble. Under it one line says the scheduler ran its
 // automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
@@ -602,7 +603,7 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
       {news !== undefined ? (
         items.length > 0 && (
           <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
-            {items.map((item, at) => (item.kind === 'queued' ? <QueuedItemView key={at} item={item} projectId={projectId} /> : <NewsItemView key={at} item={item} />))}
+            {items.map((item, at) => (item.kind === 'queued' ? <QueuedItemView key={at} item={item} projectId={projectId} /> : item.kind === 'listed' ? <ListedItemView key={at} item={item} projectId={projectId} /> : <NewsItemView key={at} item={item} />))}
           </div>
         )
       ) : (
@@ -645,7 +646,7 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
 }
 
 /** One thing the scheduler brought: its small grey line, then its words. */
-function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queued' }> }) {
+function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queued' | 'listed' }> }) {
   const place = item.place.url ? (
     <a href={item.place.url} target="_blank" rel="noreferrer" title={item.place.path} className="min-w-0 truncate hover:text-foreground hover:underline">
       {item.place.label}
@@ -709,24 +710,20 @@ function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queu
 const QUEUED_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)/
 
 /**
- * The queue's entry the session works, by its title, as the Queue page names it: a queued link's text, else what the
- * page that shows the file it names calls it (a ticket's title), else its words. A link to that page, or to the
- * address it was queued with. Under it, how many more entries wait.
+ * Entries of a list a check printed, each by its title, as the Queue page names one: a queued link's text, else what
+ * the page that shows the file it names calls it (a ticket's title), else its words. A link to that page, or to the
+ * address it was queued with.
  */
-function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'queued' }>; projectId: string | undefined }) {
-  const link = QUEUED_LINK.exec(item.entry)
-  const paths = pathsIn(item.entry)
-  const names = useFileNames(projectId !== undefined ? [{ projectId, paths }] : [], 'chat:queued')
-  const named = projectId !== undefined ? paths.map(path => names(projectId, path)).find(name => name !== undefined) : undefined
-  const title = link?.[1] ?? named?.title ?? item.entry
-  const address = link !== null && /^https?:\/\//.test(link[2]!) ? link[2] : undefined
-  return (
-    <div className="py-3">
-      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <ListTodo aria-hidden className="size-4 shrink-0" />
-        From the queue
-      </div>
-      <div className="mt-1 text-chat [overflow-wrap:anywhere]">
+function EntryTitles({ entries, projectId, remember }: { entries: readonly string[]; projectId: string | undefined; remember: string }) {
+  const paths = entries.map(pathsIn)
+  const names = useFileNames(projectId !== undefined ? [{ projectId, paths: [...new Set(paths.flat())] }] : [], remember)
+  return entries.map((entry, at) => {
+    const link = QUEUED_LINK.exec(entry)
+    const named = projectId !== undefined ? paths[at]!.map(path => names(projectId, path)).find(name => name !== undefined) : undefined
+    const title = link?.[1] ?? named?.title ?? entry
+    const address = link !== null && /^https?:\/\//.test(link[2]!) ? link[2] : undefined
+    return (
+      <div key={at} className="text-chat [overflow-wrap:anywhere]">
         {address !== undefined ? (
           <a href={address} target="_blank" rel="noreferrer" className="focus-ring rounded-sm hover:underline">
             {title}
@@ -739,11 +736,40 @@ function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: '
           title
         )}
       </div>
+    )
+  })
+}
+
+/** The queue's entry the session works, by its title ({@link EntryTitles}). Under it, how many more entries wait. */
+function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'queued' }>; projectId: string | undefined }) {
+  return (
+    <div className="py-3">
+      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <ListTodo aria-hidden className="size-4 shrink-0" />
+        From the queue
+      </div>
+      <EntryTitles entries={[item.entry]} projectId={projectId} remember="chat:queued" />
       {(item.more > 0 || item.cut) && (
         <div className="mt-0.5 text-xs text-muted-foreground">
           {item.cut ? 'More wait' : item.more === 1 ? '1 more waits' : `${item.more} more wait`} in the queue
         </div>
       )}
+    </div>
+  )
+}
+
+/** What another automation's check listed: a line saying what the list is, then each entry by its title ({@link EntryTitles}). */
+function ListedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'listed' }>; projectId: string | undefined }) {
+  return (
+    <div className="py-3">
+      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <ListTodo aria-hidden className="size-4 shrink-0" />
+        {item.what}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <EntryTitles entries={item.entries} projectId={projectId} remember="chat:listed" />
+      </div>
+      {item.cut && <div className="mt-0.5 text-xs text-muted-foreground">More were listed</div>}
     </div>
   )
 }

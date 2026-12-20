@@ -253,3 +253,21 @@ test("a session the scheduler started for the queue: its entry by its ticket's t
   expect(said().textContent).toBe('From the queueTidy the loader')
   expect(within(said()).queryByRole('link')).toBeNull()
 })
+
+test("a session the scheduler started with /plan-tickets: a line saying what the list is, then each ticket by its title, linked to it", async () => {
+  const by = { openagent: 'scheduler' as const, row: 'plan-tickets' }
+  const entries = ['tickets/2026-12-20_safe-repo-list-emojis.md', 'tickets/gone.md']
+  const events = [driver({ type: 'start', prompt: '/plan-tickets', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
+  const names = async () => ({ 'tickets/2026-12-20_safe-repo-list-emojis.md': { title: 'Safe repo list emojis' } })
+  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] } })
+  render(
+    <ModulesContext.Provider value={modules}>
+      <EventList events={events} projectId="p1" stick={false} />
+    </ModulesContext.Provider>,
+  )
+  const link = await screen.findByRole('link', { name: 'Safe repo list emojis' })
+  expect(link.getAttribute('href')).toBe('/p1/tickets/2026-12-20_safe-repo-list-emojis.md')
+  // A ticket no page names keeps its path.
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('Tickets that need a planSafe repo list emojistickets/gone.md')
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /plan-tickets' })).toBeTruthy()
+})

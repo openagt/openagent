@@ -75,6 +75,8 @@ export interface RunRequest {
   attached?: string
   /** The one task a bare command is started for, when whoever starts it knows (`run --task`), such as the queue entry the scheduler hands `/work-queue`: the run is named after it as it starts. The agent is told nothing of it here. */
   task?: string
+  /** What a bare command works on, all of it, when whoever starts it knows (`run --item`, once each), such as the tickets the scheduler hands `/plan-tickets`: the run is named after the command and them as it starts. The agent is told nothing of them here. */
+  items?: string[]
   /** The images the prompt goes with, by their names in this computer's image store (`run --image`): the agent looks at them with it. */
   images?: string[]
   /** The files the prompt goes with, by their names in this computer's file store (`run --file`): the agent is told where each is. */
@@ -191,6 +193,7 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
         ...(opts.task !== undefined ? { task: opts.task } : {}),
+        ...(opts.items !== undefined ? { items: opts.items } : {}),
         ...attachments(opts),
         ...(opts.marked ? { marked: true } : {}),
         ...(named ? { named } : {}),
