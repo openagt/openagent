@@ -282,12 +282,12 @@ async function send(host: RpcHost, design: Design, comments: readonly Comment[],
 
 /**
  * Whether the caller wrote a comment. On a machine shared by a team, by their login; what was
- * written before the team was, by no login, is its owner's. On a machine of one person, every
+ * written before the team was, by no login, is every owner's. On a machine of one person, every
  * comment is theirs.
  */
 const wrote = (host: RpcHost, comment: Comment): boolean => (host.caller ? (comment.by.login !== undefined ? comment.by.login === host.caller.login : host.caller.owner) : true)
 
-/** Whether the caller may delete a comment: their own, and the team's owner anyone's. */
+/** Whether the caller may delete a comment: their own, and an owner of the team anyone's. */
 const mayRemove = (host: RpcHost, comment: Comment): boolean => wrote(host, comment) || host.caller?.owner === true
 
 /** A design's comments, the oldest first, each with what the caller may do with it. */

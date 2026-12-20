@@ -6,9 +6,9 @@ import { join } from 'node:path'
 import { FakeDriver } from '../fake.js'
 import { findRun } from '../record-store.js'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, type RunContext, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, type RunContext, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
-import { markerCard, writeMarker } from './records.js'
+import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
 import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, startResume, startRun } from './runner.js'
 import { isPidAlive, lockHolder, runStderrPath } from './run-lock.js'
@@ -226,6 +226,37 @@ test('a resumed run continues on the tool its record names, and a Codex run with
     }
     assert.deepEqual(startedWith, [{ token: 'tok-one' }, { token: 'tok-one' }], 'no model named at the start nor at the resume: Codex runs on its own default')
   } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("on a machine shared by a team, a continued session has its person's role as the team list has it now: its steps, its accounts, its commands and its record", async () => {
+  const repo = await testRepo()
+  const home = await mkdtemp(join(tmpdir(), 'runner-team-'))
+  const before = { home: process.env.XDG_CONFIG_HOME, caller: process.env[CALLER_ENV] }
+  process.env.XDG_CONFIG_HOME = home
+  try {
+    const seen: (TeamCaller | undefined)[] = []
+    const looking = { name: 'looking', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'look', run: (ctx: RunContext) => void seen.push(ctx.options.caller) }] } }
+    const modules = testModules({ also: [looking] })
+    const codex = (): Driver => ({ id: 'codex', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
+    const rom = { login: 'brillout', id: 1, name: 'Rom' }
+    const teamIs = (owner: boolean) => writeFile(teamPath(process.env), JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 2 }, members: [{ login: 'brillout', added: NOW.toISOString(), person: rom, ...(owner ? { owner: true } : {}) }], sessions: [] }))
+    const member: TeamCaller = { ...rom, owner: false, owners: ['suleimansh'] }
+    const owner: TeamCaller = { ...rom, owner: true, owners: ['suleimansh', 'brillout'] }
+    const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex(), host: 'this-box', pid: 4242, now: () => NOW, modules, startedFor: member })
+    for (const now of [owner, member]) {
+      await teamIs(now.owner)
+      let driven: TeamCaller | undefined
+      await resumeProject(repo, { id: first.id, text: 'Go on.' }, { driverFor: (_agent, _id, _setup, _only, caller) => ((driven = caller), codex()), modules })
+      assert.deepEqual([driven, callerFromEnv(), seen.at(-1), runnerMark((await findRun(repo, first.id))!)?.startedFor], [now, now, now, now])
+    }
+  } finally {
+    for (const [name, value] of [['XDG_CONFIG_HOME', before.home], [CALLER_ENV, before.caller]] as const) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+    await rm(home, { recursive: true, force: true })
     await removeRepo(repo)
   }
 })

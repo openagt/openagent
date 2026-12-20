@@ -97,20 +97,22 @@ test("a plugin's own row in a project is none until it is saved, and none again 
   assert.equal(await settings.get(own, P1), undefined)
 })
 
-test('on a machine shared by a team, a pick kept per person is each teammate’s own; the owner’s is the machine’s', async () => {
+test('on a machine shared by a team, a pick kept per person is each teammate’s own; the first owner’s is the machine’s', async () => {
   const store = chainStore([memoryStore()])
   const settings = settingsIn(store)
   const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
   let caller: TeamCaller | undefined
   readCallersWith(() => caller)
   try {
-    caller = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
+    caller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
     await settings.set(agent, 'codex')
     await settings.set(editor, 'zed')
-    caller = { login: 'BrillOut', owner: false, teamOwner: 'suleimansh' }
+    caller = { login: 'BrillOut', owner: false, owners: ['suleimansh'] }
     assert.equal(await settings.get(agent), 'claude', 'a teammate starts from the default, not the owner’s pick')
     await settings.set(agent, 'claude-opus')
     assert.equal(await settings.get(editor), 'zed', 'a setting not kept per person is the machine’s for everyone')
+    caller = { login: 'BrillOut', owner: true, owners: ['suleimansh', 'BrillOut'] }
+    assert.equal(await settings.get(agent), 'claude-opus', 'made an owner, a teammate keeps their own pick')
     caller = undefined
     assert.equal(await settings.get(agent), 'codex', 'with no team, the machine’s')
     assert.deepEqual(JSON.parse((await store.read(COMPUTER, SETTINGS_FILE))!), { 'agent-driver.picked': 'codex', 'agent-driver.picked@brillout': 'claude-opus', 'projects.editor': 'zed' })
@@ -124,20 +126,19 @@ test('a process acting for nobody, a scheduler, reads a pick kept per person as 
   const settings = settingsIn(store)
   const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
   await store.save(COMPUTER, async () => ({ [SETTINGS_FILE]: JSON.stringify({ 'agent-driver.picked': 'opus high', 'agent-driver.picked@brillout': 'opus xhigh', 'projects.editor': 'zed' }) }))
-  const rom = settingsAs(settings, { login: 'BrillOut', owner: false, teamOwner: 'suleimansh' })
+  const rom = settingsAs(settings, { login: 'BrillOut', owner: false, owners: ['suleimansh'] })
   assert.equal(await rom.get(agent), 'opus xhigh')
   assert.equal(await rom.get(editor), 'zed', 'a setting not kept per person is the machine’s')
-  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }).get(agent), 'opus high', 'the owner’s is the machine’s')
-  assert.equal(await settingsAs(settings, guestOf('brillout', 'suleimansh')).get(agent), 'opus high', 'a guest’s is the machine’s, whatever their login')
+  assert.equal(await settingsAs(settings, { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }).get(agent), 'opus high', 'the owner’s is the machine’s')
+  assert.equal(await settingsAs(settings, guestOf('brillout', ['suleimansh'])).get(agent), 'opus high', 'a guest’s is the machine’s, whatever their login')
   assert.equal(await settings.get(agent), 'opus high', 'the settings themselves are left as they read')
 })
 
 test("a guest, a collaborator on no team whose words started a run, goes on this computer's things: every account is for them, and they survive the run's environment", () => {
-  const guest = guestOf('someone', 'suleimansh')
-  assert.deepEqual(guest, { login: 'someone', owner: false, teamOwner: 'suleimansh', guest: true })
-  assert.deepEqual(guestOf('someone', undefined).teamOwner, 'someone', 'off a team, nobody else’s')
+  const guest = guestOf('someone', ['suleimansh'])
+  assert.deepEqual(guest, { login: 'someone', owner: false, owners: ['suleimansh'], guest: true })
   assert.equal(ownedFor(guest, { owner: 'brillout' }), true)
   assert.equal(ownsIt(guest, {}), true)
-  assert.equal(ownsIt({ login: 'someone', owner: false, teamOwner: 'suleimansh' }, {}), false, 'a teammate does not own the team owner’s')
+  assert.equal(ownsIt({ login: 'someone', owner: false, owners: ['suleimansh'] }, {}), false, 'a member does not own the owners’')
   assert.deepEqual(teamCallerOf(JSON.parse(JSON.stringify(guest))), guest)
 })

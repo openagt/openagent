@@ -46,7 +46,7 @@ describe('Agent accounts', () => {
       [
         { name: 'This computer', who: 'Suleiman', own: true, limitedUntil: NOW + 2 * HOUR },
         { name: 'Dani', own: false, of: 'suleimansh', mine: true },
-        { name: 'Old', own: false, of: 'nitedani', mine: false, limitedUntil: NOW - HOUR },
+        { name: 'Old', own: false, of: "@nitedani's", mine: false, limitedUntil: NOW - HOUR },
       ],
       [{ name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 3 }, { window: 'seven_day', percentUsed: 20 }] }],
       NOW,
@@ -55,7 +55,7 @@ describe('Agent accounts', () => {
     expect(rows.map(row => [row.name, row.state, row.limitedUntil, row.sharedBy])).toEqual([
       ['Suleiman', 'limited', NOW + 2 * HOUR, undefined],
       ['Dani', 'in-use', undefined, undefined],
-      ['Old', 'next', undefined, 'nitedani'],
+      ['Old', 'next', undefined, "@nitedani's"],
     ])
     expect(rows[1]!.windows).toEqual([{ label: '5 h', percent: 3 }, { label: 'week', percent: 20 }])
   })

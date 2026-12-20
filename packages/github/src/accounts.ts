@@ -167,7 +167,7 @@ interface PicksFile {
 
 /**
  * The team's word on the accounts (Team mode): who added each one, by GitHub username (one with
- * none is from before, the team owner's), the ones their owners share, each person's pick for
+ * none is from before, every owner's), the ones their owners share, each person's pick for
  * their runs, and who the login under way is for.
  */
 export interface TeamPicks {
@@ -175,8 +175,8 @@ export interface TeamPicks {
   shared: string[]
   runsFor: Record<string, string>
   adding?: string
-  /** The team owner's GitHub username, as last told: an account of theirs may be the machine's. */
-  owner?: string
+  /** Every owner's GitHub username, as last told: an account one of them added may be the machine's. */
+  teamOwners?: string[]
 }
 
 const strings = (value: unknown): Record<string, string> =>
@@ -195,7 +195,7 @@ function readPicks(path: string): PicksFile {
               shared: Array.isArray(team.shared) ? team.shared.filter((login): login is string => typeof login === 'string') : [],
               runsFor: strings(team.runsFor),
               ...(typeof team.adding === 'string' ? { adding: team.adding } : {}),
-              ...(typeof team.owner === 'string' ? { owner: team.owner } : {}),
+              ...(Array.isArray(team.teamOwners) ? { teamOwners: team.teamOwners.filter((login): login is string => typeof login === 'string') } : {}),
             },
           }
         : {}),
@@ -303,10 +303,10 @@ export async function installedAccounts(root: string, cwd: string, gh: GhRunner)
   return state.installed ? state.accounts : []
 }
 
-/** Whether `login` may be the account of work with no person behind it: not a teammate's own, which they do not share. */
+/** Whether `login` may be the account of work with no person behind it: not a member's own, which they do not share. */
 function mayBeMachines(login: string, team: TeamPicks | undefined): boolean {
   const owner = team?.owners[login]
-  return owner === undefined || team!.shared.includes(login) || (team!.owner !== undefined && sameLogin(owner, team!.owner))
+  return owner === undefined || team!.shared.includes(login) || team!.teamOwners?.some(login => sameLogin(login, owner)) === true
 }
 
 /** `login` became a teammate's own: what has no person behind it works as it no more. */

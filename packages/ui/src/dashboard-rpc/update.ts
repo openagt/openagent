@@ -1,3 +1,4 @@
+import { anyOwner } from '@openagt/hooks'
 import { distributionSettings } from '../distribution-hooks.js'
 import { currentCaller } from '../team/caller.js'
 import { UPDATE_AUTOMATICALLY } from '../update/auto-update.js'
@@ -5,10 +6,10 @@ import { contextOpenAgentUpdate } from './context.js'
 import type { UpdateChange } from '../update/source.js'
 import type { OpenAgentUpdate, UpdateList, UpdateStep } from '../update/updater.js'
 
-// OpenAgent's own update (#2452), from GitHub main (or the branch its owner picked, #2855) for a git
+// OpenAgent's own update (#2452), from GitHub main (or the branch an owner picked, #2855) for a git
 // checkout or npm's releases for an install from npm: where it stands, for Settings, the gear and
 // `openagent --update`; what it lists; and the presses that start one, pick the branch or switch
-// updating automatically, the machine owner's alone. Null throughout when OpenAgent runs with no
+// updating automatically, the owners' alone. Null throughout when OpenAgent runs with no
 // distribution, which has nothing to update.
 
 /** What it follows, what runs, and where an update stands. */
@@ -62,7 +63,7 @@ export async function onUpdateAutomatically(): Promise<boolean | null> {
   return (await distributionSettings()).get(UPDATE_AUTOMATICALLY)
 }
 
-/** Switch updating automatically, the machine owner's alone. */
+/** Switch updating automatically, the owners' alone. */
 export async function setUpdateAutomatically(on: boolean): Promise<void> {
   ownerOnly()
   await (await distributionSettings()).set(UPDATE_AUTOMATICALLY, on === true)
@@ -70,5 +71,5 @@ export async function setUpdateAutomatically(on: boolean): Promise<void> {
 
 function ownerOnly(): void {
   const caller = currentCaller()
-  if (caller !== undefined && !caller.owner) throw new Error("Only the computer's owner updates OpenAgent.")
+  if (caller !== undefined && !caller.owner) throw new Error(`Only ${anyOwner(caller.owners)} updates OpenAgent on this computer.`)
 }

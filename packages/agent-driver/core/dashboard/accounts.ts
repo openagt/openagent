@@ -27,7 +27,7 @@ export interface AccountRow {
   name: string
   /** The person's own login, which the agent keeps. */
   own: boolean
-  /** The teammate whose it is, by their GitHub login, where it is shared with the person and not theirs. */
+  /** Whose it is, in words ("@brillout's"), where it is shared with the person and not theirs. */
   sharedBy?: string
   /** The person's own, and the agent has no such login: runs skip it while another account is there. */
   loggedOut?: true
@@ -53,7 +53,7 @@ interface Listed {
   who?: string
   signedOut?: true
   own: boolean
-  /** Whose it is, by their GitHub login, and whether that is the caller, on a machine shared by a team; unsaid on a machine of one person. */
+  /** Whose it is, in words ("@brillout's"), and whether that is the caller, on a machine shared by a team; unsaid on a machine of one person. */
   of?: string
   mine?: boolean
   limitedUntil?: number

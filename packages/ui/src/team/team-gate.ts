@@ -4,15 +4,16 @@ import { randomBytes } from 'node:crypto'
 import { isExpectedHost, isJsonRequest, isSameOriginRequest } from '../dashboard/rpc-serve.js'
 import type { GitHubSignIn } from './github-sign-in.js'
 import { computerName } from '../computer-name.js'
-import { mayEnter, sameLogin, type Team, type TeamCaller, type TeamPerson } from '@openagt/hooks'
+import { anyOwner, mayEnter, ownersOf, sameLogin, teammateOf, type Team, type TeamCaller, type TeamMember, type TeamPerson } from '@openagt/hooks'
 import { hashKey, newKey, peopleSignedIn, personOfKey, SESSION_DAYS, signedIn, type TeamStore } from './team-file.js'
 
 // Team mode's door (team-file.ts): with it on, what the dashboard knows (its calls, a run's screen,
-// a module's route) answers only a browser signed in as the owner or one of the people they added,
+// a module's route) answers only a browser signed in as an owner or one of the people they added,
 // or a program of this computer's that shows the file's key. The page's own files are no secret
 // and are served to all: a browser not signed in gets the page, and the page asks `/_team/me` first,
 // and shows the sign-in instead of the dashboard. The sign-in and the team's own changes are here,
-// at `/_team/*`, where each change knows who asks: the owner alone adds, removes or turns it off.
+// at `/_team/*`, where each change knows who asks: an owner alone adds or removes people and makes them
+// owners, and the first owner alone, who turned it on, turns it off.
 
 export const TEAM_PREFIX = '/_team'
 export const SESSION_COOKIE = 'openagent-session'
@@ -24,11 +25,16 @@ export type TeamState =
       on: true
       /** This machine's name: what the sign-in says it is for. */
       name: string
-      owner: TeamPerson
+      /** Every owner, the first owner first. */
+      owners: TeamPerson[]
       /** Who this browser is signed in as. */
       person?: TeamPerson
-      /** The people added: told to those signed in. */
-      members?: { login: string; added: string; person?: TeamPerson; signedIn?: string }[]
+      /** Whether they are an owner, who changes how the computer is kept. */
+      owner?: true
+      /** Whether they are the first owner, who alone turns Team mode off. */
+      first?: true
+      /** The people added, the owners among them but the first: told to those signed in. */
+      members?: TeamMember[]
     }
 
 /** What a code asked for is, as the page shows it. */
@@ -44,14 +50,14 @@ export interface SignInCode {
 export type SignInWait =
   | { state: 'pending'; interval: number }
   | { state: 'ended'; reason: string }
-  | { state: 'not-member'; login: string; owner: string }
+  | { state: 'not-member'; login: string; owners: string[] }
   | { state: 'done'; person: TeamPerson }
 
 /** Whether a request may reach what the dashboard knows, and who it is for. */
 export type Admission = { admitted: false } | { admitted: true; caller?: TeamCaller }
 
 export interface TeamGate {
-  /** Whether `req` may reach what the dashboard knows: Team mode off (no caller), a browser signed in, or this computer's key (the owner). */
+  /** Whether `req` may reach what the dashboard knows: Team mode off (no caller), a browser signed in, or this computer's key (the first owner). */
   admits(req: IncomingMessage): Promise<Admission>
   /** Answer a request at {@link TEAM_PREFIX} or below. */
   handle(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<void>
@@ -65,7 +71,7 @@ interface Pending {
   /** Not asked GitHub again before then (ms). */
   next: number
   ends: number
-  /** Asked for to turn Team mode on: whoever signs in owns it. */
+  /** Asked for to turn Team mode on: whoever signs in is its first owner. */
   turnOn: boolean
 }
 
@@ -84,18 +90,17 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     const header = req.headers.authorization
     return team.localKey !== undefined && header === `Bearer ${team.localKey}`
   }
-  const isOwner = (team: Team, req: IncomingMessage): boolean => {
-    if (local(team, req)) return true
-    const person = personOf(team, req)
-    return person !== undefined && team.owner !== undefined && sameLogin(person.login, team.owner.login)
+  /** Who `req` is for, on a team; a program of this computer's is its first owner's. */
+  const callerOf = (team: Team, req: IncomingMessage): TeamCaller | undefined => {
+    const person = local(team, req) ? team.owner : personOf(team, req)
+    return person && teammateOf(team, person.login)
   }
 
   const admits = async (req: IncomingMessage): Promise<Admission> => {
     const team = await store.read()
     if (!team.on || !team.owner) return { admitted: true }
-    const person = local(team, req) ? team.owner : personOf(team, req)
-    if (!person) return { admitted: false }
-    return { admitted: true, caller: callerOf(team.owner, person) }
+    const caller = callerOf(team, req)
+    return caller ? { admitted: true, caller } : { admitted: false }
   }
 
   /** A code no longer waited for. */
@@ -107,7 +112,15 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     const team = await store.read()
     if (!team.on || !team.owner) return { on: false }
     const person = local(team, req) ? team.owner : personOf(team, req)
-    return { on: true, name: computerName(), owner: team.owner, ...(person ? { person, members: team.members } : {}) }
+    const caller = callerOf(team, req)
+    return {
+      on: true,
+      name: computerName(),
+      owners: ownersOf(team),
+      ...(person ? { person, members: team.members } : {}),
+      ...(caller?.owner ? { owner: true as const } : {}),
+      ...(caller?.first ? { first: true as const } : {}),
+    }
   }
 
   const startSignIn = async (body: Record<string, unknown>): Promise<SignInCode | { error: string }> => {
@@ -144,7 +157,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     pending.delete(id)
     const person = poll.person
     const key = newKey()
-    let refused: { login: string; owner: string } | undefined
+    let refused: { login: string; owners: string[] } | undefined
     const team = await store.change(team => {
       if (!team.on && p.turnOn)
         return signedIn(
@@ -160,7 +173,7 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
           new Date(now()),
         )
       if (!team.on || !mayEnter(team, person.login)) {
-        refused = { login: person.login, owner: team.owner?.login ?? '' }
+        refused = { login: person.login, owners: ownersOf(team).map(owner => owner.login) }
         return team
       }
       return signedIn(team, person, hashKey(key), new Date(now()))
@@ -191,21 +204,55 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     return known ? { error: `@${login} is on the team already.` } : { ok: true }
   }
 
-  const removeMember = async (body: Record<string, unknown>): Promise<{ ok: true }> => {
+  /** Why nobody changes `login`'s row: the first owner's stays as it is while Team mode is on. */
+  const firstRefused = (team: Team, login: string): { error: string } | undefined =>
+    team.owner && sameLogin(team.owner.login, login) ? { error: `@${team.owner.login} turned Team mode on, and stays its first owner.` } : undefined
+
+  const removeMember = async (body: Record<string, unknown>): Promise<{ ok: true } | { error: string }> => {
     const login = typeof body.login === 'string' ? body.login : ''
-    await store.change(team => ({
-      ...team,
-      members: team.members.filter(m => !sameLogin(m.login, login)),
-      // Signed out at once, on every browser.
-      sessions: team.sessions.filter(s => !sameLogin(s.login, login)),
-    }))
-    return { ok: true }
+    let refused: { error: string } | undefined
+    await store.change(team => {
+      refused = firstRefused(team, login)
+      if (refused) return team
+      return {
+        ...team,
+        members: team.members.filter(m => !sameLogin(m.login, login)),
+        // Signed out at once, on every browser.
+        sessions: team.sessions.filter(s => !sameLogin(s.login, login)),
+      }
+    })
+    return refused ?? { ok: true }
+  }
+
+  /** Make a teammate an owner, or a member again. */
+  const setRole = async (body: Record<string, unknown>): Promise<{ ok: true } | { error: string }> => {
+    const login = typeof body.login === 'string' ? body.login : ''
+    if (typeof body.owner !== 'boolean') return { error: 'Say whether they are an owner.' }
+    const owner = body.owner
+    let refused: { error: string } | undefined
+    await store.change(team => {
+      refused = firstRefused(team, login) ?? (mayEnter(team, login) ? undefined : { error: `@${login} is not on the team.` })
+      if (refused) return team
+      return {
+        ...team,
+        members: team.members.map(m => {
+          if (!sameLogin(m.login, login)) return m
+          const { owner: _was, ...member } = m
+          return owner ? { ...member, owner: true as const } : member
+        }),
+      }
+    })
+    return refused ?? { ok: true }
   }
 
   const turnOff = async (): Promise<{ ok: true }> => {
-    // The people added are kept for when it is on again; nobody stays signed in, and the owner is
-    // whoever turns it on next.
-    await store.change(team => ({ on: false, members: team.members, sessions: [] }))
+    // Everyone is kept, each owner an owner, for when it is on again; nobody stays signed in, and the
+    // first owner is whoever turns it on next.
+    await store.change(team => ({
+      on: false,
+      members: [...(team.owner ? [{ login: team.owner.login, added: new Date(now()).toISOString(), owner: true as const, person: team.owner }] : []), ...team.members],
+      sessions: [],
+    }))
     return { ok: true }
   }
 
@@ -226,10 +273,12 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
       }
       if (path === '/sign-out') return send(res, 200, await signOut(req, res))
       const team = await store.read()
-      if (!team.on || !isOwner(team, req)) return send(res, 403, { error: `Only ${team.owner ? `@${team.owner.login}` : 'the owner'} changes the team.` })
+      const caller = team.on ? callerOf(team, req) : undefined
+      if (!caller?.owner) return send(res, 403, { error: `Only ${anyOwner(ownersOf(team).map(owner => owner.login))} changes the team.` })
       if (path === '/members/add') return send(res, 200, await addMember(body))
       if (path === '/members/remove') return send(res, 200, await removeMember(body))
-      if (path === '/off') return send(res, 200, await turnOff())
+      if (path === '/members/role') return send(res, 200, await setRole(body))
+      if (path === '/off') return caller.first ? send(res, 200, await turnOff()) : send(res, 403, { error: `Only ${anyOwner(caller.owners.slice(0, 1))} turns Team mode off.` })
       return send(res, 404, { error: 'not found' })
     } catch (err) {
       return send(res, 502, { error: err instanceof Error ? err.message : String(err) })
@@ -240,26 +289,13 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
 }
 
 /**
- * Whom a page may be opened by now, each as their calls are made for: with Team mode on, the owner
+ * Whom a page may be opened by now, each as their calls are made for: with Team mode on, the first owner
  * and everyone with a browser signed in; with it off, the one person of the machine, who is no caller.
  */
 export async function pageCallers(store: TeamStore, now: () => number = Date.now): Promise<(TeamCaller | undefined)[]> {
   const team = await store.read()
-  const owner = team.owner
-  if (!team.on || !owner) return [undefined]
-  return peopleSignedIn(team, new Date(now())).map(person => callerOf(owner, person))
-}
-
-/** Who a person signed in is for the modules: their GitHub account, and whether they own the team. */
-function callerOf(owner: TeamPerson, person: TeamPerson): TeamCaller {
-  return {
-    login: person.login,
-    ...(person.name ? { name: person.name } : {}),
-    ...(person.id ? { id: person.id } : {}),
-    ...(person.avatar ? { avatar: person.avatar } : {}),
-    owner: sameLogin(owner.login, person.login),
-    teamOwner: owner.login,
-  }
+  if (!team.on) return [undefined]
+  return peopleSignedIn(team, new Date(now())).map(person => teammateOf(team, person.login))
 }
 
 /** The session's cookie: the browser's alone (no script reads it), sent on this site's own pages, on HTTPS only when it came over HTTPS. */

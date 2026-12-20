@@ -66,7 +66,7 @@ export function personOfKey(team: Team, key: string, now = new Date()): TeamPers
   return session && personOfLogin(team, session.login)
 }
 
-/** The person of the team by their GitHub username, while they may enter: the owner, or one the owner added. */
+/** The person of the team by their GitHub username, while they may enter: the first owner, or one an owner added. */
 function personOfLogin(team: Team, login: string): TeamPerson | undefined {
   if (!mayEnter(team, login)) return undefined
   if (team.owner && sameLogin(team.owner.login, login)) return team.owner
@@ -74,7 +74,7 @@ function personOfLogin(team: Team, login: string): TeamPerson | undefined {
   return member?.person ?? (member ? { login: member.login, id: 0 } : undefined)
 }
 
-/** Everyone with a browser signed in now, the owner first, who is always among them: a program of this computer's calls as the owner. */
+/** Everyone with a browser signed in now, the first owner first, who is always among them: a program of this computer's calls as them. */
 export function peopleSignedIn(team: Team, now = new Date()): TeamPerson[] {
   const people = new Map<string, TeamPerson>()
   for (const login of [team.owner?.login, ...team.sessions.filter(s => Date.parse(s.expires) > now.getTime()).map(s => s.login)]) {
@@ -87,10 +87,10 @@ export function peopleSignedIn(team: Team, now = new Date()): TeamPerson[] {
 /** `team` with a new browser signed in as `person`, and their member row told so; ended sessions dropped. */
 export function signedIn(team: Team, person: TeamPerson, hash: string, now = new Date()): Team {
   const expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000).toISOString()
-  const isOwner = team.owner !== undefined && sameLogin(team.owner.login, person.login)
+  const first = team.owner !== undefined && sameLogin(team.owner.login, person.login)
   return {
     ...team,
-    ...(isOwner ? { owner: person } : {}),
+    ...(first ? { owner: person } : {}),
     members: team.members.map(m => (sameLogin(m.login, person.login) ? { ...m, login: person.login, person, signedIn: now.toISOString() } : m)),
     sessions: [...team.sessions.filter(s => Date.parse(s.expires) > now.getTime()), { hash, login: person.login, expires }],
   }

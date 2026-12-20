@@ -452,7 +452,7 @@ describe('AccountsCard', () => {
     const run = renderCard(
       listed([
         { name: 'This computer', who: 'Ada', own: true, of: 'ada', mine: true, signedInAs: { name: 'Ada', email: 'ada@example.com', plan: 'Max' } },
-        { name: 'Rom', own: false, of: 'rom', mine: false, shared: true, signedInAs: { email: 'rom@example.com' } },
+        { name: 'Rom', own: false, of: "@rom's", mine: false, shared: true, signedInAs: { email: 'rom@example.com' } },
       ]),
     )
     await openRow('Ada')

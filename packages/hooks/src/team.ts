@@ -12,10 +12,15 @@ export interface TeamCaller {
   id?: number
   /** Their picture on GitHub, as of their last sign-in: an https address. */
   avatar?: string
-  /** Whether they own the machine's team: what was on the machine before Team mode is theirs. */
+  /** Whether they are an owner: one who changes how the machine is kept, and whose its own accounts are. */
   owner: boolean
-  /** The team owner's GitHub username: whose what has no owner is. */
-  teamOwner: string
+  /**
+   * The first owner, who turned Team mode on: the machine's own preferences and picks, from before
+   * Team mode, are theirs. Every other owner has their own, as a member does.
+   */
+  first?: true
+  /** Every owner's GitHub username, the first owner's first: whose what has no owner is. */
+  owners: string[]
   /**
    * Not one of this OpenAgent's people: someone who can write to the project on its git host and
    * called its agent there, whose run it is. They have nothing of their own here, and their run goes
@@ -30,7 +35,7 @@ export function sameLogin(a: string, b: string): boolean {
 }
 
 /**
- * Whether something owned (`owner`, a GitHub username; none: from before Team mode, the team
+ * Whether something owned (`owner`, a GitHub username; none: from before Team mode, every
  * owner's) and maybe shared is for `caller`: theirs, or shared. Everything is, with no caller.
  */
 export function ownedFor(caller: TeamCaller | undefined, owned: { owner?: string; shared?: boolean }): boolean {
@@ -39,10 +44,26 @@ export function ownedFor(caller: TeamCaller | undefined, owned: { owner?: string
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
 }
 
-/** Whether `caller` may change something owned: only its owner (the team owner for what has none); anyone with no caller, and a guest's run, which goes on this computer's. */
+/** Whether `caller` may change something owned: only its owner (every owner of the team for what has none); anyone with no caller, and a guest's run, which goes on this computer's. */
 export function ownsIt(caller: TeamCaller | undefined, owned: { owner?: string }): boolean {
   if (!caller || caller.guest) return true
   return owned.owner === undefined ? caller.owner : sameLogin(owned.owner, caller.login)
+}
+
+/**
+ * What of `items` is for `caller` ({@link ownedFor}), in the order their runs take them: theirs,
+ * then the shared ones, each in the order given. What has no owner is among the first owner's, from
+ * before Team mode; to another owner it comes after what they added themselves, so a teammate made
+ * an owner goes on running on their own.
+ */
+export function inTurnFor<T>(caller: TeamCaller | undefined, items: readonly T[], ownedOf: (item: T) => { owner?: string; shared?: boolean }): T[] {
+  if (!caller || caller.guest) return [...items]
+  const turn = (item: T): number => {
+    const owned = ownedOf(item)
+    if (!ownsIt(caller, owned)) return 2
+    return owned.owner === undefined && !caller.first ? 1 : 0
+  }
+  return items.filter(item => ownedFor(caller, ownedOf(item))).sort((a, b) => turn(a) - turn(b))
 }
 
 /** Where a command a module's page runs finds who it runs for (`callerFromEnv`): JSON of a {@link TeamCaller}. */
@@ -63,11 +84,12 @@ export function callerFromEnv(env: NodeJS.ProcessEnv = process.env): TeamCaller 
 export function teamCallerOf(value: unknown): TeamCaller | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const parsed = value as Partial<TeamCaller>
-  if (typeof parsed.login !== 'string' || typeof parsed.owner !== 'boolean' || typeof parsed.teamOwner !== 'string') return undefined
+  if (typeof parsed.login !== 'string' || typeof parsed.owner !== 'boolean') return undefined
   return {
     login: parsed.login,
     owner: parsed.owner,
-    teamOwner: parsed.teamOwner,
+    ...(parsed.first === true ? { first: true as const } : {}),
+    owners: Array.isArray(parsed.owners) ? parsed.owners.filter(login => typeof login === 'string') : [],
     ...(typeof parsed.name === 'string' ? { name: parsed.name } : {}),
     ...(typeof parsed.id === 'number' ? { id: parsed.id } : {}),
     ...(typeof parsed.avatar === 'string' && parsed.avatar.startsWith('https://') ? { avatar: parsed.avatar } : {}),
@@ -75,9 +97,9 @@ export function teamCallerOf(value: unknown): TeamCaller | undefined {
   }
 }
 
-/** `login`, someone who is none of this OpenAgent's people, as the caller of a run their words on the git host started: a guest of the team of `teamOwner`, else of this computer's. */
-export function guestOf(login: string, teamOwner: string | undefined): TeamCaller {
-  return { login, owner: false, teamOwner: teamOwner ?? login, guest: true }
+/** `login`, someone who is none of this OpenAgent's people, as the caller of a run their words on the git host started: a guest of the team of `owners`, none while Team mode is off. */
+export function guestOf(login: string, owners: string[]): TeamCaller {
+  return { login, owner: false, owners, guest: true }
 }
 
 /** The environment that says `caller` to a command: none for no caller. */
@@ -85,9 +107,18 @@ export function callerEnv(caller: TeamCaller | undefined): Record<string, string
   return caller ? { [CALLER_ENV]: JSON.stringify(caller) } : {}
 }
 
-/** Whose something owned is, by GitHub username: its owner, or the team owner's for what has none. */
-export function ownerOf(caller: TeamCaller, owned: { owner?: string }): string {
-  return owned.owner ?? caller.teamOwner
+/** Whose something owned is, in words: "@brillout's", or for what has no owner "the owners'" (the one owner's name, when there is one). */
+export function whoseIs(caller: TeamCaller, owned: { owner?: string }): string {
+  const one = owned.owner ?? (caller.owners.length === 1 ? caller.owners[0] : undefined)
+  return one !== undefined ? `@${one}'s` : "the owners'"
+}
+
+/** The owners by name, for a sentence saying only they do something: "@suleimansh", "@suleimansh or @brillout", "@a, @b or @c". */
+export function anyOwner(owners: readonly string[]): string {
+  const names = owners.map(login => `@${login}`)
+  const last = names.pop()
+  if (last === undefined) return 'an owner'
+  return names.length > 0 ? `${names.join(', ')} or ${last}` : last
 }
 
 /** GitHub's own address for a person: what their runs are kept under, on a machine shared by a team. */

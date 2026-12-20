@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -345,7 +345,7 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
     const login = teamLogin(caller, picked ?? keptOk, all)
     if (login === undefined) {
       if (!ctx.project) return
-      throw new Error(`You have no GitHub account on this computer: add yours in Settings › Accounts, or ask @${caller.teamOwner} to share one.`)
+      throw new Error(`You have no GitHub account on this computer: add yours in Settings › Accounts, or ask ${anyOwner(caller.owners)} to share one.`)
     }
     const working = await workAs(dir, login, commitsIn)
     // Its commits are the account's, as with no team: the person who asked did not write them.

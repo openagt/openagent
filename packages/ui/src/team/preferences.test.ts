@@ -12,10 +12,10 @@ import { onPerson } from '../dashboard-rpc/person.js'
 // On a machine shared by a team, how the dashboard looks is each person's own, and the person at
 // it is who signed in with GitHub.
 
-const OWNER: TeamCaller = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
-const ROM: TeamCaller = { login: 'brillout', name: 'Rom', id: 1005638, avatar: 'https://avatars.githubusercontent.com/u/1005638?v=4', owner: false, teamOwner: 'suleimansh' }
+const OWNER: TeamCaller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
+const ROM: TeamCaller = { login: 'brillout', name: 'Rom', id: 1005638, avatar: 'https://avatars.githubusercontent.com/u/1005638?v=4', owner: false, owners: ['suleimansh'] }
 
-test('each person’s look is their own: the owner keeps the machine’s, a teammate starts from the defaults', async () => {
+test('each person’s look is their own: the first owner keeps the machine’s, a teammate starts from the defaults', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'team-prefs-'))
   try {
     const env = { XDG_CONFIG_HOME: dir }
@@ -26,6 +26,7 @@ test('each person’s look is their own: the owner keeps the machine’s, a team
     assert.equal((await asCaller(OWNER, () => store.read())).theme, 'light')
     assert.equal((await store.read()).theme, 'light', 'with no caller, the machine’s')
     assert.equal((await asCaller(ROM, () => store.read())).theme, 'dark')
+    assert.equal((await asCaller({ ...ROM, owner: true, owners: ['suleimansh', 'brillout'] }, () => store.read())).theme, 'dark', 'made an owner, they keep their own look')
     assert.equal(JSON.parse(readFileSync(registryPath(personPreferencesEnv(env, 'BrillOut')), 'utf8')).preferences.theme, 'dark')
   } finally {
     rmSync(dir, { recursive: true, force: true })

@@ -1022,13 +1022,13 @@ test("a run a row starts or resumes is the row's, for whose words called for it 
 
 // A machine shared by a team: Suleiman owns it, Rom is on the team. Each has a Claude account with room, and the
 // machine's own login is Suleiman's. A run is the person's whose words started it, when they are on the team.
-const ROM: TeamCaller = { login: 'brillout', owner: false, teamOwner: 'suleimansh', name: 'Rom', id: 1005638 }
+const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'], name: 'Rom', id: 1005638 }
 const roomy = (name: string): AgentAccount => ({ name, login: `sk-ant-oat01-${name}`, windows: [{ window: 'seven_day', percentUsed: 10, resetsAt: NOW.getTime() + 4 * 24 * 60 * 60 * 1000 }] })
 
 /** The team's wiring: Rom alone is a teammate; his runs take his account and the shared ones, Dani first, on his own pick (xhigh); the machine's take all of them, on Suleiman's (high), and so do a guest's. */
 function team(asked: (string | undefined)[] = []): Pick<TickDeps, 'callerOf' | 'accounts' | 'picked'> {
   return {
-    callerOf: async (login, guest) => (login.toLowerCase() === 'brillout' ? ROM : guest ? guestOf(login, 'suleimansh') : undefined),
+    callerOf: async (login, guest) => (login.toLowerCase() === 'brillout' ? ROM : guest ? guestOf(login, ['suleimansh']) : undefined),
     accounts: async (_agent, caller) => (asked.push(caller?.login), caller?.login === 'brillout' ? [roomy('Dani'), roomy('Rom')] : [roomy('Suleiman'), roomy('Rom'), roomy('Dani'), roomy('Private')]),
     picked: async (_agent, caller) => ({ model: 'opus', effort: caller?.login === 'brillout' ? 'xhigh' : 'high' }),
   }
@@ -1064,7 +1064,7 @@ test("a run a collaborator on no team starts is theirs as its guest, on the mach
   const guest = async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/3848', text: '@someone: /agent go', by: 'someone', guest: true }]), stderr: '' })
   const { deps: d, seen } = deps({ commands: [replyRow()], check: guest, ...team(asked) })
   assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
-  const someone = guestOf('someone', 'suleimansh')
+  const someone = guestOf('someone', ['suleimansh'])
   assert.deepEqual(seen.spawned.map(run => [run.caller, run.calledBy, run.account, run.effort, run.gitAccount]), [[someone, 'someone', 'Suleiman', 'high', undefined]])
   assert.deepEqual(asked, ['someone'])
   assert.deepEqual(runnerMark(seen.markers[0]!)?.startedFor, someone, 'recorded in their folder')
@@ -1083,6 +1083,14 @@ test("a teammate's words on a run of another teammate's wake it as that run's pe
   assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r1'])
   assert.deepEqual(seen.resumed.map(run => [run.id, run.calledBy, run.account]), [['r1', 'suleimansh', 'Dani']])
   assert.deepEqual(asked, ['brillout'])
+})
+
+test("a teammate's run goes on with the accounts of their role now, not of the one on its record", async () => {
+  const roms = ended('r1', { intent: '/reply', caller: { runner: { host: 'this-box', startedFor: ROM } } })
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ run: 'r1', text: '@suleimansh: why?', by: 'suleimansh' }]), stderr: '' })
+  const { deps: d, seen } = deps({ commands: [replyRow()], check, ...records(roms), ...team(), roleNow: async caller => ({ ...caller, owner: true }), accounts: async (_agent, caller) => [roomy(caller?.owner ? 'Computer' : 'Rom')] })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r1'])
+  assert.deepEqual(seen.resumed.map(run => run.account), ['Computer'])
 })
 
 test("a run the scheduler starts on its own, nobody asking, is marked as its command's: one someone's words called for, or a person started by hand, is not", async () => {

@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ownedFor, ownerOf, ownsIt, readTeam, sameLogin, teammateOf, teamPath, type TeamCaller } from '@openagt/hooks'
+import { inTurnFor, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/hooks'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
 import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
@@ -8,7 +8,7 @@ import { nodeGhRunner, type GhRunner } from './gh.js'
 import type { GithubAccount, GithubAccounts } from './cli.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team (Team mode): each is its adder's (one
-// from before, the team owner's), its owner shares it with the team or not, and each person picks
+// from before, every owner's), its owner shares it with the team or not, and each person picks
 // the one their runs use. What a person sees, picks and works as is theirs and the shared ones.
 
 /** One account as the team's word says it: whose, and whether shared. */
@@ -17,18 +17,16 @@ function owned(team: TeamPicks, login: string): { owner?: string; shared?: boole
   return { ...(owner !== undefined ? { owner } : {}), ...(team.shared.includes(login) ? { shared: true } : {}) }
 }
 
-/** The logins `caller` may work as, theirs first, in the folders' order. */
+/** The logins `caller` may work as, in the order their runs take them: theirs, then the shared ones. */
 export function loginsFor(caller: TeamCaller, logins: readonly string[], path: string = picksPath()): string[] {
   const team = readTeamPicks(path)
-  const theirs = logins.filter(login => ownsIt(caller, owned(team, login)))
-  const shared = logins.filter(login => !theirs.includes(login) && ownedFor(caller, owned(team, login)))
-  return [...theirs, ...shared]
+  return inTurnFor(caller, logins, login => owned(team, login))
 }
 
 /** The logins of `logins` that are `caller`'s own: the ones they added, not the ones someone else shares with the team. Every one with no caller. */
 export function ownLoginsFor(caller: TeamCaller | undefined, logins: readonly string[], path: string = picksPath()): string[] {
   const team = readTeamPicks(path)
-  return logins.filter(login => ownsIt(caller, owned(team, login)))
+  return inTurnFor(caller, logins, login => owned(team, login)).filter(login => ownsIt(caller, owned(team, login)))
 }
 
 /** The account `caller`'s runs use: their pick while they may still use it, else their first, else a shared one; none when there is none. */
@@ -79,7 +77,7 @@ export async function calledAs(writer: string, where: { named?: string; team?: s
 }
 
 /**
- * The GitHub logins of this OpenAgent's people: on a machine shared by a team, its owner's and its
+ * The GitHub logins of this OpenAgent's people: on a machine shared by a team, its owners' and its
  * members'; else this computer's person's, as their own `gh` is signed in, read from its config
  * (no call to GitHub). One of OpenAgent's accounts that is among them is a person's own account,
  * signed in here as them: an `@` of it names that person, never calls the agent (#2665).
@@ -103,7 +101,7 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
     const account = read.accounts.find(one => one.login === login)
     if (!account) return []
     const own = owned(team, login)
-    return [{ ...account, runs: login === runs, of: ownerOf(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
+    return [{ ...account, runs: login === runs, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
   })
   return { ...read, accounts }
 }
@@ -118,7 +116,7 @@ export function useForRunsAs(caller: TeamCaller, login: string, logins: readonly
 export function shareAs(caller: TeamCaller, login: string, on: boolean, path: string = picksPath()): void {
   const team = readTeamPicks(path)
   if (!ownsIt(caller, owned(team, login))) throw new Error(`@${login} is someone else’s: only they share it.`)
-  changeTeamPicks(now => ({ ...now, owner: caller.teamOwner, shared: on ? [...now.shared.filter(one => one !== login), login] : now.shared.filter(one => one !== login) }), path)
+  changeTeamPicks(now => ({ ...now, teamOwners: caller.owners, shared: on ? [...now.shared.filter(one => one !== login), login] : now.shared.filter(one => one !== login) }), path)
   ownAlone(login, path)
 }
 
@@ -130,12 +128,12 @@ export function mayForget(caller: TeamCaller | undefined, login: string, path: s
 /** The login about to be started is for `caller`: the account it adds is theirs. */
 export function addingFor(caller: TeamCaller | undefined, path: string = picksPath()): void {
   if (!caller) return
-  changeTeamPicks(team => ({ ...team, adding: caller.login, owner: caller.teamOwner }), path)
+  changeTeamPicks(team => ({ ...team, adding: caller.login, teamOwners: caller.owners }), path)
 }
 
 /**
  * Where a teammate's own things are kept on a machine shared by a team: beside the machine's
- * person folder, which is the owner's, never in it. The dashboard's
+ * person folder, which is the first owner's, never in it. The dashboard's
  * preferences of theirs are there too (ui's team/preferences.ts).
  */
 export function teammateFolder(login: string, env: NodeJS.ProcessEnv = process.env): string {
@@ -158,7 +156,7 @@ export async function writeTeammateOwners(login: string, owners: readonly string
   await writeFile(join(dir, 'repo-owners.json'), `${JSON.stringify({ owners: [...new Set(owners.filter(isRepoOwner))] }, null, 2)}\n`, { mode: 0o600 })
 }
 
-/** Whether `caller` is a teammate: on a machine shared by a team, and not its owner, whose are the machine's. */
+/** Whether `caller` is a teammate with things of their own here: on a machine shared by a team, and not its first owner, whose are the machine's. */
 export function isTeammate(caller: TeamCaller | undefined): caller is TeamCaller {
-  return caller !== undefined && !caller.owner && !caller.guest
+  return caller !== undefined && !caller.first && !caller.guest
 }

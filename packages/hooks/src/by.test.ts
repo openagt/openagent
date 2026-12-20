@@ -17,7 +17,7 @@ test('a person is the same by their username, as GitHub says, whatever its case;
   assert.ok(sameBy({ login: 'Brillout' }, { login: 'brillout', name: 'Rom' }))
   assert.ok(!sameBy({ login: 'brillout' }, { login: 'suleimansh' }))
   assert.ok(!sameBy({ openagent: 'update' }, { login: 'brillout' }))
-  assert.deepEqual(personOf({ login: 'brillout', name: 'Rom', id: 1, owner: false, teamOwner: 'suleimansh' }), { login: 'brillout', name: 'Rom' })
+  assert.deepEqual(personOf({ login: 'brillout', name: 'Rom', id: 1, owner: false, owners: ['suleimansh'] }), { login: 'brillout', name: 'Rom' })
 })
 
 test('the agent is told who by their name and username, and what OpenAgent did by why', () => {

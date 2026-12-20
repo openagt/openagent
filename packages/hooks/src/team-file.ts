@@ -17,11 +17,13 @@ export interface TeamPerson {
   avatar?: string
 }
 
-/** One person the owner let in, by GitHub username; who they are once they have signed in. */
+/** One person an owner let in, by GitHub username; who they are once they have signed in. */
 export interface TeamMember {
   login: string
-  /** When the owner added them (ISO). */
+  /** When an owner added them (ISO). */
   added: string
+  /** They are an owner too: they change how the computer is kept, as the first owner does. */
+  owner?: true
   /** GitHub's account, from their first sign-in. */
   person?: TeamPerson
   /** Their last sign-in (ISO). */
@@ -39,14 +41,14 @@ export interface TeamSession {
 /** What the file holds. */
 export interface Team {
   on: boolean
-  /** Who turned it on: the one person who changes it. */
+  /** The first owner, who turned it on: the one who turns it off, and nobody removes. */
   owner?: TeamPerson
   members: TeamMember[]
   sessions: TeamSession[]
   /**
    * A key the programs on this computer call the dashboard with (a second `openagent`): it is
    * behind a proxy that every visitor reaches from this computer's own address, so a call from here
-   * says nothing of who made it. Whoever reads this file is this computer's person, as the owner.
+   * says nothing of who made it. Whoever reads this file is this computer's person, as the first owner.
    */
   localKey?: string
 }
@@ -87,7 +89,7 @@ function teamOf(raw: unknown): Team {
         const o = m as Record<string, unknown>
         if (typeof o.login !== 'string' || typeof o.added !== 'string') return []
         const person = personOf(o.person)
-        return [{ login: o.login, added: o.added, ...(person ? { person } : {}), ...(typeof o.signedIn === 'string' ? { signedIn: o.signedIn } : {}) }]
+        return [{ login: o.login, added: o.added, ...(o.owner === true ? { owner: true as const } : {}), ...(person ? { person } : {}), ...(typeof o.signedIn === 'string' ? { signedIn: o.signedIn } : {}) }]
       })
     : []
   const sessions = Array.isArray(r.sessions)
@@ -114,25 +116,46 @@ function personOf(raw: unknown): TeamPerson | undefined {
   return { login: o.login, id: o.id, ...(typeof o.name === 'string' ? { name: o.name } : {}), ...(typeof o.avatar === 'string' ? { avatar: o.avatar } : {}) }
 }
 
-/** Whether `login` may sign in: the owner or a member. */
+/** Every owner, the first owner first; one who has not signed in yet, by their username alone. None while nobody turned it on. */
+export function ownersOf(team: Team): TeamPerson[] {
+  if (!team.owner) return []
+  return [team.owner, ...team.members.filter(member => member.owner).map(member => member.person ?? { login: member.login, id: 0 })]
+}
+
+/** Whether `login` may sign in: an owner or a member. */
 export function mayEnter(team: Team, login: string): boolean {
   return (team.owner !== undefined && sameLogin(team.owner.login, login)) || team.members.some(m => sameLogin(m.login, login))
 }
 
 /**
- * The teammate `login` is, as a run is started for them: the owner or a member, on a machine whose
+ * The teammate `login` is, as a call or a run is for them: an owner or a member, on a machine whose
  * Team mode is on; none for anyone else, and for every login while Team mode is off.
  */
 export function teammateOf(team: Team, login: string): TeamCaller | undefined {
   if (!team.on || !team.owner || !mayEnter(team, login)) return undefined
-  const owner = sameLogin(team.owner.login, login)
-  const person = owner ? team.owner : team.members.find(m => sameLogin(m.login, login))?.person
+  const first = sameLogin(team.owner.login, login)
+  const member = first ? undefined : team.members.find(m => sameLogin(m.login, login))
+  const person = first ? team.owner : member?.person
   return {
     login: person?.login ?? login,
     ...(person?.name ? { name: person.name } : {}),
     ...(person?.id ? { id: person.id } : {}),
     ...(person?.avatar ? { avatar: person.avatar } : {}),
-    owner,
-    teamOwner: team.owner.login,
+    owner: first || member?.owner === true,
+    ...(first ? { first: true as const } : {}),
+    owners: ownersOf(team).map(owner => owner.login),
   }
+}
+
+/**
+ * The person a session was started for, with their role as the team has it now: what a session that
+ * goes on reads, whatever its record said as it started. Made an owner since, they are one; a member
+ * again, or off the team, they are none. Who they are stays as recorded, and so does the whole of it
+ * for a guest, who has no role, and while Team mode is off.
+ */
+export function withRoleNow(team: Team, caller: TeamCaller): TeamCaller {
+  if (!team.on || caller.guest) return caller
+  const now = teammateOf(team, caller.login)
+  const { first: _was, ...person } = caller
+  return { ...person, owner: now?.owner === true, ...(now?.first ? { first: true as const } : {}), owners: ownersOf(team).map(owner => owner.login) }
 }

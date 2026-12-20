@@ -11,8 +11,8 @@ import { accountsFor, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, p
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's runs on their own pick.
 
-const DANI: TeamCaller = { login: 'nitedani', owner: true, teamOwner: 'nitedani' }
-const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, teamOwner: 'nitedani' }
+const DANI: TeamCaller = { login: 'nitedani', owner: true, first: true, owners: ['nitedani'] }
+const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
 const LOGINS = ['dani-bot', 'suleiman-bot', 'old-bot']
 
 function withPicks(body: (path: string) => void): () => void {
@@ -41,6 +41,18 @@ test('a person works as their accounts, then the shared ones; never another’s'
   assert.equal(mayForget(DANI, 'old-bot', path), true)
 }))
 
+test('made an owner, a teammate works as the computer’s own accounts too, their runs still on the one they added; one an owner added may be the computer’s', withPicks(path => {
+  const made: TeamCaller = { login: 'suleimansh', owner: true, owners: ['nitedani', 'suleimansh'] }
+  assert.deepEqual(loginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
+  assert.equal(runsLoginFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), 'suleiman-bot')
+  assert.deepEqual(ownLoginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
+  assert.deepEqual([mayForget(made, 'old-bot', path), mayForget(made, 'dani-bot', path)], [true, false])
+  writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, 'utf8')) as object), runs: {} }))
+  assert.equal(runsAccount([{ login: 'suleiman-bot', ok: true }], path), undefined)
+  addingFor(made, path)
+  assert.equal(runsAccount([{ login: 'suleiman-bot', ok: true }], path), 'suleiman-bot')
+}))
+
 test('a person’s own accounts are the ones they added, never one someone else shares with them; with no team, every one', withPicks(path => {
   shareAs(DANI, 'dani-bot', true, path)
   assert.deepEqual(ownLoginsFor(SULEIMAN, LOGINS, path), ['suleiman-bot'])
@@ -67,10 +79,10 @@ test('each person picks the account their runs use; the machine’s own pick is 
 test('the list a person sees: theirs and the shared ones, whose, and their runs’ one', withPicks(path => {
   const read = { accounts: LOGINS.map(login => ({ login, ok: true, runs: login === 'old-bot', avatar: '' })) } as unknown as GithubAccounts
   const seen = (caller?: TeamCaller) => accountsFor(read, caller, path).accounts.map(a => [a.login, a.of, a.mine, a.runs])
-  assert.deepEqual(seen(SULEIMAN), [['suleiman-bot', 'suleimansh', true, true]])
+  assert.deepEqual(seen(SULEIMAN), [['suleiman-bot', "@suleimansh's", true, true]])
   assert.deepEqual(seen(DANI), [
-    ['dani-bot', 'nitedani', true, true],
-    ['old-bot', 'nitedani', true, false],
+    ['dani-bot', "@nitedani's", true, true],
+    ['old-bot', "@nitedani's", true, false],
   ])
   assert.deepEqual(seen(), LOGINS.map(login => [login, undefined, undefined, login === 'old-bot']))
 }))

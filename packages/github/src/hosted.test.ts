@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { TeamCaller } from '@openagt/hooks'
 import { HOSTED_MAX_AGE_MS, addOwner, forgetHosted, hostedWiring, readHosted, readOwners, removeOwner } from './hosted.js'
 import { readRepoOwners } from '@openagt/projects'
 
@@ -131,9 +132,9 @@ test('on a machine shared by a team, each person is shown what their accounts an
         if (args[1] === '--user') return listing(args[2]!, args[2] === 'octo' ? ['shop', 'secret-notes'] : ['shop'])
         return listing(args[2]!, args[2] === 'brillout' ? ['vike-plus', 'secret-plans'] : ['vike', 'bati'])
       }
-      const owner = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
-      const rom = { login: 'brillout', owner: false, teamOwner: 'suleimansh' }
-      const shown = async (caller: typeof owner) => (await readHosted(caller)).repos.map(repo => repo.address)
+      const owner: TeamCaller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
+      const rom: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'] }
+      const shown = async (caller: TeamCaller) => (await readHosted(caller)).repos.map(repo => repo.address)
       // The machine's accounts, from before Team mode, are its owner's, and so are the owners kept with the machine's person.
       assert.deepEqual(await shown(owner), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/vikejs/vike', 'github.com/vikejs/bati'])
       // Rom has no account here: none of the owner's repositories; the owner he named, its public repositories.
@@ -144,6 +145,10 @@ test('on a machine shared by a team, each person is shown what their accounts an
       // His sign-in reads only who he is: the picker tells him to add an account of his in Settings › Accounts.
       assert.equal((await readHosted(rom)).noAccount, true)
       assert.equal((await readHosted(owner)).noAccount, undefined)
+      // Made an owner, the computer's accounts are his too, and the owners he named stay his own.
+      const made: TeamCaller = { ...rom, owner: true, owners: ['suleimansh', 'brillout'] }
+      assert.deepEqual(await readOwners(made), ['brillout'])
+      assert.deepEqual(await shown(made), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
       // An account its owner shares: listed for him too.
       writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: {}, shared: ['octo-agent'], runsFor: {} } }))
       assert.deepEqual(await shown(rom), ['github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
@@ -216,9 +221,9 @@ test('on a machine shared by a team, each person who signed in is listed by thei
     await withHosts(async () => {
       hostedWiring.people = listingPeople
       hostedWiring.publicRepos = async login => publicListing(login, login === 'brillout' ? ['skills'] : ['dotfiles'])
-      const owner = { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' }
-      const rom = { login: 'Brillout', owner: false, teamOwner: 'suleimansh' }
-      const shown = async (caller: typeof owner) => (await readHosted(caller)).repos.map(repo => repo.address)
+      const owner: TeamCaller = { login: 'suleimansh', owner: true, first: true, owners: ['suleimansh'] }
+      const rom: TeamCaller = { login: 'Brillout', owner: false, owners: ['suleimansh'] }
+      const shown = async (caller: TeamCaller) => (await readHosted(caller)).repos.map(repo => repo.address)
       // Rom has no account here: his own public repositories, nothing of the owner's.
       assert.deepEqual(await shown(rom), ['github.com/brillout/skills'])
       assert.equal((await readHosted(rom)).noAccount, true)

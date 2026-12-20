@@ -43,7 +43,7 @@ import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 // starts, then the repos added beside it, a copy of each in every session of the project, as a
 // repo ticked under the launcher's box. Each change is saved as it is made, and the shell's list
 // of projects is read again, so the sidebar shows it at once. On a machine shared by a team only
-// its owner changes it; a teammate sees it.
+// an owner changes it; a teammate sees it.
 
 /** The longest side of a picture, as it is kept: the browser draws the picked file this big before it is sent. */
 export const LOGO_SIZE = 96
@@ -291,7 +291,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const setRepos = (next: string[]) => void save(listing, { repos: next }, { repos: next.length > 0 ? next : undefined }, 'Could not change the repos.')
 
   return (
-    <SettingsSection description={mayChange ? 'How the project is shown, and the repos every session of it works with.' : 'How the project is shown, and the repos every session of it works with. Only the owner of this computer changes them.'}>
+    <SettingsSection description={mayChange ? 'How the project is shown, and the repos every session of it works with.' : 'How the project is shown, and the repos every session of it works with. Only an owner of this computer changes them.'}>
       <div className="flex items-center gap-4">
         <Mark name={name} color={color} logo={project.logo} />
         <div className="min-w-0">
