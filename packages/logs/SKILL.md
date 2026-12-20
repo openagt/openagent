@@ -5,7 +5,7 @@ description: The record of every run agents made on this project — what was as
 
 # Agent logs
 
-Every run an agent made on this project leaves a record in the project's agent data on this machine, never in the repository; your checkout does not contain it. A run is two files under `agents/<who>/`: the card, `<id>.json` — what was asked, the branch, the pull request, how it ended, what it cost — and the diary, `<id>.jsonl` — what the agent said along the way, its result.
+Every run an agent made on this project leaves a record in the project's agent data on this machine, never in the repository. A run is two files under `agents/<who>/`: the card, `<id>.json` — what was asked, the branch, the pull request, how it ended, what it cost — and the diary, `<id>.jsonl` — what the agent said along the way, its result.
 
 A session started with no project that worked on a copy of this repo is recorded here too, under `sessions/<who>/`, the same two files: the list has it among the runs, by when it started, with `"noProject": true`. It has no `branch` or `pr` of this repo on its card: its work here went to a branch of its copy.
 

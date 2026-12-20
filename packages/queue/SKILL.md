@@ -5,7 +5,7 @@ description: Where the project's agent queue lives, how to read it and change it
 
 # The agent queue
 
-The agent queue (`TODO_AGENTS.md`) lives in the project's agent data on this machine, never in the repository; your checkout does not contain it. It lists every task agents will work on next, in the order they will be taken.
+The agent queue (`TODO_AGENTS.md`) lives in the project's agent data on this machine, never in the repository. It lists every task agents will work on next, in the order they will be taken.
 
 Read and change it with the `queue` command, which is on your PATH: run it as `queue`, never through `npx` (it is not on npm). A refusal exits 1 with a line on stderr.
 

@@ -5,7 +5,7 @@ description: Where the project's tickets live, how to read and change them, how 
 
 # Tickets
 
-The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this machine, never in the repository; your checkout does not contain them.
+The tickets (`tickets/<DATE>_<SLUG>.md`, with their `.plan.md` and `.lock.md` siblings) live in the project's agent data on this machine, never in the repository.
 
 Read and change them with the `tickets` command, which is on your PATH: run it as `tickets`, never through `npx` (it is not on npm). Never pass `--force`: it is a person's.
 
