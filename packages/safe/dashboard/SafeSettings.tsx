@@ -27,9 +27,9 @@ export function SafeSettings() {
   }, [read, host])
   const inVm = read?.vm === 'inside'
   return (
-    <SettingsSection description="What your agents can reach on this computer, and what keeps them out.">
+    <SettingsSection>
       <Status read={read} />
-      <PanelGroup title="Protection">
+      <PanelGroup bare title="Protection">
         <Panel>
           {/* Switched on, everything is looked at now, SSH too; off, nothing new is asked. */}
           <SafeModeRow read={read} onSwitched={on => (on ? look() : reload())} />
@@ -49,7 +49,7 @@ export function SafeSettings() {
 function AutomationsRow() {
   const host = useModuleHost()
   return (
-    <p className="px-1 text-sm text-muted-foreground">
+    <p className="mt-2 px-1 text-sm text-muted-foreground">
       Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page{' '}
       <a href={host.pageHref('automations')} onClick={inPlace(() => host.openPage('automations'))} className="font-medium text-primary hover:underline">
         Automations
@@ -72,16 +72,11 @@ function Status({ read }: { read: WarningsRead | null }) {
         : read.whole
           ? ['✅', 'No warnings', 'text-success']
           : ['⚠️', 'Not everything could be checked', 'text-warning']
-  // One with words of its own for the red bar (the VM's) shows across every page whatever Safe Mode says.
-  const onlyHere = !read.safeMode && read.items.some(item => item.critical && item.bar === undefined)
   return (
-    <div className="space-y-1">
-      <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
-        <span aria-hidden>{mark}</span>
-        {words}
-      </p>
-      {onlyHere && <p className="text-sm text-muted-foreground">Switch Safe Mode on to see critical warnings across every page, not only here.</p>}
-    </div>
+    <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
+      <span aria-hidden>{mark}</span>
+      {words}
+    </p>
   )
 }
 
@@ -234,6 +229,7 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
   const items = [...(read?.items ?? [])].sort((a, b) => Number(b.critical === true) - Number(a.critical === true))
   return (
     <PanelGroup
+      bare
       title="Warnings"
       action={
         <Button size="sm" variant="ghost" loading={looking} onClick={() => void look()}>
@@ -242,17 +238,16 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
         </Button>
       }
     >
-      {items.length === 0 ? (
-        <p className="px-4 py-3 text-sm text-muted-foreground">
-          {read === null ? 'Reading…' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
-        </p>
-      ) : (
-        <Panel>
-          {items.map(item => (
-            <WarningRow key={item.id} item={item} />
-          ))}
-        </Panel>
-      )}
+      <p className="-mt-1 mb-2 text-sm text-muted-foreground">What your agents can access.</p>
+      <Panel>
+        {items.length === 0 ? (
+          <li className="px-4 py-3 text-sm text-muted-foreground">
+            {read === null ? 'Reading…' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
+          </li>
+        ) : (
+          items.map(item => <WarningRow key={item.id} item={item} />)
+        )}
+      </Panel>
     </PanelGroup>
   )
 }
