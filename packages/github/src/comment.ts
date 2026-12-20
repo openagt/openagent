@@ -37,11 +37,11 @@ export function ticketsOfComment(body: string): Set<string> {
 }
 
 /**
- * `body` without its lines `Ticket: tickets/<file>` for the tickets of `linked`, which its first line
+ * `body` without its lines `Ticket: tickets/<file>` for the tickets of `linked` (their pages, by file), which its first line
  * links: whoever opened the issue cannot open a ticket's path, and the link says it once. The whole
  * `body` when nothing else is left.
  */
-export function withoutTicketLines(body: string, linked: ReadonlySet<string>): string {
+export function withoutTicketLines(body: string, linked: ReadonlyMap<string, string>): string {
   const left = body.replace(TICKET_LINE, (line, file: string) => (linked.has(file) ? '' : line)).replace(/\n{3,}/g, '\n\n').trim()
   return left === '' ? body : left
 }
