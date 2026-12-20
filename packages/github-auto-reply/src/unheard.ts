@@ -5,7 +5,7 @@ import { dirname } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
-import { AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, eyesArgs, named, prose, seenArgs, takenElsewhere, unseenArgs } from './replies.js'
+import { AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, unseenArgs } from './replies.js'
 import { owe, updateOwed } from './owed.js'
 
 /**
@@ -43,8 +43,9 @@ import { owe, updateOwed } from './owed.js'
  * the 👀 says an agent was prompted, and whether to answer is the agent's (#2770). Words that do not
  * call it may be people talking to each other: the run is told it may leave them, clearing them.
  *
- * Issues and pull requests: their conversation, and a pull request's reviews and line comments; a
- * discussion is not read. New is what was written since the look before (a little before, for clocks that differ),
+ * Issues, pull requests and discussions: their conversation, a pull request's reviews and line
+ * comments, and the replies to a discussion's comments (#2909: brillout's call in the first message of
+ * a discussion got nothing). New is what was written since the look before (a little before, for clocks that differ),
  * and each word is heard once: what was heard is kept by GitHub's id, never by the notification's
  * read state, which a person reading the account's inbox changes (#2758's was read already).
  */
@@ -81,7 +82,15 @@ interface Heard {
   repo: string
   number: number
   url: string
-  kind: 'issue' | 'pull request'
+  kind: 'issue' | 'pull request' | 'discussion'
+}
+
+/** A thread read: where it is, its words as GitHub's REST API has them, each with what it is, and the account's own comments there. */
+interface Read {
+  on: Heard
+  words: [Node, Partial<Word>][]
+  /** The bodies of the account's comments there: asked only for a thread with new words. */
+  own: () => Promise<string[]>
 }
 
 /** A session to start for a thread: the run's words, and whose it is. */
@@ -145,14 +154,23 @@ export interface UnheardDeps {
 /** The ask of a session started for a call on a repository that is no project here: its words come attached. */
 export function unheardPrompt(heard: Pick<Heard, 'repo' | 'number' | 'url' | 'kind'>, by: string, account: string): string {
   const view = heard.kind === 'pull request' ? 'gh pr view' : 'gh issue view'
+  // GitHub's command line has no view of a discussion: its API answers it.
+  const read =
+    heard.kind === 'discussion'
+      ? `\`gh api repos/${heard.repo}/discussions/${heard.number} --jq '{title, user: .user.login, body}'\` for its text and \`gh api --paginate repos/${heard.repo}/discussions/${heard.number}/comments --jq '.[] | {user: .user.login, body, html_url, parent_id}'\` for its comments and their replies, a reply's \`parent_id\` the comment it replies to`
+      : `\`${view} ${heard.number} -R ${heard.repo}\` for its text and \`${view} ${heard.number} -R ${heard.repo} --comments\` for its discussion${heard.kind === 'pull request' ? `, and \`gh pr diff ${heard.number} -R ${heard.repo}\`` : ''}`
+  const post =
+    heard.kind === 'discussion'
+      ? `${discussionLine(heard.number)} Run it inside your clone, never post with \`gh\`, and post a new comment each time.`
+      : `Post on the ${heard.kind} only with \`github comment ${heard.number} --body "<text>"\`, run inside your clone, never with \`gh\`, each time a new comment; a line comment's call is answered in its own thread (\`--reply-to <its address>\`).`
   return [
     `@${by} called you, @${account}, on GitHub, on ${heard.repo}#${heard.number} (${heard.url}), a repository that is no project here. Their words are below. Nobody will answer you in this session: never ask, decide yourself.`,
     '',
-    `First read the whole ${heard.kind} again: \`${view} ${heard.number} -R ${heard.repo}\` for its text and \`${view} ${heard.number} -R ${heard.repo} --comments\` for its discussion${heard.kind === 'pull request' ? `, and \`gh pr diff ${heard.number} -R ${heard.repo}\`` : ''}. Look at every image in it.`,
+    `First read the whole ${heard.kind} again: ${read}. Look at every image in it.`,
     '',
-    `Then do what the call asks. For work on the code, clone the repository into your session's folder (\`gh repo clone ${heard.repo}\`) and work there${heard.kind === 'pull request' ? `, on the pull request's branch (\`gh pr checkout ${heard.number}\`) when the call is about changing it` : ', on a branch of your own'}. Push with \`branches push\`; a push refused for want of permission: \`github fork\`, then push again. Open a pull request with \`github open\`, its body with \`Closes #${heard.number}\` when it fixes this issue.`,
+    `Then do what the call asks. For work on the code, clone the repository into your session's folder (\`gh repo clone ${heard.repo}\`) and work there${heard.kind === 'pull request' ? `, on the pull request's branch (\`gh pr checkout ${heard.number}\`) when the call is about changing it` : ', on a branch of your own'}. Push with \`branches push\`; a push refused for want of permission: \`github fork\`, then push again. Open a pull request with \`github open\`${heard.kind === 'discussion' ? '' : `, its body with \`Closes #${heard.number}\` when it fixes this issue`}.`,
     '',
-    `Post on the ${heard.kind} only with \`github comment ${heard.number} --body "<text>"\`, run inside your clone, never with \`gh\`, each time a new comment; a line comment's call is answered in its own thread (\`--reply-to <its address>\`). Put 🚀 on the call before you start: \`github-auto-reply working <its address>\`. It says you are on it: post no comment that only says so. When you are done, answer there: what you did, or why you did not.`,
+    `${post} Put 🚀 on the call before you start: \`github-auto-reply working <its address>\`. It says you are on it: post no comment that only says so. When you are done, answer there: what you did, or why you did not.`,
     '',
     `OpenAgent brings you what @${by} or a teammate of theirs writes there next, as messages, as they come: do not look for new ones on GitHub yourself.`,
   ].join('\n')
@@ -191,14 +209,65 @@ type Node = Record<string, unknown>
 const text = (value: unknown): string | undefined => (typeof value === 'string' && value !== '' ? value : undefined)
 const loginOf = (node: Node): string | undefined => text((node['user'] as Node | null | undefined)?.['login'])
 
-/** The issue or pull request a notification is about, by its API address; none for anything else (a discussion, a release, a commit). */
-function subjectOf(notification: Node): { repo: string; number: number } | undefined {
-  const subject = notification['subject'] as Node | null | undefined
-  const type = subject?.['type']
-  if (type !== 'Issue' && type !== 'PullRequest') return undefined
-  const found = /\/repos\/([^/]+\/[^/]+)\/(?:issues|pulls)\/(\d+)$/.exec(text(subject?.['url']) ?? '')
-  return found ? { repo: found[1]!, number: Number(found[2]) } : undefined
+/** The issue, pull request or discussion a notification is about. */
+interface Subject {
+  repo: string
+  number: number
+  discussion: boolean
 }
+
+/** What a notification is about, by its API address; none for anything but an issue, a pull request or a discussion (a release, a commit). */
+function subjectOf(notification: Node): Subject | undefined {
+  const found = /\/repos\/([^/]+\/[^/]+)\/(issues|pulls|discussions)\/(\d+)$/.exec(text((notification['subject'] as Node | null | undefined)?.['url']) ?? '')
+  return found ? { repo: found[1]!, number: Number(found[3]), discussion: found[2] === 'discussions' } : undefined
+}
+
+/** The issue or pull request `number` of `repo` as `account` reads it: its text, its comments since `since`, and a pull request's line comments and reviews. */
+async function readIssue(gh: GhRunner, account: string, { repo, number }: Subject, since: string): Promise<Read> {
+  const thread = JSON.parse(await gh(['api', `repos/${repo}/issues/${number}`], homedir())) as Node
+  const read = async (path: string): Promise<Node[]> => {
+    const got = JSON.parse(await gh(['api', path], homedir())) as unknown
+    return Array.isArray(got) ? (got as Node[]) : []
+  }
+  const pull = thread['pull_request'] !== undefined
+  const [comments, lines, reviews] = await Promise.all([
+    read(`repos/${repo}/issues/${number}/comments?per_page=100&since=${since}`),
+    pull ? read(`repos/${repo}/pulls/${number}/comments?per_page=100&since=${since}`) : [],
+    pull ? read(`repos/${repo}/pulls/${number}/reviews?per_page=100`) : [],
+  ])
+  return {
+    on: { repo, number, url: text(thread['html_url']) ?? `https://github.com/${repo}/issues/${number}`, kind: pull ? 'pull request' : 'issue' },
+    words: [
+      [thread, { opened: true }],
+      ...comments.map((node): [Node, Partial<Word>] => [node, {}]),
+      ...lines.map((node): [Node, Partial<Word>] => [node, { line: { path: text(node['path']) ?? '', ...(typeof (node['line'] ?? node['original_line']) === 'number' ? { line: (node['line'] ?? node['original_line']) as number } : {}) } }]),
+      // A review's line comments are words of their own; a review's text, when it has one.
+      ...reviews.map((node): [Node, Partial<Word>] => [{ ...node, created_at: node['submitted_at'] }, { review: true }]),
+    ],
+    own: async () => bodiesBy(account, [...comments, ...(await read(`repos/${repo}/issues/${number}/comments?per_page=100`))]),
+  }
+}
+
+/**
+ * The discussion `number` of `repo` as `account` reads it, whole, as a project's are read
+ * (`readDiscussion`): its text, its comments and their replies. By the repository's address, as its
+ * comments are: GitHub gives an organization's discussion the organization's. None for one GitHub has no more.
+ */
+async function readTalk(gh: GhRunner, account: string, { repo, number }: Subject): Promise<Read | undefined> {
+  const discussion = await readDiscussion(gh, homedir(), number, repo)
+  if (discussion === undefined) return undefined
+  const url = `https://github.com/${repo}/discussions/${number}`
+  const asRest = (node: Node): Node => ({ node_id: node['id'], user: node['author'], body: node['body'], created_at: node['createdAt'], html_url: node['url'] })
+  const comments = nodes(discussion['comments']).flatMap(comment => [comment, ...nodes(comment['replies'])]).map(asRest)
+  return {
+    on: { repo, number, url, kind: 'discussion' },
+    words: [[{ ...asRest(discussion), html_url: url }, { opened: true }], ...comments.map((node): [Node, Partial<Word>] => [node, {}])],
+    own: async () => bodiesBy(account, comments),
+  }
+}
+
+/** The bodies of the comments `account` wrote. */
+const bodiesBy = (account: string, comments: Node[]): string[] => comments.filter(node => sameLogin(loginOf(node), account)).map(node => text(node['body']) ?? '')
 
 async function readKept(path: string): Promise<Kept> {
   const read = await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Kept>, () => ({}) as Partial<Kept>)
@@ -257,7 +326,7 @@ async function lookAs(account: string, was: Kept['accounts'][string], { deps, no
   const gh = await deps.ghAs(account)
   const heard = new Set(was.heard)
   const listed = JSON.parse(await gh(['api', `notifications?all=true&participating=true&per_page=50&since=${was.since}`], homedir())) as unknown
-  const threads = new Map<string, { repo: string; number: number }>()
+  const threads = new Map<string, Subject>()
   for (const notification of Array.isArray(listed) ? (listed as Node[]) : []) {
     const subject = subjectOf(notification)
     if (subject === undefined || covered.has(subject.repo.toLowerCase())) continue
@@ -266,32 +335,11 @@ async function lookAs(account: string, was: Kept['accounts'][string], { deps, no
   // The words not heard because their session could not start now are read again at the next look.
   let next = now - SLACK_MS
   const cards = threads.size > 0 ? await deps.runs() : []
-  for (const { repo, number } of threads.values()) {
-    const thread = JSON.parse(await gh(['api', `repos/${repo}/issues/${number}`], homedir())) as Node
-    const read = async (path: string): Promise<Node[]> => {
-      const got = JSON.parse(await gh(['api', path], homedir())) as unknown
-      return Array.isArray(got) ? (got as Node[]) : []
-    }
-    const pull = thread['pull_request'] !== undefined
-    const [comments, lines, reviews] = await Promise.all([
-      read(`repos/${repo}/issues/${number}/comments?per_page=100&since=${was.since}`),
-      pull ? read(`repos/${repo}/pulls/${number}/comments?per_page=100&since=${was.since}`) : [],
-      pull ? read(`repos/${repo}/pulls/${number}/reviews?per_page=100`) : [],
-    ])
-    const on: Heard = {
-      repo,
-      number,
-      url: text(thread['html_url']) ?? `https://github.com/${repo}/issues/${number}`,
-      kind: pull ? 'pull request' : 'issue',
-    }
-    const nodes: [Node, Partial<Word>][] = [
-      [thread, { opened: true }],
-      ...comments.map((node): [Node, Partial<Word>] => [node, {}]),
-      ...lines.map((node): [Node, Partial<Word>] => [node, { line: { path: text(node['path']) ?? '', ...(typeof (node['line'] ?? node['original_line']) === 'number' ? { line: (node['line'] ?? node['original_line']) as number } : {}) } }]),
-      // A review's line comments are words of their own; a review's text, when it has one.
-      ...reviews.map((node): [Node, Partial<Word>] => [{ ...node, created_at: node['submitted_at'] }, { review: true }]),
-    ]
-    const words = nodes.flatMap(([node, kind]): Word[] => {
+  for (const subject of threads.values()) {
+    const read = await (subject.discussion ? readTalk(gh, account, subject) : readIssue(gh, account, subject, was.since))
+    if (read === undefined) continue
+    const { on } = read
+    const words = read.words.flatMap(([node, kind]): Word[] => {
       const id = text(node['node_id'])
       const by = loginOf(node)
       const body = text(node['body'])?.trim()
@@ -304,7 +352,7 @@ async function lookAs(account: string, was: Kept['accounts'][string], { deps, no
     })
     if (words.length === 0) continue
     // The runs the account's comments there name as theirs: a session that commented on the thread is on it.
-    const linked = async (): Promise<string[]> => [...comments, ...(await read(`repos/${repo}/issues/${number}/comments?per_page=100`))].filter(node => sameLogin(loginOf(node), account)).flatMap(node => sessionsLinked(text(node['body']) ?? ''))
+    const linked = async (): Promise<string[]> => (await read.own()).flatMap(sessionsLinked)
     const left = await hear(account, gh, on, words, sessionOf(on, account, cards, deps, linked), deps, log)
     for (const word of words) if (!left.includes(word)) heard.add(word.id)
     for (const word of left) next = Math.min(next, Date.parse(word.at) - 1000)

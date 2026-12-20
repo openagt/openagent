@@ -440,9 +440,11 @@ const DISCUSSION_QUERY = `query($owner: String!, $name: String!, $number: Int!, 
   }
 }`
 
-/** The gh command line of a page of discussion `number`'s whole read, its comments after the cursor `after`, of the repository the working directory is in. */
-export function discussionArgs(number: number, after?: string): string[] {
-  return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, ...(after !== undefined ? ['-f', `after=${after}`] : []), '-f', `query=${DISCUSSION_QUERY}`]
+/** The gh command line of a page of discussion `number`'s whole read, its comments after the cursor `after`, of the repository `of`, `owner/name`, or else the one the working directory is in. */
+export function discussionArgs(number: number, after?: string, of?: string): string[] {
+  const [owner, name] = of?.split('/') ?? []
+  const repository = owner !== undefined && name !== undefined ? ['-f', `owner=${owner}`, '-f', `name=${name}`] : ['-F', 'owner={owner}', '-F', 'name={repo}']
+  return ['api', 'graphql', ...repository, '-F', `number=${number}`, ...(after !== undefined ? ['-f', `after=${after}`] : []), '-f', `query=${DISCUSSION_QUERY}`]
 }
 
 /**
@@ -537,7 +539,7 @@ export interface Thread {
 
 type Node = Record<string, unknown>
 
-const nodes = (value: unknown): Node[] => {
+export const nodes = (value: unknown): Node[] => {
   const list = (value as { nodes?: unknown } | null | undefined)?.nodes
   return Array.isArray(list) ? list.filter((n): n is Node => typeof n === 'object' && n !== null) : []
 }
@@ -1272,13 +1274,22 @@ function listedDiscussions(output: unknown): { number: number; updatedAt: string
   return nodes(repository?.['discussions']).flatMap(node => (typeof node['number'] === 'number' && typeof node['updatedAt'] === 'string' ? [{ number: node['number'], updatedAt: node['updatedAt'] }] : []))
 }
 
-/** Discussion `number` read whole, every page of its comments, as GitHub answers it; none for one GitHub has no more. */
-async function readDiscussion(gh: GhRunner, repo: string, number: number): Promise<Node | undefined> {
+/** What `gh` fails with for a discussion GitHub has no more: deleted, or moved to another repository. */
+const GONE = /Could not resolve to a Discussion\b/
+
+/** Discussion `number` read whole, every page of its comments, as GitHub answers it; none for one GitHub has no more. Of the repository the folder `cwd` is in, or of `of`, `owner/name`. */
+export async function readDiscussion(gh: GhRunner, cwd: string, number: number, of?: string): Promise<Node | undefined> {
   let whole: Node | undefined
   const comments: Node[] = []
   let after: string | undefined
   do {
-    const answered = JSON.parse(await gh(discussionArgs(number, after), repo)) as Node | null
+    const answered = await gh(discussionArgs(number, after, of), cwd).then(
+      answer => JSON.parse(answer) as Node | null,
+      (err: unknown) => {
+        if (GONE.test(err instanceof Error ? err.message : String(err))) return null
+        throw err
+      },
+    )
     const page = ((answered?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined)?.['discussion'] as Node | null | undefined
     if (!page) return undefined
     whole ??= page

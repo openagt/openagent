@@ -19,8 +19,11 @@ const THREAD = 'https://github.com/nitedani/slopzero/issues/2'
 /** The sessions home, as a run kept there names it. */
 const HOME = '/sessions'
 
-/** A notification of the account's, on issue `number` of `repo`. */
-const notification = (repo: string, number: number, type = 'Issue') => ({ reason: 'mention', subject: { type, url: `https://api.github.com/repos/${repo}/issues/${number}` }, repository: { full_name: repo } })
+/** Where GitHub's API keeps each kind of thread. */
+const PLACES = { Issue: 'issues', PullRequest: 'pulls', Discussion: 'discussions', Release: 'releases' }
+
+/** A notification of the account's, on the issue `number` of `repo`, or on another kind of thread. */
+const notification = (repo: string, number: number, type: keyof typeof PLACES = 'Issue') => ({ reason: 'mention', subject: { type, url: `https://api.github.com/repos/${repo}/${PLACES[type]}/${number}` }, repository: { full_name: repo } })
 
 /** An issue or a comment as GitHub's REST answers it. */
 const words = (id: string, login: string, body: string, at = '2026-12-12T10:00:30Z', url = `${THREAD}#issuecomment-${id}`) => ({ node_id: id, user: { login }, body, created_at: at, html_url: url })
@@ -34,6 +37,8 @@ interface World {
   /** A pull request's line comments and reviews. */
   lines?: unknown[]
   reviews?: unknown[]
+  /** A discussion, as GitHub's GraphQL API answers it; none: GitHub has it no more. */
+  discussion?: unknown
   /** The 👀 already on words, as `takenElsewhere` answers them: `<id> <login>`. */
   eyes?: { id: string; login: string }[]
 }
@@ -58,6 +63,11 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     if (/\/comments\?per_page=100$/.test(path)) return JSON.stringify(world.history ?? world.comments)
     if (/\/comments\?/.test(path)) return JSON.stringify(world.comments)
     const query = args.find(arg => arg.startsWith('query='))
+    if (query?.includes('discussion(number: $number)')) {
+      // As gh fails for a discussion GitHub has no more.
+      if (world.discussion === undefined) throw new Error('gh: Could not resolve to a Discussion with the number of 1.')
+      return JSON.stringify({ data: { repository: { discussion: world.discussion } } })
+    }
     if (query?.includes('reactions(content: EYES')) {
       return JSON.stringify({ data: { nodes: (world.eyes ?? []).map(eye => ({ id: eye.id, author: { login: 'brillout' }, createdAt: '2026-12-12T10:00:30Z', reactions: { nodes: [{ user: { login: eye.login }, createdAt: '2026-12-12T10:00:40Z' }] } })) } })
     }
@@ -369,4 +379,87 @@ test("the runs a comment of OpenAgent's names as its writer: its first line's se
   assert.deepEqual(sessionsLinked("x · [Ticket](https://b/openagent/tickets/2026-12-13_a.md) · [@rom's session](https://b/openagent/2026-12-13T13-28-55-673Z)\n\nHi\n\n<!-- openagent -->"), ['2026-12-13T13-28-55-673Z'])
   assert.deepEqual(sessionsLinked('x · [session](https://b/session/2026-12-13T13-28-55-673Z)\n\n<!-- openagent -->'), ['2026-12-13T13-28-55-673Z'])
   assert.deepEqual(sessionsLinked('See https://b/openagent/2026-12-13T13-28-55-673Z'), [])
+})
+
+const TALK = 'https://github.com/dani-rom/agent-tools/discussions/1'
+
+/** A discussion's text, a comment or a reply, as GitHub's GraphQL API answers it. */
+const said = (id: string, login: string, body: string, createdAt = '2026-12-12T10:00:30Z', url = `${TALK}#discussioncomment-${id}`) => ({ id, author: { login }, authorAssociation: 'MEMBER', body, createdAt, lastEditedAt: null, url })
+
+/** The world of one discussion on a repository no project here reads: `opened`, its own text, and its comments, each with its replies. */
+const talk = (opened: object, comments: object[] = []): World => ({
+  notifications: [notification('dani-rom/agent-tools', 1, 'Discussion')],
+  thread: {},
+  comments: [],
+  discussion: { number: 1, title: 'Smart quota bar', closed: false, isAnswered: false, ...opened, comments: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: comments } },
+})
+
+/** Text written before the first look: it calls nobody. */
+const OLD = said('D_1', 'brillout', 'A quota bar.', '2026-12-12T09:00:00Z', TALK)
+
+test("#2909: a call in a discussion's own text, in a comment of it or in a reply to one gets the account's 👀 and starts a session for the discussion", async () => {
+  const call = '@brillout-agent give me a spec'
+  for (const [world, id, attached] of [
+    // GitHub gives an organization's discussion the organization's address: it is said by the repository's, as its comments are.
+    [talk(said('D_1', 'brillout', call, '2026-12-12T10:00:30Z', 'https://github.com/orgs/dani-rom/discussions/1')), 'D_1', `- @brillout opened dani-rom/agent-tools#1 (${TALK}):\n${call}`],
+    [talk(OLD, [{ ...said('DC_1', 'brillout', call), replies: { nodes: [] } }]), 'DC_1', `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_1):\n${call}`],
+    [talk(OLD, [{ ...said('DC_1', 'stranger', 'Nice.', '2026-12-12T09:10:00Z'), replies: { nodes: [said('DC_2', 'brillout', call)] } }]), 'DC_2', `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_2):\n${call}`],
+  ] as const) {
+    const f = await fixture(world)
+    try {
+      await f.looks()
+      assert.deepEqual(f.started, [{ for: TALK, account: 'brillout-agent', by: 'brillout', prompt: unheardPrompt({ repo: 'dani-rom/agent-tools', number: 1, url: TALK, kind: 'discussion' }, 'brillout', 'brillout-agent'), attached }])
+      assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: [id] }])
+      assert.ok(f.asked.some(one => one.args.includes('owner=dani-rom') && one.args.includes('name=agent-tools') && one.args.includes('number=1')), 'read of its own repository, not of the folder gh runs in')
+      await f.again()
+      assert.equal(f.started.length, 1, 'heard once')
+    } finally {
+      await f.done()
+    }
+  }
+})
+
+test("the next words in a discussion reach its session: the one started for it, or the one a reply of the account's there links", async () => {
+  const id = '2026-12-12T08-00-00-000Z'
+  const answer = said('DC_2', 'brillout-agent', `<img alt="Claude Code"> (opus-5-5) · [@brillout's session](https://box.example/vike-app/${id})\n\nThe spec.\n\n<!-- openagent -->`, '2026-12-12T09:30:00Z')
+  const world = talk(OLD, [{ ...said('DC_1', 'brillout', '@brillout-agent give me a spec', '2026-12-12T09:20:00Z'), replies: { nodes: [answer, said('DC_3', 'brillout', 'Shorter please')] } }])
+  for (const caller of [{ host: 'this-box', gitAccount: 'brillout-agent', for: TALK }, { host: 'this-box', gitAccount: 'brillout-agent' }]) {
+    const f = await fixture(world, { runs: async () => [session('running', { id, caller })] })
+    try {
+      await f.looks()
+      assert.deepEqual(f.started, [])
+      assert.deepEqual(f.handed, [{ run: id, home: HOME, text: [`On dani-rom/agent-tools#1 (${TALK}):`, `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_3):\nShorter please`, '', MAYBE_NOT_FOR_YOU].join('\n') }])
+      assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['DC_3'] }])
+    } finally {
+      await f.done()
+    }
+  }
+})
+
+test("a discussion on a project's repository is left to that project's check, one GitHub has no more starts nothing, and neither does a release", async () => {
+  const call = said('D_1', 'brillout', '@brillout-agent give me a spec', '2026-12-12T10:00:30Z', TALK)
+  const lines: string[] = []
+  for (const world of [
+    { ...talk(call), notifications: [notification('vikejs/vike', 1, 'Discussion')] },
+    { ...talk(call), discussion: undefined },
+    { ...talk(call), notifications: [notification('dani-rom/agent-tools', 1, 'Release')] },
+  ]) {
+    const f = await fixture(world, { log: line => void lines.push(line) })
+    try {
+      await f.looks()
+      assert.deepEqual(f.started, [])
+      assert.deepEqual(f.eyed(), [])
+      assert.deepEqual(lines, [], "the account's look did not fail: its other threads are heard")
+    } finally {
+      await f.done()
+    }
+  }
+})
+
+test("a session started for a discussion is told how to read it, which gh has no view of, and to answer in the thread of the comment that called it", () => {
+  const prompt = unheardPrompt({ repo: 'dani-rom/agent-tools', number: 1, url: TALK, kind: 'discussion' }, 'brillout', 'brillout-agent')
+  assert.match(prompt, /First read the whole discussion again: `gh api repos\/dani-rom\/agent-tools\/discussions\/1 --jq /)
+  assert.match(prompt, /`gh api --paginate repos\/dani-rom\/agent-tools\/discussions\/1\/comments --jq /)
+  assert.match(prompt, /`github comment 1 --reply-to <that comment's address> --body "<text>"`; a call in the discussion's own text, with no --reply-to\. Run it inside your clone, never post with `gh`/)
+  assert.doesNotMatch(prompt, /gh issue view|Closes #/)
 })
