@@ -9,7 +9,7 @@ import { nameHumans, personOfRun } from './co-authors.js'
 
 // An agent's commits name the humans who prompted them (#2941): what the agent is told of it.
 
-const ROM = { login: 'brillout', name: 'Rom', id: 1005638, owner: false, teamOwner: 'suleimansh' }
+const ROM = { login: 'brillout', name: 'Rom', id: 1005638, owner: false, owners: ['suleimansh'] }
 const ON_GITHUB = { github: { account: 'brillout-agent' } }
 
 test('a run that commits as an account is told to name each human who prompted a commit, with the line of whom it was started for, and how to get anyone else\'s', async () => {
@@ -23,7 +23,7 @@ test('a run that commits as an account is told to name each human who prompted a
 })
 
 test("a guest's line is asked of GitHub, as OpenAgent does not know their number there", async () => {
-  const run = fakeRun({ facts: ON_GITHUB, options: { caller: { login: 'passer-by', owner: false, teamOwner: 'suleimansh', guest: true } } })
+  const run = fakeRun({ facts: ON_GITHUB, options: { caller: { login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true } } })
   await nameHumans(run)
   assert.match(run.context[0]!.text, /never an agent's account\. For anyone, by their GitHub username: `gh api /)
 })
