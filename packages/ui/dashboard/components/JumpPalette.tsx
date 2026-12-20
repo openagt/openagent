@@ -39,8 +39,9 @@ import { isMobileScreen } from '../lib/use-mobile.js'
 // row goes somewhere, a link with its address, but for a repo that is no project: it offers to add it.
 // A repository's address pasted (or a page's of it, #2684) finds its repo; one no row has is offered to be added.
 // Beyond a phone it takes the whole window (#2781), at once, in a frame of the focus' blue: the
-// projects and the repos on the left, the sessions and the pages in the middle, and on the right
-// the details of the row the highlight is on; ← and → take the highlight to the other column.
+// places to go to on the left (the projects, the pages, Settings' entries, what the modules find, the
+// repos), the sessions in the middle, and on the right the details of the row the highlight is on;
+// ← and → take the highlight to the other column. A column nothing typed is found in gives the other its room (#2965).
 // Settings is among the pages, and its entries are found once something is typed (#2845): the person's
 // and this computer's, and each project's, by that project's name too ("vike skills").
 
@@ -103,8 +104,8 @@ const REPOS_AGAIN_MS = 1500
 /** A repository's name in the list: its address without the host, `vikejs/vike`. */
 const repoName = (address: string): string => address.split('/').slice(1).join('/') || address
 
-/** The groups of the left column, beyond a phone; the others are the middle one's. */
-const PLACES = new Set(['Projects', 'Repos'])
+/** The groups of the middle column, beyond a phone: the sessions'. The others, the places to go to, are the left one's (#2965). */
+const SESSIONS = new Set([RECENT, 'Waiting on human', 'Sessions'])
 
 /** The highlight's row's neighbour in the column beside its own, to the left (-1) or the right (1): the row whose middle is nearest its own's height. */
 function beside(list: HTMLElement, dir: -1 | 1): HTMLElement | undefined {
@@ -371,9 +372,9 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
         { label: 'Projects', rows: projectRows, limit: 10 },
         { label: 'Waiting on human', rows: waitingRows, limit: 5 },
         { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
-        ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
         { label: 'Pages', rows: pageRows, limit: 10 },
         { label: 'Settings', rows: settingsRows, limit: 10, typedOnly: true },
+        ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
         { label: 'Repos', rows: [...inProjects, ...toAdd, ...pastedRow], limit: 20 },
       ],
       searched,
@@ -382,13 +383,14 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, query, read, runs, waiting, pages, settings, projects, scope, hereKey, found, repos, adder])
   const count = groups.reduce((sum, group) => sum + group.items.length, 0)
-  // Two columns beyond a phone, the projects' on the left (#2781). The one whose first group is first
+  // Two columns beyond a phone, the places' on the left (#2781). The one whose first group is first
   // (a project's key typed puts its group first) comes first in the list, so the highlight starts on
-  // that group's first row and ↓ goes down that column, then the other.
+  // that group's first row and ↓ goes down that column, then the other. One with no group is not
+  // drawn, so the other has the room it would leave blank (#2965).
   const columns = useMemo(() => {
-    const of = (group: (typeof groups)[number]) => (PLACES.has(group.label) ? 'places' : 'sessions')
+    const of = (group: (typeof groups)[number]) => (SESSIONS.has(group.label) ? 'sessions' : 'places')
     const first = groups[0] !== undefined ? of(groups[0]) : 'sessions'
-    return (first === 'places' ? (['places', 'sessions'] as const) : (['sessions', 'places'] as const)).map(name => ({ name, groups: groups.filter(group => of(group) === name) }))
+    return (first === 'places' ? (['places', 'sessions'] as const) : (['sessions', 'places'] as const)).map(name => ({ name, groups: groups.filter(group => of(group) === name) })).filter(column => column.groups.length > 0)
   }, [groups])
   const ordered = useMemo(() => columns.flatMap(column => column.groups), [columns])
   // Every run read, for a project's details.
