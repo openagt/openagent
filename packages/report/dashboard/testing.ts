@@ -3,14 +3,26 @@ import { vi } from 'vitest'
 // What the browser does that jsdom does not, for the tests: a canvas that draws, a PNG made of it,
 // and an address for a blob.
 
-/** Every `drawImage` a canvas of this test was asked for, in order. */
+/** Everything the canvases of this test were asked to draw, in order: a method with its arguments, or a property set (`fillStyle=`) with its value. */
 export const drawn: unknown[][] = []
 
-/** Canvases draw (recorded in {@link drawn}) and become a PNG; a blob gets an address. */
+/** What was drawn by the methods `names`, in order. */
+export function drawnBy(...names: string[]): unknown[][] {
+  return drawn.filter(([name]) => names.includes(name as string))
+}
+
+/** Canvases draw (recorded in {@link drawn}) and become a PNG; a blob gets an address. A text is 7 pixels wide a character. */
 export function fakeCanvases(): void {
   drawn.length = 0
   let made = 0
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => new Proxy({ drawImage: (...args: unknown[]) => void drawn.push(args) }, { get: (target, key) => (key in target ? target[key as 'drawImage'] : () => {}), set: () => true })) as never)
+  const context = new Proxy(
+    {},
+    {
+      get: (_, key: string) => (key === 'measureText' ? (text: string) => ({ width: text.length * 7 }) : (...args: unknown[]) => void drawn.push([key, ...args])),
+      set: (_, key: string, value) => (drawn.push([`${key}=`, value]), true),
+    },
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => context) as never)
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (this: HTMLCanvasElement, callback) {
     callback(new Blob([`png ${this.width}x${this.height}`], { type: 'image/png' }))
   })

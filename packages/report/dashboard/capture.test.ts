@@ -44,7 +44,7 @@ test("an area's picture is cropped to it at a pixel ratio of 2", async () => {
   const page = canvasOf(2560, 1600)
   const picture = await capturePage({ x: 880, y: 48, width: 400, height: 520 }, async () => page)
   expect([picture.canvas.width, picture.canvas.height, picture.ratio]).toEqual([800, 1040, 2])
-  expect(drawn).toEqual([[page, 1760, 96, 800, 1040, 0, 0, 800, 1040]])
+  expect(drawn).toEqual([['drawImage', page, 1760, 96, 800, 1040, 0, 0, 800, 1040]])
 })
 
 test("an area that reaches past the picture's edge is cut there", () => {

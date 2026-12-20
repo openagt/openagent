@@ -59,3 +59,33 @@
   color: #fff;
   background: rgb(255 255 255 / 0.14);
 }
+
+/* The editor (Editor.tsx): over the page dimmed, as the picker is; its picture on a dotted stage,
+   as a canvas's. */
+.report-scrim {
+  z-index: 70;
+  background: rgb(9 9 11 / 0.55);
+}
+.report-editor {
+  z-index: 71;
+}
+.report-stage {
+  background-color: color-mix(in oklab, var(--muted) 55%, var(--card));
+  background-image: radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+/* The colour picked: a ring around its swatch, the surface between them. */
+.report-swatch-on {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--foreground);
+}
+/* A note as it is typed, as it will be drawn: white on its colour. */
+.report-note {
+  color: #fff;
+  font-weight: 500;
+  box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.3);
+}
+.report-note::placeholder {
+  color: rgb(255 255 255 / 0.7);
+}

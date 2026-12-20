@@ -123,7 +123,13 @@ export function ReportPanel({
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          {draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">A picture goes with the report</span>}
+          {capturing ? (
+            <span role="status" className="text-xs text-muted-foreground">
+              Taking the picture…
+            </span>
+          ) : (
+            draft.attachments.length === 0 && problem === undefined && <span className="text-xs text-muted-foreground">A picture goes with the report</span>
+          )}
         </div>
         {problem !== undefined && (
           <p role="alert" className="text-xs text-danger">
