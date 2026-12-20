@@ -493,8 +493,7 @@ describe('a question the agent stopped on', () => {
     onAgent.mockResolvedValue(asked)
     render(withAsk(view({ events: asked })))
     fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
-    await waitFor(() => expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('SQLite'))
-    expect(screen.getByRole('group', { name: 'Answered question' }).textContent).toBe('Which database?')
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which database?SQLite'))
     expect(screen.queryByRole('region', { name: 'Which database?' })).toBeNull()
     // The card's module said it to the run: the page sends no message of its own.
     expect(sendMessage).not.toHaveBeenCalled()

@@ -1,4 +1,4 @@
-import { answeredQuestion, splitParts, type DriverEvent, type RunEvent, type ToldPart } from '@openagt/hooks'
+import { splitParts, type DriverEvent, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import { isOpenAgentsPrompt } from './row-words.js'
 import { fromScheduler } from './who-acted.js'
@@ -39,7 +39,8 @@ export interface MessageContext {
 export interface SentPrompt extends Omit<MessageContext, 'first'> {
   /**
    * The message's text, as the agent was sent it, where the chat has more to say than its bubble does: with the first
-   * message's whole context, and where the words are OpenAgent's (an answer's sentence, the scheduler's message).
+   * message's whole context, and for the scheduler's message. An answer's sentence says no more than the box of its
+   * question does (#2912).
    */
   words?: string
   /** What was put after the message's text, each part by who put it there. */
@@ -91,15 +92,14 @@ export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWi
   return contexts
 }
 
-/** What the event of a message says the agent was sent, with the `context` of its turn; none for an event that is no message. */
+/** What the chat opens of what the agent was sent with a message, as its event says, with the `context` of its turn; none for an event that is no message. */
 export function sentPrompt(e: RunEvent, context: MessageContext | undefined): SentPrompt | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const event = e.event
   const text = event.type === 'start' ? event.prompt : event.text
   const { first, ...given }: MessageContext = context ?? { first: false }
   const injected = [...(event.attached !== undefined ? splitParts(event.attached, event.attachedParts) : []), ...(event.added !== undefined ? [{ text: event.added }] : [])]
-  const openAgents = fromScheduler(e) || answeredQuestion(text) !== undefined
-  return { ...(openAgents || given.loaded !== undefined || (first && injected.length > 0) ? { words: text } : {}), injected, ...given }
+  return { ...(fromScheduler(e) || given.loaded !== undefined || (first && injected.length > 0) ? { words: text } : {}), injected, ...given }
 }
 
 /**

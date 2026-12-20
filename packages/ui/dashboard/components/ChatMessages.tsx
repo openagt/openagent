@@ -1,11 +1,10 @@
-import type { By, ChoiceRequest, KeptImage } from '@openagt/hooks'
+import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useFileStore, useImageStore } from '../lib/box-attachments.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import { formatClock } from '../lib/format-date.js'
-import { answerMessage, answerPieces, type Answered } from '../lib/answers.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
@@ -169,28 +168,27 @@ function MessageAttachments({ attachments }: { attachments: string[] | undefined
   return <ImageTiles tiles={tiles} className="mb-2 max-w-[80%] justify-end" />
 }
 
-/**
- * What the agent asked and the person answered, in place of the sentence the agent was resumed with: the questions on
- * the left, where their card was, in a box as wide; the answers on the right, as the message the person sent, several
- * given at once as one. A skipped question says so under it, and where every one was, there is no message.
- * `sent`: what the agent was sent, OpenAgent's own words for the answer first (#2527).
- */
-export function Answer({ answers, at, sent, fresh, from }: { answers: readonly Answered[]; at?: string | undefined; sent?: SentPrompt | undefined; fresh: boolean; from?: By | undefined }) {
-  const said = answerMessage(answers)
+// A question and the answer the person gave it, in place of the sentence the agent was resumed
+// with: a box as wide as the question's card was, the question and the answer under it in grey, as
+// Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
+// The questions answered with it (`next`) follow it in the same box, each with its answer.
+// The sentence says no more than the box does (#2912): there is a line under the box only where `sent` has more to open.
+export function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentPrompt | undefined }) {
+  const box = (
+    <div role="group" aria-label="Your answer" className="flex w-full max-w-140 flex-col gap-0.5 rounded-lg px-4 py-2 font-sans text-sm ring-1 ring-border">
+      {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
+        <Fragment key={at}>
+          <div className={cn('font-medium text-foreground', at > 0 && 'mt-2')}>{each.question}</div>
+          {each.answer !== undefined ? <div className="text-muted-foreground">{each.answer}</div> : <div className="italic text-muted-foreground">Skipped</div>}
+        </Fragment>
+      ))}
+    </div>
+  )
+  if (sent === undefined || (!opensSent(sent) && sent.change === undefined)) return box
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-4 font-sans">
-      <div className="group/prompt flex min-w-0 flex-col items-start">
-        <div role="group" aria-label="Answered question" className="flex w-full max-w-140 flex-col gap-2 rounded-lg px-4 py-2 text-sm ring-1 ring-border">
-          {answers.map(({ question, answer }, at) => (
-            <div key={at}>
-              <div className="font-medium text-foreground">{question}</div>
-              {answer === undefined && <div className="mt-0.5 text-muted-foreground italic">Skipped</div>}
-            </div>
-          ))}
-        </div>
-        {said === undefined && <MessageLine sent={sent} label="OpenAgent's words for your skip" className="items-start" />}
-      </div>
-      {said !== undefined && <Prompt text={said} answers={answers} at={at} sent={sent} fresh={fresh} from={from} />}
+    <div className="group/prompt flex w-full min-w-0 flex-col items-start font-sans">
+      {box}
+      <MessageLine sent={sent} label="Your answer, in OpenAgent's words" className="items-start" />
     </div>
   )
 }
@@ -239,22 +237,20 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
 // whose it is; the place and the box do. A long one is cut short with "Show more" under it. Under
 // the box, its line ({@link MessageLine}).
 // `sent`: what the agent was sent, opened from that line when it is more than the person's words.
-// `answers`: the message answers these questions, and was sent in OpenAgent's words.
 // `attachments`: the images and files it went with, by their names, as tiles in a row over the box,
 // at its right; shown from the modules that keep them; an image this computer no longer keeps (a
 // record from another computer) says so on its tile.
 // `fresh`: a message just sent, which slides in where it lands, as Claude Code on the web's does.
 // `from`: who sent it, when that is someone else than the person the session is for, named
 // over it with their picture.
-export function Prompt({ text, answers, at, sent, attachments, fresh = false, from }: { text: string; answers?: readonly Answered[] | undefined; at?: string | undefined; sent?: SentPrompt | undefined; attachments?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
-  const what = answers ? 'answer' : 'message'
-  const label = from !== undefined ? `${capitalized(what)} from ${whoWords(from)}` : `Your ${what}`
+export function Prompt({ text, at, sent, attachments, fresh = false, from }: { text: string; at?: string | undefined; sent?: SentPrompt | undefined; attachments?: string[] | undefined; fresh?: boolean; from?: By | undefined }) {
+  const label = from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {from !== undefined && <SentBy by={from} />}
       <MessageAttachments attachments={attachments} />
       <MessageBox text={text} label={label} />
-      <MessageLine sent={sent} label={answers ? `OpenAgent's words, with ${from !== undefined ? `${whoWords(from)}'s` : 'your'} answer marked` : label} answers={answers} className="items-end">
+      <MessageLine sent={sent} label={label} className="items-end">
         {at !== undefined && <SaidAt at={at} />}
         <CopyMessage text={text} />
       </MessageLine>
@@ -284,6 +280,9 @@ export interface WaitingMessage extends Waiting {
   attachments?: string[] | undefined
 }
 
+/** Whether the agent was sent more with a message than the chat shows of it. */
+const opensSent = ({ words, injected }: SentPrompt): boolean => words !== undefined || injected.length > 0
+
 /** What the line under a message opens: what the agent was sent with it, or what changed in its context. */
 type Opened = 'sent' | 'change'
 
@@ -303,13 +302,13 @@ function OpensPanel({ open, onPress, children }: { open: boolean; onPress: () =>
  * time and its copy (`children`). Shown while the pointer is on the message (its `group/prompt`), always to a finger,
  * and while a panel of it is open, so the press that closes it stays. Its room is always there, so nothing moves when it shows.
  */
-function MessageLine({ sent, label, answers, className, children }: { sent: SentPrompt | undefined; label: string; answers?: readonly Answered[] | undefined; className: string; children?: ReactNode }) {
+function MessageLine({ sent, label, className, children }: { sent: SentPrompt | undefined; label: string; className: string; children?: ReactNode }) {
   const [open, setOpen] = useState<Opened>()
   const press = (panel: Opened) => () => setOpen(now => (now === panel ? undefined : panel))
   return (
     <div className={cn('mt-1 flex w-full max-w-[80%] min-w-0 flex-col', className)}>
       <div className={cn('flex h-6 items-center gap-2 text-xs text-muted-foreground transition-opacity', open === undefined && 'opacity-0 focus-within:opacity-100 group-hover/prompt:opacity-100 pointer-coarse:opacity-100')}>
-        {sent !== undefined && (sent.words !== undefined || sent.injected.length > 0) && (
+        {sent !== undefined && opensSent(sent) && (
           <OpensPanel open={open === 'sent'} onPress={press('sent')}>
             Sent prompt
           </OpensPanel>
@@ -321,7 +320,7 @@ function MessageLine({ sent, label, answers, className, children }: { sent: Sent
         )}
         {children}
       </div>
-      {open === 'sent' && sent !== undefined && <SentPanel sent={sent} label={label} answers={answers} />}
+      {open === 'sent' && sent !== undefined && <SentPanel sent={sent} label={label} />}
       {open === 'change' && sent?.change !== undefined && <ChangePanel change={sent.change} />}
     </div>
   )
@@ -337,9 +336,9 @@ function Panel({ children }: { children: ReactNode }) {
  * folded, in a box that scrolls. With the whole context, "See entire context" over the box opens all of it, nothing
  * folded, in a popup.
  */
-function SentPanel({ sent, label, answers }: { sent: SentPrompt; label: string; answers?: readonly Answered[] | undefined }) {
+function SentPanel({ sent, label }: { sent: SentPrompt; label: string }) {
   const [whole, setWhole] = useState(false)
-  const text = <SentText sent={sent} label={label} answers={answers} />
+  const text = <SentText sent={sent} label={label} />
   return (
     <div className="mt-1 flex w-full min-w-0 flex-col items-end gap-1">
       {sent.loaded !== undefined && (
@@ -420,17 +419,17 @@ function Fold({ name, note, as: Line = 'div', children }: { name: ReactNode; not
 /**
  * What the agent was sent with a message, in three categories (#2820). The user prompt: the text it was sent, exactly, as
  * one block: the message's own words (a later message of the person's has them in its bubble alone), then each part put after them, every part under a line saying who put it there,
- * which a selection of the text leaves out. `label`: whose the words are; `answers`: those of an answer the person's own are marked in. Then, when its program said (`loaded`), what
+ * which a selection of the text leaves out. `label`: whose the words are. Then, when its program said (`loaded`), what
  * OpenAgent put in its system prompt, and all else it has. A prompt alone has no category over it: the line that opens it
  * names it. One rule of colour for all of it: who or what a part is in grey, what the agent was given, and the name of a
  * thing ({@link Code}), in the text's colour, on one ground.
  */
-function SentText({ sent: { words, injected, loaded }, label, answers }: { sent: SentPrompt; label: string; answers?: readonly Answered[] | undefined }) {
+function SentText({ sent: { words, injected, loaded }, label }: { sent: SentPrompt; label: string }) {
   const prompt = (
     <>
       {words !== undefined && (
         <SentPart label={label}>
-          <SentWords text={words} answers={answers} />
+          <SentWords text={words} />
         </SentPart>
       )}
       {injected.map(({ text, plugin }, at) => (
@@ -582,9 +581,9 @@ function SentPart({ label, name, note, count, children }: { label: string; name?
   )
 }
 
-/** The words of a part, as they were sent; in the sentence of an answer, the person's own are marked. */
-function SentWords({ text, answers = [] }: { text: string; answers?: readonly Answered[] | undefined }) {
-  return <pre className="font-mono break-words whitespace-pre-wrap">{answerPieces(text, answers).map((piece, at) => (piece.own ? <mark key={at} className="rounded-xs bg-foreground/15 text-foreground">{piece.text}</mark> : piece.text))}</pre>
+/** The words of a part, as they were sent. */
+function SentWords({ text }: { text: string }) {
+  return <pre className="font-mono break-words whitespace-pre-wrap">{text}</pre>
 }
 
 /** The text the agent was sent, whole. */
