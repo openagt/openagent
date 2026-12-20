@@ -90,11 +90,12 @@ function entryWords(entry: UiSaidEntry): string {
 }
 
 /**
- * The button takes the message box's lit edge and shadow whenever the box has them (`BOX`,
- * Composer.tsx): the two read as one card (#2714). Its own focus and its own open menu do not light it.
+ * The button stands on the tray the message box is raised over whenever the box is lit (`BOX` and
+ * `TRAY`, Composer.tsx, #2881), with no edge and no fill of its own: the two read as one card (#2714).
+ * Its hover and its open menu still fill it; its own focus and its own open menu do not light the tray.
  */
 const LIT_WITH_BOX =
-  'group-has-[[data-slot=message-box]:focus-within]/composer:border-(--box-edge-lit) group-has-[[data-slot=message-box]:focus-within]/composer:shadow-(--box-shadow-lit) group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:border-(--box-edge-lit) group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:shadow-(--box-shadow-lit)'
+  'group-has-[[data-slot=message-box]:focus-within]/composer:border-transparent group-has-[[data-slot=message-box]:focus-within]/composer:bg-transparent group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:border-transparent group-has-[[data-slot=message-box]_[aria-expanded=true]]/composer:bg-transparent'
 
 /** A project's name this short is never cut on a narrow screen: the two letters it would give up save no room ("sh…" for "shop"). */
 const SHORT_NAME = 12

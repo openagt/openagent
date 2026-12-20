@@ -28,7 +28,7 @@ import {
   type UiComposerControlProps,
 } from '@openagt/ui/module'
 import { DEFAULT_PROFILE, type RunOptions, type SkillsOptions } from '@openagt/hooks'
-import { readSkillChoices, type SkillChoices } from './calls.js'
+import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the
 // profile's: what a run gets. In the launcher each plugin is a chip of its own, one press on or off, and the list's press beside them counts the other skills on ("+3 more"). The plugins on in the project that give its runs something, each
@@ -36,7 +36,7 @@ import { readSkillChoices, type SkillChoices } from './calls.js'
 // the skills installed on the computer, each ticked as it is on, tickable on and off (#2847); then
 // the project's own skills, all, none or each; all as the profile in force has them until a pick
 // here, an installed skill the profile names none of as its own default. Then the project's
-// plugins in Settings, and the Skills page. The picks are the run's options (`plugins.without`,
+// plugins and the skills in Settings. The picks are the run's options (`plugins.without`,
 // `skills.installed`, `skills.project`), which its record keeps, so a resume applies them again. In
 // the launcher they are the next run's alone: the run after starts from its profile's again. In a
 // session they are said as its record keeps them, the skills by name (Rom, #2853: "`9` isn't
@@ -186,7 +186,7 @@ function profileWords(picks: Picks, plugins: SkillChoices['plugins']): string {
 
 /**
  * The line's list: the plugins, the installed skills, the project's skills, then the plugins in
- * Settings and the Skills page. A pick is written whole where it says something the run would not
+ * Settings and Settings › Skills. A pick is written whole where it says something the run would not
  * get otherwise: what it starts from (the profile's) is no pick.
  */
 function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: SkillChoices['profile'] }) {
@@ -315,7 +315,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
               Plugins in Settings…
             </DropdownMenuLinkItem>
           )}
-          <DropdownMenuLinkItem href={host.pageHref('skills', [], projectId)} onGo={() => host.openPage('skills', [], projectId)}>
+          <DropdownMenuLinkItem href={host.settingsHref(SKILLS_SETTINGS)} onGo={() => host.openSettings(SKILLS_SETTINGS)}>
             <GraduationCap className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
             Install or see skills…
           </DropdownMenuLinkItem>

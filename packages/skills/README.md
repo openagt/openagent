@@ -20,8 +20,11 @@ What it brings:
   It stays as copied until Update fetches it again from its address; where the address names a commit
   (`…/tree/<commit>/<folder>`), Update fetches the folder from the repository's default branch, and
   keeps that branch's address from then on (#2920). An Update that brings the same files keeps the
-  time the skill last changed, and its row says it is already up to date. No installed skill takes the
-  name of one of OpenAgent's own.
+  time the skill last changed. No installed skill takes the name of one of OpenAgent's own.
+- **Where an installed skill's commit stands** (#2919): its place on the branch Update follows (`main`
+  for the newest, `main~3`, `main~100+` past what is counted), read from GitHub with git and kept ten
+  minutes, until an Update brings another commit. A tag is named by itself; a commit the branch does not
+  hold, or a repository that cannot be read, leaves the commit's short hash.
 - **The Skills line** of the gear's menu under the message box, after the profile's
   (`composer.control` at `setup`): the plugins on in the project, each ticked, tickable off (the run
   goes without it, none of its skills nor its steps); the installed skills, each ticked as it is on,
@@ -32,8 +35,10 @@ What it brings:
 - **The project's commands** in the message box's `/` menu and Commands menu (`composer.commands`):
   its own skills written to be run by a person, each said waiting while it is not on the branch runs
   start from.
-- **The Skills page** (`/skills`): the installed skills, each with where it came from, its "Every
-  agent" switch, Update and Remove, and Install; then each project's own skills, listed, one that takes
-  the place of an installed skill said so. It never changes a project's own skills.
+- **Settings › Skills** (`/settings/skills`, among the person's and this computer's entries): the
+  installed skills, each with where it came from and its commit, both linked, a check while that commit
+  is its branch's newest, Update ("Update to main" while it is not), Remove and its "Every agent"
+  switch, and Install; then each project's own skills, listed, one that takes the place of an installed skill said
+  so. It never changes a project's own skills.
 
 What the dashboard reads and does is its server part's (`./server`).

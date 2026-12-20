@@ -94,7 +94,7 @@ test("runs start from origin's default branch as this clone has it, else from th
   }
 })
 
-test("the Skills page reads the project's own skills, each one not yet on the branch runs start from said waiting", async () => {
+test("Settings › Skills reads the project's own skills, each one not yet on the branch runs start from said waiting", async () => {
   const origin = await repository()
   const plain = await realpath(await mkdtemp(join(tmpdir(), 'openagent-skills-')))
   const clone = `${plain}-clone`

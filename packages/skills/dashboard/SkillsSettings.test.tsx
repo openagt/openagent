@@ -3,9 +3,9 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { InstalledSkill, ProjectSkills, SkillStanding } from './calls.js'
-import { SkillsPage, sourceSaid } from './SkillsPage.js'
+import { SkillsSettings, sourceSaid } from './SkillsSettings.js'
 
-// The `/skills` page, its server part's answers as a test gives them: the skills installed on the
+// Settings › Skills, its server part's answers as a test gives them: the skills installed on the
 // computer, which it changes as the calls say, and each project's own, or why they could not be read.
 
 const project = (id: string) => ({ id, name: id, remote: 'github.com/me/project' })
@@ -35,7 +35,7 @@ function render(given: { projects?: ReturnType<typeof project>[]; installed?: In
     return { ok: true, output: answer }
   })
   const projects = given.projects ?? [project('shop')]
-  renderWithHost(<SkillsPage projects={projects} projectId={projects.length === 1 ? projects[0]!.id : null} path={[]} />, fakeHost('@openagt/skills', { call }))
+  renderWithHost(<SkillsSettings projects={projects} />, fakeHost('@openagt/skills', { call }))
   return call
 }
 
@@ -158,7 +158,7 @@ describe('installing', () => {
 })
 
 describe("the projects' own skills", () => {
-  test("with every project picked, each one is under its repository's name, which says what they are; one that could not be read says why", async () => {
+  test("each project's are under its repository's name, which says what they are; one that could not be read says why", async () => {
     render({ projects: [project('shop'), project('blog')], own: { shop: { skills: [{ name: 'write', command: false, waiting: true }], startBranch: 'main' }, blog: 'EACCES: permission denied' } })
     expect(within(await screen.findByRole('list', { name: 'Skills of shop' })).getAllByRole('listitem').map(row => row.textContent)).toEqual(['writeNot on main yet'])
     expect((await screen.findByText(/could not be read/)).textContent).toBe('The skills of blog could not be read: EACCES: permission denied')

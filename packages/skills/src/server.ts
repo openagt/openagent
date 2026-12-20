@@ -9,8 +9,8 @@ import { skillsOn, startBranch } from './on-branch.js'
 import { readProjectSkills, type ProjectSkill } from './project-skills.js'
 import { standingOf, type SkillStanding } from './standing.js'
 
-// skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what the `/skills`
-// page lists and does, what the gear's Skills line under the message box picks from, and the
+// skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what Settings ›
+// Skills lists and does, what the gear's Skills line under the message box picks from, and the
 // commands the box offers. It installs skills on the computer (#2847), never in a project: a
 // project's own skills it only reads.
 
@@ -23,7 +23,7 @@ export interface ListedSkill extends ProjectSkill {
   waiting?: true
 }
 
-/** The project's own skills, as the Skills page lists them. */
+/** The project's own skills, as Settings › Skills lists them. */
 export interface ProjectSkills {
   skills: ListedSkill[]
   /** The branch runs start from, by its name: origin's default branch, else the folder's own. Absent where there is none. */
@@ -109,7 +109,7 @@ export const skillChoices = read(async (host: RpcHost, input: { profile?: string
   }
 })
 
-/** The skills installed on the computer, as the `/skills` page lists them. */
+/** The skills installed on the computer, as Settings › Skills lists them. */
 export const installedSkills = read(async (host: RpcHost, _input: object): Promise<{ skills: InstalledSkill[] }> => ({ skills: await host.settings.get(INSTALLED_SKILLS) }))
 
 /** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */

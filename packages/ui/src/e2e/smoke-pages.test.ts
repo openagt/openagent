@@ -5,7 +5,7 @@ import { needsChrome, smoke } from './smoke.js'
 
 // The project's pages, in a real browser (smoke.ts): a page a project's package brings, adding
 // a project from the picker, the list of files the message box opens, on a phone, the
-// Overview's Human Queue, a package's card, and the Skills page, a package's page.
+// Overview's Human Queue, a package's card, and Settings › Skills, a project's package's entry of Settings.
 
 const { demo, flow, start, runIn } = smoke()
 
@@ -22,9 +22,14 @@ test("the Overview's Human Queue, its package's card, lists the run waiting on i
   })
 })
 
-test("the Skills page, its package's page, lists the project's own skills, what each says it does, and offers none of them to tick; none is added yet", needsChrome, async () => {
+test("Settings › Skills, not a row of the project's sidebar, lists the project's own skills, what each says it does, and offers none of them to tick; none is added yet", needsChrome, async () => {
   await flow('skills', async page => {
-    await page.getByRole('link', { name: 'Skills', exact: true }).click()
+    // The sidebar's rows are there, Skills not among them: what it installs is this computer's, no project's (#2917).
+    await page.getByRole('link', { name: 'Tickets', exact: true }).waitFor()
+    assert.equal(await page.getByRole('link', { name: 'Skills', exact: true }).count(), 0)
+    await page.getByRole('link', { name: 'Settings' }).or(page.getByRole('button', { name: 'Settings', exact: true })).first().click()
+    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Skills', exact: true }).click()
+    await page.waitForURL(url => url.pathname === '/settings/skills')
     await page.getByText('No skill is added yet.', { exact: false }).waitFor()
     const list = page.getByRole('main').getByRole('list', { name: `Skills of ${demo().project.name}` })
     await list.waitFor()
