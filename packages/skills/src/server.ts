@@ -3,7 +3,7 @@ import { PICKED_PROFILE, PROFILES, isSkillName, profileOf, type PluginsOptions, 
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import type { UiCommand } from '@openagt/hooks/ui'
 import { parseSkillAddress } from './fetch-skill.js'
-import { INSTALLED_SKILLS, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill } from './installed.js'
+import { INSTALLED_SKILLS, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type Updated } from './installed.js'
 import { projectSkillNames } from './left-out.js'
 import { skillsOn, startBranch } from './on-branch.js'
 import { readProjectSkills, type ProjectSkill } from './project-skills.js'
@@ -13,7 +13,7 @@ import { readProjectSkills, type ProjectSkill } from './project-skills.js'
 // commands the box offers. It installs skills on the computer (#2847), never in a project: a
 // project's own skills it only reads.
 
-export type { Installed, InstalledSkill } from './installed.js'
+export type { Installed, InstalledSkill, Updated } from './installed.js'
 
 /** One of the project's own skills, and whether its runs have it yet. */
 export interface ListedSkill extends ProjectSkill {
@@ -139,8 +139,8 @@ export const installSkill = act(
   { maxInput: MAX_PASTED },
 )
 
-/** Update an installed skill from the address it was installed from, as that address names it now. */
-export const updateSkill = act(async (host: RpcHost, { name }: { name?: unknown }): Promise<Installed> => {
+/** Update an installed skill from the address it was installed from, as that address names it now, or from its default branch where it names a commit. */
+export const updateSkill = act(async (host: RpcHost, { name }: { name?: unknown }): Promise<Updated> => {
   if (!isSkillName(name)) return { ok: false, error: 'Skills are named by their names.' }
   const skill = (await host.settings.get(INSTALLED_SKILLS)).find(one => one.name === name)
   return update(name, { settings: host.settings, git: await gitFor(host, skill?.source?.address ?? ''), reserved: await reservedNames(host) })
