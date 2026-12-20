@@ -429,6 +429,15 @@ describe('the jump', () => {
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /^blog/ }).id)
   })
 
+  test('it is opaque on every screen: nothing of the page under it shows through (#2974)', async () => {
+    draw()
+    act(() => openJump())
+    const popup = await screen.findByRole('dialog', { name: 'Jump to' })
+    const classes = popup.className.split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['max-md:bg-card', 'md:bg-card']))
+    expect(popup.className).not.toMatch(/bg-card\/|backdrop-blur/)
+  })
+
   test('what is typed lists the pages, Settings’ entries and what a module finds in the left column; a column nothing is found in is not drawn, and ← and → then move the caret (#2965)', async () => {
     const list = vi.fn(async () => [{ id: 'updates.md', name: 'Updates of the cart', also: ['updates.md'], projectId: 'shop', page: 'tickets', path: ['updates.md'] }])
     const modules = mountedOf({ options: { 'jump.places': [{ place: 'jump.places', id: 'tickets', label: 'Tickets', list, package: '@openagt/tickets', module: 'tickets', projects: ['shop', 'blog'] }] } })

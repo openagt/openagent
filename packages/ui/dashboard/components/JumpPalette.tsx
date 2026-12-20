@@ -482,8 +482,8 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
               'jump-popup fixed z-50 flex flex-col overflow-hidden text-card-foreground outline-none',
               // A phone's: under the screen's top, 8 in from its edges.
               'max-md:inset-x-2 max-md:top-2 max-md:rounded-lg max-md:border max-md:border-hairline max-md:bg-card max-md:shadow-lg',
-              // Beyond, the whole window (#2781), the page under it showing through, blurred, inside the frame.
-              'md:inset-0 md:bg-card/72 md:p-1.5 md:backdrop-blur-xl',
+              // Beyond, the whole window (#2781), opaque: nothing of the page under it shows through (#2974).
+              'md:inset-0 md:bg-card md:p-1.5',
               // Where no foot is drawn (a phone, a touch screen), the list ends 16 over the box's edge, as it starts under the field.
               'max-md:pb-4 pointer-coarse:pb-4',
             )}
