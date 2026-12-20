@@ -52,7 +52,9 @@ test('on top, how the computer stands; under it every warning, the critical ones
   }
   render()
   expect((await screen.findByRole('status')).textContent).toBe('🛑2 critical warnings')
-  const rows = within(screen.getByRole('region', { name: 'Warnings' }))
+  const list = within(screen.getByRole('region', { name: 'Warnings' }))
+  expect(list.getByText('What your agents can access.')).toBeTruthy()
+  const rows = list
     .getAllByRole('listitem')
     .map(row => row.getAttribute('aria-label'))
   expect(rows).toEqual(['Your own GitHub account @me is logged in with `gh`', '@me is in OpenAgent', '@me-agent can read **3** private repos'])
