@@ -409,7 +409,7 @@ const WITHOUT = { login: 'not connected: it needs a login', connection: 'it fail
 /** Whether all the agent was given stands open with nothing to fold, as in the popup of all of it. */
 const Unfolded = createContext(false)
 
-/** A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line, a press anywhere on which opens it. */
+/** A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line, in a box of its own, a press anywhere on the line opening it. */
 function Listed({ line, children }: { line: ReactNode; children?: ReactNode }) {
   const unfolded = useContext(Unfolded)
   const [open, setOpen] = useState(false)
@@ -424,7 +424,7 @@ function Listed({ line, children }: { line: ReactNode; children?: ReactNode }) {
       ) : (
         line
       )}
-      {children !== undefined && (open || unfolded) && <div className="mt-0.5 mb-2 text-foreground">{children}</div>}
+      {children !== undefined && (open || unfolded) && <div className="mt-1 mb-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-foreground">{children}</div>}
     </li>
   )
 }
