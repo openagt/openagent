@@ -49,13 +49,12 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
   const installed = usePolled<InstalledSkill[] | undefined>(() => readInstalled(host).then(answer => answer.skills), undefined, EVERY_MS, [], { remember: 'skills:installed' })
   return (
     <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and the ones in its project’s repository.">
+      {/* Over the list, so adding one takes no scrolling past the skills there are (#2957). */}
+      <InstallForm again={installed.reload} />
       <Section title="Installed" {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}>
-        <div className="space-y-6">
-          <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
-            {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
-          </Slot>
-          <InstallForm again={installed.reload} />
-        </div>
+        <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
+          {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
+        </Slot>
       </Section>
     </SettingsSection>
   )
@@ -229,7 +228,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
   return (
     <form onSubmit={submit} aria-label="Add a skill" className="space-y-3 rounded-lg border border-border p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Add a skill</h3>
+        <h2 className="text-sm font-semibold">Add a skill</h2>
         <Segmented
           size="sm"
           label="Add from"

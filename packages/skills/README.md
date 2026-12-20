@@ -35,10 +35,10 @@ What it brings:
 - **The project's commands** in the message box's `/` menu and Commands menu (`composer.commands`):
   its own skills written to be run by a person, each said waiting while it is not on the branch runs
   start from.
-- **Settings › Skills** (`/settings/skills`, among the person's and this computer's entries): the
-  installed skills, each with where it came from and its commit, both linked, a check while that commit
-  is its branch's newest, Update ("Update to main" while it is not), Remove and its "Every agent"
-  switch, and Install. A project's own skills are not listed there (#2884), the Skills line lists them: an
+- **Settings › Skills** (`/settings/skills`, among the person's and this computer's entries): "Add
+  a skill", and under it the installed skills, each with where it came from and its commit, both linked,
+  a check while that commit is its branch's newest, Update ("Update to main" while it is not), Remove and
+  its "Every agent" switch. A project's own skills are not listed there (#2884), the Skills line lists them: an
   installed skill's row only names the projects that have their own of its name ("shop uses its own copy"),
   which their runs get instead, and which neither the switch nor Update changes.
 
