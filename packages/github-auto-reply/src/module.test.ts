@@ -13,6 +13,9 @@ import { join } from 'node:path'
 import { createHooks, type AppContext, type ProjectRef, type RunContext } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 
+/** This OpenAgent's people, whom an `@` names. */
+const people = async () => ['suleimansh']
+
 // GitHub replies: its skill's row is the scheduler's, whose check runs this package's command.
 
 test('its check runs the command OpenAgent ships, by name, never npx: the package is on no registry; its skill names that command, and switched on it brings Automations', async () => {
@@ -125,17 +128,17 @@ test("an answer-issue run puts 🚀 on its issue as it starts, as the run's acco
   const gh = async (args: string[], _cwd: string, env?: Record<string, string>) => (asked.push({ args, env }), '{}')
   const account = { GH_TOKEN: 'gho_octo', GH_CONFIG_DIR: '/cfg/openagent-github/octo' }
   const run = (over: Record<string, unknown> = {}) => ({ id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/9', env: { ...account }, context: [], ...over }) as unknown as RunContext
-  await workOnIssue(run(), gh)
+  await workOnIssue(run(), gh, people)
   assert.deepEqual(asked[0], { args: ['api', '--hostname', 'github.com', '-X', 'POST', 'repos/o/r/issues/9/reactions', '-f', 'content=rocket'], env: account })
   assert.equal(asked.length, 2, 'and its comments read: none')
   asked.length = 0
-  await workOnIssue(run({ resume: { text: 'go on' } }), gh)
-  await workOnIssue(run({ prompt: '/reply' }), gh)
-  await workOnIssue(run({ env: {} }), gh)
-  await workOnIssue(run({ for: 'https://github.com/o/r/pull/9' }), gh)
+  await workOnIssue(run({ resume: { text: 'go on' } }), gh, people)
+  await workOnIssue(run({ prompt: '/reply' }), gh, people)
+  await workOnIssue(run({ env: {} }), gh, people)
+  await workOnIssue(run({ for: 'https://github.com/o/r/pull/9' }), gh, people)
   assert.deepEqual(asked, [])
   // GitHub saying no leaves the run going.
-  await workOnIssue(run(), async () => { throw new Error('HTTP 403') })
+  await workOnIssue(run(), async () => { throw new Error('HTTP 403') }, people)
   assert.ok(replies.hooks['run.step']!.some(step => step.name.includes('🚀')))
 })
 
@@ -147,21 +150,23 @@ test("an answer-issue run puts 👀 and 🚀 on the comments its issue's opener 
     { id: 'IC_2', author: { login: 'Brillout' } },
     { id: 'IC_3', author: { login: 'eve' } },
     { id: 'IC_4', author: null },
+    { id: 'IC_5', body: '@suleimansh What do you think?', author: { login: 'brillout' } },
+    { id: 'IC_6', body: '@octo-agent It is on Linux.', author: { login: 'brillout' } },
   ]
-  const read = { data: { repository: { issue: { author: { login: 'brillout' }, comments: { nodes: comments } } } } }
+  const read = { data: { viewer: { login: 'octo-agent' }, repository: { issue: { author: { login: 'brillout' }, comments: { nodes: comments } } } } }
   const gh = async (args: string[], _cwd: string, env?: Record<string, string>) => (asked.push({ args, env }), args.some(arg => arg.startsWith('query=query')) ? JSON.stringify(read) : '{}')
   const account = { GH_TOKEN: 'gho_octo' }
   const ctx = { id: 'r9', project: { id: 'p', dir: '/projects/p' }, prompt: '/answer-issue', for: 'https://github.com/o/r/issues/2886', env: { ...account }, context: [] } as unknown as RunContext
-  await workOnIssue(ctx, gh)
+  await workOnIssue(ctx, gh, people)
   assert.deepEqual(asked[1]!.args.slice(0, 9), ['api', '--hostname', 'github.com', 'graphql', '-f', 'owner=o', '-f', 'name=r', '-F'])
   assert.equal(asked[1]!.args[9], 'number=2886')
   const put = asked[2]!
   assert.equal(put.env, ctx.env)
-  assert.deepEqual([...put.args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`), ['IC_1 EYES', 'IC_1 ROCKET', 'IC_2 EYES', 'IC_2 ROCKET'], "the opener's only, in one call")
+  assert.deepEqual([...put.args.at(-1)!.matchAll(/subjectId: "(\w+)", content: (\w+)/g)].map(m => `${m[1]} ${m[2]}`), ['IC_1 EYES', 'IC_1 ROCKET', 'IC_2 EYES', 'IC_2 ROCKET', 'IC_6 EYES', 'IC_6 ROCKET'], "the opener's only, in one call, and none on one written to a person (#2597)")
   assert.equal(asked.length, 3)
   // GitHub not answering the read leaves the run going, the issue's 🚀 put.
   asked.length = 0
-  await workOnIssue(ctx, async (args, _cwd, env) => (asked.push({ args, env }), args.includes('graphql') ? Promise.reject(new Error('HTTP 502')) : '{}'))
+  await workOnIssue(ctx, async (args, _cwd, env) => (asked.push({ args, env }), args.includes('graphql') ? Promise.reject(new Error('HTTP 502')) : '{}'), people)
   assert.equal(asked.length, 2)
 })
 
