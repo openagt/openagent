@@ -195,11 +195,12 @@ test('while a turn goes on, each reading of how full the conversation is goes on
   }
 })
 
-test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a skill's description that could not be read", async () => {
+test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a file's text or a skill's description that could not be read", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-late-'))
   try {
     const skill = { name: 'deploy', description: 'Deploy the shop.' }
-    const said = (servers: object[], skills: object[] = [skill]) => ({ type: 'loaded', files: [], servers, skills }) as Extract<DriverEvent, { type: 'loaded' }>
+    const file = { path: 'AGENTS.md', text: 'Be brief.' }
+    const said = (servers: object[], skills: object[] = [skill], files: object[] = [file]) => ({ type: 'loaded', files, servers, skills }) as Extract<DriverEvent, { type: 'loaded' }>
     const log = new FileSessionLog(dir, { id: 'r1' })
     await log.open()
     const loaded = async () => {
@@ -207,7 +208,7 @@ test("a server's text that comes late in a turn is kept once, and no change on a
       return (await readFile(log.diaryPath, 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(line => line.kind === 'loaded')
     }
     for (let turn = 0; turn < 3; turn++) {
-      await log.record(said([{ name: 'docs' }], turn === 0 ? [skill] : [{ name: 'deploy' }]))
+      await log.record(said([{ name: 'docs' }], ...(turn === 0 ? [] : [[{ name: 'deploy' }], [{ path: 'AGENTS.md' }]])))
       await log.record(said([{ name: 'docs', instructions: 'Search first.' }]))
     }
     assert.deepEqual((await loaded()).map(line => line.servers[0].instructions), [undefined, 'Search first.'])

@@ -328,59 +328,67 @@ function MessageLine({ sent, label, className, children }: { sent: SentPrompt | 
   )
 }
 
-/** The box a message's line opens under it: as high as fits the chat, what is more scrolls. */
-function Panel({ children }: { children: ReactNode }) {
-  return <div className="max-h-96 w-full overflow-auto rounded-lg border border-border text-left text-xs text-muted-foreground">{children}</div>
+/** The box a message's line opens under it: as high as fits the chat, what is more scrolls, over its `foot`, which stays in view. */
+function Panel({ foot, children }: { foot?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="mt-1 w-full min-w-0 overflow-hidden rounded-lg border border-border text-left text-xs text-muted-foreground">
+      <div className="max-h-96 overflow-auto">{children}</div>
+      {foot}
+    </div>
+  )
 }
 
 /**
- * What the agent was sent with a message ({@link SentText}) at a glance, under the message: its files and descriptions
- * folded, in a box that scrolls. With the whole context, "See entire context" over the box opens all of it, nothing
- * folded, in a popup.
+ * What the agent was sent with a message ({@link SentText}) at a glance, under the message: what each file says and each
+ * description folded, in a box that scrolls. With the whole context, "See entire context", a bar at the box's foot,
+ * opens all of it in a popup, with nothing to fold.
  */
 function SentPanel({ sent, label }: { sent: SentPrompt; label: string }) {
   const [whole, setWhole] = useState(false)
   const text = <SentText sent={sent} label={label} />
   return (
-    <div className="mt-1 flex w-full min-w-0 flex-col items-end gap-1">
-      {sent.loaded !== undefined && (
-        <button type="button" onClick={() => setWhole(true)} className="text-xs text-muted-foreground hover:text-foreground">
-          See entire context
-        </button>
-      )}
-      <Panel>{text}</Panel>
+    <>
+      <Panel
+        foot={
+          sent.loaded !== undefined && (
+            <button type="button" onClick={() => setWhole(true)} className="block w-full border-t border-border px-3 py-2 text-center text-sm font-medium text-foreground -outline-offset-2 hover:bg-muted">
+              See entire context
+            </button>
+          )
+        }
+      >
+        {text}
+      </Panel>
       <Dialog open={whole} onOpenChange={setWhole} title="Entire context" wide>
         <Unfolded.Provider value>
           <div className="text-left text-xs text-muted-foreground">{text}</div>
         </Unfolded.Provider>
       </Dialog>
-    </div>
+    </>
   )
 }
 
 /** What changed in the agent's context since the message before, under the message: each thing that was added, changed or went, and no other. */
 function ChangePanel({ change: { files, servers, skills, system } }: { change: ContextChange }) {
   return (
-    <div className="mt-1 w-full min-w-0">
-      <Panel>
-        <div className="divide-y divide-border">
-          <ChangedPart label="Files" things={files}>
-            {(file, how) => <ListedPath key={file.path} file={file} how={how} />}
-          </ChangedPart>
-          <ChangedPart label="MCP servers" things={servers}>
-            {({ name, without, instructions }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : instructions} note={how !== 'gone' && without !== undefined ? `${how}, ${WITHOUT[without]}` : how} />}
-          </ChangedPart>
-          <ChangedPart label="Skills" things={skills}>
-            {({ name, description }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : description} note={how} />}
-          </ChangedPart>
-          {system !== undefined && (
-            <SentPart label="System prompt" note={system === '' ? "OpenAgent's words in it are gone" : "OpenAgent's words in it, as they are now"}>
-              {system !== '' && <SentWords text={system} />}
-            </SentPart>
-          )}
-        </div>
-      </Panel>
-    </div>
+    <Panel>
+      <div className="divide-y divide-border">
+        <ChangedPart label="Files" things={files}>
+          {(file, how) => <ListedPath key={file.path} file={file} how={how} />}
+        </ChangedPart>
+        <ChangedPart label="MCP servers" things={servers}>
+          {({ name, without, instructions }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : instructions} note={how !== 'gone' && without !== undefined ? `${how}, ${WITHOUT[without]}` : how} />}
+        </ChangedPart>
+        <ChangedPart label="Skills" things={skills}>
+          {({ name, description }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : description} note={how} />}
+        </ChangedPart>
+        {system !== undefined && (
+          <SentPart label="System prompt" note={system === '' ? "OpenAgent's words in it are gone" : "OpenAgent's words in it, as they are now"}>
+            {system !== '' && <SentWords text={system} />}
+          </SentPart>
+        )}
+      </div>
+    </Panel>
   )
 }
 
@@ -398,23 +406,26 @@ function ChangedPart<Thing>({ label, things, children }: { label: string; things
 /** Why a server gives the agent no tools. */
 const WITHOUT = { login: 'not connected: it needs a login', connection: 'it failed to connect' }
 
-/** Whether the folds of what the agent was given start open, as in the popup of all of it. */
+/** Whether all the agent was given stands open with nothing to fold, as in the popup of all of it. */
 const Unfolded = createContext(false)
 
-/** A thing under its name, a press on which opens it. `note`: what stays in view beside the name. */
-function Fold({ name, note, as: Line = 'div', children }: { name: ReactNode; note?: ReactNode; as?: 'div' | 'h5'; children: ReactNode }) {
-  const [open, setOpen] = useState(useContext(Unfolded))
+/** A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line, in a box of its own, a press anywhere on the line opening it. */
+function Listed({ line, children }: { line: ReactNode; children?: ReactNode }) {
+  const unfolded = useContext(Unfolded)
+  const [open, setOpen] = useState(false)
+  const opens = children !== undefined && !unfolded
   return (
-    <>
-      <Line>
-        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="inline-flex max-w-full items-center gap-1 text-left text-muted-foreground hover:text-foreground">
-          <span className="min-w-0">{name}</span>
+    <li>
+      {opens ? (
+        <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex w-full items-center gap-1 text-left hover:text-foreground">
+          <span className="min-w-0">{line}</span>
           <OpenChevron open={open} className="size-3 shrink-0" />
         </button>
-        {note}
-      </Line>
-      {open && children}
-    </>
+      ) : (
+        line
+      )}
+      {children !== undefined && (open || unfolded) && <div className="mt-1 mb-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-foreground">{children}</div>}
+    </li>
   )
 }
 
@@ -461,12 +472,12 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
   )
 }
 
-/** All the agent has beside its prompts, as its program said: the instruction files, each with when it reads it, its MCP servers, and the skills. The files are folded as one, each description under its own name. */
+/** All the agent has beside its prompts, as its program said: the instruction files, each with when it reads it, its MCP servers, and the skills. What a file says and each description are folded under their own line. */
 function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEvent }) {
   return (
     <>
       {files.length > 0 && (
-        <SentPart label="Files" count={files.length}>
+        <SentPart label="Files">
           <ul className="flex flex-col gap-1">
             {files.map(file => (
               <ListedPath key={file.path} file={file} />
@@ -496,10 +507,10 @@ function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEve
   )
 }
 
-/** An instruction file, with when the agent reads it. `how`: what became of it, in a list of changes. */
-function ListedPath({ file: { path, only }, how }: { file: LoadedEvent['files'][number]; how?: keyof Changed<never> }) {
-  return (
-    <li>
+/** An instruction file, with when the agent reads it, over what it says. `how`: what became of it, in a list of changes. */
+function ListedPath({ file: { path, only, text }, how }: { file: LoadedEvent['files'][number]; how?: keyof Changed<never> }) {
+  const line = (
+    <>
       <Code>{path}</Code>
       <span className="text-muted-foreground">
         {' ('}
@@ -515,70 +526,47 @@ function ListedPath({ file: { path, only }, how }: { file: LoadedEvent['files'][
           ))}
         )
       </span>
-    </li>
+    </>
   )
+  return <Listed line={line}>{how !== 'gone' && text !== undefined ? <SentWords text={text.trim()} /> : undefined}</Listed>
 }
 
-/** A skill or an MCP server: its name, its description, when it has one, folded under it. `note`: what is wrong with it. */
+/** A skill or an MCP server: its name, over its description, when it has one. `note`: what is wrong with it. */
 function Described({ name, description, note }: { name: string; description: string | undefined; note?: string | undefined }) {
-  const aside = note !== undefined && <span className="text-muted-foreground"> ({note})</span>
-  return (
-    <li>
-      {description === undefined ? (
-        <>
-          <Code>{name}</Code>
-          {aside}
-        </>
-      ) : (
-        <Fold name={<Code>{name}</Code>} note={aside}>
-          <div className="mt-0.5 mb-2 wrap-anywhere whitespace-pre-wrap">{description}</div>
-        </Fold>
-      )}
-    </li>
+  const line = (
+    <>
+      <Code>{name}</Code>
+      {note !== undefined && <span className="text-muted-foreground"> ({note})</span>}
+    </>
   )
+  return <Listed line={line}>{description !== undefined ? <div className="wrap-anywhere whitespace-pre-wrap">{description}</div> : undefined}</Listed>
 }
 
-/** One of the categories of what the agent was given: its name on a band, which stays in view while its parts scroll under it, and room between it and the one before. */
+/** One of the categories of what the agent was given: its name on a band, and room between it and the one before. */
 function SentCategory({ name, children }: { name: string; children: ReactNode }) {
   return (
     <section aria-label={name} className="group/category not-first:mt-4">
-      <h4 className="sticky top-0 border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground select-none group-not-first/category:border-t">{name}</h4>
+      <h4 className="border-b border-border bg-muted px-3 py-2 text-sm font-semibold text-foreground select-none group-not-first/category:border-t">{name}</h4>
       <div className="divide-y divide-border">{children}</div>
     </section>
   )
 }
 
-/** One part of what the agent was given, under who put it there (`name`: its package), or what it is (`note`: more on that). One with a `count` of what it lists is folded. */
-function SentPart({ label, name, note, count, children }: { label: string; name?: string; note?: string; count?: number; children: ReactNode }) {
-  const body = <div className="mt-1 text-foreground">{children}</div>
+/** One part of what the agent was given, under who put it there (`name`: its package), or what it is (`note`: more on that). */
+function SentPart({ label, name, note, children }: { label: string; name?: string; note?: string; children: ReactNode }) {
   return (
     <section aria-label={name !== undefined ? `${label} ${name}` : label} className="px-3 py-2">
-      {count !== undefined ? (
-        <Fold
-          as="h5"
-          name={
-            <>
-              <span className="font-medium">{label}</span> ({count})
-            </>
-          }
-        >
-          {body}
-        </Fold>
-      ) : (
-        <>
-          <h5 className="select-none">
-            <span className="font-medium">{label}</span>
-            {name !== undefined && (
-              <>
-                {' '}
-                <Code>{name}</Code>
-              </>
-            )}
-            {note !== undefined && ` (${note})`}
-          </h5>
-          {body}
-        </>
-      )}
+      <h5 className="select-none">
+        <span className="font-medium">{label}</span>
+        {name !== undefined && (
+          <>
+            {' '}
+            <Code>{name}</Code>
+          </>
+        )}
+        {note !== undefined && ` (${note})`}
+      </h5>
+      <div className="mt-1 text-foreground">{children}</div>
     </section>
   )
 }

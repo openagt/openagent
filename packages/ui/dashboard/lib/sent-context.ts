@@ -103,11 +103,11 @@ export function sentPrompt(e: RunEvent, context: MessageContext | undefined): Se
 }
 
 /**
- * How `now` differs from `was`; nothing when it does not. A text only one of them has (a server's instructions, a
- * skill's description) is one that was not read yet, and no change.
+ * How `now` differs from `was`; nothing when it does not. A text only one of them has (a file's, a server's
+ * instructions, a skill's description) is one that was not read yet, and no change.
  */
 function contextChange(was: LoadedEvent, now: LoadedEvent): ContextChange | undefined {
-  const files = changed(was.files, now.files, file => file.path, (a, b) => a.only?.join('\n') === b.only?.join('\n'))
+  const files = changed(was.files, now.files, file => file.path, (a, b) => a.only?.join('\n') === b.only?.join('\n') && sameText(a.text, b.text))
   const servers = changed(was.servers, now.servers, server => server.name, (a, b) => a.without === b.without && sameText(a.instructions, b.instructions))
   const skills = changed(was.skills, now.skills, skill => skill.name, (a, b) => sameText(a.description, b.description))
   const system = (was.system ?? '') !== (now.system ?? '') ? (now.system ?? '') : undefined
