@@ -240,7 +240,7 @@ test("a skill that is missing where a run's checkout starts says how the start p
 
 test("a row whose runs work the first task its check lists hands its run that task, to be named after; one that prints no list of texts, and any other row, hands none", async () => {
   const spawned = async (over: Partial<ScheduledCommand>, stdout: string) => {
-    const { deps: d, seen } = deps({ commands: [command('work-queue', over)], check: async () => ({ ok: true, stdout, stderr: '' }) })
+    const { deps: d, seen } = deps({ commands: [command('work-queue', { when: 'npx queue', ...over })], check: async () => ({ ok: true, stdout, stderr: '' }) })
     await tick(d)
     assert.equal(seen.spawned.length, 1)
     assert.equal(seen.spawned[0]!.attached, `${FOUND_OPENING}\n${stdout}`, 'handed all the check printed either way')
