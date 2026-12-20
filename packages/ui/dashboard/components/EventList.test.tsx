@@ -817,17 +817,60 @@ describe('EventList, the session being set up', () => {
     expect(line.className).not.toContain('opacity-0')
   })
 
-  test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {
+  test("a message read mid-turn opens to what OpenAgent put after it, and no more: its own words are in its bubble", () => {
     const by = { login: 'brillout', name: 'Rom' }
     render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', attached: 'This message is from Rom.', added: commit, by } }]} person="suleimansh" setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    expect(openSent()).toEqual([['Message from Rom', 'And the footer'], ['Injected by OpenAgent', 'This message is from Rom.'], ['Injected by OpenAgent', commit]])
+    expect(openSent()).toEqual([['Injected by OpenAgent', 'This message is from Rom.'], ['Injected by OpenAgent', commit]])
   })
 
-  test("an answer to the agent's question says OpenAgent's own words for it, and what went after them", () => {
-    const words = continuationPrompt('Which way?', 'Left')
-    render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added: commit } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+  test("an answer to the agent's question has \"Sent prompt\" only where OpenAgent added words to it, and then only those: its sentence says no more than the box (#2912)", () => {
+    const answer = (more: object = {}): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left'), ...more } }) as RunEvent
+    const { rerender } = render(<EventList events={[prompt, said, answer()]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
-    expect(openSent()).toEqual([["Your answer, in OpenAgent's words", words], ['Injected by OpenAgent', commit]])
+    expect(screen.queryByRole('button', { name: 'Sent prompt' })).toBeNull()
+    rerender(<EventList events={[prompt, said, answer({ added: commit })]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(openSent()).toEqual([['Injected by OpenAgent', commit]])
+  })
+
+  test('under an answer, too: a context that changed, and all of it when a fresh conversation starts with the answer', () => {
+    const has = (...skills: string[]): RunEvent => ({ kind: 'driver', event: { type: 'loaded', files: [], servers: [], skills: skills.map(name => ({ name })) } })
+    const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as RunEvent
+    const row = () => screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]') as HTMLElement
+    const lines = () => within(row()).getAllByRole('button').map(button => button.textContent)
+    const before: RunEvent[] = [prompt, { kind: 'session-update', sessionId: 'a' }, has(), said, answer]
+    const { unmount } = render(<EventList events={[...before, { kind: 'session-update', sessionId: 'a' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(lines()).toEqual(['Context changed'])
+    fireEvent.click(within(row()).getByRole('button'))
+    expect(listed('Skills', row())).toEqual(['deploy (added)'])
+    unmount()
+    render(<EventList events={[...before, { kind: 'session-update', sessionId: 'b' }, has('deploy')]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(lines()).toEqual(['Sent prompt'])
+    fireEvent.click(within(row()).getByRole('button'))
+    expect(within(row()).getByRole('region', { name: "Your answer, in OpenAgent's words" })).toBeTruthy()
+    expect(listed('Skills', row())).toEqual(['deploy'])
+  })
+
+  test('the whole context is the first message\'s alone: a later one shows "Sent prompt" only where OpenAgent added words, and then only those', () => {
+    const later = (event: object): RunEvent => ({ kind: 'driver', event: { type: 'start', ...event } }) as RunEvent
+    const { rerender } = render(<EventList events={[prompt, loaded, said, later({ prompt: 'And this one' }), loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const first = screen.getByText('go').closest('[data-message-id]') as HTMLElement
+    expect(screen.getAllByRole('button', { name: 'Sent prompt' })).toEqual([within(first).getByRole('button', { name: 'Sent prompt' })])
+    expect(screen.queryByRole('button', { name: 'Context changed' })).toBeNull()
+    rerender(<EventList events={[prompt, said, later({ prompt: 'And this one', added: commit }), said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(openSent()).toEqual([['Injected by OpenAgent', commit]])
+  })
+
+  test('"Context changed" is on the message whose turn it changed for, and lists only what was added, changed or gone', () => {
+    const was = loaded.kind === 'driver' && loaded.event.type === 'loaded' ? loaded.event : undefined
+    const now: RunEvent = { kind: 'driver', event: { ...was!, files: [...was!.files.slice(0, 3), { path: 'api/CLAUDE.md', only: ['api/'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where the work goes.' }, { name: 'init' }, { name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' } }
+    render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }, now, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const message = screen.getByText('And this one').closest('[data-message-id]') as HTMLElement
+    expect(within(message).queryByRole('button', { name: 'Sent prompt' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Context changed' }))
+    expect(listed('Files', message)).toEqual(['api/CLAUDE.md (added, agent reads it only if working inside api/)', '.claude/rules/sql.md (gone)'])
+    expect(listed('MCP servers', message)).toEqual(['docs (changed, not connected: it needs a login)', 'linear (gone)'])
+    expect(listed('Skills', message)).toEqual(['deploy (added)', 'branches (changed)'])
+    expect(within(message).getByRole('region', { name: 'System prompt' }).querySelector('pre')!.textContent).toBe('Be brief.')
   })
 
   test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {

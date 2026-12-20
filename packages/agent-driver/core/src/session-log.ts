@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/prom
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
 import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
+import { withKnownTexts, type LoadedEvent } from './loaded.js'
 import { RunImages } from './run-images.js'
 
 /**
@@ -65,7 +66,7 @@ export class FileSessionLog implements SessionLog {
   /** The newest partial text not yet written, when a write of it is queued. */
   private partial: { text: string; thought?: true } | undefined
   /** What the diary's last line on it says the agent loaded, once read. */
-  private loaded: string | undefined
+  private loaded: LoadedEvent | undefined
   /** Whether the live file holds text that a whole message has not replaced yet. */
   private liveWritten = false
   /** The agent's subagents, by every id their events name them by: in the background, they are its work, not commands it waits on. */
@@ -199,18 +200,20 @@ export class FileSessionLog implements SessionLog {
     })
   }
 
-  /** What the agent loaded, when that is not what the diary's last such line says, an earlier leg's too: each process an agent runs in says it. */
-  private async writeLoaded(event: Extract<DriverEvent, { type: 'loaded' }>): Promise<void> {
-    const line = diaryLine(event)
+  /**
+   * What the agent loaded, when it changed since the diary's last such line, an earlier leg's too: each process an agent
+   * runs in says it, at first with no text of a server that is still connecting ({@link withKnownTexts}).
+   */
+  private async writeLoaded(event: LoadedEvent): Promise<void> {
     if (this.loaded === undefined) {
       const last = (await readFile(this.diaryPath, 'utf8')).split('\n').filter(one => one.startsWith('{"kind":"loaded"')).at(-1)
-      const { at: _at, ...was } = last !== undefined ? (JSON.parse(last) as { at?: string }) : {}
-      this.loaded = JSON.stringify(was)
+      const { kind: _kind, at: _at, ...was } = last !== undefined ? (JSON.parse(last) as Record<string, unknown>) : {}
+      if (last !== undefined) this.loaded = { type: 'loaded', ...was } as LoadedEvent
     }
-    const now = JSON.stringify(line)
-    if (now === this.loaded) return
+    const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
+    if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return
     this.loaded = now
-    await appendFile(this.diaryPath, JSON.stringify({ ...line, at: this.clock() }) + '\n')
+    await appendFile(this.diaryPath, JSON.stringify({ ...diaryLine(now), at: this.clock() }) + '\n')
   }
 
   private async clearLive(): Promise<void> {

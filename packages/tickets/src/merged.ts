@@ -26,11 +26,22 @@ function sameAddress(url: string): string {
   return url.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase()
 }
 
-/** The files a body names with its lines `Closes tickets/<file>`, as `update-tickets` reads them. */
+/** A line `Closes tickets/<file>`, or with the path linked (`Closes [tickets/<file>](<page>)`): `<file>` its first group, or its second when linked. */
+const CLOSES_LINE = /^\s*Closes\s+(?:tickets\/(\S+?\.md)|\[tickets\/(\S+?\.md)\]\(\S*\))\s*$/gim
+
+/** The files a body names with its lines `Closes tickets/<file>`, the path linked or not, as `update-tickets` reads them. */
 export function namedInBody(body: string | undefined): Set<string> {
   const named = new Set<string>()
-  for (const [, file] of (body ?? '').matchAll(/^\s*Closes\s+tickets\/(\S+?\.md)\s*$/gim)) named.add(file!)
+  for (const [, plain, linked] of (body ?? '').matchAll(CLOSES_LINE)) named.add((plain ?? linked)!)
   return named
+}
+
+/** `body` with the path in each line `Closes tickets/<file>` a link to the ticket's page, for the tickets `pages` has one for, by file (#2933). */
+export function linkClosedTickets(body: string, pages: ReadonlyMap<string, string>): string {
+  return body.replace(CLOSES_LINE, (line, plain: string | undefined) => {
+    const page = plain === undefined ? undefined : pages.get(plain)
+    return page === undefined ? line : line.replace(`tickets/${plain}`, path => `[${path}](${page})`)
+  })
 }
 
 /**
