@@ -200,13 +200,13 @@ export interface NamedPath {
 }
 
 /**
- * What each of `paths` is called, by the tickets as listed: a ticket's file is its title; a
+ * What each of `paths` is called, by the tickets read: a ticket's file is its title; a
  * ticket's plan file (`tickets/<stem>.plan.md`) is "Plan: " and the ticket's title, and opens the
  * ticket, since an entry that names a plan is often the ask to write it. A plan the ticket already
  * has, and not outdated, has its ask ({@link planTicketPrompt}) done: an entry asking it again is
  * left over, and only that one says the plan is written already; any other entry naming the plan is
  * still work, and is called the plan's plain name. A path that is no
- * ticket's, or whose ticket is not listed (closed, deleted), has no name.
+ * ticket's, or whose ticket is not among them (deleted), has no name.
  */
 export function namesOf(paths: readonly string[], tickets: readonly { file: string; title: string; planned?: boolean; outdated?: true }[]): Record<string, NamedPath> {
   const byFile = new Map(tickets.map(ticket => [ticket.file, ticket]))
@@ -228,6 +228,13 @@ export function namesOf(paths: readonly string[], tickets: readonly { file: stri
     }
   }
   return named
+}
+
+/** The tickets `paths` name, by their file or their plan's, that `tickets` does not list: closed, or gone. */
+export function unlistedOf(paths: readonly string[], tickets: readonly { file: string }[]): string[] {
+  const listed = new Set(tickets.map(ticket => ticket.file))
+  const files = paths.map(nameInTickets).flatMap(file => (file === undefined ? [] : [ticketOfPlan(file) ?? file]))
+  return [...new Set(files)].filter(file => !listed.has(file))
 }
 
 /** A link as the module hands it to the dashboard's link actions: OpenAgent's `UiLink`, by structure. */

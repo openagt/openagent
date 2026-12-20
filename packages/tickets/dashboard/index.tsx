@@ -12,8 +12,8 @@ import { Ticket } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
 import { TicketsModulePage } from './TicketsModulePage.js'
 import { HotTicketsCard } from './HotTicketsCard.js'
-import { namesOf, POPULATE_ACTION, populatedProject, UPDATE_TICKETS_PROMPT } from '../src/module.js'
-import { listTickets } from './lib/list.js'
+import { namesOf, unlistedOf, POPULATE_ACTION, populatedProject, UPDATE_TICKETS_PROMPT } from '../src/module.js'
+import { closedTickets, listTickets } from './lib/list.js'
 
 export default defineUiModule({
   name: 'tickets',
@@ -25,10 +25,10 @@ export default defineUiModule({
         label: 'Tickets',
         icon: Ticket,
         View: TicketsModulePage,
-        // What another page's `tickets/<file>` is called: the ticket's title, by the same list the page shows.
+        // What another page's `tickets/<file>` is called: the ticket's title, by the same list the page shows, and a closed one's by its own file.
         names: async (host, projectId, paths) => {
           const listed = await listTickets(host, projectId)
-          return 'error' in listed ? {} : namesOf(paths, listed.tickets)
+          return 'error' in listed ? {} : namesOf(paths, [...listed.tickets, ...(await closedTickets(host, projectId, unlistedOf(paths, listed.tickets)))])
         },
       },
       { place: 'overview.card', id: 'hot', label: 'Hot tickets', order: 7, width: '1/3', minWidth: '1/4', View: HotTicketsCard },

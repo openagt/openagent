@@ -76,6 +76,8 @@ export interface Leg {
   readonly queued?: readonly PromptLine[]
   /** A text handed to the agent with that prompt alone (`run --attach`). */
   readonly attached?: string
+  /** The one task a fresh run's bare command is started for (`run --task`): it is named after it. */
+  readonly task?: string
   /** Who that prompt is from: the person the run was started for, or who said what continues it. */
   readonly by?: By
   /** The images that prompt goes with, by their names in the image store (`run --image`). */

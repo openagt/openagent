@@ -1,6 +1,6 @@
 import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
+import { CalendarClock, Check, CircleX, Copy, ListTodo, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useFileStore, useImageStore } from '../lib/box-attachments.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
@@ -8,6 +8,8 @@ import { formatClock } from '../lib/format-date.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
+import { pathsIn, useFileNames } from '../lib/use-file-names.js'
+import { inPlace } from '../lib/in-place.js'
 import { capitalized, cn } from '../lib/utils.js'
 import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
@@ -592,7 +594,8 @@ const sentText = (sent: SentPrompt): string => [...(sent.words !== undefined ? [
 // The scheduler's message: a comment, a red check, a conflict or a new issue from GitHub, as it started the session,
 // went on with an ended one, or was handed to one at work. In its bubble each thing it brought
 // (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
-// GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark.
+// GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark. The queue's entry a
+// session works stands the same way, under "From the queue".
 // What was written for the agent around them is not in the bubble. Under it one line says the scheduler ran its
 // automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
@@ -601,7 +604,7 @@ const sentText = (sent: SentPrompt): string => [...(sent.words !== undefined ? [
 // the bubble: the session's Owed on GitHub list names them. A wake for them alone has no bubble, and its line says so:
 // "Scheduler reminded about a comment still owed".
 
-export function SchedulerMessage({ news, text, sent, command, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentPrompt | undefined; command: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
+export function SchedulerMessage({ news, text, sent, command, projectId, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentPrompt | undefined; command: string | undefined; projectId?: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState<Opened>()
   const press = (panel: Opened) => () => setOpen(now => (now === panel ? undefined : panel))
   const items = news?.items.filter(item => item.kind !== 'owed') ?? []
@@ -611,9 +614,7 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
       {news !== undefined ? (
         items.length > 0 && (
           <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
-            {items.map((item, at) => (
-              <NewsItemView key={at} item={item} />
-            ))}
+            {items.map((item, at) => (item.kind === 'queued' ? <QueuedItemView key={at} item={item} projectId={projectId} /> : <NewsItemView key={at} item={item} />))}
           </div>
         )
       ) : (
@@ -656,7 +657,7 @@ export function SchedulerMessage({ news, text, sent, command, at, started, fresh
 }
 
 /** One thing the scheduler brought: its small grey line, then its words. */
-function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' }> }) {
+function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queued' }> }) {
   const place = item.place.url ? (
     <a href={item.place.url} target="_blank" rel="noreferrer" title={item.place.path} className="min-w-0 truncate hover:text-foreground hover:underline">
       {item.place.label}
@@ -711,6 +712,49 @@ function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' }> }) {
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  )
+}
+
+/** A queued link, `[title](target)`, at the start of an entry, as the queue writes one. */
+const QUEUED_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)/
+
+/**
+ * The queue's entry the session works, by its title, as the Queue page names it: a queued link's text, else what the
+ * page that shows the file it names calls it (a ticket's title), else its words. A link to that page, or to the
+ * address it was queued with. Under it, how many more entries wait.
+ */
+function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'queued' }>; projectId: string | undefined }) {
+  const link = QUEUED_LINK.exec(item.entry)
+  const paths = pathsIn(item.entry)
+  const names = useFileNames(projectId !== undefined ? [{ projectId, paths }] : [], 'chat:queued')
+  const named = projectId !== undefined ? paths.map(path => names(projectId, path)).find(name => name !== undefined) : undefined
+  const title = link?.[1] ?? named?.title ?? item.entry
+  const address = link !== null && /^https?:\/\//.test(link[2]!) ? link[2] : undefined
+  return (
+    <div className="py-3">
+      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <ListTodo aria-hidden className="size-4 shrink-0" />
+        From the queue
+      </div>
+      <div className="mt-1 text-chat [overflow-wrap:anywhere]">
+        {address !== undefined ? (
+          <a href={address} target="_blank" rel="noreferrer" className="focus-ring rounded-sm hover:underline">
+            {title}
+          </a>
+        ) : named !== undefined ? (
+          <a href={named.href} onClick={inPlace(named.open)} className="focus-ring rounded-sm hover:underline">
+            {title}
+          </a>
+        ) : (
+          title
+        )}
+      </div>
+      {(item.more > 0 || item.cut) && (
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          {item.cut ? 'More wait' : item.more === 1 ? '1 more waits' : `${item.more} more wait`} in the queue
+        </div>
       )}
     </div>
   )

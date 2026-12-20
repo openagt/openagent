@@ -73,6 +73,8 @@ export interface RunRequest {
   publish?: Publish
   /** A text handed to the agent with the prompt, after it (`run --attach`), such as what a scheduler's check found: the record keeps it apart from the prompt, which stays the run's name. */
   attached?: string
+  /** The one task a bare command is started for, when whoever starts it knows (`run --task`), such as the queue entry the scheduler hands `/work-queue`: the run is named after it as it starts. The agent is told nothing of it here. */
+  task?: string
   /** The images the prompt goes with, by their names in this computer's image store (`run --image`): the agent looks at them with it. */
   images?: string[]
   /** The files the prompt goes with, by their names in this computer's file store (`run --file`): the agent is told where each is. */
@@ -188,6 +190,7 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         // The run's first prompt is from the scheduler's row that started it, else from the person it was started for.
         ...byField(opts.row !== undefined ? scheduled(opts.row, opts.calledBy) : opts.startedFor !== undefined ? personOf(opts.startedFor) : undefined),
         ...(opts.attached !== undefined ? { attached: opts.attached } : {}),
+        ...(opts.task !== undefined ? { task: opts.task } : {}),
         ...attachments(opts),
         ...(opts.marked ? { marked: true } : {}),
         ...(named ? { named } : {}),

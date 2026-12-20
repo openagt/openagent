@@ -6,6 +6,8 @@ import { formatClock } from '../lib/format-date.js'
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
 vi.mock('../rpc/preferences.js', () => ({ onPreferences: async () => ({}), patchPreferences: async (patch: object) => patch }))
 const { EventList } = await import('./EventList.js')
+const { HostServicesContext, INERT_HOST_SERVICES } = await import('../lib/host-services.js')
+const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
 
 afterEach(cleanup)
 
@@ -220,4 +222,34 @@ test("on hover, a stop says who stopped it and when, as its log has it: the sess
   // OpenAgent's own stop is its card: who and when on the hover of its title.
   render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, paused: true, by: { openagent: 'restart' }, at: paused }]} stick={false} />)
   expect(await hover('Restarting OpenAgent')).toBe(`Stopped by OpenAgent, to start again, ${formatClock(paused)}`)
+})
+
+test("a session the scheduler started for the queue: its entry by its ticket's title, linked to the ticket, and how many more wait; an entry of words alone is those words", async () => {
+  const by = { openagent: 'scheduler' as const, row: 'work-queue' }
+  const started = (entries: string[]) => [driver({ type: 'start', prompt: '/work-queue', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
+  const names = async () => ({ 'tickets/a.plan.md': { title: 'Plan: Login page', href: 'tickets/a.md' }, 'tickets/b.md': { title: 'Renamed since' } })
+  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] } })
+  const openPage = vi.fn()
+  const chat = (entries: string[]) => (
+    <HostServicesContext.Provider value={{ ...INERT_HOST_SERVICES, openPage }}>
+      <ModulesContext.Provider value={modules}>
+        <EventList events={started(entries)} projectId="p1" stick={false} />
+      </ModulesContext.Provider>
+    </HostServicesContext.Provider>
+  )
+  const said = () => screen.getByRole('group', { name: 'Message from the scheduler' })
+  const { rerender } = render(chat(['Create tickets/a.plan.md', 'b', 'c']))
+  const link = await screen.findByRole('link', { name: 'Plan: Login page' })
+  expect(link.getAttribute('href')).toBe('/p1/tickets/a.md')
+  fireEvent.click(link)
+  expect(openPage).toHaveBeenCalledWith('tickets', ['a.md'], 'p1')
+  expect(said().textContent).toBe('From the queuePlan: Login page2 more wait in the queue')
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /work-queue' })).toBeTruthy()
+  // A queued link keeps the title it was queued with.
+  rerender(chat(['[Cart totals](tickets/b.md)', 'b']))
+  expect((await screen.findByRole('link', { name: 'Cart totals' })).getAttribute('href')).toBe('/p1/tickets/b.md')
+  expect(said().textContent).toBe('From the queueCart totals1 more waits in the queue')
+  rerender(chat(['Tidy the loader']))
+  expect(said().textContent).toBe('From the queueTidy the loader')
+  expect(within(said()).queryByRole('link')).toBeNull()
 })

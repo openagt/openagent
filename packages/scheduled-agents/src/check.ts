@@ -89,6 +89,22 @@ export function isDue(stdout: string): boolean {
   return true
 }
 
+/**
+ * The task a run of a row with `takes-first` works: the first of the JSON list of texts its check
+ * printed. None for output that is no such list. Without NUL characters: it travels as a command-line argument.
+ */
+export function firstTask(stdout: string): string | undefined {
+  let value: unknown
+  try {
+    value = JSON.parse(stdout)
+  } catch {
+    return undefined
+  }
+  const first: unknown = Array.isArray(value) ? value[0] : undefined
+  const task = typeof first === 'string' ? first.replaceAll('\0', '').trim() : ''
+  return task !== '' ? task : undefined
+}
+
 /** An item a row with `each` printed: a run to continue, with its words. */
 export interface ResumeItem {
   run: string
