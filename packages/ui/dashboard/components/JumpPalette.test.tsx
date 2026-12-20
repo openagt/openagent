@@ -54,14 +54,14 @@ function shown(): Record<string, string[]> {
   )
 }
 
-/** Each column's groups, by their headings, beyond a phone: the projects' on the left, the sessions' in the middle. */
+/** Each column's groups, by their headings, beyond a phone: the places' on the left, the sessions' in the middle. */
 function columnsShown(): Record<string, (string | null)[]> {
   return Object.fromEntries(
     [...document.querySelectorAll<HTMLElement>('[data-column]')].map(column => [column.dataset.column, within(column).queryAllByRole('group').map(group => document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent ?? null)]),
   )
 }
 
-/** The window as a wide screen lays it out: the projects' column at the left, the sessions' beside it, each row 40 under the one before. */
+/** The window as a wide screen lays it out: the places' column at the left, the sessions' beside it, each row 40 under the one before. */
 function laidOut(): () => void {
   const was = HTMLElement.prototype.getBoundingClientRect
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
@@ -335,7 +335,7 @@ describe('the jump', () => {
     await screen.findByRole('listbox')
     // An address a project has, or a folder here has, is listed once.
     await waitFor(() => expect(shown().Repos).toEqual(['me/shop', 'vikejs/vike', 'notes', 'me/far']))
-    expect(columnsShown().places).toEqual(['Projects', 'Repos'])
+    expect(columnsShown().places).toEqual(['Projects', 'Pages', 'Repos'])
     expect(screen.getByRole('option', { name: /vikejs\/vike/ }).getAttribute('href')).toBe('/shop')
     const input = screen.getByRole('combobox')
     fireEvent.change(input, { target: { value: 'vike' } })
@@ -418,15 +418,38 @@ describe('the jump', () => {
     expect(screen.getByText('980 more: keep typing')).toBeTruthy()
   })
 
-  test('beyond a phone the projects and the repos are a column, the sessions and the pages another, the highlight on the first session; a project’s key typed puts its column first (#2781)', async () => {
+  test('beyond a phone the places to go to are a column, the sessions another, the highlight on the first session; a project’s key typed puts its column first (#2781, #2965)', async () => {
     draw()
     act(() => openJump())
     const input = await screen.findByRole('combobox')
-    expect(columnsShown()).toEqual({ sessions: ['Recent sessions', 'Pages'], places: ['Projects'] })
+    expect(columnsShown()).toEqual({ sessions: ['Recent sessions'], places: ['Projects', 'Pages'] })
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Cart page/ }).id)
     fireEvent.change(input, { target: { value: 'b' } })
     expect(Object.keys(columnsShown())).toEqual(['places', 'sessions'])
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /^blog/ }).id)
+  })
+
+  test('what is typed lists the pages, Settings’ entries and what a module finds in the left column; a column nothing is found in is not drawn, and ← and → then move the caret (#2965)', async () => {
+    const list = vi.fn(async () => [{ id: 'updates.md', name: 'Updates of the cart', also: ['updates.md'], projectId: 'shop', page: 'tickets', path: ['updates.md'] }])
+    const modules = mountedOf({ options: { 'jump.places': [{ place: 'jump.places', id: 'tickets', label: 'Tickets', list, package: '@openagt/tickets', module: 'tickets', projects: ['shop', 'blog'] }] } })
+    render(
+      <ModulesContext.Provider value={modules}>
+        <JumpPalette waiting={[]} runs={[{ projectId: 'shop', projectName: 'shop', agent: run('r-stop', { title: 'Update stop shown in chat' }) }]} pages={[]} projects={[SHOP, BLOG]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+      </ModulesContext.Provider>,
+    )
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await waitFor(() => expect(list).toHaveBeenCalled())
+    fireEvent.change(input, { target: { value: 'update' } })
+    await waitFor(() => expect(columnsShown()).toEqual({ sessions: ['Recent sessions'], places: ['Settings', 'Tickets'] }))
+    expect(shown()).toEqual({ 'Recent sessions': ['Update stop shown in chat'], Settings: ['Updates'], Tickets: ['Updates of the cart'] })
+    // Found among the sessions alone: their column alone.
+    fireEvent.change(input, { target: { value: 'stop shown' } })
+    expect(columnsShown()).toEqual({ sessions: ['Recent sessions'] })
+    expect(fireEvent.keyDown(input, { key: 'ArrowLeft' })).toBe(true)
+    // Found among the places alone: theirs alone.
+    fireEvent.change(input, { target: { value: 'acc' } })
+    expect(columnsShown()).toEqual({ places: ['Settings'] })
   })
 
   test('← and → take the highlight to the row beside it in the other column; on a phone they move the caret (#2781)', async () => {
