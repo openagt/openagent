@@ -76,7 +76,7 @@ export function parseSkillAddress(address: string): SkillAddress | undefined {
  * longest branch or tag the words start with, else a commit by its whole id (`commit`). None where
  * they name neither.
  */
-export function refAndPath(rest: readonly string[], refs: ReadonlySet<string>): { ref: string; fetch: string; path: string[]; commit?: true } | undefined {
+export function refAndPath(rest: readonly string[], refs: Refs['refs']): { ref: string; fetch: string; path: string[]; commit?: true } | undefined {
   for (let end = rest.length; end > 0; end--) {
     const name = rest.slice(0, end).join('/')
     for (const kind of ['heads', 'tags']) {
@@ -87,18 +87,57 @@ export function refAndPath(rest: readonly string[], refs: ReadonlySet<string>): 
   return first !== undefined && /^[0-9a-f]{40}$/.test(first) ? { ref: first, fetch: first, path, commit: true } : undefined
 }
 
-/** A repository's branches and tags, by their full names, and its default branch, as `git ls-remote --symref` lists them. */
-export function refsListed(listed: string): { refs: Set<string>; head?: string } {
-  const refs = new Set<string>()
+/** A repository's branches and tags, the commit (or tag) each is at by its full name, and its default branch. */
+export interface Refs {
+  refs: ReadonlyMap<string, string>
+  head?: string
+}
+
+/** A repository's refs as `git ls-remote --symref` lists them. */
+export function refsListed(listed: string): Refs {
+  const refs = new Map<string, string>()
   let head: string | undefined
   for (const line of listed.split('\n')) {
     const [said, name] = line.split('\t')
     if (said === undefined || name === undefined) continue
     if (said.startsWith('ref: ')) {
       if (name === 'HEAD' && said.startsWith('ref: refs/heads/')) head = said.slice('ref: refs/heads/'.length)
-    } else if (!name.endsWith('^{}')) refs.add(name)
+    } else if (!name.endsWith('^{}')) refs.set(name, said)
   }
   return { refs, ...(head !== undefined ? { head } : {}) }
+}
+
+/** The refs of the repository at `repo`, read from GitHub, git running in the folder `cwd`. Throws, in words for the person, why they could not be read. */
+export async function readRefs(repo: string, cwd: string, git: GitRunner): Promise<Refs> {
+  // Branches and tags alone: GitHub lists a pull request's refs too, thousands of them.
+  const listed = await git(['ls-remote', '--symref', repo, 'HEAD', 'refs/heads/*', 'refs/tags/*'], cwd).catch((error: unknown) => {
+    throw new Error(`${repo} could not be read: ${reasonOf(error)}`)
+  })
+  return refsListed(listed)
+}
+
+/** What a skill's address names in its repository, as the repository's refs say. */
+export interface Followed {
+  /** The branch, tag or commit, as a person names it (`main`). */
+  ref: string
+  /** It, as git fetches it. */
+  fetch: string
+  /** What the address names there, word by word. */
+  path: string[]
+  /** It is a branch, whose commits an update follows. */
+  branch?: true
+  /** The default branch, in place of the commit the address names. */
+  instead?: true
+}
+
+/** What `address` names; with `latest`, what an update of it fetches: the default branch where it names a commit. None where it names no branch, tag or commit of the repository. */
+export function followedBy(address: SkillAddress, { refs, head }: Refs, options: { latest?: boolean } = {}): Followed | undefined {
+  if (address.kind === undefined) return head !== undefined ? { ref: head, fetch: `refs/heads/${head}`, path: [], branch: true } : { ref: 'its default branch', fetch: 'HEAD', path: [] }
+  const found = refAndPath(address.rest, refs)
+  if (!found) return undefined
+  const { ref, fetch, path, commit } = found
+  if (commit && options.latest && head !== undefined) return { ref: head, fetch: `refs/heads/${head}`, path, branch: true, instead: true }
+  return { ref, fetch, path, ...(fetch.startsWith('refs/heads/') ? { branch: true as const } : {}) }
 }
 
 /**
@@ -113,25 +152,11 @@ export async function fetchSkillFolder(address: string, stage: string, git: GitR
   const clone = join(stage, 'clone')
   await mkdir(clone)
   await git(['init', '-q'], clone)
-  // Branches and tags alone: GitHub lists a pull request's refs too, thousands of them.
-  const listed = await git(['ls-remote', '--symref', read.repo, 'HEAD', 'refs/heads/*', 'refs/tags/*'], clone).catch((error: unknown) => {
-    throw new Error(`${read.repo} could not be read: ${reasonOf(error)}`)
-  })
-  const { refs, head } = refsListed(listed)
-  let ref = head ?? 'its default branch'
-  let fetch = 'HEAD'
-  let path: string[] = []
-  let followed = given
-  if (read.kind !== undefined) {
-    const found = refAndPath(read.rest, refs)
-    if (!found) throw new Error(`${read.rest.join('/')} starts with no branch, tag or commit of ${read.repo}.`)
-    ;({ ref, fetch, path } = found)
-    if (found.commit && options.latest && head !== undefined) {
-      ref = head
-      fetch = `refs/heads/${head}`
-      followed = [read.repo, read.kind, ...head.split('/'), ...path].map((word, index) => (index < 2 ? word : encodeURIComponent(word))).join('/')
-    }
-  }
+  const followed = followedBy(read, await readRefs(read.repo, clone, git), options)
+  if (!followed) throw new Error(`${read.rest.join('/')} starts with no branch, tag or commit of ${read.repo}.`)
+  const { ref, fetch } = followed
+  let { path } = followed
+  const source = followed.instead ? [read.repo, read.kind!, ...ref.split('/'), ...path].map((word, index) => (index < 2 ? word : encodeURIComponent(word))).join('/') : given
   if (read.kind === 'blob') {
     if (path.at(-1) !== 'SKILL.md') throw new Error(`${given} is the address of a file that is no SKILL.md: give the address of a SKILL.md, or of its folder.`)
     path = path.slice(0, -1)
@@ -150,7 +175,7 @@ export async function fetchSkillFolder(address: string, stage: string, git: GitR
   // Nothing of the person's git setup runs on what was fetched: no hook of theirs.
   await git(['-c', 'core.hooksPath=/dev/null', 'checkout', '-q', '--detach', 'FETCH_HEAD'], clone)
   await rm(join(clone, '.git'), { recursive: true, force: true })
-  return { dir: join(clone, ...path), source: { address: followed, commit, ref }, named: path.at(-1) ?? read.name }
+  return { dir: join(clone, ...path), source: { address: source, commit, ref }, named: path.at(-1) ?? read.name }
 }
 
 /** Why a git call failed, in its own last words. */

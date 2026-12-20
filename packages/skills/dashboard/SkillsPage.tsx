@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { GraduationCap, SquareSlash } from 'lucide-react'
+import { CheckCircle2, GraduationCap, SquareSlash } from 'lucide-react'
 import {
   AlertDialog,
   BACKDROP_CLASS,
   Button,
+  Commit,
   ConfirmDialog,
   DIALOG_POPUP_CLASS,
   DIALOG_PRESSES_CLASS,
@@ -27,7 +28,7 @@ import {
   type UiPageProps,
   type UiProject,
 } from '@openagt/ui/module'
-import { readInstalled, readSkills, sendInstall, sendRemove, sendSwitch, sendUpdate, type InstalledSkill, type ProjectSkills } from './calls.js'
+import { readInstalled, readSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, type InstalledSkill, type ProjectSkills, type SkillStanding } from './calls.js'
 
 // The `/skills` page (#2847): the skills installed on this computer, which every run of every
 // project can get, and each project's own skills. A skill is installed from the address of its
@@ -38,6 +39,9 @@ import { readInstalled, readSkills, sendInstall, sendRemove, sendSwitch, sendUpd
 
 /** How often the page reads again: a skill installed from another device, or committed to a project, shows within this. */
 const EVERY_MS = 15_000
+
+/** How often a row asks again where its skill stands on its branch, which the server reads from GitHub every ten minutes at most. */
+const STANDING_EVERY_MS = 60_000
 
 /** A read of one project's skills: what it answered, or why it could not. */
 type Read = ProjectSkills | { error: string }
@@ -73,7 +77,7 @@ export function SkillsPage({ projects }: UiPageProps) {
   )
 }
 
-/** The installed skills, a row each: what it says of itself, where it came from, its default switch, Update and Remove. */
+/** The installed skills, a row each: what it says of itself, where it came from and where that stands on its branch, its default switch, Update and Remove. */
 function InstalledList({ skills, again }: { skills: InstalledSkill[]; again: () => Promise<void> }) {
   if (skills.length === 0) return <p className="text-sm text-muted-foreground">No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.</p>
   return (
@@ -89,13 +93,20 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
   const host = useModuleHost()
   const switching = useAction()
   const updating = useAction()
-  // What the last Update said when it brought nothing new (#2920): the branch the skill is up to date with, until the next press.
+  // What the last Update said when it brought nothing new (#2920): what the skill is up to date with, until the next press.
   const [upToDate, setUpToDate] = useState<string>()
-  const from = skill.source ? sourceSaid(skill.source.address) : undefined
+  const { source } = skill
+  const stands = `skills:standing:${source?.address}:${source?.commit}`
+  // Nothing until GitHub answered, and where it cannot be read: the commit is then its short hash.
+  const { value: standing } = usePolled<SkillStanding | null>(source ? () => readStanding(host, skill.name) : null, null, STANDING_EVERY_MS, [stands], { remember: stands })
   const facts = [
-    skill.source ? `From ${from} at ${skill.source.commit.slice(0, 7)}` : 'Pasted',
-    `${skill.source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`,
-    ...(upToDate !== undefined ? [`Already up to date with ${upToDate}`] : []),
+    source ? <From source={source} {...(standing?.name !== undefined ? { name: standing.name } : {})} /> : 'Pasted',
+    <span className="inline-flex items-center gap-1">
+      {standing?.newest && <CheckCircle2 role="img" aria-label={`Up to date with ${standing.branch}`} className="size-3.5 shrink-0 text-success" />}
+      {`${source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`}
+    </span>,
+    // Said in words only where no check says it: for a tag, or where GitHub does not say where the commit stands.
+    ...(upToDate !== undefined && !standing?.newest ? [`Already up to date with ${upToDate}`] : []),
     ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []),
     ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : []),
   ]
@@ -126,7 +137,7 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
       }
       actions={
         <span className="flex items-center gap-1">
-          {skill.source && (
+          {source && (
             <Button size="sm" variant="ghost" loading={updating.busy} onClick={() => void updating.run(async () => {
               setUpToDate(undefined)
               const answer = await sendUpdate(host, skill.name)
@@ -134,7 +145,7 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
               await again()
               return answer
             })}>
-              {updating.busy ? 'Updating…' : 'Update'}
+              {updating.busy ? 'Updating…' : standing?.branch !== undefined && !standing.newest ? `Update to ${standing.branch}` : 'Update'}
             </Button>
           )}
           <ConfirmDialog
@@ -155,9 +166,31 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
   )
 }
 
+/** Where a skill came from and at which commit, each linked to its page on GitHub: "From brillout/skills/style at main~1". */
+function From({ source, name }: { source: { address: string; commit: string }; name?: string }) {
+  const repo = GITHUB_ADDRESS.exec(source.address.trim())?.[1]
+  return (
+    <>
+      {'From '}
+      {repo !== undefined ? (
+        <a href={source.address.trim()} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+          {sourceSaid(source.address)}
+        </a>
+      ) : (
+        source.address
+      )}
+      {' at '}
+      <Commit id={source.commit} name={name} url={repo !== undefined ? `https://github.com/${repo}/commit/${source.commit}` : undefined} />
+    </>
+  )
+}
+
+/** A skill's address on GitHub: its repository (`owner/repo`), and its path there. */
+const GITHUB_ADDRESS = /^https:\/\/(?:www\.)?github\.com\/([^/]+\/[^/]+)(?:\/(?:blob|tree)\/[^/]+(?:\/(.*))?)?\/?$/
+
 /** Where a skill came from, in a few words: `owner/repo/path` of its GitHub address, else the address. */
 export function sourceSaid(address: string): string {
-  const match = /^https:\/\/(?:www\.)?github\.com\/([^/]+\/[^/]+)(?:\/(?:blob|tree)\/[^/]+(?:\/(.*))?)?\/?$/.exec(address.trim())
+  const match = GITHUB_ADDRESS.exec(address.trim())
   if (!match) return address
   const path = (match[2] ?? '').replace(/\/?SKILL\.md$/, '')
   return path ? `${match[1]}/${path}` : match[1]!

@@ -17,7 +17,7 @@ test("a skill's GitHub address is read: its repository, whether it names a SKILL
 })
 
 test("the words after blob or tree are the longest branch or tag they start with, then the path; else a commit by its whole id", () => {
-  const refs = new Set(['refs/heads/main', 'refs/heads/feature/x', 'refs/heads/feature', 'refs/tags/v1'])
+  const refs = new Map(['refs/heads/main', 'refs/heads/feature/x', 'refs/heads/feature', 'refs/tags/v1'].map(name => [name, 'a'.repeat(40)]))
   assert.deepEqual(refAndPath(['feature', 'x', 'style'], refs), { ref: 'feature/x', fetch: 'refs/heads/feature/x', path: ['style'] })
   assert.deepEqual(refAndPath(['main'], refs), { ref: 'main', fetch: 'refs/heads/main', path: [] })
   assert.deepEqual(refAndPath(['v1', 'style', 'SKILL.md'], refs), { ref: 'v1', fetch: 'refs/tags/v1', path: ['style', 'SKILL.md'] })
@@ -30,6 +30,6 @@ test("the words after blob or tree are the longest branch or tag they start with
 test("a repository's branches and tags, and its default branch, as `git ls-remote --symref` lists them; a tag's peeled line left out", () => {
   const sha = '12fac6c7619ad9f16cceba0fc8c5487c45caa13e'
   const listed = ['ref: refs/heads/feature/x\tHEAD', `${sha}\tHEAD`, `${sha}\trefs/heads/feature/x`, `${sha}\trefs/heads/main`, `${sha}\trefs/tags/v1`, `${sha}\trefs/tags/v1^{}`, ''].join('\n')
-  assert.deepEqual(refsListed(listed), { refs: new Set(['HEAD', 'refs/heads/feature/x', 'refs/heads/main', 'refs/tags/v1']), head: 'feature/x' })
-  assert.deepEqual(refsListed(''), { refs: new Set() }, 'an empty repository: no default branch')
+  assert.deepEqual(refsListed(listed), { refs: new Map(['HEAD', 'refs/heads/feature/x', 'refs/heads/main', 'refs/tags/v1'].map(name => [name, sha])), head: 'feature/x' })
+  assert.deepEqual(refsListed(''), { refs: new Map() }, 'an empty repository: no default branch')
 })

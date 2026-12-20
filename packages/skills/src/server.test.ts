@@ -4,12 +4,14 @@ import { execFile } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { PICKED_PROFILE, PROFILES } from '@openagt/hooks'
 import { rpcKind, type ModuleOn } from '@openagt/hooks/rpc'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS } from './installed.js'
-import { commands, installedSkills, installSkill, removeSkill, skillChoices, switchSkill, updateSkill } from './server.js'
+import { commands, installedSkills, installSkill, removeSkill, skillChoices, skillStanding, switchSkill, updateSkill } from './server.js'
+import { commitFiles, skillsRepo } from './test-repo.js'
 
 // What the gear's Skills line picks from, and the commands the message box offers, as skills'
 // server part reads them: the modules on as the host says them, the profiles in a memory store,
@@ -48,7 +50,7 @@ const MODULES: ModuleOn[] = [
 ]
 
 test('the reads only read; installing, updating, removing and switching act', () => {
-  for (const fn of [skillChoices, commands, installedSkills]) assert.equal(rpcKind(fn), 'read')
+  for (const fn of [skillChoices, commands, installedSkills, skillStanding]) assert.equal(rpcKind(fn), 'read')
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
@@ -130,6 +132,46 @@ test("installing takes no name of OpenAgent's own skills, a module's on or off o
     if (had === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = had
     await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('where an installed skill stands on its branch is read from GitHub once, and kept until an Update brings another commit; what could not be read is asked again', async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'openagent-skills-standing-')))
+  const had = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = base
+  try {
+    const { work, bare } = await skillsRepo(base, { 'style/SKILL.md': '---\nname: style\ndescription: One.\n---\n' })
+    const push = async (description: string) => {
+      await commitFiles(work, { 'style/SKILL.md': `---\nname: style\ndescription: ${description}\n---\n` })
+      await git(work, 'push', '-q', 'origin', 'main')
+    }
+    let away = true
+    // Git as the computer's account has it reaches GitHub at the repository here, or nowhere.
+    const host = rpcHost({
+      project: async () => undefined,
+      modulesOn: async () => MODULES,
+      gitAccess: async () => ({ env: { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: `url.${pathToFileURL(away ? join(base, 'nowhere') : bare).href}.insteadOf`, GIT_CONFIG_VALUE_0: 'https://github.com/me/skills' } }),
+    })
+    const address = 'https://github.com/me/skills/tree/main/style'
+    const first = (await git(work, 'rev-parse', 'HEAD')).trim()
+    await host.settings.set(INSTALLED_SKILLS, [
+      { name: 'style', description: 'One.', on: true, source: { address, commit: first }, at: '2026-12-18T12:00:00.000Z' },
+      { name: 'notes', description: 'Notes.', on: false, at: '2026-12-18T12:00:00.000Z' },
+    ])
+    assert.equal(await skillStanding(host, { name: 'style' }), null, 'GitHub cannot be read')
+    away = false
+    await push('Two.')
+    assert.deepEqual(await skillStanding(host, { name: 'style' }), { name: 'main~1', branch: 'main', newest: false }, 'asked again')
+    await push('Three.')
+    assert.deepEqual(await skillStanding(host, { name: 'style' }), { name: 'main~1', branch: 'main', newest: false }, 'kept')
+    assert.equal((await updateSkill(host, { name: 'style' })).ok, true)
+    assert.deepEqual(await skillStanding(host, { name: 'style' }), { name: 'main', branch: 'main', newest: true })
+    assert.equal(await skillStanding(host, { name: 'notes' }), null, 'pasted')
+    assert.equal(await skillStanding(host, { name: 'gone' }), null)
+  } finally {
+    if (had === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = had
+    await rm(base, { recursive: true, force: true })
   }
 })
 

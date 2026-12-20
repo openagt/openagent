@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { ArrowUp, CheckCircle2, ChevronRight } from 'lucide-react'
-import { noticeMark, noticeWords, openAgentWords, shortId, updatesOut, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
+import { noticeMark, noticeWords, openAgentWords, updatesOut, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
 import { settingsPath } from '../lib/route.js'
 import { updateChanges, type UpdateChange } from '../rpc/update.js'
 import { attentionKey } from './Attention.js'
+import { Commit } from './Commit.js'
 import { CountBubble } from './ui/count-bubble.js'
 
 // An update on the rail's Settings gear (Rom asked for the notice to leave the chat; D2, Suleiman's
@@ -115,7 +116,7 @@ export function WhatChanged({ from, to }: { from: string; to: string }) {
           <ul aria-label="What changed" className="flex max-h-60 flex-col gap-1.5 overflow-y-auto text-xs">
             {commits.map(commit => (
               <li key={commit.id} className="flex min-w-0 items-baseline gap-2">
-                <span className="shrink-0 font-mono text-muted-foreground">{commit.name ?? shortId(commit.id)}</span>
+                <Commit id={commit.id} name={commit.name} className="shrink-0 text-muted-foreground" />
                 {commit.url ? (
                   <a href={commit.url} target="_blank" rel="noreferrer" className="min-w-0 text-foreground hover:underline">
                     {commit.title ?? commit.id}

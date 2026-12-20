@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import type { InstalledSkill, ProjectSkills } from './calls.js'
+import type { InstalledSkill, ProjectSkills, SkillStanding } from './calls.js'
 import { SkillsPage, sourceSaid } from './SkillsPage.js'
 
 // The `/skills` page, its server part's answers as a test gives them: the skills installed on the
@@ -19,7 +19,7 @@ const STYLE: InstalledSkill = {
 }
 const NOTES: InstalledSkill = { name: 'notes', description: 'Keep notes as you go.', on: false, at: new Date().toISOString() }
 
-function render(given: { projects?: ReturnType<typeof project>[]; installed?: InstalledSkill[]; own?: Record<string, ProjectSkills | string>; answers?: Record<string, unknown> } = {}) {
+function render(given: { projects?: ReturnType<typeof project>[]; installed?: InstalledSkill[]; own?: Record<string, ProjectSkills | string>; answers?: Record<string, unknown>; standings?: Record<string, SkillStanding> } = {}) {
   let installed = given.installed ?? []
   const call = vi.fn(async (projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'installedSkills') return { ok: true, output: { skills: installed } }
@@ -28,6 +28,7 @@ function render(given: { projects?: ReturnType<typeof project>[]; installed?: In
       if (answer === undefined) return { ok: false, error: `no answer for ${name} in ${projectId}` }
       return typeof answer === 'string' ? { ok: false, error: answer } : { ok: true, output: answer }
     }
+    if (name === 'skillStanding') return { ok: true, output: given.standings?.[(input as { name: string }).name] ?? null }
     const answer = given.answers?.[name] ?? { ok: true }
     if (name === 'installSkill' && (answer as { ok: boolean }).ok) installed = [...installed, (answer as { skill: InstalledSkill }).skill]
     if (name === 'removeSkill') installed = installed.filter(skill => skill.name !== (input as { name: string }).name)
@@ -80,7 +81,35 @@ describe('the installed skills', () => {
     expect(await screen.findByText(/No skill is added yet/)).toBeTruthy()
   })
 
-  test('an Update that brought nothing new says what the skill is already up to date with, until the next press (#2920)', async () => {
+  test('its source and its commit are links; the commit is named by its place on its branch, with a check for the newest, else Update says the branch it brings (#2919)', async () => {
+    const standings: Record<string, SkillStanding> = { 'human-parsable': { name: 'main~1', branch: 'main', newest: false } }
+    render({ installed: [STYLE, NOTES], own: { shop: { skills: [] } }, standings })
+    const list = within(await screen.findByRole('list', { name: 'Installed skills' }))
+    const [row, pasted] = list.getAllByRole('listitem') as [HTMLElement, HTMLElement]
+    expect(within(row).getByRole('link', { name: 'brillout/skills/skills/human-parsable' }).getAttribute('href')).toBe(STYLE.source!.address)
+    expect((await within(row).findByRole('link', { name: 'main~1' })).getAttribute('href')).toBe('https://github.com/brillout/skills/commit/5452b7b8feba62c171918642f0f3b38ec9cd954d')
+    expect(within(row).getByRole('button', { name: 'Update to main' })).toBeTruthy()
+    expect(within(row).queryByRole('img', { name: /Up to date/ })).toBeNull()
+    // Pasted: no source, nothing to stand on.
+    expect(within(pasted).queryByRole('link')).toBeNull()
+    expect(within(pasted).queryByRole('img', { name: /Up to date/ })).toBeNull()
+    // Brought to the newest.
+    standings['human-parsable'] = { name: 'main', branch: 'main', newest: true }
+    forgetRemembered()
+    cleanup()
+    render({ installed: [STYLE], own: { shop: { skills: [] } }, standings })
+    expect(await screen.findByRole('img', { name: 'Up to date with main' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'main' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy()
+  })
+
+  test('a commit its branch does not hold, or not yet read, is its short hash, linked all the same', async () => {
+    render({ installed: [STYLE], own: { shop: { skills: [] } }, standings: { 'human-parsable': { branch: 'main', newest: false } } })
+    expect(await screen.findByRole('button', { name: 'Update to main' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: '5452b7b' })).toBeTruthy()
+  })
+
+  test('an Update that brought nothing new, with no check to say it, says what the skill is already up to date with, until the next press (#2920)', async () => {
     const answers: Record<string, unknown> = { updateSkill: { ok: true, skill: STYLE, changed: false, ref: 'main' } }
     render({ installed: [STYLE], own: { shop: { skills: [] } }, answers })
     const row = within(await screen.findByRole('list', { name: 'Installed skills' })).getByRole('listitem')

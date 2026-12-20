@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { SettingsSelectRow, type SettingsOption } from './SettingsRows.js'
+import { SettingsItem, SettingsItems, SettingsSelectRow, type SettingsOption } from './SettingsRows.js'
 import { choices, closeList, offered, openList, pick, showing } from '../test-controls.js'
 
 afterEach(cleanup)
@@ -101,4 +101,17 @@ describe('a Settings row picked from a list', () => {
       ['/usr/local/bin/code', 'true'],
     ])
   })
+})
+
+test("a listed row shows its presses at rest, beside what it is now, which stays (#2919)", () => {
+  render(
+    <SettingsItems aria-label="Skills">
+      <SettingsItem title="style" end="On" actions={<button type="button">Remove</button>} />
+    </SettingsItems>,
+  )
+  const row = screen.getByRole('listitem')
+  const hidden = [...row.querySelectorAll('*')].filter(one => /(^|[\s:])(invisible|opacity-0|hidden)(\s|$)/.test(one.getAttribute('class') ?? ''))
+  expect(hidden).toEqual([])
+  expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy()
+  expect(within(row).getByText('On')).toBeTruthy()
 })

@@ -7,6 +7,7 @@ import { INSTALLED_SKILLS, installSkill as install, removeSkill as remove, switc
 import { projectSkillNames } from './left-out.js'
 import { skillsOn, startBranch } from './on-branch.js'
 import { readProjectSkills, type ProjectSkill } from './project-skills.js'
+import { standingOf, type SkillStanding } from './standing.js'
 
 // skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what the `/skills`
 // page lists and does, what the gear's Skills line under the message box picks from, and the
@@ -14,6 +15,7 @@ import { readProjectSkills, type ProjectSkill } from './project-skills.js'
 // project's own skills it only reads.
 
 export type { Installed, InstalledSkill, Updated } from './installed.js'
+export type { SkillStanding } from './standing.js'
 
 /** One of the project's own skills, and whether its runs have it yet. */
 export interface ListedSkill extends ProjectSkill {
@@ -121,6 +123,27 @@ async function gitFor(host: RpcHost, address: string) {
   const access = repo !== undefined ? await host.gitAccess(repo).catch(() => undefined) : undefined
   return nodeGitRunner({ ...access?.env, GIT_TERMINAL_PROMPT: '0' })
 }
+
+/** How long where a skill's commit stands is kept: GitHub is asked no more often, however many pages show it. */
+const STANDING_MS = 10 * 60_000
+/** Where each installed commit stands, by its address and itself, so an Update that brings another commit is read anew. */
+const standings = new Map<string, { until: number; answer: Promise<SkillStanding | null> }>()
+
+/** Where an installed skill's commit stands on the branch its Update follows, kept ten minutes; null for one pasted, and where GitHub cannot be read, which is asked again the next time. */
+export const skillStanding = read(async (host: RpcHost, { name }: { name?: unknown }): Promise<SkillStanding | null> => {
+  const source = (await host.settings.get(INSTALLED_SKILLS)).find(one => one.name === name)?.source
+  if (!source) return null
+  const now = Date.now()
+  for (const [of, { until }] of standings) if (until <= now) standings.delete(of)
+  const key = `${source.address} ${source.commit}`
+  const kept = standings.get(key)
+  if (kept) return kept.answer
+  const answer = gitFor(host, source.address).then(git => standingOf(source, git)).then(standing => standing ?? null, () => null)
+  standings.set(key, { until: now + STANDING_MS, answer })
+  const standing = await answer
+  if (standing === null) standings.delete(key)
+  return standing
+})
 
 /** The most a pasted `SKILL.md` may be, as the call's JSON: a long skill's text, never a payload. */
 const MAX_PASTED = 256 * 1024

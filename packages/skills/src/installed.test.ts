@@ -1,55 +1,17 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { execFile } from 'node:child_process'
 import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { promisify } from 'node:util'
-import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS, installedInForce, installSkill, removeSkill, switchSkill, updateSkill, type InstallDeps, type InstalledSkill } from './installed.js'
+import { commitFiles, git, servedAs, skillsRepo } from './test-repo.js'
 
 // Installing skills on the computer, from a repository git serves as GitHub would (each address of
 // `https://github.com/me/…` fetched from a bare repository here instead), or pasted.
 
-const run = promisify(execFile)
-const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd })).stdout
-
 const STYLE = '---\nname: style\ndescription: How to write for people. Read it before a long message.\n---\n\n# Style\n'
 const OTHER = '---\nname: other\ndescription: Other.\n---\n'
-
-/** A repository of skills on `main` and `feature/x`, pushed to a bare repository that serves what a partial fetch asks. */
-async function skillsRepo(base: string, files: Record<string, string>): Promise<{ work: string; bare: string }> {
-  const work = join(base, 'work')
-  const bare = join(base, 'skills.git')
-  await mkdir(work, { recursive: true })
-  await git(base, 'init', '-q', '--bare', '-b', 'main', bare)
-  for (const setting of ['uploadpack.allowFilter', 'uploadpack.allowAnySHA1InWant']) await git(bare, 'config', setting, 'true')
-  await git(work, 'init', '-q', '-b', 'main')
-  await commitFiles(work, files)
-  await git(work, 'remote', 'add', 'origin', bare)
-  await git(work, 'push', '-q', 'origin', 'main', 'main:feature/x')
-  return { work, bare }
-}
-
-async function commitFiles(work: string, files: Record<string, string>): Promise<string> {
-  for (const [path, text] of Object.entries(files)) {
-    await mkdir(dirname(join(work, path)), { recursive: true })
-    await writeFile(join(work, path), text)
-  }
-  await git(work, 'add', '-A')
-  await git(work, 'commit', '-q', '-m', 'skills')
-  return (await git(work, 'rev-parse', 'HEAD')).trim()
-}
-
-/** Git that reaches `https://github.com/me/<name>` at the bare repository of that name in `base`. */
-function servedAs(base: string, ...names: string[]): GitRunner {
-  const plain = nodeGitRunner({ GIT_TERMINAL_PROMPT: '0' })
-  const urls = names.flatMap(name => ['-c', `url.${pathToFileURL(join(base, `${name}.git`)).href}.insteadOf=https://github.com/me/${name}`])
-  return (args, cwd) => plain([...urls, ...args], cwd)
-}
 
 async function setUp(files: Record<string, string>) {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-installed-')))
