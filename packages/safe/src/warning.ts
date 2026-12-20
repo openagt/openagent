@@ -1,4 +1,5 @@
 import type { AttentionFix } from '@openagt/hooks'
+import type { ReachedRepo } from './reach.js'
 
 /**
  * Something of the person's that agents can reach on this computer, as Settings › Safe lists it:
@@ -14,8 +15,8 @@ export interface Warning {
   words: string
   /** How to end it, or what it means: a few words, with a command in backticks where one does it. */
   detail?: string
-  /** What it counts, one a line: the repositories an account was given, each with its access. */
-  list?: readonly string[]
+  /** What it counts, a row each: the repositories an account was given, each with its visibility and its access. */
+  list?: readonly ReachedRepo[]
   fix?: AttentionFix
   /** What the red bar says, with the fix as its press, in place of how many critical warnings there are: markdown's bold alone. */
   bar?: string
