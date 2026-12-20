@@ -755,24 +755,66 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
+  const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'] }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+  const FILES = [
+    'AGENTS.md (agent always reads it)',
+    '~/.claude/CLAUDE.md (agent always reads it)',
+    'web/CLAUDE.md (agent reads it only if working inside web/)',
+    '.claude/rules/sql.md (agent reads it only if working on db/** or *.sql)',
+  ]
+  const listed = (name: string, root: HTMLElement = document.body) => within(within(root).getByRole('region', { name })).queryAllByRole('listitem').map(item => item.textContent)
+
   test("under the prompt its agent's program said it loaded for, \"Sent prompt\" has three categories: the user prompt, OpenAgent's words in the system prompt, and all else the agent has, which is the files, each with when it reads it, the MCP servers, the skills (#2820)", () => {
-    const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'] }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
     const { container } = render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     expect(container.textContent).not.toContain('AGENTS.md')
     expect(openSent()).toEqual([['Your message', 'go'], ['Injected by OpenAgent', 'Give every wait a time limit.']])
-    const listed = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('listitem').map(item => item.textContent)
-    expect(listed('Files')).toEqual([
-      'AGENTS.md (agent always reads it)',
-      '~/.claude/CLAUDE.md (agent always reads it)',
-      'web/CLAUDE.md (agent reads it only if working inside web/)',
-      '.claude/rules/sql.md (agent reads it only if working on db/** or *.sql)',
-    ])
-    expect(listed('MCP servers')).toEqual(['chrome-devtools', 'docsSearch first.', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
-    expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
+    expect(listed('Files'), 'folded').toEqual([])
+    expect(listed('MCP servers')).toEqual(['chrome-devtools', 'docs', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
+    expect(listed('Skills')).toEqual(['branches', 'init'])
     const parts = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('heading').map(heading => heading.textContent)
     expect(parts('User prompt')).toEqual(['User prompt', 'Your message'])
     expect(parts('System prompt')).toEqual(['System prompt', "Injected by OpenAgent (after the agent's built-in system prompt)"])
-    expect(parts('Additional context')).toEqual(['Additional context', 'Files', 'MCP servers (agent always reads the following MCP descriptions)', 'Skills (agent always reads the following skill descriptions)'])
+    expect(parts('Additional context')).toEqual(['Additional context', 'Files (4)', 'MCP servers (agent always reads the following MCP descriptions)', 'Skills (agent always reads the following skill descriptions)'])
+  })
+
+  test('the files open with one press, and each description with a press on its own name (#2925)', () => {
+    render(<EventList events={[prompt, loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    openSent()
+    fireEvent.click(screen.getByRole('button', { name: 'Files (4)' }))
+    expect(listed('Files')).toEqual(FILES)
+    fireEvent.click(screen.getByRole('button', { name: 'docs' }))
+    expect(listed('MCP servers')[1]).toBe('docsSearch first.')
+    expect(listed('Skills')).toEqual(['branches', 'init'])
+    fireEvent.click(screen.getByRole('button', { name: 'branches' }))
+    expect(listed('Skills')).toEqual(['branchesWhere your work goes.', 'init'])
+    fireEvent.click(screen.getByRole('button', { name: 'branches' }))
+    expect(listed('Skills')).toEqual(['branches', 'init'])
+    expect(screen.queryByRole('button', { name: 'init' }), 'nothing to open').toBeNull()
+  })
+
+  test('"See entire context" opens a popup with all of it, nothing folded, the panel left as it was (#2925)', async () => {
+    render(<EventList events={[prompt, loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    openSent()
+    fireEvent.click(screen.getByRole('button', { name: 'See entire context' }))
+    const popup = await screen.findByRole('dialog', { name: 'Entire context' })
+    expect([...popup.querySelectorAll('pre')].map(pre => pre.textContent)).toEqual(['go', 'Give every wait a time limit.'])
+    expect(listed('Files', popup)).toEqual(FILES)
+    expect(listed('MCP servers', popup)).toEqual(['chrome-devtools', 'docsSearch first.', 'linear (not connected: it needs a login)', 'db (it failed to connect)'])
+    expect(listed('Skills', popup)).toEqual(['branchesWhere your work goes.', 'init'])
+    fireEvent.click(within(popup).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(listed('Files')).toEqual([])
+  })
+
+  test('"Sent prompt", the time and the copy are one line, shown under the pointer, and for as long as its panel is open (#2925)', () => {
+    const at = '2026-09-25T10:04:05.000Z'
+    render(<EventList events={[{ ...prompt, at }, loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const line = screen.getByRole('button', { name: 'Sent prompt' }).parentElement!
+    expect([...line.children].map(item => item.getAttribute('aria-label') ?? item.textContent)).toEqual(['Sent prompt', formatClock(at), 'Copy this message'])
+    expect(line.className).toContain('opacity-0')
+    expect(line.className).toContain('group-hover/prompt:opacity-100')
+    openSent()
+    expect(line.className).not.toContain('opacity-0')
   })
 
   test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {
