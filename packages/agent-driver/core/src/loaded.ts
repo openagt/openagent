@@ -34,16 +34,21 @@ export function loadedEvents({ cwd, system, later }: { cwd: string; system?: str
     return {
       type: 'loaded',
       files: [...read, ...committed(later, cwd).flatMap(path => (readPaths.has(path) ? [] : readLater(path, cwd).map(file => withText(file, join(cwd, path)))))],
-      // By name: a program names them as they start, in no order, and the log would keep each order as a change.
-      servers: [...servers].sort((a, b) => a.name.localeCompare(b.name)),
-      skills: skills.map(({ name, description, path }) => {
-        const said = description ?? (path !== undefined ? descriptionIn(path) : undefined)
-        return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}) }
-      }),
+      // By name: a person looks for a server or a skill by its name, and a program names its servers as they start, in no
+      // order, which the log would keep as a change.
+      servers: [...servers].sort(byName),
+      skills: skills
+        .map(({ name, description, path }) => {
+          const said = description ?? (path !== undefined ? descriptionIn(path) : undefined)
+          return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}) }
+        })
+        .sort(byName),
       ...(system !== undefined && system !== '' ? { system } : {}),
     }
   }
 }
+
+const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name)
 
 /** `servers`, each with the instructions of it the agent read, as `said` has them by its name. */
 export function withInstructions(servers: readonly ListedServer[], said: (name: string) => string | undefined): ListedServer[] {

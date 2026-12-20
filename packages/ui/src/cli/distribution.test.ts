@@ -27,6 +27,7 @@ test("the dashboard runs the modules of the distribution handed down, and this c
     'notifications-command',
     'notifications-browser',
     'discover',
+    'report',
     'ui-renderer-mermaid',
     'host-claude-web',
     'usage-limit',
