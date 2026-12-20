@@ -1,12 +1,13 @@
-import { anyOwner, type TeamCaller } from '@openagt/hooks'
+import { anyOwner, sameLogin, type TeamCaller } from '@openagt/hooks'
 import { changeSafety, readSafety, type Safety } from './safety.js'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { asksNoPassword, withPassword } from './admin.js'
 import { unpushedWords } from './in-vm.js'
 import { proposedSize, type Room, type VmSize } from './size.js'
 import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpushedWork, vmState, type VmState } from './vm.js'
-import type { Warning } from './warning.js'
+import { GH_LOGOUT, ghLoginOf, type Warning } from './warning.js'
 import { githubWarnings, outsideVm } from './warnings.js'
+import { ghLogout as logOutOfGh } from './own-logins.js'
 
 // safe's server part: what Settings › Safe reads and does. What it starts with the VM goes
 // on after the call answered, and Settings › Safe follows it by reading the VM again.
@@ -47,8 +48,34 @@ export const warnings = read(async (host: RpcComputerHost, { again, page }: { ag
     items => ({ items, whole: true }),
     () => ({ items: [] as Warning[], whole: false }),
   )
-  const items = [...outsideVm(safety), ...looked.items]
+  const items = withLogouts([...outsideVm(safety), ...looked.items], host.caller)
   return { ...safety, items: [...items.filter(item => item.critical), ...items.filter(item => !item.critical)], whole: looked.whole }
+})
+
+/** Who may log the person's `gh` out of `login`: whoever is alone here, the one whose account it is, or an owner of the computer. */
+export function mayLogOut(caller: TeamCaller | undefined, login: string): boolean {
+  return !caller || caller.owner || sameLogin(caller.login, login)
+}
+
+/** The warnings, each that `gh` is signed in with "Log out" as its fix where `caller` may press it. */
+export function withLogouts(items: Warning[], caller: TeamCaller | undefined): Warning[] {
+  return items.map(item => {
+    const login = ghLoginOf(item.id)
+    return login !== undefined && mayLogOut(caller, login) ? { ...item, fix: { label: 'Log out', action: GH_LOGOUT } } : item
+  })
+}
+
+/** Log the person's `gh` out of `login`: its warning goes at once. */
+export const ghLogout = act(async (host: RpcComputerHost, { login }: { login: string }): Promise<Pressed> => {
+  if (typeof login !== 'string') return { ok: false, error: 'No login was given.' }
+  if (!mayLogOut(host.caller, login)) return { ok: false, error: `Only @${login} or ${anyOwner(host.caller?.owners ?? [])} logs it out.` }
+  try {
+    await logOutOfGh(login)
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  }
+  github.loggedOut(login)
+  return { ok: true }
 })
 
 /** Settings › Safe was opened: the first steps stop hinting at it. */

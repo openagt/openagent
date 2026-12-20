@@ -33,3 +33,11 @@ export interface WarningsArgs {
   /** Settings › Safe asks, not the red bar: looked at with Safe Mode off too. */
   page?: true
 }
+
+/** The fix of the warning that the person's `gh` is signed in: the dashboard's action that logs it out. */
+export const GH_LOGOUT = 'gh-logout'
+
+/** The login a warning that `gh` is signed in is about, by its id (`gh:<login>`); none for any other warning. */
+export function ghLoginOf(id: string | undefined): string | undefined {
+  return id?.startsWith('gh:') && id.length > 3 ? id.slice(3) : undefined
+}
