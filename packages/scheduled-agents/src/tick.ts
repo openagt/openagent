@@ -61,6 +61,8 @@ export interface TickDeps {
    * OpenAgent's people (`guest`). None for this computer's own person, whose runs are the machine's.
    */
   callerOf?: (login: string, guest: boolean) => Promise<TeamCaller | undefined>
+  /** The person a run is for, with their role on the team as it stands now, not as the run's record has it. */
+  roleNow?: (caller: TeamCaller) => Promise<TeamCaller>
   /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
   spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /**
@@ -335,8 +337,9 @@ async function eachNamed(deps: TickDeps, command: ScheduledCommand, asked: Asked
     if (!isAgent(agent)) return `it is on ${agent}, which agent-runner cannot start`
     if (!ableAgents(command).includes(agent)) return notACommandOf(command, agent)
     if (running.length >= cap) return capReached(running)
-    // The run goes on for the person its record names, whoever's words wake it: on their accounts.
-    const may = await mayStart(deps, agent, card.model, held, byHand, undefined, mark.startedFor)
+    // The run goes on for the person its record names, in their role now, whoever's words wake it: on their accounts.
+    const person = mark.startedFor && ((await deps.roleNow?.(mark.startedFor)) ?? mark.startedFor)
+    const may = await mayStart(deps, agent, card.model, held, byHand, undefined, person)
     if ('reason' in may) return may.reason
     if (!byHand && !(await deps.stillOn(command.name))) return 'switched off on this machine'
     if (byHand?.late()) return lateOutcome()

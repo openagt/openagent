@@ -146,3 +146,16 @@ export function teammateOf(team: Team, login: string): TeamCaller | undefined {
     owners: ownersOf(team).map(owner => owner.login),
   }
 }
+
+/**
+ * The person a session was started for, with their role as the team has it now: what a session that
+ * goes on reads, whatever its record said as it started. Made an owner since, they are one; a member
+ * again, or off the team, they are none. Who they are stays as recorded, and so does the whole of it
+ * for a guest, who has no role, and while Team mode is off.
+ */
+export function withRoleNow(team: Team, caller: TeamCaller): TeamCaller {
+  if (!team.on || caller.guest) return caller
+  const now = teammateOf(team, caller.login)
+  const { first: _was, ...person } = caller
+  return { ...person, owner: now?.owner === true, ...(now?.first ? { first: true as const } : {}), owners: ownersOf(team).map(owner => owner.login) }
+}

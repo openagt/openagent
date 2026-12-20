@@ -1070,6 +1070,14 @@ test("a teammate's words on a run of another teammate's wake it as that run's pe
   assert.deepEqual(asked, ['brillout'])
 })
 
+test("a teammate's run goes on with the accounts of their role now, not of the one on its record", async () => {
+  const roms = ended('r1', { intent: '/reply', caller: { runner: { host: 'this-box', startedFor: ROM } } })
+  const check = async () => ({ ok: true, stdout: JSON.stringify([{ run: 'r1', text: '@suleimansh: why?', by: 'suleimansh' }]), stderr: '' })
+  const { deps: d, seen } = deps({ commands: [replyRow()], check, ...records(roms), ...team(), roleNow: async caller => ({ ...caller, owner: true }), accounts: async (_agent, caller) => [roomy(caller?.owner ? 'Computer' : 'Rom')] })
+  assert.deepEqual((await tick(d)).decisions.map(x => x.outcome), ['resumed r1'])
+  assert.deepEqual(seen.resumed.map(run => run.account), ['Computer'])
+})
+
 test("a run the scheduler starts on its own, nobody asking, is marked as its command's: one someone's words called for, or a person started by hand, is not", async () => {
   const own = deps()
   assert.match((await tick(own.deps)).decisions[0]!.outcome, /^started /)

@@ -212,6 +212,8 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   answer?: string
   /** How far the run takes its work from here on: a level, or `null` for none; the level its record names when absent. */
   publish?: Publish | null
+  /** On a machine shared by a team, whom the run is for, in their role as it stands now; as its record has them when absent. */
+  startedFor?: TeamCaller
   /** The scheduler's row that resumes the run, kept on its mark with the time: it counts the run as its own from then on. */
   row?: string
   /** The plugin whose skill gives that row, kept with it: the leg goes with it, switched on where the run is or not (#2770). */
@@ -328,8 +330,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     // The repos the message gives the session join the ones it has: git-branches copies them as the leg starts, and tells the agent where.
     const given = opts.repos !== undefined && opts.repos.length > 0 ? await moreRepos(sessionsHome(), opts.id, had ?? [], opts.repos, here.git) : []
     const repos = [...(had ?? []), ...given]
-    // The Context the message gives the session from here on, over the one its record keeps.
-    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(opts.context !== undefined ? { context: opts.context } : {}), ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
+    // The person's role as it stands now, and the Context the message gives the session from here on, each over the one its record keeps.
+    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(opts.startedFor !== undefined ? { startedFor: opts.startedFor } : {}), ...(opts.context !== undefined ? { context: opts.context } : {}), ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
     const model = opts.model ?? card.model
     const effort = opts.effort ?? card.effort
 

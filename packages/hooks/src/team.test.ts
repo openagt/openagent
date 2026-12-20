@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { anyOwner, inTurnFor, ownsIt, teamCallerOf, whoseIs, type TeamCaller } from './team.js'
-import { ownersOf, readTeam, teammateOf, type Team } from './team-file.js'
+import { ownersOf, readTeam, teammateOf, withRoleNow, type Team } from './team-file.js'
 
 // A team with several owners: the first, who turned Team mode on, and each teammate made one.
 
@@ -40,6 +40,20 @@ test('a call or a run is for an owner, the first one or another, or for a member
   assert.deepEqual(teammateOf(TEAM, 'jo-dev'), { login: 'jo-dev', owner: false, owners: OWNERS })
   assert.equal(teammateOf(TEAM, 'stranger'), undefined)
   for (const login of ['suleimansh', 'brillout', 'jo-dev']) assert.deepEqual(teamCallerOf(JSON.parse(JSON.stringify(teammateOf(TEAM, login)))), teammateOf(TEAM, login))
+})
+
+test('a session that goes on has the role the team gives its person now, not the one on its record; who they are stays as recorded', () => {
+  const rom = { login: 'brillout', name: 'Rom Brillout', id: 1 }
+  assert.deepEqual(withRoleNow(TEAM, { ...rom, owner: false, owners: ['suleimansh'] }), { ...rom, owner: true, owners: OWNERS }, 'made an owner since')
+  const member = { login: 'jo-dev', owner: false, owners: OWNERS }
+  assert.deepEqual(withRoleNow(TEAM, { ...member, owner: true }), member, 'a member again')
+  assert.deepEqual(withRoleNow(TEAM, { login: 'gone', owner: true, first: true, owners: ['gone'] }), { login: 'gone', owner: false, owners: OWNERS }, 'off the team')
+  // Recorded before there were several owners: the first owner is told by the team.
+  assert.deepEqual(withRoleNow(TEAM, teamCallerOf({ login: 'suleimansh', owner: true, teamOwner: 'suleimansh' })!), { login: 'suleimansh', owner: true, first: true, owners: OWNERS })
+  const guest: TeamCaller = { login: 'passer-by', owner: false, owners: ['suleimansh'], guest: true }
+  assert.equal(withRoleNow(TEAM, guest), guest)
+  const recorded: TeamCaller = { ...rom, owner: true, owners: OWNERS }
+  assert.equal(withRoleNow({ on: false, members: [], sessions: [] }, recorded), recorded, 'with Team mode off, as recorded')
 })
 
 test('a run recorded before there were several owners is still its person’s', () => {
