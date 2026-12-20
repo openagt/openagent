@@ -27,9 +27,9 @@ export interface ContextChange {
 
 /** The context a message's turn ran with. */
 export interface MessageContext {
-  /** The message is the conversation's first. */
+  /** The message is a conversation's first: the session's, or the one its agent started afresh with once it had lost that. */
   first: boolean
-  /** All the agent loaded, on the turn it first said so: the conversation's first. */
+  /** All the agent loaded, with the first message of a conversation, or on the turn it first said so. */
   loaded?: LoadedEvent
   /** What changed since the turn before, when something did. */
   change?: ContextChange
@@ -48,8 +48,9 @@ export interface SentPrompt extends Omit<MessageContext, 'first'> {
 
 /**
  * The context of each prompt's turn. A prompt OpenAgent wrote itself (it restarted, a usage limit ended the turn) has no
- * row in the chat: what its agent loaded counts for the message whose work it goes on with. `before`: the log the
- * events are the end of, when they are not all of it.
+ * row in the chat: what its agent loaded counts for the message whose work it goes on with. A turn that names another
+ * conversation than the one before started afresh: what the agent has is all new to it, though the log says it again
+ * only when it changed. `before`: the log the events are the end of, when they are not all of it.
  */
 export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWindow, 'from' | 'earlier'>): ReadonlyMap<RunEvent, MessageContext> {
   const contexts = new Map<RunEvent, MessageContext>()
@@ -57,14 +58,26 @@ export function messageContexts(events: readonly RunEvent[], before?: Pick<LogWi
   // What the agent had as the turn before ended, and what it last said it has.
   let had = before?.earlier.map(loadedIn).filter(loaded => loaded !== undefined).at(-1)
   let has = had
+  let conversation = before?.earlier.flatMap(e => (e.kind === 'session-update' ? [e.sessionId] : [])).at(-1)
   let prompt: RunEvent | undefined
+  /** The turn's own prompt is the message `prompt`, not one OpenAgent went on with after it. */
+  let itsTurn = false
   let first = (before?.from ?? 0) === 0
   for (const e of events) {
-    if (isPrompt(e) && !isOpenAgentsPrompt(e.event.prompt)) {
+    if (isPrompt(e)) itsTurn = !isOpenAgentsPrompt(e.event.prompt)
+    if (isPrompt(e) && itsTurn) {
       prompt = e
       had = has
       contexts.set(e, { first })
       first = false
+      continue
+    }
+    if (e.kind === 'session-update') {
+      if (e.sessionId !== conversation && prompt !== undefined && itsTurn) {
+        had = undefined
+        contexts.set(prompt, { first: true, ...(has !== undefined ? { loaded: has } : {}) })
+      }
+      conversation = e.sessionId
       continue
     }
     const loaded = loadedIn(e)
