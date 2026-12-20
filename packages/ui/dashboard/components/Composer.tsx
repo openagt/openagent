@@ -33,14 +33,23 @@ import { attachmentNames, attachmentsHold, droppedFiles, useBoxAttachments, useF
 /**
  * The message box, as Claude Code's (DECISIONS.md, his pick): a thin edge and a wide soft shadow
  * (`--box-edge`, `--box-shadow`, tailwind.css), holding only the +, the text and the send. Where the agent starts is a row above it, how it runs a
- * row under it. It is focused almost all the time it is on screen, so focus is quiet, as Claude Code
- * web's box (his pick, over a 2 wide edge in the focus colour and over shadcn's ring): no ring and no
- * colour. With the keyboard in it, or in the menu its + opened, its shadow is a step deeper, and on
- * dark its edge a step brighter; the caret says the rest, and the +'s own ring stands alone. The
- * button under it is lit with it (`LIT_WITH_BOX`, BoxMenu.tsx).
+ * row under it. No ring and no colour (his pick, over a 2 wide edge in the focus colour and over
+ * shadcn's ring). With the keyboard in it, or in the menu its + opened, it is raised over a tray
+ * (`TRAY`, D5, @brillout's pick on #2881 over the shadow alone, which was too subtle): its shadow
+ * closer and deeper, on dark its edge a step brighter; the +'s own ring stands alone. The button under
+ * it stands on the tray with it (`LIT_WITH_BOX`, BoxMenu.tsx).
  */
 const BOX =
   '[view-transition-name:composer] relative flex flex-col rounded-box border border-(--box-edge) bg-card shadow-(--box-shadow) transition-[border-color,box-shadow] duration-180 focus-within:border-(--box-edge-lit) focus-within:shadow-(--box-shadow-lit) has-[[aria-expanded=true]]:border-(--box-edge-lit) has-[[aria-expanded=true]]:shadow-(--box-shadow-lit)'
+
+/**
+ * The tray the box is raised over while it is lit (#2881): a faint grey sunk by an inner shadow,
+ * behind the box and the row under it, so the two read as one card. It is drawn 8 outside them, its
+ * corner the box's own plus those 8, so nothing moves when it shows; the box and the row are
+ * positioned, so they stand over it.
+ */
+const TRAY =
+  'relative before:pointer-events-none before:absolute before:-inset-x-2 before:-top-2 before:-bottom-1.5 before:rounded-[calc(var(--radius-box)+--spacing(2))] before:transition-[background-color,box-shadow] before:duration-180 has-[[data-slot=message-box]:focus-within]:before:bg-(--box-tray) has-[[data-slot=message-box]:focus-within]:before:shadow-(--box-tray-shadow) has-[[data-slot=message-box]_[aria-expanded=true]]:before:bg-(--box-tray) has-[[data-slot=message-box]_[aria-expanded=true]]:before:shadow-(--box-tray-shadow)'
 
 /** A box whose caller adds no line of its own to the menu. */
 const NO_SETUP: SessionSetup = { lines: null, said: '' }
@@ -500,66 +509,68 @@ export const Composer = forwardRef<ComposerHandle, {
             on a touch screen, where the text's line is 24 high, 7, so they sit on its middle. */}
         {/* The images and files it goes with stand in a row above the text, inside the box; a drop anywhere on the
             box, or a paste into it, adds one. Files dragged over it light its edge in the primary colour: a place to drop, which focus is not. */}
-        <div
-          ref={surface}
-          data-slot="message-box"
-          className={cn(BOX, dragging && 'border-primary!')}
-          onPasteCapture={onPaste}
-          onDragOverCapture={onDragOver}
-          onDragLeave={onDragLeave}
-          onDropCapture={onDrop}
-          onMouseDown={onBoxPress}
-          {...mod.handlers}
-        >
-          <ImageTiles tiles={attachments.attachments.map(one => ({ key: one.key, src: one.src, going: one.name === undefined && one.error === undefined, error: one.error, ...(one.file ? { file: one.file } : {}) }))} onRemove={attachments.remove} className="px-2 pt-2" />
-          {/* The files that go with it, a chip each, as the images do: seen without opening a menu. */}
-          {shownAttached && shownAttached.length > 0 && (
-            <ul aria-label="Files" className="flex flex-wrap gap-1.5 px-2 pt-2">
-              {shownAttached.map(path => (
-                <li key={path} title={path} className="flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-background py-0.5 pr-0.5 pl-1.5 text-xs">
-                  <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="truncate">{path.split('/').pop()}</span>
-                  {onDetach && (
-                    <button type="button" aria-label={`Take ${path} off`} onClick={() => onDetach(path)} className="focus-ring flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
-                      <X className="size-3" aria-hidden />
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex items-end">
-            <div className="-mr-2 flex shrink-0 items-center p-1 pointer-coarse:p-1.5 pointer-coarse:pr-1">{commandsEl}</div>
-            <div ref={textArea} className="min-w-0 flex-1">{editorEl}</div>
-            <div className="flex shrink-0 items-center gap-1 p-1 pointer-coarse:p-1.5 pointer-coarse:pl-1">{slotEl}</div>
-          </div>
-          <input
-            ref={fileInput}
-            type="file"
-            {...(fileStore ? {} : { accept: 'image/*' })}
-            multiple
-            hidden
-            onChange={event => {
-              const picked = [...(event.target.files ?? [])]
-              event.target.value = ''
-              if (picked.length > 0) addFiles(picked)
-            }}
-          />
-          {onBox}
-        </div>
-
-        {/* How it runs, under the box (his pick A, 2026-11-27): the one button at the left, on the box's own edge, and in a
-            session, at the right, its pull requests or the step that waits, then how full its context is. */}
-        <TooltipsPastBox value={surface}>
-          <div className={cn('mt-1', rowClass)}>
-            <div className={rowLeftClass}>
-              {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} />}
-              {ranOn}
+        <div className={TRAY}>
+          <div
+            ref={surface}
+            data-slot="message-box"
+            className={cn(BOX, dragging && 'border-primary!')}
+            onPasteCapture={onPaste}
+            onDragOverCapture={onDragOver}
+            onDragLeave={onDragLeave}
+            onDropCapture={onDrop}
+            onMouseDown={onBoxPress}
+            {...mod.handlers}
+          >
+            <ImageTiles tiles={attachments.attachments.map(one => ({ key: one.key, src: one.src, going: one.name === undefined && one.error === undefined, error: one.error, ...(one.file ? { file: one.file } : {}) }))} onRemove={attachments.remove} className="px-2 pt-2" />
+            {/* The files that go with it, a chip each, as the images do: seen without opening a menu. */}
+            {shownAttached && shownAttached.length > 0 && (
+              <ul aria-label="Files" className="flex flex-wrap gap-1.5 px-2 pt-2">
+                {shownAttached.map(path => (
+                  <li key={path} title={path} className="flex max-w-[16rem] items-center gap-1 rounded-md border border-border bg-background py-0.5 pr-0.5 pl-1.5 text-xs">
+                    <FileText className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="truncate">{path.split('/').pop()}</span>
+                    {onDetach && (
+                      <button type="button" aria-label={`Take ${path} off`} onClick={() => onDetach(path)} className="focus-ring flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground">
+                        <X className="size-3" aria-hidden />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-end">
+              <div className="-mr-2 flex shrink-0 items-center p-1 pointer-coarse:p-1.5 pointer-coarse:pr-1">{commandsEl}</div>
+              <div ref={textArea} className="min-w-0 flex-1">{editorEl}</div>
+              <div className="flex shrink-0 items-center gap-1 p-1 pointer-coarse:p-1.5 pointer-coarse:pl-1">{slotEl}</div>
             </div>
-            {rowEnd}
-            {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
+            <input
+              ref={fileInput}
+              type="file"
+              {...(fileStore ? {} : { accept: 'image/*' })}
+              multiple
+              hidden
+              onChange={event => {
+                const picked = [...(event.target.files ?? [])]
+                event.target.value = ''
+                if (picked.length > 0) addFiles(picked)
+              }}
+            />
+            {onBox}
           </div>
-        </TooltipsPastBox>
+
+          {/* How it runs, under the box (his pick A, 2026-11-27): the one button at the left, on the box's own edge, and in a
+              session, at the right, its pull requests or the step that waits, then how full its context is. */}
+          <TooltipsPastBox value={surface}>
+            <div className={cn('relative mt-1', rowClass)}>
+              <div className={rowLeftClass}>
+                {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} />}
+                {ranOn}
+              </div>
+              {rowEnd}
+              {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
+            </div>
+          </TooltipsPastBox>
+        </div>
         {/* Last, so the box is the first thing drawn; laid over the page above the prompt area all the same, or under the row in the flow. */}
         {notesSlot ? createPortal(notesEl, notesSlot) : notesUnder ? notesEl : <div className="absolute inset-x-0 bottom-full z-10">{notesEl}</div>}
       </div>
