@@ -7,9 +7,9 @@ description: The record of every run agents made on this project — what was as
 
 Every run an agent made on this project leaves a record in the project's agent data on this machine, never in the repository; your checkout does not contain it. A run is two files under `agents/<who>/`: the card, `<id>.json` — what was asked, the branch, the pull request, how it ended, what it cost — and the diary, `<id>.jsonl` — what the agent said along the way, its result.
 
-A session started with no project that worked on a copy of this repo is recorded here too, under `sessions/<who>/`, the same two files: the list has it among the runs, by when it started, with `"noProject": true`, and `show` reads it the same way. It has no `branch` or `pr` of this repo on its card: its work here went to a branch of its copy.
+A session started with no project that worked on a copy of this repo is recorded here too, under `sessions/<who>/`, the same two files: the list has it among the runs, by when it started, with `"noProject": true`. It has no `branch` or `pr` of this repo on its card: its work here went to a branch of its copy.
 
-Read them with the `logs` command, which is on your PATH: run it as `logs`, never through `npx`, which would look for it on npm, where it is not. You only read: the program that ran an agent records its run, at its end. The command's `delete` and `patch`, and its `--full` flag, are for the dashboard that shows the runs; never use them. A refusal exits 1 with a line on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
+Read them with the `logs` command, which is on your PATH: run it as `logs`, never through `npx` (it is not on npm). You only read: the program that ran an agent records its run, at its end. The command's `delete` and `patch`, and its `--full` flag, are for the dashboard that shows the runs; never use them. A refusal exits 1 with a line on stderr.
 
 ## Read
 
@@ -42,7 +42,7 @@ A ticket may have been worked before. Claiming it names who claimed it before yo
 }
 ```
 
-`status` is `running`, `done`, `stopped`, `failed` or `waiting` (ended on a question the agent asked, until it is answered). `cost` is in US dollars. Every field but `id`, `startedAt` and `status` is absent when unknown. The program that wrote the card may keep its own bookkeeping under one more key, `caller`; the command never prints it to you.
+`status` is `running`, `done`, `stopped`, `failed` or `waiting` (ended on a question the agent asked, until it is answered). `cost` is in US dollars. Every field but `id`, `startedAt` and `status` is absent when unknown.
 
 ## The diary
 
@@ -56,5 +56,3 @@ One JSON object per line. Four kinds are the agent's, in the order they happened
 ```
 
 Each line may also carry `at`, the time it was written, in the card's format.
-
-Any other kind of line is the writing program's own; `show` leaves it out.

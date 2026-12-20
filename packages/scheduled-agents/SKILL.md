@@ -5,9 +5,9 @@ description: "Start and stop the project's scheduler, switch the commands it sta
 
 # Scheduler
 
-The scheduler starts agents on a schedule: the project's skills say which commands can run on one, and each machine switches them on for itself. It runs in its own process and needs no dashboard.
+The scheduler starts agents on a schedule: the project's skills say which commands can run on one, and each machine switches them on for itself.
 
-Run the `scheduler` command at the project's root, which is on your PATH: run it as `scheduler`, never through `npx`, which would look for it on npm, where it is not. It prints one JSON document; a refusal exits 1 with why on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
+Run the `scheduler` command at the project's root, which is on your PATH: run it as `scheduler`, never through `npx` (it is not on npm). It prints one JSON document; a refusal exits 1 with why on stderr.
 
 Change it only when the person asks: every run it starts spends their quota.
 

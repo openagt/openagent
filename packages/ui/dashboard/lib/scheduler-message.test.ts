@@ -4,8 +4,8 @@ import { newsItems, schedulerCommand, schedulerNews, schedulerPrinted } from './
 
 // The scheduler's texts as runs' logs have them (github-auto-reply's lines, after the scheduler's opening).
 const PR = 'https://github.com/openagt/openagent/pull/2589'
-const FOUND = 'The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.'
-const RESUMED = 'The scheduler continues this run with this command when its check names the run, and this time the check said what is below for it. It says why the run continues; what the work is, the command says.'
+const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
+const RESUMED = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
 const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
 
@@ -60,7 +60,7 @@ test('a working session handed two comments, one on a line, in one message; a re
     'See the line comments.',
     `- @brillout pushed 79c8958 "comment" (${PR}/commits/79c8958)`,
     '',
-    'Review the commits above on your own, as the author of a pull request reads what a maintainer adds to it, and answer there.',
+    'Review the commits above on your own, and answer there.',
     '- A table, oldest first.',
   ].join('\n')
   expect(schedulerNews(driver({ type: 'steered', text, by: { openagent: 'scheduler' } }))).toEqual({

@@ -194,7 +194,7 @@ function foundOutput(stdout: string, lastRun: string): string {
  * only a sign that there is work (one issue of five that changed): so the words say what the
  * output is, and that the command, not the output, says what the work is.
  */
-export const FOUND_OPENING = 'The scheduler starts this command when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the command says.'
+export const FOUND_OPENING = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
 
 /**
  * What a run of an automation kept on this machine is handed with its prompt: the automation's
@@ -206,7 +206,7 @@ export function ownAttached(text: string, found?: { stdout: string; lastRun: str
 }
 
 /** What is said before a check's output to a run of an automation kept on this machine: its work is said by the text above, not by a command. */
-export const FOUND_OPENING_OWN = 'The scheduler starts this when its check prints something, and this time the check printed what is below. It says why this run started; what the work is, the text above says.'
+export const FOUND_OPENING_OWN = 'The scheduler starts this because its check printed what is below. It says why this run started; what the work is, the text above says.'
 
 /**
  * What a run a row resumes is told: the command, as a run it starts is sent, then
@@ -221,10 +221,10 @@ export function resumeText(command: Pick<ScheduledCommand, 'name' | 'text'>, wor
 }
 
 /** What is said before the check's words to a run a row resumes: the run has never seen the check, and the command, not the words, says what the work is. */
-export const RESUMED_OPENING = 'The scheduler continues this run with this command when its check names the run, and this time the check said what is below for it. It says why the run continues; what the work is, the command says.'
+export const RESUMED_OPENING = 'The scheduler continues this run with this command because its check said what is below for it. It says why the run continues; what the work is, the command says.'
 
 /** The same for a run an automation kept on this machine resumes: its work is said by the text above. */
-export const RESUMED_OPENING_OWN = 'The scheduler continues this run with this when its check names the run, and this time the check said what is below for it. It says why the run continues; what the work is, the text above says.'
+export const RESUMED_OPENING_OWN = 'The scheduler continues this run with this because its check said what is below for it. It says why the run continues; what the work is, the text above says.'
 
 /** How much of a failed check's last line of error is answered, in characters. */
 const ERROR_MAX = 500

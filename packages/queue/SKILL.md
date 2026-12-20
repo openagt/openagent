@@ -7,7 +7,7 @@ description: Where the project's agent queue lives, how to read it and change it
 
 The agent queue (`TODO_AGENTS.md`) lives in the project's agent data on this machine, never in the repository; your checkout does not contain it. It lists every task agents will work on next, in the order they will be taken.
 
-Read and change it with the `queue` command, which is on your PATH: run it as `queue`, never through `npx`, which would look for it on npm, where it is not. A refusal exits 1 with a line on stderr; a wrong command line exits 2 with what was wrong and a pointer to `--help`.
+Read and change it with the `queue` command, which is on your PATH: run it as `queue`, never through `npx` (it is not on npm). A refusal exits 1 with a line on stderr.
 
 ## Read
 
@@ -44,4 +44,4 @@ queue done <entry>           remove an entry: one quoted argument, exactly as `q
 ...
 ```
 
-The queue lists *all* tasks AI will work on next, sorted by priority. Priority 10 is rarely used (e.g. critical production bugs) and is treated as the utmost priority. Within a priority, the first tasks have higher priority (they are the "next" tasks within that "priority queue"). A done entry is removed (`queue done`).
+Priority 10 is rarely used (e.g. critical production bugs). Within a priority, the first tasks have higher priority.

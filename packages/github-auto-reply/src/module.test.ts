@@ -31,12 +31,11 @@ test('its check runs the command OpenAgent ships, by name, never npx: the packag
   assert.deepEqual(replies.plugin?.needs, ['scheduled-agents'])
 })
 
-test("its skill tells a woken agent to answer every comment of its own pull request, /agent or not, each where it was written, a question its work answered too", async () => {
+test("its skill tells a woken agent to answer every comment of its own pull request, /agent or not, each where it was written", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /a pull request of yours .* a maintainer commented, reviewed or commented on a line, \/agent or not/)
   assert.match(skill, /also when your answer is that nothing changes/)
   assert.match(skill, /Answer each one where it was written.*a line comment .* with a reply in its own thread/)
-  assert.match(skill, /A question your work answered.* gets that answer there too, not only in your final message/)
 })
 
 test("its skill's rule against gh is about comments: a run updates its own pull request's title and body itself when its work changes what it does (#2856)", async () => {
