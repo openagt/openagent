@@ -1,4 +1,4 @@
-import { answeredQuestion, splitParts, type BackgroundTask, type By, type ChoiceRequest, type DriverEvent, type KeptImage, type RunEvent, type ToldPart } from '@openagt/hooks'
+import { answeredQuestion, byField, splitParts, type BackgroundTask, type By, type ChoiceRequest, type DriverEvent, type KeptImage, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import type { RailRow } from './prompt-rail.js'
 import { isOwnMessage } from './sent-messages.js'
@@ -6,7 +6,7 @@ import { isAgentsOwn } from './subagents.js'
 import type { CallOutput, ToolStep } from './tool-calls.js'
 import { pendingChoices } from './live-state.js'
 import { isOpenAgentsPrompt } from './row-words.js'
-import { isStopAct } from './who-acted.js'
+import { isStopAct, sentBy } from './who-acted.js'
 
 // What the session's chat reads off the run's log, apart from how it draws it: which events are
 // rows, how a run of the agent's steps folds into one, what its questions and turns came to, and
@@ -451,14 +451,14 @@ export function railRows(before: LogWindow['sent'], rows: readonly RunEvent[], t
     ...before.flatMap((one): RailRow[] => {
       const own = isOwnMessage(one.text, one.turn !== undefined)
       const answered: RailRow[] = one.answer !== undefined ? [{ said: one.answer }] : []
-      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, unread: one.at }, ...answered] : answered
+      return own ? [{ id: one.turn !== undefined ? `turn:${one.turn}` : String(one.at), sent: one.text, ...(one.sentAt !== undefined ? { sentAt: one.sentAt } : {}), ...byField(one.by), unread: one.at }, ...answered] : answered
     }),
     ...rows.map((e): RailRow => {
       const steered = steeredText(e)
       const message = steered ?? textOf(e)
       if (message === null) return null
       const own = (isPrompt(e) || steered !== undefined) && isOwnMessage(message, steered === undefined)
-      return own ? { id: idOf(e), sent: message } : isPrompt(e) ? null : { said: message }
+      return own ? { id: idOf(e), sent: message, ...(e.at !== undefined ? { sentAt: e.at } : {}), ...byField(sentBy(e)) } : isPrompt(e) ? null : { said: message }
     }),
   ]
 }

@@ -1,4 +1,4 @@
-import { limitGoOn, type DriverEvent, type RunEvent } from '@openagt/hooks'
+import { byField, limitGoOn, type By, type DriverEvent, type RunEvent } from '@openagt/hooks'
 
 // The part of a run's log its page holds. A run's log only grows, and a page that was sent all of
 // it, from its first line, before it showed anything waited longer the longer the run was: 1,800
@@ -37,11 +37,14 @@ export interface SentBefore {
   /** A prompt's turn: how many prompts the log holds up to it, this one too. None for a message read between two steps. */
   turn?: number
   text: string
+  /** When it was sent, and who sent it, as far as its line says. */
+  sentAt?: string
+  by?: By
   /** How the agent's last words before the next message start, up to {@link ANSWER_CHARS}; none while it said nothing. */
   answer?: string
 }
 
-/** What a jump list's card says of an answer at most: three lines of it. */
+/** What a jump list's card says of an answer at most: four lines of it. */
 const ANSWER_CHARS = 300
 
 /** What opens a stream of a run's events: where the window it replays starts. Its events follow. */
@@ -123,12 +126,11 @@ function sentBefore(events: readonly RunEvent[], before: number): SentBefore[] {
   for (const [at, event] of events.entries()) {
     if (event.kind !== 'driver') continue
     const driven = event.event
-    const text = driven.type === 'start' ? driven.prompt : driven.type === 'steered' ? driven.text : undefined
-    if (text !== undefined) {
+    if (driven.type === 'start' || driven.type === 'steered') {
       if (driven.type === 'start') turn++
       // The messages after `before` are the window's own; the last one before it may still be answered in it.
       if (at >= before) break
-      last = { at, ...(driven.type === 'start' ? { turn } : {}), text }
+      last = { at, ...(driven.type === 'start' ? { turn, text: driven.prompt } : { text: driven.text }), ...(event.at !== undefined ? { sentAt: event.at } : {}), ...byField(driven.by) }
       sent.push(last)
     } else if (last && driven.type === 'text' && driven.subagent === undefined && driven.text.trim() !== '') last.answer = driven.text.slice(0, ANSWER_CHARS)
   }

@@ -214,9 +214,10 @@ test('the jump list of a long session names its every message from the start, an
     const jump = rail.getByRole('button', { name: /^Jump to message/ })
     const at = (await jump.boundingBox())!
     // A message in the middle: the lines back to it are read, and the chat goes there at once, no glide through the session.
-    const sixth = at.y + (at.height * 5) / (TURNS - 1)
+    const sixth = (await rail.locator('[data-rail-strip]').nth(5).boundingBox())!.y + 1
     await page.mouse.move(at.x + 4, sixth)
-    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 6\nanswer 6')
+    const card = page.getByTestId('prompt-rail-card')
+    assert.match(await card.innerText(), /6 of 12\s+prompt 6\s+The agent's answer\s+answer 6$/)
     await page.mouse.click(at.x + 4, sixth)
     // Read back to it, the chat goes to it, and it stays there as the chat settles.
     const middle = await underTopBar(page, 'turn:6')
@@ -227,12 +228,34 @@ test('the jump list of a long session names its every message from the start, an
     // The first, from there.
     await page.mouse.move(at.x + 4, at.y + 1)
     // Its answer's links by their words, a bare one by its number, not their addresses.
-    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), 'prompt 1\nanswer 1: opened #2511, see the guide')
+    assert.match(await card.innerText(), /1 of 12\s+prompt 1\s+The agent's answer\s+answer 1: opened #2511, see the guide$/)
     await page.mouse.click(at.x + 4, at.y + 1)
     const top = await underTopBar(page, 'turn:1')
     await page.waitForTimeout(1000)
     assert.equal(await placeOf(page, 'turn:1'), top, 'the first message stays where the jump left it')
     assert.equal(await rail.getAttribute('data-current'), '0', 'the message being read is the first')
+
+    // In a chat too short for all the dashes (#2597), the wheel scrolls them under the pointer, not the chat, and the card follows.
+    await page.mouse.move(at.x + 400, at.y)
+    await page.setViewportSize({ width: 1600, height: 290 })
+    await page.waitForTimeout(500)
+    const dashes = page.getByTestId('prompt-rail-dashes')
+    const past = await dashes.evaluate(box => box.scrollHeight - box.clientHeight)
+    assert.ok(past > 0, 'more dashes than the rail is tall')
+    const short = (await page.getByTestId('prompt-rail-box').boundingBox())!
+    const foot = { x: short.x + 4, y: short.y + short.height - 2 }
+    const chatAt = (await chat(page)).top
+    await page.mouse.move(foot.x, foot.y)
+    assert.doesNotMatch(await card.innerText(), /12 of 12/, 'the last message is past the foot')
+    await page.mouse.wheel(0, 1000)
+    await card.getByText('12 of 12').waitFor()
+    assert.equal((await chat(page)).top, chatAt, 'the chat stands still')
+    await page.mouse.click(foot.x, foot.y)
+    await underTopBar(page, 'turn:12')
+    // Left, the rail shows the message being read.
+    await page.mouse.move(foot.x + 400, foot.y)
+    await page.waitForTimeout(500)
+    assert.equal(await dashes.evaluate(box => box.scrollTop), past, 'the rail stands at the last message')
     } finally {
       await turnsOpen(false)
     }
