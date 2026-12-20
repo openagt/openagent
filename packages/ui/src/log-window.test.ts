@@ -89,7 +89,7 @@ test('what the page counts of the lines before its window comes with it: each tu
   assert.equal(earlier.length, 16, 'no prompt, no call, no message of the turns before')
 })
 
-test('a window comes with every message sent before it: its place, its turn, and how the agent\'s last words before the next start', () => {
+test('a window comes with every message sent before it: its place, its turn, when and by whom, and how the agent\'s last words before the next start', () => {
   const { from, sent } = windowOf(LOG)
   assert.equal(sent.length, 8)
   assert.ok(sent.every(one => one.at < from))
@@ -101,6 +101,10 @@ test('a window comes with every message sent before it: its place, its turn, and
   // The window starts in the second message's turn: its answer is in the window, and is cut.
   assert.deepEqual(windowOf(log, 4).sent, [{ at: 0, turn: 1, text: 'fix it', answer: 'looking' }, { at: 2, text: 'the logout too', answer: 'y'.repeat(300) }])
   assert.deepEqual(windowOf(log, 0).sent, [])
+  const at = '2026-12-18T10:00:00.000Z'
+  const by = { login: 'ada' }
+  const signed: RunEvent[] = [{ at, kind: 'driver', event: { type: 'start', prompt: 'fix it', by } }, { at, kind: 'driver', event: { type: 'steered', text: 'the logout too', by } }, prompt('open a PR')]
+  assert.deepEqual(windowOf(signed, 2).sent, [{ at: 0, turn: 1, text: 'fix it', sentAt: at, by }, { at: 1, text: 'the logout too', sentAt: at, by }])
   // The batch before a place says the ones before itself, and two windows joined say the earlier one's.
   assert.deepEqual(windowBefore(LOG, 200).sent, [])
   assert.deepEqual(reachingBack(windowOf(LOG), windowBefore(LOG, 800, 800)).sent.map(one => one.at), [0, 100, 200, 300, 400, 500])
