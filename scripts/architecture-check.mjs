@@ -9,8 +9,8 @@
 //
 //   node scripts/architecture-check.mjs changes origin/main HEAD
 //
-// `check` has the project's token and reads pull requests of anyone, so nothing of the pull request is
-// ever run: its files are read out of git, and compiled by this checkout's compiler and settings.
+// `check` reads pull requests of anyone, so nothing of the pull request is ever run: its files are read
+// out of git, and compiled by this checkout's compiler and settings.
 //
 // What is validated is the pull request's own change, not the state it leads to: main changes the Hooks
 // API often, and merging main into a validated pull request must not ask for a second validation.
@@ -244,11 +244,12 @@ async function validate({ repository, number, comment }) {
 
   const started = Date.now()
   for (;;) {
-    const runs = JSON.parse(gh(`repos/${repository}/actions/workflows/${WORKFLOW}/runs?event=pull_request_target&head_sha=${sha}&per_page=100`)).workflow_runs
+    const runs = JSON.parse(gh(`repos/${repository}/actions/workflows/${WORKFLOW}/runs?event=pull_request&head_sha=${sha}&per_page=100`)).workflow_runs
     const waited = Date.now() - started
     if (runs.length === 0 && waited > CHECK_STARTS_MS) return say(`Validated ${sha}, which has no check to repeat: the next push's reads it.`)
     if (runs.length > 0 && runs.every(run => run.status === 'completed')) {
-      const red = runs.filter(run => run.conclusion !== 'success')
+      // One of a fork that waits for a maintainer to let it run (`action_required`) reads the validation once it does
+      const red = runs.filter(run => !['success', 'action_required'].includes(run.conclusion))
       for (const run of red) gh('-X', 'POST', `repos/${repository}/actions/runs/${run.id}/rerun-failed-jobs`)
       return say(`Validated ${sha}. Checks repeated: ${red.length}.`)
     }
