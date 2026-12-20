@@ -87,8 +87,16 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
   const host = useModuleHost()
   const switching = useAction()
   const updating = useAction()
+  // What the last Update said when it brought nothing new (#2920): the branch the skill is up to date with, until the next press.
+  const [upToDate, setUpToDate] = useState<string>()
   const from = skill.source ? sourceSaid(skill.source.address) : undefined
-  const facts = [skill.source ? `From ${from} at ${skill.source.commit.slice(0, 7)}` : 'Pasted', `${skill.source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`, ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []), ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : [])]
+  const facts = [
+    skill.source ? `From ${from} at ${skill.source.commit.slice(0, 7)}` : 'Pasted',
+    `${skill.source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`,
+    ...(upToDate !== undefined ? [`Already up to date with ${upToDate}`] : []),
+    ...(updating.error ? [{ fact: updating.error, className: 'text-danger' }] : []),
+    ...(switching.error ? [{ fact: switching.error, className: 'text-danger' }] : []),
+  ]
   return (
     <SettingsItem
       icon={GraduationCap}
@@ -118,7 +126,9 @@ function InstalledRow({ skill, again }: { skill: InstalledSkill; again: () => Pr
         <span className="flex items-center gap-1">
           {skill.source && (
             <Button size="sm" variant="ghost" loading={updating.busy} onClick={() => void updating.run(async () => {
+              setUpToDate(undefined)
               const answer = await sendUpdate(host, skill.name)
+              if (answer.ok && !answer.changed) setUpToDate(answer.ref)
               await again()
               return answer
             })}>

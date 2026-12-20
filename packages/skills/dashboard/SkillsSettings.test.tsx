@@ -79,6 +79,18 @@ describe('the installed skills', () => {
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'removeSkill', { name: 'human-parsable' }))
     expect(await screen.findByText(/No skill is added yet/)).toBeTruthy()
   })
+
+  test('an Update that brought nothing new says what the skill is already up to date with, until the next press (#2920)', async () => {
+    const answers: Record<string, unknown> = { updateSkill: { ok: true, skill: STYLE, changed: false, ref: 'main' } }
+    render({ installed: [STYLE], own: { shop: { skills: [] } }, answers })
+    const row = within(await screen.findByRole('list', { name: 'Installed skills' })).getByRole('listitem')
+    expect(row.textContent).not.toContain('Already up to date')
+    fireEvent.click(within(row).getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(row.textContent).toContain('Already up to date with main'))
+    answers['updateSkill'] = { ok: true, skill: STYLE, changed: true, ref: 'main' }
+    fireEvent.click(within(row).getByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(row.textContent).not.toContain('Already up to date'))
+  })
 })
 
 describe('installing', () => {

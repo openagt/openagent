@@ -30,7 +30,7 @@ export const readInstalled = (host: ModuleHost) => server(host).installedSkills(
 /** Install a skill from its address on GitHub, or its `SKILL.md` pasted; every run getting it by default (`on`), or none. */
 export const sendInstall = (host: ModuleHost, ask: ({ address: string } | { text: string }) & { on: boolean }) => server(host).installSkill(NO_PROJECT, ask)
 
-/** Update an installed skill from where it came from. */
+/** Update an installed skill from where it came from: whether its files changed, and the branch, tag or commit they are from. */
 export const sendUpdate = (host: ModuleHost, name: string) => server(host).updateSkill(NO_PROJECT, { name })
 
 /** Remove an installed skill. */

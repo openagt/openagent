@@ -17,8 +17,11 @@ What it brings:
   `.git`, at most 200 files and 5 MB. It is kept in `~/.openagent-computer/skills/<name>`, the list in
   the computer's settings (`skills.installed`). Installing asks whether every agent gets it by default;
   a profile and a session turn each one on or off over that (`skills.installed` of the run's options).
-  It stays as copied until Update fetches it again from its address. No installed skill takes the name
-  of one of OpenAgent's own.
+  It stays as copied until Update fetches it again from its address; where the address names a commit
+  (`…/tree/<commit>/<folder>`), Update fetches the folder from the repository's default branch, and
+  keeps that branch's address from then on (#2920). An Update that brings the same files keeps the
+  time the skill last changed, and its row says it is already up to date. No installed skill takes the
+  name of one of OpenAgent's own.
 - **The Skills line** of the gear's menu under the message box, after the profile's
   (`composer.control` at `setup`): the plugins on in the project, each ticked, tickable off (the run
   goes without it, none of its skills nor its steps); the installed skills, each ticked as it is on,
