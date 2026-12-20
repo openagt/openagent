@@ -5,15 +5,27 @@ import type { GitRunner } from '@openagt/hooks'
 // A skill's folder, fetched from its address on GitHub (#2847): the address of its `SKILL.md`
 // (`…/blob/<branch>/<path>/SKILL.md`), of its folder (`…/tree/<branch>/<path>`), or of a
 // repository that is one skill. Git fetches it, so a private repository works with the account the
-// computer has there: one commit, no file's content but the folder's, nothing of it run.
+// computer has there: one commit, no file's content but the folder's, nothing of it run. An address
+// may name a commit in place of a branch, as GitHub's pages browsed at a commit do: fetched for an
+// update (`latest`), it is the repository's default branch that is fetched (#2920).
 
-/** A skill's folder in the stage: where it is, the commit it was copied at, and its folder's name where it came from. */
+/** A skill's folder in the stage: where it is, where it was fetched from, and its folder's name there. */
 export interface FetchedFolder {
   dir: string
-  /** The commit it was copied at; none for one pasted. */
-  commit?: string
+  /** Where it was fetched from; none for one pasted. */
+  source?: FetchedSource
   /** The name of its folder where it came from: the skill's name where its `SKILL.md` names none. */
   named?: string
+}
+
+/** Where a skill's folder was fetched from. */
+export interface FetchedSource {
+  /** The address it follows: the one given, or with `latest` the default branch's in place of a commit's. */
+  address: string
+  /** The commit it was copied at. */
+  commit: string
+  /** The branch, tag or commit fetched, as a person names it (`main`). */
+  ref: string
 }
 
 /** A GitHub address of a skill, read. */
@@ -61,10 +73,10 @@ export function parseSkillAddress(address: string): SkillAddress | undefined {
 
 /**
  * The ref an address's words name, and the path after it, as the repository's refs say: the
- * longest branch or tag the words start with, else a commit by its whole id. None where they name
- * neither.
+ * longest branch or tag the words start with, else a commit by its whole id (`commit`). None where
+ * they name neither.
  */
-export function refAndPath(rest: readonly string[], refs: ReadonlySet<string>): { ref: string; fetch: string; path: string[] } | undefined {
+export function refAndPath(rest: readonly string[], refs: ReadonlySet<string>): { ref: string; fetch: string; path: string[]; commit?: true } | undefined {
   for (let end = rest.length; end > 0; end--) {
     const name = rest.slice(0, end).join('/')
     for (const kind of ['heads', 'tags']) {
@@ -72,30 +84,56 @@ export function refAndPath(rest: readonly string[], refs: ReadonlySet<string>): 
     }
   }
   const [first, ...path] = rest
-  return first !== undefined && /^[0-9a-f]{40}$/.test(first) ? { ref: first, fetch: first, path } : undefined
+  return first !== undefined && /^[0-9a-f]{40}$/.test(first) ? { ref: first, fetch: first, path, commit: true } : undefined
 }
 
-/** Fetch the skill at `address` into `stage`: one commit, only its folder's files, its `.git` gone. Throws, in words for the person, what is wrong with it. */
-export async function fetchSkillFolder(address: string, stage: string, git: GitRunner): Promise<FetchedFolder> {
-  const read = parseSkillAddress(address)
-  if (!read) throw new Error(`${address.trim() || 'That'} is no address of a skill on GitHub: give the address of its SKILL.md (…/blob/<branch>/<folder>/SKILL.md) or of its folder (…/tree/<branch>/<folder>).`)
+/** A repository's branches and tags, by their full names, and its default branch, as `git ls-remote --symref` lists them. */
+export function refsListed(listed: string): { refs: Set<string>; head?: string } {
+  const refs = new Set<string>()
+  let head: string | undefined
+  for (const line of listed.split('\n')) {
+    const [said, name] = line.split('\t')
+    if (said === undefined || name === undefined) continue
+    if (said.startsWith('ref: ')) {
+      if (name === 'HEAD' && said.startsWith('ref: refs/heads/')) head = said.slice('ref: refs/heads/'.length)
+    } else if (!name.endsWith('^{}')) refs.add(name)
+  }
+  return { refs, ...(head !== undefined ? { head } : {}) }
+}
+
+/**
+ * Fetch the skill at `address` into `stage`: one commit, only its folder's files, its `.git` gone.
+ * With `latest`, an address that names a commit is read as the same folder on the repository's
+ * default branch, whose address it then follows. Throws, in words for the person, what is wrong with it.
+ */
+export async function fetchSkillFolder(address: string, stage: string, git: GitRunner, options: { latest?: boolean } = {}): Promise<FetchedFolder & { source: FetchedSource }> {
+  const given = address.trim()
+  const read = parseSkillAddress(given)
+  if (!read) throw new Error(`${given || 'That'} is no address of a skill on GitHub: give the address of its SKILL.md (…/blob/<branch>/<folder>/SKILL.md) or of its folder (…/tree/<branch>/<folder>).`)
   const clone = join(stage, 'clone')
   await mkdir(clone)
   await git(['init', '-q'], clone)
-  let ref = 'its default branch'
+  // Branches and tags alone: GitHub lists a pull request's refs too, thousands of them.
+  const listed = await git(['ls-remote', '--symref', read.repo, 'HEAD', 'refs/heads/*', 'refs/tags/*'], clone).catch((error: unknown) => {
+    throw new Error(`${read.repo} could not be read: ${reasonOf(error)}`)
+  })
+  const { refs, head } = refsListed(listed)
+  let ref = head ?? 'its default branch'
   let fetch = 'HEAD'
   let path: string[] = []
+  let followed = given
   if (read.kind !== undefined) {
-    const listed = await git(['ls-remote', '--refs', read.repo], clone).catch((error: unknown) => {
-      throw new Error(`${read.repo} could not be read: ${reasonOf(error)}`)
-    })
-    const refs = new Set(listed.split('\n').map(line => line.split('\t')[1]).filter((one): one is string => one !== undefined))
     const found = refAndPath(read.rest, refs)
     if (!found) throw new Error(`${read.rest.join('/')} starts with no branch, tag or commit of ${read.repo}.`)
     ;({ ref, fetch, path } = found)
+    if (found.commit && options.latest && head !== undefined) {
+      ref = head
+      fetch = `refs/heads/${head}`
+      followed = [read.repo, read.kind, ...head.split('/'), ...path].map((word, index) => (index < 2 ? word : encodeURIComponent(word))).join('/')
+    }
   }
   if (read.kind === 'blob') {
-    if (path.at(-1) !== 'SKILL.md') throw new Error(`${address.trim()} is the address of a file that is no SKILL.md: give the address of a SKILL.md, or of its folder.`)
+    if (path.at(-1) !== 'SKILL.md') throw new Error(`${given} is the address of a file that is no SKILL.md: give the address of a SKILL.md, or of its folder.`)
     path = path.slice(0, -1)
   }
   await git(['fetch', '-q', '--depth', '1', '--filter=blob:none', read.repo, fetch], clone).catch((error: unknown) => {
@@ -112,7 +150,7 @@ export async function fetchSkillFolder(address: string, stage: string, git: GitR
   // Nothing of the person's git setup runs on what was fetched: no hook of theirs.
   await git(['-c', 'core.hooksPath=/dev/null', 'checkout', '-q', '--detach', 'FETCH_HEAD'], clone)
   await rm(join(clone, '.git'), { recursive: true, force: true })
-  return { dir: join(clone, ...path), commit, named: path.at(-1) ?? read.name }
+  return { dir: join(clone, ...path), source: { address: followed, commit, ref }, named: path.at(-1) ?? read.name }
 }
 
 /** Why a git call failed, in its own last words. */

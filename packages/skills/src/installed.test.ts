@@ -18,6 +18,7 @@ const run = promisify(execFile)
 const git = async (cwd: string, ...args: string[]): Promise<string> => (await run('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd })).stdout
 
 const STYLE = '---\nname: style\ndescription: How to write for people. Read it before a long message.\n---\n\n# Style\n'
+const OTHER = '---\nname: other\ndescription: Other.\n---\n'
 
 /** A repository of skills on `main` and `feature/x`, pushed to a bare repository that serves what a partial fetch asks. */
 async function skillsRepo(base: string, files: Record<string, string>): Promise<{ work: string; bare: string }> {
@@ -159,6 +160,107 @@ test('updating fetches it again as its address names it now, its switch kept; on
     await removeSkill('style', deps)
     assert.deepEqual((await settings.get(INSTALLED_SKILLS)).map(skill => skill.name), ['notes'])
     assert.deepEqual(await readdir(folder), ['notes'])
+  } finally {
+    await done()
+  }
+})
+
+/** `files` committed on `main` of the test's repository, and pushed: the commit. */
+async function push(work: string, files: Record<string, string>): Promise<string> {
+  const commit = await commitFiles(work, files)
+  await git(work, 'push', '-q', 'origin', 'main')
+  return commit
+}
+
+/** The deps of an update made later than the install, which a moved time shows. */
+const LATER = '2026-12-20T10:28:36.000Z'
+const later = (deps: InstallDeps): InstallDeps => ({ ...deps, now: () => new Date(LATER) })
+
+test("updating one added from a commit's address brings its folder from the default branch, whose address it keeps from then on (#2920)", async () => {
+  const { repo, folder, settings, deps, done } = await setUp({ 'skills/style/SKILL.md': STYLE, 'skills/other/SKILL.md': OTHER })
+  try {
+    const first = (await git(repo.work, 'rev-parse', 'HEAD')).trim()
+    await installSkill({ address: `https://github.com/me/skills/tree/${first}/skills/style`, on: true }, deps)
+    const text = STYLE.replace('Read it before a long message.', 'Read it before any message.')
+    const commit = await push(repo.work, { 'skills/style/SKILL.md': text })
+    const answer = await updateSkill('style', later(deps))
+    const skill = { name: 'style', description: 'How to write for people. Read it before any message.', on: true, source: { address: 'https://github.com/me/skills/tree/main/skills/style', commit }, at: LATER }
+    assert.deepEqual(answer, { ok: true, skill, changed: true, ref: 'main' })
+    assert.deepEqual(await settings.get(INSTALLED_SKILLS), [skill])
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), text)
+  } finally {
+    await done()
+  }
+})
+
+test("a default branch not named main, its name holding a slash: the address of a SKILL.md at a commit becomes that branch's", async () => {
+  const { repo, folder, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    await git(repo.bare, 'symbolic-ref', 'HEAD', 'refs/heads/feature/x')
+    const first = (await git(repo.work, 'rev-parse', 'HEAD')).trim()
+    await installSkill({ address: `https://github.com/me/skills/blob/${first}/style/SKILL.md`, on: false }, deps)
+    const text = STYLE.replace('# Style', '# Style, on feature/x')
+    const commit = await commitFiles(repo.work, { 'style/SKILL.md': text })
+    await git(repo.work, 'push', '-q', 'origin', 'main:feature/x')
+    const answer = await updateSkill('style', later(deps))
+    assert.deepEqual(answer.ok && [answer.changed, answer.ref, answer.skill.source], [true, 'feature/x', { address: 'https://github.com/me/skills/blob/feature/x/style/SKILL.md', commit }])
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), text)
+  } finally {
+    await done()
+  }
+})
+
+test('an update that brings the same files keeps its time, and says what it is up to date with: nothing pushed, or a push to another skill; a copy edited by hand is put back', async () => {
+  const { repo, folder, settings, deps, done } = await setUp({ 'skills/style/SKILL.md': STYLE, 'skills/other/SKILL.md': OTHER })
+  try {
+    const first = (await git(repo.work, 'rev-parse', 'HEAD')).trim()
+    await installSkill({ address: 'https://github.com/me/skills/tree/main/skills/style', on: true }, deps)
+    const said = async () => {
+      const answer = await updateSkill('style', later(deps))
+      return answer.ok ? [answer.changed, answer.ref, answer.skill.at, answer.skill.source?.commit] : answer.error
+    }
+    assert.deepEqual(await said(), [false, 'main', '2026-12-18T12:00:00.000Z', first])
+    // A new commit, the same files: the row names the commit, and keeps its time.
+    const commit = await push(repo.work, { 'skills/other/SKILL.md': OTHER.replace('Other.', 'Another.') })
+    assert.deepEqual(await said(), [false, 'main', '2026-12-18T12:00:00.000Z', commit])
+    assert.equal((await settings.get(INSTALLED_SKILLS))[0]!.source?.commit, commit)
+    await writeFile(join(folder, 'style', 'SKILL.md'), 'Edited.\n')
+    assert.deepEqual(await said(), [true, 'main', LATER, commit])
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), STYLE)
+    await writeFile(join(folder, 'style', 'notes.md'), 'Mine.\n')
+    assert.deepEqual(await said(), [true, 'main', LATER, commit], 'a file added by hand counts too')
+    assert.deepEqual(await readdir(join(folder, 'style')), ['SKILL.md'])
+  } finally {
+    await done()
+  }
+})
+
+test("its folder gone from the default branch: the update is refused, and the skill stays as it was, its commit's address too", async () => {
+  const { repo, folder, settings, deps, done } = await setUp({ 'skills/style/SKILL.md': STYLE, 'skills/other/SKILL.md': OTHER })
+  try {
+    const first = (await git(repo.work, 'rev-parse', 'HEAD')).trim()
+    await installSkill({ address: `https://github.com/me/skills/tree/${first}/skills/style`, on: true }, deps)
+    const before = await settings.get(INSTALLED_SKILLS)
+    await git(repo.work, 'rm', '-q', '-r', 'skills/style')
+    await push(repo.work, {})
+    assert.deepEqual(await updateSkill('style', later(deps)), { ok: false, error: 'There is no SKILL.md in skills/style on main.' })
+    assert.deepEqual(await settings.get(INSTALLED_SKILLS), before)
+    assert.equal(await readFile(join(folder, 'style', 'SKILL.md'), 'utf8'), STYLE)
+  } finally {
+    await done()
+  }
+})
+
+test('one added from a tag stays on its tag', async () => {
+  const { repo, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    await git(repo.work, 'tag', 'v1')
+    await git(repo.work, 'push', '-q', 'origin', 'v1')
+    const address = 'https://github.com/me/skills/tree/v1/style'
+    await installSkill({ address, on: true }, deps)
+    await push(repo.work, { 'style/SKILL.md': STYLE.replace('# Style', '# Style 2') })
+    const answer = await updateSkill('style', later(deps))
+    assert.deepEqual(answer.ok && [answer.changed, answer.ref, answer.skill.source?.address], [false, 'v1', address])
   } finally {
     await done()
   }
