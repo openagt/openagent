@@ -151,6 +151,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   ended, told it may leave one not for it; a call naming no account goes to it too, rather than to
  *   a new run. The look keeps which run works on each open issue ({@link workingOn}): update-tickets
  *   leaves such an issue to its run (`issues.ts`), and handles one no run works on.
+ * Words that begin with `@` and a person, and call no agent, are for that person, wherever they are
+ * written ({@link toSomeoneElse}, #2597): a run that would be handed them has them as context only,
+ * told to do nothing about them. They get no 👀, are owed nothing, and wake no ended run: they
+ * come with what wakes it next, as the other agents' notes do.
  * All that is new for an ended run is handed to it in one wake. With it come the notes of the other
  * agents there, what they wrote since its last turn began (the last {@link NOTES_LIMIT}: who, a
  * link, the first line), so that a session hears another agent's answers on its thread (#2725);
@@ -1029,16 +1033,28 @@ export const MAYBE_NOT_FOR_YOU =
   'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`; when none is for you, clear them and end your turn.'
 
 /**
- * What a run is told on its own pull request after words that begin with @ and someone else: written
- * to them, they may not be for it (#2803: brillout's agent took a comment to brillout as its work
- * and opened a draft pull request).
+ * What a run is told after words that begin with @ and someone else ({@link toSomeoneElse}): they are
+ * that person's to answer, context for the run and nothing more.
  */
 export const ADDRESSED_TO_OTHERS =
-  'The words above that begin with @ and someone other than you are written to them: they may not be for you. Do not act on what they ask of that person; whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`.'
+  'The words above that begin with @ and someone other than you are written to that person, not to you. You have them for context only: do nothing they ask, do not answer them, and put no 🚀 on them; there is nothing to clear.'
 
-/** The login words begin with, as `@login`: who they are written to. */
-function addressedTo(body: string): string | undefined {
-  return /^@([a-z\d](?:[a-z\d-]*[a-z\d])?)(?![\w-])/i.exec(body.trimStart())?.[1]
+/** The login words begin with, as `@login`, after any lines they quote: who they are written to. None for a team's `@org/team` or a package's `@scope/name`. */
+export function addressedTo(body: string): string | undefined {
+  const first = body.split('\n').find(line => line.trim() !== '' && !/^\s*>/.test(line))
+  return /^\s*@([a-z\d](?:[a-z\d-]*[a-z\d])?)(?![\w/-])/i.exec(first ?? '')?.[1]
+}
+
+/**
+ * Whether words that do not call the agent are written to someone other than the run that works as
+ * `account`: they begin with @ and another login, or with a person's own, one of `people`, whatever
+ * account the run works as (#2665). Such words are for that person, on an issue as on a pull request,
+ * the run's own too (#2803: brillout's agent took a comment to brillout as its work; #2597: an agent
+ * answered "@suleimansh Is there a version of this lingering around?" in suleimansh's place).
+ */
+export function toSomeoneElse(body: string, account: string | undefined, people: readonly string[] = []): boolean {
+  const to = addressedTo(body)?.toLowerCase()
+  return to !== undefined && (to !== account?.toLowerCase() || people.some(person => person.toLowerCase() === to))
 }
 
 /** The most notes of other agents a wake lists: the last ones. */
@@ -1149,26 +1165,25 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // A red check or a conflict is handed once, also one there before its window began: it may have ended with it there (#2885).
       const broken = mine ? thread.broken : []
       const came = once(oldestFirst([...cameAfter([...calls, ...more], from), ...broken])).filter(c => !had?.keys.includes(keyOf(c)))
-      if (came.length === 0) continue
+      const called = (c: Came) => calls.some(call => keyOf(call) === keyOf(c))
+      // Words that begin with @ and a person are for that person: context for the run, with no 👀, owed nothing. They wake
+      // no ended run: they wait, not given yet, and come with what wakes it next.
+      const toOthers = (c: Came) => !called(c) && c.body !== undefined && toSomeoneElse(c.body, accountOfRun(run), accounts.people)
+      const forIt = came.filter(c => !toOthers(c))
+      if (came.length === 0 || (forIt.length === 0 && !run.running)) continue
       const of = { keys: came.map(keyOf), since: from, ...(run.as !== undefined ? { as: run.as } : {}) }
       // Elsewhere than on its own pull request, the words that do not call it may be people talking to each other, or to
       // themselves (#2588: whoever opened the issue, a note to self): they get their 👀 and are owed all the same, and the
-      // run is told it may leave one not for it, clearing it (#2770). On its own pull request, so may words that begin with
-      // @ and someone else (#2803: "@brillout …", Rom's to brillout, set brillout's agent to work).
-      const called = (c: Came) => calls.some(call => keyOf(call) === keyOf(c))
+      // run is told it may leave one not for it, clearing it (#2770).
       const maybe = (c: Came) => !mine && !called(c)
-      const toOthers = (c: Came) => {
-        const to = mine && !called(c) && c.body !== undefined ? addressedTo(c.body) : undefined
-        return to !== undefined && !same(to, accountOfRun(run))
-      }
       const head = run.running ? `New on ${mine ? `your ${name}` : name}:` : `On ${mine ? `your ${name}` : name}, since your last turn began:`
-      const words = toldOwing(head, came)
+      const words = { ...toldOwing(head, forIt), text: told(head, came).text }
       // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
       const notes = run.running ? [] : notesOf(thread.replies, accountOfRun(run), run.turnStartedAt ?? from)
       const noted = notes.length > 0 ? [`Other agents wrote there since your last turn began (the last ${NOTES_LIMIT} at most, each by its first line):\n${notes.join('\n')}\n\n${OTHER_AGENTS_NOTES}`] : []
-      const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(came.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(came.some(toOthers) ? [ADDRESSED_TO_OTHERS] : []), ...noted]
+      const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(came.some(toOthers) ? [ADDRESSED_TO_OTHERS] : []), ...noted]
       const said = { ...words, text: [words.text, ...after].join('\n\n') }
-      answers.push({ run: run.id, ...said, ...of, ...onePersons(came), ...(run.running ? { hand: true as const } : {}) })
+      answers.push({ run: run.id, ...said, ...of, ...onePersons(forIt.length > 0 ? forIt : came), ...(run.running ? { hand: true as const } : {}) })
     }
     // A new run for each account called with no run of its own on the thread; on a thread with no run at all, a call that names
     // none goes with the last that names one, as one run.
@@ -1440,24 +1455,25 @@ export function seenWorkingArgs(ids: string[]): string[] {
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
 const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
 
-/** The gh command line that reads whoever opened the issue at `url`, its address, and its comments, each with its id and writer. None for another address. */
+/** The gh command line that reads whoever opened the issue at `url`, its address, and its comments, each with its id, words and writer, and who reads them. None for another address. */
 export function issueCommentsArgs(url: string): string[] | undefined {
   const issue = ISSUE_URL.exec(url)
   if (issue === null) return undefined
   const [, host, owner, repo, number] = issue
-  const query = 'query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { author { login } comments(first: 100) { nodes { id author { login } } } } } }'
+  const query = 'query($owner: String!, $name: String!, $number: Int!) { viewer { login } repository(owner: $owner, name: $name) { issue(number: $number) { author { login } comments(first: 100) { nodes { id body author { login } } } } } }'
   return ['api', '--hostname', host!, 'graphql', '-f', `owner=${owner}`, '-f', `name=${repo}`, '-F', `number=${number}`, '-f', `query=${query}`]
 }
 
-/** The ids of the comments whoever opened the issue wrote in it, of GitHub's answer to {@link issueCommentsArgs}. */
-export function openerComments(output: unknown): string[] {
-  const issue = ((output as { data?: { repository?: { issue?: unknown } } } | null)?.data?.repository?.issue ?? null) as { author?: { login?: unknown } | null; comments?: { nodes?: unknown } } | null
+/** The ids of the comments whoever opened the issue wrote in it, of GitHub's answer to {@link issueCommentsArgs}: none they wrote to someone other than the account that reads them ({@link toSomeoneElse}). */
+export function openerComments(output: unknown, people: readonly string[] = []): string[] {
+  const data = (output as { data?: { viewer?: { login?: string } | null; repository?: { issue?: unknown } } } | null)?.data
+  const issue = (data?.repository?.issue ?? null) as { author?: { login?: unknown } | null; comments?: { nodes?: unknown } } | null
   const opener = issue?.author?.login
   const comments = issue?.comments?.nodes
   if (typeof opener !== 'string' || !Array.isArray(comments)) return []
   return comments.flatMap(comment => {
-    const { id, author } = (comment ?? {}) as { id?: unknown; author?: { login?: unknown } | null }
-    return typeof id === 'string' && typeof author?.login === 'string' && author.login.toLowerCase() === opener.toLowerCase() ? [id] : []
+    const { id, body, author } = (comment ?? {}) as { id?: unknown; body?: unknown; author?: { login?: unknown } | null }
+    return typeof id === 'string' && typeof author?.login === 'string' && author.login.toLowerCase() === opener.toLowerCase() && !toSomeoneElse(String(body ?? ''), data?.viewer?.login, people) ? [id] : []
   })
 }
 

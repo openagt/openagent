@@ -249,7 +249,7 @@ export function Prompt({ text, at, sent, attachments, fresh = false, from }: { t
   const label = from !== undefined ? `Message from ${whoWords(from)}` : 'Your message'
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
-      {from !== undefined && <SentBy by={from} />}
+      {from !== undefined && <SentBy by={from} className="mb-1 pr-1" />}
       <MessageAttachments attachments={attachments} />
       <MessageBox text={text} label={label} />
       <MessageLine sent={sent} label={label} className="items-end">
@@ -766,11 +766,11 @@ function NewsWords({ text }: { text: string }) {
   )
 }
 
-/** Who sent a message, over it: their picture and name, as GitHub has them. OpenAgent is named by why it sent it. */
-function SentBy({ by }: { by: By }) {
+/** Who sent a message, over it and on its card in the jump list: their picture and name, as GitHub has them. OpenAgent is named by why it sent it. */
+export function SentBy({ by, className }: { by: By; className?: string }) {
   const avatar = byOpenAgent(by) ? undefined : by.avatar
   return (
-    <div className="mb-1 flex items-center gap-1.5 pr-1 text-xs text-muted-foreground" title={byOpenAgent(by) ? undefined : `@${by.login}`}>
+    <div className={cn('flex items-center gap-1.5 text-xs text-muted-foreground', className)} title={byOpenAgent(by) ? undefined : `@${by.login}`}>
       {avatar !== undefined && <img src={avatar} alt="" className="size-4 rounded-full" />}
       <span>{capitalized(whoWords(by))}</span>
     </div>

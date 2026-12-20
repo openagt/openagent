@@ -195,7 +195,8 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
     put.length = 0
     await look()
     assert.deepEqual(put, [], 'no second 👀')
-    open = [rom(said('c1'), said('c2'), said('c4'))]
+    // One written to a person is for that person: no 👀 (#2597).
+    open = [rom(said('c1'), said('c2'), said('c4'), { ...said('c5'), body: '@suleimansh What do you think?' })]
     await look()
     assert.deepEqual(put, ['brillout-agent c4 EYES'])
   } finally {

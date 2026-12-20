@@ -41,11 +41,18 @@ test("the jump list at a session's left: a dash per message, its card under the 
     const at = (await jump.boundingBox())!
     // Over the first dash: its card says the message and the agent's answer.
     await page.mouse.move(at.x + 4, at.y + 1)
-    assert.equal(await page.getByTestId('prompt-rail-card').innerText(), `${TASKS[0]}\ndone: ${TASKS[0]}`)
+    const said = await page.getByTestId('prompt-rail-card').innerText()
+    assert.match(said, new RegExp(`\\ds ago, .*\\s1 of ${TASKS.length}\\s+${TASKS[0]}\\s+The agent's answer\\s+done: ${TASKS[0]}$`, 's'))
     assert.equal(await jump.getAttribute('aria-label'), `Jump to message: ${TASKS[0]}`)
     // The card is read over the chat: its surface is solid, and over the message rows beside it.
     await page.mouse.move(at.x + 4, at.y + at.height - 1)
-    assert.match(await page.getByTestId('prompt-rail-card').innerText(), new RegExp(`^${TASKS.at(-1)}\n`))
+    assert.match(await page.getByTestId('prompt-rail-card').innerText(), new RegExp(`\\s${TASKS.length} of ${TASKS.length}\\s+${TASKS.at(-1)}\n`))
+    // The rail is a solid box now, its card beside it and inside the window.
+    const surface = page.getByTestId('prompt-rail-surface')
+    await page.waitForTimeout(300)
+    assert.equal(await page.evaluate(`getComputedStyle(document.querySelector('[data-testid="prompt-rail-surface"]')).opacity`), '1', 'the rail is solid under the pointer')
+    const [railBox, cardBox] = [(await surface.boundingBox())!, (await page.getByTestId('prompt-rail-card').boundingBox())!]
+    assert.ok(cardBox.x >= railBox.x + railBox.width && cardBox.y >= 0 && cardBox.y + cardBox.height <= 560, `the card stands beside the rail (${JSON.stringify({ railBox, cardBox })})`)
     assert.deepEqual(await page.evaluate<{ alpha: number; onTop: boolean }>(`(() => {
       const card = document.querySelector('[data-testid="prompt-rail-card"]')
       const surface = document.querySelector('[data-testid="prompt-rail-card-surface"]')

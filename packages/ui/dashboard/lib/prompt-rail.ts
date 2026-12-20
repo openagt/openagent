@@ -1,3 +1,5 @@
+import type { By } from '@openagt/hooks'
+
 // The jump list at the chat's left edge (#2503), as T3 Code's timeline minimap: a dash per message
 // the person sent, the card of the one under the pointer with the start of the agent's answer, and a
 // click that scrolls to it. The reckoning here, the drawing in `PromptRail.tsx`.
@@ -7,6 +9,9 @@ export interface RailItem {
   /** Its row's id in the chat (`data-message-id`). */
   id: string
   text: string
+  /** When it was sent, and who sent it, as far as the log says. */
+  sentAt?: string
+  by?: By
   /** What the agent said last in the turn the message opened; none while it has said nothing. */
   answer?: string
   /** Its row is not read yet, in a long session whose chat holds only its end: the place of its line in the log, which a jump reads back to first. */
@@ -14,15 +19,17 @@ export interface RailItem {
 }
 
 /** A row of the chat, as the list reads it: the person's message (with `unread`, one of the lines before the chat's), the agent's words, or neither. */
-export type RailRow = { id: string; sent: string; unread?: number } | { said: string } | null
+export type RailRow = { id: string; sent: string; sentAt?: string; by?: By; unread?: number } | { said: string } | null
 
 /** The list's items, in the chat's order, from its rows: each message the person sent, with the agent's last words before the next. */
 export function railItems(rows: Iterable<RailRow>): RailItem[] {
   const items: RailItem[] = []
   for (const row of rows) {
     if (row === null) continue
-    if ('sent' in row) items.push({ id: row.id, text: row.sent, ...(row.unread !== undefined ? { unread: row.unread } : {}) })
-    else if (items.length > 0) items[items.length - 1]!.answer = row.said
+    if ('sent' in row) {
+      const { sent, ...rest } = row
+      items.push({ ...rest, text: sent })
+    } else if (items.length > 0) items[items.length - 1]!.answer = row.said
   }
   return items
 }
@@ -30,44 +37,35 @@ export function railItems(rows: Iterable<RailRow>): RailItem[] {
 /** A list of fewer is no list: one message has nothing to jump between. */
 export const RAIL_MIN_ITEMS = 2
 
-/** How far apart two dashes stand, in pixels, while the rail has room for all of them. */
+/** How far apart two dashes stand, in pixels. */
 const ITEM_SPACING = 8
 
-/** Dashes are 2px tall: ones closer than this would run into one bar. */
-const MIN_MARK_SPACING = 5
+/** The room over the first dash and under the last, in the rail's box. */
+const RAIL_PAD = 12
 
 /** How far the jump leaves the message from the top of the view, under the page's top bar. */
 export const JUMP_OFFSET = 24
 
-/** The rail's height: 8px a gap, never taller than the chat leaves it. */
-export function railHeight(count: number): string {
-  return `min(${Math.max(1, (count - 1) * ITEM_SPACING)}px, max(4rem, calc(100% - 8rem)))`
+/** How tall the dashes of `count` messages stand, with the room over and under them: past the rail's own height, they scroll. */
+export function dashesHeight(count: number): number {
+  return Math.max(0, count - 1) * ITEM_SPACING + 2 * RAIL_PAD
 }
 
-/** Where the item `index` of `count` stands on the rail, in percent from its top. */
-export function topPercent(index: number, count: number): number {
-  if (count <= 1) return 0
-  return (Math.max(0, Math.min(index, count - 1)) / (count - 1)) * 100
+/** Where the dash of the item `index` stands, in pixels from the top of them all. */
+export function dashTop(index: number): number {
+  return RAIL_PAD + index * ITEM_SPACING
 }
 
-/** How many dashes a rail this tall draws: one an item while they fit, neighbours sharing one past that. */
-export function markCount(count: number, height: number): number {
-  if (height <= 0) return count
-  return Math.min(count, Math.max(2, Math.floor(height / MIN_MARK_SPACING) + 1))
+/** The item under the pointer, at `y` from the top of the dashes. */
+export function itemAt(y: number, count: number): number {
+  return Math.max(0, Math.min(count - 1, Math.round((y - RAIL_PAD) / ITEM_SPACING)))
 }
 
-/** The dash the item `index` of `count` is drawn on, among `marks`. */
-export function markOf(index: number, count: number, marks: number): number {
-  if (marks >= count) return index
-  return Math.round((index / (count - 1)) * (marks - 1))
-}
-
-/** The item under the pointer, at `y`, on a rail from `top`, `height` tall. */
-export function itemAt(y: number, top: number, height: number, count: number): number | null {
-  if (count <= 0 || height <= 0) return null
-  if (count === 1) return 0
-  const along = Math.max(0, Math.min(1, (y - top) / height))
-  return Math.round(along * (count - 1))
+/** How far the rail, `height` tall and scrolled to `scrolled`, scrolls for the dash `index` to be seen, with the next ones' room. */
+export function scrolledTo(index: number, scrolled: number, height: number): number {
+  const top = dashTop(index)
+  const room = Math.min(3 * ITEM_SPACING + RAIL_PAD, height / 2)
+  return Math.max(0, Math.min(Math.max(scrolled, top + room - height), top - room))
 }
 
 /**
@@ -116,10 +114,10 @@ export function shortLink(url: string): string {
   return `${site}/…/${last.length > LINK_CHARS ? `${last.slice(0, LINK_CHARS - 1)}…` : last}`
 }
 
-/** The words of a message or an answer as the card says them: its markdown's marks out, a link by its words or a bare one short (`shortLink`), one line. */
-export function plainWords(markdown: string): string {
+/** A message as the card says it: its lines, its markdown's marks out, a link by its words or a bare one short (`shortLink`). */
+export function plainText(markdown: string): string {
   return markdown
-    .replace(/```[^\n]*\n?/g, ' ')
+    .replace(/```[^\n]*\n?/g, '')
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     // A link an answer's start cuts off before its address ends.
@@ -130,9 +128,15 @@ export function plainWords(markdown: string): string {
       const trail = /[.,;:!?'"]+$/.exec(url)?.[0] ?? ''
       return shortLink(url.slice(0, url.length - trail.length)) + trail
     })
-    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
     .replace(/(\*\*|__|~~|`)/g, '')
     .replace(/(^|\W)[*_](\S[^*_]*?)[*_](?=\W|$)/g, '$1$2')
+    .trim()
+}
+
+/** {@link plainText} on one line, with no heading's, quote's or list's marks. */
+export function plainWords(markdown: string): string {
+  return plainText(markdown)
+    .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)/gm, '')
     .replace(/\s+/g, ' ')
     .trim()
 }

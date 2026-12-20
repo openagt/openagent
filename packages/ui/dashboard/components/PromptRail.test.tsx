@@ -37,18 +37,42 @@ describe("a session's jump list (#2503)", () => {
     const jump = within(rail).getByRole('button', { name: /^Jump to message/ })
     fireEvent.focus(jump)
     const card = () => screen.queryByTestId('prompt-rail-card')?.textContent
-    expect(card()).toBe('Fix the loginFixed it in auth.ts.')
+    expect(card()).toBe("1 of 3Fix the loginThe agent's answerFixed it in auth.ts.")
     expect(jump.getAttribute('aria-label')).toBe('Jump to message: Fix the login')
     fireEvent.keyDown(jump, { key: 'ArrowDown' })
-    expect(card()).toBe('also the logout')
+    expect(card()).toBe('2 of 3also the logout')
     fireEvent.keyDown(jump, { key: 'End' })
-    expect(card()).toBe('open PR nowI opened PR #3826.')
+    expect(card()).toBe("3 of 3open PR nowThe agent's answerI opened PR #3826.")
     fireEvent.keyDown(jump, { key: 'ArrowDown' })
-    expect(card()).toBe('open PR nowI opened PR #3826.')
+    expect(card()).toBe("3 of 3open PR nowThe agent's answerI opened PR #3826.")
     fireEvent.keyDown(jump, { key: 'Home' })
-    expect(card()).toBe('Fix the loginFixed it in auth.ts.')
+    expect(card()).toBe("1 of 3Fix the loginThe agent's answerFixed it in auth.ts.")
     fireEvent.keyDown(jump, { key: 'Escape' })
     expect(card()).toBeUndefined()
+  })
+
+  test('its card says who sent the message and when, and the whole message by its lines, also of one before the lines the chat holds', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-20T12:00:00.000Z'), toFake: ['Date'] })
+    try {
+      const ada = { login: 'ada', name: 'Ada', avatar: 'https://avatars.example.com/ada' }
+      const before = { from: 40, turns: 1, earlier: [], sent: [{ at: 0, turn: 1, text: 'Fix the login:\n- the form\n- the cookie', sentAt: '2026-12-18T11:00:00.000Z', by: ada }] }
+      render(<EventList events={[{ ...start('open PR now'), at: '2026-12-20T11:30:00.000Z' }]} before={before} stick={false} />)
+      const rail = screen.getByTestId('prompt-rail')
+      const jump = within(rail).getByRole('button', { name: /^Jump to message/ })
+      fireEvent.focus(jump)
+      fireEvent.keyDown(jump, { key: 'Home' })
+      const card = screen.getByTestId('prompt-rail-card')
+      expect(card.textContent).toMatch(/^Ada2d ago, .*1 of 2Fix the login:\n- the form\n- the cookie$/)
+      expect(card.querySelector('img')?.getAttribute('src')).toBe(ada.avatar)
+      expect(screen.getByTestId('prompt-rail-box').dataset['open']).toBe('true')
+      fireEvent.keyDown(jump, { key: 'End' })
+      // Its line does not say who: no name.
+      expect(screen.getByTestId('prompt-rail-card').textContent).toMatch(/^30m ago, .*2 of 2open PR now$/)
+      fireEvent.keyDown(jump, { key: 'Escape' })
+      expect(screen.getByTestId('prompt-rail-box').dataset['open']).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test("is not there for a chat of one message, nor counts an answer to the agent's question as one", () => {
@@ -67,7 +91,7 @@ describe("a session's jump list (#2503)", () => {
     fireEvent.focus(jump)
     fireEvent.keyDown(jump, { key: 'Home' })
     // An answer to the agent's question is no message of the list: the words after it are the message's before.
-    expect(screen.getByTestId('prompt-rail-card').textContent).toBe('Fix the loginFixed it.')
+    expect(screen.getByTestId('prompt-rail-card').textContent).toBe("1 of 3Fix the loginThe agent's answerFixed it.")
     fireEvent.keyDown(jump, { key: 'Enter' })
     expect(readBack).toHaveBeenCalledExactlyOnceWith(0)
     // A batch that came short of it (another was being read at the press): read back to it again.
