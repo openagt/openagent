@@ -313,7 +313,7 @@ export interface GithubAccount {
   addWorkflowScope?: string
   /** Its public picture: an https address. */
   avatar: string
-  /** On a machine shared by a team: whose it is (a GitHub username), whether it is the caller's, and whether its owner shares it. */
+  /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
   of?: string
   mine?: boolean
   shared?: boolean

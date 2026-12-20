@@ -6,7 +6,7 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PROJECT_COLORS, PROJECTS, type ProjectRef } from '@openagt/hooks'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
-import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, identityRights, OWNER_ONLY, removeFolderToSearch, removeProject, repoFolders } from './server.js'
+import { about, addFolderToSearch, addFromAddress, addProject, browseFolder, changeIdentity, newProject, identityRights, removeFolderToSearch, removeProject, repoFolders } from './server.js'
 import { REPO_FOLDERS } from './list.js'
 
 // The functions the module's UI calls, with this computer's host faked: its settings in memory,
@@ -123,12 +123,12 @@ test("Settings › Project changes a project's name, description, colour, pictur
   assert.deepEqual(await shop(), record)
   assert.deepEqual(await changeIdentity(owner, { projectId: 'gone', label: 'Gone' }), { ok: false, error: 'There is no such project on this computer.' })
 
-  // On a machine shared by a team, a teammate sees it and is refused a change; the owner is not.
-  const teammate = computerRpcHost({ settings, caller: { login: 'rom', owner: false, teamOwner: 'suleimansh' } })
+  // On a machine shared by a team, a member sees it and is refused a change; no owner is, the first or another.
+  const teammate = computerRpcHost({ settings, caller: { login: 'rom', owner: false, owners: ['suleimansh', 'ana'] } })
   assert.deepEqual(await identityRights(teammate, {}), { mayChange: false })
-  assert.deepEqual(await changeIdentity(teammate, { projectId: 'shop-1', label: 'Mine' }), { ok: false, error: OWNER_ONLY })
+  assert.deepEqual(await changeIdentity(teammate, { projectId: 'shop-1', label: 'Mine' }), { ok: false, error: "Only @suleimansh or @ana changes a project's name, description, logo and repos." })
   assert.deepEqual(await shop(), record)
-  const teamOwner = computerRpcHost({ settings, caller: { login: 'suleimansh', owner: true, teamOwner: 'suleimansh' } })
+  const teamOwner = computerRpcHost({ settings, caller: { login: 'ana', owner: true, owners: ['suleimansh', 'ana'] } })
   assert.deepEqual(await identityRights(teamOwner, {}), { mayChange: true })
   assert.deepEqual(await identityRights(owner, {}), { mayChange: true })
   assert.deepEqual(await changeIdentity(teamOwner, { projectId: 'shop-1', label: 'Shop' }), { ok: true })

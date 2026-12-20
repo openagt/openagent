@@ -91,7 +91,7 @@ test("a run that works as an account is recorded under the person who started it
 test('on a machine shared by a team, a run is recorded under its person, as GitHub knows them, not under the machine’s git user', async () => {
   const { root, cleanup } = await repo('Machine@Example.com')
   try {
-    const startedFor = { login: 'suleimansh', id: 13323859, owner: false, teamOwner: 'nitedani' }
+    const startedFor = { login: 'suleimansh', id: 13323859, owner: false, owners: ['nitedani'] }
     assert.equal((await writeRun(root, card(R1, { caller: { runner: { host: 'h', startedFor } } }), [])).ok, true)
     assert.equal((await writeRun(root, card(R2), [])).ok, true)
     assert.deepEqual((await listRuns(root)).map(c => [c.id, c.person]), [

@@ -62,7 +62,7 @@ test("put writes a design into the project's data, not the repository: design.js
     // Picked by the person; the agent puts its design.json again, saying nothing of where it stands.
     const picked = await run(root, ['pick', FOLDER, 'b'])
     assert.equal(picked.json.design.picked, 'b.html')
-    const again = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify({ ...DESIGN, title: 'Checkout page, again' }), { AGENT_ID: 'run-2', [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: true, teamOwner: 'octo' }) })
+    const again = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify({ ...DESIGN, title: 'Checkout page, again' }), { AGENT_ID: 'run-2', [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: true, first: true, owners: ['octo'] }) })
     assert.equal(again.json.design.status, 'picked', 'the pick is kept')
     assert.equal(again.json.design.session, 'run-1', 'and so is the session that made it')
     assert.equal(again.json.design.made, written.made)
@@ -96,7 +96,7 @@ test("a session's puts are noted, each with its file and when, wherever its comm
 test('who asked is the caller on a machine shared by a team', async () => {
   const { root, cleanup } = await repo()
   try {
-    const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: false, teamOwner: 'boss' }) })
+    const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { [CALLER_ENV]: JSON.stringify({ login: 'octo', owner: false, owners: ['boss'] }) })
     assert.equal(put.json.design.asked, 'octo')
   } finally {
     await cleanup()

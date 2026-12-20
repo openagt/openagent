@@ -181,7 +181,7 @@ test('a page is told who it is: nobody on a machine of one person, its GitHub si
   const dir = await mkdtemp(join(tmpdir(), 'live-'))
   const alone = await serving(dir)
   const signedIn: TeamGate = {
-    admits: async () => ({ admitted: true, caller: { login: 'rom', name: 'Rom', avatar: 'https://avatars.example/rom', owner: false, teamOwner: 'sul' } }),
+    admits: async () => ({ admitted: true, caller: { login: 'rom', name: 'Rom', avatar: 'https://avatars.example/rom', owner: false, owners: ['sul'] } }),
     handle: async () => {},
   }
   const team = await serving(dir, signedIn)
@@ -220,7 +220,7 @@ test("a cursor's name is who its page signed in as, whatever the page says; a pa
   const dir = await mkdtemp(join(tmpdir(), 'live-'))
   const people: Record<string, { login: string; name: string }> = { rom: { login: 'rom', name: 'Rom' }, sam: { login: 'sam', name: 'Sam' } }
   const gate: TeamGate = {
-    admits: async req => ({ admitted: true, caller: { ...people[String(req.headers['x-who'])]!, owner: false, teamOwner: 'sul' } }),
+    admits: async req => ({ admitted: true, caller: { ...people[String(req.headers['x-who'])]!, owner: false, owners: ['sul'] } }),
     handle: async () => {},
   }
   const team = await serving(dir, gate)

@@ -146,7 +146,7 @@ async function sessionsWaiting(home: string, projects: readonly ProjectSummary[]
  * An item about a run a teammate started, its words opened with whose it is ("Rom · Needs merge"),
  * on a machine shared by a team: the list is everyone's, and a row of someone else's session read
  * as one's own. Who a run is for is the caller it was started for, on its record; a run with none
- * is from before Team mode, the team owner's. On a machine of one person (no caller) every run is
+ * is from before Team mode, every owner's. On a machine of one person (no caller) every run is
  * theirs, and nothing is said.
  */
 function whoseWords(runs: readonly AgentMeta[], viewer: TeamCaller | undefined): <T extends Attention>(item: T) => T {
@@ -155,7 +155,7 @@ function whoseWords(runs: readonly AgentMeta[], viewer: TeamCaller | undefined):
     if (!viewer || !run) return item
     const startedFor = run.options?.caller
     if (startedFor ? sameLogin(startedFor.login, viewer.login) : viewer.owner) return item
-    const who = startedFor?.name?.trim().split(/\s+/)[0] || (startedFor?.login ?? viewer.teamOwner)
+    const who = startedFor?.name?.trim().split(/\s+/)[0] || (startedFor?.login ?? (viewer.owners.length === 1 ? viewer.owners[0] : 'Owners'))
     return { ...item, words: `${who} · ${item.words}` }
   }
 }

@@ -7,8 +7,8 @@ import { asCaller, currentCaller } from './caller.js'
 // Who a request is for reaches what it calls, and a run it starts is for the one signed in: never
 // for whom a page says.
 
-const DANI: TeamCaller = { login: 'nitedani', owner: true, teamOwner: 'nitedani' }
-const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, teamOwner: 'nitedani' }
+const DANI: TeamCaller = { login: 'nitedani', owner: true, first: true, owners: ['nitedani'] }
+const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
 
 test('the caller reaches what the request calls, now or later, and nothing outside it', async () => {
   assert.equal(currentCaller(), undefined)

@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { fromLine } from './who.js'
 
-const SULEIMAN = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, teamOwner: 'suleimansh' }
+const SULEIMAN = { login: 'suleimansh', name: 'Suleiman Shahbari', id: 13323859, owner: true, owners: ['suleimansh'] }
 const ROM = { login: 'brillout', name: 'Rom' }
 
 test("a message says who it is from when that is not whom the session was started for, and in a session nobody started, always: its commits name the humans who prompted them (#2941)", () => {

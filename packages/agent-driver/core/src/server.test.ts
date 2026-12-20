@@ -67,8 +67,8 @@ test("each teammate's launcher keeps their model and effort across a restart, in
   try {
     const host = () => computerRpcHost({ settings: settingsIn(chainStore([filesystem.hooks['store.backend']!])) })
     const before = host()
-    const rom = { login: 'rom', owner: true, teamOwner: 'rom' }
-    const suleiman = { login: 'suleimansh', owner: false, teamOwner: 'rom' }
+    const rom = { login: 'rom', owner: true, first: true as const, owners: ['rom'] }
+    const suleiman = { login: 'suleimansh', owner: false, owners: ['rom'] }
     const fable = { driver: 'claude-code', model: 'fable', effort: 'medium' }
     const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
     await before.settings.set(PROFILES, [{ id: 'review', name: 'Review', options: { 'agent-driver': fable } }])

@@ -79,7 +79,7 @@ test("what a press did is written down on a run by its id alone, as a module's f
 test("what a press did goes in the run's log by whoever pressed it, the call's caller; a string that is no run's id, or no words, writes nothing", async () => {
   const noted: unknown[][] = []
   const host = (): ReturnType<typeof serverHost> => serverHost('/p', SETTINGS, { ...NO_RUNS, note: async (...args) => void noted.push(args) })
-  await asCaller({ login: 'brillout', name: 'Rom', owner: false, teamOwner: 'suleimansh' }, () => host().note('r1', 'Branch pushed'))
+  await asCaller({ login: 'brillout', name: 'Rom', owner: false, owners: ['suleimansh'] }, () => host().note('r1', 'Branch pushed'))
   await host().note('r2', 'Merged into main')
   await host().note('../etc', 'Branch pushed')
   await host().note('r3', '  ')

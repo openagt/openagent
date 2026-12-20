@@ -60,7 +60,7 @@ describe('PersonMenu on a computer shared by a team', () => {
     // The shell reads the person signed in (`onPerson`); the team says where they are signed in, for Sign out.
     onPerson.mockResolvedValue({ name: 'Suleiman Shahbari', login: 'suleimansh', team: true })
     const { TeamContext } = await import('../lib/team.js')
-    const team = { on: true as const, name: 'experiment', owner: { login: 'nitedani', id: 1 }, person: { login: 'suleimansh', id: 2, name: 'Suleiman Shahbari' }, members: [] }
+    const team = { on: true as const, name: 'experiment', owners: [{ login: 'nitedani', id: 1 }], person: { login: 'suleimansh', id: 2, name: 'Suleiman Shahbari' }, members: [] }
     render(
       <TeamContext.Provider value={{ team, reload: async () => {} }}>
         <PersonMenu />

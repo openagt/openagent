@@ -59,7 +59,7 @@ test('a profile with no name keeps the name the person set, and one with no pict
 })
 
 test('on a machine shared by a team, nobody signed in changes the name and picture kept here: theirs are GitHub’s', async () => {
-  const host = { ...computer(), caller: { login: 'brillout', owner: false, teamOwner: 'suleimansh' } }
+  const host = { ...computer(), caller: { login: 'brillout', owner: false, owners: ['suleimansh'] } }
   await assert.rejects(async () => saveName(host, { name: 'Rom' }), /your name and picture are your GitHub account’s/)
   await assert.rejects(async () => removePicture(host, {}), /GitHub account’s/)
   await assert.rejects(async () => github({}).copy(host, { login: 'brillout' }), /GitHub account’s/)

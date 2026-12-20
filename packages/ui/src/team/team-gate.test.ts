@@ -113,7 +113,7 @@ test('turning it on is signing in: the one who signs in owns it, and this browse
     // The file keeps a hash of the key, never the key.
     assert.ok(!(await readFile(r.file, 'utf8')).includes(done.setCookie!.split(';')[0]!.split('=')[1]!))
     const cookie = done.setCookie!.split(';')[0]!
-    assert.deepEqual((await r.call('/_team/me', { cookie })).json, { on: true, name: computerName(), owner: DANI, person: DANI, members: [] })
+    assert.deepEqual((await r.call('/_team/me', { cookie })).json, { on: true, name: computerName(), owners: [DANI], person: DANI, owner: true, first: true, members: [] })
   } finally {
     await r.close()
   }
@@ -134,7 +134,7 @@ test('Team mode on: what the dashboard knows answers only a browser signed in, o
     assert.equal((await r.call('/_images/a.png', { cookie: cookie! })).status, 200)
     assert.equal((await r.call('/_bridge/x')).status, 200)
     // Who is not signed in sees only that it is on, and whose it is.
-    assert.deepEqual((await r.call('/_team/me')).json, { on: true, name: computerName(), owner: DANI })
+    assert.deepEqual((await r.call('/_team/me')).json, { on: true, name: computerName(), owners: [DANI] })
     // A program of this computer's shows the file's key.
     const { localKey } = await readTeam(r.file)
     assert.notEqual((await r.call(RPC, { body: [], headers: { authorization: `Bearer ${localKey}` } })).status, 401)
@@ -156,8 +156,8 @@ test('whom a page may be opened by: nobody named with Team mode off; with it on,
     assert.deepEqual((await pageCallers(store, r.now)).map(caller => caller?.login), ['nitedani'])
     await r.signIn(SULEIMAN)
     assert.deepEqual(await pageCallers(store, r.now), [
-      { login: 'nitedani', name: 'Dani', id: 1, owner: true, teamOwner: 'nitedani' },
-      { login: 'suleimansh', name: 'Suleiman', id: 2, owner: false, teamOwner: 'nitedani' },
+      { login: 'nitedani', name: 'Dani', id: 1, owner: true, first: true, owners: ['nitedani'] },
+      { login: 'suleimansh', name: 'Suleiman', id: 2, owner: false, owners: ['nitedani'] },
     ])
     // The owner stays: a program of this computer's calls as them.
     r.tick(40 * 24 * 60 * 60 * 1000)
@@ -171,7 +171,7 @@ test('only the people the owner added sign in; removed, they are out at once', a
   const r = await rig()
   try {
     const owner = (await r.signIn(DANI, true)).cookie!
-    assert.deepEqual((await r.signIn(JO)).wait, { state: 'not-member', login: 'jo-dev', owner: 'nitedani' })
+    assert.deepEqual((await r.signIn(JO)).wait, { state: 'not-member', login: 'jo-dev', owners: ['nitedani'] })
     assert.deepEqual((await r.call('/_team/members/add', { body: { login: '@SuleimanSh' }, cookie: owner })).json, { ok: true })
     assert.deepEqual((await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: owner })).json, { error: '@suleimansh is on the team already.' })
     assert.deepEqual((await r.call('/_team/members/add', { body: { login: 'not a login' }, cookie: owner })).json, { error: '"not a login" is no GitHub username.' })
@@ -192,6 +192,59 @@ test('only the people the owner added sign in; removed, they are out at once', a
   }
 })
 
+test('an owner makes a teammate an owner, who then changes the team, and a member again; a member makes nobody one', async () => {
+  const r = await rig()
+  try {
+    const first = (await r.signIn(DANI, true)).cookie!
+    await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: first })
+    await r.call('/_team/members/add', { body: { login: 'jo-dev' }, cookie: first })
+    const suleiman = (await r.signIn(SULEIMAN)).cookie!
+    const role = (login: string, owner: unknown, cookie: string) => r.call('/_team/members/role', { body: { login, owner }, cookie })
+    const me = async (cookie: string) => (await r.call('/_team/me', { cookie })).json as Extract<TeamState, { on: true }>
+    assert.deepEqual(await role('suleimansh', true, suleiman), { status: 403, setCookie: undefined, json: { error: 'Only @nitedani changes the team.' } })
+    assert.deepEqual((await role('SuleimanSh', true, first)).json, { ok: true })
+    const made = await me(suleiman)
+    assert.deepEqual([made.owner, made.first, made.owners.map(o => o.login)], [true, undefined, ['nitedani', 'suleimansh']])
+    assert.deepEqual(made.members?.map(m => [m.login, m.owner]), [['suleimansh', true], ['jo-dev', undefined]])
+    // The owner made adds, removes and makes owners in turn.
+    assert.deepEqual((await role('jo-dev', true, suleiman)).json, { ok: true })
+    assert.deepEqual((await role('jo-dev', false, suleiman)).json, { ok: true })
+    assert.deepEqual((await r.call('/_team/members/remove', { body: { login: 'jo-dev' }, cookie: suleiman })).json, { ok: true })
+    assert.deepEqual((await role('jo-dev', true, suleiman)).json, { error: '@jo-dev is not on the team.' })
+    assert.deepEqual((await role('suleimansh', 'yes', first)).json, { error: 'Say whether they are an owner.' })
+    // A member again, they change nothing.
+    assert.deepEqual((await role('suleimansh', false, first)).json, { ok: true })
+    assert.equal((await me(suleiman)).owner, undefined)
+    assert.equal((await role('suleimansh', true, suleiman)).status, 403)
+  } finally {
+    await r.close()
+  }
+})
+
+test('the first owner stays one, signed in, whatever another owner asks, and alone turns Team mode off; on again, whoever was an owner still is', async () => {
+  const r = await rig()
+  try {
+    const first = (await r.signIn(DANI, true)).cookie!
+    await r.call('/_team/members/add', { body: { login: 'suleimansh' }, cookie: first })
+    await r.call('/_team/members/role', { body: { login: 'suleimansh', owner: true }, cookie: first })
+    const suleiman = (await r.signIn(SULEIMAN)).cookie!
+    const stays = { error: '@nitedani turned Team mode on, and stays its first owner.' }
+    assert.deepEqual((await r.call('/_team/members/remove', { body: { login: 'NiteDani' }, cookie: suleiman })).json, stays)
+    assert.deepEqual((await r.call('/_team/members/role', { body: { login: 'nitedani', owner: false }, cookie: suleiman })).json, stays)
+    assert.notEqual((await r.call(RPC, { body: [], cookie: first })).status, 401)
+    const off = await r.call('/_team/off', { body: {}, cookie: suleiman })
+    assert.deepEqual([off.status, off.json], [403, { error: 'Only @nitedani turns Team mode off.' }])
+    assert.deepEqual((await r.call('/_team/off', { body: {}, cookie: first })).json, { ok: true })
+    // Suleiman turns it on: the first owner now, and Dani an owner still.
+    await r.signIn(SULEIMAN, true)
+    const team = await readTeam(r.file)
+    assert.equal(team.owner?.login, 'suleimansh')
+    assert.deepEqual(team.members.map(m => [m.login, m.owner, m.person]), [['nitedani', true, DANI]])
+  } finally {
+    await r.close()
+  }
+})
+
 test('signed out, the browser is out; turned off, the dashboard is open again and the people added are kept', async () => {
   const r = await rig()
   try {
@@ -204,7 +257,8 @@ test('signed out, the browser is out; turned off, the dashboard is open again an
     assert.deepEqual((await r.call('/_team/off', { body: {}, cookie: owner })).json, { ok: true })
     assert.notEqual((await r.call(RPC, { body: [] })).status, 401)
     const team = await readTeam(r.file)
-    assert.deepEqual([team.on, team.sessions.length, team.members.map(m => m.login)], [false, 0, ['suleimansh']])
+    assert.deepEqual([team.on, team.sessions.length, team.members.map(m => m.login)], [false, 0, ['nitedani', 'suleimansh']])
+    assert.deepEqual(team.members.map(m => m.owner === true), [true, false], 'who was an owner stays one')
   } finally {
     await r.close()
   }

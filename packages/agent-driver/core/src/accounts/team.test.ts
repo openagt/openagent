@@ -15,8 +15,8 @@ import { forReaders, lasting, markOptions } from '../engine/records.js'
 // from before Team mode the team owner's, and its owner shares it or not. A person sees, changes
 // and runs on theirs and the shared ones.
 
-const DANI: TeamCaller = { login: 'nitedani', owner: true, teamOwner: 'nitedani' }
-const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, teamOwner: 'nitedani' }
+const DANI: TeamCaller = { login: 'nitedani', owner: true, first: true, owners: ['nitedani'] }
+const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
 const NOW = Date.parse('2026-12-10T15:00:00.000Z')
 const HOUR = 60 * 60_000
 
@@ -41,10 +41,10 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
     seed(path)
     const names = (caller?: TeamCaller) => shownAccounts(readAccounts(path), caller).map(a => [a.name, a.of, a.mine])
     assert.deepEqual(names(DANI), [
-      ['This computer', 'nitedani', true],
-      ['Dani 2', 'nitedani', true],
+      ['This computer', "@nitedani's", true],
+      ['Dani 2', "@nitedani's", true],
     ])
-    assert.deepEqual(names(SULEIMAN), [['Suleiman', 'suleimansh', true]])
+    assert.deepEqual(names(SULEIMAN), [['Suleiman', "@suleimansh's", true]])
     // On a machine of one person, every account, as before.
     assert.deepEqual(names(), [
       ['This computer', undefined, undefined],
@@ -54,12 +54,24 @@ test('a person sees their accounts and the shared ones, each saying whose; the o
     shareAccount('This computer', true, DANI, path)
     // In the order their runs try them: their own, then the shared ones.
     assert.deepEqual(names(SULEIMAN), [
-      ['Suleiman', 'suleimansh', true],
-      ['This computer', 'nitedani', false],
+      ['Suleiman', "@suleimansh's", true],
+      ['This computer', "@nitedani's", false],
     ])
     assert.throws(() => shareAccount('This computer', false, SULEIMAN, path), /no account of yours named This computer/)
     shareAccount('This computer', false, DANI, path)
     assert.deepEqual(accountsFor(readAccounts(path), SULEIMAN).map(a => a.name), ['Suleiman'])
+  }))
+
+test("made an owner, a teammate has the computer's own accounts too: they change them, and their runs take them after the ones they added", () =>
+  inDir(async env => {
+    const path = accountsPath('claude', env)
+    seed(path)
+    const made: TeamCaller = { login: 'suleimansh', owner: true, owners: ['nitedani', 'suleimansh'] }
+    assert.deepEqual(accountsOfRun(path, made).map(a => a.name), ['Suleiman', 'This computer'])
+    shareAccount('This computer', true, made, path)
+    const member: TeamCaller = { login: 'jo-dev', owner: false, owners: made.owners }
+    assert.deepEqual(shownAccounts(readAccounts(path), member).map(a => [a.name, a.of, a.mine]), [['This computer', "the owners'", false]])
+    assert.throws(() => shareAccount('Dani 2', true, made, path), /no account of yours named Dani 2/)
   }))
 
 test('a run takes only its person’s accounts and the shared ones', () =>
@@ -88,7 +100,7 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
     assert.deepEqual(listed.claude.map(a => a.name), ['Suleiman'])
     const refused = await run(['remove', 'claude', 'Dani 2'], SULEIMAN)
     assert.deepEqual([refused.code, refused.err], [1, ['That claude account is someone else’s: only they change it.']])
-    assert.equal((await run(['logout', 'claude'], SULEIMAN)).err[0], 'That claude account is the team owner’s: only they change it.')
+    assert.equal((await run(['logout', 'claude'], SULEIMAN)).err[0], "That claude account is @nitedani's: only they change it.")
     const shared = await run(['share', 'claude', 'Suleiman', 'on'], SULEIMAN)
     assert.equal(shared.code, 0)
     assert.equal(readAccounts(accountsPath('claude', env)).find(a => a.name === 'Suleiman')?.shared, true)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { CircleAlert, Loader2 } from 'lucide-react'
+import { anyOwner } from '@openagt/hooks'
 import { Button, buttonVariants } from './ui/button.js'
 import { cn } from '../lib/utils.js'
 import { CopyButton } from './ui/copy-button.js'
@@ -7,7 +8,7 @@ import { useSignIn, type TeamState } from '../lib/team.js'
 
 // Signing in with GitHub (Team mode, src/team/team-gate.ts): the page a browser not signed in gets
 // on a shared machine (his pick 1A: a page of its own, nothing of the dashboard behind it), and
-// the same steps where the owner turns Team mode on (Settings › Team). GitHub's device sign-in: a
+// the same steps where its first owner turns Team mode on (Settings › Team). GitHub's device sign-in: a
 // press asks for a code, copies it and opens GitHub's page, where it is pasted; this page goes on
 // by itself once GitHub says yes.
 
@@ -36,7 +37,6 @@ export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }
           onDone={done}
           title={`Sign in to ${team.name}`}
           words="This OpenAgent is shared with a team. Sign in to see your sessions."
-          owner={team.owner.name ?? team.owner.login}
         />
       </div>
     </main>
@@ -45,14 +45,13 @@ export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }
 
 /**
  * The steps: the press, GitHub's code while it waits, and how it ended when it did not sign in.
- * `turnOn`: asked to turn Team mode on, whoever signs in owns it.
+ * `turnOn`: asked to turn Team mode on, whoever signs in is its first owner.
  */
 export function SignInSteps({
   turnOn,
   onDone,
   title,
   words,
-  owner,
   onCancel,
   start: align = 'center',
 }: {
@@ -60,7 +59,6 @@ export function SignInSteps({
   onDone: () => void
   title: string
   words: string
-  owner?: string
   onCancel?: () => void
   /** `'start'`: lined up on the left, as in Settings; the page of its own centres them. */
   start?: 'center' | 'start'
@@ -100,7 +98,7 @@ export function SignInSteps({
       <div role="alert" className={column}>
         <p className={titled}>@{end.login} isn’t on this computer’s team</p>
         <p className="text-sm text-muted-foreground">
-          Ask {owner ?? `@${end.owner}`} (@{end.owner}) to add <b className="font-medium text-foreground">{end.login}</b> in Settings › Team, then sign in again.
+          Ask {anyOwner(end.owners)} to add <b className="font-medium text-foreground">{end.login}</b> in Settings › Team, then sign in again.
         </p>
         <Button className="w-full" size="lg" onClick={() => void start()}>
           <GitHubMark className="size-4" />

@@ -15,8 +15,8 @@ import { provideTestContext } from './test-context.js'
 // What a page asks first is asked as the dashboard comes up, for each person who may open one: the
 // first page after a start finds it read.
 
-const OWNER: TeamCaller = { login: 'nitedani', owner: true, teamOwner: 'nitedani' }
-const MATE: TeamCaller = { login: 'suleimansh', owner: false, teamOwner: 'nitedani' }
+const OWNER: TeamCaller = { login: 'nitedani', owner: true, first: true, owners: ['nitedani'] }
+const MATE: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
 
 test("a page's first reads are asked ahead for each person in turn, as their page asks them; a read that fails stops nothing", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'openagent-read-ahead-'))

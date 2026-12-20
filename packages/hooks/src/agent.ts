@@ -1012,7 +1012,7 @@ export interface AgentAccount {
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
   windowsAt?: number
-  /** On a machine shared by a team, who added it, by GitHub username; none: from before, the team owner's. */
+  /** On a machine shared by a team, who added it, by GitHub username; none: from before, every owner's. */
   owner?: string
   /** Shared with the team by its owner: everyone's runs may use it. */
   shared?: true
