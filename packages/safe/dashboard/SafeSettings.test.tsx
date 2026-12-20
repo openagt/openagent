@@ -4,24 +4,27 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { SetUpAsks, VmRead, WarningsRead } from './calls.js'
 import safe from './index.js'
-import { SafePage } from './SafePage.js'
+import { SafeBanner } from './SafeBanner.js'
+import { SafeSettings } from './SafeSettings.js'
 
 // The package's server part as a test answers it.
 let warnings: WarningsRead
 let vm: VmRead
 let asks: SetUpAsks
 let unpushed: { lines?: string[] }
-const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => {
+const answer = async (name: string, _input: object): Promise<ModuleCallResult> => {
   const output = name === 'warnings' ? warnings : name === 'vm' ? vm : name === 'setUpAsks' ? asks : name === 'unpushed' ? unpushed : { ok: true }
   return { ok: true, output }
-})
+}
+const callComputer = vi.fn(answer)
 
 const room = { cpus: 8, memory: 16, freeDisk: 300 }
 
 beforeEach(() => {
   forgetRemembered()
   localStorage.clear()
-  callComputer.mockClear()
+  callComputer.mockReset()
+  callComputer.mockImplementation(answer)
   warnings = { items: [], whole: true, safeMode: true }
   vm = { vm: 'none', answers: false, room }
   asks = { size: { cpus: 4, memory: 8, disk: 100 } }
@@ -29,12 +32,12 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
-const render = () => renderWithHost(<SafePage />, fakeHost('@openagt/safe', { callComputer }))
+const render = () => renderWithHost(<SafeSettings />, fakeHost('@openagt/safe', { callComputer }))
 const calls = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 
-test('the module adds the page /safe, named Safe', () => {
+test("the module adds the entry Safe to Settings, after Accounts and Team, and no page of its own", () => {
   const [view] = safe.hooks['ui.view'] ?? []
-  expect(view?.place === 'app.page' && [view.id, view.label]).toEqual(['safe', 'Safe'])
+  expect(view?.place === 'settings.section' && [view.id, view.title, view.order]).toEqual(['safe', 'Safe', 43])
 })
 
 test('on top, how the computer stands; under it every warning, the critical ones first, each with how to end it', async () => {
@@ -62,15 +65,50 @@ test('"Check again" asks every check to look now', async () => {
   render()
   expect((await screen.findByRole('status')).textContent).toBe('✅No warnings')
   fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
-  await waitFor(() => expect(calls('warnings')).toContainEqual({ again: true }))
+  await waitFor(() => expect(calls('warnings')).toContainEqual({ page: true, again: true }))
 })
 
-test('with Safe Mode off nothing is checked, and its switch turns it on', async () => {
-  warnings = { items: [], whole: true, safeMode: false }
+const GH = { id: 'gh:me', critical: true as const, words: 'Agents can use @me' }
+const ONLY_HERE = 'Switch Safe Mode on to see critical warnings across every page, not only here.'
+
+test('with Safe Mode off this computer is checked all the same, and its switch, turned on, looks at everything now', async () => {
+  warnings = { items: [GH], whole: true, safeMode: false }
   render()
-  expect((await screen.findByRole('status')).textContent).toBe('⚪Safe Mode is off: nothing is checked')
+  expect((await screen.findByRole('status')).textContent).toBe('🛑1 critical warning')
+  expect(calls('warnings')).toEqual([{ page: true }])
+  expect(screen.getByText(ONLY_HERE)).toBeTruthy()
+  warnings = { ...warnings, safeMode: true }
   fireEvent.click(screen.getByRole('switch', { name: 'Safe Mode' }))
   await waitFor(() => expect(calls('setSafeMode')).toEqual([{ on: true }]))
+  await waitFor(() => expect(calls('warnings')).toContainEqual({ page: true, again: true }))
+  await waitFor(() => expect(screen.queryByText(ONLY_HERE)).toBeNull())
+})
+
+test('Safe Mode switched off asks for no new look, and the red bar goes with it', async () => {
+  warnings = { items: [GH], whole: true, safeMode: true }
+  const withBar = (
+    <>
+      <SafeBanner shown={() => {}} pinned={false} />
+      <SafeSettings />
+    </>
+  )
+  renderWithHost(withBar, fakeHost('@openagt/safe', { callComputer }))
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  const toggle = screen.getByRole('switch', { name: 'Safe Mode' })
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
+  // What the server answers the red bar with Safe Mode off: none of GitHub's.
+  callComputer.mockImplementation(async (name, input) => ({ ok: true, output: name === 'warnings' ? { ...warnings, safeMode: false, items: 'page' in input ? [GH] : [] } : name === 'vm' ? vm : { ok: true } }))
+  fireEvent.click(toggle)
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+  expect(screen.getByRole('status').textContent).toBe('🛑1 critical warning')
+  expect(calls('warnings').some(input => 'again' in input)).toBe(false)
+})
+
+test("the VM's own critical warning, on every page whatever Safe Mode says, is not said to show only here", async () => {
+  warnings = { items: [{ id: 'outside-vm', critical: true, words: "Agents you run here don't run in the VM.", bar: 'NOT SAFE' }], whole: true, safeMode: false, vm: 'on' }
+  render()
+  expect((await screen.findByRole('status')).textContent).toBe('🛑1 critical warning')
+  expect(screen.queryByText(ONLY_HERE)).toBeNull()
 })
 
 test('the VM switch opens the set-up: half of the computer, changeable, the password once, and a recommendation under 4 GB of memory', async () => {
@@ -121,18 +159,18 @@ test('a VM has its presses, and deleting it lists first the work in it that is p
   await waitFor(() => expect(calls('remove')).toEqual([{}]))
 })
 
-test('in the VM, the page says agents are in one, with no switch for it', async () => {
+test('in the VM, it says agents are in one, with no switch for it', async () => {
   warnings = { items: [], whole: true, safeMode: true, vm: 'inside' }
   render()
   expect(await screen.findByText(/This OpenAgent runs in a VM/)).toBeTruthy()
   expect(screen.queryByRole('switch', { name: 'VM' })).toBeNull()
 })
 
-test("while the VM is on, the page recommends switching the computer's own automations off on their page, and switches nothing itself", async () => {
+test("while the VM is on, it recommends switching the computer's own automations off on their page, and switches nothing itself", async () => {
   warnings = { items: [], whole: true, safeMode: true, vm: 'on' }
   vm = { vm: 'on', answers: true, room, size: { cpus: 4, memory: 8, disk: 100 } }
   const host = fakeHost('@openagt/safe', { callComputer })
-  renderWithHost(<SafePage />, host)
+  renderWithHost(<SafeSettings />, host)
   const said = await screen.findByText(/Your automations on this computer still start agents here, outside the VM\. We recommend switching them off on the page/)
   expect(said.textContent).toBe('Your automations on this computer still start agents here, outside the VM. We recommend switching them off on the page Automations, and setting them up again in the VM.')
   const link = within(said).getByRole('link', { name: 'Automations' })

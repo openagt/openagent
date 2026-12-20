@@ -1,7 +1,7 @@
 import type { Doing, Step } from './calls.js'
 
-// The VM's steps and doings, in the page's words: the same as the command's (`../src/vm.ts`), which
-// the page does not load, as it holds Node's own modules.
+// The VM's steps and doings, in Settings › Safe's words: the same as the command's (`../src/vm.ts`), which
+// the dashboard does not load, as it holds Node's own modules.
 
 export const STEP_WORDS: Record<Step, string> = {
   needs: 'Installing what the VM needs',

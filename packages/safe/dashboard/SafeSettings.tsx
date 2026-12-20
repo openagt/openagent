@@ -1,22 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { Badge, Button, FixPress, InlineMarkdown, Page, Panel, PanelGroup, PanelRow, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Badge, Button, FixPress, InlineMarkdown, Panel, PanelGroup, PanelRow, SettingsSection, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
 import { DOING_WORDS, STEP_WORDS } from './steps.js'
 import { useWarnings } from './warnings.js'
 
-// The page `/safe`: how this computer stands, the two switches (Safe Mode, the VM), then every
+// Settings › Safe: how this computer stands, the two switches (Safe Mode, the VM), then every
 // warning, the critical ones first, each with how to end it, and "Check again".
 
 /** How often the VM is read again: often while something is done with it. */
 const VM_BUSY_MS = 1_500
 const VM_MS = 10_000
 
-export function SafePage() {
+export function SafeSettings() {
   const host = useModuleHost()
-  const { read, looking, look } = useWarnings()
+  const { read, looking, look, reload } = useWarnings()
   const [vmEvery, setVmEvery] = useState(VM_MS)
   const vm = usePolled<VmRead | null>(() => server(host).vm({}), null, vmEvery, [], { remember: 'safe:vm' })
   const busy = vm.value?.doing !== undefined
@@ -27,19 +27,18 @@ export function SafePage() {
   }, [read, host])
   const inVm = read?.vm === 'inside'
   return (
-    <Page title="Safe" description="What your agents can reach on this computer, and what keeps them out.">
-      <div className="flex flex-col gap-8">
-        <Status read={read} />
-        <PanelGroup title="Protection">
-          <Panel>
-            <SafeModeRow read={read} onSwitched={look} />
-            {inVm ? <InVmRow /> : <VmRow vm={vm.value} reload={vm.reload} />}
-          </Panel>
-          {read?.vm === 'on' && <AutomationsRow />}
-        </PanelGroup>
-        <Warnings read={read} looking={looking} look={look} />
-      </div>
-    </Page>
+    <SettingsSection description="What your agents can reach on this computer, and what keeps them out.">
+      <Status read={read} />
+      <PanelGroup title="Protection">
+        <Panel>
+          {/* Switched on, everything is looked at now, SSH too; off, nothing new is asked. */}
+          <SafeModeRow read={read} onSwitched={on => (on ? look() : reload())} />
+          {inVm ? <InVmRow /> : <VmRow vm={vm.value} reload={vm.reload} />}
+        </Panel>
+        {read?.vm === 'on' && <AutomationsRow />}
+      </PanelGroup>
+      <Warnings read={read} looking={looking} look={look} />
+    </SettingsSection>
   )
 }
 
@@ -70,16 +69,19 @@ function Status({ read }: { read: WarningsRead | null }) {
       ? ['🛑', `${critical} critical warning${critical === 1 ? '' : 's'}`, 'text-danger']
       : others > 0
         ? ['⚠️', `${others} warning${others === 1 ? '' : 's'}`, 'text-warning']
-        : !read.safeMode
-          ? ['⚪', 'Safe Mode is off: nothing is checked', 'text-muted-foreground']
-          : read.whole
-            ? ['✅', 'No warnings', 'text-success']
-            : ['⚠️', 'Not everything could be checked', 'text-warning']
+        : read.whole
+          ? ['✅', 'No warnings', 'text-success']
+          : ['⚠️', 'Not everything could be checked', 'text-warning']
+  // One with words of its own for the red bar (the VM's) shows across every page whatever Safe Mode says.
+  const onlyHere = !read.safeMode && read.items.some(item => item.critical && item.bar === undefined)
   return (
-    <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
-      <span aria-hidden>{mark}</span>
-      {words}
-    </p>
+    <div className="space-y-1">
+      <p role="status" className={cn('flex items-center gap-2 text-base font-semibold', tone)}>
+        <span aria-hidden>{mark}</span>
+        {words}
+      </p>
+      {onlyHere && <p className="text-sm text-muted-foreground">Switch Safe Mode on to see critical warnings across every page, not only here.</p>}
+    </div>
   )
 }
 
@@ -99,7 +101,7 @@ function SwitchRow({ label, description, checked, disabled, onChange, under }: {
   )
 }
 
-function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitched: () => Promise<void> }) {
+function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitched: (on: boolean) => Promise<void> }) {
   const host = useModuleHost()
   const [saving, setSaving] = useState<boolean>()
   const [failed, setFailed] = useState<string>()
@@ -108,14 +110,13 @@ function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitch
     setFailed(undefined)
     const done = await server(host).setSafeMode({ on }).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }))
     if (!done.ok) setFailed(done.error)
-    // Switched on, everything is looked at now, SSH too.
-    await onSwitched()
+    else await onSwitched(on)
     setSaving(undefined)
   }
   return (
     <SwitchRow
       label="Safe Mode"
-      description="You're warned of what your agents can reach: GitHub accounts whose name doesn't end in -agent, your own logins on this computer, and what their accounts can access. Nothing is blocked."
+      description="Shows a red bar across every page while there is a critical warning: your agents can use an account of yours. Nothing is blocked."
       checked={saving ?? read?.safeMode ?? false}
       disabled={read === null || saving !== undefined}
       onChange={on => void switchTo(on)}
@@ -243,7 +244,7 @@ function Warnings({ read, looking, look }: { read: WarningsRead | null; looking:
     >
       {items.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">
-          {read === null ? 'Reading…' : !read.safeMode ? 'Switch Safe Mode on to check this computer.' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
+          {read === null ? 'Reading…' : read.whole ? 'Nothing was found that your agents should not reach.' : 'A check failed: Check again.'}
         </p>
       ) : (
         <Panel>

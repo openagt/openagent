@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { RpcComputerHost } from '@openagt/hooks/rpc'
-import { readSafety } from './safety.js'
-import { remove, resize, setSafeMode, setUp, start, stop } from './server.js'
+import { changeSafety, readSafety } from './safety.js'
+import { remove, resize, setSafeMode, setUp, start, stop, warnings } from './server.js'
 
 test("on a machine shared by a team, only its owner switches Safe Mode and sets up, starts, stops, resizes or deletes the VM", async () => {
   const member = { caller: { login: 'bob', owner: false, teamOwner: 'ann' } } as unknown as RpcComputerHost
@@ -11,4 +11,16 @@ test("on a machine shared by a team, only its owner switches Safe Mode and sets 
   const answers = await Promise.all([setSafeMode(member, { on: !before.safeMode }), setUp(member, { size, password: 'x' }), start(member, {}), stop(member, {}), resize(member, { size }), remove(member, {})])
   for (const answer of answers) assert.deepEqual(answer, { ok: false, error: 'Only @ann changes this.' })
   assert.deepEqual(readSafety(), before, 'nothing was changed')
+})
+
+test("with Safe Mode off, the red bar's read asks for no account and says the VM's warning; Settings › Safe's asks", async () => {
+  changeSafety({ safeMode: false, vm: 'on' })
+  let asked = 0
+  // Refused at the accounts, the first thing asked for: no look goes on to this computer's own logins.
+  const host = { accounts: { hosts: async () => (asked++, Promise.reject(new Error('refused'))) } } as unknown as RpcComputerHost
+  const bar = await warnings(host, {})
+  assert.deepEqual([bar.items.map(item => item.id), bar.whole, asked], [['outside-vm'], true, 0])
+  const page = await warnings(host, { page: true })
+  assert.deepEqual([page.items.map(item => item.id), page.whole, asked], [['outside-vm'], false, 1])
+  changeSafety({ vm: undefined })
 })

@@ -27,10 +27,10 @@ const render = () => {
 }
 
 test('the module puts its banner across the top of every page', () => {
-  expect((safe.hooks['ui.view'] ?? []).map(view => `${view.place} ${view.id}`)).toEqual(['app.page safe', 'app.banner critical'])
+  expect((safe.hooks['ui.view'] ?? []).map(view => `${view.place} ${view.id}`)).toEqual(['settings.section safe', 'app.banner critical'])
 })
 
-test('it says how many critical warnings there are, and opens the page that says how to fix them; nothing closes it', async () => {
+test('it says how many critical warnings there are, and opens Settings › Safe, which says how to fix them; nothing closes it', async () => {
   read = { items: [GH, { ...GH, id: 'ssh:ann' }, { id: 'browser:Chrome', words: 'Chrome is signed in to GitHub on this computer.' }], whole: true, safeMode: true }
   const { host, shown } = render()
   const bar = await screen.findByRole('alert')
@@ -38,13 +38,13 @@ test('it says how many critical warnings there are, and opens the page that says
   expect(within(bar).getByTitle('2 critical warnings: your agents can access your personal accounts.')).toBeTruthy()
   expect(shown).toHaveBeenLastCalledWith(true)
   expect(within(bar).queryAllByRole('button')).toHaveLength(0)
-  // A link to the page: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
+  // A link to the entry: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
   const press = within(bar).getByRole('link', { name: 'See how to fix it' })
-  expect(press.getAttribute('href')).toBe('/safe')
+  expect(press.getAttribute('href')).toBe('/settings/safe')
   fireEvent.click(press, { ctrlKey: true })
-  expect(host.openPage).not.toHaveBeenCalled()
+  expect(host.openSettings).not.toHaveBeenCalled()
   fireEvent.click(press)
-  expect(host.openPage).toHaveBeenCalledWith('safe')
+  expect(host.openSettings).toHaveBeenCalledWith('safe')
 })
 
 test('a warning with words of its own for the bar says them, its fix the press', async () => {

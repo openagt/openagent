@@ -5,11 +5,12 @@ import { HOST, readReach, type Reach } from './reach.js'
 import { isAgentLogin, readSafety, type Safety } from './safety.js'
 import type { Warning, WarningsArgs } from './warning.js'
 
-// What the page `/safe` and the red bar warn of: on a computer whose VM is on, that agents run
-// here; and while Safe Mode is on, every GitHub login agents can use here that is not one of their
-// own, each critical, and what their accounts were given. Nothing is blocked: it is said. OpenAgent's
-// accounts are the ones the modules say (`account.access`). Off, GitHub is not looked at. Every page
-// asks every few seconds, so each look is kept.
+// What Settings › Safe and the red bar warn of: on a computer whose VM is on, that agents run
+// here; and every GitHub login agents can use here that is not one of their own, each critical, and
+// what their accounts were given. Nothing is blocked: it is said. OpenAgent's accounts are the ones
+// the modules say (`account.access`). With Safe Mode off, GitHub is looked at for Settings › Safe
+// alone: the red bar is on every page and asks every few seconds, and would show none of it. Each
+// look is kept.
 
 /** What the warnings look with; a test gives its own. */
 export interface WarningsDeps {
@@ -89,8 +90,8 @@ export function githubWarnings(deps: Partial<WarningsDeps> = {}): (args: Warning
     if (!read) reached.set(login, (read = keptFor(() => reach(login, accounts).catch(() => ({ failed: true as const })), found => ('failed' in found ? OWN_FOUND_MS : REACH_MS), now)))
     return read
   }
-  return async ({ again = false }, accounts) => {
-    if (!readSafety().safeMode) return []
+  return async ({ again = false, page = false }, accounts) => {
+    if (!page && !readSafety().safeMode) return []
     const theirs = await logins(accounts)
     const [found, reaches] = await Promise.all([here(again), Promise.all(theirs.map(async login => ({ login, reach: await reachOf(login, accounts)(again) })))])
     return [

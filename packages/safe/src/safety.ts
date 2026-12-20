@@ -1,15 +1,15 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-// How this computer keeps agents away from the person's own accounts and files (the page
-// `/safe`): whether Safe Mode is on, and the virtual machine agents run in. One small file of the
+// How this computer keeps agents away from the person's own accounts and files (Settings ›
+// Safe): whether Safe Mode is on, and the virtual machine agents run in. One small file of the
 // computer's own beside the registry, as Team mode's: the dashboard, `openagent vm` and the VM's
 // service each read it, with no dashboard needed. Read at each ask: a switch holds from the next one
 // on, in every process.
 
 /** What the computer's safety file holds. */
 export interface Safety {
-  /** Safe Mode: what agents can reach here is looked at, and the red bar is up while they reach an account of the person's. */
+  /** Safe Mode: the red bar is up on every page while agents reach an account of the person's. */
   safeMode: boolean
   /**
    * The virtual machine agents run in: `on` and `off` are the computer's own word on the VM it
@@ -17,14 +17,14 @@ export interface Safety {
    * the VM itself, of the OpenAgent that runs there. Absent: this computer never had one.
    */
   vm?: 'on' | 'off' | 'deleted' | 'inside'
-  /** The page was opened once: the first steps hint at it no more. */
+  /** Settings › Safe was opened once: the first steps hint at it no more. */
   seen?: true
   /** The GitHub login an SSH key of the person's was last found to be, said until SSH is asked again (`own-logins.ts`). */
   sshLogin?: string
 }
 
 /**
- * Whether a login on a git host is an agent's: it ends in `-agent`. What Safe Mode asks of
+ * Whether a login on a git host is an agent's: it ends in `-agent`. What Safe asks of
  * OpenAgent's accounts, so a person's own login is never taken for their agent's.
  */
 export function isAgentLogin(login: string): boolean {

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import { sameLogin } from '@openagt/hooks'
 
-/** GitHub's host, the one Safe Mode looks at. */
+/** GitHub's host, the one Safe looks at. */
 export const HOST = 'github.com'
 
 /** The repositories an agent's account was given beyond the public ones everyone reads. */

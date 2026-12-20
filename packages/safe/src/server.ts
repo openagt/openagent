@@ -8,8 +8,8 @@ import { deleteVm, resizeVm, setUpVm, startVm, stopVm, thisMachine, unable, unpu
 import type { Warning } from './warning.js'
 import { githubWarnings, outsideVm } from './warnings.js'
 
-// safe's server part: what the page `/safe` reads and does. What it starts with the VM goes
-// on after the call answered, and the page follows it by reading the VM again.
+// safe's server part: what Settings › Safe reads and does. What it starts with the VM goes
+// on after the call answered, and Settings › Safe follows it by reading the VM again.
 
 export type { VmSize, Room } from './size.js'
 export type { VmState, Step, Doing } from './vm.js'
@@ -23,7 +23,7 @@ function refused(caller: TeamCaller | undefined): Pressed | undefined {
   return caller && !caller.owner ? { ok: false, error: `Only @${caller.teamOwner} changes this.` } : undefined
 }
 
-/** Switch Safe Mode on or off: what agents can reach here is looked at, and said, from now on. */
+/** Switch Safe Mode on or off: whether the critical warnings show as the red bar across every page. */
 export const setSafeMode = act(async (host: RpcComputerHost, { on }: { on: boolean }): Promise<Pressed> => {
   const no = refused(host.caller)
   if (no) return no
@@ -31,7 +31,7 @@ export const setSafeMode = act(async (host: RpcComputerHost, { on }: { on: boole
   return { ok: true }
 })
 
-/** What the page and the red bar read: every warning, the critical ones first, whether every check could look, and how this computer is kept. */
+/** What Settings › Safe and the red bar read: every warning, the critical ones first, whether every check could look, and how this computer is kept. */
 export interface WarningsRead extends Safety {
   items: Warning[]
   /** Every check looked: without it, "No warnings" is not said. */
@@ -40,10 +40,10 @@ export interface WarningsRead extends Safety {
 
 const github = githubWarnings()
 
-/** Every warning; with `again`, each check looks now rather than answer what it found before ("Check again"). */
-export const warnings = read(async (host: RpcComputerHost, { again }: { again?: boolean }): Promise<WarningsRead> => {
+/** Every warning. For the red bar, with Safe Mode off, the VM's alone; for Settings › Safe (`page`), all of them. With `again`, each check looks now rather than answer what it found before ("Check again"). */
+export const warnings = read(async (host: RpcComputerHost, { again, page }: { again?: boolean; page?: boolean }): Promise<WarningsRead> => {
   const safety = readSafety()
-  const looked = await github(again === true ? { again: true } : {}, host.accounts).then(
+  const looked = await github({ ...(again === true ? { again: true } : {}), ...(page === true ? { page: true } : {}) }, host.accounts).then(
     items => ({ items, whole: true }),
     () => ({ items: [] as Warning[], whole: false }),
   )
@@ -51,7 +51,7 @@ export const warnings = read(async (host: RpcComputerHost, { again }: { again?: 
   return { ...safety, items: [...items.filter(item => item.critical), ...items.filter(item => !item.critical)], whole: looked.whole }
 })
 
-/** The page was opened: the first steps stop hinting at it. */
+/** Settings › Safe was opened: the first steps stop hinting at it. */
 export const opened = act(async (_host: RpcComputerHost, _input: object): Promise<Pressed> => {
   if (!readSafety().seen) changeSafety({ seen: true })
   return { ok: true }
@@ -84,7 +84,7 @@ export const setUpAsks = read(async (_host: RpcComputerHost, _input: object): Pr
   return { size: proposedSize(room), ...(needs && !(await asksNoPassword()) ? { password: needs.words } : {}) }
 })
 
-/** Start setting the VM up: the page follows its steps. The password is handed to `sudo` and kept nowhere. */
+/** Start setting the VM up: Settings › Safe follows its steps. The password is handed to `sudo` and kept nowhere. */
 export const setUp = act(async (host: RpcComputerHost, { size, password }: { size: VmSize; password?: string }): Promise<Pressed> => {
   const no = refused(host.caller)
   if (no) return no
