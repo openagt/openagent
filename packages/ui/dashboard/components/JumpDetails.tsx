@@ -82,7 +82,7 @@ export function JumpDetails({ about, runs, waiting, projectOf }: {
           {name}
         </Heading>
         {(working > 0 || waits > 0) && (
-          <p className="text-xs text-muted-foreground">{[working > 0 && `${working} working`, waits > 0 && `${waits} waiting on you`].filter(Boolean).join(' · ')}</p>
+          <p className="text-xs text-muted-foreground">{[working > 0 && `${working} working`, waits > 0 && `${waits} waiting on human`].filter(Boolean).join(' · ')}</p>
         )}
         {newest.length > 0 && (
           <section>

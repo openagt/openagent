@@ -80,7 +80,7 @@ test("a project shows its Logs page once logs is on there", async () => {
   }
 })
 
-test("the list of projects, the coding agents, how markdown looks, the Human Queue, the person's profile, the agent profiles, the runs with their accounts, the notifications and the tips are the computer's: their parts are there with no project, and no project has them; the plugins' only while they are on", async () => {
+test("the list of projects, the coding agents, how markdown looks, Waiting on human, the person's profile, the agent profiles, the runs with their accounts, the notifications and the tips are the computer's: their parts are there with no project, and no project has them; the plugins' only while they are on", async () => {
   assert.deepEqual((await computerPackages()).map(pkg => pkg.name), ['@openagt/projects', '@openagt/agent-driver-claude-code', '@openagt/agent-driver-codex', '@openagt/ui-renderer-markdown', '@openagt/ui-card-waiting', '@openagt/user-info', '@openagt/profiles', '@openagt/notifications-browser', '@openagt/discover', '@openagt/agent-driver'])
   assert.deepEqual((await readComputerModules()).map(module => module.package), ['@openagt/agent-driver', '@openagt/discover', '@openagt/notifications-browser', '@openagt/profiles', '@openagt/projects', '@openagt/ui-card-waiting', '@openagt/ui-renderer-markdown', '@openagt/user-info'])
   assert.deepEqual((await readComputerModules()).map(module => Object.keys(module.bins)), [['agent-runner', 'account-rotation'], [], [], [], [], [], [], []])

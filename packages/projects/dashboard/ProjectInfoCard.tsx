@@ -198,7 +198,7 @@ export function ProjectInfoCard({ projects }: UiCardProps) {
   // Until it is read, or where it cannot be, "Write one" is offered: Settings says if the person may not.
   const rights = useLoaded<{ mayChange: boolean } | undefined>(() => readIdentityRights(host).catch(() => undefined), undefined, [])
   const mayChange = rights?.mayChange !== false
-  // No project yet: "Add your first project" stands in the Human Queue.
+  // No project yet: "Add your first project" stands in "Waiting on human".
   if (shown.length === 0) return null
   return (
     <PanelGroup bare title={shown.length === 1 ? 'Project' : 'Projects'} count={shown.length > 1 ? shown.length : undefined}>

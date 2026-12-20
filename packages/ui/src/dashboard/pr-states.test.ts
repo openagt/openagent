@@ -31,7 +31,7 @@ test("a session's request stays its own when a project's listing of what waits o
   assert.deepEqual([requestsOfRun('session-1'), requestsOfRun('session-2').map(pr => pr.repo)], [[], [undefined]])
 })
 
-test('a request that moved is never answered by what was read before it: "Waiting on you" read on it is waited for, as the session\'s own page is (#2619 waited 15 s)', async () => {
+test('a request that moved is never answered by what was read before it: "Waiting on human" read on it is waited for, as the session\'s own page is (#2619 waited 15 s)', async () => {
   forgetKept()
   const url = 'https://github.com/o/r/pull/2619'
   pullRequestsRead([{ url, state: 'open', number: 2619 }])

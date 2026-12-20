@@ -294,7 +294,7 @@ export function App() {
   )
 
   // The cross-project "needs you" queue (#632): open PRs to review, questions to answer, work left
-  // on this machine. Polled here in the shell so the sidebar's badge and its "Waiting on you" and the
+  // on this machine. Polled here in the shell so the sidebar's badge and its "Waiting on human" and the
   // Overview card share one poll. Read again the moment a run changes, as the sidebar
   // is, and every five seconds for what no run tells (a pull request on the git host, read no more
   // often for it, its listing being cached); while the daemon tells of every change, every fifteen:

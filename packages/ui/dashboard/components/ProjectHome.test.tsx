@@ -64,8 +64,8 @@ describe('ProjectHome', () => {
     expect(question.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(middle().contains(question) && middle().contains(form)).toBe(true)
     // What waits on the person is the sidebar's and the Overview's.
-    expect(screen.queryByRole('region', { name: 'Waiting on you' })).toBeNull()
-    expect(screen.queryByText(/Waiting on you/)).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Waiting on human' })).toBeNull()
+    expect(screen.queryByText(/Waiting on human/)).toBeNull()
     expect(screen.queryByRole('region', { name: 'Docs' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Docs' })).toBeNull()
     expect(screen.queryByText('PLAN.md')).toBeNull()

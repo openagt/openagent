@@ -474,7 +474,7 @@ async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSumm
 /**
  * The open pull requests of the project's runs' copies of other repositories, each waiting on the
  * person as its run's: a session that opened oa-newuser's #11 from a copy waits on its merge, and
- * its row in "Waiting on you" opens the session, not just the request. How each stands is what was
+ * its row in "Waiting on human" opens the session, not just the request. How each stands is what was
  * last read of it here (`read`): a copy of a project registered here is read with that project's
  * requests, another once its row in the session was shown. The same request listed by its own
  * project, with no run, is the same item: the lists keep the run's.

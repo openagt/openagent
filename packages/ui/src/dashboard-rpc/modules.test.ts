@@ -82,7 +82,7 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
 
     await withDistribution(dir, [...COMPUTER, '@openagt/store-filesystem', '@openagt/ui-pane-changes', '@openagt/ui-pane-files', 'logs', 'plain', 'queue'], async () => {
       await switchOn(b, 'queue')
-      // The computer's modules (the tips, the notifications, the accounts, the agent profiles, the Human Queue, how markdown looks, Profile) come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
+      // The computer's modules (the tips, the notifications, the accounts, the agent profiles, "Waiting on human", how markdown looks, Profile) come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
       assert.deepEqual(await listed(), [
         { package: '@openagt/agent-driver', url: '/_computer-modules/%40openagt%2Fagent-driver/dashboard.js', projects: [], computer: true },
         { package: '@openagt/discover', url: '/_computer-modules/%40openagt%2Fdiscover/dashboard.js', projects: [], computer: true },
