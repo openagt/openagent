@@ -170,42 +170,6 @@ export function replyImages(e: RunEvent): KeptImage[] | undefined {
   return e.kind === 'driver' && e.event.type === 'text' ? e.event.images : undefined
 }
 
-/**
- * The text the agent was sent as one message, part by part, in the order it read them (#2527, #2820): the message's
- * own words, then what was put after them (`injected`: what a plugin tells the agent, and OpenAgent's own, the last
- * how far to take the work); and what the agent read beside it, as its program said (`loaded`), which is no part of the text.
- */
-export interface SentPrompt {
-  words: string
-  injected: ToldPart[]
-  loaded?: LoadedEvent | undefined
-}
-
-/** What an agent's program said it loaded for its conversation. */
-export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
-
-/** The prompts whose turn began with the agent's program saying what it loaded, each with that: the first of a conversation, and one it had changed for. */
-export function loadedWith(events: readonly RunEvent[]): ReadonlyMap<RunEvent, LoadedEvent> {
-  const loaded = new Map<RunEvent, LoadedEvent>()
-  let prompt: RunEvent | undefined
-  for (const e of events) {
-    if (isPrompt(e)) prompt = e
-    else if (prompt && e.kind === 'driver' && e.event.type === 'loaded') loaded.set(prompt, e.event)
-  }
-  return loaded
-}
-
-/** What a prompt's event says the agent was sent, with what it `loaded` then; none for an event that is no prompt. */
-export function sentPrompt(e: RunEvent, loaded?: LoadedEvent): SentPrompt | undefined {
-  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
-  const event = e.event
-  return {
-    words: event.type === 'start' ? event.prompt : event.text,
-    injected: [...(event.attached !== undefined ? splitParts(event.attached, event.attachedParts) : []), ...(event.added !== undefined ? [{ text: event.added }] : [])],
-    loaded,
-  }
-}
-
 /** The background tasks that are the agent's subagents, by their ids: a subagent's own row says it. */
 function subagentTasks(events: readonly RunEvent[]): Set<string> {
   return new Set(events.flatMap(one => (one.kind === 'driver' && one.event.type === 'subagent' && one.event.task !== undefined ? [one.event.task] : [])))

@@ -37,14 +37,13 @@ import {
   replyFooters,
   replyImages,
   rowGroup,
-  loadedWith,
-  sentPrompt,
   shownAsRow,
   steeredText,
   stopPressed,
   turnWake,
   type ChoiceRow,
 } from '../lib/session-log.js'
+import { messageContexts, sentPrompt } from '../lib/sent-context.js'
 import { attachmentsOf, splitAttachments } from '../lib/attachments.js'
 import { Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
@@ -127,8 +126,8 @@ interface ChatOfRows {
   restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
-  /** What the agent loaded as a prompt's turn began, by the prompt. */
-  loaded: ReturnType<typeof loadedWith>
+  /** The context each prompt's turn ran with, by the prompt. */
+  contexts: ReturnType<typeof messageContexts>
   /** The rows of the turn the agent works on now: the modules' cards under their steps say so. */
   goingOn: ReadonlySet<RunEvent>
 }
@@ -141,7 +140,7 @@ interface ChatOfRows {
  */
 function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
-  const sent = sentPrompt(e, chat.loaded.get(e))
+  const sent = sentPrompt(e, chat.contexts.get(e))
   if (answer) return <Answer {...answer} sent={sent} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
@@ -353,7 +352,7 @@ export function EventList({
   const switches = useMemo(() => limitSwitches(events), [events])
   const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
   const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && (!subagentsOwn.has(e) || subagentStarted.has(e)))
-  const loaded = useMemo(() => loadedWith(events), [events])
+  const contexts = useMemo(() => messageContexts(events, before), [events, before])
   // Every event and the message just sent: what the turn going on is read off.
   const withSending = sendingRow === undefined ? events : [...events, sendingRow]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -576,7 +575,7 @@ export function EventList({
     byOther,
     restarts: restarts.stops,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
-    loaded,
+    contexts,
     goingOn,
   }
 

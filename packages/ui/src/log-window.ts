@@ -18,8 +18,8 @@ export interface LogWindow {
   turns: number
   /**
    * Of the lines before `from`, the ones a page counts or reads and draws no row for: the session's
-   * boundaries and ids, what each turn cost, its errors, each turn's end (without its text); and,
-   * of the turn `from` cuts through, its prompt. Whatever else was before is asked for with {@link olderFrom}.
+   * boundaries and ids, what each turn cost, its errors, each turn's end (without its text); what
+   * the agent had loaded last; and, of the turn `from` cuts through, its prompt. Whatever else was before is asked for with {@link olderFrom}.
    */
   earlier: RunEvent[]
   /**
@@ -147,9 +147,10 @@ export function windowOf(events: readonly RunEvent[], from: number = olderFrom(e
   }
   // A window that starts at a prompt cuts through no turn.
   const cut = isPrompt(events[start]) ? -1 : turnAt
+  const loadedAt = events.slice(0, start).map(e => e.kind === 'driver' && e.event.type === 'loaded').lastIndexOf(true)
   const earlier: RunEvent[] = []
   for (let at = 0; at < start; at++) {
-    const read = readEarlier(events[at]!, cut >= 0 && at >= cut)
+    const read = at === loadedAt ? events[at] : readEarlier(events[at]!, cut >= 0 && at >= cut)
     if (read) earlier.push(read)
   }
   return { from: start, turns, earlier, sent: sentBefore(events, start), events: events.slice(start).map(withoutLongTexts) }

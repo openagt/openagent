@@ -115,6 +115,13 @@ test('a window that cuts a turn comes with that turn\'s prompt, and none of its 
   assert.deepEqual(ofTurn, [prompt('the long one')])
 })
 
+test('a window comes with what the agent had loaded last before it, so its first message says only what changed since', () => {
+  const loaded = (path: string): RunEvent => ({ kind: 'driver', event: { type: 'loaded', files: [{ path }], servers: [], skills: [] } })
+  const log = [prompt('one'), loaded('a.md'), prompt('two'), loaded('b.md'), prompt('three'), loaded('c.md')]
+  assert.deepEqual(windowOf(log, 4).earlier, [loaded('b.md')])
+  assert.deepEqual(windowOf(log, 0).earlier, [])
+})
+
 test('a page opens on the turn a usage limit stopped, not on the prompt OpenAgent went on with on another account', () => {
   const steps = (n: number, from: number) => Array.from({ length: n }, (_, at) => [call(`s${from + at}`), printed(`s${from + at}`)]).flat()
   const notice: RunEvent = { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Dani', to: 'Dani_4', agent: 'Claude' }) } }
