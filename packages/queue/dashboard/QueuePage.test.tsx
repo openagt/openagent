@@ -226,7 +226,7 @@ describe('QueuePage', () => {
       host = fakeHost({ p1: FULL })
       host.agents.mockImplementation(async () => [{ id: 'run-7', status: 'waiting', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
-      await screen.findByRole('link', { name: /^(An agent is on it|Waiting on you) · / })
+      await screen.findByRole('link', { name: /^(An agent is on it|Waiting on human) · / })
       expect(screen.queryByRole('button', { name: 'Start now: entry 1' })).toBeNull()
       fireEvent.change(screen.getByRole('spinbutton', { name: 'How many agents to start' }), { target: { value: '2' } })
       fireEvent.click(screen.getByRole('button', { name: 'Start 2 agents' }))
@@ -242,7 +242,7 @@ describe('QueuePage', () => {
       host = fakeHost({ p1: FULL })
       host.agents.mockImplementation(async () => [{ id: 'run-7', status: 'running', startedAt: '2026-10-01T10:00:00.000Z', ask: workOnEntryPrompt('Hand-written on top') }])
       renderWithHost(<QueuePage projects={[alpha]} projectId={null} path={[]} />, host)
-      await screen.findByRole('link', { name: /^(An agent is on it|Waiting on you) · / })
+      await screen.findByRole('link', { name: /^(An agent is on it|Waiting on human) · / })
       expect(screen.queryByRole('button', { name: 'Start now: entry 1' })).toBeNull()
       // Its one press is its menu, which still removes it.
       await removeEntry(1)

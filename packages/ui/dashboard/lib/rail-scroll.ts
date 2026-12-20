@@ -7,7 +7,7 @@ const LABEL_HEIGHT = 32
 export interface RailScroll {
   /** The parts whose label sticks at the top of the scroll now, its rows going under it. */
   stuck: ReadonlySet<string>
-  /** "Waiting on you" is scrolled out above: its rows are not in view, and the Log's label says how many wait. */
+  /** "Waiting on human" is scrolled out above: its rows are not in view, and the Log's label says how many wait. */
   waitingGone: boolean
 }
 

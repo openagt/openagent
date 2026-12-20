@@ -7,7 +7,7 @@
 // the fresh one. A change made here (a press, a message) drops every kept answer: what a person
 // just did is never answered by what was read before it. So does a change the pages are told of
 // (`/_rpc/changes`: a run's row moved, a pull request opened or merged): the read a page makes on
-// it is answered fresh. Answered by the kept one, "Waiting on you" said a request the session's own
+// it is answered fresh. Answered by the kept one, "Waiting on human" said a request the session's own
 // page already said was opened or merged only at the page's next poll, 15 s later.
 
 /** How long a caller waits for the fresh answer before the kept one stands in. */

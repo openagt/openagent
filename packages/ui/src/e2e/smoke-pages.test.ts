@@ -5,16 +5,16 @@ import { needsChrome, smoke } from './smoke.js'
 
 // The project's pages, in a real browser (smoke.ts): a page a project's package brings, adding
 // a project from the picker, the list of files the message box opens, on a phone, the
-// Overview's Human Queue, a package's card, and Settings › Skills, a project's package's entry of Settings.
+// Overview's "Waiting on human", a package's card, and Settings › Skills, a project's package's entry of Settings.
 
 const { demo, flow, start, runIn } = smoke()
 
-test("the Overview's Human Queue, its package's card, lists the run waiting on its question, and the row opens that run", needsChrome, async () => {
-  await flow('human-queue', async page => {
+test("the Overview's Waiting on human, its package's card, lists the run waiting on its question, and the row opens that run", needsChrome, async () => {
+  await flow('waiting-on-human', async page => {
     await start(page, 'ask which colour the login page should be')
     const waiting = await runIn('ask which colour the login page should be', ['waiting'])
     await page.getByRole('link', { name: /^Overview/ }).click()
-    const row = page.getByRole('region', { name: 'Human Queue' }).getByRole('link', { name: /^Needs answer/ })
+    const row = page.getByRole('region', { name: 'Waiting on human' }).getByRole('link', { name: /^Needs answer/ })
     await row.waitFor()
     assert.match((await row.textContent()) ?? '', /Which way\?/)
     await row.click()

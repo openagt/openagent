@@ -172,7 +172,7 @@ test('an answer from a read asked before another is never newer than it, however
   assert.equal((await cachedPrStates('/repo-late', slow)).get(url)?.state, 'merged')
 })
 
-test('the open requests for the Human Queue: the first ask waits for them, the next ones are the list last read, and a request opened or merged here reads them again; a first read that fails is a failure', async () => {
+test('the open requests for Waiting on human: the first ask waits for them, the next ones are the list last read, and a request opened or merged here reads them again; a first read that fails is a failure', async () => {
   const cwd = '/repo-open'
   let calls = 0
   let answer: () => Promise<OpenPr[]> = () => new Promise(resolve => setTimeout(() => resolve([{ number: 1, title: 'one', url: 'u/1', isDraft: false }]), 300))

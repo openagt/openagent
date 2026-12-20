@@ -275,7 +275,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       const run: FoundAgent = own?.kind === 'session' ? own.run : { projectId: item.projectId, projectName: item.projectName, agent: { id: item.run, status: 'waiting', ...(item.title !== undefined ? { title: item.title } : {}), startedAt: item.since ?? '' } }
       return [{
         key,
-        // Drawn as the sidebar's "Waiting on you" draws it: in the colour of what it needs.
+        // Drawn as the sidebar's "Waiting on human" draws it: in the colour of what it needs.
         mark: <RunMark status={runState({ status: 'waiting' }, item).state} className={waitingTone(item)} />,
         name: item.title ?? item.words,
         // Found by what the run's own row is found by (its branch, its request), and by what waits.
@@ -369,7 +369,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       [
         { label: RECENT, rows: recentAtOpening.current, limit: RECENT_SHOWN },
         { label: 'Projects', rows: projectRows, limit: 10 },
-        { label: 'Waiting on you', rows: waitingRows, limit: 5 },
+        { label: 'Waiting on human', rows: waitingRows, limit: 5 },
         { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
         ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
         { label: 'Pages', rows: pageRows, limit: 10 },

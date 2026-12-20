@@ -1070,7 +1070,7 @@ describe('the project select (#1513)', () => {
     answerTwo()
     render(<App />)
     expect(await screen.findByText('card for app, site')).toBeTruthy()
-    // Listed on the Overview and in the sidebar's "Waiting on you".
+    // Listed on the Overview and in the sidebar's "Waiting on human".
     await waitFor(() => expect(screen.getAllByText('app asks')).toHaveLength(2))
     expect(await screen.findByText('app works')).toBeTruthy()
     expect(await screen.findByText('app ran')).toBeTruthy()
@@ -1650,7 +1650,7 @@ describe('the shell on a phone', () => {
       answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: 'r1', words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
       render(<App />)
       const pages = await screen.findByRole('navigation', { name: 'Pages' })
-      await waitFor(() => expect(within(pages).getByRole('link', { name: 'Overview, 1 waiting on you' })).toBeTruthy())
+      await waitFor(() => expect(within(pages).getByRole('link', { name: 'Overview, 1 waiting on human' })).toBeTruthy())
       fireEvent.click(await within(pages).findByRole('link', { name: 'Logs' }))
       await waitFor(() => expect(window.location.pathname).toBe('/logs'))
       expect(within(pages).getByRole('link', { name: 'Logs' }).getAttribute('aria-current')).toBe('page')

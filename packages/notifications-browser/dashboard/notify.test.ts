@@ -49,7 +49,7 @@ describe('what waits on the person (#627)', () => {
     expect(made).not.toHaveBeenCalled()
     rerender({ items: read([item(1, 'u1'), item(2, 'u2')]) })
     expect(made).toHaveBeenCalledTimes(1)
-    expect(made.mock.calls[0]![0]).toBe('Human Queue · p')
+    expect(made.mock.calls[0]![0]).toBe('Waiting on human · p')
     expect(made.mock.calls[0]![1]?.body).toBe('pr 2 — Needs merge: #2')
   })
 
@@ -65,7 +65,7 @@ describe('what waits on the person (#627)', () => {
     const { rerender } = render(true)
     rerender({ items: read([] as WaitingItem[]) })
     rerender({ items: read([item(1, 'u1'), item(2, 'u2')]) })
-    expect(made.mock.calls.map(call => call[0])).toEqual(['2 items in your Human Queue'])
+    expect(made.mock.calls.map(call => call[0])).toEqual(['2 items waiting on human'])
   })
 
   test('a notification carries OpenAgent’s mark in color, a PNG the dashboard serves', () => {

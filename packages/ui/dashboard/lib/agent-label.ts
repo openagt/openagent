@@ -16,7 +16,7 @@ import { formatDateTimeShort } from './format-date.js'
 //
 // The fallbacks in order: the branch the agent named its work with (#326/#1725), then when nothing
 // describes the agent, the time it started. A date is a poor name but a real one, and it belongs
-// on the line that identifies the row. All but the date are `runName`, the rule the Human Queue
+// on the line that identifies the row. All but the date are `runName`, the rule "Waiting on human"
 // names its runs by too, so a run goes by one name everywhere.
 export function agentLabel(agent: Pick<AgentMeta, 'id' | 'title' | 'intent' | 'branch' | 'startedAt'>): string {
   return runName(agent) ?? formatDateTimeShort(agent.startedAt)
@@ -42,7 +42,7 @@ export const NAMING_WAIT_MS = 60_000
  * Only while the run's card says its name is being asked for ({@link AgentMeta.naming}) and it is at
  * work: naming turned off, a run too old, a run that already has one, a run no name is asked for (a
  * slash command, named from its report at its end) or whose ask ended without one, and a run that
- * ended or waits on the person (which "Waiting on you" and the Human Queue already name) are
+ * ended or waits on the person (which "Waiting on human" already names) are
  * answered right away.
  */
 export function awaitingName(agent: Pick<AgentMeta, 'title' | 'naming' | 'startedAt' | 'status'>, naming: boolean, now = Date.now()): boolean {

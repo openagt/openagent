@@ -80,7 +80,7 @@ export function useNewItemNotifications<T extends { projectId: string }>(read: P
 /** What waits on the person: a question to answer, a pull request to review, work left. */
 export const WAITING: NotificationSpec<WaitingItem> = {
   keyOf: waitingKey,
-  title: (first, count) => (count === 1 ? `Human Queue · ${first.projectName}` : `${count} items in your Human Queue`),
+  title: (first, count) => (count === 1 ? `Waiting on human · ${first.projectName}` : `${count} items waiting on human`),
   // Each by what it is about, as the list's rows: the run's name, what it needs, and what that adds (the question, the request's number, the work left).
   label: item => `${item.title ?? item.projectName} — ${item.detail !== undefined ? `${item.words}: ${item.detail}` : item.words}`,
   // An item about a run opens the run here; one about no run, the page that fixes it (a request OpenAgent's account opened with no session, on the git host).

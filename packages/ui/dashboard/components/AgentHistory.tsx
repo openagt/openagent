@@ -163,7 +163,7 @@ export function AgentHistory({
   activePage?: string | null
   /** Open a module's page by its segment. */
   onPage?: (segment: string) => void
-  /** What waits on the person (the Human Queue, #632), the picked project's or every project's: the "Waiting on you" part. */
+  /** What waits on the person (#632), the picked project's or every project's: the "Waiting on human" part. */
   waiting?: readonly Waiting[]
   /** What waits on the person in every project, whichever is picked: the rail's counts. */
   waitingAll?: readonly Waiting[]
@@ -312,7 +312,7 @@ export function AgentHistory({
   // belongs to the Overview item instead, so the two are never active at once. A Not found page is none of them.
   const atProjectLauncher = !notFound && projectId !== null && selectedAgentId === null
 
-  // A run listed in "Waiting on you" is not listed again in the Log.
+  // A run listed in "Waiting on human" is not listed again in the Log.
   const waitingListed = new Set(waiting.slice(0, WAITING_SHOWN).flatMap(item => (item.run !== undefined ? [`${item.projectId}:${item.run}`] : [])))
   // What waits on each run, by its project and its id: a row marks the work it left on this machine.
   const waitingByRun = new Map(waiting.flatMap(item => (item.run !== undefined ? [[`${item.projectId}:${item.run}`, item] as const] : [])))
@@ -530,14 +530,14 @@ export function AgentHistory({
                   onSelect={leave(onSelect)}
                 />
                 {/* The Overview entry (Rom): the way home, over the lists and more prominent than a
-                    menu row. Carries the Human Queue count (#632) so the one cross-project signal stays visible, and
+                    menu row. Carries the "Waiting on human" count (#632) so the one cross-project signal stays visible, and
                     highlights while it is the current view: only this carries the active fill. */}
                 <NavRow icon={LayoutDashboard} label="Overview" active={!notFound && projectId === null && activePage === null} href={homeHref} onClick={leave(onDashboard)}>
                   {waiting.length > 0 && (
                     <Tooltip>
                       <TooltipTrigger render={<span className={WAITING_COUNT} />}>{waiting.length}</TooltipTrigger>
                       <TooltipContent>
-                        {waiting.length} item{waiting.length === 1 ? '' : 's'} in your Human Queue
+                        {waiting.length} item{waiting.length === 1 ? '' : 's'} waiting on human
                       </TooltipContent>
                     </Tooltip>
                   )}
@@ -564,7 +564,7 @@ export function AgentHistory({
                 {() => (
                   <>
                     {waiting.length > 0 && (
-                      <WaitingOnYou
+                      <WaitingOnHuman
                         waiting={waiting}
                         stuck={railScroll.stuck.has('waiting')}
                         severalProjects={crossProject}
@@ -630,7 +630,7 @@ export function AgentHistory({
                         </SidebarMenu>
                         {/* Nothing while the list is read: it takes a moment, and "No sessions yet." would not be true yet. */}
                         {!hasRecents && listLoaded && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No sessions yet.</p>}
-                        {/* Every session waits on the person, under "Waiting on you": the Log is not left a heading over nothing. */}
+                        {/* Every session waits on the person, under "Waiting on human": the Log is not left a heading over nothing. */}
                         {hasRecents && !showOptimistic && logged.length === 0 && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No other sessions.</p>}
                       </SidebarGroupContent>
                     </SidebarGroup>
@@ -675,7 +675,7 @@ function NavRow({
   active: boolean
   href: string
   onClick: () => void
-  /** What sits after the label, e.g. the Overview row's Human Queue badge. */
+  /** What sits after the label, e.g. the Overview row's "Waiting on human" badge. */
   children?: ReactNode
 }) {
   return (
@@ -717,7 +717,7 @@ function NewButton({
   )
 }
 
-/** How many of what waits on the person the sidebar lists before a row offers the rest, as the Human Queue does. */
+/** How many of what waits on the person the sidebar lists before a row offers the rest, as the Overview does. */
 /** What the column is out over the page for, the sidebar hidden: Home (scope null) or a project, or Settings' list. */
 export type Peek = { scope: string | null } | 'settings'
 
@@ -743,7 +743,7 @@ const AGE_WITH_MARKS = 'flex min-w-7 shrink-0 items-center justify-end gap-1'
 
 /**
  * A part's label, which sticks at the top of the sidebar's scroll while its rows pass: "Waiting on
- * you" first, then "Log" takes its place. While it is held, a strip under it fades the rows going
+ * human" first, then "Log" takes its place. While it is held, a strip under it fades the rows going
  * up beneath; at rest there is none, so it never dims the first row.
  */
 function RailLabel({ part, stuck, children }: { /** Which part it names: it moves with its rows as one travels between the parts. */ part: string; stuck: boolean; children: ReactNode }) {
@@ -758,14 +758,14 @@ function RailLabel({ part, stuck, children }: { /** Which part it names: it move
 
 /**
  * What waits on the person, over the Log: each a row of the Log's (the waiting hexagon, the run's
- * name cut at the row's end, how long it has waited) with a second line, what it needs in the
- * Human Queue's two words, in the waiting colour (his pick, 2026-11-24, over the need as a mark
+ * name cut at the row's end, how long it has waited) with a second line, what it needs in
+ * two words, the Overview's, in the waiting colour (his pick, 2026-11-24, over the need as a mark
  * before the age). Pointed at, the row says the name whole and what the need is about. Past five,
- * a row that opens the Overview, where the Human Queue lists them all. A run listed here is not
+ * a row that opens the Overview, which lists them all. A run listed here is not
  * listed again in the Log; once answered it is back in the Log, in its order, and its row is seen
  * going there and back.
  */
-function WaitingOnYou({
+function WaitingOnHuman({
   waiting,
   stuck,
   severalProjects,
@@ -794,7 +794,7 @@ function WaitingOnYou({
   return (
     <SidebarGroup data-rail-part="waiting" className="pt-3! pb-0!">
       <RailLabel part="waiting" stuck={stuck}>
-        Waiting on you
+        Waiting on human
       </RailLabel>
       <SidebarGroupContent className="[&_:is(a,button)]:scroll-mt-12">
         <SidebarMenu className="gap-0.5">
@@ -824,7 +824,7 @@ function WaitingOnYou({
                     <span className="flex min-w-0 flex-1 flex-col">
                       {/* The mark and the age on the name's line, never between the two (spacing.md 3). */}
                       <span className="flex min-w-0 items-start gap-2">
-                        {/* In the colour of what it needs, as the Overview's Human Queue says it. */}
+                        {/* In the colour of what it needs, as the Overview says it. */}
                         <span data-glide-new className="flex h-5 w-4 shrink-0 items-center justify-center">
                           <RunMark status={state} className={tone} />
                         </span>
@@ -1020,7 +1020,7 @@ function HistoryRow({
   status: AgentStatus
   /** Which of the marks that tell runs apart the person asked for; the row's hover and its name say them all. */
   show: Showing
-  /** What the row is known by as it travels between the Log and "Waiting on you"; none for a stand-in. */
+  /** What the row is known by as it travels between the Log and "Waiting on human"; none for a stand-in. */
   glide?: string | undefined
   intent: string | undefined
   /** The run's name is on its way: the row shows where it will go, not the prompt it would replace. */
@@ -1088,7 +1088,7 @@ function HistoryRow({
   const { state: marked, word } = runState({ status, saving, backgroundSince }, undefined, now)
   const prWords = prs.map(pr => `#${pr.number}${pr.state ? ` ${PR_MARKS[pr.state].word}` : ''}`)
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
-  // Work that never left the machine, in the Human Queue's words and icon, gray (his pick).
+  // Work that never left the machine, in the words and icon of "Waiting on human", gray (his pick).
   const left = work ? { Icon: work.mark === 'changes' ? FilePen : GitBranch, said: work.said } : undefined
   // A run the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
   const schedulerWords = scheduled !== undefined ? ['Scheduler', `/${scheduled}`, ...(codingAccount !== undefined ? [codingAccount] : [])].join(' · ') : undefined

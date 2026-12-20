@@ -11,7 +11,7 @@ import { callModule } from '../dashboard-rpc/module-calls.js'
 // it has ended, a signal to the pid on its card. The observable answer comes back through the run's
 // own diary.
 
-test('answer a waiting run’s question from the Human Queue; the answer resumes the same run (#304/#1455/#1774)', async () => {
+test('answer a waiting run’s question from Waiting on human; the answer resumes the same run (#304/#1455/#1774)', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -20,7 +20,7 @@ test('answer a waiting run’s question from the Human Queue; the answer resumes
     const tail = await world.tailAgent(project, agentId)
 
     // The run's turn ends on a question, so the run ends `waiting`, its checkout kept: the full
-    // question (title, options, recommendation) is on the feed, and the Human Queue lists it
+    // question (title, options, recommendation) is on the feed, and "Waiting on human" lists it
     // against this run.
     const gate = await waitFor(() => tail.events.find(e => e.kind === 'choice'), 'the question')
     assert.equal(gate.kind, 'choice')
@@ -30,7 +30,7 @@ test('answer a waiting run’s question from the Human Queue; the answer resumes
     assert.notEqual(await rpc(onRunCheckout)(project.id, agentId), null, 'a waiting run keeps its checkout')
     const waiting = await waitFor(
       async () => (await rpc(onWaiting)()).items.find(item => item.words === 'Needs answer' && item.run === agentId),
-      'the Human Queue to list the waiting run',
+      'Waiting on human to list the waiting run',
     )
     assert.equal(waiting.projectId, project.id)
     assert.equal(waiting.detail, 'Which way?')
@@ -54,7 +54,7 @@ test('answer a waiting run’s question from the Human Queue; the answer resumes
     const { events: replay } = await rpc(onAgent)(project.id, agentId)
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('The user chose: Right')), 'the resumed turn carried the answer')
 
-    // Answered means gone from the Human Queue, and the question no longer open to a second answer.
+    // Answered means gone from "Waiting on human", and the question no longer open to a second answer.
     assert.equal((await rpc(onWaiting)()).items.some(item => item.words === 'Needs answer' && item.run === agentId), false)
     assert.deepEqual(await answer(right.id), { ok: false, error: 'that question is no longer open' })
   } finally {

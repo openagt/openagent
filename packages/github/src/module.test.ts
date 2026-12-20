@@ -331,7 +331,7 @@ test("an open request of no session of the person's, opened by someone else or a
 })
 
 test("a pull request with no session that the person opened by hand, with their own GitHub login, is not OpenAgent's: it does not wait on them; one OpenAgent's account on this machine opened does", async () => {
-  // #2519, opened from a terminal as suleimansh: "Needs merge" in "Waiting on you", though no session opened it.
+  // #2519, opened from a terminal as suleimansh: "Needs merge" in "Waiting on human", though no session opened it.
   const dir = mkdtempSync(join(tmpdir(), 'github-own-requests-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir

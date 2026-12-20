@@ -39,7 +39,7 @@ export function Queues() {
             Technically, it's just a <CodeChip>TODO_AGENTS.md</CodeChip> file in your Git repositories.
           </P>
         </Queue>
-        <Queue title="Human Queue" Icon={Hand}>
+        <Queue title="Waiting on human" Icon={Hand}>
           <P>
             Queue of pending human reviews — populated when agents need you to review
             (important) decisions with subtle pros and cons.
@@ -50,7 +50,7 @@ export function Queues() {
           <div style={{ marginTop: 16 }}>
             <Screenshot
               name="waiting"
-              alt="The dashboard's Waiting on you: a run that needs an answer to Which way?, and one with a commit that needs a push."
+              alt="The dashboard's Waiting on human: a run that needs an answer to Which way?, and one with a commit that needs a push."
             />
           </div>
         </Queue>

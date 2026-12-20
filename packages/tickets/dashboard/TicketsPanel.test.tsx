@@ -152,7 +152,7 @@ describe('the tickets list', () => {
     expect(screen.queryByRole('button', { name: /other ways to (work on|plan) do the thing/i })).toBeNull()
   })
 
-  test("a claim says how it stands, beside its run's own mark: working, pulsing and in colour; waiting on you, pulsing in its own colour; the run ended; any other holder by name, its mark still", async () => {
+  test("a claim says how it stands, beside its run's own mark: working, pulsing and in colour; waiting on human, pulsing in its own colour; the run ended; any other holder by name, its mark still", async () => {
     const run = (holderStatus: string) => ticket({ locked: true, lockedBy: 'r1', lockedByAgent: { id: 'r1', name: 'login-page' }, holderStatus })
     render(<Rows tickets={[run('running')]} />)
     const working = (await screen.findByText('Working')).closest('[title]')!
