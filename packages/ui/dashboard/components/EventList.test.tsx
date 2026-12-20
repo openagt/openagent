@@ -482,8 +482,11 @@ describe('EventList tool calls', () => {
 })
 
 // A question in the flow, as Claude Code on the web draws it: a grey "Asking …" line while it
-// waits, and, once answered, a small box holding the question and the answer.
+// waits, and, once answered, a small box holding the question, and the answer as the person's message.
 describe('EventList question and answer', () => {
+  /** Every question answered or skipped, as its box says it, and every answer, as its message does. */
+  const questions = () => screen.queryAllByRole('group', { name: 'Answered question' }).map(box => Array.from(box.children).map(one => one.textContent))
+  const answers = () => screen.queryAllByRole('group', { name: 'Your answer' }).map(box => box.textContent)
   const asked: RunEvent[] = [
     { kind: 'driver', event: { type: 'start', prompt: 'Ask me which color' } },
     { kind: 'driver', event: { type: 'text', text: 'Which color do you prefer?\n\n```await-choices\n{ "title": "Which color do you prefer?" }\n```' } },
@@ -567,11 +570,14 @@ describe('EventList question and answer', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('Here is the plan.'))
   })
 
-  test('answered, the prompt that resumed the agent is a box with the question and the answer, not my message, and the question is said once', () => {
+  test('answered, the question is a box on the left and the answer my message on the right, with its time and its copy, and neither is said twice (#2912)', () => {
     render(<EventList events={resumed('You paused to ask: "Which color do you prefer?". The user chose: Red. Continue with that decision.')} projectId="p1" stick={false} />)
-    const box = screen.getByRole('group', { name: 'Your answer' })
-    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Red'])
-    // The sentence the agent was sent is not shown, and only the first prompt is my message.
+    expect(questions()).toEqual([['Which color do you prefer?']])
+    expect(answers()).toEqual(['Red'])
+    const message = screen.getByRole('group', { name: 'Your answer' }).parentElement!
+    expect(message.className).toContain('items-end')
+    expect(within(message).getByRole('button', { name: 'Copy this message' })).toBeTruthy()
+    // The sentence the agent was sent is not shown.
     expect(screen.queryByText(/You paused to ask/)).toBeNull()
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
     // No "Asking" line and no list of the choices any more.
@@ -659,10 +665,16 @@ describe('EventList question and answer', () => {
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
   })
 
-  test('the questions answered at once are one box, a row per question with its answer under it', () => {
-    render(<EventList events={resumed(answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which fields?', answer: 'Title, Time' }, { question: 'Who signs up?' }]))} projectId="p1" stick={false} />)
-    const box = screen.getByRole('group', { name: 'Your answer' })
-    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Red', 'Which fields?', 'Title, Time', 'Who signs up?', 'Skipped'])
+  test('several questions answered at once are one box of questions and one message, a line per answer after its question\'s header; a skipped one has none', async () => {
+    const asks = resumed(answersPrompt([{ question: 'Which color do you prefer?', answer: 'Red' }, { question: 'Which fields?', answer: 'Title, Time' }, { question: 'Who signs up?' }])).map(e =>
+      e.kind === 'choice' ? { ...e, header: 'Colour', next: [{ title: 'Which fields?', options: [] }, { title: 'Who signs up?', header: 'People', options: [] }] } : e,
+    )
+    render(<EventList events={asks} projectId="p1" stick={false} />)
+    expect(questions()).toEqual([['Which color do you prefer?', 'Which fields?', 'Who signs up?Skipped']])
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    fireEvent.click(within(screen.getByRole('group', { name: 'Your answer' }).parentElement!).getByRole('button', { name: 'Copy this message' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Colour: Red\nTitle, Time'))
     expect(screen.queryByText(/You paused to ask/)).toBeNull()
     // The card is gone: its question was answered.
     expect(screen.queryByRole('region', { name: 'Which color do you prefer?' })).toBeNull()
@@ -676,15 +688,18 @@ describe('EventList question and answer', () => {
       { kind: 'driver', event: { type: 'start', prompt: 'You paused to ask: "Which size?". The user chose: Small. Continue with that decision.' } },
     ] as RunEvent[]
     render(<EventList events={second} projectId="p1" stick={false} />)
-    expect(screen.getAllByRole('group', { name: 'Your answer' }).map(n => n.textContent)).toEqual(['Which color do you prefer?Red', 'Which size?Small'])
+    expect(questions()).toEqual([['Which color do you prefer?'], ['Which size?']])
+    expect(answers()).toEqual(['Red', 'Small'])
     expect(screen.queryByText(/\? Which/)).toBeNull()
     expect(screen.queryByRole('button', { name: /^Asking/ })).toBeNull()
   })
 
-  test('skipped, the box says the question was skipped, and the question is not left in the chat as text', () => {
+  test('skipped, the box says the question was skipped, with what the agent was sent under it, I said nothing, and the question is not left in the chat as text', () => {
     render(<EventList events={resumed('You paused to ask: "Which color do you prefer?". The user skipped it. Continue without an answer.')} projectId="p1" stick={false} />)
-    const box = screen.getByRole('group', { name: 'Your answer' })
-    expect(Array.from(box.children).map(n => n.textContent)).toEqual(['Which color do you prefer?', 'Skipped'])
+    expect(questions()).toEqual([['Which color do you prefer?Skipped']])
+    expect(answers()).toEqual([])
+    expect(screen.getByRole('group', { name: 'Answered question' }).closest('[data-message-id]')!.hasAttribute('data-prompt')).toBe(false)
+    expect(screen.getByRole('button', { name: 'Sent prompt' })).toBeTruthy()
     expect(screen.queryByText(/You paused to ask/)).toBeNull()
     expect(screen.queryByText(/○ Red/)).toBeNull()
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
@@ -697,8 +712,8 @@ describe('EventList question and answer', () => {
     // Besides my message's own copy, one: under the turn's last message.
     const footers = screen.getAllByRole('button', { name: 'Copy this message' }).filter(button => !button.closest('[data-prompt]'))
     expect(footers.map(button => button.closest('[data-message-id]')!.textContent)).toEqual([expect.stringContaining('Red it is.')])
-    // The answer is no message of mine.
-    expect(screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.hasAttribute('data-prompt')).toBe(false)
+    // The answer is a message of mine, too.
+    expect(screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.hasAttribute('data-prompt')).toBe(true)
     expect(screen.getByRole('group', { name: 'Your message' }).closest('[data-message-id]')!.hasAttribute('data-prompt')).toBe(true)
     const writeText = vi.fn(async () => {})
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
@@ -817,17 +832,43 @@ describe('EventList, the session being set up', () => {
     expect(line.className).not.toContain('opacity-0')
   })
 
-  test("a message read mid-turn opens to what it was sent as too, and someone else's is theirs", () => {
+  test("a message read mid-turn opens to what OpenAgent put after it, and no more: its own words are in its bubble", () => {
     const by = { login: 'brillout', name: 'Rom' }
     render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'steered', text: 'And the footer', id: 'm1', attached: 'This message is from Rom.', added: commit, by } }]} person="suleimansh" setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    expect(openSent()).toEqual([['Message from Rom', 'And the footer'], ['Injected by OpenAgent', 'This message is from Rom.'], ['Injected by OpenAgent', commit]])
+    expect(openSent()).toEqual([['Injected by OpenAgent', 'This message is from Rom.'], ['Injected by OpenAgent', commit]])
   })
 
-  test("an answer to the agent's question says OpenAgent's own words for it, and what went after them", () => {
+  test("an answer to the agent's question says OpenAgent's own words for it, mine marked in them, and what went after them", () => {
     const words = continuationPrompt('Which way?', 'Left')
     render(<EventList events={[prompt, said, { kind: 'driver', event: { type: 'start', prompt: words, added: commit } }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
-    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which way?Left')
-    expect(openSent()).toEqual([["Your answer, in OpenAgent's words", words], ['Injected by OpenAgent', commit]])
+    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Left')
+    expect(openSent()).toEqual([["OpenAgent's words, with your answer marked", words], ['Injected by OpenAgent', commit]])
+    expect([...document.querySelectorAll('mark')].map(mark => mark.textContent)).toEqual(['Left'])
+    // Not the conversation's first message: there is no more context than that to open.
+    expect(screen.queryByRole('button', { name: 'See entire context' })).toBeNull()
+  })
+
+  test('the whole context is the first message\'s alone: a later one shows "Sent prompt" only where OpenAgent added words, and then only those', () => {
+    const later = (event: object): RunEvent => ({ kind: 'driver', event: { type: 'start', ...event } }) as RunEvent
+    const { rerender } = render(<EventList events={[prompt, loaded, said, later({ prompt: 'And this one' }), loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const first = screen.getByText('go').closest('[data-message-id]') as HTMLElement
+    expect(screen.getAllByRole('button', { name: 'Sent prompt' })).toEqual([within(first).getByRole('button', { name: 'Sent prompt' })])
+    expect(screen.queryByRole('button', { name: 'Context changed' })).toBeNull()
+    rerender(<EventList events={[prompt, said, later({ prompt: 'And this one', added: commit }), said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    expect(openSent()).toEqual([['Injected by OpenAgent', commit]])
+  })
+
+  test('"Context changed" is on the message whose turn it changed for, and lists only what was added, changed or gone', () => {
+    const was = loaded.kind === 'driver' && loaded.event.type === 'loaded' ? loaded.event : undefined
+    const now: RunEvent = { kind: 'driver', event: { ...was!, files: [...was!.files.slice(0, 3), { path: 'api/CLAUDE.md', only: ['api/'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where the work goes.' }, { name: 'init' }, { name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' } }
+    render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }, now, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
+    const message = screen.getByText('And this one').closest('[data-message-id]') as HTMLElement
+    expect(within(message).queryByRole('button', { name: 'Sent prompt' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Context changed' }))
+    expect(listed('Files', message)).toEqual(['api/CLAUDE.md (added, agent reads it only if working inside api/)', '.claude/rules/sql.md (gone)'])
+    expect(listed('MCP servers', message)).toEqual(['docs (changed, not connected: it needs a login)', 'linear (gone)'])
+    expect(listed('Skills', message)).toEqual(['deploy (added)', 'branches (changed)'])
+    expect(within(message).getByRole('region', { name: 'System prompt' }).querySelector('pre')!.textContent).toBe('Be brief.')
   })
 
   test('a message\'s images stand as tiles over its box, from the copy of the module that keeps them, for a message read mid-turn and one still waiting too; one this computer no longer keeps says so', () => {
@@ -1038,7 +1079,8 @@ describe('EventList choice rows', () => {
     const answered: RunEvent = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Start the next backlog item?', 'Work on it') } }
     const first: RunEvent = { kind: 'driver', event: { type: 'start', prompt: 'Plan the next item' } }
     render(<EventList events={[first, said, gate(), answered, { kind: 'driver', event: { type: 'text', text: 'On it.' } }]} stick={false} projectId="p1" agentId="r1" />)
-    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Start the next backlog item?Work on it')
+    expect(screen.getByRole('group', { name: 'Answered question' }).textContent).toBe('Start the next backlog item?')
+    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Work on it')
     const before = screen.getByText('Here is the plan.').closest('[data-message-id]') as HTMLElement
     expect(within(before).queryByRole('button', { name: 'Copy this message' })).toBeNull()
   })
@@ -1048,15 +1090,19 @@ describe('EventList choice rows', () => {
     const said: RunEvent = { kind: 'driver', event: { type: 'text', text: 'Here is the plan.' } }
     const waiting: RunEvent = { kind: 'end', ok: false, waiting: true }
     const answer = continuationPrompt('Start the next backlog item?', 'Work on it')
+    const asked: RunEvent = { ...gate(), at: '2026-09-25T10:04:05.000Z' }
     const order = () => [...document.querySelectorAll('[data-message-id]')].map(row => (row.querySelector('[aria-label="Your answer"]') ? 'answer' : (row.textContent ?? '').slice(0, 9)))
-    const { rerender } = render(<EventList events={[first, said, gate(), waiting]} sending={answer} stick={false} projectId="p1" agentId="r1" />)
+    const { rerender } = render(<EventList events={[first, said, asked, waiting]} sending={answer} stick={false} projectId="p1" agentId="r1" />)
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
-    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Start the next backlog item?Work on it')
+    expect(screen.getByRole('group', { name: 'Answered question' }).textContent).toBe('Start the next backlog item?')
+    expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Work on it')
     const sent = order()
+    // The question's row keeps no room for a time at its right, where the message stands.
+    expect(document.querySelector('[data-message-id] .ml-auto')).toBeNull()
     expect(sent).toEqual(['Plan the n', 'Here is t', 'answer'].map(t => t.slice(0, 9)))
     const sentRow = screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.className
     // The agent's own line of it arrives: the same box, in the same place, with the same room around it.
-    rerender(<EventList events={[first, said, gate(), waiting, { kind: 'driver', event: { type: 'start', prompt: answer } }]} stick={false} projectId="p1" agentId="r1" />)
+    rerender(<EventList events={[first, said, asked, waiting, { kind: 'driver', event: { type: 'start', prompt: answer } }]} stick={false} projectId="p1" agentId="r1" />)
     expect(order()).toEqual(sent)
     expect(screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]')!.className).toBe(sentRow)
   })

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
 import { fromDiaryLine } from './reads/run-events.js'
+import type { DriverEvent } from '@openagt/hooks'
 import type { AnyDiaryLine } from './record.js'
 
 const kinds = async (log: FileSessionLog): Promise<string[]> =>
@@ -189,6 +190,31 @@ test('while a turn goes on, each reading of how full the conversation is goes on
     assert.equal(JSON.parse(await readFile(log.cardPath, 'utf8')).contextTokens, 120_000)
     const lines = (await readFile(log.diaryPath, 'utf8')).trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
     assert.deepEqual(lines.map(line => line.kind), ['start'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a skill's description that could not be read", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-late-'))
+  try {
+    const skill = { name: 'deploy', description: 'Deploy the shop.' }
+    const said = (servers: object[], skills: object[] = [skill]) => ({ type: 'loaded', files: [], servers, skills }) as Extract<DriverEvent, { type: 'loaded' }>
+    const log = new FileSessionLog(dir, { id: 'r1' })
+    await log.open()
+    const loaded = async () => {
+      await log.settled()
+      return (await readFile(log.diaryPath, 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(line => line.kind === 'loaded')
+    }
+    for (let turn = 0; turn < 3; turn++) {
+      await log.record(said([{ name: 'docs' }], turn === 0 ? [skill] : [{ name: 'deploy' }]))
+      await log.record(said([{ name: 'docs', instructions: 'Search first.' }]))
+    }
+    assert.deepEqual((await loaded()).map(line => line.servers[0].instructions), [undefined, 'Search first.'])
+    // Another text is a change, and so is a server that gives the agent nothing any more: it keeps no text.
+    await log.record(said([{ name: 'docs', instructions: 'Search twice.' }]))
+    await log.record(said([{ name: 'docs', without: 'login' }]))
+    assert.deepEqual((await loaded()).slice(2).map(line => line.servers), [[{ name: 'docs', instructions: 'Search twice.' }], [{ name: 'docs', without: 'login' }]])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

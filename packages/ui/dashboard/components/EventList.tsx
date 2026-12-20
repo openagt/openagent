@@ -1,5 +1,4 @@
-import type { By, QuestionAnswered, RunEvent } from '@openagt/hooks'
-import { answeredQuestion } from '@openagt/hooks'
+import type { By, RunEvent } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted } from '../lib/scheduler-message.js'
@@ -37,14 +36,14 @@ import {
   replyFooters,
   replyImages,
   rowGroup,
-  loadedWith,
-  sentPrompt,
   shownAsRow,
   steeredText,
   stopPressed,
   turnWake,
   type ChoiceRow,
 } from '../lib/session-log.js'
+import { answersIn, questionHeaders, type Answered } from '../lib/answers.js'
+import { messageContexts, sentPrompt } from '../lib/sent-context.js'
 import { attachmentsOf, splitAttachments } from '../lib/attachments.js'
 import { Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
@@ -127,8 +126,8 @@ interface ChatOfRows {
   restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
   openScreen: (e: RunEvent) => (() => void) | undefined
-  /** What the agent loaded as a prompt's turn began, by the prompt. */
-  loaded: ReturnType<typeof loadedWith>
+  /** The context each prompt's turn ran with, by the prompt. */
+  contexts: ReturnType<typeof messageContexts>
   /** The rows of the turn the agent works on now: the modules' cards under their steps say so. */
   goingOn: ReadonlySet<RunEvent>
 }
@@ -137,13 +136,13 @@ interface ChatOfRows {
  * What a row of the chat draws, by what its event is: an answer to a question, the person's message, where they
  * stopped the agent, the agent's reply, a run of its steps, a question asked or answered, or a line in the chat's own
  * words (`words`), else the terminal's. `message`: the row's text, when it is a message; `own`, the person's;
- * `answer`, the answer it was; `answeredHere`, the answer just given in its question's place.
+ * `answers`, those it gave to the agent's questions, or those just given in their question's place.
  */
-function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
+function RowBody({ e, message, own, answers, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answers: readonly Answered[] | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
-  const sent = sentPrompt(e, chat.loaded.get(e))
-  if (answer) return <Answer {...answer} sent={sent} />
-  if (answeredHere) return <Answer {...answeredHere} />
+  const sent = sentPrompt(e, chat.contexts.get(e))
+  // Just given, it is in its question's row, whose time is not the answer's.
+  if (answers) return <Answer answers={answers} at={own ? e.at : undefined} sent={sent} fresh={!own} from={byOther(sentBy(e))} />
   if (own && message !== null) {
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} at={e.at} started={e === acted.scheduled} />
     return (
@@ -340,8 +339,9 @@ export function EventList({
   // An answer just given to the question the chat asks: it stands where the card was until the
   // agent's own line of it arrives in that same place, as Claude Code on the web answers in place.
   // It is no message at the end, which came and then went back up.
-  const sentAnswer = sending !== undefined ? answeredQuestion(sending) : undefined
-  const answeredInPlace = sentAnswer && choiceRows ? [...choiceRows.rows].find(([, row]) => row.pick === undefined && row.choice.title === sentAnswer.question)?.[0] : undefined
+  const headers = useMemo(() => questionHeaders(events), [events])
+  const sentAnswers = sending !== undefined ? answersIn(sending, headers) : undefined
+  const answeredInPlace = sentAnswers && choiceRows ? [...choiceRows.rows].find(([, row]) => row.pick === undefined && row.choice.title === sentAnswers[0]!.question)?.[0] : undefined
   // The message just sent, as the prompt line its run is about to write: dated when it was sent, so
   // the line under it comes and counts from then, the moment a message is sent, not seconds later
   // when the run writes its first line.
@@ -353,7 +353,7 @@ export function EventList({
   const switches = useMemo(() => limitSwitches(events), [events])
   const quotaRows = useMemo(() => quotaChanges(events.filter(e => !switches.hidden.has(e))), [events, switches])
   const rowEvents = inTurns(events, answeredInPlace ? undefined : sendingRow, cut).filter(e => shownAsRow(e) && !(e.kind === 'driver' && e.event.type === 'rate-limit' && !quotaRows.has(e)) && !switches.hidden.has(e) && !choiceRows?.hidden.has(e) && !screenRows.hidden.has(e) && (!subagentsOwn.has(e) || subagentStarted.has(e)))
-  const loaded = useMemo(() => loadedWith(events), [events])
+  const contexts = useMemo(() => messageContexts(events, before), [events, before])
   // Every event and the message just sent: what the turn going on is read off.
   const withSending = sendingRow === undefined ? events : [...events, sendingRow]
   // The text of a row's message: the reply a question follows, or may yet, without the question's block.
@@ -576,7 +576,7 @@ export function EventList({
     byOther,
     restarts: restarts.stops,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
-    loaded,
+    contexts,
     goingOn,
   }
 
@@ -630,9 +630,9 @@ export function EventList({
                 // What the chat says for a row that is none of the above; nothing when the
                 // terminal's own line is what it says (row-words.ts).
                 const words = switches.words.get(e) ?? rowWords(e)
-                // The prompt the agent was resumed with after an answer in its card: a box, not a message.
-                const answer = own && message !== null ? answeredQuestion(message) : undefined
-                const inPlace = e === answeredInPlace
+                // The prompt the agent was resumed with after an answer in its card, or that answer on its way: the question, then the answer as the person's message.
+                const answers = e === answeredInPlace ? sentAnswers : own && message !== null ? answersIn(message, headers) : undefined
+                const says = answers ? answers.some(({ answer }) => answer !== undefined) : own
                 // The last row of a turn the agent finished: its copy and its time under it.
                 const footer = footers.has(e) ? <ReplyFooter text={footers.get(e)!} at={at} /> : undefined
                 return (
@@ -642,11 +642,11 @@ export function EventList({
                   {e === liveFirst && wokenLine()}
                   {!foldedAt(i) && startedRows(i)}
                   {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
-                  {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
-                    <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} cards={foldedCalls.has(e) ? <CallCards calls={foldedCalls.get(e)!} answer /> : undefined} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
+                  {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={says || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${own || answers ? 'mt-1.5 first:mt-0' : ''}`}>
+                    <RowBody e={e} message={message} own={own} answers={answers} footer={footer} cards={foldedCalls.has(e) ? <CallCards calls={foldedCalls.get(e)!} answer /> : undefined} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
                     {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                         Code's has none: the column it takes would narrow a message being written as it lands. */}
-                    {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
+                    {!own && !answers && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
                       <Hovered hover={new Date(at).toLocaleString()} className={TIME}>
                         {formatAge(at)}
                       </Hovered>

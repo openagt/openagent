@@ -12,12 +12,15 @@ export interface Loaded {
   skills: (ListedSkill & { path?: string })[]
 }
 
+/** What an agent's program loaded, as its driver says it. */
+export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
+
 /**
  * The `loaded` event of an agent working in `cwd`: `system` is what the caller put in its system prompt, and `later`
  * the instruction files its program reads only once the agent works where they apply, as globs of git's:
  * the project's, less the ones loaded already.
  */
-export function loadedEvent({ files, servers, skills }: Loaded, { cwd, system, later }: { cwd: string; system?: string | undefined; later: readonly string[] }): Extract<DriverEvent, { type: 'loaded' }> {
+export function loadedEvent({ files, servers, skills }: Loaded, { cwd, system, later }: { cwd: string; system?: string | undefined; later: readonly string[] }): LoadedEvent {
   const read = files.map(file => readablePath(file, cwd))
   return {
     type: 'loaded',
@@ -38,6 +41,27 @@ export function withInstructions(servers: readonly ListedServer[], said: (name: 
     const instructions = said(server.name)?.trim()
     return { ...server, ...(instructions !== undefined && instructions !== '' ? { instructions } : {}) }
   })
+}
+
+/**
+ * `now`, with the texts it lacks and `was` has: a server's instructions, which the agent's program has only once the
+ * server connected, some way into each turn, and a skill's description, whose `SKILL.md` could not be read just then.
+ * A text not there is one not read yet, never one that went. A server that gives the agent nothing (`without`) has none.
+ */
+export function withKnownTexts(now: LoadedEvent, was: LoadedEvent): LoadedEvent {
+  const instructions = new Map(was.servers.map(server => [server.name, server.instructions]))
+  const descriptions = new Map(was.skills.map(skill => [skill.name, skill.description]))
+  return {
+    ...now,
+    servers: now.servers.map(server => {
+      const known = server.without === undefined ? (server.instructions ?? instructions.get(server.name)) : undefined
+      return known !== undefined ? { ...server, instructions: known } : server
+    }),
+    skills: now.skills.map(skill => {
+      const known = skill.description ?? descriptions.get(skill.name)
+      return known !== undefined ? { ...skill, description: known } : skill
+    }),
+  }
 }
 
 /**
