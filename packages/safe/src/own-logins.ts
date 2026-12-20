@@ -3,6 +3,7 @@ import { readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { sameLogin } from '@openagt/hooks'
 import { HOST } from './reach.js'
 import { changeSafety, readSafety } from './safety.js'
 
@@ -71,6 +72,19 @@ const GH_ACCOUNT = /(?:Logged in to|Timeout trying to log in to) github\.com (?:
 export async function ghLogins({ ask }: Pick<OwnLoginsDeps, 'ask'> = ownLoginsDeps): Promise<string[]> {
   const said = await ask('gh', ['auth', 'status', '--hostname', HOST])
   return said ? [...new Set([...`${said.stdout}\n${said.stderr}`.matchAll(GH_ACCOUNT)].map(found => found[1]!))] : []
+}
+
+/**
+ * Log the person's `gh` out of `login` on GitHub: it forgets its token (a recent `gh` revokes it
+ * too), and keeps the other accounts. Throws what `gh` said when it still keeps it.
+ */
+export async function ghLogout(login: string, deps: Pick<OwnLoginsDeps, 'ask'> = ownLoginsDeps): Promise<void> {
+  // Named as `gh` keeps it: GitHub's logins have no case, `gh`'s names of them have.
+  const kept = (await ghLogins(deps)).find(one => sameLogin(one, login))
+  if (kept === undefined) throw new Error(`\`gh\` is not signed in to @${login} on this computer.`)
+  const said = await deps.ask('gh', ['auth', 'logout', '--hostname', HOST, '--user', kept])
+  if (!said) throw new Error('`gh` is not on this computer.')
+  if ((await ghLogins(deps)).some(one => sameLogin(one, login))) throw new Error(said.stderr.trim().split('\n').at(-1) || `\`gh\` is still signed in to @${login}.`)
 }
 
 /**
