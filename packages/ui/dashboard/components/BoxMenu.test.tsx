@@ -155,7 +155,7 @@ describe('the one button under the box', () => {
     expect((button() as HTMLButtonElement).disabled).toBe(true)
   })
 
-  test('one press opens the menu, which holds the focus itself, not its search; Escape shuts it and gives the caret back to the box (#2983)', async () => {
+  test('opened from the keyboard, the menu holds the focus itself, not its search; Escape shuts it and gives the caret back to the box (#2983)', async () => {
     renderMenu()
     expect(screen.getByText('list shut')).toBeTruthy()
     await openMenu(button())
@@ -165,6 +165,23 @@ describe('the one button under the box', () => {
     fireEvent.keyDown(popup(), { key: 'Escape' })
     await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
     await waitFor(() => expect(document.activeElement).toBe(message()))
+  })
+
+  test('opened by a click, it leaves the caret in the box: the button and its presses take no focus, its search does; Escape shuts it and the caret stays (#2983)', async () => {
+    renderMenu()
+    message().focus()
+    fireEvent.pointerDown(button(), { pointerType: 'mouse' })
+    expect(fireEvent.mouseDown(button()), 'the button takes no focus').toBe(false)
+    fireEvent.click(button(), { detail: 1 })
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('true'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(document.activeElement).toBe(message())
+    expect(fireEvent.mouseDown(within(popup()).getByRole('button', { name: 'pick shop' })), 'a press takes no focus').toBe(false)
+    expect(fireEvent.mouseDown(within(popup()).getByLabelText('Search projects')), 'the search takes it').toBe(true)
+    fireEvent.keyDown(message(), { key: 'Escape' })
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(document.activeElement).toBe(message())
   })
 
   test('shut by its own button, it gives the caret back to the box too; shut by a press on another field, it leaves the focus there', async () => {

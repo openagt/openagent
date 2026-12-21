@@ -49,12 +49,13 @@ function npm(calls: string[][], fails = false): Exec {
   }
 }
 
-function source(home: string, env: NodeJS.ProcessEnv, opts: { exec?: Exec; version?: string; packument?: () => Promise<Packument> } = {}) {
+function source(home: string, env: NodeJS.ProcessEnv, opts: { exec?: Exec; version?: string; packument?: () => Promise<Packument>; served?: (url: string) => Promise<boolean> } = {}) {
   return releaseSource({
     home,
     running: { name: NAME, version: opts.version ?? '0.69.5', dir: home },
     env,
     packument: opts.packument ?? (async () => DOC),
+    served: opts.served ?? (async () => true),
     title: async (repo, version) => (TITLES[version] !== undefined && repo === 'https://github.com/openagt/openagent' ? { title: TITLES[version], hash: version.replace(/\./g, '').padEnd(40, 'a') } : undefined),
     ...(opts.exec ? { exec: opts.exec } : {}),
   })
@@ -110,6 +111,30 @@ test('an install that fails changes nothing: the half-made folder goes, and the 
     assert.equal(await pointedRelease(home, env), undefined)
     assert.equal(await runningRelease(home, env), home)
     assert.ok(!existsSync(join(releasesOf(home, env), '0.69.7')))
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('a release npm lists but does not serve the file of yet is not out: the one before it is the newest, and none is installed until npm serves it', async () => {
+  const { root, home, env } = await install()
+  try {
+    const at = new Date('2026-12-11T18:28:30Z')
+    const file = 'https://registry.npmjs.org/@openagt/dashboard/-/dashboard-0.69.7.tgz'
+    const doc: Packument = { ...DOC, versions: { ...DOC.versions, '0.69.7': { dist: { tarball: file } } } }
+    let serves = false
+    const asked: string[] = []
+    const served = async (url: string): Promise<boolean> => (asked.push(url), serves)
+    const behindOne = updater({ source: source(home, env, { packument: async () => doc, served }), now: () => at })
+    assert.deepEqual(await behindOne.check(), { step: 'available', to: '0.69.6', behind: 1, at: at.toISOString() })
+    assert.deepEqual(asked, [file])
+    const calls: string[][] = []
+    const update = updater({ source: source(home, env, { version: '0.69.6', exec: npm(calls), packument: async () => doc, served }), restart: () => {}, now: () => at })
+    assert.deepEqual(await update.update({ auto: true }), { step: 'current', at: at.toISOString() })
+    assert.equal(calls.length, 0, 'nothing is installed')
+    serves = true
+    assert.deepEqual(await update.update({ auto: true }), { step: 'restarting', to: '0.69.7' })
+    assert.deepEqual(calls.map(call => call.at(-1)), [`${NAME}@0.69.7`])
   } finally {
     await rm(root, { recursive: true, force: true })
   }

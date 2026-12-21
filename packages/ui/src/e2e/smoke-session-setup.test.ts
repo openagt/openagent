@@ -27,39 +27,50 @@ test('a click on the prompt box shuts Session setup and leaves the box taking wh
   })
 })
 
-test('Session setup opened by a click holds the focus itself, and gives the caret back to the box, where it was, whatever shuts it (#2983)', needsChrome, async () => {
-  await flow('session-setup-gives-the-caret-back', async page => {
+test('Session setup opened by a click leaves the caret in the box, where it was: what is typed goes on into it, a press in the menu keeps it there, and it is there once the menu shuts (#2983)', needsChrome, async () => {
+  await flow('session-setup-keeps-the-caret', async page => {
     const setup = page.getByRole('dialog', { name: 'Session setup' })
     const prompt = page.getByLabel('Prompt')
     const button = page.getByRole('button', { name: /^Session setup/ })
+    const caretInBox = () => page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
     const opened = async () => {
       await button.click()
       await setup.waitFor()
-      await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Session setup'`)
+      // Past the menu's opening motion, after which a focus moved into it would have landed.
+      await page.waitForTimeout(300)
+      await caretInBox()
     }
-    const caretInBox = () => page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
     // Once the page has settled: the box takes the caret as it opens, and the button says the model it read.
     await caretInBox()
     await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
     await page.keyboard.type('fix the header')
     for (const _ of 'header') await page.keyboard.press('ArrowLeft')
 
-    // Escape: the caret is back where it was, before "header".
+    // Open: what is typed goes into the box, before "header", where the caret was.
     await opened()
-    await page.keyboard.press('Escape')
-    await setup.waitFor({ state: 'hidden' })
-    await caretInBox()
     await page.keyboard.type('page ')
     assert.equal(await prompt.innerText(), 'fix the page header')
-
-    // A click on the page away from the menu and the box, on nothing that takes the focus: its empty foot.
-    await opened()
-    const { width, height } = page.viewportSize()!
-    await page.mouse.click(width - 100, height - 100)
+    // A press in the menu picks, and leaves the menu open and the caret in the box.
+    await setup.getByRole('radiogroup', { name: 'Effort' }).getByRole('radio', { name: 'High', exact: true }).click()
+    await button.filter({ hasText: 'Opus 5.5 High' }).waitFor()
+    await caretInBox()
+    assert.ok(await setup.isVisible(), 'the menu is still open')
+    // Escape shuts it, and the caret stays.
+    await page.keyboard.press('Escape')
     await setup.waitFor({ state: 'hidden' })
     await caretInBox()
     await page.keyboard.type('top ')
     assert.equal(await prompt.innerText(), 'fix the page top header')
+
+    // Its search takes the caret to be typed in; a click on the page away from the menu and the box, on nothing that
+    // takes the focus (its empty foot), shuts it and gives the caret back.
+    await opened()
+    await setup.getByLabel('Search projects and repos').click()
+    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
+    const { width, height } = page.viewportSize()!
+    await page.mouse.click(width - 100, height - 100)
+    await setup.waitFor({ state: 'hidden' })
+    await caretInBox()
 
     // Its own button.
     await opened()
