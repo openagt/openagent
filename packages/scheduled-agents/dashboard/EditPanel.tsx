@@ -103,7 +103,7 @@ export function EditPanel({
   onClose: () => void
   /** The row's automation was removed: what was deleted and what is left for the person to do. */
   onRemoved: (text: string) => void
-  /** Where the keyboard goes once the dialog closes: the row's Edit press, gone from under the pointer by then. */
+  /** Where the keyboard goes once the dialog closes: the row's Edit press. */
   finalFocus?: RefObject<HTMLElement | null>
 }) {
   const title = rowTitle(scheduled)

@@ -332,7 +332,7 @@ function TabButton({ pane, current }: { pane: Pane; current: boolean }) {
   return (
     <div
       className={cn(
-        'group/tab flex h-7 shrink-0 items-center rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+        'flex h-7 shrink-0 items-center rounded-md text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground',
         current && 'bg-accent text-accent-foreground shadow-[inset_0_0_0_1px_var(--color-border)]',
       )}
     >
@@ -343,7 +343,7 @@ function TabButton({ pane, current }: { pane: Pane; current: boolean }) {
       <button
         type="button"
         aria-label={`Close ${pane.label}`}
-        className={cn('mr-1 hidden size-5 place-items-center rounded-sm opacity-70 outline-none group-hover/tab:grid hover:bg-background/60 focus-visible:grid focus-visible:ring-2 focus-visible:ring-ring', current && 'grid')}
+        className="mr-1 grid size-5 place-items-center rounded-sm opacity-70 outline-none hover:bg-background/60 focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setPaneOpen(page, pane.id, false)}
       >
         <X className="size-3" />

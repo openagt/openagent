@@ -66,9 +66,11 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * the command was switched on on this machine: what came before, it leaves. What the words and
  * what a run is for are about is the check's and the skill's: the scheduler knows nothing of it.
  *
- * A row with `takes-first: true` has its check print a JSON list of tasks, each a text, of which a
- * run works the first: the run is named after it as it starts. A run of any other row with no
- * `each` is named from its report, once it ends.
+ * A row with `takes: first` has its check print a JSON list of tasks, each a text, of which a run
+ * works the first: the run is named after it as it starts. One with `takes: all` has it print a
+ * JSON list of what its run works on, all of it (the tickets `/plan-tickets` queues a plan for):
+ * the run is named after its command and those as it starts. A run of any other row with no `each`
+ * is named from its report, once it ends.
  *
  * Whether a command runs is not the skill's to say: each person switches it on on their own
  * machine, and whether its runs merge by themselves is theirs too. The pace and the number of
@@ -82,6 +84,9 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * commands is listed and never started, and the tick says so. A plugin's skill is linked into each
  * run's checkout, so any coding agent can run its commands.
  */
+
+/** What a run takes of the list its check prints (`takes`): the first, or all of it. */
+export type Takes = 'first' | 'all'
 
 /** One command as its skill schedules it. */
 export interface ScheduledCommand {
@@ -113,8 +118,8 @@ export interface ScheduledCommand {
   plugin?: string
   /** Whether the row's check prints one item per run: a run it continues, on that run's own coding agent, model and publish level, or what a new run is for. */
   each?: true
-  /** Whether the row's check prints a list of tasks of which a run works the first: the run is named after that one as it starts. */
-  takesFirst?: true
+  /** What a run takes of the JSON list of texts the row's check prints: the first, a task it works, or all, what its command works on. The run is named after it as it starts. */
+  takes?: Takes
   /**
    * The text of a command that is no skill: an automation a person keeps on this machine alone.
    * Its text is in no checkout, so a run of it is handed the text with its prompt, which is the
@@ -161,7 +166,7 @@ export interface Schedule {
 
 const SKILL = /^[a-z0-9][a-z0-9-]*$/
 const WORD = SKILL
-const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each', 'takes-first', 'finishes']
+const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each', 'takes', 'finishes']
 
 /** `check-every`: a whole number of seconds from 10 to 59, and `s`. */
 const CHECK_EVERY = /^([1-5][0-9])s$/
@@ -202,21 +207,20 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
 
 /**
  * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `agents: <N>`,
- * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes-first: true`, `finishes: <one line>`. At least one of `every` and `when`, else nothing says when.
+ * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes: <first|all>`, `finishes: <one line>`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
  * `waits-for` says what the check waits for, so a row without `when` has none. A row with `each`
- * needs `when`, which names the runs, and so does one with `takes-first`, whose `when` lists the tasks; a row has one of the two at most.
+ * needs `when`, which names the runs, and so does one with `takes`, whose `when` lists the tasks; a row has one of the two at most.
  * Answers the command, or why the row cannot be read.
  */
 function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | string {
   if (!isMap(row)) return 'a row is a list of keys'
   const unknown = Object.keys(row).find(key => !ROW_KEYS.includes(key))
   if (unknown !== undefined) return `unknown key ${unknown}`
-  const { word, description, every, when, agents, agent, model, each, finishes } = row
+  const { word, description, every, when, agents, agent, model, each, takes, finishes } = row
   const waitsFor = row['waits-for']
   const checkEvery = row['check-every']
-  const takesFirst = row['takes-first']
   if (word !== undefined && !(typeof word === 'string' && WORD.test(word))) return 'word is one word of lower-case letters, digits and dashes'
   if (description !== undefined && !(typeof description === 'string' && description.trim() && !description.trim().includes('\n'))) return 'description is one line of text'
   const asEvery = every === undefined ? undefined : parseInterval(String(every))
@@ -233,9 +237,9 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (each !== undefined && each !== true) return 'each is true, or left out'
   if (finishes !== undefined && !(typeof finishes === 'string' && finishes.trim() && !finishes.trim().includes('\n'))) return 'finishes is one line of text'
   if (each === true && when === undefined) return 'a row with each needs when, the check that names the runs'
-  if (takesFirst !== undefined && takesFirst !== true) return 'takes-first is true, or left out'
-  if (takesFirst === true && when === undefined) return 'a row with takes-first needs when, the check that lists the tasks'
-  if (takesFirst === true && each === true) return 'a row has each or takes-first, not both'
+  if (takes !== undefined && takes !== 'first' && takes !== 'all') return 'takes is first or all, or left out'
+  if (takes !== undefined && when === undefined) return 'a row with takes needs when, the check that lists the tasks'
+  if (takes !== undefined && each === true) return 'a row has each or takes, not both'
   return {
     name: word === undefined ? skill : `${skill} ${word}`,
     ...(typeof description === 'string' ? { description: description.trim() } : {}),
@@ -249,7 +253,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
     ...(isAgent(agent) ? { agent } : {}),
     ...(typeof model === 'string' ? { model } : {}),
     ...(each === true ? { each: true as const } : {}),
-    ...(takesFirst === true ? { takesFirst: true as const } : {}),
+    ...(takes === 'first' || takes === 'all' ? { takes } : {}),
     ...(typeof finishes === 'string' ? { finishes: finishes.trim() } : {}),
   }
 }

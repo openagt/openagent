@@ -28,7 +28,7 @@ export function Row({ leading, title, detail, meta, actions, href, onClick, stac
   detail?: ReactNode
   /** At the right, quieter: an age, a count, a state. */
   meta?: ReactNode
-  /** The row's own presses: shown under the pointer and the keyboard, and while a menu of one is open; always on touch. */
+  /** The row's own presses, always shown. */
   actions?: ReactNode
   href?: string
   onClick?: () => void
@@ -78,7 +78,7 @@ export function Row({ leading, title, detail, meta, actions, href, onClick, stac
         {meta !== undefined && <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">{meta}</span>}
       </span>
       {actions !== undefined && (
-        <span className="relative flex shrink-0 items-center gap-1 pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:group-focus-within/row:opacity-100 pointer-fine:has-[[aria-expanded=true]]:opacity-100">{actions}</span>
+        <span className="relative flex shrink-0 items-center gap-1">{actions}</span>
       )}
     </li>
   )

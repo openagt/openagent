@@ -343,7 +343,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
-  test('the panel closed, by Escape or Done, gives focus back to the box\'s menu button; a repo picked shuts the menu first', async () => {
+  test('the panel closed, by Escape or Done, gives focus back where the box\'s menu does; a repo picked shuts the menu first', async () => {
     addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
     renderPicker()
     await openMenu(trigger())

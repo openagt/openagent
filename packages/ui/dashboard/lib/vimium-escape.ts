@@ -6,13 +6,20 @@
 // is its field losing the keyboard to nothing while the window keeps it: the Esc is then pressed
 // again, on that field, as the person pressed it.
 //
-// Only in a popup: in a field on the page, such an Esc only leaves the field (in the message box an
-// Esc that reached the page would stop the agent). Only where there is a mouse: on a phone, hiding
-// the keyboard leaves a field the same way. And never for a field the page took the keyboard from
-// itself (one it disabled or hid), nor for an Esc that did reach the page, nor for a press.
+// Only in a popup, or beside one that leaves the caret outside it (Session setup, opened by a click,
+// leaves it in the message box: #2983): in a field on the page, such an Esc only leaves the field (in
+// the message box an Esc that reached the page would stop the agent). Only where there is a mouse: on
+// a phone, hiding the keyboard leaves a field the same way. And never for a field the page took the
+// keyboard from itself (one it disabled or hid), nor for an Esc that did reach the page, nor for a press.
 
 /** A popup open over the page, as `overlayOpen` (lib/shortcut.ts) reads them; a tooltip is none. */
 const OPEN_POPUP = '[data-overlay]:not([data-overlay="hint"]):not([data-closed])'
+
+/** An open popup the caret may stay outside of, typing on in a field of the page: an Esc there is for it. */
+const OPEN_BESIDE = `${OPEN_POPUP}[data-caret-outside]`
+
+/** Whether an Esc in `field` is for a popup: the one it is in, or one open beside it. */
+const forPopup = (field: Element): boolean => field.closest(OPEN_POPUP) !== null || document.querySelector(OPEN_BESIDE) !== null
 
 /** The inputs Vimium enters its insert mode in are all but these, as it reads them. */
 const NOT_TYPED_IN = new Set(['button', 'checkbox', 'color', 'file', 'hidden', 'image', 'radio', 'reset', 'submit'])
@@ -39,12 +46,12 @@ export function workAroundVimiumEscape(): () => void {
   }
   const left = (event: FocusEvent) => {
     const field = event.target
-    if (event.relatedTarget !== null || pressing || !typedIn(field) || !field.closest(OPEN_POPUP)) return
+    if (event.relatedTarget !== null || pressing || !typedIn(field) || !forPopup(field)) return
     if (performance.now() - escapeAt < ESCAPE_SEEN_MS || !matchMedia('(pointer: fine)').matches) return
     // A task later, once the browser has settled where the keyboard is: still in no field, the window
     // still in front, the popup still open, and the field still there to type in.
     setTimeout(() => {
-      if (!document.hasFocus() || !field.isConnected || !field.closest(OPEN_POPUP) || typedIn(document.activeElement)) return
+      if (!document.hasFocus() || !field.isConnected || !forPopup(field) || typedIn(document.activeElement)) return
       if (field.matches(':disabled') || field.closest('[inert]') || !(field.checkVisibility?.() ?? true)) return
       if (performance.now() - escapeAt < ESCAPE_SEEN_MS) return
       field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true, composed: true }))

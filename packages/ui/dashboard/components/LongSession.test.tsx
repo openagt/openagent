@@ -102,6 +102,46 @@ describe('the feed of a long run', () => {
     expect(result.current.window.from).toBe(797)
   })
 
+  test('a read back further than the batch on its way is asked once that batch lands: a jump to a message not read yet is not lost (#2990)', async () => {
+    const ch = fakeChannel()
+    onEvents.mockResolvedValue(ch.channel)
+    let land!: (batch: LogWindow) => void
+    onAgentBefore.mockReturnValueOnce(new Promise<LogWindow>(resolve => (land = resolve))).mockResolvedValue(window(0, 0, [prompt('one'), ...Array.from({ length: 796 }, (_, at) => said(`step ${at}`))]))
+    const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
+    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
+
+    // The chat's top asks for the batch before; the jump to the first message, for the lines back to it.
+    act(() => result.current.loadOlder(800))
+    act(() => result.current.loadOlder(1))
+    // Asked again by the chat's top as it stays in sight: no further back than the batch on its way.
+    act(() => result.current.loadOlder(800))
+    expect(onAgentBefore).toHaveBeenCalledTimes(1)
+
+    await act(async () => land(window(797, 8, [said('a word of turn eight'), said('another'), said('and another')])))
+    expect(onAgentBefore).toHaveBeenCalledTimes(2)
+    expect(onAgentBefore).toHaveBeenLastCalledWith('p1', 'run-a', 1, 797)
+    await waitFor(() => expect(result.current.window.from).toBe(0))
+    expect(result.current.events[0]).toEqual(prompt('one'))
+    expect(result.current.events.at(-1)).toEqual(prompt('nine'))
+  })
+
+  test('a read asked for while a batch is on its way, and reached by that batch, is not asked again', async () => {
+    const ch = fakeChannel()
+    onEvents.mockResolvedValue(ch.channel)
+    let land!: (batch: LogWindow) => void
+    onAgentBefore.mockReturnValueOnce(new Promise<LogWindow>(resolve => (land = resolve)))
+    const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
+    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
+
+    act(() => result.current.loadOlder(800))
+    act(() => result.current.loadOlder(799))
+    await act(async () => land(window(797, 6, [prompt('seven'), said('answer seven'), prompt('eight')])))
+    expect(result.current.window.from).toBe(797)
+    expect(onAgentBefore).toHaveBeenCalledTimes(1)
+  })
+
   test('a stream opened again replays from the first line held, so the lines read on a scroll up stay', async () => {
     const first = fakeChannel()
     const second = fakeChannel()

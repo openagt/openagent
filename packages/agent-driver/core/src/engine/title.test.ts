@@ -6,7 +6,7 @@ import type { Driver, DriverStartOptions } from '@openagt/hooks'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
+import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, itemsToName, nameRun, sweepNamingDirs, titleOf, titlePrompt, TITLE_SYSTEM } from './title.js'
 
 // A run's short name: what the small model is asked, what is taken from its answer, and that the
 // asking is a session of its own that never touches the run's record.
@@ -127,6 +127,16 @@ test('from the task a bare command is started for, the model is told it reads a 
   assert.match(asked, /The task the agent is to do/)
   assert.match(asked, /Name that subject, not the list or the file/)
   assert.doesNotMatch(asked, /What the person asked|What the agent reported|what people wrote/)
+})
+
+test('from the items a bare command works on, the model is told the command comes first, then what it works on, and names both', () => {
+  const named = itemsToName('/plan-tickets ', ['tickets/2026-12-20_safe-repo-list-emojis.md', 'tickets/2026-12-20_cart-totals.md'])
+  assert.equal(named, '/plan-tickets\ntickets/2026-12-20_safe-repo-list-emojis.md\ntickets/2026-12-20_cart-totals.md')
+  const asked = titlePrompt(named, 'items')
+  assert.match(asked, /the command the agent runs, on the first line, and under it what the command works on, one a line/)
+  assert.match(asked, /Name what the command does and to what/)
+  assert.ok(asked.includes(`--------\n${named}\n--------`))
+  assert.doesNotMatch(asked, /What the person asked|What the agent reported|what people wrote|The task the agent is to do/)
 })
 
 test('the agent is asked in a session of its own, on its small model', async () => {

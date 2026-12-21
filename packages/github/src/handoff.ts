@@ -1,7 +1,7 @@
 import { nodeGitRunner, readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
 import type { GitRunner, RunFound } from '@openagt/hooks'
 import { homeUrlFor } from './home.js'
-import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, pickAgentPr, prsForBranchOrThrow, projectGitHost, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
 // The pull request of an ended run's work (#799), in the bar above its message box: which of its
 // branch's requests is the run's, and what the bar offers for it. The branch's own facts are
@@ -82,7 +82,8 @@ export function isWorking(status: string | undefined): boolean {
 
 /**
  * The run's request and what its branch holds, in the project at `root` or in its copy `repo`.
- * The run's own request first: the one its record names (read live for its state), else the first
+ * The run's own request first: the one its record names (read live for its state, among its
+ * branch's requests, else among the project's: {@link requestElsewhere}), else the first
  * of its branch's requests a run that started when it did opened ({@link pickAgentPr}); whether
  * the branch kept going is asked of the latest, the one that last saw it. A branch with none of
  * its own name may carry a request under the name it pushes to ({@link requestCarrying}). None for
@@ -100,12 +101,22 @@ export async function readRunPr(root: string, agentId: string, run: RunFound | u
   const listed = asked ?? []
   // A copy's request is on no record: the one its branch has is the copy's.
   const recorded = repo === undefined ? record?.pr : undefined
-  const live = recorded ? listed.find(pr => pr.number === recorded.number) : undefined
+  const live = recorded ? (listed.find(pr => pr.number === recorded.number) ?? (onGithub ? await requestElsewhere(at.cwd, recorded.url, deps.gitHost ?? projectGitHost) : undefined)) : undefined
   const carried = !recorded && asked?.length === 0 && branch !== undefined ? await requestCarrying(at.cwd, branch, handoff.commits, record?.endedAt, deps) : undefined
   const pr = recorded ? (live ?? { ...recorded, state: 'UNKNOWN', title: '' }) : (pickAgentPr(listed, record?.startedAt) ?? carried)
   const latest = pickAgentPr(listed, record?.startedAt, 'latest') ?? pr
   const movedPast = await commitsPast(at.cwd, latest, handoff.commits, deps.git)
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
+}
+
+/**
+ * A request the run's record names that is not one of its branch's, as the project's latest read of its requests says
+ * it: the one the run was called on, a contributor's from their fork, which it pushed to (#2982). None for one not read.
+ */
+async function requestElsewhere(cwd: string, url: string, gitHost: GitHostFor): Promise<LinkedPr | undefined> {
+  if (requestAt(url) === undefined) await cachedPrStates(cwd, gitHost).catch(() => undefined)
+  const known = requestAt(url)
+  return known ? linkedPrOf(known) : undefined
 }
 
 /** One of a run's earlier requests, as {@link readEarlierPr} reads it: the request, where it is (the project, or the copy it is of), and the branch it is from where it is known. */

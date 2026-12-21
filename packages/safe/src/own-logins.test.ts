@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { browsersSignedIn, ghLogins, ownLogins, type Asked, type OwnLoginsDeps } from './own-logins.js'
+import { browsersSignedIn, ghLogins, ghLogout, ownLogins, type Asked, type OwnLoginsDeps } from './own-logins.js'
 
 // The person's own logins on this computer, as their programs say them: scripted here, none of a real one is asked.
 
@@ -109,4 +109,22 @@ test('a browser is signed in while its GitHub session cookie has not ended, whic
   assert.deepEqual(browsersSignedIn(folder), ['Chrome', 'Firefox'])
   cookies('Library/Application Support/Firefox/Profiles/b.default/cookies.sqlite', firefox(`('github.com', 'user_session', ${later})`))
   assert.deepEqual(browsersSignedIn(folder), ['Chrome', 'Firefox'])
+})
+
+test("`gh` is logged out of the one account named, as it keeps it, and said to have failed while it still keeps it", async () => {
+  let kept = ['ann', 'ann-work']
+  const loggedOut: string[] = []
+  const gh = (fails = false): Pick<OwnLoginsDeps, 'ask'> => ({
+    ask: async (_command, args) => {
+      if (args[1] === 'status') return { stdout: '', stderr: kept.map(login => `  ✓ Logged in to github.com account ${login} (keyring)`).join('\n') }
+      loggedOut.push(args.join(' '))
+      if (!fails) kept = kept.filter(login => login !== args[5])
+      return { stdout: '', stderr: fails ? 'X Failed to log out\nX Failed to revoke the token\n' : '' }
+    },
+  })
+  await ghLogout('Ann', gh())
+  assert.deepEqual([kept, loggedOut], [['ann-work'], ['auth logout --hostname github.com --user ann']])
+  await assert.rejects(ghLogout('ann', gh()), { message: '`gh` is not signed in to @ann on this computer.' })
+  await assert.rejects(ghLogout('ann-work', gh(true)), { message: 'X Failed to revoke the token' })
+  assert.deepEqual(kept, ['ann-work'])
 })

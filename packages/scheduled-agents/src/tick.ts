@@ -4,7 +4,7 @@ import type { DataWrite } from '@openagt/store-filesystem'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'
-import { checkFailure, checkFound, eachItems, firstTask, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, type CheckResult, type StartItem } from './check.js'
+import { checkFailure, checkFound, eachItems, isDue, lastRunValue, neverStartedSince, ownAttached, resumeText, takenTasks, type CheckResult, type StartItem } from './check.js'
 import { ableAgents, commandPrompt, skillFile, type Schedule, type ScheduledCommand } from './schedule.js'
 import type { StartPoint } from './start-point.js'
 import { accountInForce, agentInForce, capInForce, effortInForce, listed, modelInForce, publishInForce, switchedOnAt, type State, type TickDecision, type TickRecord } from './state.js'
@@ -63,8 +63,8 @@ export interface TickDeps {
   callerOf?: (login: string, guest: boolean) => Promise<TeamCaller | undefined>
   /** The person a run is for, with their role on the team as it stands now, not as the run's record has it. */
   roleNow?: (caller: TeamCaller) => Promise<TeamCaller>
-  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `task` the one it is started for and named after, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
-  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
+  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `task` the one it is started for and `items` what it works on, either of which it is named after, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
+  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /**
    * Continue an ended run in its own process, with the text it is told and the row that resumes it, and the plugin whose
    * skill gives the row, which it goes on with wherever it is (a run of another project, #2770), for whose words when one
@@ -245,7 +245,9 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // A skill's run is handed what its check found, an item's run its words; an automation kept on this machine, its text first.
   const said = item && found ? { ...found, stdout: item.start.text } : found
   const attached = command.text !== undefined ? ownAttached(command.text, said) : said ? checkFound(said.stdout, said.lastRun) : undefined
-  const task = command.takesFirst && found ? firstTask(found.stdout) : undefined
+  // What a row with `takes` lists: the first, the task its run works, or all, what its command works on.
+  const taken = command.takes !== undefined && found ? takenTasks(found.stdout, command.takes) : undefined
+  const tasks = taken === undefined ? {} : command.takes === 'first' ? { task: taken[0]! } : { items: taken }
   // The publish level in force, this machine's pick, else the skill's, goes on the marker and to the run: the agent is told it after its prompt.
   const level = publishInForce(deps.state, command)
   const publish = level !== undefined ? { publish: level } : {}
@@ -280,7 +282,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
-    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...(task !== undefined ? { task } : {}), ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(unasked ? { scheduled: command.name } : {}), ...(caller !== undefined ? { caller } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
+    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...tasks, ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(unasked ? { scheduled: command.name } : {}), ...(caller !== undefined ? { caller } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
     return { outcome: `started ${id}`, started: { id, at: now.toISOString() } }
   } catch (err) {
     // No record says running for a run that never was.

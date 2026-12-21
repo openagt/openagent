@@ -6,16 +6,18 @@ schedule:
   - word: quick
     description: Put the planned quick wins and settled work on the project's agent queue, unattended.
     every: 10m
+    takes: all
     waits-for: when a planned ticket is a quick win or settled work and is not waiting, claimed, in review or queued
     when: |-
-      tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and ((.effort <= 2 and .uncertainty <= 2) or .uncertainty <= 1) and (.file as $f | $q | any(contains($f)) | not)) | .file]'
+      tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and ((.effort <= 2 and .uncertainty <= 2) or .uncertainty <= 1) and (.file as $f | $q | any(contains($f)) | not)) | "tickets/\(.file)"]'
     finishes: Only updates tickets. It never opens a pull request.
   - word: consensual
     description: Put the planned consensual work on the project's agent queue, unattended.
     every: 7d
+    takes: all
     waits-for: when a planned ticket is consensual work and is not waiting, claimed, in review or queued
     when: |-
-      tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and .uncertainty <= 3 and .uncertainty > 1 and (.effort > 2 or .uncertainty > 2) and (.file as $f | $q | any(contains($f)) | not)) | .file]'
+      tickets list | jq --argjson q "$(queue)" '[.[] | select(.planned and .pr == null and (.waiting | not) and (.locked | not) and (.outdated | not) and .effort != null and .uncertainty != null and .uncertainty <= 3 and .uncertainty > 1 and (.effort > 2 or .uncertainty > 2) and (.file as $f | $q | any(contains($f)) | not)) | "tickets/\(.file)"]'
     finishes: Only updates tickets. It never opens a pull request.
 ---
 

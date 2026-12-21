@@ -344,8 +344,7 @@ function origin(entry: string): string | undefined {
 /**
  * One entry: its place in line, what it reads as, then who is on it (the state's mark first), where it
  * came from, or a typed entry's words after its name, or the line as written where a name stands in
- * for it, each part starting with a capital. Nothing at its right at rest: its presses come under the
- * pointer and the keyboard, and are always there on touch. Every entry has one menu ("⋯"): "Configure
+ * for it, each part starting with a capital. At its right, its presses. Every entry has one menu ("⋯"): "Configure
  * first, then run" where it can be started, and its removal. A free entry has "Start now" before it, and
  * on a phone, where a row has one press, "Start now" is the menu's first item.
  */

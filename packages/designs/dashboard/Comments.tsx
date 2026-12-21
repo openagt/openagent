@@ -175,7 +175,7 @@ export function CommentsList({
       ) : (
         <ul ref={list} className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
           {kept.map(comment => (
-            <li key={comment.id} data-comment={comment.id} aria-current={comment.id === open ? 'true' : undefined} onPointerEnter={() => onPointed?.(comment.id)} onPointerLeave={() => onPointed?.(undefined)} className={cn('group relative', comment.id === open && 'bg-accent/60')}>
+            <li key={comment.id} data-comment={comment.id} aria-current={comment.id === open ? 'true' : undefined} onPointerEnter={() => onPointed?.(comment.id)} onPointerLeave={() => onPointed?.(undefined)} className={cn('relative', comment.id === open && 'bg-accent/60')}>
               <button type="button" onClick={() => onOpen(comment.id)} className="focus-ring block w-full px-3 py-2 pr-10 text-left hover:bg-accent/40">
                 <CommentRow comment={comment} design={design} people={people} />
               </button>
@@ -188,7 +188,7 @@ export function CommentsList({
                       aria-label={comment.resolved ? 'Open again' : 'Resolve'}
                       disabled={resolving.busy}
                       onClick={() => void resolving.run(() => onResolve(comment.id, comment.resolved === undefined), 'Could not resolve the comment')}
-                      className={cn('absolute top-1.5 right-1.5 size-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100', comment.resolved && 'text-success opacity-100')}
+                      className={cn('absolute top-1.5 right-1.5 size-7', comment.resolved ? 'text-success' : 'text-muted-foreground')}
                     />
                   }
                 >

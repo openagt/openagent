@@ -71,7 +71,7 @@ export function chatGate(choice: { id: string; at?: string | undefined }): strin
 }
 
 /** A question's row: answered through its gate (`pick`), passed by with a message instead (`passed`), or still waiting for its answer. */
-export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; passed?: true }
+export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; /** Picked by a headless run itself, not by a person. */ auto?: true; passed?: true }
 
 /**
  * Fold the log's choice traffic: which gates are a ✓ card, and which lines are no row.
@@ -110,7 +110,7 @@ export function foldChoiceRows(events: RunEvent[]): {
     } else if (resolved && resolved.at > firing.at) {
       // A resolution from BEFORE this firing answered an earlier gate, not this one — a gate
       // re-fired and then closed by `end` must not wear a pick it never received.
-      rows.set(firing.e, { choice, pick: resolved.e.picked })
+      rows.set(firing.e, { choice, pick: resolved.e.picked, ...(resolved.e.by === 'auto' ? { auto: true as const } : {}) })
       hidden.add(resolved.e)
     } else if (events.slice(firing.at + 1).some(isPrompt)) {
       // Not answered in its card: the person wrote a message instead.
@@ -422,22 +422,27 @@ export function turnWake(events: readonly RunEvent[]): { idle: boolean; wokeAt?:
  */
 export function replyFooters(rows: readonly RunEvent[], textOf: (e: RunEvent) => string | null, choiceOf: (e: RunEvent) => ChoiceRow | undefined, ended: boolean): Map<RunEvent, string> {
   const footers = new Map<RunEvent, string>()
-  let last: { row: RunEvent; text: string } | undefined
+  // The turn's last row so far, and its question's title for a turn that said nothing else. Its words are joined once,
+  // as the turn ends: joined at each message, a turn of thousands of them took the page seconds (#2990).
+  let last: { row: RunEvent; title?: string } | undefined
   let turnWords: string[] = []
+  const footer = (): void => {
+    if (last) footers.set(last.row, turnWords.length > 0 ? turnWords.join('\n\n') : (last.title ?? ''))
+  }
   for (const e of rows) {
     const message = textOf(e)
     const choiceRow = choiceOf(e)
     if (isPrompt(e)) {
       if (message !== null && answeredQuestion(message)) continue
-      if (last) footers.set(last.row, last.text)
+      footer()
       last = undefined
       turnWords = []
     } else if (message !== null) {
       turnWords.push(message)
-      last = { row: e, text: turnWords.join('\n\n') }
-    } else if (choiceRow) last = { row: e, text: turnWords.length > 0 ? turnWords.join('\n\n') : choiceRow.choice.title }
+      last = { row: e }
+    } else if (choiceRow) last = { row: e, title: choiceRow.choice.title }
   }
-  if (last && ended) footers.set(last.row, last.text)
+  if (ended) footer()
   return footers
 }
 

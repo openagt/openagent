@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import { continuationPrompt, type RunEvent } from '@openagt/hooks'
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { formatClock } from '../lib/format-date.js'
@@ -40,27 +40,43 @@ test("while the page does not know the session's person yet, no message and no S
   const { container, rerender } = render(<EventList events={events} person={null} stick={false} />)
   expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(3)
   expect(container.querySelector('img')).toBeNull()
-  expect(screen.queryByText(/Stopped by/)).toBeNull()
+  expect(screen.getAllByRole('group', { name: 'Done by you' }).map(bubble => bubble.textContent)).toEqual(['Stopped', 'Merged into main'])
   rerender(<EventList events={events} person="suleimansh" stick={false} />)
   expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(2)
-  expect(screen.getByText('Stopped by Rom')).toBeTruthy()
+  expect(screen.getAllByRole('group', { name: 'Done by Rom' }).map(bubble => bubble.textContent)).toEqual(['Stopped', 'Merged into main'])
 })
 
-test("a Stop says who pressed it, a press on it says who pressed it, and the message that went on is a message, with no line over it", () => {
+test("a Stop and a press are each a bubble on the right, as a message is, named over it when someone else pressed it; the message that went on is a message, with no line over it", () => {
   const { container } = render(<EventList events={events} person="suleimansh" stick={false} />)
-  expect(screen.getByText('Stopped by Rom')).toBeTruthy()
+  const message = screen.getByRole('group', { name: 'Message from Rom' })
+  for (const words of ['Stopped', 'Merged into main']) {
+    const bubble = screen.getByText(words)
+    expect(bubble.getAttribute('aria-label')).toBe('Done by Rom')
+    expect(bubble.className).toContain('bg-(--sent)')
+    expect(bubble.parentElement!.className).toBe(message.parentElement!.className.trim())
+    expect(bubble.parentElement!.textContent).toBe(`Rom${words}`)
+    expect(bubble.parentElement!.querySelector('img[src="https://avatars.example.com/r"]')).toBeTruthy()
+  }
   expect(screen.queryByText(/Resumed/)).toBeNull()
-  expect(container.textContent).toContain('Merged into main byRom')
-  // The Stop's own line is its rule, not a row of its own.
+  // The Stop's own line is its bubble, not a row of its own.
   expect(container.textContent?.match(/Stopped/g)).toHaveLength(1)
 })
 
-test("with nobody named, or the session's own person, a Stop is a Stop", () => {
+test("a Stop nobody's press is logged for (a signal) is a rule across the chat, no bubble; the session's own person's names nobody", () => {
   const { rerender } = render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true }, driver({ type: 'start', prompt: 'on' })]} stick={false} />)
   expect(screen.getByText('Stopped')).toBeTruthy()
+  expect(screen.queryByRole('group', { name: /^Done by/ })).toBeNull()
   rerender(<EventList events={[driver({ type: 'start', prompt: 'go', by: suleiman }), { kind: 'act', act: 'Stopped', by: suleiman }, { kind: 'end', ok: false, stopped: true }]} person="suleimansh" stick={false} />)
-  expect(screen.getByText('Stopped')).toBeTruthy()
-  expect(screen.queryByText(/Stopped by/)).toBeNull()
+  expect(screen.getByRole('group', { name: 'Done by you' }).textContent).toBe('Stopped')
+  expect(screen.queryByText('Suleiman')).toBeNull()
+})
+
+test("an answer someone else gave names them over it, as their message does", () => {
+  const answer = (by: typeof rom): RunEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), driver({ type: 'start', prompt: continuationPrompt('Which way?', 'Left'), by })]
+  const { rerender } = render(<EventList events={answer(rom)} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('group', { name: 'Answer from Rom' }).parentElement!.textContent).toBe('RomWhich way?Left')
+  rerender(<EventList events={answer(suleiman)} person="suleimansh" stick={false} />)
+  expect(screen.getByRole('group', { name: 'Your answer' }).parentElement!.textContent).toBe('Which way?Left')
 })
 
 test('what OpenAgent did of itself is said as its own: a session its scheduler started for a comment, its message that went on with it, and a pause to restart', () => {
@@ -200,7 +216,7 @@ test("a wake for words still owed is no bubble, its line says so and still opens
   expect(screen.getByRole('button', { name: 'Scheduler ran /reply' })).toBeTruthy()
 })
 
-test("on hover, a stop says who stopped it and when, as its log has it: the session's own person, someone else, and OpenAgent", async () => {
+test("a Stop's bubble has the time it was pressed under it; a stop that is nobody's press says when on hover, and OpenAgent's who too", async () => {
   const pressed = '2026-12-07T01:12:34.692Z'
   const ended = '2026-12-07T01:12:34.694Z'
   const paused = '2026-12-07T02:00:00.000Z'
@@ -211,12 +227,13 @@ test("on hover, a stop says who stopped it and when, as its log has it: the sess
     return tip
   }
   const stopped = (by: typeof suleiman): RunEvent[] => [driver({ type: 'start', prompt: 'go', by: suleiman }), { kind: 'act', act: 'Stopped', by, at: pressed }, { kind: 'end', ok: false, stopped: true, at: ended }]
-  // The line says nothing of the session's own person; the hover does, at the time Stop was pressed.
-  render(<EventList events={stopped(suleiman)} person="suleimansh" stick={false} />)
-  expect(await hover('Stopped')).toBe(`Stopped by Suleiman, ${formatClock(pressed)}`)
+  // Its end can come long after the press: the time is the press's.
   render(<EventList events={stopped(rom)} person="suleimansh" stick={false} />)
-  expect(await hover('Stopped by Rom')).toBe(`Stopped by Rom, ${formatClock(pressed)}`)
-  // Nobody named (a machine of one person): when it ended.
+  const time = screen.getByRole('group', { name: 'Done by Rom' }).parentElement!.querySelector('time')!
+  expect(time.textContent).toBe(formatClock(pressed))
+  expect(time.getAttribute('datetime')).toBe(pressed)
+  cleanup()
+  // No Stop in its log: when it ended.
   render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { kind: 'end', ok: false, stopped: true, at: ended }]} stick={false} />)
   expect(await hover('Stopped')).toBe(`Stopped, ${formatClock(ended)}`)
   // OpenAgent's own stop is its card: who and when on the hover of its title.
@@ -252,4 +269,22 @@ test("a session the scheduler started for the queue: its entry by its ticket's t
   rerender(chat(['Tidy the loader']))
   expect(said().textContent).toBe('From the queueTidy the loader')
   expect(within(said()).queryByRole('link')).toBeNull()
+})
+
+test("a session the scheduler started with /plan-tickets: a line saying what the list is, then each ticket by its title, linked to it", async () => {
+  const by = { openagent: 'scheduler' as const, row: 'plan-tickets' }
+  const entries = ['tickets/2026-12-20_safe-repo-list-emojis.md', 'tickets/gone.md']
+  const events = [driver({ type: 'start', prompt: '/plan-tickets', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
+  const names = async () => ({ 'tickets/2026-12-20_safe-repo-list-emojis.md': { title: 'Safe repo list emojis' } })
+  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] } })
+  render(
+    <ModulesContext.Provider value={modules}>
+      <EventList events={events} projectId="p1" stick={false} />
+    </ModulesContext.Provider>,
+  )
+  const link = await screen.findByRole('link', { name: 'Safe repo list emojis' })
+  expect(link.getAttribute('href')).toBe('/p1/tickets/2026-12-20_safe-repo-list-emojis.md')
+  // A ticket no page names keeps its path.
+  expect(screen.getByRole('group', { name: 'Message from the scheduler' }).textContent).toBe('Tickets that need a planSafe repo list emojistickets/gone.md')
+  expect(screen.getByRole('button', { name: 'Scheduler started this session with /plan-tickets' })).toBeTruthy()
 })

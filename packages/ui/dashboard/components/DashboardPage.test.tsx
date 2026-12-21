@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import type { ActiveAgent } from '../../src/index.js'
+import { hiddenAtRest } from '../test-controls.js'
 
 // The Overview's own layout: its cards on a grid, ordered, sized and hidden by the person's layout
 // for the page (#overview layouts). The cards are tested on their own; here they are stand-ins, the
@@ -216,9 +217,10 @@ describe('the Overview', () => {
     const tray = within(screen.getByRole('region', { name: 'Cards not on the page' }))
     expect(tray.getAllByRole('listitem').map(item => item.getAttribute('aria-label'))).toEqual(['Notes'])
     const saved = () => (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true; width?: string }[]> }).overviewLayouts
-    // A width: only the ones it fits are offered.
+    // A width: only the ones it fits are offered, and they show without the pointer on the card (#2986).
     const widths = within(screen.getByRole('group', { name: 'Width of Hot tickets' }))
     expect(widths.getAllByRole('button').map(button => button.textContent)).toEqual(['⅓', '½', '⅔', '¾', 'Full'])
+    expect(hiddenAtRest(screen.getByRole('toolbar', { name: 'Hot tickets' }))).not.toContain(screen.getByRole('group', { name: 'Width of Hot tickets' }))
     fireEvent.click(widths.getByRole('button', { name: 'Full' }))
     expect(saved()['p1']!.find(place => place.id === '@x/tickets/hot')).toEqual({ id: '@x/tickets/hot', width: '1' })
     // ✕ takes a card off the page.

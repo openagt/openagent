@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Drawer } from '@base-ui/react/drawer'
 import { ChevronDown, Settings, Sparkles } from 'lucide-react'
@@ -32,14 +32,15 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
 // button and its hover.
 
-/** The menu the box's button opens, as a line in it sees it: whether it is open, how to shut it, and the button, for a dialog it opens to give the focus back to. */
+/** The menu the box's button opens, as a line in it sees it: whether it is open, how to shut it, and where the focus goes back to as it closes, for a dialog it opens to give it back there too. */
 export interface BoxMenuState {
   open: boolean
   close: () => void
-  button: RefObject<HTMLElement | null>
+  /** Where the menu gives the focus back to as it closes: the message box's text, on a phone the button (#2983). */
+  back: RefObject<HTMLElement | null>
 }
 
-export const BoxMenuContext = createContext<BoxMenuState>({ open: false, close: () => {}, button: { current: null } })
+export const BoxMenuContext = createContext<BoxMenuState>({ open: false, close: () => {}, back: { current: null } })
 
 /** The menu a line is drawn in: read again each time it opens, shut once its pick is made. */
 export function useBoxMenu(): BoxMenuState {
@@ -106,6 +107,7 @@ export function BoxMenu({
   busy,
   runOn,
   box,
+  text,
 }: {
   /** The caller's lines of "This session", after the modules': what becomes of the work. */
   setup: SessionSetup
@@ -116,10 +118,22 @@ export function BoxMenu({
   runOn?: ReactNode
   /** The message box: in a session the menu stands over it, on its left edge, and covers none of what is typed. */
   box?: RefObject<HTMLElement | null> | undefined
+  /** What holds the box's text, which takes the caret back as the menu closes (#2983). */
+  text?: RefObject<HTMLElement | null> | undefined
 }) {
   const phone = useIsMobile()
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
+  // The menu is a detour from writing: shut, it gives the caret back to the box's text, where it was
+  // (Rom, #2983). Not on a phone, where the keyboard would come up over the page: the button there.
+  const back = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        return (phone ? null : editableIn(text)) ?? button.current
+      },
+    }),
+    [phone, text],
+  )
   const { said, onSaid } = useControlsSaid(`${controls.in}:${controls.projectId}:${controls.agentId}`)
   const lines = Object.values(said)
   const entries = lines.flatMap(line => line.short ?? [])
@@ -138,7 +152,7 @@ export function BoxMenu({
   const projectName = copied.length > 0 ? copied.map(nameOf).join(', ') : project && nameOf(project)
   const left = useViewsAt('composer.control', controls.projectId).some(view => view.at === 'project') && launcher
 
-  const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), button }), [open])
+  const state = useMemo<BoxMenuState>(() => ({ open, close: () => setOpen(false), back }), [open, back])
   const words = [agentPicks ? 'Any projects' : projectName, ...entries.map(entryWords)].filter(Boolean).join(' · ')
 
   const face = (
@@ -182,7 +196,7 @@ export function BoxMenu({
 
   const trigger = (Trigger: typeof Popover.Trigger | typeof Drawer.Trigger) => (
     <Tooltip>
-      <TooltipTrigger render={<Trigger ref={button} type="button" disabled={busy} aria-label={label} className={buttonClass} />}>{face}</TooltipTrigger>
+      <TooltipTrigger render={<Trigger ref={button} type="button" disabled={busy} aria-label={label} className={buttonClass} onMouseDown={phone ? undefined : keepFocus} />}>{face}</TooltipTrigger>
       <TooltipContent>{tip || 'Session setup'}</TooltipContent>
     </Tooltip>
   )
@@ -215,7 +229,7 @@ export function BoxMenu({
       ) : (
         <Popover.Root open={open} onOpenChange={setOpen}>
           {trigger(Popover.Trigger)}
-          <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} box={box} over={!launcher}>
+          <DesktopMenu side={launcher ? 'bottom' : 'top'} wide={leftColumn !== null} box={box} over={!launcher} button={button} back={back}>
             <TooltipsPastBox value={null}>
               {/* Beside each other where the box has the room; on a narrow one, the sheet's way: over each other, scrolled as one. */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain @[44rem]:flex-row @[44rem]:overflow-hidden">
@@ -230,19 +244,53 @@ export function BoxMenu({
   )
 }
 
+/** A press that leaves the focus where it is: on a desktop, the caret in the message box (Rom, #2983). */
+function keepFocus(event: ReactMouseEvent) {
+  event.preventDefault()
+}
+
+/**
+ * A press in the menu: it leaves the focus where it is, as its button does, but in a field, which
+ * takes it to be typed in. Only in the menu as the page draws it: a dialog it opens is in it for
+ * React alone (a portal), and its presses take the focus.
+ */
+function keepFocusButInFields(event: ReactMouseEvent) {
+  const target = event.target
+  if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest('input, textarea, select, [contenteditable="true"]')) return
+  keepFocus(event)
+}
+
 /**
  * The desktop's menu, as wide as the message box (Rom: "even bigger"; his: "same prompt area width",
  * 2026-11-27), from the box's left edge: under the button, or in a session over the box, where the
- * page has no room below it.
+ * page has no room below it. Opened by a click, it leaves the caret in the message box, and its
+ * presses take no focus, but its search does: what is typed goes on into the box (Rom, #2983).
+ * Opened from the keyboard or by a touch, it holds the focus itself, not its search, and Tab reaches
+ * it. Shut, by a pick, Escape, its button or a press beside it, it gives the focus `back`; what took
+ * the focus elsewhere keeps it (the box, a field or a link pressed, a dialog the pick opened), and a
+ * touch leaves it on the button, as the keyboard would come up. An Esc that Vimium keeps from the
+ * page in the box still shuts it (`data-caret-outside`, lib/vimium-escape.ts).
  */
-function DesktopMenu({ side, wide, box, over, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; children: ReactNode }) {
+function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; button: RefObject<HTMLElement | null>; back: RefObject<HTMLElement | null>; children: ReactNode }) {
   const position = usePopupPosition()
   const width = useWidthOf(box)
+  const popup = useRef<HTMLDivElement>(null)
+  const finalFocus = (closeType: string): HTMLElement | boolean => {
+    if (closeType === 'touch') return true
+    const now = document.activeElement
+    if (now && now !== document.body && now !== button.current && !popup.current?.contains(now)) return false
+    return back.current ?? true
+  }
   return (
     <Popover.Portal keepMounted>
       <Popover.Positioner {...position} {...(over && box ? { anchor: box } : {})} side={side} align="start" sideOffset={6} className="z-50 outline-none">
         <Popover.Popup
+          ref={popup}
+          initialFocus={(openType: string) => (openType === 'mouse' || openType === 'pen' ? false : popup.current)}
+          finalFocus={finalFocus}
+          onMouseDown={keepFocusButInFields}
           data-overlay="panel"
+          data-caret-outside
           aria-label="Session setup"
           style={width !== undefined ? { width } : undefined}
           className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
@@ -252,6 +300,11 @@ function DesktopMenu({ side, wide, box, over, children }: { side: 'bottom' | 'to
       </Popover.Positioner>
     </Popover.Portal>
   )
+}
+
+/** The box's text that `holder` holds: its editor's editable element, which keeps its caret where it was as it takes the focus. */
+function editableIn(holder: RefObject<HTMLElement | null> | undefined): HTMLElement | null {
+  return holder?.current?.querySelector<HTMLElement>('[contenteditable="true"]') ?? null
 }
 
 /** The width of what `ref` holds, followed as it changes; none while there is nothing measured. */

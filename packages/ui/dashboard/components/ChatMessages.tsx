@@ -18,8 +18,9 @@ import { GitHubMark } from './TeamSignIn.js'
 import { Caret, OpenChevron } from './ToolCalls.js'
 import { Dialog } from './ui/dialog.js'
 
-// The chat's messages: the person's (sent, or waiting for the agent to read it), the agent's
-// replies, and a question's answer.
+// The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
+// (a press on the session, a Stop, an answer to a question), each a bubble on the right, and the
+// agent's replies.
 
 /**
  * A question the person did not answer in its card but wrote a message instead of: one grey line,
@@ -135,12 +136,15 @@ function isTall(text: string): boolean {
   return text.length > PROMPT_CHARS || text.trim().split('\n').length > PROMPT_LINES
 }
 
+/** The bubble of what a person did: a message, a press, a Stop, an answer. */
+const BUBBLE = 'max-w-[85%] min-w-0 rounded-lg bg-(--sent)'
+
 /** The person's message in its box, as typed: a long one cut short, with "Show more" under it. */
 function MessageBox({ text, label }: { text: string; label: string }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   return (
-    <div role="group" aria-label={label} className="max-w-[85%] min-w-0 rounded-lg bg-(--sent) px-4 py-3">
+    <div role="group" aria-label={label} className={cn(BUBBLE, 'px-4 py-3')}>
       {/* A long word (an address as typed) breaks at the box's edge rather than running past it. */}
       <div className={cn('[overflow-wrap:anywhere]', tall && !open && PROMPT_CUT)}>
         <Markdown text={text} typed />
@@ -171,13 +175,15 @@ function MessageAttachments({ attachments }: { attachments: string[] | undefined
 }
 
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
-// with: a box as wide as the question's card was, the question and the answer under it in grey, as
-// Claude Code on the web keeps an answered question. A skipped one says so where the answer would be.
+// with: a bubble on the right, as all a person did is (the rule at the top of `EventList.tsx`), the
+// question and the answer under it in grey. A skipped one says so where the answer would be.
 // The questions answered with it (`next`) follow it in the same box, each with its answer.
 // The sentence says no more than the box does (#2912): there is a line under the box only where `sent` has more to open.
-export function Answer({ question, answer, next = [], sent }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentPrompt | undefined }) {
+// `from`: who answered, when that is someone else than the person the session is for, as over a message.
+export function Answer({ question, answer, next = [], sent, from }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentPrompt | undefined; from?: By | undefined }) {
+  const label = from !== undefined ? `Answer from ${whoWords(from)}` : 'Your answer'
   const box = (
-    <div role="group" aria-label="Your answer" className="flex w-full max-w-140 flex-col gap-0.5 rounded-lg px-4 py-2 font-sans text-sm ring-1 ring-border">
+    <div role="group" aria-label={label} className={cn(BUBBLE, 'flex flex-col gap-0.5 px-4 py-3 text-sm [overflow-wrap:anywhere]')}>
       {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
         <Fragment key={at}>
           <div className={cn('font-medium text-foreground', at > 0 && 'mt-2')}>{each.question}</div>
@@ -186,11 +192,32 @@ export function Answer({ question, answer, next = [], sent }: QuestionAnswered &
       ))}
     </div>
   )
-  if (sent === undefined || (!opensSent(sent) && sent.change === undefined)) return box
   return (
-    <div className="group/prompt flex w-full min-w-0 flex-col items-start font-sans">
+    <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans">
+      {from !== undefined && <SentBy by={from} className="mb-1 pr-1" />}
       {box}
-      <MessageLine sent={sent} label="Your answer, in OpenAgent's words" className="items-start" />
+      {sent !== undefined && (opensSent(sent) || sent.change !== undefined) && <MessageLine sent={sent} label={`${label}, in OpenAgent's words`} className="items-end" />}
+    </div>
+  )
+}
+
+/**
+ * What a person did to the session that is no message: a press (Push, Merge, Set aside), a Stop. A
+ * bubble on the right, as all a person did is (the rule at the top of `EventList.tsx`), its words
+ * OpenAgent's. As a message, it has its time under it while the pointer is on it, and names who did it (`from`)
+ * only when that is someone else than the person the session is for.
+ */
+export function ActBubble({ words, at, from }: { words: string; at?: string | undefined; from?: By | undefined }) {
+  const label = from !== undefined ? `Done by ${whoWords(from)}` : 'Done by you'
+  return (
+    <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground">
+      {from !== undefined && <SentBy by={from} className="mb-1 pr-1" />}
+      <div role="group" aria-label={label} className={cn(BUBBLE, 'px-4 py-3 text-chat [overflow-wrap:anywhere]')}>
+        {words}
+      </div>
+      <MessageLine sent={undefined} label={label} className="items-end">
+        {at !== undefined && <SaidAt at={at} />}
+      </MessageLine>
     </div>
   )
 }
@@ -235,7 +262,8 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
   )
 }
 
-// The user's own message: a soft box on the right, as Markdown in the page's font. No label says
+// The user's own message: a soft box on the right, as all a person did is (the rule at the top of
+// `EventList.tsx`), as Markdown in the page's font. No label says
 // whose it is; the place and the box do. A long one is cut short with "Show more" under it. Under
 // the box, its line ({@link MessageLine}).
 // `sent`: what the agent was sent, opened from that line when it is more than the person's words.
@@ -583,7 +611,8 @@ const sentText = (sent: SentPrompt): string => [...(sent.words !== undefined ? [
 // went on with an ended one, or was handed to one at work. In its bubble each thing it brought
 // (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
 // GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark. The queue's entry a
-// session works stands the same way, under "From the queue".
+// session works stands the same way, under "From the queue"; what another automation's check listed (the tickets
+// /plan-tickets queues a plan for), under a line saying what the list is, each entry on its own line.
 // What was written for the agent around them is not in the bubble. Under it one line says the scheduler ran its
 // automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
@@ -602,7 +631,7 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
       {news !== undefined ? (
         items.length > 0 && (
           <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
-            {items.map((item, at) => (item.kind === 'queued' ? <QueuedItemView key={at} item={item} projectId={projectId} /> : <NewsItemView key={at} item={item} />))}
+            {items.map((item, at) => (item.kind === 'queued' ? <QueuedItemView key={at} item={item} projectId={projectId} /> : item.kind === 'listed' ? <ListedItemView key={at} item={item} projectId={projectId} /> : <NewsItemView key={at} item={item} />))}
           </div>
         )
       ) : (
@@ -645,7 +674,7 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
 }
 
 /** One thing the scheduler brought: its small grey line, then its words. */
-function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queued' }> }) {
+function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queued' | 'listed' }> }) {
   const place = item.place.url ? (
     <a href={item.place.url} target="_blank" rel="noreferrer" title={item.place.path} className="min-w-0 truncate hover:text-foreground hover:underline">
       {item.place.label}
@@ -709,24 +738,20 @@ function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queu
 const QUEUED_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)/
 
 /**
- * The queue's entry the session works, by its title, as the Queue page names it: a queued link's text, else what the
- * page that shows the file it names calls it (a ticket's title), else its words. A link to that page, or to the
- * address it was queued with. Under it, how many more entries wait.
+ * Entries of a list a check printed, each by its title, as the Queue page names one: a queued link's text, else what
+ * the page that shows the file it names calls it (a ticket's title), else its words. A link to that page, or to the
+ * address it was queued with.
  */
-function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'queued' }>; projectId: string | undefined }) {
-  const link = QUEUED_LINK.exec(item.entry)
-  const paths = pathsIn(item.entry)
-  const names = useFileNames(projectId !== undefined ? [{ projectId, paths }] : [], 'chat:queued')
-  const named = projectId !== undefined ? paths.map(path => names(projectId, path)).find(name => name !== undefined) : undefined
-  const title = link?.[1] ?? named?.title ?? item.entry
-  const address = link !== null && /^https?:\/\//.test(link[2]!) ? link[2] : undefined
-  return (
-    <div className="py-3">
-      <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <ListTodo aria-hidden className="size-4 shrink-0" />
-        From the queue
-      </div>
-      <div className="mt-1 text-chat [overflow-wrap:anywhere]">
+function EntryTitles({ entries, projectId, remember }: { entries: readonly string[]; projectId: string | undefined; remember: string }) {
+  const paths = entries.map(pathsIn)
+  const names = useFileNames(projectId !== undefined ? [{ projectId, paths: [...new Set(paths.flat())] }] : [], remember)
+  return entries.map((entry, at) => {
+    const link = QUEUED_LINK.exec(entry)
+    const named = projectId !== undefined ? paths[at]!.map(path => names(projectId, path)).find(name => name !== undefined) : undefined
+    const title = link?.[1] ?? named?.title ?? entry
+    const address = link !== null && /^https?:\/\//.test(link[2]!) ? link[2] : undefined
+    return (
+      <div key={at} className="text-chat [overflow-wrap:anywhere]">
         {address !== undefined ? (
           <a href={address} target="_blank" rel="noreferrer" className="focus-ring rounded-sm hover:underline">
             {title}
@@ -739,11 +764,40 @@ function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: '
           title
         )}
       </div>
+    )
+  })
+}
+
+/** The queue's entry the session works, by its title ({@link EntryTitles}). Under it, how many more entries wait. */
+function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'queued' }>; projectId: string | undefined }) {
+  return (
+    <div className="py-3">
+      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <ListTodo aria-hidden className="size-4 shrink-0" />
+        From the queue
+      </div>
+      <EntryTitles entries={[item.entry]} projectId={projectId} remember="chat:queued" />
       {(item.more > 0 || item.cut) && (
         <div className="mt-0.5 text-xs text-muted-foreground">
           {item.cut ? 'More wait' : item.more === 1 ? '1 more waits' : `${item.more} more wait`} in the queue
         </div>
       )}
+    </div>
+  )
+}
+
+/** What another automation's check listed: a line saying what the list is, then each entry by its title ({@link EntryTitles}). */
+function ListedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'listed' }>; projectId: string | undefined }) {
+  return (
+    <div className="py-3">
+      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <ListTodo aria-hidden className="size-4 shrink-0" />
+        {item.what}
+      </div>
+      <div className="flex flex-col gap-0.5">
+        <EntryTitles entries={item.entries} projectId={projectId} remember="chat:listed" />
+      </div>
+      {item.cut && <div className="mt-0.5 text-xs text-muted-foreground">More were listed</div>}
     </div>
   )
 }

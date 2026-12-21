@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rtlRender, screen, waitFor, within } from '@testing-library/react'
 import { hoverTooltip, openMenu, phoneScreen } from '../test-utils.js'
+import { hiddenAtRest } from '../test-controls.js'
 import type { ComponentProps, ReactElement, ReactNode } from 'react'
 import { ModulesContext, mountedOf, type MountedModules, type MountedView } from '../lib/use-modules.js'
 import type { UiPaneProps } from '../module/index.js'
@@ -171,6 +172,8 @@ describe('tabs', () => {
     render(<Page />)
     openTab('Files')
     openTab('Changes')
+    // Each tab shows its own, the one not on view too (#2986).
+    expect(hiddenAtRest(screen.getByRole('button', { name: 'Close Files' }).parentElement!)).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Close Changes' }))
     expect(tabs()).toEqual(['Files'])
     expect(within(body()!).getByText('the files')).toBeTruthy()

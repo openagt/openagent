@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { FOUND_MAX, LAST_RUN_ENV, NEVER_STARTED_SINCE_MS, SWITCHED_ON_ENV, TRY_TIMEOUT_MS } from './names.js'
-import { commandPrompt, type ScheduledCommand } from './schedule.js'
+import { commandPrompt, type ScheduledCommand, type Takes } from './schedule.js'
 
 /**
  * A command's check (#1774): the shell line its skill gives as `when`, run through the shell at
@@ -90,19 +90,21 @@ export function isDue(stdout: string): boolean {
 }
 
 /**
- * The task a run of a row with `takes-first` works: the first of the JSON list of texts its check
- * printed. None for output that is no such list. Without NUL characters: it travels as a command-line argument.
+ * What a run of a row with `takes` is started for, of the JSON list of texts its check printed:
+ * its first, or all of them, blank ones left out. None for output that is no such list. Without
+ * NUL characters: each travels as a command-line argument.
  */
-export function firstTask(stdout: string): string | undefined {
+export function takenTasks(stdout: string, takes: Takes): string[] | undefined {
   let value: unknown
   try {
     value = JSON.parse(stdout)
   } catch {
     return undefined
   }
-  const first: unknown = Array.isArray(value) ? value[0] : undefined
-  const task = typeof first === 'string' ? first.replaceAll('\0', '').trim() : ''
-  return task !== '' ? task : undefined
+  if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) return undefined
+  const tasks = (value as string[]).map(task => task.replaceAll('\0', '').trim())
+  const taken = (takes === 'first' ? tasks.slice(0, 1) : tasks).filter(task => task !== '')
+  return taken.length > 0 ? taken : undefined
 }
 
 /** An item a row with `each` printed: a run to continue, with its words. */

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { RpcComputerHost } from '@openagt/hooks/rpc'
 import { changeSafety, readSafety } from './safety.js'
-import { remove, resize, setSafeMode, setUp, start, stop, warnings } from './server.js'
+import { ghLogout, remove, resize, setSafeMode, setUp, start, stop, warnings, withLogouts } from './server.js'
 
 test("on a machine shared by a team, only its owners switch Safe Mode and set up, start, stop, resize or delete the VM", async () => {
   const member = { caller: { login: 'bob', owner: false, owners: ['ann', 'cy'] } } as unknown as RpcComputerHost
@@ -27,4 +27,17 @@ test("with Safe Mode off, the red bar's read asks for no account and says the VM
   const page = await warnings(host, { page: true })
   assert.deepEqual([page.items.map(item => item.id), page.whole, asked], [['outside-vm'], false, 1])
   changeSafety({ vm: undefined })
+})
+
+test("the warning that `gh` is signed in has \"Log out\" for whoever is alone here, the one whose account it is and an owner; anyone else's press is refused", async () => {
+  const items = [{ id: 'gh:Ann', critical: true as const, words: 'Agents can use @Ann' }, { id: 'ssh:ann', words: 'Agents can use @ann' }]
+  const team = (login: string, owner: boolean) => ({ login, owner, owners: ['cy'] })
+  const fixed = (caller?: ReturnType<typeof team>) => withLogouts(items, caller).map(item => item.fix)
+  const logOut = { label: 'Log out', action: 'gh-logout' }
+  assert.deepEqual(fixed(), [logOut, undefined])
+  assert.deepEqual(fixed(team('ann', false)), [logOut, undefined], 'their own, whatever its case')
+  assert.deepEqual(fixed(team('cy', true)), [logOut, undefined])
+  assert.deepEqual(fixed(team('bob', false)), [undefined, undefined])
+  const bob = { caller: team('bob', false) } as unknown as RpcComputerHost
+  assert.deepEqual(await ghLogout(bob, { login: 'ann' }), { ok: false, error: 'Only @ann or @cy logs it out.' })
 })

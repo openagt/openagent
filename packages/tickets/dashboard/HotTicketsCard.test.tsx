@@ -5,6 +5,7 @@ import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { HotTicketsCard } from './HotTicketsCard.js'
 import { priorityTone } from './lib/ticket-priority.js'
 import { fakeHost, renderWithHost, NO_MODULES, type Answers, type FakeHost } from './test-host.js'
+import { hiddenAtRest } from '../../ui/dashboard/test-controls.js'
 
 // The card on the Overview, rendered from nothing but this package: a host answering the tickets
 // command and the project's runs, and, unless a test mounts one, no other module. Whether a row
@@ -157,16 +158,13 @@ describe('HotTicketsCard', () => {
     expect(await screen.findByRole('button', { name: 'Queued' })).toBeTruthy()
   })
 
-  test('a row\'s press shows beside its priority, never over it: the press sits just before the row\'s end', async () => {
+  test('a row\'s press always shows, just after its priority (#2986)', async () => {
     const run = vi.fn<NonNullable<UiActionAt<'link.menu'>['run']>>(async () => ({ ok: true as const }))
     render({ p1: { list: [ticket('urgent.md', { priority: '8' })] }, p2: { list: [] } }, {}, mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run, package: '@x/queue', projects: ['p1'] }] } }))
     const press = await screen.findByRole('button', { name: 'Add to queue' })
     const fact = screen.getByText(/^Priority 8/)
-    expect(press.compareDocumentPosition(fact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // Laid over the title's end, from where the priority begins, at a wide width only.
-    const over = press.closest('div')!
-    expect(over.className).toContain('md:right-full')
-    expect(over.className.split(' ').filter(name => /^(absolute|opacity-0|right-0)$/.test(name))).toEqual([])
+    expect(fact.compareDocumentPosition(press) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(hiddenAtRest(press.closest('li')!)).toEqual([])
   })
 
   test('says what the empty state means, and names a project whose command failed while the others show', async () => {

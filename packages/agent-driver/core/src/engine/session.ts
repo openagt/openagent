@@ -11,7 +11,7 @@ import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAski
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
 import { publishChange, type Publish } from './records.js'
-import { isBareCommand, nameRun, type NamedFrom } from './title.js'
+import { isBareCommand, itemsToName, nameRun, type NamedFrom } from './title.js'
 import { Told } from './told.js'
 import { fromLine } from './who.js'
 import { pausedFor } from './paused-for.js'
@@ -364,7 +364,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
  * the git host (`/reply`), handed what was written there, is named after that as it starts, and
  * from its report only when that gave no name: an issue of one short line and two images (#2689)
  * gave none, and the run kept its command ("/answer-issue"). So is one started for a task that is
- * known (`run --task`: the queue entry `/work-queue` was handed), after that task.
+ * known (`run --task`: the queue entry `/work-queue` was handed), after that task, and one started
+ * for items that are known (`run --item`: the tickets `/plan-tickets` was handed), after its command and them.
  *
  * A bare command still unnamed is named from the report of whichever leg first ends done, not the
  * first leg's alone: a run an update paused in its first minute (#2452), or one that ended on a
@@ -377,7 +378,15 @@ function nameSession(leg: Leg, session: DriverSession | undefined, stopped: Abor
   // What the run was asked, on every leg: a continued leg's prompt is the message that continues it.
   const bare = isBareCommand(leg.card.intent ?? leg.prompt)
   const handed: { prompt: string; from: NamedFrom } | undefined =
-    !mayName || !bare ? undefined : leg.task !== undefined ? { prompt: leg.task, from: 'task' } : leg.mark.for !== undefined && leg.attached !== undefined ? { prompt: leg.attached, from: 'handed' } : undefined
+    !mayName || !bare
+      ? undefined
+      : leg.task !== undefined
+        ? { prompt: leg.task, from: 'task' }
+        : leg.items !== undefined
+          ? { prompt: itemsToName(leg.prompt, leg.items), from: 'items' }
+          : leg.mark.for !== undefined && leg.attached !== undefined
+            ? { prompt: leg.attached, from: 'handed' }
+            : undefined
   let fromReport = unnamed && bare
   // A fresh run's name was asked for as the run began (`runCommand`): it is dropped when the run will
   // not take it, and stopped with the run.

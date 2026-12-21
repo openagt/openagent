@@ -161,22 +161,29 @@ test("the rail's Add a project opens its dialog with the keyboard in its search;
   })
 })
 
-test("the box's menu opens from the keyboard with the keyboard in its search, and Escape gives it back to the button", needsChrome, async () => {
+/** The box's menu opened by Enter on its button: it holds the keyboard itself, not its search (#2983), and Tab takes it there. */
+async function boxMenuSearchByKeyboard(page: Page) {
+  const button = boxMenuButton(page)
+  // Once the page has settled: the box takes the caret as it opens, and the button says the model it read.
+  await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+  await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
+  await button.focus()
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Search projects and repos').waitFor()
+  await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Session setup'`)
+  await page.keyboard.press('Tab')
+  await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
+}
+
+test("the box's menu opens from the keyboard holding the keyboard itself, Tab reaches its search, and Escape gives the caret back to the box", needsChrome, async () => {
   await flow('box-menu-keyboard', async page => {
-    const button = boxMenuButton(page)
-    // Once the page has settled: the box takes the caret as it opens, and the button says the model it read.
-    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
-    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
-    await button.focus()
-    await page.keyboard.press('Enter')
+    await boxMenuSearchByKeyboard(page)
     const search = page.getByLabel('Search projects and repos')
-    await search.waitFor()
-    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
     await page.keyboard.type('bl')
     assert.equal(await search.inputValue(), 'bl', 'the search holds what was typed')
     await page.keyboard.press('Escape')
-    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label')?.startsWith('Session setup') === true`)
-    assert.equal(await button.getAttribute('aria-expanded'), 'false', 'the menu is shut')
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    assert.equal(await boxMenuButton(page).getAttribute('aria-expanded'), 'false', 'the menu is shut')
   })
 })
 
@@ -230,20 +237,33 @@ test("with Vimium, one Esc in the rail's Add a project closes it and gives the k
   })
 })
 
-test("with Vimium, one Esc in the box's menu search shuts it and gives the keyboard back to its button", needsChrome, async () => {
+test("with Vimium, one Esc in the box's menu search shuts it and gives the caret back to the box", needsChrome, async () => {
   await flow('vimium-box-menu', async page => {
     await page.addInitScript(VIMIUM)
     await page.reload()
-    const button = boxMenuButton(page)
-    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
-    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
-    await button.focus()
-    await page.keyboard.press('Enter')
-    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label') === 'Search projects and repos'`)
+    await boxMenuSearchByKeyboard(page)
     await page.keyboard.type('bl')
     await page.keyboard.press('Escape')
-    await page.waitForFunction(`document.activeElement?.getAttribute('aria-label')?.startsWith('Session setup') === true`)
-    assert.equal(await button.getAttribute('aria-expanded'), 'false', 'the menu is shut')
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    assert.equal(await boxMenuButton(page).getAttribute('aria-expanded'), 'false', 'the menu is shut')
+  })
+})
+
+test('with Vimium, one Esc in the message box shuts Session setup opened by a click beside it, and the box gets the caret back (#2983)', needsChrome, async () => {
+  await flow('vimium-box-menu-by-click', async page => {
+    await page.addInitScript(VIMIUM)
+    await page.reload()
+    const button = boxMenuButton(page)
+    const setup = page.getByRole('dialog', { name: 'Session setup' })
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
+    await button.click()
+    await setup.waitFor()
+    await page.waitForTimeout(300)
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await page.keyboard.press('Escape')
+    await setup.waitFor({ state: 'hidden' })
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
   })
 })
 

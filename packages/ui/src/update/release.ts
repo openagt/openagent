@@ -18,7 +18,8 @@ import { READY_MARK, changeUrl, execLogged, type Exec, type UpdateChange, type U
 /** npm's document of a package: its versions, the newest, and when each came out. */
 export interface Packument {
   'dist-tags'?: { latest?: string }
-  versions?: Record<string, unknown>
+  /** Each version's manifest: where npm serves its file, among the rest. */
+  versions?: Record<string, { dist?: { tarball?: string } }>
   time?: Record<string, string>
 }
 
@@ -34,6 +35,8 @@ export interface ReleaseSourceOptions {
   exec?: Exec
   /** The package's document on npm; rejects when npm does not answer. */
   packument?: (name: string) => Promise<Packument>
+  /** Whether npm serves the file at `url`, a version's tarball: false only once npm said it has none. */
+  served?: (url: string) => Promise<boolean>
   title?: ReleaseTitle
   env?: NodeJS.ProcessEnv
 }
@@ -106,6 +109,12 @@ async function registryPackument(name: string): Promise<Packument> {
   return (await res.json()) as Packument
 }
 
+/** npm's registry, asked for a version's file without downloading it: only its 404 says it serves none. */
+async function registryServes(url: string): Promise<boolean> {
+  const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(ASK_MS) }).catch(() => undefined)
+  return res?.status !== 404
+}
+
 /** GitHub's API, asked for the commit a release's tag names. */
 const githubTitle: ReleaseTitle = async (repo, version) => {
   const path = repo.replace(/^https:\/\/github\.com\//, '')
@@ -127,6 +136,7 @@ function repoOf(repository: unknown): string | undefined {
 export function releaseSource(opts: ReleaseSourceOptions): UpdateSource {
   const exec = opts.exec ?? execLogged
   const ask = opts.packument ?? registryPackument
+  const serves = opts.served ?? registryServes
   const titleOf = opts.title ?? githubTitle
   const name = opts.running.name
   const releases = releasesOf(opts.home, opts.env)
@@ -169,9 +179,14 @@ export function releaseSource(opts: ReleaseSourceOptions): UpdateSource {
       })
       read = doc
       const latest = doc['dist-tags']?.latest
-      if (latest === undefined || compareVersions(latest, opts.running.version) <= 0) return { to: opts.running.version, behind: 0 }
-      const behind = released(doc).filter(version => compareVersions(version, opts.running.version) > 0 && compareVersions(version, latest) <= 0).length
-      return { to: latest, behind: Math.max(behind, 1) }
+      const past = (version: string | undefined): version is string => version !== undefined && compareVersions(version, opts.running.version) > 0
+      if (!past(latest)) return { to: opts.running.version, behind: 0 }
+      // npm lists a release minutes before it serves its file (#2991): until it does, the release before it is the newest.
+      const file = doc.versions?.[latest]?.dist?.tarball
+      const to = file === undefined || (await serves(file)) ? latest : released(doc).filter(version => compareVersions(version, latest) < 0).at(-1)
+      if (!past(to)) return { to: opts.running.version, behind: 0 }
+      const behind = released(doc).filter(version => past(version) && compareVersions(version, to) <= 0).length
+      return { to, behind: Math.max(behind, 1) }
     },
     folder: async to => join(releases, to),
     async prepare(to, folder, logFile) {

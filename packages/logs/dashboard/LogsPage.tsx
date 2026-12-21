@@ -299,8 +299,8 @@ export function LogsPage({ projects }: UiPageProps) {
             )}
             {/* A day is a panel of its runs. A row: its mark, its name over how it stands, then on the name's line at
                 its right whose it is, the agent that ran it and its pull request, each in a column that stands in one
-                place down the page (a column no run has a value for is not drawn), and when it started. On a phone the
-                time alone stays. */}
+                place down the page (a column no run has a value for is not drawn), and when it started. A narrow screen
+                leaves the agent out, a phone all but the time. */}
             {days.length > 0 && (
               <PanelGroups className="gap-y-8">
                 {days.map(({ day, rows, cost }) => (
@@ -340,7 +340,7 @@ export function LogsPage({ projects }: UiPageProps) {
                         columns={
                           <>
                             {columns.who && <RunPerson person={card.person} account={accountOf(project.id, card.person)} />}
-                            {columns.agent && <span className="w-36 truncate max-md:sr-only">{agentSaid(card, agents)}</span>}
+                            {columns.agent && <span className="w-36 truncate max-lg:sr-only">{agentSaid(card, agents)}</span>}
                             {columns.prs > 0 && (
                               <span className="flex shrink-0 justify-end gap-2 whitespace-nowrap max-md:sr-only" style={{ width: `${columns.prs * 3}rem` }}>
                                 {prsOfRow(card).map(pr => (
@@ -359,7 +359,7 @@ export function LogsPage({ projects }: UiPageProps) {
                             </span>
                           )
                         }
-                        // The run's press, in the time's place under the pointer and the keyboard: Answer where its question waits, else Review.
+                        // The run's press, after its time: Answer where its question waits, else Review.
                         // It opens the run, as the row does, so a phone, where the row is the press, has none: its time is in its line.
                         {...(phone
                           ? {}

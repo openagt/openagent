@@ -397,7 +397,7 @@ export { FocusHome } from '../lib/focus-home.js'
 export { MAX_SPEND_OFFSET } from '@openagt/hooks/ui'
 export { formatRelative, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
 export { useNarrow } from '../lib/use-narrow.js'
-export { useIsMobile, isMobileScreen } from '../lib/use-mobile.js'
+export { useIsMobile, useIsNarrow, isMobileScreen } from '../lib/use-mobile.js'
 export { Waiting } from '../components/Waiting.js'
 // A question as the chat draws it: the card of the module that asks, where it is on, else in words.
 export { AskedQuestion } from '../components/AskedQuestion.js'

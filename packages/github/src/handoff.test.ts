@@ -82,6 +82,13 @@ test("the run's request is the one its record names, read live for its state; on
   assert.deepEqual(gone?.pr, { number: 9, url: 'https://github.com/o/r/pull/9', state: 'UNKNOWN', title: '' })
 })
 
+test("a recorded request of another branch's name, a contributor's the run was called on and pushed to, is read among the project's requests for its state (#2982)", async () => {
+  const theirs: GitHostRequest = { ...REQUEST, number: 3893, url: 'https://github.com/o/r/pull/3893', branch: 'fix/stream-end-error', state: 'merged' }
+  const gitHost: GitHostFor = async () => ({ requests: async query => ({ ok: true, requests: query.branch === undefined ? [theirs] : [] }) })
+  const found = await readRunPr('/repo-called-on', 'r1', run({ pr: { number: 3893, url: theirs.url } }), undefined, deps(gitHost))
+  assert.equal(found?.pr?.state, 'MERGED')
+})
+
 test("with none recorded, the branch's open request is the run's, or one opened since the run started; an older closed one is a predecessor's", async () => {
   const startedAt = '2026-08-21T09:00:00Z'
   assert.equal((await readRunPr('/repo-open', 'r1', run({ startedAt }), undefined, deps(hostAnswering([REQUEST]).gitHost)))?.pr?.number, 7)

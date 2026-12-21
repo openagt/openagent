@@ -138,6 +138,21 @@ test('Page takes the page at once, without the panel in it, and opens it in the 
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picture-1')
 })
 
+test('the panel says "Taking the picture…", and the browser shows it, before the page is drawn: the page holds still while it is', async () => {
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => frames.push(frame))
+  mount()
+  fireEvent.click(press())
+  await pick('Page')
+  expect(within(panel()).getByRole('status').textContent).toBe('Taking the picture…')
+  await new Promise(resolve => setTimeout(resolve, 20))
+  expect(draw).not.toHaveBeenCalled()
+  // The browser shows the frame it holds, and the page is drawn after it.
+  act(() => frames.forEach(frame => frame(performance.now())))
+  await waitFor(() => expect(draw).toHaveBeenCalledTimes(1))
+  expect((await editor()).textContent).toContain('Page1024 × 768')
+})
+
 test('Area: the panel steps out of the way for the picker; the area taken is attached, and Esc goes back with nothing taken', async () => {
   mount()
   fireEvent.click(press())

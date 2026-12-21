@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { ModuleHostContext, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { SchedulerCard, offWords } from './SchedulerCard.js'
 import { ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
+import { hiddenAtRest } from '../../ui/dashboard/test-controls.js'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }
@@ -63,6 +64,8 @@ describe('the Automations card of the Overview', () => {
     const { host, runCommand } = hostAnswering((_projectId, args) => (args[0] === 'now' ? now : { ok: true, output: RAN }))
     show(host, [GEMSTACK])
     const row = await screen.findByRole('button', { name: 'Run /post-merge-cleanup now' })
+    // It shows without the pointer on its row (#2986).
+    expect(hiddenAtRest(row.closest('ul')!)).toEqual([])
     fireEvent.click(row)
     await screen.findByText('Started: open it')
     expect(runCommand).toHaveBeenCalledWith('p1', ['now', 'post-merge-cleanup'])
