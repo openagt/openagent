@@ -106,11 +106,12 @@ const NO_RECENTS: RecentAgent[] = []
  * while `shown`, since a picked project's own agents carry its rail. Every ten seconds, but a run
  * just started (`started`) is read every second until its row and its name are in, as a project's
  * own list reads it: the name is the first thing a person waits on. Only for a run just started:
- * one that never shows in that list is not read for again each time the list is shown.
+ * one that never shows in that list is not read for again each time the list is shown. The newest
+ * `limit` are read, and every one at work; what was read stays while more are.
  */
-export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }): { recentAgents: RecentAgent[]; reload: () => Promise<void>; state: ReadState } {
+export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }, limit: number): { recentAgents: RecentAgent[]; reload: () => Promise<void>; state: ReadState } {
   const [pace, waitFor] = useStartPace(1000, useRunsPace(10_000))
-  const { value: recentAgents, reload, state } = usePolled<RecentAgent[]>(shown ? onRecentAgents : null, NO_RECENTS, pace, [shown], { remember: 'recent-agents-v2', stored: true }, runsAgain(undefined))
+  const { value: recentAgents, reload, state } = usePolled<RecentAgent[]>(shown ? () => onRecentAgents(limit) : null, NO_RECENTS, pace, [shown, limit], { remember: 'recent-agents-v2', stored: true }, runsAgain(undefined))
   const naming = useNamesRuns()
   const row = started.id === null ? undefined : recentAgents.find(recent => recent.agent.id === started.id && recent.projectId === started.projectId)
   const waited = shown && started.id !== null && Date.now() - started.at < STARTING_AT_MOST_MS && (row === undefined || awaitingName(row.agent, naming))

@@ -89,20 +89,20 @@ test('buildRecentAgents pools the sessions with no project among the projects\' 
   )
 })
 
-test('buildRecentAgents keeps the newest thirty for the sidebar, and every run when asked for all of them', async () => {
+test('buildRecentAgents keeps the newest runs up to the limit asked for, and every run with none', async () => {
   const runs = Array.from({ length: 1000 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
   const read = { agents: async () => runs }
-  const recent = await buildRecentAgents([project('alpha', '/a')], read)
-  assert.equal(recent.length, 30)
+  const recent = await buildRecentAgents([project('alpha', '/a')], read, 50)
+  assert.equal(recent.length, 50)
   assert.equal(recent[0]!.agent.id, 'r999')
-  const all = await buildRecentAgents([project('alpha', '/a')], read, Infinity)
+  const all = await buildRecentAgents([project('alpha', '/a')], read)
   assert.equal(all.length, 1000)
 })
 
-test('buildRecentAgents keeps a run at work past the newest thirty, however long ago it started', async () => {
+test('buildRecentAgents keeps a run at work past the limit, however long ago it started', async () => {
   const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
   const working = { ...agent('s-early', '2025-12-31T00:00:00Z'), status: 'running' as const }
-  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, sessions: async () => [working] })
+  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, sessions: async () => [working] }, 30)
   assert.equal(recent.length, 31)
   assert.deepEqual(recent.at(-1), { projectId: 'session', projectName: '', agent: working })
 })

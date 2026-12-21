@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { AgentMeta } from '../../src/index.js'
-import { groupRuns, sortRuns } from './recents-sort.js'
+import { firstRows, groupRuns, sortRuns } from './recents-sort.js'
 
 const row = (id: string, startedAt: string, updatedAt: string, title: string) => ({ agent: { id, status: 'done', startedAt, updatedAt, title } as AgentMeta })
 
@@ -54,4 +54,11 @@ describe('what the sidebar\'s list is cut by', () => {
   test('a list ordered by name has no days to cut it by', () => {
     expect(cut(groupRuns(rows, 'day', 'name', now))).toEqual([[undefined, ['a', 'b', 'c']]])
   })
+})
+
+test('the first rows are counted across the groups, in the order shown, and a group with none of them goes', () => {
+  const groups = [{ label: 'Working', rows: [1, 2] }, { label: 'Done', rows: [3, 4, 5] }, { label: 'Older', rows: [6] }]
+  expect(firstRows(groups, 4)).toEqual([{ label: 'Working', rows: [1, 2] }, { label: 'Done', rows: [3, 4] }])
+  expect(firstRows(groups, 5)).toEqual(groups.slice(0, 2))
+  expect(firstRows(groups, 50)).toEqual(groups)
 })

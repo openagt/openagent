@@ -159,21 +159,21 @@ export function onOverview(): Promise<Overview> {
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
-/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail. */
-export async function onRecentAgents(): Promise<RecentAgent[]> {
-  return pooledRuns()
+/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail: the newest `limit`, and every one at work. */
+export async function onRecentAgents(limit: number): Promise<RecentAgent[]> {
+  return pooledRuns(limit)
 }
 
 /** Every run of every project and the sessions with no project, newest first, each in the few fields the jump finds it by and marks it with. */
 export async function onAllAgents(): Promise<FoundAgent[]> {
-  return (await pooledRuns(Infinity)).map(({ projectId, projectName, agent: { id, status, title, intent, branch, pr, prTitle, startedAt } }) => ({
+  return (await pooledRuns()).map(({ projectId, projectName, agent: { id, status, title, intent, branch, pr, prTitle, startedAt } }) => ({
     projectId,
     projectName,
     agent: { id, status, startedAt, ...(title !== undefined ? { title } : {}), ...(intent !== undefined ? { intent } : {}), ...(branch !== undefined ? { branch } : {}), ...(pr !== undefined ? { pr } : {}), ...(prTitle !== undefined ? { prTitle } : {}) },
   }))
 }
 
-/** The runs of every project, as each project's own list shows them: the newest `limit`. */
+/** The runs of every project, as each project's own list shows them: the newest `limit` and every one at work, or all of them. */
 async function pooledRuns(limit?: number): Promise<RecentAgent[]> {
   return withProjects(projects =>
     buildRecentAgents(
