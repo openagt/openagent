@@ -19,7 +19,7 @@ export const PUBLISH_LABELS: Readonly<Record<PublishPick, string>> = {
 /** What each choice means, under its label. */
 export const PUBLISH_DETAILS: Readonly<Record<PublishPick, string>> = {
   pr: 'The default: you always merge it yourself.',
-  merge: 'Merges once its checks pass, only at uncertainty 1 before and after the work; anything else opens for review.',
+  merge: 'Merges once its checks pass, only at uncertainty 1 or less after the work; anything else opens for review.',
 }
 
 export const PUBLISH_PICKS = Object.keys(PUBLISH_LABELS) as PublishPick[]

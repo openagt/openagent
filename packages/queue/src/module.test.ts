@@ -167,5 +167,11 @@ test("work-queue's pull request opened for review only because the run was told 
   // #2869 met every condition but opened for review, its body saying "whoever started this run did not ask for that".
   const skill = await readFile(new URL('../commands/work-queue/SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /the line says so in those words: this machine runs work-queue at `pr`, opening its pull requests for review; nobody declined this one\./)
-  assert.match(skill, /`Uncertainty:` 1 or less, as it stands when the work is done: a plan re-rated after the discussion counts as re-rated;/)
+})
+
+test('work-queue merges by the uncertainty rated after the work alone, with or without a ticket, a choice the plan left open counting until a maintainer settles it (#2911)', async () => {
+  // #2988, a follow-up with no ticket at uncertainty 1 after the work, waited for a review: the rule needed a ticket's plan at 1 too.
+  const skill = await readFile(new URL('../commands/work-queue/SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /It is 1 or less, with or without a ticket, whatever its plan's rating\. A choice the plan names counts until someone with write access settled it: doing the recommended option does not settle it;/)
+  assert.doesNotMatch(skill, /names a ticket whose plan says/)
 })
