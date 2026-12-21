@@ -38,7 +38,8 @@ vi.mock('../rpc/person.js', () => ({ onPerson }))
 // row waits for that name or prints the prompt, and the order of the list, which it also writes.
 const preferences = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 const updatePreferences = vi.hoisted(() => vi.fn())
-vi.mock('../lib/preferences.js', async importOriginal => ({ ...(await importOriginal<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true, updatePreferences }))
+const pinRun = vi.hoisted(() => vi.fn())
+vi.mock('../lib/preferences.js', async importOriginal => ({ ...(await importOriginal<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true, updatePreferences, pinRun }))
 
 // The coding agents as each says itself: its name and its mark; and whether this computer names its runs.
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
@@ -1162,7 +1163,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     // `false`: the browser's own menu is held back.
     expect(fireEvent.contextMenu(screen.getByRole('link', { name: /^Login/ }), { clientX: 20, clientY: 30 })).toBe(false)
     fireEvent.click(await screen.findByText('Pin'))
-    expect(updatePreferences).toHaveBeenCalledWith({ pinnedRuns: ['b'] })
+    expect(pinRun).toHaveBeenCalledWith('b', true)
   })
 
   test('the pinned ones stand under "Pinned", over the Log and not in it, in the order they were pinned; one that is gone is not listed', () => {
@@ -1192,7 +1193,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     expect([namesIn('pinned'), namesIn('log')]).toEqual([['Cart'], []])
   })
 
-  test('deleted from its row, once confirmed, the shell is told which, and its pin goes', async () => {
+  test('deleted from its row, once confirmed, the shell is told which', async () => {
     preferences.current = { pinnedRuns: ['a', 'b'] }
     const onDeleted = vi.fn()
     render(rail({ onDeleted }))
@@ -1202,7 +1203,31 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('p1', 'b'))
     expect(sendDeleteAgent).toHaveBeenCalledWith('p1', 'b')
-    expect(updatePreferences).toHaveBeenCalledWith({ pinnedRuns: ['a'] })
+  })
+
+  test('the menu holds its shape until what it says of the session is read, then has every item at once', async () => {
+    let answer: (facts: Awaited<ReturnType<typeof onSessionMenu>>) => void = () => {}
+    onSessionMenu.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    render(rail())
+    fireEvent.contextMenu(screen.getByRole('link', { name: /^Cart/ }))
+    const menu = await screen.findByRole('menu')
+    expect(menu.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0)
+    expect(screen.queryAllByRole('menuitem')).toEqual([])
+    await act(async () => answer({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true }))
+    await waitFor(() => expect(items()).toEqual(['Pin', 'Copy link', "Open session's folder", 'Open in editor', 'Open session (abc)', 'Copy resume commandabc', 'Delete session…']))
+    expect(menu.querySelector('[data-slot="skeleton"]')).toBeNull()
+  })
+
+  test('when that cannot be read, the menu says so, promises neither folder, and a press reads it again', async () => {
+    onSessionMenu.mockRejectedValueOnce(new Error('no answer'))
+    render(rail())
+    fireEvent.contextMenu(screen.getByRole('link', { name: /^Cart/ }))
+    const again = await screen.findByText('Could not read the rest. Try again')
+    expect(items()).toEqual(['Pin', 'Copy link', 'Open folder', 'Open in editor', 'Could not read the rest. Try again', 'Delete session…'])
+    fireEvent.click(again)
+    expect(await screen.findByText('Copy resume command')).toBeTruthy()
+    expect(screen.getByText("Open session's folder")).toBeTruthy()
+    expect(screen.queryByText('Could not read the rest. Try again')).toBeNull()
   })
 
   test('a working one is stopped from its menu, not deleted', async () => {

@@ -111,11 +111,14 @@ export interface SessionMenuFacts {
   ownFolder: boolean
 }
 
+/** How long a session's menu waits for its events: it opens on what they say by then. A run just started has none for a moment, and a session's id and link are among the first. */
+const MENU_WAIT_MS = 1_000
+
 /** A session's {@link SessionMenuFacts}, for its menu on its row in the sidebar: a list is sent none of them, and its page has them already. Null for a run or a project that is not there. */
 export async function onSessionMenu(projectId: string, agentId: string): Promise<SessionMenuFacts | null> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return null
-  const [card, events, checkout] = await Promise.all([readRun(contextHosts(), run.project, agentId), runEventsOf(projectId, agentId), onRunCheckout(projectId, agentId)])
+  const [card, events, checkout] = await Promise.all([readRun(contextHosts(), run.project, agentId), runEventsOf(projectId, agentId, MENU_WAIT_MS), onRunCheckout(projectId, agentId)])
   if (!card) return null
   return { session: sessionInfo(events), ...(card.resumeCommand !== undefined ? { resumeCommand: card.resumeCommand } : {}), ownFolder: checkout !== null }
 }
@@ -145,10 +148,10 @@ export async function onCallDetail(projectId: string, agentId: string, callId: s
 }
 
 /** Every event of a run, as its host has them now; none for a run that is not there. */
-async function runEventsOf(projectId: string, agentId: string): Promise<RunEvent[]> {
+async function runEventsOf(projectId: string, agentId: string, within?: number): Promise<RunEvent[]> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return []
-  return (await readRunEvents(await runHostOf(run), run).catch(() => undefined)) ?? []
+  return (await readRunEvents(await runHostOf(run), run, within).catch(() => undefined)) ?? []
 }
 
 /** What each of the named runs of a project is doing now, by id, as its events say; a run that is not working has no entry. */

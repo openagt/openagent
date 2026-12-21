@@ -19,9 +19,10 @@ vi.mock('../rpc/control.js', () => ({
 // The editor picker (#727) lives in the menu's editor submenu; stub the preference store and the
 // detected-editors read so the tests drive a fixed set.
 const updatePreferences = vi.hoisted(() => vi.fn())
+const pinRun = vi.hoisted(() => vi.fn())
 let prefs: { editor?: string; pinnedRuns?: string[] } = {}
 let detectedEditors: { bin: string; label: string }[] = []
-vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs, usePreferencesLoaded: () => true, updatePreferences }))
+vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs, usePreferencesLoaded: () => true, updatePreferences, pinRun }))
 vi.mock('../lib/editors.js', () => ({ useDetectedEditors: () => detectedEditors }))
 
 const { AgentActionsMenu } = await import('./AgentActionsMenu.js')
@@ -54,18 +55,18 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Pin', 'Copy link', 'Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
   })
 
-  test('Pin adds the session after the ones pinned before it, and Unpin takes it out', async () => {
+  test('Pin pins the session, and Unpin takes its pin off', async () => {
     prefs = { pinnedRuns: ['run-0'] }
     render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} />)
     openMenu()
     fireEvent.click(await screen.findByText('Pin'))
-    expect(updatePreferences).toHaveBeenCalledWith({ pinnedRuns: ['run-0', 'run-1'] })
+    expect(pinRun).toHaveBeenLastCalledWith('run-1', true)
     cleanup()
     prefs = { pinnedRuns: ['run-0', 'run-1'] }
     render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} />)
     openMenu()
     fireEvent.click(await screen.findByText('Unpin'))
-    expect(updatePreferences).toHaveBeenLastCalledWith({ pinnedRuns: ['run-0'] })
+    expect(pinRun).toHaveBeenLastCalledWith('run-1', false)
   })
 
   test("Copy link copies the whole address of the session's page, and says so", async () => {

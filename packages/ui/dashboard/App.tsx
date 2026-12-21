@@ -48,7 +48,7 @@ import { formatRoute, parseRoute, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
 import { WaitingContext, stillListed, waitingOn, withoutItems, withoutRuns } from './lib/use-waiting.js'
-import { usePreferences, OpenProjectContext } from './lib/preferences.js'
+import { refreshPreferences, usePreferences, OpenProjectContext } from './lib/preferences.js'
 import { useNamesRuns, useRunCalls } from './lib/agents.js'
 import { useDocumentTitle } from './lib/document-title.js'
 import { projectLabels, ProjectLabelsContext } from './lib/project-labels.js'
@@ -353,6 +353,10 @@ export function App() {
   const pinnedRuns = usePinnedRuns()
   const [recentShown, setRecentShown] = useState(LOG_PAGE)
   const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, recentShown + LOG_PAGE + pinnedRuns.length, pinnedRuns)
+  // What the rail lists, less the sessions deleted here, which a list read before still has: a pinned one, its pin gone, was seen in the Log until the next read.
+  const columnAgents = column === agentsOf ? agents : peekAgents
+  const railAgents = useMemo(() => (deletedRuns.size === 0 ? columnAgents : columnAgents.filter(agent => !deletedRuns.has(agent.id))), [columnAgents, deletedRuns])
+  const railRecents = useMemo(() => (deletedRuns.size === 0 ? recentAgents : recentAgents.filter(({ agent }) => !deletedRuns.has(agent.id))), [recentAgents, deletedRuns])
   // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
   // A session listed under the picked project is the sessions' own.
   const pageRuns = useMemo(
@@ -402,10 +406,12 @@ export function App() {
   }
 
   // A session deleted, from its page or its row in the sidebar: the rail is read again so the row is
-  // gone (#1032), and what waited on it with it. Its own page would point at a session that no longer
+  // gone (#1032), and what waited on it with it; till then the rail leaves it out (`railAgents`). The daemon
+  // took its pin off: the pins are read again. Its own page would point at a session that no longer
   // exists: it goes to the project's launcher.
   const sessionDeleted = (inProject: string, id: string) => {
     setDeletedRuns(was => new Set([...was, id]))
+    refreshPreferences()
     if (inProject === projectId && id === agentId) selectAgent(null)
     reload()
     reloadRecent()
@@ -860,11 +866,11 @@ export function App() {
           listLoaded={(column === null ? recentState : column === agentsOf ? agentsState : peekState) === 'fresh'}
           onScope={selectScope}
           homeHref={columnHref({ projectId: null, agentId: null })}
-          agents={column === agentsOf ? agents : peekAgents}
+          agents={railAgents}
           selectedAgentId={elsewhere ? null : agentId}
           // A row of the column's list opens in that project, whichever page is showing.
           onSelect={id => columnGo({ projectId: column ?? projectId, agentId: id })}
-          recentAgents={recentAgents}
+          recentAgents={railRecents}
           onSelectRecent={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
           onDeleted={sessionDeleted}
           onRecentShown={setRecentShown}

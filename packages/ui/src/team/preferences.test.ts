@@ -33,6 +33,25 @@ test('each person’s look is their own: the first owner keeps the machine’s, 
   }
 })
 
+test('each person has their own pins, and a deleted session goes from everyone’s', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'team-pins-'))
+  try {
+    const store = teamPreferencesStore({ XDG_CONFIG_HOME: dir })
+    const pins = async (who: TeamCaller) => (await asCaller(who, () => store.read())).pinnedRuns
+    // No teammate has a file yet.
+    await asCaller(OWNER, () => store.unpinDeleted('gone'))
+    await asCaller(OWNER, () => store.pin('a', true))
+    await asCaller(OWNER, () => store.pin('gone', true))
+    await asCaller(ROM, () => store.pin('gone', true))
+    await asCaller(ROM, () => store.pin('b', true))
+    assert.deepEqual([await pins(OWNER), await pins(ROM)], [['a', 'gone'], ['gone', 'b']])
+    await asCaller(ROM, () => store.unpinDeleted('gone'))
+    assert.deepEqual([await pins(OWNER), await pins(ROM)], [['a'], ['b']])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('the person at the dashboard is who signed in, by GitHub’s name and picture', async () => {
   assert.deepEqual(await asCaller(ROM, () => onPerson()), {
     name: 'Rom',

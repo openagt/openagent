@@ -209,6 +209,32 @@ describe('a session deleted from its page', () => {
   })
 })
 
+describe('a pinned session deleted from its page', () => {
+  test('its row leaves the sidebar at once, never seen in the Log, though the list read still has it and its pin is gone', async () => {
+    const id = '2026-12-03T23-10-00-000Z'
+    let pinned = true
+    answerShell([])
+    answers.set('onAgentChanges', () => [])
+    answers.set('onDocs', () => [])
+    answers.set('onAgents', () => [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', title: 'Add a footer' }])
+    answers.set('onPreferences', () => (pinned ? { pinnedRuns: [id] } : {}))
+    agentView.standIn = props => createElement('button', { onClick: () => ((pinned = false), (props['onDeleted'] as () => void)()) }, 'delete it')
+    window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
+    render(<App />)
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(document.querySelector('[data-rail-part="pinned"] a')).toBeTruthy())
+    const seen: number[] = []
+    const watch = new MutationObserver(() => seen.push(document.querySelectorAll('[data-rail-part="log"] ul a').length))
+    watch.observe(document.body, { childList: true, subtree: true })
+    fireEvent.click(await screen.findByRole('button', { name: 'delete it' }))
+    await waitFor(() => expect(document.querySelector('[data-rail-part="pinned"]')).toBeNull())
+    await act(async () => void (await new Promise(resolve => setTimeout(resolve, 50))))
+    watch.disconnect()
+    expect(seen.length).toBeGreaterThan(0)
+    expect(Math.max(...seen)).toBe(0)
+  })
+})
+
 describe('a session a message or an answer goes on with, sent from its page', () => {
   test('what waited on it leaves the sidebar at once, though a read of what waits says it until the run has gone on; a run that waits again is listed again', async () => {
     const streams: { onmessage: ((message: { data: string }) => void) | null }[] = []

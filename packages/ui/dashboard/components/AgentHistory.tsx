@@ -207,12 +207,9 @@ export function AgentHistory({
   // On a phone the rail is a sheet over the page, opened from the bar of pages (PagesBar): going
   // somewhere from it closes it.
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar()
-  // The one scroll under the project select, as it stands: which label is held at its top, and
-  // whether what waits is scrolled out. The rows of its two lists travel between them (`useGlide`).
+  // The rows of the column's lists travel between them.
   const list = useRef<HTMLDivElement>(null)
   useGlide(list)
-  const pinning = usePinnedRuns().length > 0
-  const railScroll = useRailScroll(list, `${open}:${isMobile}:${openMobile}:${waiting.length > 0}:${pinning}:${pages === null}`)
   // What stands under the modules' rows waits while their pages are not known, and comes in at its
   // place once they are; drawn with the first frame wherever they were known from the start.
   const modulePages = { state: pages === null ? 'unknown' : 'fresh', value: pages ?? [] } as const
@@ -332,6 +329,9 @@ export function AgentHistory({
   const pins = usePinnedRuns()
   const pinnedRows = pins.flatMap(id => elsewhere.find(row => row.agent.id === id) ?? [])
   const logged = elsewhere.filter(row => !pins.includes(row.agent.id))
+  // The one scroll under the project select, as it stands: which label is held at its top, and
+  // whether what waits is scrolled out.
+  const railScroll = useRailScroll(list, `${open}:${isMobile}:${openMobile}:${waiting.length > 0}:${pinnedRows.length > 0}:${pages === null}`)
   // What a row shows beside its name and its age, and what the list is cut by: the person's picks
   // from the button beside "Log", all off until asked for. One project's list has no projects to cut it by.
   const show: Showing = { person: preferences.recentsPerson === true, agent: preferences.recentsAgent === true }

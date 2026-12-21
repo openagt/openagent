@@ -40,7 +40,7 @@ export interface Preferences {
    * list. **Absent = `state`**.
    */
   recentsGroup?: 'state' | 'none' | 'project' | 'day'
-  /** The sessions the person pinned, by their runs' ids, in the order they pinned them: the sidebar lists them under "Pinned". Absent = none. */
+  /** The sessions the person pinned, by their runs' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
   pinnedRuns?: string[]
   /**
    * Show what the agent thought between its steps: a row of its own inside the panel a run of calls
@@ -91,7 +91,17 @@ export interface PreferencesStore {
    * {@link save}, which replaces the whole block from a snapshot that may already be stale.
    */
   patch(patch: Preferences): Promise<Preferences>
+  /**
+   * Pin a session, by its run's id, or take its pin off, in the list as it is stored, and hand back the
+   * stored result: a page's own copy of the list may lack what another tab pinned since.
+   */
+  pin(run: string, pinned: boolean): Promise<Preferences>
+  /** Take a deleted session's pin off, whoever pinned it. */
+  unpinDeleted(run: string): Promise<void>
 }
+
+/** How many pins are kept; past it the oldest go. A session removed some other way than from the dashboard leaves its pin behind, which nothing shows. */
+export const PINNED_MOST = 100
 
 /** The registry file name: a single file under `$XDG_CONFIG_HOME` (dotted under `$HOME`). */
 export const REGISTRY_FILE = 'openagent.json'
@@ -188,7 +198,7 @@ function sanitizePreferences(value: unknown): Preferences {
   // The pinned sessions, each once; none is stored as nothing.
   if (Array.isArray(input['pinnedRuns'])) {
     const pinned = new Set(input['pinnedRuns'].filter((id): id is string => typeof id === 'string' && isRunId(id)))
-    if (pinned.size > 0) preferences.pinnedRuns = [...pinned]
+    if (pinned.size > 0) preferences.pinnedRuns = [...pinned].slice(-PINNED_MOST)
   }
   const overviewLayouts = sanitizeOverviewLayouts(input['overviewLayouts'])
   if (Object.keys(overviewLayouts).length) preferences.overviewLayouts = overviewLayouts
@@ -308,6 +318,18 @@ export async function patchPreferences(
   })
 }
 
+/** Pin a session or take its pin off ({@link PreferencesStore.pin}); nothing is written when it is so already. */
+export async function pinRun(run: string, pinned: boolean, env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): Promise<Preferences> {
+  return serialize(async () => {
+    const registry = await readRegistry(env, fs)
+    const stored = registry.preferences.pinnedRuns ?? []
+    if (stored.includes(run) === pinned) return registry.preferences
+    const preferences = sanitizePreferences({ ...registry.preferences, pinnedRuns: pinned ? [...stored, run] : stored.filter(id => id !== run) })
+    await writeRegistry({ ...registry, preferences }, env, fs)
+    return preferences
+  })
+}
+
 /** A {@link PreferencesStore} bound to the real registry file, wired by the daemon so the
  * dashboard's preferences RPCs read/write the user's home file. */
 export function registryPreferencesStore(env: NodeJS.ProcessEnv = process.env, fs: RegistryFs = nodeRegistryFs()): PreferencesStore {
@@ -315,5 +337,7 @@ export function registryPreferencesStore(env: NodeJS.ProcessEnv = process.env, f
     read: () => readPreferences(env, fs),
     save: preferences => writePreferences(preferences, env, fs),
     patch: patch => patchPreferences(patch, env, fs),
+    pin: (run, pinned) => pinRun(run, pinned, env, fs),
+    unpinDeleted: async run => void (await pinRun(run, false, env, fs)),
   }
 }
