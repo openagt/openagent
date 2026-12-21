@@ -1,8 +1,7 @@
 import { contextHost, contextOtherHosts, contextProjectState, contextProjects, contextRuns, contextStartedIn, resolveProjectPath } from './context.js'
 import { distributionSettings, projectRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
-import { repositoryAddress, worksInFolder, WORKS_IN, type RunOptions, type WorksIn } from '@openagt/hooks'
-import type { UiWorksIn } from '@openagt/hooks/ui'
+import { repositoryAddress, worksInFolder, WORKS_IN, type RunOptions, type WorkPlace, type WorksIn } from '@openagt/hooks'
 import { isPublishPick, type PublishPick } from '../publish-levels.js'
 import { worksInOf } from '../works-in.js'
 import type { StartReadiness } from '../start-readiness.js'
@@ -68,7 +67,7 @@ export async function onCommands(projectId: string): Promise<ProjectLauncher | n
  * Where a session these picks start would work, as the Start decides it (`works-in.ts`): `null` where
  * there is nothing to say of it, a session with no project, or on a machine shared by a team.
  */
-export async function onWorksIn(projectId: string, options?: RunOptions, publish?: PublishPick): Promise<UiWorksIn | null> {
+export async function onWorksIn(projectId: string, options?: RunOptions, publish?: PublishPick): Promise<WorkPlace | null> {
   const path = projectId === SESSIONS_ID ? undefined : await resolveProjectPath(projectId)
   if (!path) return null
   const [worksIn, runs] = await Promise.all([

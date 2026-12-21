@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import type { RunOptions, WorksIn } from '@openagt/hooks'
-import type { UiWorksIn } from '@openagt/hooks/ui'
+import type { RunOptions, WorkPlace, WorksIn } from '@openagt/hooks'
 import type { PublishPick } from '../../src/client.js'
 import { onWorksIn, sendWorksIn } from '../rpc/projects.js'
 import { nextRunAgain, tellNextRunPicked } from './next-run-picked.js'
@@ -14,11 +13,11 @@ const EVERY_MS = 15_000
  * how the person picks it for the project's next ones. `undefined` until read; `null` where there
  * is nothing to say of it, and for no project.
  */
-export function useWorksIn(projectId: string | null, options: RunOptions, publish: PublishPick | undefined): { worksIn: UiWorksIn | null | undefined; pickWorksIn: (place: WorksIn) => void } {
+export function useWorksIn(projectId: string | null, options: RunOptions, publish: PublishPick | undefined): { worksIn: WorkPlace | null | undefined; pickWorksIn: (place: WorksIn) => void } {
   // Read again once a pick is saved: the row reads what was saved.
   const [saved, setSaved] = useState(0)
   const key = JSON.stringify([projectId, options['git-branches'] ?? null, options.skills ?? null, options.profiles ?? null, publish ?? null])
-  const { value: read } = usePolled<UiWorksIn | null | undefined>(projectId !== null ? () => onWorksIn(projectId, options, publish).catch(() => null) : null, undefined, EVERY_MS, [key, saved], { remember: `works-in:${key}` }, nextRunAgain)
+  const { value: read } = usePolled<WorkPlace | null | undefined>(projectId !== null ? () => onWorksIn(projectId, options, publish).catch(() => null) : null, undefined, EVERY_MS, [key, saved], { remember: `works-in:${key}` }, nextRunAgain)
   const pickWorksIn = (place: WorksIn) => {
     if (projectId === null) return
     void sendWorksIn(projectId, place)

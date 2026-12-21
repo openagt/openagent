@@ -1,5 +1,4 @@
-import { PICKED_PROFILE, PROFILES, profileOf, WORKS_IN, type RunOptions, type Settings, type WorksIn } from '@openagt/hooks'
-import type { UiWorksIn } from '@openagt/hooks/ui'
+import { PICKED_PROFILE, PROFILES, profileOf, WORKS_IN, type RunOptions, type Settings, type WorkPlace, type WorksIn } from '@openagt/hooks'
 import { publishes, type PublishPick } from './publish-levels.js'
 import { currentCaller } from './team/caller.js'
 
@@ -13,7 +12,7 @@ import { currentCaller } from './team/caller.js'
  * Nothing to say, and a branch, for a session several people's machine runs (Team mode): the
  * project's folder there is nobody's own.
  */
-export async function worksInOf(projectId: string, options: RunOptions, publish: PublishPick | undefined, settings: Pick<Settings, 'get'>): Promise<UiWorksIn | undefined> {
+export async function worksInOf(projectId: string, options: RunOptions, publish: PublishPick | undefined, settings: Pick<Settings, 'get'>): Promise<WorkPlace | undefined> {
   if (currentCaller() !== undefined) return undefined
   const branches = options['git-branches'] ?? {}
   if (branches.base !== undefined || branches.branch !== undefined) return { place: 'branch' }

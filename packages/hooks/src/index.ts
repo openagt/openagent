@@ -88,6 +88,7 @@ export {
   type AgentDriverOptions,
   type GithubOptions,
   type GitBranchesOptions,
+  type WorkPlace,
   type WorksIn,
   worksInFolder,
   type SkillsOptions,
