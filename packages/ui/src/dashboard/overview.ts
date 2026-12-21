@@ -80,10 +80,12 @@ export interface RecentAgentsDeps {
   agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
   /** The sessions with no project; none when absent. */
   sessions?: () => Promise<AgentMeta[]>
+  /** The runs the person pinned, by id: kept past the cut, however old. */
+  pinned?: readonly string[]
 }
 
 /**
- * Every project's sessions, and the sessions with no project, pooled and sorted newest-first (the first `limit`, and every one at work), so the shared sidebar (#shared-
+ * Every project's sessions, and the sessions with no project, pooled and sorted newest-first (the first `limit`, every one at work and every pinned one), so the shared sidebar (#shared-
  * shell) can show recents on the home/Overview where no single project is selected. Each row carries
  * the project it belongs to, so selecting it jumps into that project's session. Forgiving — a project
  * whose agents cannot be read simply contributes nothing.
@@ -102,8 +104,9 @@ export async function buildRecentAgents(projects: ProjectSummary[], deps: Recent
   // One row per run (#1648): two checkouts of one repository share their archive, so every run
   // was listed once per checkout; the first project to list it keeps it.
   const seen = new Set<string>()
-  // A run at work stays past the cut, however long ago it started: the list's Working is read off these rows.
-  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running')
+  const pinned = new Set(deps.pinned)
+  // A run at work stays past the cut, however long ago it started, and so does a pinned one: the list's Working and the sidebar's Pinned are read off these rows.
+  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running' || pinned.has(row.agent.id))
 }
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */

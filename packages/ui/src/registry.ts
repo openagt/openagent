@@ -1,6 +1,7 @@
 import { accentOf, isCodeFont, isDocumentFont, isFont, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'
 import { sanitizeOverviewLayouts, type OverviewLayouts } from './overview-layout.js'
 import { dirname, join } from 'node:path'
+import { isRunId } from './agent-id.js'
 import { isPublishPick, type PublishPick } from './publish-levels.js'
 import { nodeFs } from './node-fs.js'
 
@@ -39,6 +40,8 @@ export interface Preferences {
    * list. **Absent = `state`**.
    */
   recentsGroup?: 'state' | 'none' | 'project' | 'day'
+  /** The sessions the person pinned, by their runs' ids, in the order they pinned them: the sidebar lists them under "Pinned". Absent = none. */
+  pinnedRuns?: string[]
   /**
    * Show what the agent thought between its steps: a row of its own inside the panel a run of calls
    * opens, saying the thought's first words. Thinking is not a step the agent took, and Claude Code
@@ -182,6 +185,11 @@ function sanitizePreferences(value: unknown): Preferences {
   if (input['recentsSort'] === 'updated' || input['recentsSort'] === 'name') preferences.recentsSort = input['recentsSort']
   // How the list is grouped: constrained to the known set; the default, how they stand, is stored as nothing.
   if (input['recentsGroup'] === 'none' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
+  // The pinned sessions, each once; none is stored as nothing.
+  if (Array.isArray(input['pinnedRuns'])) {
+    const pinned = new Set(input['pinnedRuns'].filter((id): id is string => typeof id === 'string' && isRunId(id)))
+    if (pinned.size > 0) preferences.pinnedRuns = [...pinned]
+  }
   const overviewLayouts = sanitizeOverviewLayouts(input['overviewLayouts'])
   if (Object.keys(overviewLayouts).length) preferences.overviewLayouts = overviewLayouts
   return preferences

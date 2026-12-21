@@ -1,6 +1,6 @@
 import { RevealedTitle } from './RevealedTitle.js'
-import { Fragment, memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown, Settings } from 'lucide-react'
+import { Fragment, memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown, Settings, Ellipsis } from 'lucide-react'
 import { HOST_ICON } from './RunOnMenu.js'
 import { hostOf, useRunHosts } from '../lib/run-hosts.js'
 import { PersonMark, SchedulerMark, personName } from './PersonMark.js'
@@ -14,7 +14,10 @@ import { formatRoute, type Route } from '../lib/route.js'
 import { NO_PROJECTS } from '../../src/project-address.js'
 import { capitalized, cn } from '../lib/utils.js'
 import { formatRelative, formatSince } from '../lib/format-date.js'
-import { updatePreferences, usePreferences } from '../lib/preferences.js'
+import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
+import { usePinnedRuns } from '../lib/pinned-runs.js'
+import { readSessionMenuAhead } from '../lib/session-menu-facts.js'
+import { SessionRowMenu, type MenuAt } from './SessionMenu.js'
 import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from '../lib/recents-sort.js'
 import { useGlide } from '../lib/glide.js'
 import { useRailScroll } from '../lib/rail-scroll.js'
@@ -27,7 +30,7 @@ import { PackageLogo } from './Logins.js'
 import { RanOn } from './RanOn.js'
 import { PR_MARKS, runPrs, type RunPr } from '../lib/pr-marks.js'
 import { agentLabel, awaitingName } from '../lib/agent-label.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator, MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuCheckboxItem, DropdownMenuSeparator, MENU_SURFACE_CLASS, MENU_TRIGGER_OPEN_CLASS } from './ui/dropdown-menu.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { ProjectRail } from './ProjectRail.js'
@@ -101,6 +104,7 @@ export function AgentHistory({
   onSelect,
   recentAgents,
   onSelectRecent,
+  onDeleted = () => {},
   projects = [],
   onNewAgentInProject,
   startTick = 0,
@@ -183,6 +187,8 @@ export function AgentHistory({
   recentAgents?: RecentAgent[]
   /** Select a pooled recent: jump into its project's session (project + run both change). */
   onSelectRecent?: (projectId: string, agentId: string) => void
+  /** Told after a session is deleted from its row's menu, so the shell can leave its page and read the lists again. */
+  onDeleted?: (projectId: string, agentId: string) => void
   /** Every registered project, so "New" knows whether to add one, start in the only one, or pick. */
   projects?: ProjectSummary[]
   /** Start a new session in a project (its launcher). */
@@ -201,7 +207,8 @@ export function AgentHistory({
   // whether what waits is scrolled out. The rows of its two lists travel between them (`useGlide`).
   const list = useRef<HTMLDivElement>(null)
   useGlide(list)
-  const railScroll = useRailScroll(list, `${open}:${isMobile}:${openMobile}:${waiting.length > 0}:${pages === null}`)
+  const pinning = usePinnedRuns().length > 0
+  const railScroll = useRailScroll(list, `${open}:${isMobile}:${openMobile}:${waiting.length > 0}:${pinning}:${pages === null}`)
   // What stands under the modules' rows waits while their pages are not known, and comes in at its
   // place once they are; drawn with the first frame wherever they were known from the start.
   const modulePages = { state: pages === null ? 'unknown' : 'fresh', value: pages ?? [] } as const
@@ -312,11 +319,15 @@ export function AgentHistory({
   // belongs to the Overview item instead, so the two are never active at once. A Not found page is none of them.
   const atProjectLauncher = !notFound && projectId !== null && selectedAgentId === null
 
-  // A run listed in "Waiting on human" is not listed again in the Log.
+  // A run listed in "Waiting on human" is not listed again under "Pinned" nor in the Log.
   const waitingListed = new Set(waiting.slice(0, WAITING_SHOWN).flatMap(item => (item.run !== undefined ? [`${item.projectId}:${item.run}`] : [])))
   // What waits on each run, by its project and its id: a row marks the work it left on this machine.
   const waitingByRun = new Map(waiting.flatMap(item => (item.run !== undefined ? [[`${item.projectId}:${item.run}`, item] as const] : [])))
-  const logged = rows.filter(row => !waitingListed.has(`${row.projectId}:${row.agent.id}`))
+  const elsewhere = rows.filter(row => !waitingListed.has(`${row.projectId}:${row.agent.id}`))
+  // The ones the person pinned, in the order they pinned them, each once: cut by project, a session listed under two has two rows.
+  const pins = usePinnedRuns()
+  const pinnedRows = pins.flatMap(id => elsewhere.find(row => row.agent.id === id) ?? [])
+  const logged = elsewhere.filter(row => !pins.includes(row.agent.id))
   // What a row shows beside its name and its age, and what the list is cut by: the person's picks
   // from the button beside "Log", all off until asked for. One project's list has no projects to cut it by.
   const show: Showing = { person: preferences.recentsPerson === true, agent: preferences.recentsAgent === true }
@@ -360,11 +371,26 @@ export function AgentHistory({
     return row && leave(row.onClick)
   })
   const nearOf = usePresses((key: string) => rowOf.get(key)?.onNear)
-  const renderRow = (row: Row) => (
+  // The rows' one menu: the row it was last opened for, and where. Its row says the session as it stands now, while it is listed.
+  const [rowMenu, setRowMenu] = useState<{ row: Row; at: MenuAt; open: boolean; opened: number } | null>(null)
+  const menuRow = rowMenu && (rowOf.get(rowMenu.row.key) ?? rowMenu.row)
+  const menuOf = usePresses((key: string) => {
+    const row = rowOf.get(key)
+    return row && ((at: MenuAt) => setRowMenu(was => ({ row, at, open: true, opened: (was?.opened ?? 0) + 1 })))
+  })
+  const menuNearOf = usePresses((key: string) => {
+    const row = rowOf.get(key)
+    return row && row.projectId !== null ? () => readSessionMenuAhead(row.projectId!, row.agent.id) : undefined
+  })
+  // Until the person's pins are read, a row has no place to travel from: a pinned one goes to "Pinned" at once, not across the list at each load.
+  const pinsRead = usePreferencesLoaded()
+  const renderRow = (row: Row, part: 'pinned' | 'log') => (
     <AgentHistoryRow
+      {...(row.projectId !== null ? { menu: { id: row.agent.id, open: rowMenu?.open === true && rowMenu.row.key === row.key }, onMenu: menuOf(row.key), onMenuNear: menuNearOf(row.key) } : {})}
+      part={part}
       status={row.agent.status}
       show={show}
-      glide={`${row.projectId}:${row.agent.id}`}
+      glide={pinsRead ? `${row.projectId}:${row.agent.id}` : undefined}
       saving={row.agent.saving === true}
       // Its agent's turn over, idle on commands in the background: since when, and the minute it is read at, which "In background · 19m" counts to.
       {...(row.agent.backgroundSince !== undefined ? { backgroundSince: row.agent.backgroundSince, now: Math.floor(Date.now() / 60_000) * 60_000 } : {})}
@@ -391,6 +417,14 @@ export function AgentHistory({
       onClick={pressOf(row.key)}
       {...(row.onNear ? { onNear: nearOf(row.key) } : {})}
     />
+  )
+
+  // What waits has scrolled out above, and the Overview's count with it: the label held at the top
+  // says how many wait, and a press brings them back into view.
+  const waitingAbove = railScroll.waitingGone && waiting.length > 0 && (
+    <button type="button" onClick={() => list.current?.querySelector('[data-rail-part="waiting"]')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })} className={cn(WAITING_COUNT, 'focus-ring ml-2 px-1.5')}>
+      {waiting.length} waiting
+    </button>
   )
 
   // Hidden on a wide screen (SidebarToggle): the column's room is the page's, and the rail stays (his idea, Rom's "nice
@@ -575,6 +609,21 @@ export function AgentHistory({
                         onMore={leave(onDashboard)}
                       />
                     )}
+                    {pinnedRows.length > 0 && (
+                      <SidebarGroup data-rail-part="pinned" className="pt-3! pb-0!">
+                        <RailLabel part="pinned" stuck={railScroll.stuck.has('pinned')}>
+                          Pinned
+                          {railScroll.stuck.has('pinned') && waitingAbove}
+                        </RailLabel>
+                        <SidebarGroupContent className="[&_:is(a,button)]:scroll-mt-12">
+                          <SidebarMenu className="gap-0.5">
+                            {pinnedRows.map(row => (
+                              <SidebarMenuItem key={row.key}>{renderRow(row, 'pinned')}</SidebarMenuItem>
+                            ))}
+                          </SidebarMenu>
+                        </SidebarGroupContent>
+                      </SidebarGroup>
+                    )}
                     {/* The rows keep the nav's edges, the scrollbar laid over their right padding while it shows. The `!`:
                         a module's stylesheet has the group's own `p-2`, which would otherwise win on its page. */}
                     <SidebarGroup data-rail-part="log" className="pt-3!">
@@ -582,13 +631,7 @@ export function AgentHistory({
                           yet." read as the state of this list rather than a lonely line in the sidebar. */}
                       <RailLabel part="log" stuck={railScroll.stuck.has('log')}>
                         Log
-                        {/* What waits has scrolled out above, and the Overview's count with it: the label
-                            says how many wait, and a press brings them back into view. */}
-                        {railScroll.waitingGone && waiting.length > 0 && (
-                          <button type="button" onClick={() => list.current?.querySelector('[data-rail-part="waiting"]')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })} className={cn(WAITING_COUNT, 'focus-ring ml-2 px-1.5')}>
-                            {waiting.length} waiting
-                          </button>
-                        )}
+                        {!railScroll.stuck.has('pinned') && waitingAbove}
                         <LogViewMenu order={order} show={show} group={groupBy} byProject={crossProject} />
                       </RailLabel>
                       {/* A row brought into view (the keyboard's focus, the page's own row) stops under the label
@@ -623,7 +666,7 @@ export function AgentHistory({
                                 </SidebarMenuItem>
                               )}
                               {group.rows.map(row => (
-                                <SidebarMenuItem key={row.key}>{renderRow(row)}</SidebarMenuItem>
+                                <SidebarMenuItem key={row.key}>{renderRow(row, 'log')}</SidebarMenuItem>
                               ))}
                             </Fragment>
                           ))}
@@ -643,6 +686,21 @@ export function AgentHistory({
         </>
         )}
         </div>
+        )}
+        {rowMenu && menuRow && menuRow.projectId !== null && (
+          <SessionRowMenu
+            key={`${menuRow.projectId}:${menuRow.agent.id}`}
+            projectId={menuRow.projectId}
+            agentId={menuRow.agent.id}
+            live={menuRow.agent.status === 'running'}
+            name={agentLabel(menuRow.agent)?.trim() || menuRow.agent.id}
+            onDeleted={() => onDeleted(menuRow.projectId!, menuRow.agent.id)}
+            at={rowMenu.at}
+            open={rowMenu.open}
+            opened={rowMenu.opened}
+            onOpenChange={open => setRowMenu(was => was && { ...was, open })}
+            returnTo={() => sidebar.current?.querySelector<HTMLElement>(`[data-row-menu="${menuRow.agent.id}"]`) ?? null}
+          />
         )}
         {/* Its right edge, dragged to set its width; a phone's sheet has none, nor a hidden one. */}
         {!isMobile && !hidden && <SidebarResizer />}
@@ -983,12 +1041,26 @@ function workOf(item: Waiting | undefined): { work?: RunWork } {
 // row has beyond its name is now its pull requests and the work it left on the machine, just
 // before its age, and whose run it is and which agent ran it once the person asks for them; all
 // of it, and the project, is said when the row is pointed at.
+/**
+ * A row's ⋯, over its end: shown while the row is under the pointer or the keyboard is on it, when what
+ * the row ends on (its marks, its age) is hidden. The row has no room for both. A finger has no hover:
+ * there the open session's row shows it.
+ */
+const ROW_MENU_SHOWN = {
+  end: 'group-hover/menu-item:invisible group-has-focus-visible/menu-item:invisible',
+  button: 'pointer-events-none opacity-0 group-hover/menu-item:pointer-events-auto group-hover/menu-item:opacity-100 group-has-focus-visible/menu-item:pointer-events-auto group-has-focus-visible/menu-item:opacity-100',
+}
+
 const AgentHistoryRow = memo(HistoryRow, unchanged)
 
 function HistoryRow({
   status,
   show,
   glide,
+  part = 'log',
+  menu,
+  onMenu,
+  onMenuNear,
   intent,
   naming = false,
   project,
@@ -1020,8 +1092,16 @@ function HistoryRow({
   status: AgentStatus
   /** Which of the marks that tell runs apart the person asked for; the row's hover and its name say them all. */
   show: Showing
-  /** What the row is known by as it travels between the Log and "Waiting on human"; none for a stand-in. */
+  /** What the row is known by as it travels between the Log, "Pinned" and "Waiting on human"; none for a stand-in. */
   glide?: string | undefined
+  /** Which of the sidebar's lists it is in. */
+  part?: 'pinned' | 'log'
+  /** Its session's menu, by the run's id, and whether it is open on this row; a stand-in has none. */
+  menu?: { id: string; open: boolean } | undefined
+  /** Opens that menu, under the ⋯ or at the pointer. */
+  onMenu?: ((at: MenuAt) => void) | undefined
+  /** The pointer or the keyboard reached the ⋯, before any press. */
+  onMenuNear?: (() => void) | undefined
   intent: string | undefined
   /** The run's name is on its way: the row shows where it will go, not the prompt it would replace. */
   naming?: boolean
@@ -1122,6 +1202,8 @@ function HistoryRow({
     ...(startedOn ? [{ fact: 'Started on', said: startedOn, node: <Laptop className="size-3 shrink-0" aria-hidden /> }] : []),
     ...(host ? [{ fact: 'Runs on', said: hostLabel ?? 'another host', node: <HOST_ICON className="size-3 shrink-0" aria-hidden /> }] : []),
   ]
+  // The ⋯ takes the place of what is at the row's end, which keeps its room, so the name stays cut where it was.
+  const hidden = menu && cn(ROW_MENU_SHOWN.end, active && 'pointer-coarse:invisible', menu.open && 'invisible')
   const marks = (
     <>
       {/* The mark stands where a status word would, and carries that word for a reader who
@@ -1140,7 +1222,7 @@ function HistoryRow({
       {/* With its age, in one box set to the right and at least as wide as the age's own: the
           ages still end on one x down the list, and the marks stand 4 from the age's word, not
           from its box's edge (his ask, 2026-11-26: the laptop stood far from a short "2d"). */}
-      <span className={AGE_WITH_MARKS}>
+      <span className={cn(AGE_WITH_MARKS, hidden)}>
           {startedOn && (
             <RowMark said={`Started on ${startedOn}`}>
               <Laptop className="size-3 text-muted-foreground" />
@@ -1171,7 +1253,7 @@ function HistoryRow({
           the two, so the name keeps its room. The row of a run just started holds the picture's
           place with an empty circle, so its title has the same room when the run's own row lands. */}
       {show.person && (personWords || standIn) && (
-        <span className="relative flex shrink-0">
+        <span className={cn('relative flex shrink-0', hidden)}>
           {personWords ? (
             <RowMark said={personWords}>{scheduled !== undefined ? <SchedulerMark className={PERSON_MARK} /> : <PersonMark email={person} name={name} picture={account?.avatar ?? picture} className={PERSON_MARK} />}</RowMark>
           ) : (
@@ -1187,9 +1269,11 @@ function HistoryRow({
         </span>
       )}
       {show.agent && !(show.person && (personWords || standIn)) && ran && agentSaid && (
-        <RowMark said={agentSaid}>
-          <PackageLogo svg={ran.logo} className="size-3 text-muted-foreground" />
-        </RowMark>
+        <span className={cn('flex shrink-0', hidden)}>
+          <RowMark said={agentSaid}>
+            <PackageLogo svg={ran.logo} className="size-3 text-muted-foreground" />
+          </RowMark>
+        </span>
       )}
     </>
   )
@@ -1198,62 +1282,95 @@ function HistoryRow({
     'aria-current': active ? ('page' as const) : undefined,
     className: railRowClass(active),
     ...(standIn ? { 'data-stand-in': '' } : {}),
-    ...(glide !== undefined ? { 'data-glide': glide, 'data-glide-part': 'log' } : {}),
+    ...(glide !== undefined ? { 'data-glide': glide, 'data-glide-part': part } : {}),
     onPointerEnter: onNear,
     onFocus: onNear,
+    ...(onMenu
+      ? {
+          onContextMenu: (event: ReactMouseEvent) => {
+            event.preventDefault()
+            onMenu(new DOMRect(event.clientX, event.clientY))
+          },
+        }
+      : {}),
   }
   return (
-    <Tooltip>
-      <TooltipTrigger render={href !== undefined ? <a href={href} {...row} onClick={inPlace(onClick)} /> : <button type="button" {...row} onClick={onClick} />}>{marks}</TooltipTrigger>
-      {/* Pointed at, the row says all of it beside itself. One width for every row, so the card
-          never changes size as the pointer goes down the list, and a long name or address wraps
-          or is cut inside it. On the surface of the side panel's hover cards (HoverCardContent):
-          filled, with no border, their corners (his pick, 12-12). */}
-      <TooltipContent side="right" align="start" className={cn(MENU_SURFACE_CLASS, 'w-75 max-w-[calc(100vw-2rem)] border-0 p-0')}>
-        <span className="block space-y-2 px-3 py-3">
-          <span data-card="name" className="block text-sm font-medium whitespace-pre-wrap break-words">
-            {titleText}
+    <>
+      <Tooltip>
+        <TooltipTrigger render={href !== undefined ? <a href={href} {...row} onClick={inPlace(onClick)} /> : <button type="button" {...row} onClick={onClick} />}>{marks}</TooltipTrigger>
+        {/* Pointed at, the row says all of it beside itself. One width for every row, so the card
+            never changes size as the pointer goes down the list, and a long name or address wraps
+            or is cut inside it. On the surface of the side panel's hover cards (HoverCardContent):
+            filled, with no border, their corners (his pick, 12-12). */}
+        <TooltipContent side="right" align="start" className={cn(MENU_SURFACE_CLASS, 'w-75 max-w-[calc(100vw-2rem)] border-0 p-0')}>
+          <span className="block space-y-2 px-3 py-3">
+            <span data-card="name" className="block text-sm font-medium whitespace-pre-wrap break-words">
+              {titleText}
+            </span>
+            <span data-card="state" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <RunMark status={marked} />
+              {capitalized(word)} · {subtitle}
+            </span>
+            {chips.length > 0 && (
+              <span role="list" className="flex flex-wrap gap-1.5 pt-0.5">
+                {chips.map(chip => (
+                  <span key={`${chip.fact} ${chip.said}`} role="listitem" aria-label={`${chip.fact}: ${chip.said}`} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent px-2 py-px text-xs text-muted-foreground">
+                    {chip.node}
+                    <span className="truncate">{chip.said}</span>
+                  </span>
+                ))}
+              </span>
+            )}
           </span>
-          <span data-card="state" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <RunMark status={marked} />
-            {capitalized(word)} · {subtitle}
-          </span>
-          {chips.length > 0 && (
-            <span role="list" className="flex flex-wrap gap-1.5 pt-0.5">
-              {chips.map(chip => (
-                <span key={`${chip.fact} ${chip.said}`} role="listitem" aria-label={`${chip.fact}: ${chip.said}`} className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent px-2 py-px text-xs text-muted-foreground">
-                  {chip.node}
-                  <span className="truncate">{chip.said}</span>
-                </span>
-              ))}
+          {(scheduled !== undefined || person || ran) && (
+            <span data-card="foot" className="flex items-center gap-3 border-t border-border px-3 py-2">
+              {scheduled !== undefined ? (
+                <>
+                  <SchedulerMark className="size-7" />
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    <span className="truncate text-sm">Scheduler · /{scheduled}</span>
+                    {codingAccount !== undefined && <span className="truncate text-xs text-muted-foreground">{codingAccount}</span>}
+                  </span>
+                </>
+              ) : person && (
+                <>
+                  <PersonMark email={person} name={name} picture={account?.avatar ?? picture} className="size-7" />
+                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                    {/* By their first name, as the sidebar's foot calls them: the foot shares its line with the model. */}
+                    <span className="truncate text-sm">{personName(person, name).split(/\s+/)[0]}</span>
+                    <span className="truncate text-xs text-muted-foreground">{person}</span>
+                  </span>
+                </>
+              )}
+              {ran && <RanOn ran={ran} model={model} effort={effort} className={cn(!person && scheduled === undefined && 'flex-1')} />}
             </span>
           )}
-        </span>
-        {(scheduled !== undefined || person || ran) && (
-          <span data-card="foot" className="flex items-center gap-3 border-t border-border px-3 py-2">
-            {scheduled !== undefined ? (
-              <>
-                <SchedulerMark className="size-7" />
-                <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span className="truncate text-sm">Scheduler · /{scheduled}</span>
-                  {codingAccount !== undefined && <span className="truncate text-xs text-muted-foreground">{codingAccount}</span>}
-                </span>
-              </>
-            ) : person && (
-              <>
-                <PersonMark email={person} name={name} picture={account?.avatar ?? picture} className="size-7" />
-                <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  {/* By their first name, as the sidebar's foot calls them: the foot shares its line with the model. */}
-                  <span className="truncate text-sm">{personName(person, name).split(/\s+/)[0]}</span>
-                  <span className="truncate text-xs text-muted-foreground">{person}</span>
-                </span>
-              </>
-            )}
-            {ran && <RanOn ran={ran} model={model} effort={effort} className={cn(!person && scheduled === undefined && 'flex-1')} />}
-          </span>
-        )}
-      </TooltipContent>
-    </Tooltip>
+        </TooltipContent>
+      </Tooltip>
+      {menu && onMenu && (
+        <button
+          type="button"
+          aria-label={`${titleText || 'This session'}, session actions`}
+          aria-haspopup="menu"
+          aria-expanded={menu.open}
+          data-popup-open={menu.open ? '' : undefined}
+          data-row-menu={menu.id}
+          onPointerEnter={onMenuNear}
+          onFocus={onMenuNear}
+          onClick={event => onMenu(event.currentTarget.getBoundingClientRect())}
+          className={cn(
+            buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+            MENU_TRIGGER_OPEN_CLASS,
+            'absolute top-1/2 right-1 size-6 -translate-y-1/2 text-muted-foreground max-md:after:absolute max-md:after:-inset-2.5',
+            ROW_MENU_SHOWN.button,
+            active && 'pointer-coarse:pointer-events-auto pointer-coarse:opacity-100',
+            menu.open && 'pointer-events-auto opacity-100',
+          )}
+        >
+          <Ellipsis className="size-4 shrink-0" aria-hidden />
+        </button>
+      )}
+    </>
   )
 }
 

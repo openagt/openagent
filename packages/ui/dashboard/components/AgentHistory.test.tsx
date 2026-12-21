@@ -20,7 +20,9 @@ const onRunHosts = vi.fn(async (projectId: string) => (projectId === 'p1' ? [{ i
 vi.mock('../rpc/projects.js', () => ({ onProjects, sendAddProject, sendPickProjectDirectory, onRepos, onRunHosts, sendAddRepoFolder: vi.fn(), onCloneTarget: vi.fn(), sendAddProjectFromAddress: vi.fn() }))
 // An ended agent's log, read as the pointer reaches its row.
 const onAgent = vi.hoisted(() => vi.fn((_projectId: string, _agentId: string) => Promise.resolve([])))
-vi.mock('../rpc/reads.js', () => ({ onAgent }))
+// What a session's menu on its row reads of it.
+const onSessionMenu = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string) => ({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
+vi.mock('../rpc/reads.js', () => ({ onAgent, onSessionMenu }))
 // The git host's accounts behind the people of the rows.
 const onPeople = vi.hoisted(() => vi.fn(async (_projectId: string, _emails: string[]) => [] as { email: string; login: string; avatar?: string }[]))
 vi.mock('../rpc/people.js', () => ({ onPeople }))
@@ -36,7 +38,7 @@ vi.mock('../rpc/person.js', () => ({ onPerson }))
 // row waits for that name or prints the prompt, and the order of the list, which it also writes.
 const preferences = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 const updatePreferences = vi.hoisted(() => vi.fn())
-vi.mock('../lib/preferences.js', async importOriginal => ({ ...(await importOriginal<object>()), usePreferences: () => preferences.current, updatePreferences }))
+vi.mock('../lib/preferences.js', async importOriginal => ({ ...(await importOriginal<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true, updatePreferences }))
 
 // The coding agents as each says itself: its name and its mark; and whether this computer names its runs.
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
@@ -51,7 +53,8 @@ vi.mock('../rpc/agents.js', () => ({
 
 // The project's menu opens its folder and its editor.
 const sendOpenInApp = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
-vi.mock('../rpc/control.js', async importOriginal => ({ ...(await importOriginal<object>()), sendOpenInApp }))
+const sendDeleteAgent = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
+vi.mock('../rpc/control.js', async importOriginal => ({ ...(await importOriginal<object>()), sendOpenInApp, sendDeleteAgent }))
 
 const { AgentHistory } = await import('./AgentHistory.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
@@ -1127,5 +1130,85 @@ describe('AgentHistory on a phone', () => {
     expect(link.getAttribute('href')).toBe('/session/b')
     fireEvent.click(link)
     expect(onSelectRecent).toHaveBeenCalledWith('session', 'b')
+  })
+})
+
+describe("a session's menu on its row, and its pin (#2997)", () => {
+  const cart = agent({ id: 'a', status: 'done', title: 'Cart' })
+  const login = agent({ id: 'b', status: 'done', title: 'Login', startedAt: '2026-07-19T15:00:00.000Z' })
+  const rail = (over: Partial<Parameters<typeof AgentHistory>[0]> = {}) => (
+    <SidebarProvider>
+      <AgentHistory projectId="p1" scope="p1" agents={[cart, login]} selectedAgentId={null} onSelect={() => {}} {...over} />
+    </SidebarProvider>
+  )
+  const dots = (name: string) => screen.getByRole('button', { name: `${name}, session actions` })
+  const items = () => screen.getAllByRole('menuitem').map(item => item.textContent!.trim())
+  const namesIn = (part: string) => [...document.querySelectorAll(`[data-rail-part="${part}"] ul a`)].map(row => row.getAttribute('aria-label')!.split(' · ')[0])
+
+  test("the ⋯ opens the session's menu, as its page's top bar has it, and does not open the session", async () => {
+    const onSelect = vi.fn()
+    render(rail({ onSelect }))
+    fireEvent.click(dots('Cart'))
+    await screen.findByText('Copy resume command')
+    expect(onSessionMenu).toHaveBeenCalledWith('p1', 'a')
+    expect(items()).toEqual(['Pin', 'Copy link', "Open session's folder", 'Open in editor', 'Open session (abc)', 'Copy resume commandabc', 'Delete session…'])
+    expect(dots('Cart').getAttribute('aria-expanded')).toBe('true')
+    expect(dots('Login').getAttribute('aria-expanded')).toBe('false')
+    expect(onSelect).not.toHaveBeenCalled()
+  })
+
+  test('a right-click on the row opens it too, in place of the browser\'s', async () => {
+    render(rail())
+    // `false`: the browser's own menu is held back.
+    expect(fireEvent.contextMenu(screen.getByRole('link', { name: /^Login/ }), { clientX: 20, clientY: 30 })).toBe(false)
+    fireEvent.click(await screen.findByText('Pin'))
+    expect(updatePreferences).toHaveBeenCalledWith({ pinnedRuns: ['b'] })
+  })
+
+  test('the pinned ones stand under "Pinned", over the Log and not in it, in the order they were pinned; one that is gone is not listed', () => {
+    render(rail())
+    expect(document.querySelector('[data-rail-part="pinned"]')).toBeNull()
+    cleanup()
+    preferences.current = { pinnedRuns: ['b', 'gone'] }
+    render(rail())
+    expect([namesIn('pinned'), namesIn('log')]).toEqual([['Login'], ['Cart']])
+    expect(document.querySelector('[data-rail-part="pinned"]')!.nextElementSibling!.getAttribute('data-rail-part')).toBe('log')
+    cleanup()
+    preferences.current = { pinnedRuns: ['b', 'a'] }
+    render(rail())
+    expect([namesIn('pinned'), namesIn('log')]).toEqual([['Login', 'Cart'], []])
+  })
+
+  test('a pinned one that waits on the person stands under "Waiting on human" alone', () => {
+    preferences.current = { pinnedRuns: ['a', 'b'] }
+    render(rail({ waiting: [{ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'run', run: 'b', id: 'b:q', words: 'Needs answer', title: 'Login', mark: 'question' }] }))
+    expect([namesIn('waiting'), namesIn('pinned'), namesIn('log')]).toEqual([['Login'], ['Cart'], []])
+  })
+
+  test('cut by project, a pinned session listed under two projects is pinned once', () => {
+    preferences.current = { pinnedRuns: ['a'], recentsGroup: 'project' }
+    const both = { ...cart, under: [{ id: 'p1', name: 'shop' }, { id: 'p2', name: 'blog' }] }
+    render(rail({ projectId: null, scope: null, recentAgents: [{ projectId: 'session', projectName: '', agent: both }] }))
+    expect([namesIn('pinned'), namesIn('log')]).toEqual([['Cart'], []])
+  })
+
+  test('deleted from its row, once confirmed, the shell is told which, and its pin goes', async () => {
+    preferences.current = { pinnedRuns: ['a', 'b'] }
+    const onDeleted = vi.fn()
+    render(rail({ onDeleted }))
+    fireEvent.click(dots('Login'))
+    fireEvent.click(await screen.findByText('Delete session…'))
+    expect(onDeleted).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('p1', 'b'))
+    expect(sendDeleteAgent).toHaveBeenCalledWith('p1', 'b')
+    expect(updatePreferences).toHaveBeenCalledWith({ pinnedRuns: ['a'] })
+  })
+
+  test('a working one is stopped from its menu, not deleted', async () => {
+    render(rail({ agents: [agent({ id: 'a', title: 'Cart' })] }))
+    fireEvent.click(dots('Cart'))
+    expect(await screen.findByText('Stop agent')).toBeTruthy()
+    expect(screen.queryByText('Delete session…')).toBeNull()
   })
 })

@@ -40,6 +40,7 @@ import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
+import { usePinnedRuns } from './lib/pinned-runs.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
@@ -347,7 +348,7 @@ export function App() {
   // The shared sidebar's recents when all projects show (#shared-shell): the rail pools every
   // project's sessions here.
   const allShow = scope === null && !scopePending
-  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart)
+  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, usePinnedRuns())
   // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
   // A session listed under the picked project is the sessions' own.
   const pageRuns = useMemo(
@@ -394,6 +395,16 @@ export function App() {
   // One of the project's sessions, or with none its launcher.
   const selectAgent = (id: string | null) => {
     go({ projectId, agentId: id })
+  }
+
+  // A session deleted, from its page or its row in the sidebar: the rail is read again so the row is
+  // gone (#1032), and what waited on it with it. Its own page would point at a session that no longer
+  // exists: it goes to the project's launcher.
+  const sessionDeleted = (inProject: string, id: string) => {
+    setDeletedRuns(was => new Set([...was, id]))
+    if (inProject === projectId && id === agentId) selectAgent(null)
+    reload()
+    reloadRecent()
   }
 
   const selectProject = (id: string) => {
@@ -725,13 +736,7 @@ export function App() {
         label={sessionLabel}
         naming={awaitingName(selectedAgent, namesRuns)}
         target={selectedAgent.target}
-        onDeleted={() => {
-          // Its view is about to point at a session that no longer exists; go home and refresh
-          // the rail so the row is gone (#1032), and what waited on it with it.
-          setDeletedRuns(was => new Set([...was, selectedAgent.id]))
-          selectAgent(null)
-          reload()
-        }}
+        onDeleted={() => sessionDeleted(projectId, selectedAgent.id)}
       />
     )
   }
@@ -857,6 +862,7 @@ export function App() {
           onSelect={id => columnGo({ projectId: column ?? projectId, agentId: id })}
           recentAgents={recentAgents}
           onSelectRecent={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
+          onDeleted={sessionDeleted}
           projects={projects}
           onNewAgentInProject={newAgentInProject}
           startTick={agentStart.tick}

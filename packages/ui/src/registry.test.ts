@@ -176,6 +176,13 @@ test('the sidebar\'s order keeps only the orders it offers; the default, by crea
   assert.deepEqual(await stored({ recentsGroup: 'project' }), { recentsGroup: 'project' })
 })
 
+test('the pinned sessions are kept in the order they were pinned, each once and by a run\'s id, and none is stored as nothing', async () => {
+  const fs = memFs()
+  assert.deepEqual(await patchPreferences({ pinnedRuns: ['b', 'a', 'b', '../etc', 3] as string[] }, ENV, fs), { pinnedRuns: ['b', 'a'] })
+  assert.deepEqual(await readPreferences(ENV, fs), { pinnedRuns: ['b', 'a'] })
+  assert.deepEqual(await patchPreferences({ pinnedRuns: [] }, ENV, fs), {})
+})
+
 test('patchPreferences merges only the keys it is given (#1148)', async () => {
   // The dashboard used to send its whole cached object, so a tab that had been open since before
   // someone else's change wrote the old value back over it. A patch touches only what it names.
