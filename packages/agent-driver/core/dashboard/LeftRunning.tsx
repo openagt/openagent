@@ -211,7 +211,6 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                 meta={[session, 'its agent waits on it', `since ${formatAge(task.since)}`]}
                 href={href}
                 onClick={onClick}
-                actionsAtRest
                 actions={<StopTask projectId={projectId} agentId={run.runId} task={task.id} name={task.description ?? task.command ?? 'the background task'} />}
               />
             )),
@@ -228,7 +227,6 @@ export function LeftRunningCard({ projects }: UiCardProps) {
                   {...(old ? { before: <OldMark /> } : {})}
                   href={href}
                   onClick={onClick}
-                  actionsAtRest
                   actions={
                     <>
                       <OpenLeft left={left} />

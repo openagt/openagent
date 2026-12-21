@@ -587,11 +587,11 @@ function Panels() {
     <div className="space-y-8">
       <PanelGroup title="Urgent" badge={<PriorityBadge priority={8} />} count="3" action={<Button variant="link" size="sm">Queue</Button>}>
         <PanelRow state={<StateCell state="working" />} title="Login page" meta={[<span className="font-medium text-info">Claude is on it · 4m</span>, 'from a ticket']} fact="Open run" />
-        <PanelRow state={<StateCell state="queued" />} title="A press: the whole row opens it, its presses come in under the pointer" meta={['Next up', 'typed here']} fact="2nd" actions={start} onClick={() => {}} />
+        <PanelRow state={<StateCell state="queued" />} title="A press: the whole row opens it, its presses after its fact" meta={['Next up', 'typed here']} fact="2nd" actions={start} onClick={() => {}} />
         <PanelRow state={<StateCell state="queued" />} title={LONG_TITLE} meta={['from a ticket', LONG_TITLE]} fact="3rd" actions={start} href="#long" onClick={() => {}} />
         <PanelRow
           state={<StateCell state="done" />}
-          title="Columns that stay under the pointer, the fact giving way"
+          title="Columns before the fact, all on the title's line"
           meta={['Done in 11m']}
           columns={
             <>
@@ -608,14 +608,13 @@ function Panels() {
           onClick={() => {}}
         />
       </PanelGroup>
-      <PanelGroup title="Waiting on human: the press at rest">
+      <PanelGroup title="Waiting on human: a press painted full">
         <PanelRow
           state={<StateCell state="waiting" />}
           title="A row whose press is what the person comes for"
           meta={['Needs answer', 'Where should the cart go?']}
           fact="2m"
           actions={<Button size="sm">Answer</Button>}
-          actionsAtRest
           onClick={() => {}}
         />
       </PanelGroup>
@@ -705,7 +704,7 @@ function Lists() {
         <List aria-label="Runs">
           <Row leading={<Folder className="size-4" aria-hidden />} title="A link: the whole row opens it, Ctrl+click in a new tab" meta="4h ago" href="#row" onClick={() => {}} actions={remove} />
           <Row leading={<Folder className="size-4" aria-hidden />} title="A press: the whole row does it" meta={<ChevronRight className="size-4" aria-hidden />} onClick={() => {}} />
-          <Row title="Neither: only its own action, shown under the pointer" meta="12 files" actions={remove} />
+          <Row title="Neither: only its own action" meta="12 files" actions={remove} />
           <Row leading={<Folder className="size-4" aria-hidden />} title="Two lines: its name" detail="and, under it, what it was asked: the row is 48 high" meta="2d ago" href="#two" onClick={() => {}} actions={remove} />
           <Row leading={<Folder className="size-4" aria-hidden />} title={LONG_TITLE} meta={<Facts facts={['$0.15', '2d ago']} />} href="#long" actions={remove} />
         </List>

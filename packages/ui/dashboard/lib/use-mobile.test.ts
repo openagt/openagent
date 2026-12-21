@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { act, cleanup, renderHook } from '@testing-library/react'
-import { useIsMobile } from './use-mobile.js'
+import { useIsMobile, useIsNarrow } from './use-mobile.js'
 
 const had = window.matchMedia
 afterEach(() => {
@@ -47,4 +47,10 @@ describe('useIsMobile', () => {
     unmount()
     expect(listeners.size).toBe(0)
   })
+})
+
+test('a screen between a phone and a wide one is narrow, and no phone', () => {
+  // Word for word what Tailwind's `max-lg` asks.
+  window.matchMedia = ((media: string) => ({ matches: media === '(width < 64rem)', media, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  expect(renderHook(() => [useIsMobile(), useIsNarrow()]).result.current).toEqual([false, true])
 })

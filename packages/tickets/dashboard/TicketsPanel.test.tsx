@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState, type ReactElement } from 'react'
 import { useAction, useModuleHost } from '@openagt/ui/module'
-import { configureFirst, openMenu } from '../../ui/dashboard/test-utils.js'
+import { configureFirst, openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
+import { hiddenAtRest } from '../../ui/dashboard/test-controls.js'
 import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { planTicketPrompt, workOnTicketPrompt } from '../src/module.js'
 import type { WorkspaceTicket } from './lib/types.js'
@@ -309,9 +310,7 @@ describe('the tickets list', () => {
   })
 
   test('on a phone, where a row offers no menu, every queued row says so on its second line, after its stage where the row says it', async () => {
-    // jsdom has no matchMedia: a phone's width is the one query that matches.
-    const before = window.matchMedia
-    window.matchMedia = query => ({ matches: query === '(width < 48rem)', media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }) as MediaQueryList
+    const wide = phoneScreen()
     try {
       const queuedPlan = { place: 'link.menu' as const, id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run: vi.fn(), done: async () => (link: { text: string }) => link.text !== planTicketPrompt('c.md'), package: '@x/queue', projects: ['p1'] }
       const mounted = mountedOf({ actions: { 'link.menu': [queuedPlan] } })
@@ -322,6 +321,23 @@ describe('the tickets list', () => {
       // In the Unplanned part, which names its stage.
       expect(line('Offered')).toMatch(/^Offered\s*Queued$/)
       expect(line('Not queued')).not.toContain('Queued')
+    } finally {
+      wide()
+    }
+  })
+
+  test('on a screen narrower than a wide one its facts stand under its title, the claim still a press, and its next step beside it (#2986)', () => {
+    const before = window.matchMedia
+    window.matchMedia = query => ({ matches: query === '(width < 64rem)', media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList
+    try {
+      const onClaimed = vi.fn()
+      render(<Rows tickets={[ticket(), ticket({ file: 'b.md', title: 'Held', locked: true, lockedBy: 'agent-1' })]} onClaimed={onClaimed} />)
+      const row = screen.getByText('Do the thing').closest('li')!
+      expect(row.firstElementChild!.textContent).toMatch(/ago$|today$/)
+      expect(within(row).getByRole('button', { name: /^Plan/ })).toBeTruthy()
+      expect(hiddenAtRest(row)).toEqual([])
+      fireEvent.click(screen.getByRole('button', { name: /^Claimed by agent-1/ }))
+      expect(onClaimed).toHaveBeenCalled()
     } finally {
       window.matchMedia = before
     }

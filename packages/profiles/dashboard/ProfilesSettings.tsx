@@ -97,8 +97,8 @@ function OptionsSaid({ options, onSaid }: { options: RunOptions; onSaid: (key: s
 
 /**
  * One profile, a row of the page's panel: its name (Default says it is used unless another is
- * picked), under it what its runs get, as the message box's controls say it. Edit and Remove come
- * under the pointer and the keyboard; on a phone the row's one press is a menu of them. `onRemoved`
+ * picked), under it what its runs get, as the message box's controls say it. Edit and Remove stand
+ * at its right; on a phone the row's one press is a menu of them. `onRemoved`
  * is told before the list is read again without it.
  */
 function ProfileRow({ host, profile, onChanged, onRemoved, editRef }: { host: ModuleHost; profile: Profile; onChanged: () => Promise<void>; onRemoved: () => void; editRef?: Ref<HTMLButtonElement> }) {

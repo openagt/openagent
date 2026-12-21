@@ -15,6 +15,7 @@ import {
   inPlace,
   useAction,
   useIsMobile,
+  useIsNarrow,
   rpcClient,
   useLoaded,
   useModuleHost,
@@ -78,7 +79,7 @@ export function TicketRows({ rows, ...props }: RowsProps & { rows: readonly List
   )
 }
 
-/** One ticket as a row; under the pointer its next step takes its facts' place. */
+/** One ticket as a row, its next step after its facts. */
 function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSelect, onOpen, onStart, onConfigure, onTopic, onClaimed }: RowsProps & {
   listed: ListedTicket
   /** Said on the row: not where the row's part is named by its stage, unless its word carries a mark. */
@@ -86,6 +87,8 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
 }) {
   const host = useModuleHost()
   const phone = useIsMobile()
+  // Its facts go under its title, which keeps the row's width beside its next step.
+  const narrow = useIsNarrow()
   const { projectId, projectName, ticket } = listed
   const selected = isSelected?.(listed) ?? false
   // A ticket in review, waiting or claimed is not handed to an agent: its row offers no next step, only what is queued for it.
@@ -98,6 +101,23 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
   // A claim by one of the project's runs opens that run (#1748), a link to it; any other narrows the list to claimed (#1144).
   const run = ticket.lockedByAgent
   const claimLabel = holder ? `Claimed by ${holder}${said !== holder ? `: ${said.toLowerCase()}` : ''}` : 'Claimed'
+  const stagePress = ticket.locked && run ? (
+    <a
+      href={host.agentHref(projectId, run.id)}
+      aria-label={claimLabel}
+      title={`Claimed by ${holder}: open its run`}
+      onClick={inPlace(() => host.openAgent(projectId, run.id))}
+      className={cn(QUIET_PRESS, '-mx-1 px-1')}
+    >
+      {stage}
+    </a>
+  ) : ticket.locked && onClaimed ? (
+    <button type="button" aria-label={claimLabel} title={`Claimed${holder ? ` by ${holder}` : ''}: show the claimed tickets`} onClick={onClaimed} className={cn(QUIET_PRESS, '-mx-1 px-1')}>
+      {stage}
+    </button>
+  ) : (
+    stage
+  )
   const startProps = {
     projectId,
     ticket,
@@ -125,13 +145,13 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
       title={ticket.title}
       href={host.pageHref('tickets', [ticket.file], projectId)}
       onClick={() => onOpen(listed)}
-      meta={phone ? [...(projectName ? [projectName] : []), ...(showStage ? [stage] : []), ...(queued ? [<QueuedMark />] : [])] : []}
+      meta={narrow ? [projectName, showStage && (phone ? stage : stagePress), queued && (phone || !offered) && <QueuedMark />, !phone && <span title={ticketDay(ticket)}>{ticketAge(ticket)}</span>] : []}
       fact={
-        phone ? undefined : (
+        narrow ? undefined : (
           <span className="flex items-center gap-3">
             {projectName && <span className="max-w-32 truncate">{projectName}</span>}
             {ticket.topics && ticket.topics.length > 0 && (
-              <span className="flex items-center gap-2 max-lg:hidden">
+              <span className="flex items-center gap-2">
                 {ticket.topics.map(topic =>
                   onTopic ? (
                     <button key={topic} type="button" title={`Filter by ${topic}`} onClick={() => onTopic(topic)} className={cn(QUIET_PRESS, 'rounded-full')}>
@@ -147,23 +167,7 @@ function TicketRow({ listed, showStage, busy, starting, isSelected, onToggleSele
             {!offered && queued && <QueuedMark />}
             {showStage && (
               <span className="flex w-36">
-                {ticket.locked && run ? (
-                  <a
-                    href={host.agentHref(projectId, run.id)}
-                    aria-label={claimLabel}
-                    title={`Claimed by ${holder}: open its run`}
-                    onClick={inPlace(() => host.openAgent(projectId, run.id))}
-                    className={cn(QUIET_PRESS, '-mx-1 px-1')}
-                  >
-                    {stage}
-                  </a>
-                ) : ticket.locked && onClaimed ? (
-                  <button type="button" aria-label={claimLabel} title={`Claimed${holder ? ` by ${holder}` : ''}: show the claimed tickets`} onClick={onClaimed} className={cn(QUIET_PRESS, '-mx-1 px-1')}>
-                    {stage}
-                  </button>
-                ) : (
-                  stage
-                )}
+                {stagePress}
               </span>
             )}
             <span className="w-16 text-right tabular-nums" title={ticketDay(ticket)}>

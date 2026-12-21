@@ -11,7 +11,7 @@ import { cannotRun, checkFailed, heldBy, notAsked, readSchedulers, schedulersKey
 // that agent. A project whose scheduler is not running says, under its status, that nothing starts
 // there, and leads to the page, which says how to start it; one that schedules nothing leads there too.
 //
-// One button, on the row under the pointer: "Run now", as the page's (`scheduler now`), for a
+// One button, at the end of each row: "Run now", as the page's (`scheduler now`), for a
 // row the person wants once, now, without going to the page. A row is switched on its own page;
 // the scheduler is started and stopped by OpenAgent as it starts and stops (the plugin's
 // `app.lifecycle`), and by hand from the page or the command line.
@@ -121,7 +121,7 @@ export function SchedulerCard({ projects }: UiCardProps) {
 
 /**
  * One row that is switched on: a dot, its name, and when it starts next; the run its last look
- * started opens from it. Under the pointer, "Run now" starts one at once, and what it answered
+ * started opens from it. At its end, "Run now" starts one at once, and what it answered
  * stays on the row: the run it started, or why none did.
  */
 function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload }: { project: UiProject; command: SchedulerCommand; stopped: boolean; /** When the scheduler last looked: the start its look made was then. */ lookedAt: string | undefined; runHref: (run: string) => string; onOpenRun: (run: string) => void; reload: () => Promise<void> }) {
@@ -143,7 +143,7 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
   return (
     // One line, whatever the card's width: the name whole, when it starts next cut short (and said
     // whole on hover), never a second line that leaves the rows at uneven gaps.
-    <li className="group/row relative -mx-4 flex items-center gap-3 bg-card px-4 text-sm transition-colors hover:bg-accent md:h-10 max-md:h-11">
+    <li className="-mx-4 flex items-center gap-3 bg-card px-4 text-sm transition-colors hover:bg-accent md:h-10 max-md:h-11">
       <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', stopped || held ? 'bg-muted-foreground/50' : 'bg-success')} />
       <span className="shrink-0 font-mono text-xs font-medium">{rowTitle(command)}</span>
       {/* While the scheduler is stopped a row has no next start: the line above says why. */}
@@ -167,7 +167,6 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
           <CodeWords text={said.failed} />
         </span>
       )}
-      {/* Under the pointer, or with the keyboard on it; a touch screen has no hover, and there it always shows. */}
       {/* Not where it would start nothing: what held every start back at the last look holds this one too. */}
       {cannotRun(command) === undefined && (stopped || heldBy(command) !== 'every start') && (
         <Button
@@ -176,7 +175,7 @@ function OnRow({ project, command, stopped, lookedAt, runHref, onOpenRun, reload
           disabled={busy || down}
           onClick={() => void runNow()}
           aria-label={`Run ${rowTitle(command)} now`}
-          className="bg-[inherit] transition-opacity md:absolute md:inset-y-0 md:right-2 md:my-auto pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-fine:disabled:opacity-100 max-md:ml-auto"
+          className="-mr-2 ml-auto"
         >
           {busy ? 'Starting…' : 'Run now'}
         </Button>

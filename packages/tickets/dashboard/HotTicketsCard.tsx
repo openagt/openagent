@@ -143,7 +143,7 @@ function HotList({ hot, errors, state, showProject, reload }: { hot: HotTicket[]
         {() =>
           groups.length > 0 && (
             // Every ticket, never a "+N more": the list is the shortlist. A kind after the first stands under a hairline, from inset to inset.
-            <Card className="overflow-hidden">
+            <Card className="@container overflow-hidden">
               {groups.map(({ lane, tickets }) => (
                 <section key={lane.key} aria-label={lane.heading} className="relative pt-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
                   <h3 className="flex items-baseline gap-1.5 px-4 text-xs font-medium text-faint-foreground">
@@ -177,11 +177,10 @@ function stateOf(hot: HotTicket): { Icon: LucideIcon; says: string; tone: string
 
 /**
  * One ticket: its mark, its title, whose link covers the row, so a click anywhere on it opens its page, a short
- * fact at the end (its priority, what it waits on, its project where the card spans several), and, under the pointer, what can be
- * done with it, laid over the title's end beside that fact rather than pushing the row. A ticket held for nobody can be
+ * fact at the end (its priority, what it waits on, its project where the card spans several), under the title in a narrow card, then what can be
+ * done with it. A ticket held for nobody can be
  * gone on with (its run opens) or let go (the claim is lifted, and it is a ticket like any other
- * again); one held by a run at work, or in review or waiting, has nothing to be done here. A touch
- * screen has no hover: there the actions always show.
+ * again); one held by a run at work, or in review or waiting, has nothing to be done here.
  */
 function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolean; reload: () => Promise<void> }) {
   const host = useModuleHost()
@@ -216,7 +215,7 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
   const fact = lane === 'waiting' ? ticket.waiting : lane === 'high-priority' && ticket.priority ? `Priority ${ticket.priority}` : undefined
   const mark = <Icon className="h-3.5 w-3.5" aria-hidden />
   return (
-    <li className="group/row relative flex items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
+    <li className="relative flex items-center gap-3 bg-card px-4 py-3 text-sm transition-colors hover:bg-accent has-[[data-cover]:focus-visible]:ring-2 has-[[data-cover]:focus-visible]:ring-focus has-[[data-cover]:focus-visible]:ring-inset">
       {lane === 'working' && holder ? (
         // Over the title's cover: the mark opens the run, not the ticket.
         <a href={host.agentHref(project.id, holder.id)} onClick={inPlace(() => host.openAgent(project.id, holder.id))} title={says} aria-label={says} className={cn('relative z-10 flex size-4 shrink-0 items-center justify-center', tone)}>
@@ -227,25 +226,21 @@ function Row({ hot, showProject, reload }: { hot: HotTicket; showProject: boolea
           {mark}
         </span>
       )}
-      {/* Its ::after covers the row; the presses after it stand over that cover. */}
-      <a data-cover href={host.pageHref('tickets', [ticket.file], project.id)} onClick={inPlace(() => host.openPage('tickets', [ticket.file], project.id))} className="min-w-0 flex-1 truncate text-left text-foreground outline-none after:absolute after:inset-0">
-        {ticket.title}
-      </a>
-      {failed && <span className="shrink-0 text-xs text-danger">{failed}</span>}
-      {/* Over the title's cover, but for its fact: a click there opens the ticket, as anywhere else on the row. */}
-      <span className="pointer-events-none relative flex shrink-0 items-center gap-3 self-stretch md:bg-[inherit]">
-        {/* Laid over the title's end, on the row's own colour, so the row never moves under the pointer and its fact stays in view. */}
-        {actions && (
-          <div className="pointer-events-auto flex items-center gap-0.5 md:absolute md:inset-y-0 md:right-full md:w-max md:bg-[inherit] md:pl-3 transition-opacity pointer-fine:opacity-0 pointer-fine:group-hover/row:opacity-100 pointer-fine:focus-within:opacity-100">
-            {actions}
-          </div>
-        )}
+      {/* In a narrow card the fact stands under the title, which keeps the width the presses leave. */}
+      <span className="flex min-w-0 flex-1 gap-x-3 @max-md:flex-col @md:items-center">
+        {/* Its ::after covers the row; the presses after it stand over that cover. */}
+        <a data-cover href={host.pageHref('tickets', [ticket.file], project.id)} onClick={inPlace(() => host.openPage('tickets', [ticket.file], project.id))} className="min-w-0 truncate text-left text-foreground outline-none after:absolute after:inset-0 @md:flex-1">
+          {ticket.title}
+        </a>
+        {/* A click on it opens the ticket, as anywhere else on the row. */}
         {(fact || showProject) && (
-          <span className="max-w-40 truncate text-xs text-muted-foreground" title={fact}>
+          <span className="pointer-events-none truncate text-xs text-muted-foreground @md:max-w-40 @md:shrink-0">
             <Facts facts={[fact, showProject && project.name]} />
           </span>
         )}
       </span>
+      {failed && <span className="shrink-0 text-xs text-danger">{failed}</span>}
+      {actions && <div className="relative flex shrink-0 items-center gap-0.5">{actions}</div>}
     </li>
   )
 }

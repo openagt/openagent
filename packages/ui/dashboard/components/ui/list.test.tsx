@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { hiddenAtRest } from '../../test-controls.js'
 import { List, Row } from './list.js'
 import { InSection, Section } from './section.js'
 
@@ -56,7 +57,7 @@ describe('Row', () => {
     expect(one!.className.split(' ')).toEqual(expect.arrayContaining(['md:h-10', 'max-md:h-11']))
   })
 
-  test('a row with presses, link or not, is filled under the pointer, the keyboard and an open menu of its own, and its presses stay shown while that menu is open', () => {
+  test('a row with presses, link or not, is filled under the pointer, the keyboard and an open menu of its own, and its presses always show (#2986)', () => {
     render(
       <List>
         <Row title="Default" actions={<button type="button" aria-expanded="false">Edit</button>} />
@@ -66,7 +67,7 @@ describe('Row', () => {
     const [withPresses, bare] = screen.getAllByRole('listitem')
     expect(withPresses!.className.split(' ')).toEqual(expect.arrayContaining(['hover:bg-accent', 'has-[:focus-visible]:bg-accent', 'has-[[aria-expanded=true]]:bg-accent']))
     expect(bare!.className).not.toContain('hover:bg-accent')
-    expect(screen.getByRole('button', { name: 'Edit' }).parentElement!.className).toContain('pointer-fine:has-[[aria-expanded=true]]:opacity-100')
+    expect(hiddenAtRest(withPresses!)).toEqual([])
   })
 })
 

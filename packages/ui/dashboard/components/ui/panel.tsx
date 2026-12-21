@@ -175,10 +175,9 @@ export function Facts({ facts, lead, oneLine = false, className }: { facts: Fact
 
 /**
  * One row of a {@link Panel}, two lines: what it is (`state`: a place, a {@link StateCell}), its name, and
- * under it what is known of it (`meta`: {@link Facts}). At its right one fact
- * (`fact`: an age, a place) that, under the pointer and the keyboard, gives its room to the row's
- * own presses (`actions`, always shown where no mouse points, and on a phone-width screen, where a row's
- * press is the one way to its actions). With `href` it is a link (`external`
+ * under it what is known of it (`meta`: {@link Facts}). At its right one fact (`fact`: an age, a
+ * place), then the row's own presses (`actions`), always shown, never only under the pointer; on a phone,
+ * where the room is the name's, a fact beside presses is left to a screen reader. With `href` it is a link (`external`
  * opens it in a new tab, `onClick` told of it; else a plain click goes through `onClick`); with `onClick` alone, a press.
  * Under the pointer it lightens, with the keyboard on it it takes an inset ring, and the hairline
  * beside it gives way.
@@ -188,13 +187,10 @@ export function Facts({ facts, lead, oneLine = false, className }: { facts: Fact
  * a fact stands on the title's line and the presses are centred on the row, both ending on the inset.
  * A press with no painted box is pulled out by its own padding by its caller, so its glyph ends there.
  * Before the fact, `columns`: facts a list lines up down its rows (who ran it, its pull request), on
- * the title's line too, which stay under the pointer: only the fact gives its room to the presses.
+ * the title's line too.
  * `under`: a line of its own under what is known, for what holds for this row alone (a warning).
- * `actionsAtRest`: the presses show with no pointer on the row too, where the press is what a person
- * comes to the row for (Answer, Review); then the fact stands just before them, centred on the row with
- * them, and is left to a screen reader on a phone, where the room is the name's.
  */
-export function PanelRow({ state, before, title, titleHint, details, meta = [], under, columns, fact, actions, actionsAtRest = false, href, external = false, onClick, className, 'aria-label': label }: {
+export function PanelRow({ state, before, title, titleHint, details, meta = [], under, columns, fact, actions, href, external = false, onClick, className, 'aria-label': label }: {
   state?: ReactNode
   /** On the name's line before it, 12 after `state`, its own column (a ticket's priority): `meta` starts under the name, not under it. */
   before?: ReactNode
@@ -208,7 +204,6 @@ export function PanelRow({ state, before, title, titleHint, details, meta = [], 
   columns?: ReactNode
   fact?: ReactNode
   actions?: ReactNode
-  actionsAtRest?: boolean
   href?: string | undefined
   external?: boolean
   onClick?: (() => void) | undefined
@@ -239,7 +234,7 @@ export function PanelRow({ state, before, title, titleHint, details, meta = [], 
       ref={row}
       aria-label={label}
       className={cn(
-        // The list's columns (see Panel): the row's own parts, its fact where its presses show at rest, its presses.
+        // The list's columns (see Panel): the row's own parts, its fact, its presses.
         'group/row relative grid grid-cols-subgrid items-start px-4 py-3 text-sm',
         // The hairline over every row but the first, from inset to inset, gone beside a lit row. Every
         // row's line is placed out of the flow, so lighting the first (which draws none) moves nothing.
@@ -271,27 +266,11 @@ export function PanelRow({ state, before, title, titleHint, details, meta = [], 
         {columns !== undefined && <span className="flex h-5 shrink-0 items-center gap-4 text-xs text-faint-foreground">{columns}</span>}
       </div>
       {/* The fact and the presses stand in the list's columns, each as wide as its widest row's and its words at its
-          right, so each has one place in every row, and take the row's whole height (their margins undo the row's
-          padding), so a press is centred on the row and makes it no taller. Presses shown at rest have the fact in
-          the column before theirs, centred too. Otherwise the two share the last column: the presses come in over
-          the fact, and stay reachable by Tab while unseen; the fact stands on the title's line. */}
-      {actionsAtRest && (fact !== undefined || actions !== undefined) ? (
-        <>
-          {fact !== undefined && <span className="col-start-2 -my-3 mr-2 ml-3 flex items-center justify-end self-stretch text-xs leading-5 text-faint-foreground max-md:sr-only">{fact}</span>}
-          {actions !== undefined && <span className={cn('relative col-start-3 -my-3 flex items-center justify-end gap-1 self-stretch', fact === undefined ? 'ml-3' : 'max-md:ml-3')}>{actions}</span>}
-        </>
-      ) : (fact !== undefined || actions !== undefined) && (
-        <span className="col-start-3 -my-3 ml-3 grid self-stretch justify-items-end">
-          {fact !== undefined && (
-            <span className={cn('col-start-1 row-start-1 mt-3 self-start text-xs leading-5 text-faint-foreground', actions !== undefined && 'not-pointer-fine:invisible max-md:invisible pointer-fine:group-hover/row:invisible pointer-fine:group-focus-within/row:invisible pointer-fine:group-has-[[aria-expanded=true]]/row:invisible')}>{fact}</span>
-          )}
-          {actions !== undefined && (
-            <span className="relative col-start-1 row-start-1 flex items-center gap-1 self-center md:pointer-fine:opacity-0 md:pointer-fine:group-hover/row:opacity-100 md:pointer-fine:group-focus-within/row:opacity-100 md:pointer-fine:group-has-[[aria-expanded=true]]/row:opacity-100">
-              {actions}
-            </span>
-          )}
-        </span>
-      )}
+          right, so each has one place in every row. The fact stands on the title's line, as the columns before it do.
+          The presses take the row's whole height (their margins undo the row's padding), so a press is centred on
+          the row and makes it no taller. */}
+      {fact !== undefined && <span className={cn('col-start-2 ml-3 text-right text-xs leading-5 text-faint-foreground', actions !== undefined && 'max-md:sr-only')}>{fact}</span>}
+      {actions !== undefined && <span className="relative col-start-3 -my-3 ml-3 flex items-center justify-end gap-1 self-stretch">{actions}</span>}
     </li>
   )
 }

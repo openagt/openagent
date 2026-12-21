@@ -287,7 +287,6 @@ function WarningRow({ item, reload }: { item: Warning; reload: () => Promise<voi
           {overlay}
         </>
       }
-      actionsAtRest
       actions={
         fix && item.fix ? (
           <FixPress size="sm" variant="secondary" loading={pending} fix={fix} href={hrefOf({ ...item, module: 'safe' })}>
