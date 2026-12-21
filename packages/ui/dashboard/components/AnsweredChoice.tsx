@@ -6,19 +6,23 @@ import { cn } from '../lib/utils.js'
 
 // An answered gate, collapsed to one line (#1455 bonus 2 / item 6): what was decided stays
 // visible and expandable instead of vanishing under the cursor, but takes no more of the page
-// than a row. Used by the transcript's resolved `choice` rows.
+// than a row. Used by the transcript's resolved `choice` rows. A person's pick is in a bubble's
+// colour on the right, as all a person did is (the rule at the top of `EventList.tsx`); one a
+// headless run made itself (`auto`) is an outlined card on the left.
 export function AnsweredChoice({
   choice,
   pick,
+  auto = false,
 }: {
   choice: ChoiceRequest
   /** What was picked: an option id, or the selected subset of ids for a multi select. */
   pick: string | readonly string[]
+  auto?: boolean | undefined
 }) {
   const [expanded, setExpanded] = useState(false)
   const picked = new Set(pickedIds(pick))
   return (
-    <div className="overflow-hidden rounded-md border border-border">
+    <div className={cn('overflow-hidden rounded-lg', auto ? 'border border-border' : 'max-w-[85%] min-w-0 self-end bg-(--sent)')}>
       <button
         type="button"
         onClick={() => setExpanded(e => !e)}

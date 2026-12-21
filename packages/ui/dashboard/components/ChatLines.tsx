@@ -12,11 +12,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 // words, a live screen's row, a finished turn's line, and the lines of the turn going on.
 
 /**
- * Where the agent was stopped: a rule across the chat with the word in it, and who pressed Stop when
- * that is not the session's person. Who stopped it and when, whoever that was, on hover.
+ * Where the agent was stopped by nobody its log names a Stop of (a signal): a rule across the chat
+ * with the word in it, and when, on hover. A person's Stop is their bubble (`ActBubble`).
  */
-export function StoppedRule({ by, hover }: { by?: By | undefined; hover?: string | undefined }) {
-  return <ChatRule words={actWords('Stopped', by)} hover={hover} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
+export function StoppedRule({ hover }: { hover?: string | undefined }) {
+  return <ChatRule words="Stopped" hover={hover} icon={<CircleStop aria-hidden className="size-3.5 opacity-70" />} />
 }
 
 /** Who stopped the session and when, as its log says, for the hover of its stop: "Stopped by Suleiman, 3:12 AM". None when the log says neither. */

@@ -1,16 +1,16 @@
 import { STOPPED_ACT, type By, type RunEvent } from '@openagt/hooks'
 import { isPrompt } from '../../src/client.js'
 
-// Who acted on a session, as its chat says it: a Stop's rule names who pressed it, and when. A Stop
+// Who acted on a session, as its chat says it: a Stop's bubble names who pressed it, and when. A Stop
 // is written in the log as an `act` before the end the run's process writes once its agent heard it:
-// the rule is that end's.
+// the bubble is that end's.
 
 /** Who sent a message: its `start` or `steered` says, on a machine shared by a team. */
 export function sentBy(e: RunEvent): By | undefined {
   return e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? e.event.by : undefined
 }
 
-/** Whether a row is a Stop's `act`: the stop's rule says it, not a row of its own. */
+/** Whether a row is a Stop's `act`: the bubble where the agent stopped says it, not a row of its own. */
 export function isStopAct(e: RunEvent): boolean {
   return e.kind === 'act' && e.act === STOPPED_ACT
 }

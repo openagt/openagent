@@ -1,5 +1,5 @@
 import type { By, QuestionAnswered, RunEvent } from '@openagt/hooks'
-import { answeredQuestion } from '@openagt/hooks'
+import { answeredQuestion, STOPPED_ACT } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted } from '../lib/scheduler-message.js'
@@ -45,7 +45,7 @@ import {
 } from '../lib/session-log.js'
 import { messageContexts, sentPrompt } from '../lib/sent-context.js'
 import { attachmentsOf, splitAttachments } from '../lib/attachments.js'
-import { Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
+import { ActBubble, Answer, PassedChoice, Prompt, Reply, SchedulerMessage, ReplyFooter, WaitingPrompt, Writing, type WaitingMessage } from './ChatMessages.js'
 import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, WorkingLine, stoppedHover } from './ChatLines.js'
 import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
 import { RestartCard } from './RestartCard.js'
@@ -64,7 +64,10 @@ import {
 // "· Read  src/app.ts" rather than raw JSON). Some things get special rows:
 //   - The message text: the user's prompt (`driver` `start`) and the agent's reply (`driver` `text`)
 //     render their raw text inline, truncated to one line when long and expanding in place on click
-//     (#476/#520). The user's own prompt is a grey box on the right, as in a chat.
+//     (#476/#520).
+//   - Everything the person did (a message, a press, a Stop, an answer) is a bubble on the right,
+//     and nothing else is: the side says who did it (#2989). A new kind of action of the person is
+//     drawn so too. Only OpenAgent's scheduler writes there as well, for the person (SchedulerMessage).
 //   - The agent's steps between two messages (`driver` `action` and `thought`): one folded line
 //     for the whole run of them (ToolCalls), opening to one line per step.
 //   - Choice gates, when the log knows its project: an open gate is the question's card, answered
@@ -82,7 +85,7 @@ import {
 //     a row that opens the subagent beside the chat; the call that started one, and everything it
 //     said and did, are its own and no row here.
 // The rows sit in one centered column, as a chat's do, with no label saying each row's kind: the
-// user's turn is a box on the right, and every other row says what it is. The first of a run of
+// person's own is a bubble on the right, and every other row says what it is. The first of a run of
 // same-kind rows carries the time its diary line was written, shown while the pointer is on the
 // row, the same live, reloaded or replayed; a line written with no time shows none. Scrolling
 // rides shadcn's Base UI message-scroller (#712): live follows the edge (`autoScroll`) but yields
@@ -135,15 +138,15 @@ interface ChatOfRows {
 }
 
 /**
- * What a row of the chat draws, by what its event is: an answer to a question, the person's message, where they
- * stopped the agent, the agent's reply, a run of its steps, a question asked or answered, or a line in the chat's own
+ * What a row of the chat draws, by what its event is: an answer to a question, the person's message, what they pressed,
+ * where the agent was stopped, the agent's reply, a run of its steps, a question asked or answered, or a line in the chat's own
  * words (`words`), else the terminal's. `message`: the row's text, when it is a message; `own`, the person's;
  * `answer`, the answer it was; `answeredHere`, the answer just given in its question's place.
  */
 function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, choiceRow, words, chat }: { e: RunEvent; message: string | null; own: boolean; answer: QuestionAnswered | undefined; answeredHere: QuestionAnswered | undefined; footer: ReactNode; /** Under a folded turn's answer: the modules' cards of the steps behind its line. */ cards?: ReactNode; steps: ToolStep[] | undefined; choiceRow: ChoiceRow | undefined; words: RowWords | undefined; chat: ChatOfRows }) {
   const { acted, byOther } = chat
   const sent = sentPrompt(e, chat.contexts.get(e))
-  if (answer) return <Answer {...answer} sent={sent} />
+  if (answer) return <Answer {...answer} sent={sent} from={byOther(sentBy(e))} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
     if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
@@ -156,7 +159,11 @@ function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, 
   // OpenAgent's own stop to restart: its card, who and when on hover, and whether the session went on. An update's is no row.
   const restart = chat.restarts.get(e)
   if (restart) return <RestartCard stop={restart} hover={stoppedHover({ openagent: 'restart' }, e.at)} />
-  if (e.kind === 'end' && e.stopped) return <StoppedRule by={byOther(acted.stops.get(e)?.by)} hover={stoppedHover(acted.stops.get(e)?.by, acted.stops.get(e)?.at ?? e.at)} />
+  if (e.kind === 'act') return <ActBubble words={e.act} at={e.at} from={byOther(e.by)} />
+  // A person's Stop stands where the agent stopped, at the time it was pressed.
+  const stop = acted.stops.get(e)
+  if (stop) return <ActBubble words={STOPPED_ACT} at={stop.at ?? e.at} from={byOther(stop.by)} />
+  if (e.kind === 'end' && e.stopped) return <StoppedRule hover={stoppedHover(undefined, e.at)} />
   if (message !== null) {
     // The agent's reply, shown whole, and the last of a finished turn with what its folded steps made and its footer.
     if (!footer && !cards) return <Reply text={message} images={replyImages(e)} />
@@ -185,7 +192,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, 
     // What was asked and what was picked. font-sans: a card, not log text.
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-1 font-sans">
-        <AnsweredChoice choice={choiceRow.choice} pick={choiceRow.pick} />
+        <AnsweredChoice choice={choiceRow.choice} pick={choiceRow.pick} auto={choiceRow.auto} />
         {footer}
       </div>
     )
@@ -635,6 +642,9 @@ export function EventList({
                 // The prompt the agent was resumed with after an answer in its card: a box, not a message.
                 const answer = own && message !== null ? answeredQuestion(message) : undefined
                 const inPlace = e === answeredInPlace
+                // What the person did that is no message: a press, a Stop, a choice picked. Its bubble stands at the row's right edge, with no time beside it.
+                const pressed = e.kind === 'act' || acted.stops.has(e)
+                const picked = choiceRow?.pick !== undefined && !choiceRow.auto
                 // The last row of a turn the agent finished: its copy and its time under it.
                 const footer = footers.has(e) ? <ReplyFooter text={footers.get(e)!} at={at} /> : undefined
                 return (
@@ -644,11 +654,11 @@ export function EventList({
                   {e === liveFirst && wokenLine()}
                   {!foldedAt(i) && startedRows(i)}
                   {/* A message stands 18 under the row before it, the rows' 12 and 6 of its own, as far as T3 Code's stands under an answer. */}
-                  {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own ? 'mt-1.5 first:mt-0' : ''}`}>
+                  {!behindFold.has(e) && !restarts.said.has(e) && <MessageScrollerItem messageId={idOf(e)} data-prompt={(own && !answer) || undefined} className={`group/row relative flex items-start gap-2 ${rowBox(e)} ${answer || inPlace ? 'mt-1 mb-3' : own || pressed ? 'mt-1.5 first:mt-0' : ''}`}>
                     <RowBody e={e} message={message} own={own} answer={answer} answeredHere={inPlace ? sentAnswer : undefined} footer={footer} cards={foldedCalls.has(e) ? <CallCards calls={foldedCalls.get(e)!} answer /> : undefined} steps={steps.get(e)} choiceRow={choiceRow} words={words} chat={chat} />
                     {/* A line of steps, a message, a subagent's message or the rule of a stop has no time at its end, as Claude
                         Code's has none: the column it takes would narrow a message being written as it lands. */}
-                    {!own && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
+                    {!own && !pressed && !picked && message === null && chunkHead && at !== undefined && footer === undefined && !steps.has(e) && !(e.kind === 'end' && e.stopped) && !restarts.stops.has(e) && (
                       <Hovered hover={new Date(at).toLocaleString()} className={TIME}>
                         {formatAge(at)}
                       </Hovered>
