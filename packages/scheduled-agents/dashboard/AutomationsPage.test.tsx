@@ -763,7 +763,7 @@ describe("the Edit panel of a skill's row", () => {
     // Two choices, each with what it means; nobody picked here, so its pull request is opened for review.
     const menu = publish(editor)
     expect(radioNames(menu)).toEqual([PR, MERGE])
-    expect(radio(menu, MERGE).getAttribute('aria-describedby') && document.getElementById(radio(menu, MERGE).getAttribute('aria-describedby')!)!.textContent).toBe('Merges once its checks pass, only at uncertainty 1 before and after the work; anything else opens for review.')
+    expect(radio(menu, MERGE).getAttribute('aria-describedby') && document.getElementById(radio(menu, MERGE).getAttribute('aria-describedby')!)!.textContent).toBe('Merges once its checks pass, only at uncertainty 1 or less after the work; anything else opens for review.')
     expect(within(menu).getByText('The default: you always merge it yourself.')).toBeTruthy()
     expect(chosen(menu), 'nobody picked here').toBe(PR)
     expect(within(editor).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
