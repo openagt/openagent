@@ -44,6 +44,15 @@ test("a session is pinned from the ⋯ of its row, stays pinned over a reload, a
     const [menuBox, dotsBox] = [await menu.boundingBox(), await dots(logged).boundingBox()]
     assert.ok(menuBox && dotsBox)
     assert.ok(Math.abs(menuBox.x + menuBox.width - (dotsBox.x + dotsBox.width)) <= 1, `the menu ends at ${menuBox.x + menuBox.width}, the ⋯ at ${dotsBox.x + dotsBox.width}`)
+    // Wider than the room left of the ⋯ (a longer menu, a narrower sidebar), it moves right only as far as it must, still ending by the ⋯.
+    await page.keyboard.press('Escape')
+    await page.addStyleTag({ content: '[role=menu] { min-width: 300px !important }' })
+    await dots(logged).click()
+    await menu.waitFor()
+    await page.waitForTimeout(400)
+    const [wide, dotsNow] = [await menu.boundingBox(), await dots(logged).boundingBox()]
+    assert.ok(wide && dotsNow)
+    assert.ok(wide.x < dotsNow.x && wide.x + wide.width - (dotsNow.x + dotsNow.width) < 40, `the wide menu stands from ${wide.x} to ${wide.x + wide.width}, the ⋯ from ${dotsNow.x}`)
     await item(page, 'Pin').click()
     const pinned = rowIn(page, 'pinned')
     await pinned.waitFor()

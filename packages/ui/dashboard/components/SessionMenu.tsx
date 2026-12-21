@@ -203,9 +203,13 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
 
 /**
  * Where a row's menu opens: by its ⋯, their right edges on one line, so it stays over the sidebar and clear
- * of the page (as claude.ai's); or from the pointer on, for a right-click. A box as it was at the press,
+ * of the page (as claude.ai's), and a menu wider than the room left of the ⋯ moves right only as far as the
+ * window's edge asks, never to the ⋯'s other side; or from the pointer on, for a right-click. A box as it was at the press,
  * since the list may move under the open menu.
  */
+/** Below the ⋯, or above it with no room there; along it, moved rather than turned to start at the ⋯. */
+const BY_THE_DOTS = { side: 'flip', align: 'shift', fallbackAxisSide: 'none' } as const
+
 export interface MenuAt {
   box: DOMRect
   align: 'start' | 'end'
@@ -249,7 +253,7 @@ export function SessionRowMenu({
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
-        <DropdownMenuContent aria-label={`${of.name}, session actions`} align={at.align} sideOffset={4} anchor={{ getBoundingClientRect: () => at.box }} finalFocus={returnTo} className="min-w-[14rem]">
+        <DropdownMenuContent aria-label={`${of.name}, session actions`} align={at.align} {...(at.align === 'end' ? { collisionAvoidance: BY_THE_DOTS } : {})} sideOffset={4} anchor={{ getBoundingClientRect: () => at.box }} finalFocus={returnTo} className="min-w-[14rem]">
           {waiting ? <ItemShapes /> : menu.items}
         </DropdownMenuContent>
       </DropdownMenu>
