@@ -76,7 +76,8 @@ test("an answer-issue run queues settled work, uncertainty 1 or less and more th
   assert.match(answering, /settles a choice the plan names, agreeing to the recommended options included: claim the ticket first, then write into the plan who settled what and where, rate it again/)
   const reply = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(reply, /one at uncertainty 1 or less and more effort, settled, you put on the agent queue/)
-  assert.match(reply, /arm it with `github merge <number>`/)
+  // The merge reads the uncertainty from the body on GitHub: updated first (#2911).
+  assert.match(reply, /rate the uncertainty after the work again, [^\n]*and update it in the body\.[^\n]*arm it with `github merge <number>`/)
 })
 
 test("each leg says that OpenAgent brings the run its pull requests' comments, how it puts its 🚀 on one it works on and how it clears one, for the session to hand a conversation that does not have it; each leg's agent is handed where its owed list is", async () => {

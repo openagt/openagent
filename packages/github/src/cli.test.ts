@@ -10,7 +10,7 @@ import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
-import { ASSETS_URL, bylineOf, commentArgs, commentText, startedIn, writerOf } from './comment.js'
+import { ASSETS_URL, bylineOf, commentArgs, commentText, startedIn, writerOf, type Writer } from './comment.js'
 import { noteOpened, openedNoteIn, readOpened } from './opened.js'
 
 // The command line OpenAgent, the scheduler and an agent run: JSON on stdout, a line for a
@@ -191,7 +191,7 @@ test('open: an issue named after "does not close" in a sentence stays open, in t
   }
 })
 
-test("open --merge and merge, in an agent's run: a request closing a ticket whose plan rates the uncertainty above 1 is opened for review, its body saying why it waits, or a comment on one open already; at 1 it merges by itself; a person's is armed", async () => {
+test("open --merge and merge, in an agent's run: the uncertainty the body rates after the work decides, whatever the ticket's plan says; with none, a run the scheduler started is refused and a person's session goes by the plan; a person's own is armed", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   const git = nodeGitRunner()
   try {
@@ -252,6 +252,57 @@ test("open --merge and merge, in an agent's run: a request closing a ticket whos
     assert.equal(sure.code, 0, sure.err)
     assert.ok(!open!.body.includes('Waits for a review'))
     assert.equal(merges(), 2)
+
+    // The uncertainty after the work, once the body rates it, decides alone, in any agent's run (#2911).
+    const UNSURE = 'Closes tickets/2026-12-17_unsure.md'
+    const automation = { ...writer, started: { automation: 'work-queue' } }
+    const forPerson = { ...writer, started: { person: true as const, login: 'rom', scheduled: true as const } }
+    const inSession = { ...writer, started: { person: true as const, login: 'rom' } }
+    /** `body` opened with --merge, then asked of `merge` with GitHub holding it: how each ended, and how many merges it armed. */
+    const asked = async (body: string, writer: Writer): Promise<{ open: unknown[]; merge: unknown[]; body: string | undefined }> => {
+      const said = (ran: Awaited<ReturnType<typeof run>>, before: number): unknown[] => [ran.code, (ran.out as { reason?: string }).reason, merges() - before]
+      open = undefined
+      let before = merges()
+      const opened = said(await run(dir, ['open', '--title', 'Fix it', '--body', body, '--merge'], { gh, env: inRun, writer }), before)
+      const created = open as { body: string } | undefined
+      open = { number: 42, body }
+      before = merges()
+      return { open: opened, merge: said(await run(dir, ['merge', '42'], { gh, env: inRun, writer }), before), body: created?.body }
+    }
+    const armed = [0, undefined, 1]
+    for (const line of ['Uncertainty after the work: 1/10', '**Uncertainty after the work: 0/10**', '## Uncertainty after the work: 1/10', '**Uncertainty after the work: 1/10**\r\n- One bullet.']) {
+      const { open, merge } = await asked(`Fixed.\n\n${line}`, automation)
+      assert.deepEqual([open, merge], [armed, armed], `with no ticket, as #2988: ${line}`)
+    }
+    const planUnsure = await asked(`${UNSURE}\n\n**Uncertainty after the work: 1/10**`, automation)
+    assert.deepEqual([planUnsure.open, planUnsure.merge], [armed, armed], "the plan's 4 no longer holds it")
+
+    const RATED = "**Waits for a review:** its uncertainty after the work is 2, and only one with low uncertainty, 1 or less, merges by itself: a person reviews and merges it."
+    for (const by of [automation, inSession]) {
+      const above = await asked('Closes tickets/2026-12-17_sure.md\n\n**Uncertainty after the work: 2/10**', by)
+      assert.deepEqual([above.open, above.merge], [[1, 'merge-unsure', 0], [1, 'merge-unsure', 0]])
+      assert.ok(above.body!.endsWith(`\n\n${RATED}`), above.body)
+    }
+    assert.deepEqual((await asked('Uncertainty after the work: 1/10\n\nUncertainty after the work: 10/10', automation)).open, [1, 'merge-unsure', 0], 'rated twice, the highest')
+
+    // No such line, as #2832: a run the scheduler started, for a person too, is refused with nothing opened.
+    for (const by of [automation, forPerson]) {
+      for (const body of [UNSURE, 'Fixed.', 'Uncertainty after the work: 1.', 'I rate it: Uncertainty after the work: 1/10']) {
+        const unrated = await asked(body, by)
+        assert.deepEqual([unrated.open, unrated.merge, unrated.body], [[1, 'merge-unrated', 0], [1, 'merge-unrated', 0], undefined], body)
+      }
+    }
+    open = undefined
+    const taught = await run(dir, ['open', '--title', 'Fix it', '--merge'], { gh, env: inRun, writer: automation })
+    assert.match(taught.err, /on a line of its own: \*\*Uncertainty after the work: <n>\/10\*\*\./)
+    // Opened for review, nothing is asked of it.
+    assert.equal((await run(dir, ['open', '--title', 'Fix it', '--body', 'Fixed.'], { gh, env: inRun, writer: automation })).code, 0)
+
+    // A session a person started goes by its tickets' plans.
+    const person = await asked(UNSURE, inSession)
+    assert.deepEqual([person.open, person.merge], [[1, 'merge-unsure', 0], [1, 'merge-unsure', 0]])
+    const noTicket = await asked('Fixed.', inSession)
+    assert.deepEqual([noTicket.open, noTicket.merge], [armed, armed])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -835,7 +886,7 @@ test("who started the run that writes, as its log's first prompt says: an automa
     assert.equal(await startedIn(await log('n', title)), undefined)
     assert.equal(await startedIn(join(dir, 'missing.jsonl')), undefined)
     await writeFile(join(dir, 'w.json'), JSON.stringify({ id: 'w', driver: 'claude-code', model: 'claude-opus-5-5' }))
-    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { person: true, login: 'rom' } })
+    assert.deepEqual(await writerOf(await log('w', { kind: 'start', prompt: '/reply', by: { openagent: 'scheduler', row: 'reply', for: 'rom' } })), { driver: 'claude-code', model: 'claude-opus-5-5', effort: undefined, run: 'w', started: { person: true, login: 'rom', scheduled: true } })
     assert.equal(bylineOf(await writerOf(join(dir, 'w.jsonl')), { session: 'https://x/r/w' }).split(' · ').at(-1), "[@rom's session](https://x/r/w)", 'the session its caller started from GitHub is theirs')
   } finally {
     await rm(dir, { recursive: true, force: true })

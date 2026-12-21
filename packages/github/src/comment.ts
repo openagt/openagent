@@ -68,9 +68,10 @@ const AUTOMATED = '🤖 *automated*'
 /**
  * Who started the run that writes: one of the scheduler's rows, an automation, by its name
  * (`work-queue`), that nobody asked for; or a person, in a session of theirs, by their GitHub
- * username on a machine shared by a team, or whose words on GitHub called for it.
+ * username on a machine shared by a team, or whose words on GitHub called for it: then
+ * `scheduled`, since the scheduler started the run for them.
  */
-export type StartedBy = { automation: string } | { person: true; login?: string }
+export type StartedBy = { automation: string } | { person: true; login?: string; scheduled?: true }
 
 /** What wrote a comment or a request: the coding agent by the id a run record names it by, its model and its effort; its run, by its id, who started it, and the folder of the project it is in. */
 export interface Writer {
@@ -147,7 +148,7 @@ export async function startedIn(diary: string): Promise<StartedBy | undefined> {
       if (entry.kind !== 'start') continue
       const by = entry.by
       if (by?.['openagent'] === 'scheduler') {
-        if (typeof by['for'] === 'string') return { person: true, login: by['for'] }
+        if (typeof by['for'] === 'string') return { person: true, login: by['for'], scheduled: true }
         return typeof by['row'] === 'string' ? { automation: by['row'] } : undefined
       }
       return { person: true, ...(typeof by?.['login'] === 'string' ? { login: by['login'] } : {}) }
