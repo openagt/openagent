@@ -4,6 +4,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { nodeGitRunner } from '@openagt/git-branches'
+import type { GitRunner } from '@openagt/hooks'
 import type { GhRunner } from './gh.js'
 import { FORK_KEPT_MS, keptForksIn, needsWorkflowScope, pushTarget } from './fork.js'
 
@@ -152,6 +154,40 @@ test("a push address another account's agent set in the project's shared config 
     git(folder, 'worktree', 'add', '-q', '-b', 'agent-z', third)
     assert.deepEqual(await pushTarget(third, { gh: github(false).gh, point: true }), { ok: true, fork: 'brillout-agent/vike' })
     assert.throws(() => git(third, 'config', '--worktree', '--get-all', 'remote.origin.pushurl'), 'none of its own')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('on a git older than 2.46, for which an empty push address clears nothing, a session checkout still pushes to one address alone: its fork, then the project once it may write there; it reads the project as before', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-fork-')))
+  try {
+    const { folder, checkout } = project(root)
+    const shared = 'https://github.com/someone-agent/vike.git'
+    git(folder, 'config', 'remote.origin.pushurl', shared)
+    const pushesOf = (cwd: string) => git(cwd, 'remote', 'get-url', '--push', '--all', 'origin').trim().split('\n')
+    // Such a git reads the shared address, the empty one and the checkout's own, whichever git runs this test. One of its own for each turn, as sessions have: what a runner read is kept.
+    const real = nodeGitRunner()
+    const oldGit = (): GitRunner => async (args, cwd) => (args.join(' ') === 'remote get-url --push --all origin' ? `${shared}\n\nhttps://github.com/own/vike.git\n` : real(args, cwd))
+
+    // Twice, as a later turn does: nothing piles up.
+    for (const _turn of [1, 2]) {
+      assert.deepEqual(await pushTarget(checkout, { gh: github(false).gh, git: oldGit(), point: true }), { ok: true, fork: 'brillout-agent/vike' })
+      assert.deepEqual(pushesOf(checkout), ['https://github.com/brillout-agent/vike.git'])
+    }
+    assert.equal(git(checkout, 'remote', 'get-url', 'origin').trim(), 'https://github.com/vikejs/vike.git')
+    assert.deepEqual(pushesOf(folder), [shared], 'the shared config is not written')
+
+    assert.deepEqual(await pushTarget(checkout, { gh: github(true).gh, git: oldGit(), point: true }), { ok: true })
+    assert.deepEqual(pushesOf(checkout), ['https://github.com/vikejs/vike.git'])
+
+    // The project's own address as the shared one cannot be rewritten without reading from the fork too: said, not done.
+    git(folder, 'config', 'remote.origin.pushurl', 'https://github.com/vikejs/vike.git')
+    const other = join(folder, '.branches', 'agent-y')
+    git(folder, 'worktree', 'add', '-q', '-b', 'agent-y', other)
+    const said = await pushTarget(other, { gh: github(false).gh, git: oldGit(), point: true })
+    assert.match(said.ok ? '' : said.error, /its fork could not be made ready: the project's git config sets https:\/\/github\.com\/vikejs\/vike\.git as origin's push address, .*: update git, or run `git config --unset-all remote\.origin\.pushurl` in the project's folder$/)
+    assert.equal(git(other, 'remote', 'get-url', 'origin').trim(), 'https://github.com/vikejs/vike.git')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
