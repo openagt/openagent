@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Drawer } from '@base-ui/react/drawer'
 import { ChevronDown, Settings, Sparkles } from 'lucide-react'
@@ -196,7 +196,7 @@ export function BoxMenu({
 
   const trigger = (Trigger: typeof Popover.Trigger | typeof Drawer.Trigger) => (
     <Tooltip>
-      <TooltipTrigger render={<Trigger ref={button} type="button" disabled={busy} aria-label={label} className={buttonClass} />}>{face}</TooltipTrigger>
+      <TooltipTrigger render={<Trigger ref={button} type="button" disabled={busy} aria-label={label} className={buttonClass} onMouseDown={phone ? undefined : keepFocus} />}>{face}</TooltipTrigger>
       <TooltipContent>{tip || 'Session setup'}</TooltipContent>
     </Tooltip>
   )
@@ -244,14 +244,32 @@ export function BoxMenu({
   )
 }
 
+/** A press that leaves the focus where it is: on a desktop, the caret in the message box (Rom, #2983). */
+function keepFocus(event: ReactMouseEvent) {
+  event.preventDefault()
+}
+
+/**
+ * A press in the menu: it leaves the focus where it is, as its button does, but in a field, which
+ * takes it to be typed in. Only in the menu as the page draws it: a dialog it opens is in it for
+ * React alone (a portal), and its presses take the focus.
+ */
+function keepFocusButInFields(event: ReactMouseEvent) {
+  const target = event.target
+  if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest('input, textarea, select, [contenteditable="true"]')) return
+  keepFocus(event)
+}
+
 /**
  * The desktop's menu, as wide as the message box (Rom: "even bigger"; his: "same prompt area width",
  * 2026-11-27), from the box's left edge: under the button, or in a session over the box, where the
- * page has no room below it. Open, it holds the focus itself, not its search: a letter typed lands in
- * no field by surprise, and Tab reaches its first one (Rom, #2983). Shut, by a pick, Escape, its
- * button or a press beside it, it gives the focus `back`; what took the focus elsewhere keeps it (a
- * field or a link pressed, a dialog the pick opened), and a touch leaves it on the button, as the
- * keyboard would come up.
+ * page has no room below it. Opened by a click, it leaves the caret in the message box, and its
+ * presses take no focus, but its search does: what is typed goes on into the box (Rom, #2983).
+ * Opened from the keyboard or by a touch, it holds the focus itself, not its search, and Tab reaches
+ * it. Shut, by a pick, Escape, its button or a press beside it, it gives the focus `back`; what took
+ * the focus elsewhere keeps it (the box, a field or a link pressed, a dialog the pick opened), and a
+ * touch leaves it on the button, as the keyboard would come up. An Esc that Vimium keeps from the
+ * page in the box still shuts it (`data-caret-outside`, lib/vimium-escape.ts).
  */
 function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 'bottom' | 'top'; wide: boolean; box?: RefObject<HTMLElement | null> | undefined; /** Stand over the box rather than by the button. */ over: boolean; button: RefObject<HTMLElement | null>; back: RefObject<HTMLElement | null>; children: ReactNode }) {
   const position = usePopupPosition()
@@ -268,9 +286,11 @@ function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 
       <Popover.Positioner {...position} {...(over && box ? { anchor: box } : {})} side={side} align="start" sideOffset={6} className="z-50 outline-none">
         <Popover.Popup
           ref={popup}
-          initialFocus={popup}
+          initialFocus={(openType: string) => (openType === 'mouse' || openType === 'pen' ? false : popup.current)}
           finalFocus={finalFocus}
+          onMouseDown={keepFocusButInFields}
           data-overlay="panel"
+          data-caret-outside
           aria-label="Session setup"
           style={width !== undefined ? { width } : undefined}
           className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
