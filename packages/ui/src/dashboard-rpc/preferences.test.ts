@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { savePreferences, patchPreferences } from './preferences.js'
+import { savePreferences, patchPreferences, pinSession } from './preferences.js'
 import type { PreferencesStore } from '../registry.js'
 import { provideTestContext } from './test-context.js'
 
@@ -10,6 +10,8 @@ function store(over: Partial<PreferencesStore> = {}): PreferencesStore {
     read: async () => ({}),
     save: async () => {},
     patch: async patch => patch,
+    pin: async () => ({}),
+    unpinDeleted: async () => {},
     ...over,
   }
 }
@@ -53,4 +55,18 @@ test('patchPreferences returns the typed error when the merge write fails (#1148
     }),
   })
   assert.deepEqual(await patchPreferences({ theme: 'dark' }), { ok: false, error: 'failed to save preferences' })
+})
+
+test('pinSession answers with what is stored, refuses what names no run, and says a failed write', async () => {
+  provideTestContext({ preferences: store({ pin: async (run, pinned) => ({ pinnedRuns: pinned ? ['a', run] : ['a'] }) }) })
+  assert.deepEqual(await pinSession('b', true), { ok: true, preferences: { pinnedRuns: ['a', 'b'] } })
+  assert.deepEqual(await pinSession('../../etc', true), { ok: false, error: 'unknown session' })
+  provideTestContext({
+    preferences: store({
+      pin: async () => {
+        throw new Error('disk full')
+      },
+    }),
+  })
+  assert.deepEqual(await pinSession('b', true), { ok: false, error: 'failed to save preferences' })
 })

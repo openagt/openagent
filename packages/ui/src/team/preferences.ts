@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { registryPath, registryPreferencesStore, type PreferencesStore, type RegistryFs } from '../registry.js'
 import { currentCaller } from './caller.js'
@@ -7,9 +8,12 @@ import { currentCaller } from './caller.js'
 // Team mode; everyone else's are a file of their own beside it, by their GitHub username, which
 // starts empty: OpenAgent's defaults, not the first owner's look.
 
+/** The folder of the teammates' own files, one each, by their GitHub username. */
+const peopleDir = (env: NodeJS.ProcessEnv): string => join(dirname(registryPath(env)), 'openagent-people')
+
 /** Where a teammate's preferences are: `openagent-people/<login>/openagent.json`, beside the registry. */
 export function personPreferencesEnv(env: NodeJS.ProcessEnv, login: string): NodeJS.ProcessEnv {
-  return { XDG_CONFIG_HOME: join(dirname(registryPath(env)), 'openagent-people', login.toLowerCase()) }
+  return { XDG_CONFIG_HOME: join(peopleDir(env), login.toLowerCase()) }
 }
 
 /** The preferences of whoever the request is for: the machine's for its first owner, and with no team. */
@@ -23,5 +27,11 @@ export function teamPreferencesStore(env: NodeJS.ProcessEnv = process.env, fs?: 
     read: () => theirs().read(),
     save: preferences => theirs().save(preferences),
     patch: patch => theirs().patch(patch),
+    pin: (run, pinned) => theirs().pin(run, pinned),
+    // Everyone's: the machine's own, and each teammate's.
+    async unpinDeleted(run) {
+      const logins = await readdir(peopleDir(env)).catch((): string[] => [])
+      await Promise.all([machine, ...logins.map(login => registryPreferencesStore(personPreferencesEnv(env, login), ...(fs ? [fs] : [])))].map(store => store.unpinDeleted(run)))
+    },
   }
 }
