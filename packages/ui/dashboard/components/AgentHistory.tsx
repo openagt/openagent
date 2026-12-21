@@ -1057,7 +1057,8 @@ function workOf(item: Waiting | undefined): { work?: RunWork } {
 /**
  * A row's ⋯, over its end: shown while the row is under the pointer or the keyboard is on it, when what
  * the row ends on (its marks, its age) is hidden. The row has no room for both. A finger has no hover:
- * there the open session's row shows it.
+ * there the open session's row shows it, beside its page on a tablet. A phone has no sidebar beside a
+ * session: there the menu is its name's in its page's top bar.
  */
 const ROW_MENU_SHOWN = {
   end: 'group-hover/menu-item:invisible group-has-focus-visible/menu-item:invisible',

@@ -1,0 +1,60 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import type { Locator, Page } from 'playwright-core'
+import { needsChrome, smoke } from './smoke.js'
+
+// A session's menu on its row in the sidebar, in a real browser (smoke.ts): its ⋯ shows in place of
+// the row's age, by the pointer and by the keyboard, and a right-click opens the same menu; none of
+// which jsdom lays out.
+
+const { flow, start, runIn } = smoke()
+
+const NAME = 'sort the shop products'
+
+/** The session's row, in the sidebar's list `part`. */
+const rowIn = (page: Page, part: 'pinned' | 'log') => page.locator(`[data-rail-part="${part}"] li`, { has: page.locator('[data-row-menu]') }).first()
+const dots = (row: Locator) => row.locator('[data-row-menu]')
+const item = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
+// Read in the page as a string: these tests compile without the DOM's types.
+const opacity = (page: Page, part: 'pinned' | 'log') => page.evaluate<string>(`getComputedStyle(document.querySelector('[data-rail-part="${part}"] [data-row-menu]')).opacity`)
+
+/** Wait until the ⋯ of the first row of `part` is drawn at `value`, its fade over. */
+async function drawnAt(page: Page, part: 'pinned' | 'log', value: string, what: string): Promise<void> {
+  for (let tries = 0; tries < 50 && (await opacity(page, part)) !== value; tries++) await page.waitForTimeout(50)
+  assert.equal(await opacity(page, part), value, what)
+}
+
+test("a session is pinned from the ⋯ of its row, stays pinned over a reload, and is unpinned by a right-click", needsChrome, async () => {
+  await flow('row-menu', async page => {
+    await page.getByLabel('Prompt').waitFor()
+    await start(page, NAME)
+    await runIn(NAME, ['done'])
+    const logged = rowIn(page, 'log')
+    await logged.waitFor()
+    await page.mouse.move(900, 300)
+    await drawnAt(page, 'log', '0', 'at rest the row shows its age')
+    await logged.locator('a').hover()
+    await drawnAt(page, 'log', '1', 'under the pointer it shows the ⋯')
+    const at = page.url()
+    await dots(logged).click()
+    await item(page, 'Pin').click()
+    const pinned = rowIn(page, 'pinned')
+    await pinned.waitFor()
+    assert.equal(page.url(), at, 'the press did not go anywhere')
+    await page.reload()
+    await pinned.waitFor()
+    // The keyboard: the ⋯ is the stop after its row, and has the keyboard again once the menu is shut.
+    await pinned.locator('a').focus()
+    await page.keyboard.press('Tab')
+    await drawnAt(page, 'pinned', '1', 'the keyboard on it, the ⋯ is shown')
+    await page.keyboard.press('Enter')
+    await item(page, 'Unpin').waitFor()
+    await page.keyboard.press('Escape')
+    await item(page, 'Unpin').waitFor({ state: 'detached' })
+    assert.ok(await page.evaluate<boolean>(`document.activeElement?.matches('[data-rail-part="pinned"] [data-row-menu]') === true`), 'the ⋯ has the keyboard back')
+    await pinned.locator('a').click({ button: 'right' })
+    await item(page, 'Unpin').click()
+    await rowIn(page, 'log').waitFor()
+    await pinned.waitFor({ state: 'detached' })
+  })
+})
