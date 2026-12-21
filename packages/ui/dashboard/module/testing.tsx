@@ -209,14 +209,14 @@ export function GearMenu({ lines, said = '', warn, busy = false }: { lines: Reac
 
 /**
  * A part of the box's menu as a module draws it there (`useBoxMenu`), with no menu around it: a
- * button "Box menu" stands for the menu's own, open while `aria-expanded`, and a part that shuts
- * the menu un-presses it. Open at first.
+ * button "Box menu" stands for the menu's own, open while `aria-expanded`, and for where the menu
+ * gives the focus back; a part that shuts the menu un-presses it. Open at first.
  */
 export function InBoxMenu({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(true)
   const button = useRef<HTMLButtonElement>(null)
   return (
-    <BoxMenuContext.Provider value={{ open, close: () => setOpen(false), button }}>
+    <BoxMenuContext.Provider value={{ open, close: () => setOpen(false), back: button }}>
       <button ref={button} type="button" aria-expanded={open} onClick={() => setOpen(true)}>
         Box menu
       </button>
