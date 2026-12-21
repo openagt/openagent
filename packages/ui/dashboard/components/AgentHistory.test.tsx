@@ -1129,3 +1129,88 @@ describe('AgentHistory on a phone', () => {
     expect(onSelectRecent).toHaveBeenCalledWith('session', 'b')
   })
 })
+
+describe('the Log a page at a time (#2980)', () => {
+  /** What watches the end of the rows, in the order made: the last one is the one there now. */
+  let watching: { seen: (entries: { isIntersecting: boolean }[]) => void; root: unknown; gone: boolean }[] = []
+  beforeEach(() => {
+    watching = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        own: (typeof watching)[number]
+        constructor(seen: (typeof watching)[number]['seen'], { root }: { root: unknown }) {
+          this.own = { seen, root, gone: false }
+          watching.push(this.own)
+        }
+        observe() {}
+        disconnect() {
+          this.own.gone = true
+        }
+      },
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const scrollToEnd = () => act(() => watching.filter(one => !one.gone).at(-1)!.seen([{ isIntersecting: true }]))
+  /** `count` runs, the newest first: `Run 0`, `Run 1`, … */
+  const runs = (count: number, over: (at: number) => Partial<AgentMeta> = () => ({})) =>
+    Array.from({ length: count }, (_, at) => agent({ id: `r${at}`, status: 'done', title: `Run ${at}`, startedAt: new Date(Date.UTC(2026, 6, 19) - at * 60_000).toISOString(), ...over(at) }))
+  const names = () => [...document.querySelectorAll('[data-rail-part="log"] ul a')].map(row => row.getAttribute('aria-label')!.split(' · ')[0])
+  const first = (count: number) => Array.from({ length: count }, (_, at) => `Run ${at}`)
+  const rail = (over: Partial<Parameters<typeof AgentHistory>[0]>) => (
+    <SidebarProvider>
+      <AgentHistory projectId="p1" scope="p1" agents={[]} selectedAgentId={null} onSelect={() => {}} {...over} />
+    </SidebarProvider>
+  )
+
+  test('it shows its last 25 runs, and 25 more each time its end comes into view, until all are there', () => {
+    render(rail({ agents: runs(60) }))
+    expect(names()).toEqual(first(25))
+    expect(watching.at(-1)!.root).toBe(document.querySelector('[data-rail-part="log"]')!.closest('[data-slot="scroll-area-viewport"]'))
+    scrollToEnd()
+    expect(names()).toEqual(first(50))
+    scrollToEnd()
+    expect(names()).toEqual(first(60))
+    expect(document.querySelector('[data-log-end]')).toBeNull()
+    expect(watching.every(one => one.gone)).toBe(true)
+  })
+
+  test('cut into groups, the 25 are counted across them in the order shown', () => {
+    render(rail({ agents: runs(60, at => (at >= 40 ? { status: 'running' } : {})) }))
+    expect(names()).toEqual([...first(60).slice(40), ...first(5)])
+  })
+
+  test('the open run past them is reached, in its place, and what the list grew to stays once another is opened', () => {
+    const agents = runs(100)
+    const { rerender } = render(rail({ agents, selectedAgentId: 'r40' }))
+    expect(names()).toEqual(first(50))
+    expect(screen.getByRole('link', { name: /^Run 40 / }).getAttribute('aria-current')).toBe('page')
+    rerender(rail({ agents, selectedAgentId: 'r1' }))
+    expect(names()).toEqual(first(50))
+  })
+
+  test('another project starts from its last 25 again', () => {
+    const { rerender } = render(rail({ agents: runs(60) }))
+    scrollToEnd()
+    rerender(rail({ agents: runs(60), projectId: 'p2', scope: 'p2' }))
+    expect(names()).toEqual(first(25))
+  })
+
+  test('with every project shown, the shell is told how many are shown, so that it reads the next ones', () => {
+    const pooled = (count: number) => runs(count).map(one => ({ projectId: 'p1', projectName: 'shop', agent: one }))
+    const onRecentShown = vi.fn()
+    const every = { projectId: null, scope: null, onRecentShown }
+    const { rerender } = render(rail({ ...every, recentAgents: pooled(50) }))
+    expect(onRecentShown.mock.calls).toEqual([[25]])
+    scrollToEnd()
+    expect(names()).toEqual(first(50))
+    expect(onRecentShown).toHaveBeenLastCalledWith(50)
+    // The ones it read next: scrolled on, they show too.
+    rerender(rail({ ...every, recentAgents: pooled(75) }))
+    scrollToEnd()
+    expect(names()).toEqual(first(75))
+    // One project picked: every project's list starts over for the next time.
+    rerender(rail({ recentAgents: pooled(75), onRecentShown }))
+    expect(onRecentShown).toHaveBeenLastCalledWith(25)
+  })
+})

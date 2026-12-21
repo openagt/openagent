@@ -61,3 +61,13 @@ export function groupRuns<R extends { agent: AgentMeta; project?: string }>(rows
   for (const row of rows) groups.set(labelOf(row), [...(groups.get(labelOf(row)) ?? []), row])
   return [...groups].map(([label, rows]) => ({ label, rows }))
 }
+
+/** The first `count` rows of the groups, counted across them in the order they are shown; a group none of them is in goes. */
+export function firstRows<G extends { rows: readonly unknown[] }>(groups: readonly G[], count: number): G[] {
+  let left = count
+  return groups.flatMap(group => {
+    const rows = group.rows.slice(0, left)
+    left -= rows.length
+    return rows.length > 0 ? [{ ...group, rows }] : []
+  })
+}

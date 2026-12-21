@@ -27,6 +27,21 @@ const media = (query: string, matches: boolean) => ({ matches, media: query, add
 const matchMedia = window.matchMedia?.bind(window)
 window.matchMedia = (query: string) => (query.includes('prefers-reduced-motion') ? media(query, true) : matchMedia ? matchMedia(query) : media(query, false))
 
+// jsdom has no `IntersectionObserver`: here nothing ever comes into view, and a test of what does
+// brings its own.
+window.IntersectionObserver = class {
+  root = null
+  rootMargin = ''
+  scrollMargin = ''
+  thresholds = []
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+}
+
 // jsdom lays nothing out, and the library behind the shell's resizable panes (`ui/resizable`)
 // measures its panels as they come to the page. In its place: plain elements that say what they
 // were given. A group keeps the callback it would call after a person dragged a line, as
