@@ -467,6 +467,42 @@ test("a copy keeps every request its agent opened since it started, from any of 
   }
 })
 
+test("a run called on a contributor's pull request from a fork, which pushed its work there by the fork's address, has that request when its head holds the branch's last commit (#2982)", async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { mkdtemp, rm } = await import('node:fs/promises')
+  const vike = await mkdtemp(join(tmpdir(), 'called-on-request-'))
+  try {
+    const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: vike, encoding: 'utf8' }).trim()
+    git('init', '-q', '-b', 'main')
+    git('remote', 'add', 'origin', 'https://github.com/vikejs/vike.git')
+    git('commit', '-q', '--allow-empty', '-m', 'first')
+    const start = git('rev-parse', 'HEAD')
+    // The run's branch, put on the request's head (`git fetch origin pull/3893/head && git reset --hard FETCH_HEAD`), and the merge of main it pushed there.
+    git('checkout', '-q', '-b', 'agent-pr-3893-merge-main')
+    git('commit', '-q', '--allow-empty', '-m', 'theirs')
+    const theirs = git('rev-parse', 'HEAD')
+    git('commit', '-q', '--allow-empty', '-m', 'merge main')
+    const pushed = git('rev-parse', 'HEAD')
+    const PR_3893 = { number: 3893, url: 'https://github.com/vikejs/vike/pull/3893' }
+    const project: ProjectRef = { id: 'vike', name: 'vike', dir: vike }
+    const read = async (head: string, { calledOn = `${PR_3893.url}#issuecomment-1`, branch = 'agent-pr-3893-merge-main' } = {}) => {
+      const asked: number[] = []
+      const ctx = fakeRun({ project, options: { github: { calledOn } }, facts: { 'git-branches': { branch, baseCommit: start } } })
+      await stepOf('read the pull request back', { requestOfBranch: async () => undefined, requestNumbered: async (_dir, number) => (asked.push(number), number === 3893 ? { ...PR_3893, head } : undefined) }).run(ctx)
+      return { pr: ctx.facts.github?.pr, asked }
+    }
+    assert.deepEqual(await read(pushed), { pr: PR_3893, asked: [3893] })
+    assert.equal((await read('0'.repeat(40))).pr, undefined, 'nor once its head is a commit this machine does not have')
+    assert.equal((await read(theirs)).pr, undefined, 'the commit made on top, never pushed, still waits on the person')
+    git('branch', '-q', 'agent-never-moved', start)
+    assert.equal((await read(pushed, { branch: 'agent-never-moved' })).pr, undefined, 'a branch with no commit past where it was made holds none of the run\'s work')
+    assert.deepEqual(await read(pushed, { calledOn: 'https://github.com/vikejs/vike/issues/3890#issuecomment-1' }), { pr: undefined, asked: [] }, 'called on an issue')
+    assert.deepEqual(await read(pushed, { calledOn: 'https://github.com/vikejs/vike-react/pull/3893' }), { pr: undefined, asked: [] }, "called on another repository's request")
+  } finally {
+    await rm(vike, { recursive: true, force: true })
+  }
+})
+
 test("a copy on a contributor's pull request checked out with `gh pr checkout` and renamed has that request, by the name GitHub knows it by, when its head is one of the branch's commits (#2807)", async () => {
   const { execFileSync } = await import('node:child_process')
   const { mkdtemp, mkdir, rm } = await import('node:fs/promises')

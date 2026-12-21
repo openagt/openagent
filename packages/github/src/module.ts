@@ -46,6 +46,8 @@ export interface WorkingAs {
 export interface GithubDeps {
   /** The newest pull request whose head is `branch` in the project at `dir`, open or closed, with its head commit; none when there is none, or GitHub cannot say. */
   requestOfBranch?: (dir: string, branch: string) => Promise<(PullRequest & { head?: string }) | undefined>
+  /** The pull request `number` of the project at `dir`, with its head commit; none when GitHub cannot say. */
+  requestNumbered?: (dir: string, number: number) => Promise<(PullRequest & { head?: string }) | undefined>
   /** The pull requests of the project at `dir` opened at or after `since` from any of `branches`, by `author` when one is given, oldest first, each with its branch; none where GitHub cannot say. */
   requestsOpened?: (dir: string, query: { branches: readonly string[]; since: string; author?: string }) => Promise<(PullRequest & { branch?: string })[]>
   /** The branches the run `runId` worked on since a time, its checkout at `dir` (`left-branches.ts`). */
@@ -95,6 +97,7 @@ const githubPeople = keptPeople(async (dir, emails) => {
 
 export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const requestOfBranch = deps.requestOfBranch ?? branchRequest
+  const requestNumbered = deps.requestNumbered ?? numberedRequest
   const requestsOpened = deps.requestsOpened ?? requestsOpenedOn
   const leftOf = deps.branchesWorked ?? branchesWorked
   // When each run's agent started, in this process: the requests it opens are the ones opened since.
@@ -200,7 +203,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, onGithub, forkFor) },
         { order: RunOrder.CONTEXT, name: 'tell the agent to name the humans in its commits', run: nameHumans },
         { order: RunOrder.RUN - 1, name: 'note when the agent starts', run: ctx => void started.set(ctx, new Date().toISOString()) },
-        { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, left(ctx), openedInCopy(ctx)) },
+        { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, requestNumbered, left(ctx), openedInCopy(ctx)) },
       ],
     },
   })
@@ -532,14 +535,24 @@ async function requestsOpenedOn(dir: string, { branches, since, author }: { bran
  * so a list emptied by the work moving back is said too. Then the ones it opened from anywhere
  * else, which it noted as it opened them ({@link readNotedRequests}).
  */
-async function readRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>, openedInCopy: (dir: string) => Promise<CopyRequest[]>): Promise<void> {
+async function readRequest(
+  ctx: RunContext,
+  requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>,
+  requestNumbered: NonNullable<GithubDeps['requestNumbered']>,
+  leftOn: (dir: string, branch: string) => Promise<PullRequest[]>,
+  openedInCopy: (dir: string) => Promise<CopyRequest[]>,
+): Promise<void> {
   await readCopyRequests(ctx, requestOfBranch, openedInCopy)
-  await readProjectRequest(ctx, requestOfBranch, leftOn)
+  await readProjectRequest(ctx, requestOfBranch, requestNumbered, leftOn)
   await readNotedRequests(ctx)
 }
 
-/** The project's request of the run's branch, and the ones it opened before: see {@link readRequest}. */
-async function readProjectRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<void> {
+/**
+ * The project's request of the run's branch, and the ones it opened before: see {@link readRequest}. A branch with no
+ * request of its own name, on a run whose record names none yet, has the request the run was called on when its work is
+ * on it ({@link requestCalledOn}).
+ */
+async function readProjectRequest(ctx: RunContext, requestOfBranch: NonNullable<GithubDeps['requestOfBranch']>, requestNumbered: NonNullable<GithubDeps['requestNumbered']>, leftOn: (dir: string, branch: string) => Promise<PullRequest[]>): Promise<void> {
   const branch = ctx.facts['git-branches']?.branch
   if (branch === undefined || !ctx.project) return
   const before = ctx.facts.github ?? {}
@@ -548,6 +561,7 @@ async function readProjectRequest(ctx: RunContext, requestOfBranch: NonNullable<
   let earlier = before.earlierPrs ?? []
   if (pr && named && pr.url !== named.url) earlier = [...earlier, { number: named.number, url: named.url }]
   if (pr) named = pr
+  if (!named) named = await requestCalledOn(ctx, ctx.project.dir, branch, requestNumbered)
   earlier = [...earlier, ...left]
   earlier = earlier.filter((one, at) => one.url !== named?.url && earlier.findIndex(other => other.url === one.url) === at)
   ctx.facts.github = {
@@ -556,6 +570,34 @@ async function readProjectRequest(ctx: RunContext, requestOfBranch: NonNullable<
     ...(before.earlierPrs !== undefined || earlier.length > 0 ? { earlierPrs: earlier } : {}),
     ...(before.copyPrs !== undefined ? { copyPrs: before.copyPrs } : {}),
   }
+}
+
+/**
+ * The pull request the run was called on, when the run's work is on it: a contributor's, from a fork that lets the
+ * project's maintainers push to it, which the run pushed to by its address (`editableForkLine` in github-auto-reply).
+ * Its branch has no request of its own name, and git keeps no ref of a push to an address, so its commits read as never
+ * pushed, a week after the request merged (#2982). The request is the run's when its head holds the branch's last
+ * commit, and that commit is not in the one the branch was made at: commits the run made on top and could not push still
+ * wait on the person, and a branch with no commit past where it was made holds none of the run's work, though the request
+ * may hold that commit.
+ */
+async function requestCalledOn(ctx: RunContext, dir: string, branch: string, requestNumbered: NonNullable<GithubDeps['requestNumbered']>, git: GitRunner = nodeGitRunner()): Promise<PullRequest | undefined> {
+  const called = ctx.options.github?.calledOn
+  if (called === undefined || !isRequestOf(called, await homeUrlFor(dir).catch(() => undefined))) return undefined
+  const number = Number(/\/pull\/(\d+)/.exec(called)?.[1])
+  const pr = Number.isSafeInteger(number) ? await requestNumbered(dir, number).catch(() => undefined) : undefined
+  if (!pr?.head) return undefined
+  const holds = (later: string) => git(['merge-base', '--is-ancestor', branch, later], dir).then(() => true, () => false)
+  const start = ctx.facts['git-branches']?.baseCommit
+  if (!(await holds(pr.head)) || (start !== undefined && (await holds(start)))) return undefined
+  return { number: pr.number, url: pr.url }
+}
+
+/** The project's request `number`, with its head commit, as gh says it; none for an answer that names none. */
+async function numberedRequest(dir: string, number: number): Promise<(PullRequest & { head?: string }) | undefined> {
+  const view = JSON.parse(await nodeGhRunner()(['pr', 'view', String(number), '--json', 'number,url,headRefOid'], dir)) as { number?: unknown; url?: unknown; headRefOid?: unknown }
+  if (typeof view.number !== 'number' || typeof view.url !== 'string') return undefined
+  return { number: view.number, url: view.url, ...(typeof view.headRefOid === 'string' && view.headRefOid ? { head: view.headRefOid } : {}) }
 }
 
 /**
