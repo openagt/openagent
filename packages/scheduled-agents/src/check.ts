@@ -41,13 +41,16 @@ const REASON = /not found|not in this registry|no such|denied|refused|cannot|can
 
 /**
  * Why a check failed, in one line, as its row says it: the line of what it wrote that says why,
- * not the last one, which for npm names its log file. A package npm does not have is said so.
+ * not the last one, which for npm names its log file. A package npm does not have is said so, and
+ * so is a missing `jq`, which the skills' checks read JSON with: what failed after it failed for want of it.
  */
 export function checkFailure(stderr: string): string {
   const lines = stderr
     .split('\n')
     .map(line => line.replace(/^npm (error|ERR!)\s*/i, '').trim())
     .filter(line => line !== '' && !POINTER.test(line))
+  // `sh: 1: jq: not found` (dash), `sh: line 1: jq: command not found` (bash).
+  if (lines.some(line => /\bjq: (command )?not found$/.test(line))) return 'it needs jq, which is not installed on this computer'
   const missing = lines.map(line => /'?(@?[\w./-]+?)(@[\w.^~-]+)?'? is not in this registry/.exec(line)).find(found => found !== null)
   if (missing) return `the package ${missing[1]} is not on npm`
   return [...lines].reverse().find(line => REASON.test(line) && !/^code\s/i.test(line)) ?? lines.at(-1) ?? ''
@@ -244,7 +247,7 @@ export const RESUMED_OPENING = 'The scheduler continues this run with this comma
 /** The same for a run an automation kept on this machine resumes: its work is said by the text above. */
 export const RESUMED_OPENING_OWN = 'The scheduler continues this run with this because its check said what is below for it. It says why the run continues; what the work is, the text above says.'
 
-/** How much of a failed check's last line of error is answered, in characters. */
+/** How much of why a tried check failed is answered, in characters. */
 const ERROR_MAX = 500
 
 /** What trying a check answered. */
@@ -257,7 +260,7 @@ export interface Tried {
   due: boolean
   /** What it printed, cut as a run is handed it, with the line that says it was cut. */
   printed: string
-  /** Why it did not run, when it did not: that it took too long, or the last line of what it said went wrong. */
+  /** Why it did not run, when it did not: that it took too long, or {@link checkFailure}. */
   error?: string
 }
 
@@ -273,7 +276,7 @@ export async function tryCheck(repo: string, shell: string, now: Date, check: ty
   const checked = await check(repo, shell, budgetMs, lastRun)
   const printed = foundOutput(checked.stdout, lastRun)
   if (checked.ok) return { lastRun, ran: true, due: isDue(checked.stdout), printed }
-  const said = checked.stderr.trim().split('\n').at(-1) ?? ''
+  const said = checkFailure(checked.stderr)
   const error = Date.now() - started >= budgetMs ? `it took longer than ${budgetMs / 1000} seconds` : said.length > ERROR_MAX ? `${said.slice(0, ERROR_MAX)}…` : said
   return { lastRun, ran: false, due: false, printed, error }
 }

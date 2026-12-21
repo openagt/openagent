@@ -13,6 +13,9 @@ import { gitBranchesModule } from './module.js'
 
 const git = nodeGitRunner()
 
+/** Whether this is the one `git for-each-ref` each read of the branches starts with: a git older than its `ahead-behind` atom (2.41) refuses it, and is asked a second one without. */
+const startsRead = (args: readonly string[]): boolean => args.some(arg => arg.includes('%(ahead-behind:'))
+
 async function projectWithOrigin(): Promise<{ project: ProjectRef; origin: string }> {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-left-')))
   const origin = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-left-origin-')))
@@ -36,12 +39,11 @@ async function projectWithOrigin(): Promise<{ project: ProjectRef; origin: strin
 test("what the runs left is read once while neither the runs nor the repository changed, and again once a branch was pushed or a run changed", async () => {
   const { project, origin } = await projectWithOrigin()
   try {
-    const counted: string[] = []
+    let reads = 0
     const countedGit: GitRunner = (args, cwd) => {
-      counted.push(args[0]!)
+      if (startsRead(args)) reads++
       return git(args, cwd)
     }
-    const reads = () => counted.filter(command => command === 'for-each-ref').length
     const done: RunSummary = { id: 'run1', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'add the cart', branch: 'agent-run1' }
     let runs = [done]
     const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
@@ -50,19 +52,19 @@ test("what the runs left is read once while neither the runs nor the repository 
 
     assert.deepEqual(await waiting(), [['unpushed:run1', '1 commit']])
     assert.deepEqual(await waiting(), [['unpushed:run1', '1 commit']])
-    assert.equal(reads(), 1)
+    assert.equal(reads, 1)
 
     // Pushed by hand: origin's copy of the branch is a ref written anew.
     await git(['push', '-q', 'origin', 'agent-run1'], project.dir)
     assert.deepEqual(await waiting(), [])
-    assert.equal(reads(), 2)
+    assert.equal(reads, 2)
 
     // A run listed anew is read again.
     runs = [{ ...done, id: 'run2', branch: 'agent-run1' }]
     await waiting()
-    assert.equal(reads(), 3)
+    assert.equal(reads, 3)
     await waiting()
-    assert.equal(reads(), 3)
+    assert.equal(reads, 3)
   } finally {
     await rm(project.dir, { recursive: true, force: true })
     await rm(origin, { recursive: true, force: true })
@@ -77,7 +79,7 @@ test("once a minute old with nothing changed, what the runs left is answered as 
     let release: () => void = () => {}
     let held = false
     const countedGit: GitRunner = async (args, cwd) => {
-      if (args[0] === 'for-each-ref') {
+      if (startsRead(args)) {
         reads++
         if (held) await new Promise<void>(resolve => (release = resolve))
       }

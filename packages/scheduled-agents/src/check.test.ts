@@ -94,7 +94,7 @@ test("what a resumed run is told: the command, then the opening words and the ch
   assert.match(resumeText({ name: 'reply' }, 'x'.repeat(FOUND_MAX + 1), '2026-10-19T10:00:00Z'), /\(cut: the check printed 8001 characters, these are the first 8000; it asked what is new since 2026-10-19T10:00:00Z\)$/)
 })
 
-test('trying a check runs it once as a tick would, asking what is new since a day ago, and says what it printed and whether an agent would start; a check that fails says its last line', async () => {
+test('trying a check runs it once as a tick would, asking what is new since a day ago, and says what it printed and whether an agent would start; a check that fails says why in one line', async () => {
   const now = new Date('2026-10-09T10:00:00.400Z')
   const found = await tryCheck(process.cwd(), 'printf \'["since %s"]\' "$LAST_RUN"', now)
   assert.deepEqual(found, { lastRun: '2026-10-08T10:00:00Z', ran: true, due: true, printed: '["since 2026-10-08T10:00:00Z"]' })
@@ -102,6 +102,8 @@ test('trying a check runs it once as a tick would, asking what is new since a da
   assert.deepEqual(await tryCheck(process.cwd(), 'true', now), { lastRun: '2026-10-08T10:00:00Z', ran: true, due: false, printed: '' })
   const failed = await tryCheck(process.cwd(), 'echo half; echo first >&2; echo "no such thing" >&2; exit 3', now)
   assert.deepEqual(failed, { lastRun: '2026-10-08T10:00:00Z', ran: false, due: false, printed: 'half', error: 'no such thing' })
+  const withoutJq = await tryCheck(process.cwd(), 'PATH=/nowhere; echo "[]" | jq length', now)
+  assert.equal(withoutJq.error, 'it needs jq, which is not installed on this computer')
   // A long output is cut as a run is handed it, and says so.
   const long = await tryCheck(process.cwd(), 'unused', now, async () => ({ ok: true, stdout: 'y'.repeat(FOUND_MAX + 10), stderr: '' }))
   assert.equal(long.printed, `${'y'.repeat(FOUND_MAX)}\n(cut: the check printed ${FOUND_MAX + 10} characters, these are the first ${FOUND_MAX}; it asked what is new since 2026-10-08T10:00:00Z)`)
@@ -134,6 +136,8 @@ test("a failed check says why in one line: the line that says it, not the last, 
   ].join('\n')
   assert.equal(checkFailure(npm), 'the package @openagt/github-auto-reply is not on npm')
   assert.equal(checkFailure('sh: 1: github-auto-reply: not found\n'), 'sh: 1: github-auto-reply: not found')
+  // Without jq, whichever shell says so, and whatever went wrong after it for want of what it reads.
+  for (const said of ['sh: 1: jq: not found\n', 'sh: line 1: jq: command not found\n', 'sh: 2: jq: not found\ngh: Variable $since was provided invalid value\n']) assert.equal(checkFailure(said), 'it needs jq, which is not installed on this computer')
   assert.equal(checkFailure('fetching\ngh: Bad credentials (HTTP 401) error\nretrying later\n'), 'gh: Bad credentials (HTTP 401) error')
   assert.equal(checkFailure('it took longer than 30 seconds'), 'it took longer than 30 seconds')
 })
