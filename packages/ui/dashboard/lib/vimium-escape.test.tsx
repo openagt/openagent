@@ -63,6 +63,20 @@ describe('the Esc Vimium keeps from the page', () => {
     expect(pressed).not.toHaveBeenCalled()
   })
 
+  test('is pressed again in a field on the page beside an open popup that leaves the caret outside it: Session setup opened by a click (#2983)', async () => {
+    render(
+      <>
+        <input aria-label="On the page" />
+        <div data-overlay="panel" data-caret-outside />
+      </>,
+    )
+    const pressed = vi.fn((event: KeyboardEvent) => event.key)
+    addEventListener('keydown', pressed, true)
+    await vimiumEscape(screen.getByRole('textbox', { name: 'On the page' }))
+    await waitFor(() => expect(pressed).toHaveReturnedWith('Escape'))
+    removeEventListener('keydown', pressed, true)
+  })
+
   test('is not pressed again when the field left for a press, another window, or a phone hiding its keyboard', async () => {
     render(<Searching />)
     const field = await screen.findByRole('textbox', { name: 'Search' })
