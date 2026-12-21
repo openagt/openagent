@@ -131,6 +131,17 @@ test('a session with no project, no account picked, and none OpenAgent has goes 
   assert.deepEqual([session.env, session.facts.github], [{}, undefined])
 })
 
+test("a run in the project's own folder with no account of OpenAgent's goes on as no account, since it publishes nothing; one picked that cannot be used is still refused", async () => {
+  const IN_FOLDER = { 'git-branches': { worksIn: 'folder' as const } }
+  const run = fakeRun({ project: SHOP, options: IN_FOLDER })
+  await accountStep([SHOP.dir], {}, undefined).run(run)
+  assert.deepEqual([run.env, run.facts.github], [{}, undefined])
+  const known = fakeRun({ project: SHOP, options: IN_FOLDER })
+  await accountStep([SHOP.dir], { octo: 'octo-token' }, 'octo').run(known)
+  assert.deepEqual(known.facts.github, { account: 'octo' }, 'where there is one, what it opens when asked is opened as it')
+  await assert.rejects(async () => accountStep([SHOP.dir], {}, undefined).run(fakeRun({ project: SHOP, options: { ...IN_FOLDER, github: { account: 'someone' } } })), /works as @someone on GitHub/)
+})
+
 test('a run that cannot work as its account on GitHub is refused, and says which: in a project, in a session with no project, and a project on no GitHub repository that picked one', async () => {
   const step = accountStep([SHOP.dir], { octo: 'octo-token' }, undefined)
   await assert.rejects(async () => step.run(fakeRun({ project: SHOP })), /^Error: OpenAgent has no GitHub account$/)
@@ -390,6 +401,8 @@ test("above the box that would start a run in a project on GitHub, OpenAgent wit
   })
   // With an account, nothing; nor on the project's own pages, which start no run; nor for an account the session names, which the check says by its name.
   assert.deepEqual(await attention([{ login: 'octo-agent', ok: true }])({ project: SHOP, options: {} } as never, app), [])
+  // A run in the project's folder publishes nothing: nothing stops it.
+  assert.deepEqual(await attention([{ login: 'octo-agent', ok: true }])({ project: SHOP, options: { 'git-branches': { worksIn: 'folder' } } } as never, app), [])
   await assert.rejects(async () => attention([])({ project: SHOP } as never, app), new RegExp(NO_ACCOUNT))
   await assert.rejects(async () => attention([])({ project: SHOP, options: { github: { account: 'octo-agent' } } } as never, app), new RegExp(NO_ACCOUNT))
 })

@@ -30,6 +30,8 @@ export function nextSteps(handoff: Handoff | null, repo?: string): Partial<Recor
   // Merged into the project's main branch on this machine: the work is in, and its branch went with it.
   if (handoff.landed) return { merge: { noteOnly: true, note: 'Merged into the main branch.' } }
   const paths = handoff.pendingFiles ?? []
+  // The project's own folder: the person's changes are there too, so none is said to be the session's, and nothing is offered to discard.
+  if (handoff.inFolder) return paths.length > 0 ? { commit: { note: `${paths.length} ${paths.length === 1 ? 'file' : 'files'} changed in your folder.`, title: paths.join('\n'), rank: 10 } } : {}
   if (paths.length > 0) {
     return {
       commit: { note: `${handoff.empty ? 'Nothing committed — ' : ''}${namePending(paths)} left uncommitted.`, title: paths.join('\n'), rank: 10 },

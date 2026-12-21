@@ -179,7 +179,7 @@ function queued(line: PromptLine): Queued {
 }
 
 /**
- * The agent's session in `workspace`, from its start to the end of the last turn this process owes
+ * The agent's session in `workspace`, the run's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
@@ -187,11 +187,11 @@ function queued(line: PromptLine): Queued {
  * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
  * run has, which its publish sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
-  const inbox = inboxPath(workspace)
+  const inbox = inboxPath(own)
   // What the conversation this leg goes on with was told already, kept as each message goes: each part goes once.
   const told = Told.from(leg.earlier?.diary ?? [], resumeSessionId)
   let end: RunOutcome = { status: 'done' }
@@ -200,6 +200,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     driverSession = await leg.driver.start({
       onEvent: event => told.heard(event),
       cwd: workspace,
+      // The run's skills are linked in its own folder: the one its agent starts in, but for a run in the project's folder.
+      ...(own !== workspace ? { skillsFolder: own } : {}),
       env,
       system: BACKGROUND_WAITS,
       ...modelOf(leg.model),

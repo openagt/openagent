@@ -360,6 +360,18 @@ test('CodexDriver gives the framing as Codex\'s developer instructions, the prom
   assert.deepEqual((turn!.params as Record<string, unknown>)['input'], [{ type: 'text', text: 'do the thing', text_elements: [] }])
 })
 
+test("CodexDriver names the folder of a session's skills before each conversation opens, a resumed one too", async () => {
+  const seen: Seen[] = []
+  const session = await new CodexDriver({ spawn: fakeAppServer({}, s => seen.push(s)) }).start({ cwd: '/ws', skillsFolder: '/ws/.branches/agent-r1' })
+  await session.prompt('build it')
+  await session.prompt('and the tests?', { resume: true })
+  for (const [at, opens] of ['thread/start', 'thread/resume'].entries()) {
+    const [, , skills, thread] = requests(seen[at]!)
+    assert.deepEqual(skills, { method: 'skills/extraRoots/set', params: { extraRoots: [join('/ws/.branches/agent-r1', '.agents', 'skills')] } })
+    assert.equal(thread!.method, opens)
+  }
+})
+
 test('CodexDriver continues its conversation on a resume prompt, and only then', async () => {
   const seen: Seen[] = []
   const driver = new CodexDriver({ spawn: fakeAppServer({}, s => seen.push(s)) })

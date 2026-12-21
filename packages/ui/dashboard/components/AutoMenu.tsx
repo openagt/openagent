@@ -1,7 +1,8 @@
 import { GitMerge } from 'lucide-react'
+import type { WorksIn } from '@openagt/hooks'
 import type { UiProject } from '@openagt/hooks/ui'
 import type { PublishPick } from '../../src/client.js'
-import { pickIn } from '../../src/client.js'
+import { pickIn, publishes } from '../../src/client.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { onIn } from './Places.js'
 import { SetupRow } from './SessionSetup.js'
@@ -29,9 +30,14 @@ export function useAutoLevels(projectId: string, project: UiProject | undefined)
   return [OFF, ...modules]
 }
 
-/** The pick in force among `levels`: the one saved, else Commit, else the furthest offered short of the saved one. */
-export function autoPickIn(saved: PublishPick | undefined, levels: readonly AutoLevel[]): PublishPick {
-  return pickIn(saved, levels.map(level => level.id))
+/** The pick in force among `levels` for a run that works in `place`: see {@link pickIn}. */
+export function autoPickIn(saved: PublishPick | undefined, levels: readonly AutoLevel[], place?: WorksIn): PublishPick {
+  return pickIn(saved, levels.map(level => level.id), place)
+}
+
+/** The levels a session that works in the project's own folder is offered: none that publishes, which takes a branch of its own. */
+export function levelsInFolder(levels: readonly AutoLevel[]): AutoLevel[] {
+  return levels.filter(level => !publishes(level.id))
 }
 
 /** The level in the words the menu button's hover says: "Off" alone would not say what is off. */

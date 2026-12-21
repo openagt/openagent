@@ -6,7 +6,8 @@ import { test } from 'node:test'
 import { nodeGitRunner } from './git.js'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
-import { followMerge, originMainRefreshing, readFolderBehind, updateFolder } from './folder-behind.js'
+import { followMerge, originMainRefreshing, readFolderBehind, syncProjectFolder, updateFolder } from './folder-behind.js'
+import { leaveFolder, openInFolder } from './in-folder.js'
 
 // A project's folder behind its remote (#2421), on real repositories: a remote, the project's
 // folder cloned from it, and another clone that pushes what "merged" since.
@@ -250,6 +251,21 @@ test('starting a session fetches main and fast-forwards the project folder too',
     const run = fakeRun({ id: 'run1', project: { id: 'p', name: 'project', dir: folder } })
     await checkout!.run(run)
     assert.equal(await readFile(join(run.workspace!, 'merged-1.md'), 'utf8'), 'merged\n')
+    assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
+  } finally {
+    await cleanup()
+  }
+})
+
+test("the folder is not brought up by itself while a session works in it; the person's own Pull still does", async () => {
+  const { folder, merge, cleanup } = await project()
+  try {
+    await merge(1)
+    await openInFolder(folder, '2026-12-20T10-00-00-000Z', git)
+    assert.equal((await syncProjectFolder(folder, { git, origin: git }))?.reason, 'A session is working in the folder.')
+    await assert.rejects(readFile(join(folder, 'merged-1.md'), 'utf8'))
+    await leaveFolder(folder, '2026-12-20T10-00-00-000Z')
+    assert.equal(await syncProjectFolder(folder, { git, origin: git }), undefined)
     assert.equal(await readFile(join(folder, 'merged-1.md'), 'utf8'), 'merged\n')
   } finally {
     await cleanup()

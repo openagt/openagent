@@ -1,17 +1,18 @@
 // A run's process in the E2E stories and the demo (see README.md): the scripted host
 // (`fake-runs.ts`) spawns it detached, as agent-driver's host spawns `agent-runner run`, with
 //
-//   node <this file> run <id>        a fresh run: PROMPT, DRIVER, MODEL, PUBLISH in its environment
+//   node <this file> run <id>        a fresh run: PROMPT, DRIVER, MODEL, PUBLISH in its environment, and
+//                                    IN_FOLDER for one that works in the project's own folder
 //   node <this file> continue <id>   a resume: TEXT or ANSWER, and PUBLISH
 //
-// and it does what `agent-runner run` does, offline: it makes the run's checkout, drives
+// and it does what `agent-runner run` does, offline: it makes the run's checkout (none for a run in the project's folder), drives
 // agent-driver's scripted FakeDriver with the real session log and the real inbox, records the
 // run through the `logs` skill, and reclaims the checkout by the branches
 // rule. So every file the dashboard reads is written by the same code a real run writes it with;
 // only the coding agent is scripted.
 //
 // The prompt scripts the agent, by the words in it:
-//   "hold"    the run waits for `<checkout>/.openagent/go` before its first turn, so a story
+//   "hold"    the run waits for `<own folder>/.openagent/go` before its first turn, so a story
 //             can act on a run that is certainly still working;
 //   "ask"     the first turn ends on a question, so the run ends `waiting`;
 //   "commit"  the run commits a file, so its branch holds work to push;
@@ -20,7 +21,7 @@
 //   "agents"  the run's coding agent starts subagents of its own, one of which fails, and the run
 //             keeps working until it is stopped; "many" starts more of them;
 //   "background" the run's coding agent leaves the test run going in the background and waits on
-//             it, until `<checkout>/.openagent/go` (the run passes) or it is stopped;
+//             it, until `<own folder>/.openagent/go` (the run passes) or it is stopped;
 //   "leave"   the run's coding agent leaves a small web server running in the background, as a
 //             session that shows a mock does, and ends: the server lives on, marked with the run's
 //             id, until it is stopped or the project's folder is gone (#2608);
@@ -29,12 +30,12 @@
 //             one command, reads a screenshot it then deletes, and names both images in its
 //             reply, by their whole paths and by their names, beside a badge on the web and
 //             OpenAgent's marks of Claude Code and Codex; with "unfinished", it waits for
-//             `<checkout>/.openagent/go` before its reply, so its turn is certainly still going on;
+//             `<own folder>/.openagent/go` before its reply, so its turn is certainly still going on;
 //   "scratch" the run's coding agent keeps a log and a screenshot in its session's scratch folder,
 //             the TMPDIR agent-runner gives its commands, and names the screenshot by its whole path;
 //   "design"  the run's coding agent puts a design with the designs command, its design.json first,
 //             then its boards one by one, as the designs skill asks; with "unfinished", it waits for
-//             `<checkout>/.openagent/go` before its last board, so it is certainly still writing it;
+//             `<own folder>/.openagent/go` before its last board, so it is certainly still writing it;
 //   "commented on the design"  a person asked about a design from its canvas (`@openagt/designs`'s
 //             message): the coding agent puts a board answering it, beside the one asked about,
 //             and answers in the comment's thread, with the real designs command. Asked for
@@ -46,11 +47,11 @@ import { execFile, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { BACKGROUND_WAITS, FakeDriver, Told, loadedEvents, acquireRunLock, isPidAlive, releaseRunLock, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { BACKGROUND_WAITS, FakeDriver, Told, loadedEvents, acquireRunLock, isPidAlive, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
-import { agentBranchName, attachCheckout, createCheckout, openScratch, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
+import { agentBranchName, attachCheckout, createCheckout, isInFolder, leaveFolder, openInFolder, openScratch, reclaimWorktree, worktreeBranch, worktreePath } from '@openagt/git-branches'
 import { CART_DESIGN, designJsonOf } from './demo-designs.js'
 
 /** The conversation the scripted agent says each turn goes to, as FakeDriver names it. */
@@ -61,6 +62,10 @@ const QUESTION = { title: 'Which way?', options: [{ label: 'Left', detail: 'the 
 const [mode, runId] = process.argv.slice(2)
 const repo = process.cwd()
 const git = nodeGitRunner()
+/** The run's own folder: its checkout, or for one that works in the project's folder, the plain folder in its place. */
+const OWN = worktreePath(repo, runId ?? '')
+/** What a run that holds waits for (the harness's `release`). */
+const GO = join(OWN, OPENAGENT_DIR, 'go')
 
 /** Why a run that fails failed. */
 const FAILURE = 'Chrome did not start'
@@ -182,8 +187,8 @@ async function showImages(prompt: string, log: SessionLog, checkout: string, ext
   await log.record({ type: 'output', id: 'toolu_look', text: '', seen: [{ mediaType: 'image/png', data: (await readFile(shot)).toString('base64') }] })
   await rm(shots, { recursive: true, force: true })
   if (prompt.includes('unfinished')) {
-    while (!signal.aborted && !(await exists(join(checkout, OPENAGENT_DIR, 'go')))) {
-      if (!(await exists(checkout))) return ''
+    while (!signal.aborted && !(await exists(GO))) {
+      if (!(await exists(OWN))) return ''
       await sleep(50)
     }
     if (signal.aborted) return ''
@@ -290,9 +295,10 @@ async function loadedIn(checkout: string): Promise<DriverEvent> {
   return loadedEvents({ cwd: checkout, system: BACKGROUND_WAITS, later: ['**/AGENTS.md'] })({ files: [join(checkout, 'AGENTS.md')], servers: [{ name: 'docs', instructions: 'Search the shop\'s documentation before you answer a question about it.\nAnswers name the page they come from.' }, { name: 'chrome-devtools' }, { name: 'linear', without: 'login' }], skills: names.map(name => ({ name, path: join(skills, name, 'SKILL.md') })) })
 }
 
-/** One session of the run in `checkout`: the prompt, the log, the inbox, the record, the reclaim. */
+/** One session of the run in `checkout`, the project's folder for one that works there: the prompt, the log, the inbox, the record, the reclaim. */
 async function session(id: string, checkout: string, prompt: string, card: Omit<RunCard, 'status'>, continued: boolean): Promise<void> {
-  const dir = join(checkout, OPENAGENT_DIR)
+  const dir = join(OWN, OPENAGENT_DIR)
+  const inFolder = await isInFolder(repo, id)
   // Hidden from git in this checkout alone, as the runner does: a `.gitignore` of `*`, the project's own kept.
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, '.gitignore'), '*\n', { flag: 'wx' }).catch(() => {})
@@ -361,9 +367,9 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
         },
         event => void log.record(event),
       )
-      while (!stop.signal.aborted && !(await exists(join(dir, 'go')))) {
+      while (!stop.signal.aborted && !(await exists(GO))) {
         // Its checkout removed under it (the demo's home gone): nothing is left to release it or to write to.
-        if (!(await exists(checkout))) return
+        if (!(await exists(OWN))) return
         await new Promise(r => setTimeout(r, 50))
       }
       // What it held goes back to the inbox, for the prompts after its turn.
@@ -405,8 +411,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   if (stop.signal.aborted) status = stop.signal.reason === FOR_RESTART ? 'paused' : 'stopped'
   else if (status === 'done' && parseQuestion(lastText)) status = 'waiting'
 
-  const branch = (await worktreeBranch(checkout, git).catch(() => undefined)) ?? agentBranchName(id)
-  await log.patch({ branch })
+  if (!inFolder) await log.patch({ branch: (await worktreeBranch(checkout, git).catch(() => undefined)) ?? agentBranchName(id) })
   await log.end(status, undefined, status === 'paused' ? await pausedFor(repo, id) : undefined)
   // On the card before the record is copied, as agent-runner has it.
   await named
@@ -415,8 +420,11 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   const written = parseRunCard(await readFile(join(dir, `${id}.json`), 'utf8'))
   const diary = (await readFile(join(dir, logDiaryFile(id)), 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line) as AnyDiaryLine)
   if (written) await writeRun(repo, written, diary)
+  if (inFolder) await leaveFolder(repo, id)
   if (status === 'paused') await parkForRestart(repo, id, [])
-  else if (status !== 'waiting') await reclaimWorktree(repo, checkout, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
+  else if (inFolder) {
+    // Nothing to reclaim: what it did is in the project's folder.
+  } else if (status !== 'waiting') await reclaimWorktree(repo, checkout, { birthBranch: agentBranchName(id), keepWork: { empty: true }, git })
   await releaseRunLock(repo, id, process.pid)
 }
 
@@ -437,8 +445,8 @@ async function drawDesign(prompt: string, log: SessionLog, checkout: string, id:
   await log.record({ type: 'output', id: 'toolu_design', text: JSON.stringify({ ok: true, file: `${folder}/design.json` }) })
   for (const [at, board] of CART_DESIGN.boards.entries()) {
     if (at === CART_DESIGN.boards.length - 1 && prompt.includes('unfinished')) {
-      while (!signal.aborted && !(await exists(join(checkout, OPENAGENT_DIR, 'go')))) {
-        if (!(await exists(checkout))) return ''
+      while (!signal.aborted && !(await exists(GO))) {
+        if (!(await exists(OWN))) return ''
         await sleep(50)
       }
       if (signal.aborted) return ''
@@ -515,21 +523,24 @@ async function main(): Promise<void> {
   listenForPause()
   if (mode === 'run' && runId) {
     const prompt = process.env['PROMPT'] ?? ''
-    const checkout = await createCheckout(repo, { agentId: runId }, git)
+    const inFolder = process.env['IN_FOLDER'] !== undefined
+    if (inFolder) await openInFolder(repo, runId, git)
+    const checkout = inFolder ? { path: repo } : await createCheckout(repo, { agentId: runId }, git)
     // The runner's mark as agent-runner's card has it: OpenAgent, back from a restart, resumes the paused runs of this machine by it.
-    const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...publishOf(process.env['PUBLISH'], undefined) }
+    const caller = { pid: process.pid, host: hostname(), runner: { host: hostname(), pid: process.pid }, workspace: checkout.path, ...(inFolder ? { options: { 'git-branches': { worksIn: 'folder' } } } : {}), ...publishOf(process.env['PUBLISH'], undefined) }
     // The coding agent named as agent-runner names it, its default when the start named none.
-    await session(runId, checkout.path, prompt, { id: runId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), branch: checkout.branch, caller }, false)
+    await session(runId, checkout.path, prompt, { id: runId, startedAt: new Date().toISOString(), intent: prompt, driver: process.env['DRIVER'] ?? 'claude-code', ...(process.env['MODEL'] ? { model: process.env['MODEL'] } : {}), ...('branch' in checkout ? { branch: checkout.branch } : {}), caller }, false)
     return
   }
   if (mode === 'continue' && runId) {
     const card = await recorded(runId)
-    const kept = worktreePath(repo, runId)
-    const checkout = (await exists(kept)) ? kept : (await attachCheckout(repo, { agentId: runId, branch: card.branch ?? agentBranchName(runId) }, git)).path
+    const inFolder = workedIn(card) === 'folder'
+    if (inFolder) await openInFolder(repo, runId, git)
+    const checkout = inFolder ? repo : (await exists(OWN)) ? OWN : (await attachCheckout(repo, { agentId: runId, branch: card.branch ?? agentBranchName(runId) }, git)).path
     // A checkout made again holds no diary: the recorded one is put back, so the log continues it.
-    if (!(await exists(join(checkout, OPENAGENT_DIR, logDiaryFile(runId))))) {
-      await mkdir(join(checkout, OPENAGENT_DIR), { recursive: true })
-      await writeFile(join(checkout, OPENAGENT_DIR, logDiaryFile(runId)), ((await readDiary(repo, runId)) ?? []).map(line => JSON.stringify(line) + '\n').join(''))
+    if (!(await exists(join(OWN, OPENAGENT_DIR, logDiaryFile(runId))))) {
+      await mkdir(join(OWN, OPENAGENT_DIR), { recursive: true })
+      await writeFile(join(OWN, OPENAGENT_DIR, logDiaryFile(runId)), ((await readDiary(repo, runId)) ?? []).map(line => JSON.stringify(line) + '\n').join(''))
     }
     const question = [...((await readDiary(repo, runId)) ?? [])].reverse().find(line => line.kind === 'question')
     const answer = process.env['ANSWER']

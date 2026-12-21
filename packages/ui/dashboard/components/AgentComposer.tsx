@@ -14,7 +14,7 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { untilReached } from '../lib/rpc.js'
 import { Button } from './ui/button.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { AutoMenu, autoCovers, autoSaid, useAutoLevels } from './AutoMenu.js'
+import { AutoMenu, autoCovers, autoSaid, levelsInFolder, useAutoLevels } from './AutoMenu.js'
 import { isPublishPick, type PublishPick } from '../../src/client.js'
 import { useProjectLauncher } from '../lib/use-project-launcher.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
@@ -175,7 +175,8 @@ export function AgentComposer({
   const launcher = useProjectLauncher(projectId)
   // The levels offered, as the launcher's: every one with no project, the session's copies of repos being wherever each is.
   const autoProject = projectId !== SESSIONS_ID && launcher ? { id: projectId, name: projectId, ...(launcher.remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
-  const levels = useAutoLevels(projectId, autoProject)
+  const allLevels = useAutoLevels(projectId, autoProject)
+  const levels = options?.['git-branches']?.worksIn === 'folder' ? levelsInFolder(allLevels) : allLevels
   const recorded: PublishPick = isPublishPick(publish) ? publish : 'nothing'
   const [picked, setPicked] = useState<PublishPick | null>(null)
   useEffect(() => setPicked(null), [agentId])

@@ -37,6 +37,9 @@ const MEASURE = `(() => {
 
 test("a session's work with files left uncommitted: the repo's name, what its branch holds, the files and the press never drawn over each other; the files give way first", needsChrome, async () => {
   await flow('next-step-layout', async page => {
+    // On a branch of its own: what this looks at is its checkout.
+    await demo().call('sendWorksIn', demo().project.id, 'branch')
+    await page.reload()
     await start(page, 'commit the cart page')
     const run = await runIn('commit the cart page', ['done'])
     // A run left more than it committed: work on its branch, and files changed after that, named by long paths.

@@ -8,7 +8,7 @@ import { tellPluginsSwitched } from '../lib/plugins-switched.js'
 // twice on every load of the launcher).
 
 const onStartCheck = vi.hoisted(() => vi.fn(async () => null))
-vi.mock('../rpc/projects.js', () => ({ onCommands: vi.fn(async () => ({ commands: [], gitHost: true })), onStartCheck, onProjects: vi.fn(async () => []), onRunHosts: vi.fn(async () => []) }))
+vi.mock('../rpc/projects.js', () => ({ onCommands: vi.fn(async () => ({ commands: [], gitHost: true })), onStartCheck, onProjects: vi.fn(async () => []), onRunHosts: vi.fn(async () => []), onWorksIn: vi.fn(async () => ({ place: 'branch' })) }))
 vi.mock('../lib/preferences.js', () => ({ usePreferences: () => ({}), usePreferencesLoaded: () => true, updatePreferences: vi.fn() }))
 const onAttention = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/attention.js', () => ({ onAttention }))

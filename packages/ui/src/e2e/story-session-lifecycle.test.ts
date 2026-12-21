@@ -4,7 +4,8 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { makeWorld, waitFor, release, git } from './harness.js'
 import { onAgent, onAgents, onActivity, onRecentAgents, onRunCheckout } from '../dashboard-rpc/reads.js'
-import { sendStart } from '../dashboard-rpc/control.js'
+import { sendDeleteAgent, sendStart } from '../dashboard-rpc/control.js'
+import { onWorksIn } from '../dashboard-rpc/projects.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The run lifecycle stories (README.md): what a user sees between clicking Start and reading the
@@ -212,6 +213,40 @@ test("a start the host refuses says why, and nothing is started", async () => {
     // The host's own refusal is what the person reads.
     assert.deepEqual(await rpc(sendStart)(project.id, 'refuse this one'), { ok: false, error: 'the project has no such command' })
     assert.deepEqual(await rpc(onAgents)(project.id), [], 'nothing was started')
+  } finally {
+    await world.close()
+  }
+})
+
+test("two sessions in the project's folder: beside the person's uncommitted changes, with no branch and no commit, each stopped and deleted on its own, and all their changes left there (#2963)", async () => {
+  const world = await makeWorld()
+  const rpc = world.rpc
+  try {
+    const project = await world.addProject()
+    const inFolder = { options: { 'git-branches': { worksIn: 'folder' as const } } }
+    await writeFile(join(project.cwd, 'mine.txt'), 'not committed\n')
+    const head = (await git(project.cwd, 'rev-parse', 'HEAD')).trim()
+    const branches = await git(project.cwd, 'branch', '--format=%(refname:short)')
+
+    const held = await world.startAgent(project, 'hold: a long one', inFolder)
+    await world.waitAgent(project, held, 'running')
+    assert.deepEqual(await rpc(onWorksIn)(project.id), { place: 'folder', others: 1 }, 'the launcher says another works there')
+    const edits = await world.startAgent(project, 'edit the readme', inFolder)
+    await world.waitAgent(project, edits, 'done')
+    await world.waitRecorded(project, edits)
+    assert.match(await readFile(join(project.cwd, 'README.md'), 'utf8'), /Edited by the demo's agent/)
+    assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
+    const left = await branchesRead<{ inFolder?: true; pendingFiles?: string[] }>(rpc, project.id, 'handoff', edits)
+    assert.deepEqual([left.inFolder, ['README.md', 'mine.txt'].every(file => left.pendingFiles?.includes(file))], [true, true], "the session's change and the person's")
+    assert.equal((await rpc(onAgents)(project.id)).find(agent => agent.id === edits)?.branch, undefined, 'its record names no branch')
+
+    await release(project, held)
+    await world.waitAgent(project, held, 'done')
+    await world.waitRecorded(project, held)
+    for (const id of [held, edits]) assert.deepEqual(await rpc(sendDeleteAgent)(project.id, id), { ok: true })
+    assert.match(await readFile(join(project.cwd, 'README.md'), 'utf8'), /Edited by the demo's agent/)
+    assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
+    assert.deepEqual([(await git(project.cwd, 'rev-parse', 'HEAD')).trim(), await git(project.cwd, 'branch', '--format=%(refname:short)')], [head, branches])
   } finally {
     await world.close()
   }

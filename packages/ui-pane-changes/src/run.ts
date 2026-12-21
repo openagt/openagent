@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
-import { sessionsHome, type GitRunner } from '@openagt/hooks'
+import { sessionsHome, worksInFolder, type GitRunner } from '@openagt/hooks'
 import type { MergeLookup, RpcHost } from '@openagt/hooks/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
 import { CONTEXT_LINES, safeRepoPath } from './confined.js'
@@ -31,6 +31,8 @@ import { parseNumstat, readFileChanges, readFileDiff, type FileDiff } from './di
  */
 export type AgentWorkAt =
   | { source: 'checkout'; path: string; base?: string; merged: boolean }
+  /** The run works in the project's own folder: what is uncommitted there, its edits and the person's, which nothing tells apart. */
+  | { source: 'folder'; path: string }
   | { source: 'branch'; branch: string; ref: string; base?: string; merged: boolean }
   | { source: 'merge'; number: number; ref: string; base?: string }
   /** The run's work was landed and its branch went: the last commit of its work. */
@@ -58,6 +60,7 @@ export interface FileMark {
  */
 export type AgentChanges =
   | { source: 'checkout'; changes: Record<string, FileMark>; merged: boolean }
+  | { source: 'folder'; changes: Record<string, FileMark> }
   | { source: 'branch'; branch: string; changes: Record<string, FileMark>; merged: boolean }
   | { source: 'merge'; number: number; changes: Record<string, FileMark>; merged: boolean }
   | { source: 'landed'; changes: Record<string, FileMark>; merged: boolean }
@@ -161,6 +164,8 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'run' | 'mer
   // source, and the run is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = run?.checkout !== undefined && !existsSync(run.checkout)
   if (run?.checkout && !reclaimed) {
+    // In the project's own folder the commits are the branch's, the person's: only what is not committed there is shown.
+    if (worksInFolder(run.record?.options)) return { source: 'folder', path: run.checkout }
     const inCheckout = asker(git, run.checkout)
     const base = await forkPoint(inCheckout, 'HEAD', run.record?.baseCommit)
     return { source: 'checkout', path: run.checkout, ...(base ? { base } : {}), merged: await inDefaultBranch(inCheckout, 'HEAD') }
@@ -285,12 +290,13 @@ export async function pendingChanges(cwd: string, git: GitRunner = nodeGitRunner
 /**
  * The pane's answer for a resolved source. A checkout marks both what the run committed since it
  * forked and what is on disk uncommitted, the uncommitted mark winning a path marked both: it is
- * what the file is now. A branch, a merge or a landed commit marks what the commit changed, all
+ * what the file is now. The project's own folder marks what is uncommitted in it. A branch, a merge or a landed commit marks what the commit changed, all
  * committed. A run that changed nothing, and one starting, mark nothing.
  */
 export async function readAgentChanges(root: string, at: AgentWorkAt, git: GitRunner = nodeGitRunner()): Promise<AgentChanges> {
   if (at.source === 'pending' || at.source === 'gone') return at
   if (at.source === 'unchanged' || at.source === 'starting') return { source: at.source, changes: {} }
+  if (at.source === 'folder') return { source: 'folder', changes: await pendingChanges(at.path, git) }
   const span = spanOf(root, at)
   if (at.source === 'checkout') {
     const [committed, pending] = await Promise.all([committedChanges(git, span), pendingChanges(at.path, git)])
@@ -313,7 +319,7 @@ export async function readAgentChanges(root: string, at: AgentWorkAt, git: GitRu
  */
 export async function readAgentFileDiff(root: string, at: AgentWorkAt, path: string, context: number = CONTEXT_LINES, git: GitRunner = nodeGitRunner()): Promise<FileDiff | null> {
   if (!safeRepoPath(path)) return null
-  if (at.source === 'checkout') {
+  if (at.source === 'checkout' || at.source === 'folder') {
     const pending = (await readFileStatuses(at.path, git))[path]
     if (pending) return readFileDiff(at.path, path, pending, { context }, git)
   }

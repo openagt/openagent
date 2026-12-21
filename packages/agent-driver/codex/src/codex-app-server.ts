@@ -140,6 +140,8 @@ export interface CodexTurnRequest {
   images?: readonly string[]
   /** The workspace. */
   cwd: string
+  /** A folder of skills Codex has beside the ones it finds from {@link cwd} ({@link DriverStartOptions.skillsFolder}'s `.agents/skills`). */
+  skillsRoot?: string
   sandbox: CodexSandbox
   /** The framing, given to a fresh conversation as Codex's developer instructions. */
   framing?: string
@@ -384,6 +386,8 @@ export class CodexAppServerParser implements AgentCliParser {
         ...(this.turn.model ? { model: this.turn.model } : {}),
       }
       const onThread = (result: Record<string, unknown>) => this.onThread(result)
+      // Before the conversation opens, which is when Codex reads its skills.
+      if (this.turn.skillsRoot !== undefined) this.request('skills/extraRoots/set', { extraRoots: [this.turn.skillsRoot] }, () => [], () => [])
       if (this.turn.resumeId !== undefined) this.request('thread/resume', { ...thread, threadId: this.turn.resumeId }, onThread)
       else this.request('thread/start', { ...thread, ...(this.turn.framing ? { developerInstructions: this.turn.framing } : {}) }, onThread)
       return []

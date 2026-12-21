@@ -1,15 +1,16 @@
 import { basename, resolve } from 'node:path'
 import { currentCaller } from './team/caller.js'
 import { stat } from 'node:fs/promises'
-import { MODULE_NAME, type Hooks, type ProjectRef, type RunHost, type RunOptions, sessionsHome } from '@openagt/hooks'
+import { MODULE_NAME, type Hooks, type ProjectRef, type RunHost, type RunOptions, sessionsHome, type WorksIn } from '@openagt/hooks'
 import { readRunEvents } from './store/index.js'
 import type { StartAgentOptions, StartAgentResult, StartedInResult } from './dashboard/types.js'
 import { ownRunsWatch } from './dashboard/runs-watch.js'
 import { liveScreen } from './screens.js'
 import { errorMessage } from './error-message.js'
 import { projectId } from './project-id.js'
-import { listProjects, projectRefAt } from './distribution-hooks.js'
-import { isPublishPick, publishLevelOf } from './publish-levels.js'
+import { distributionSettings, listProjects, projectRefAt } from './distribution-hooks.js'
+import { isPublishPick, pickWhere, publishLevelOf } from './publish-levels.js'
+import { worksInOf } from './works-in.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
 import { readySessionsHome } from './sessions-home.js'
 
@@ -89,14 +90,17 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     if (refused !== undefined) return { ok: false, error: refused }
     const projectCwd = noProject ? await readySessionsHome(sessionsHome(env)) : await resolveProject(targetProjectId)
     if (!projectCwd) return { ok: false, error: `unknown project: ${targetProjectId}` }
-    // With none saved, a run in a project commits its work and pushes nothing; how far the project
-    // lets a pick go is its host's to say. With no project the level is for the session's copies of
+    // A session on this computer works in the project's own folder, or on a branch of its own (`works-in.ts`); on another host, on a branch.
+    const here = options.host === undefined || options.host === host.id
+    const place = (!noProject && here ? (await worksInOf(targetProjectId ?? homeId, options.options ?? {}, options.publish, await distributionSettings(env)))?.place : undefined) ?? 'branch'
+    // With none saved, a run on a branch of its own commits its work and pushes nothing, and one in
+    // the project's folder leaves its changes there; how far the project lets a pick go is its host's to say. With no project the level is for the session's copies of
     // repos: the pick as sent, none when there is none.
     const picked = options.publish !== undefined && isPublishPick(options.publish) ? options.publish : undefined
-    const publish = noProject ? (picked !== undefined ? publishLevelOf(picked) : undefined) : publishLevelOf(picked ?? 'commit')
+    const publish = noProject ? (picked !== undefined ? publishLevelOf(picked) : undefined) : publishLevelOf(pickWhere(picked, place))
     const project = noProject ? undefined : await projectRefAt(targetProjectId ?? homeId, projectCwd)
     // The host picked to run it, among the project's: one no module on in the project has refuses the Start.
-    const runsOn = options.host === undefined || options.host === host.id ? host : (await otherHosts(project)).find(other => other.id === options.host)
+    const runsOn = here ? host : (await otherHosts(project)).find(other => other.id === options.host)
     if (!runsOn) return { ok: false, error: `No host ${String(options.host)} is on in this project. Pick another place to run.` }
     // The images and the files stay on this computer, and so does a run that reads them: its host takes them by their names, or refuses them.
     const images = options.images ?? []
@@ -110,7 +114,7 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
         ...(files.length > 0 ? { files } : {}),
         ...(options.title !== undefined ? { title: Promise.resolve(options.title.trim()) } : {}),
         // A run of another host's says which: its options and its record name it.
-        options: { ...(runsOn !== host ? { host: runsOn.id } : {}), ...runOptionsOf(options, publish) },
+        options: { ...(runsOn !== host ? { host: runsOn.id } : {}), ...runOptionsOf(options, publish, place) },
       })
       .then(({ id }) => ({ ok: true as const, id }), (err: unknown) => ({ ok: false as const, error: errorMessage(err) }))
     // The project's runs are read again now, so the pages that list them show the new one at once.
@@ -174,11 +178,16 @@ function withPicked(flat: RunOptions, picked: RunOptions | undefined): RunOption
 
 /**
  * A Start's picks as the run's options: one slice per module that acts on them (#2394), with the
- * level the Start decided. Who the run is for is the signed-in caller's, never a page's word: on a
+ * level and the place the Start decided. Who the run is for is the signed-in caller's, never a page's word: on a
  * machine shared by a team, their logins and the shared ones are the ones it takes.
  */
-export function runOptionsOf(options: StartAgentOptions, publish: RunOptions['publish']): RunOptions {
-  const { caller: _said, ...picked } = withPicked(publish !== undefined ? { publish } : {}, options.options)
+export function runOptionsOf(options: StartAgentOptions, publish: RunOptions['publish'], place: WorksIn = 'branch'): RunOptions {
+  const { caller: _said, ...asked } = withPicked(publish !== undefined ? { publish } : {}, options.options)
+  // The place is named only for a run in the project's folder: a run told nothing gets a branch of its own.
+  const { worksIn: _place, ...branches } = asked['git-branches'] ?? {}
+  const own = place === 'folder' ? { ...branches, worksIn: place } : branches
+  const { 'git-branches': _branches, ...others } = asked
+  const picked: RunOptions = Object.keys(own).length > 0 ? { ...others, 'git-branches': own } : others
   const caller = currentCaller()
   return caller ? { ...picked, caller } : picked
 }

@@ -6,8 +6,8 @@
 // discarded; a row per copy of a repo the session holds work in after it (`chat.work`), and each
 // copy by the repository it is a copy of in the Activity panel's Environment (`chat.environment`);
 // Remove worktree in the session's menu (`chat.menu`); under the box (`composer.control` at
-// `context`), after the project, the repos a session works with, each copied into its folder, and
-// the branch a run starts from, as Claude Code on the web has them; the Auto menu's Commit and Publish branch
+// `context`), after the project, the repos a session works with, each copied into its folder, whether it works
+// in the project's folder or on a branch of its own, and the branch that one starts from, as Claude Code on the web has them; the Auto menu's Commit and Publish branch
 // (`composer.auto`); and the press that brings a project's folder up to its remote
 // (`attention.fix`), for the item its Node part says. What it reads and does is its own server
 // part's (`../src/server.ts`).
@@ -20,6 +20,7 @@ import { handoffActions } from './handoff.js'
 import { ProjectRow } from './ProjectRow.js'
 import { ReposControl } from './ReposControl.js'
 import { StartControl } from './StartControl.js'
+import { WorksInControl } from './WorksInControl.js'
 
 /**
  * Remove the checkout a finished run kept, beside its size on disk: only what is committed may
@@ -58,11 +59,12 @@ export default defineUiModule({
       { place: 'chat.work', id: 'copies', order: 20, View: CopyRows },
       { place: 'chat.environment', id: 'copies', order: 20, View: CopyRepos },
       { place: 'composer.control', id: 'repos', at: 'context', order: 20, View: ReposControl },
+      { place: 'composer.control', id: 'works-in', at: 'context', order: 25, View: WorksInControl },
       { place: 'composer.control', id: 'start-from', at: 'context', order: 30, View: StartControl },
     ],
     'ui.action': [...handoffActions, removeWorktree, updateFolder],
     'ui.option': [
-      { place: 'composer.auto', id: 'commit', order: 10, label: 'Commit', description: 'It commits its work on its branch.' },
+      { place: 'composer.auto', id: 'commit', order: 10, label: 'Commit', description: 'It commits its work on the branch it works on.' },
       {
         place: 'composer.auto',
         id: 'branch',

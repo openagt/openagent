@@ -15,7 +15,10 @@ const onStartCheck = vi.hoisted(() => vi.fn())
 const onProjects = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 // The hosts beside this computer the project's modules bring: none unless a test says.
 const onRunHosts = vi.hoisted(() => vi.fn(async () => [] as { id: string; label: string }[]))
-vi.mock('../rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onRunHosts }))
+// Where the session would work: on a branch of its own unless a test says.
+const onWorksIn = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<unknown> => ({ place: 'branch' })))
+const sendWorksIn = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => {}))
+vi.mock('../rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onRunHosts, onWorksIn, sendWorksIn }))
 
 // Mutable so a test can pick the coding agent and the model; reset after each.
 const prefs = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
@@ -120,6 +123,9 @@ afterEach(() => {
   onRunHosts.mockReset()
   onRunHosts.mockResolvedValue([])
   onAttention.mockResolvedValue({ items: [], whole: true })
+  onWorksIn.mockReset()
+  onWorksIn.mockResolvedValue({ place: 'branch' })
+  sendWorksIn.mockClear()
   resetRunHostsForTest()
 })
 
@@ -376,6 +382,35 @@ describe('StartAgentForm (#1774)', () => {
     expect(autoPick()).toBe('Off')
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'nothing' }))
+  })
+
+  test('a session in the project’s folder starts at Off, and the check is asked for one that works there; a level that publishes takes a branch of its own, picked for the project', async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onWorksIn.mockResolvedValue({ place: 'folder' })
+    start.mockResolvedValue({ agentId: 'r1' })
+    render(<StartAgentForm {...props} />)
+    await waitFor(() => expect(autoPick()).toBe('Off'))
+    await waitFor(() => expect(onStartCheck).toHaveBeenLastCalledWith('p1', { 'git-branches': { worksIn: 'folder' } }))
+    expect(onStartCheck).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByRole('radio', { name: 'Commit' }))
+    expect(updatePreferences).toHaveBeenLastCalledWith({ publish: 'commit' })
+    expect(sendWorksIn).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Open PR' }))
+    expect(updatePreferences).toHaveBeenLastCalledWith({ publish: 'pr' })
+    expect(sendWorksIn).toHaveBeenCalledWith('p1', 'branch')
+  })
+
+  test('another session at work in the project’s folder is said above the box, with a branch of its own one press away, for this session alone', async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onWorksIn.mockImplementation(async (_project, options) => ({ place: (options as { 'git-branches'?: { worksIn?: string } })['git-branches']?.worksIn ?? 'folder', others: 1 }))
+    start.mockResolvedValue({ agentId: 'r1' })
+    render(<StartAgentForm {...props} />)
+    expect(await screen.findByText('Another session is working in the project’s folder.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Use its own branch' }))
+    await waitFor(() => expect(screen.queryByText('Another session is working in the project’s folder.')).toBeNull())
+    expect(sendWorksIn).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('submit-typed'))
+    await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { options: { 'git-branches': { worksIn: 'branch' } } }))
   })
 
   test('a project not on GitHub is offered Off, Commit and Publish branch only, and a saved pull request pick reads as the branch, which is where the daemon holds it', async () => {

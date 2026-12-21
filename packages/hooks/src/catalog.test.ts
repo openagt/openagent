@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { COMPUTER, PERSON, SETTINGS_FILE, chainStore, settingsIn } from './index.js'
-import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
+import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, WORKS_IN, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
 import { memoryStore } from './testing.js'
 
 test("the person's name and picture: saved with the person, each part read strictly, and none set is the computer's", async () => {
@@ -59,6 +59,11 @@ test("the scheduled commands a computer runs: kept on the computer, by project t
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), { shop: { triage: { on: '2026-10-03T08:00:00.000Z', by: { plugin: 'github-auto-reply' } } } })
   await saved([])
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), {})
+})
+
+test("where the next sessions of a project work, by its id: its folder or a branch of their own; a pick that is neither is dropped", () => {
+  assert.deepEqual(WORKS_IN.parse({ 'app-1a2b': 'folder', 'web-3c4d': 'branch', 'api-5e6f': 'elsewhere', '': 'folder', 'x-1': true }), { 'app-1a2b': 'folder', 'web-3c4d': 'branch' })
+  assert.equal(WORKS_IN.parse('folder'), undefined)
 })
 
 test('where every next run of a project starts, by its id: the local branch or a branch of origin’s, the main branch being no entry; a pick that is not one is dropped', () => {

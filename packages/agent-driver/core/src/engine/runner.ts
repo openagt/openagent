@@ -37,12 +37,13 @@ const BIN = fileURLToPath(new URL('../../bin/agent-runner', import.meta.url))
  * runs work as there can be used, `login` when one is named: a project no module answers for runs
  * fine, and one with no account there is refused.
  */
-export async function readyToRun(repo: string, driver: string | undefined, deps: { agent?: RunAgent; gitHostEnv?: typeof gitHostEnv; login?: string } = {}): Promise<DriverReadiness> {
+export async function readyToRun(repo: string, driver: string | undefined, deps: { agent?: RunAgent; gitHostEnv?: typeof gitHostEnv; login?: string; publishes?: boolean } = {}): Promise<DriverReadiness> {
   const agent = deps.agent ?? (await codingAgent(driver))
   // An added account is a login runs use: the CLI's own is not needed beside it.
   const ready = await agent.ready({ personal: await readPersonal(repo, () => {}), addedAccount: agent.accounts !== undefined && hasAddedAccount(agent.accounts.list) })
   const given = await (deps.gitHostEnv ?? gitHostEnv)(repo, deps.login)
-  if (!given.ok) ready.problems.push(deps.login !== undefined ? cannotWorkAs(deps.login, given.error) : given.error)
+  // A run that publishes nothing needs no account: it goes as none, unless one was named for it.
+  if (!given.ok && (deps.login !== undefined || deps.publishes !== false)) ready.problems.push(deps.login !== undefined ? cannotWorkAs(deps.login, given.error) : given.error)
   return ready
 }
 
@@ -68,6 +69,7 @@ export function runArgs(run: SpawnedRun): string[] {
   for (const image of run.images ?? []) args.push('--image', image)
   for (const file of run.files ?? []) args.push('--file', file)
   if (run.base !== undefined) args.push('--base', run.base)
+  if (run.inFolder) args.push('--in-folder')
   if (run.prBase !== undefined) args.push('--pr-base', run.prBase)
   if (run.branch !== undefined) args.push('--branch', run.branch)
   if (run.for !== undefined) args.push('--for', run.for)

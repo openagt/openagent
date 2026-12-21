@@ -1,8 +1,8 @@
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, type SkillLink } from '@openagt/git-branches'
-import { type GitRunner, defineModule, RunOrder, sessionsHome, type ModuleDefinition, type RunContext } from '@openagt/hooks'
+import { HARNESS_SKILL_DIRS, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
+import { type GitRunner, defineModule, RunOrder, sessionsHome, worksInFolder, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { INSTALLED_SKILLS, installedInForce, installedSkillsFolder } from './installed.js'
 import { leavingOut } from './left-out.js'
 
@@ -10,7 +10,7 @@ import { leavingOut } from './left-out.js'
  * skills, the module (#2394): a run's skills, linked where its coding agent looks for them, at
  * `RunOrder.SKILLS`. They are the ones the run's modules give it (`run.skills`): every core
  * module's, and those of the plugins on in the project that the run does not go without. Into a
- * session's folder as they are; into a checkout beside the branches skill, hidden from git, with
+ * session's folder as they are; for a run in the project's own folder, into the run's own; into a checkout beside the branches skill, hidden from git, with
  * the project's own skills the run leaves out taken out of this checkout alone. A checkout kept
  * from an earlier leg was made by whatever version ran then: its links are brought to what a new
  * one gets. A project's own skill of a name takes the place of the module's: an entry already in
@@ -41,14 +41,14 @@ export default skillsModule()
 async function linkSkills(ctx: RunContext, git: GitRunner, installed: string): Promise<void> {
   const workspace = ctx.workspace
   if (workspace === undefined) return
-  const links = [...(await Promise.all(ctx.skills.map(skillLink))), ...(await installedLinks(ctx, installed))]
-  ctx.env['PATH'] = pathWithCommands(commandsOf([OWN_SKILL, ...links]), ctx.env['PATH'] ?? process.env['PATH'])
+  const given = [...(await Promise.all(ctx.skills.map(skillLink))), ...(await installedLinks(ctx, installed))]
+  ctx.env['PATH'] = pathWithCommands(commandsOf([OWN_SKILL, ...given]), ctx.env['PATH'] ?? process.env['PATH'])
+  // The first of a name is the one linked: a module's, or an installed one, before a copy's.
+  const links = [...given, ...(await copySkills(ctx.id, sessionsHome()))]
   if (!ctx.project) await linkSkillsInFolder(workspace, links, git)
+  // In the project's own folder nothing of the run's is put: they go in the run's own, which its agent is given beside it (`DriverStartOptions.skillsFolder`).
+  else if (worksInFolder(ctx.options)) await linkSkillsInFolder(worktreePath(ctx.project.dir, ctx.id), [OWN_SKILL, ...links], git, workspace)
   else await relinkCheckout(ctx.project.dir, workspace, { skills: links, without: leavingOut(ctx.options.skills?.project, git) }, git)
-  const fromCopies = await copySkills(ctx.id, sessionsHome())
-  if (fromCopies.length === 0) return
-  if (!ctx.project) await linkSkillsInFolder(workspace, fromCopies, git)
-  else await linkSkill(ctx.project.dir, workspace, fromCopies, git)
 }
 
 /** The installed skills the run gets, each linked to its folder in `folder`: one a module's skill already names is left to the module's. */

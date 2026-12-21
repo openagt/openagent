@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage, nodeGitRunner } from './git.js'
-import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectNameOf, repositoryStamp, runName, type RunSummary } from '@openagt/hooks'
+import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectNameOf, repositoryStamp, runName, type RunSummary, worksInFolder } from '@openagt/hooks'
 import { publishedBase, agentBranchName } from './branch-names.js'
 import { readBranchesAhead } from './branch-ahead.js'
 import { attachCheckout, createCheckout } from './checkout.js'
@@ -10,6 +10,7 @@ import { syncProjectFolder } from './folder-behind.js'
 import { branchesOnOrigin } from './origin-branches.js'
 import { originGit } from './origin-git.js'
 import { reclaimWorktree } from './reclaim.js'
+import { leaveFolder, openInFolder } from './in-folder.js'
 import { folderName, isCopyName } from './repo-names.js'
 import { checkedRepos, dropUntouchedCopies, openSessionFolder, sessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpublished } from './unpublished.js'
@@ -70,6 +71,10 @@ export default gitBranchesModule()
  * a continued run still has holds its own, so neither writes one; a branch that was gone
  * everywhere, made again from where its base is now, writes the new one.
  *
+ * A run told to work in the project's folder itself (`worksIn`) gets no checkout, no branch and no
+ * commit of its start: it works on what the folder holds, and its facts name no branch, so nothing
+ * takes the person's branch for the run's (`in-folder.ts`).
+ *
  * Every run has a scratch folder in its session's folder (`scratch.ts`), its agent's `TMPDIR`.
  */
 async function makeCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
@@ -94,8 +99,14 @@ async function makeWorkspace(ctx: RunContext, git: GitRunner): Promise<void> {
   // The branch ends up on git's command line: only a branch name goes there. Refused, not dropped:
   // a run started from the main branch instead would be a silent swap.
   for (const named of [options.base, options.branch]) if (named !== undefined && !isBranchName(named.replace(/^refs\/remotes\//, ''))) throw new Error(`not a branch name: ${named}`)
-  const base = options.base ?? (options.branch === undefined && !ctx.resume ? await pickedBase(ctx.project.id, dir, ctx.settings, git) : undefined)
-  if (ctx.resume) {
+  const inFolder = worksInFolder(ctx.options)
+  if (inFolder && (options.base !== undefined || options.branch !== undefined)) throw new Error("A session that works in the project's folder is on the branch the folder has out: it starts from no other.")
+  const base = options.base ?? (!inFolder && options.branch === undefined && !ctx.resume ? await pickedBase(ctx.project.id, dir, ctx.settings, git) : undefined)
+  if (inFolder) {
+    await openInFolder(dir, ctx.id, git)
+    ctx.workspace = dir
+    ctx.context.push({ text: IN_FOLDER_LINE })
+  } else if (ctx.resume) {
     const checkout = await keptCheckout(dir, ctx.id, before.branch, options.base, git)
     ctx.workspace = checkout.path
     ctx.facts['git-branches'] = { ...before, branch: checkout.branch, ...(checkout.again ? { again: true, ...(await startCommit(checkout.path, git)) } : {}) }
@@ -130,6 +141,10 @@ async function pickedBase(projectId: string, dir: string, settings: Settings, gi
   if (pick?.kind === 'branch') return `refs/heads/${pick.branch}`
   return pick?.kind === 'published' ? publishedBase(pick.branch) : undefined
 }
+
+/** What an agent that works in the project's own folder is told with its prompt: the branches skill, written for a checkout of its own, says the rest. */
+export const IN_FOLDER_LINE =
+  "You work in the project's own folder, not in a checkout of your own: the person has it open, and may have uncommitted changes in it. Stay on the branch it is on, and leave what you did not change as it is. Create a branch, commit, or push only when a message asks for it."
 
 /**
  * The person's projects the session may bring in itself (Auto), handed to its agent's environment
@@ -199,7 +214,8 @@ async function readBranch(ctx: RunContext, git: GitRunner): Promise<void> {
  * run keeps it on purpose: the answer resumes the run there; so does one paused while OpenAgent
  * restarted, which goes on there. A session's folder is its work, kept
  * for the person and for the run going on later. A run in a project keeps, of its copies of repos,
- * the ones that hold work. Its scratch folder goes with its checkout (`reclaim.ts`), and while it
+ * the ones that hold work. A run that worked in the project's folder leaves it as it is, whatever
+ * it holds. Its scratch folder goes with its checkout (`reclaim.ts`), and while it
  * holds nothing: its next leg makes it again.
  */
 async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
@@ -209,10 +225,14 @@ async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
 
 async function reclaimCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
   const facts = (ctx.facts['git-branches'] ??= {})
+  if (ctx.project && worksInFolder(ctx.options)) await leaveFolder(ctx.project.dir, ctx.id).catch(() => {})
   if (ctx.workspace === undefined) facts.reclaimed = { reclaimed: false, reason: 'no checkout' }
   else if (ctx.outcome?.status === 'waiting' || ctx.outcome?.status === 'paused') facts.reclaimed = { reclaimed: false, reason: ctx.outcome.status }
   else if (!ctx.project) facts.reclaimed = { reclaimed: false, reason: SESSION_FOLDER_STAYS }
-  else {
+  else if (worksInFolder(ctx.options)) {
+    facts.reclaimed = { reclaimed: false, reason: "it worked in the project's folder" }
+    await dropUntouchedCopies(sessionsHome(), ctx.id, git).catch(() => {})
+  } else {
     const from = facts.baseCommit
     const reclaimed = await reclaimWorktree(ctx.project.dir, ctx.workspace, { birthBranch: agentBranchName(ctx.id), ...(from !== undefined ? { from } : {}), keepWork: { empty: true }, git }).catch(
       (err: unknown) => ({ ok: false, reason: errorMessage(err) }) as const,

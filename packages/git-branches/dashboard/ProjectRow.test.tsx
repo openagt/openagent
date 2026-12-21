@@ -144,6 +144,22 @@ describe('once the agent has ended', () => {
     await waitFor(() => expect(row()).toBeTruthy())
   })
 
+  test('a session in the project’s folder has its row while something is uncommitted there, and none once all is committed', async () => {
+    const inFolder: Handoff = { ...PUSHED, ...NOTHING, branch: 'my/work', hasRemote: false, pushed: false, inFolder: true }
+    worktree = { branch: 'my/work', checkout: { path: '/shop', dirty: true } }
+    handoff = { ...inFolder, pendingFiles: ['a.ts'] }
+    const first = draw()
+    await waitFor(() => expect(row()).toBeTruthy())
+    first.unmount()
+    worktree = { branch: 'my/work', checkout: { path: '/shop', dirty: false } }
+    handoff = { ...inFolder, pendingFiles: [] }
+    call.mockClear()
+    draw({ agentId: `${id}-b` })
+    await waitFor(() => expect(reads('handoff')).toHaveLength(1))
+    await settle()
+    expect(row()).toBeNull()
+  })
+
   test('what the branch holds replaces the words said while it worked, and its next step is offered beside it', async () => {
     handoff = PUSHED
     draw()

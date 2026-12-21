@@ -112,6 +112,20 @@ test('a live checkout marks committed and uncommitted changes apart, the uncommi
   assert.equal(await readAgentFileDiff(root, at, 'README.md'), null)
 })
 
+test("a run in the project's own folder shows what is not committed there, and none of the commits of the branch it is on", async () => {
+  const path = join(dir, 'wt-folder')
+  git(root, 'worktree', 'add', '-q', '-b', 'my-work', path)
+  commit(path, 'the person’s commit', { 'a.txt': 'a2\n' })
+  await writeFile(join(path, 'b.txt'), 'b\n')
+  await writeFile(join(path, 'src/d.txt'), 'd2\n')
+  const host = rpcHost({ settings: SETTINGS, root: path, run: async () => ({ checkout: path, record: { options: { 'git-branches': { worksIn: 'folder' as const } } }, changedNothing: false }) })
+  const at = await resolveAgentWork(host, 'run-folder')
+  assert.deepEqual(at, { source: 'folder', path })
+  assert.deepEqual(await readAgentChanges(path, at), { source: 'folder', changes: { 'b.txt': { status: 'untracked', committed: false }, 'src/d.txt': { status: 'modified', committed: false } } })
+  assert.match((await readAgentFileDiff(path, at, 'src/d.txt'))?.patch ?? '', /-d\n\+d2/)
+  assert.equal(await readAgentFileDiff(path, at, 'a.txt'), null)
+})
+
 test('with no checkout, the local branch is read by ref', async () => {
   git(root, 'branch', 'agent-local', 'main')
   const path = join(dir, 'wt-local')

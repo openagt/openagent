@@ -136,3 +136,25 @@ test("on a machine shared by a team, who pressed Stop, sent a message or changed
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("a session in the project's folder is not set to publish: it has no branch of its own to push (#2963)", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-control-')))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
+  try {
+    await listTestProject(dir, '2026-11-19T00:00:00.000Z')
+    const said: unknown[] = []
+    const RUN = '2026-12-20T10-00-00-000Z'
+    const listed = { id: RUN, title: 'x', status: 'done', startedAt: '2026-12-20T10:00:00.000Z', options: { 'git-branches': { worksIn: 'folder' } } }
+    const host = { ...fakeHost(), find: async () => ({ changedNothing: false }), run: async () => listed, list: async () => [listed], steer: async (_run: RunRef, line: unknown) => void said.push(line) } as unknown as RunHost
+    provideTestContext({ host })
+    assert.deepEqual(await sendMessage(projectId(dir), 'publish it', RUN, 'pr'), { ok: false, error: 'This session works in the project’s folder: publishing takes a session on a branch of its own.' })
+    assert.equal(said.length, 0)
+    assert.deepEqual(await sendMessage(projectId(dir), 'go on', RUN, 'commit'), { ok: true })
+    assert.equal(said.length, 1)
+  } finally {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+    await rm(dir, { recursive: true, force: true })
+  }
+})

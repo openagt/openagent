@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { Attention, RunOptions } from '@openagt/hooks'
-import type { ProjectSummary } from '../../src/index.js'
+import type { Attention, RunOptions, WorksIn } from '@openagt/hooks'
+import type { ProjectSummary, PublishPick } from '../../src/index.js'
 import { onStartCheck } from '../rpc/projects.js'
+import { publishes } from '../../src/client.js'
+import { useWorksIn } from '../lib/use-works-in.js'
 import { usePreferences, updatePreferences } from '../lib/preferences.js'
 import { hostTarget, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
 import type { StartPicks } from '../lib/started-from.js'
@@ -15,6 +17,7 @@ import { promptWithContext } from '../lib/use-context-set.js'
 import { keepDraft, keepDraftAttachments, stashPendingDraft } from '../lib/draft-handoff.js'
 import { splitAttachments } from '../lib/attachments.js'
 import { AutoMenu, autoCovers, autoPickIn, autoSaid, useAutoLevels } from './AutoMenu.js'
+import { Button } from './ui/button.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { shortcut } from '../lib/shortcut.js'
@@ -46,7 +49,9 @@ import { RunSetupSteps, attentionKey } from './Attention.js'
 // by itself then (the Auto level): Off, then the levels the modules offer (`composer.auto`), then
 // Open PR and Merge on green where the project has a git host. The level goes with the Start; Off
 // sends none. Until the person picks, the row shows the pick the daemon will start the run at:
-// Commit, which pushes nothing. Saved, so the pick holds for every next run.
+// Off in the project's folder, Commit on a branch of its own, which pushes nothing. Saved, so the
+// pick holds for every next run. Where the session works ("Works in", git-branches' row) goes with
+// it: a level that publishes takes a branch of its own, and the last of the two picked wins.
 // With no project (`SESSIONS_ID`), the run starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
 // it has no files of a project's to point at.
@@ -115,7 +120,18 @@ export function StartAgentForm({
   // said above the box, each with its fix. A host beside this computer says what stops a run there itself, in its check.
   // Asked again at once when one of their presses ran (an account added), not at the next poll.
   const [fixed, setFixed] = useState(0)
-  const attention = useAttention(projectId, host ? undefined : options, fixed)
+  // Where the run would work, as the daemon will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
+  // is asked about the run: what stops one on a branch of its own (no account to publish as) may not stop this one.
+  const { worksIn, pickWorksIn } = useWorksIn(noProject || host ? null : projectId, options, preferences.publish)
+  const place = worksIn?.place
+  // Picked for the project's next sessions, this one too, whatever was picked for this one alone.
+  const pickPlace = (next: WorksIn) => {
+    setOptions(({ 'git-branches': { worksIn: _alone, ...branches } = {}, ...others }) => (Object.keys(branches).length > 0 ? { ...others, 'git-branches': branches } : others))
+    pickWorksIn(next)
+  }
+  const asked: RunOptions = place === 'folder' ? { ...options, 'git-branches': { ...options['git-branches'], worksIn: place } } : options
+  const placed = worksIn !== undefined
+  const attention = useAttention(projectId, host || !placed ? undefined : asked, fixed)
   // A project with no remote can publish nothing: its picks stop at the commit.
   const remote = launcher?.remote ?? true
   // The project as a place is given it, once the launcher is read: whether it has a remote is what a
@@ -123,7 +139,12 @@ export function StartAgentForm({
   // whatever host each is on: every level is offered.
   const autoProject = !noProject && launcher ? { id: projectId, name: projectName ?? projectId, ...(remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
   const levels = useAutoLevels(projectId, autoProject)
-  const publishPick = autoPickIn(preferences.publish, levels)
+  const publishPick = autoPickIn(preferences.publish, levels, place)
+  const pickPublish = (pick: PublishPick) => {
+    updatePreferences({ publish: pick })
+    // One that publishes takes a branch; any other leaves the session where it works.
+    if (place !== undefined && (place === 'branch' || publishes(pick))) pickPlace('branch')
+  }
 
   // Asked again at each change of the picks, and once what the modules said would stop the run is
   // fixed: the host's own check says what is still in the way. Not as the modules' word first comes
@@ -132,7 +153,7 @@ export function StartAgentForm({
   // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
   const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'run' && item.problem !== undefined ? [item.problem] : [])))
   const fixes = useTimesFewer(runItems)
-  const readiness = useLoaded(() => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, options)), null, [projectId, JSON.stringify(options), fixes, host?.id])
+  const readiness = useLoaded(host ? () => onStartCheck(projectId, options, host.id) : placed ? () => onStartCheck(projectId, asked) : null, null, [projectId, JSON.stringify(asked), placed, fixes, host?.id])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
@@ -159,7 +180,7 @@ export function StartAgentForm({
         keepDraft(`launcher:${projectId}`, '')
         keepDraftAttachments(`launcher:${projectId}`, [])
         onAgentStarted?.(text, result.agentId, host?.label, {
-          ...(Object.keys(options).length > 0 ? { options } : {}),
+          ...(Object.keys(asked).length > 0 ? { options: asked } : {}),
           publish: publishPick,
           ...(attachments.length > 0 ? { attachments } : {}),
         }) // select the run we just started (#761)
@@ -187,13 +208,13 @@ export function StartAgentForm({
         files={files}
         addContext={addContext}
         removeContext={removeContext}
-        controlBox={{ in: 'launcher', projectId, options, onChange: setOptions, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
+        controlBox={{ in: 'launcher', projectId, options, onChange: setOptions, worksIn: worksIn ?? undefined, pickWorksIn: pickPlace, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
         // The form's row of the menu's "This session", after the modules': what becomes of the work.
         setup={{
           said: setupSaid,
           lines: (
             <>
-              <AutoMenu publish={publishPick} levels={levels} onPublish={pick => updatePreferences({ publish: pick })} covers={autoCovers(noProject)} />
+              <AutoMenu publish={publishPick} levels={levels} onPublish={pickPublish} covers={autoCovers(noProject)} />
             </>
           ),
         }}
@@ -227,6 +248,18 @@ export function StartAgentForm({
               <OverviewSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
             ) : (
               <RunSetupSteps items={attention ?? []} projectId={projectId} onFixed={() => setFixed(n => n + 1)} />
+            )}
+            {/* Two sessions in one folder edit the same files, as two of the person's own would: said, never decided for them. */}
+            {place === 'folder' && worksIn?.others !== undefined && (
+              <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--color-background))] px-3 py-2 text-sm text-foreground">
+                <span className="flex min-w-0 flex-1 basis-64 items-start gap-2">
+                  <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+                  {worksIn.others === 1 ? 'Another session is working in the project’s folder.' : `${worksIn.others} other sessions are working in the project’s folder.`}
+                </span>
+                <Button type="button" size="sm" variant="outline" className="max-md:h-11" disabled={busy} onClick={() => setOptions(had => ({ ...had, 'git-branches': { ...had['git-branches'], worksIn: 'branch' } }))}>
+                  Use its own branch
+                </Button>
+              </div>
             )}
             {readiness?.warnings.map(warning => (
               <p key={warning} role="alert" className="flex items-start gap-2 rounded-lg bg-[color-mix(in_oklab,var(--color-warning)_8%,var(--color-background))] px-3 py-2 text-sm text-foreground">

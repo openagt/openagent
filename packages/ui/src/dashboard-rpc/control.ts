@@ -1,7 +1,7 @@
 import { agentLockKey, noteOnRun, sayToRun, startedElsewhere, type SteerResult } from '../dashboard/run-inbox.js'
 export type { SteerResult }
 import { openInApp, type OpenTarget, type OpenResult } from '../dashboard/open-in-app.js'
-import { contextPreferences, contextStartAgent, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
+import { contextPreferences, contextRun, contextStartAgent, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
 import { runRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
 import { isRunId } from '../store/index.js'
@@ -14,9 +14,9 @@ import type {
   StartAgentResult,
 } from '../dashboard/types.js'
 import type { Preferences } from '../registry.js'
-import { isPublishPick, pickedAct, type PublishPick } from '../publish-levels.js'
+import { isPublishPick, pickedAct, publishes, type PublishPick } from '../publish-levels.js'
 import { callerPerson } from '../team/caller.js'
-import { byField } from '@openagt/hooks'
+import { byField, worksInFolder } from '@openagt/hooks'
 
 // The write side behind the dashboard (#405, #1774). The daemon runs no agent, so every write here
 // reaches a run through its host (`run.host`, #2394), this computer's unless another host has the
@@ -73,6 +73,8 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   if (!cwd || !agentId || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
   const elsewhere = await startedElsewhere(projectId, agentId)
   if (elsewhere) return elsewhere
+  // Publishing pushes the run's own branch: one that works in the project's folder has only the person's.
+  if (publishes(level) && worksInFolder((await contextRun(projectId, agentId))?.options)) return { ok: false, error: 'This session works in the project’s folder: publishing takes a session on a branch of its own.' }
   // Who sent it goes with it, and who changed the session's "When it finishes" with it goes in its log.
   const by = callerPerson()
   if (level !== undefined) await noteOnRun(projectId, cwd, agentId, { act: pickedAct(level), ...byField(by) })

@@ -6,7 +6,7 @@ import { needsChrome, smoke } from './smoke.js'
 // Where the keyboard is, in a real browser (smoke.ts): jsdom keeps the focus on a disabled button,
 // so only a browser shows it dropped to the page.
 
-const { flow, start, runIn } = smoke()
+const { demo, flow, start, runIn } = smoke()
 
 /** The calls to one of the daemon's RPCs, each held unanswered until `answer`. */
 function hold(page: Page, name: string) {
@@ -193,6 +193,8 @@ test("a letter typed on the launcher's branch picker starts its search and picks
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
+    // Only a session on a branch of its own starts from one.
+    await demo().call('sendWorksIn', demo().project.id, 'branch')
     await page.reload()
     await openBoxMenu(page)
     await page.getByLabel('The agent starts from', { exact: true }).waitFor()

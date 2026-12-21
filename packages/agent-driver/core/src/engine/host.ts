@@ -7,9 +7,9 @@ import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
 import { pickedAgent } from '../agent-picks.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT } from '@openagt/hooks'
-import { dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
-import { listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { dropInFolder, dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
+import { listedRuns, liveCard, ownFolder, workedIn, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
@@ -39,8 +39,8 @@ import { stopLeft, type StopLeftDeps } from './left-running.js'
 export interface LocalHostDeps {
   spawnRun?: typeof spawnRun
   spawnResume?: typeof spawnResume
-  /** Whether a run on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named. */
-  ready?: (dir: string, driver: string | undefined, login?: string) => Promise<RunReadiness>
+  /** Whether a run on the coding agent `driver` (the distribution's first when none is named) can start here, working as `login` at the git host when one is named; one that `publishes` nothing needs no account there. */
+  ready?: (dir: string, driver: string | undefined, login?: string, publishes?: boolean) => Promise<RunReadiness>
   /** The account at the git host a run on `profile` works as when it names none: its profile's. */
   loginFor?: (dir: string, profile: string | undefined) => Promise<string | undefined>
   isAlive?: (pid: number) => boolean
@@ -69,7 +69,7 @@ const READY_KEPT_MS = 60_000
 const STARTING_MS = 30_000
 
 export function localHost(deps: LocalHostDeps = {}): RunHost {
-  const ready = deps.ready ?? ((dir, driver, login) => readyToRun(dir, driver, login !== undefined ? { login } : {}))
+  const ready = deps.ready ?? ((dir, driver, login, publishes) => readyToRun(dir, driver, { ...(login !== undefined ? { login } : {}), ...(publishes === false ? { publishes } : {}) }))
   const loginFor = deps.loginFor ?? (async (dir, profile) => profileLoginFor(dir, await runProfile(profile, await handedDownSettings())))
   const isAlive = deps.isAlive ?? isPidAlive
   const here = deps.host ?? hostname()
@@ -88,11 +88,11 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
    * Start asks anew whatever the launcher said.
    */
   const passed = new Map<string, { at: number; readiness: Promise<RunReadiness> }>()
-  const keptReady = (dir: string, driver: string | undefined): Promise<RunReadiness> => {
-    const key = JSON.stringify([dir, driver ?? null, callerNow() ?? null])
+  const keptReady = (dir: string, driver: string | undefined, publishes: boolean): Promise<RunReadiness> => {
+    const key = JSON.stringify([dir, driver ?? null, publishes, callerNow() ?? null])
     const known = passed.get(key)
     if (known && Date.now() - known.at < READY_KEPT_MS) return known.readiness
-    const entry = { at: Date.now(), readiness: ready(dir, driver) }
+    const entry = { at: Date.now(), readiness: ready(dir, driver, undefined, publishes) }
     passed.set(key, entry)
     const forget = () => {
       if (passed.get(key) === entry) passed.delete(key)
@@ -195,7 +195,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
         const agent = driver ?? (await firstAgent())
         if (agent !== undefined && (await namesRuns())) await naming().prepare(dir, agent)
       })().catch(() => {})
-      return keptReady(dir, driver)
+      return keptReady(dir, driver, !worksInFolder(given))
     },
 
     start: thenListedAnew(async ({ project, prompt, images, files, options: picked, title }) => {
@@ -208,7 +208,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       const driver = options['agent-driver']?.driver
       // A run is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
-      const readiness = await ready(dir, driver, login)
+      const readiness = await ready(dir, driver, login, !worksInFolder(options))
       if (readiness.problems.length > 0) throw new Error(readiness.problems.join(' '))
       const naming = await nameAsStarted(dir, prompt, driver, title)
       const name = nameHandOver(naming.title)
@@ -289,7 +289,9 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       const folder = await ownFolder(dir, run.id)
       const [live, record] = await Promise.all([folder !== undefined ? liveCard(folder.path, run.id) : undefined, findRun(dir, run.id).catch(() => undefined)])
       if (folder === undefined && !record) return undefined
-      return foundOf(standing(record, live) ?? {}, folder !== undefined ? { path: folder.path, branch: folder.branch } : undefined, here)
+      const card = standing(record, live) ?? {}
+      const inFolder = run.project !== undefined && workedIn(card) === 'folder'
+      return foundOf(card, inFolder ? { path: dir, branch: undefined } : folder !== undefined ? { path: folder.path, branch: folder.branch } : undefined, here)
     },
 
     events(run, signal) {
@@ -423,7 +425,7 @@ function placeOf(project: ProjectRef | undefined): string {
   return project?.dir ?? sessionsHome()
 }
 
-/** The folder a run works in: its checkout of the project, or a session's folder of its own. */
+/** The own folder of a run, which holds its live record: its checkout of the project, the folder in its place of a run that works in the project's own, or a session's folder. */
 export async function checkoutOf(dir: string, id: string): Promise<string> {
   const home = await sessionsHomeOf(dir)
   return home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
@@ -442,6 +444,8 @@ async function dropFolder(dir: string, id: string): Promise<void> {
     await rm(sessionFolder(home, id), { recursive: true, force: true })
     return
   }
+  // One that worked in the project's folder has no checkout: what it did there is the person's now, and stays.
+  if (await dropInFolder(dir, id, 'all')) return
   const checkout = worktreePath(dir, id)
   if (await stat(checkout).then(found => found.isDirectory(), () => false)) {
     const dropped = await discardWorktree(dir, checkout)
@@ -494,6 +498,13 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   if (!project && (branches.base !== undefined || branches.branch !== undefined || options.github?.prBase !== undefined || options.skills?.project !== undefined)) {
     throw new Error('A session with no project has no git: no branch to start from or work on, and no project skills.')
   }
+  if (branches.worksIn !== undefined && branches.worksIn !== 'folder' && branches.worksIn !== 'branch') throw new Error("A run works in the project's folder or on a branch of its own.")
+  if (worksInFolder(options)) {
+    if (!project) throw new Error('A session with no project has no project folder to work in.')
+    if (branches.branch !== undefined || branches.base !== undefined) throw new Error("A session that works in the project's folder is on the branch the folder has out: it starts from no other.")
+    if (options.publish !== undefined && options.publish !== 'commit') throw new Error("A session that works in the project's folder publishes nothing: publishing takes a branch of its own.")
+    if (options.skills?.project !== undefined && options.skills.project !== 'all') throw new Error("A session that works in the project's folder has all of the project's skills: leaving some out takes a branch of its own.")
+  }
   if (branches.branch !== undefined && branches.base !== undefined) throw new Error('A run given a branch to work on starts from no other.')
   if (options.github?.account !== undefined && !/^\S+$/.test(options.github.account)) throw new Error('An account is named by its login.')
   // The branch a pull request goes into ends up on the run's command line: only a branch name goes there.
@@ -518,6 +529,7 @@ function asked(options: RunOptions): Omit<AskedRun, 'prompt'> {
     ...(options.publish !== undefined ? { publish: options.publish } : {}),
     ...(branches.base !== undefined ? { base: branches.base } : {}),
     ...(branches.branch !== undefined ? { branch: branches.branch } : {}),
+    ...(branches.worksIn === 'folder' ? { inFolder: true as const } : {}),
     ...(branches.repos !== undefined && branches.repos.length > 0 ? { repos: branches.repos } : {}),
     ...(branches.projects !== undefined && branches.projects.length > 0 ? { projects: branches.projects } : {}),
     ...(options.github?.prBase !== undefined ? { prBase: options.github.prBase } : {}),

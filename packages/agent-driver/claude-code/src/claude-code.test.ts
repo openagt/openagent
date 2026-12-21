@@ -619,6 +619,21 @@ test('ClaudeCodeDriver builds correct CLI args (permission mode, system, model)'
   assert.ok(captured.includes('claude-haiku-4-5-20251001'))
 })
 
+test("ClaudeCodeDriver gives the CLI the folder of a session's skills, in every conversation, and none when they are where it starts", async () => {
+  const captured: string[][] = []
+  const spawn: SpawnLike = (cmd, args) => {
+    captured.push([...args])
+    return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok', session_id: 's-1' })])(cmd, args, { cwd: '/ws', env: {} })
+  }
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', skillsFolder: '/ws/.branches/agent-r1' })
+  await session.prompt('go')
+  await session.prompt('go on', { resume: true })
+  for (const args of captured) assert.equal(args[args.indexOf('--add-dir') + 1], '/ws/.branches/agent-r1')
+  assert.equal(captured.length, 2)
+  await (await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws' })).prompt('go')
+  assert.ok(!captured[2]!.includes('--add-dir'))
+})
+
 test('ClaudeCodeDriver tells the CLI how hard to think when the caller asked, and says nothing when it did not', async () => {
   const run = async (effort?: string): Promise<string[]> => {
     let captured: string[] = []

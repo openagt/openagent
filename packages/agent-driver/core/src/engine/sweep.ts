@@ -1,6 +1,6 @@
 import { readFile, stat } from 'node:fs/promises'
 import { uptime } from 'node:os'
-import { listSessionFolders, nodeGitRunner, sessionFolder, sessionsHomeOf, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
+import { dropInFolder, isInFolder, listSessionFolders, nodeGitRunner, sessionFolder, sessionsHomeOf, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { listRuns, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
@@ -110,6 +110,14 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     // A run waiting for its answer, or paused while OpenAgent restarted, goes on in its checkout.
     if (card.status === 'waiting' || card.status === 'paused') {
       result.kept.push({ id: card.id, reason: card.status })
+      continue
+    }
+    // One that worked in the project's folder has no checkout to judge, and what it did there is the person's: its own
+    // folder, with its record saved by now, goes once it has had no message for a while.
+    if (await isInFolder(repo, entry.agentId)) {
+      const saved = recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)
+      if (saved && !endedLately(card, now()) && (await dropInFolder(repo, entry.agentId, 'unused'))) result.reclaimed.push(card.id)
+      else result.kept.push({ id: card.id, reason: 'next-message' })
       continue
     }
     const pr = card.pr

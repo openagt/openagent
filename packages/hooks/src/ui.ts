@@ -5,7 +5,7 @@
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions } from './run.js'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from './run.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -313,6 +313,15 @@ export interface UiControlSaid {
   warn?: boolean
 }
 
+/** Where the run a launcher's picks start would work. */
+export interface UiWorksIn {
+  place: WorksIn
+  /** Why the run gets a branch of its own whatever is picked, in words for the person: there is no choice then. */
+  why?: string
+  /** How many other sessions are at work in the project's folder now; absent for none. */
+  others?: number
+}
+
 /** What a control under the message box is given: the box it is in, the run options picked there, and how it changes them. */
 export interface UiComposerControlProps {
   in: UiComposerIn
@@ -330,6 +339,10 @@ export interface UiComposerControlProps {
   options: RunOptions
   /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
   recorded?: RunOptions
+  /** In the launcher: where the run these picks start would work, once read; none where there is nothing to say of it (no project, another host). */
+  worksIn?: UiWorksIn
+  /** In the launcher: where every next session of the project works. */
+  pickWorksIn?(place: WorksIn): void
   /** Change the options picked, whole: the next run's, the next message's in a session's box, the profile's in its editor. */
   onChange(options: RunOptions): void
   /** A start or a send is under way: the control takes no pick. */
