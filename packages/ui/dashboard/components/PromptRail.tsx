@@ -16,13 +16,12 @@ import { useMessageScroller } from './ui/message-scroller.js'
 // while nobody is on the rail, it follows the message being read. The arrows over and under
 // the rail go to the message before and after the one being read. With the keyboard on it, ↑ and ↓
 // go through the messages, Home and End to the first and the last, Enter jumps, Esc closes the
-// card. Not on a touch screen (a phone): there is no pointer to hover it with. Where the chat
-// leaves room at its left the rail always stands there; in a narrow chat it shows under the pointer.
+// card. Not on a touch screen (a phone): there is no pointer to hover it with. It always stands in
+// the room the chat leaves at its left, however narrow (#2990): beside the chat's column where
+// there is room, at the chat's edge where there is not.
 // A long session's chat opens on its end: the rail names its every message from the start all the
 // same, and a jump to one whose row is not read yet reads the lines back to it, then goes there.
 
-/** The room at the chat's left from which the rail always stands, in pixels. */
-const STANDING_ROOM = 48
 /** Where the rail's box stands from the chat's left edge, with the room for it, and how wide it is. */
 const RAIL_LEFT = 24
 const RAIL_WIDTH = 40
@@ -35,14 +34,14 @@ const CARD_LINE = 20
 const CARD_REST = 180
 
 /**
- * Where the rail's box stands and how wide it takes the pointer, for the room at the chat's left: no wider than that
- * room, so the chat's words beside it can be selected, until the pointer or the keyboard is on it (`open`).
+ * Where the rail's box stands and how wide it takes the pointer, for the room at the chat's left: at the chat's edge
+ * where that room is narrow; no wider than the room, so its dashes stay clear of the chat's words and those can be
+ * selected, until the pointer or the keyboard is on it (`open`).
  */
 function boxAt(room: number, open: boolean): { left: number; width: number } {
   const gutter = Number.isFinite(room) ? Math.max(0, Math.floor(room)) : 0
-  const narrow = gutter < RAIL_LEFT + ARROWS_REACH
-  if (open) return { left: narrow ? 0 : RAIL_LEFT, width: RAIL_WIDTH }
-  return narrow ? { left: 0, width: Math.min(8, gutter) } : { left: RAIL_LEFT, width: Math.min(RAIL_WIDTH, gutter - RAIL_LEFT) }
+  const left = gutter < RAIL_LEFT + ARROWS_REACH ? 0 : RAIL_LEFT
+  return { left, width: open ? RAIL_WIDTH : Math.min(RAIL_WIDTH, gutter - left) }
 }
 
 /** Where the chat is read: its view under the page's top bar and above the message box, each as the viewport's scroll padding says it. */
@@ -158,7 +157,6 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
   const before = current !== null ? (items[current - 1] ?? null) : null
   const after = current !== null ? (items[current + 1] ?? null) : null
   const { left, width } = boxAt(room, open)
-  const standing = room >= STANDING_ROOM
   const dashes = dashesHeight(count)
   const overflows = height > 0 && dashes > height
 
@@ -198,12 +196,8 @@ export function PromptRail({ items, viewport, byHand, readBack }: {
     <div
       ref={area}
       data-testid="prompt-rail"
-      data-standing={standing || undefined}
       data-current={current ?? undefined}
-      className={cn(
-        'pointer-events-none absolute inset-x-0 top-(--chat-top,0px) bottom-(--chat-bottom,0px) z-20 select-none pointer-coarse:hidden',
-        !standing && 'opacity-0 transition-opacity duration-100 hover:opacity-100 focus-within:opacity-100',
-      )}
+      className="pointer-events-none absolute inset-x-0 top-(--chat-top,0px) bottom-(--chat-bottom,0px) z-20 select-none pointer-coarse:hidden"
     >
       <div
         ref={box}

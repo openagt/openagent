@@ -104,12 +104,11 @@ describe("a session's jump list (#2503)", () => {
     expect(screen.getByTestId('prompt-rail').querySelectorAll('[data-rail-strip]')).toHaveLength(3)
   })
 
-  test('is hidden on a touch screen, and shows under the pointer only where the chat leaves no room at its left', () => {
+  test('is hidden on a touch screen, and shown with a pointer however little room the chat leaves at its left (#2990)', () => {
     render(<EventList events={[start('one'), start('two')]} stick={false} />)
     const rail = screen.getByTestId('prompt-rail')
     expect(rail.className).toContain('pointer-coarse:hidden')
-    // No layout here: the chat has no room at its left.
-    expect(rail.dataset['standing']).toBeUndefined()
-    expect(rail.className).toContain('opacity-0')
+    // No layout here: the chat has no room at its left, and the rail is not hidden for it.
+    expect(rail.className).not.toMatch(/opacity-0/)
   })
 })

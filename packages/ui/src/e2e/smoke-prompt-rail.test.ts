@@ -35,7 +35,6 @@ test("the jump list at a session's left: a dash per message, its card under the 
     }
 
     const rail = page.getByTestId('prompt-rail')
-    assert.equal(await rail.getAttribute('data-standing'), 'true', 'the chat leaves room at its left: the rail stands there')
     assert.equal(await rail.locator('[data-rail-strip]').count(), TASKS.length)
     const jump = rail.getByRole('button', { name: /^Jump to message/ })
     const at = (await jump.boundingBox())!
@@ -85,5 +84,27 @@ test("the jump list at a session's left: a dash per message, its card under the 
     await page.waitForTimeout(800)
     const second = await rowTop(page, TASKS[1]!)
     assert.ok(second >= chatTop && second <= chatTop + 48, `the second message stands under the top bar (${second}px)`)
+
+    // A narrow chat (#2990), as on a laptop with the Activity panel open: the dashes stand in the little room at its left all the same, clear of its words.
+    await page.mouse.move(at.x + 400, at.y)
+    await page.setViewportSize({ width: 1100, height: 560 })
+    await page.waitForTimeout(500)
+    const narrow = await page.evaluate<{ opacity: string; room: number; box: number; dash: { left: number; right: number } }>(`(() => {
+      const view = document.querySelector('[aria-label="Agent output"]')
+      const edge = view.getBoundingClientRect().left
+      const column = view.querySelector('[data-slot="message-scroller-content"]')
+      const words = column.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(column).paddingLeft)
+      const box = document.querySelector('[data-testid="prompt-rail-box"]').getBoundingClientRect()
+      const dash = document.querySelector('[data-rail-strip]').getBoundingClientRect()
+      return {
+        opacity: getComputedStyle(document.querySelector('[data-testid="prompt-rail"]')).opacity,
+        room: Math.round(words - edge),
+        box: Math.round(box.right - edge),
+        dash: { left: Math.round(dash.left - edge), right: Math.round(dash.right - edge) },
+      }
+    })()`)
+    assert.ok(narrow.room > 0 && narrow.room < 48, `the chat leaves little room at its left (${JSON.stringify(narrow)})`)
+    assert.equal(narrow.opacity, '1', 'the rail is shown, not only under the pointer')
+    assert.ok(narrow.dash.left >= 0 && narrow.dash.right <= narrow.box && narrow.box <= narrow.room, `the dashes stand in the room, clear of the words (${JSON.stringify(narrow)})`)
   })
 })

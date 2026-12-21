@@ -250,15 +250,26 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
   // which they meet: up to the feed's first when the page shows an earlier one (an ended run's
   // record, read apart from the feed).
   const reading = useRef<string | null>(null)
+  // A read asked for while another is under way, the furthest back of them: asked once that one ends. A jump to a message
+  // not read yet is not lost to the batch the chat's top asked for as it came in sight (#2990).
+  const asked = useRef<{ key: string; before: number } | null>(null)
   const loadOlder = useCallback(
-    (before: number) => {
-      if (!projectId || !agentId || key === null || reading.current === key) return
+    function loadOlder(before: number): void {
+      if (!projectId || !agentId || key === null) return
+      if (reading.current === key) {
+        if (asked.current?.key !== key || before < asked.current.before) asked.current = { key, before }
+        return
+      }
       reading.current = key
       setOlderFor(key)
       const mine = page.current.key === key ? page.current.window : NO_WINDOW
       const done = (): void => {
         if (reading.current === key) reading.current = null
         setOlderFor(was => (was === key ? null : was))
+        const next = asked.current
+        asked.current = null
+        // Still before the lines held: a batch read meanwhile did not reach it.
+        if (next?.key === key && page.current.key === key && next.before < page.current.window.from) loadOlder(next.before)
       }
       void onAgentBefore(projectId, agentId, before, mine.events.length > 0 && mine.from > before ? mine.from : undefined).then(
         batch => {
