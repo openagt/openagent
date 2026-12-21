@@ -1303,7 +1303,7 @@ function HistoryRow({
       ? {
           onContextMenu: (event: ReactMouseEvent) => {
             event.preventDefault()
-            onMenu(new DOMRect(event.clientX, event.clientY))
+            onMenu({ box: new DOMRect(event.clientX, event.clientY), align: 'start' })
           },
         }
       : {}),
@@ -1371,7 +1371,7 @@ function HistoryRow({
           data-row-menu={menu.id}
           onPointerEnter={onMenuNear}
           onFocus={onMenuNear}
-          onClick={event => onMenu(event.currentTarget.getBoundingClientRect())}
+          onClick={event => onMenu({ box: event.currentTarget.getBoundingClientRect(), align: 'end' })}
           className={cn(
             buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
             MENU_TRIGGER_OPEN_CLASS,

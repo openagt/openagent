@@ -193,8 +193,15 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
   return { items, overlay }
 }
 
-/** Where a row's menu opens: under its ⋯, or at the pointer for a right-click; a box as it was at the press, since the list may move under the open menu. */
-export type MenuAt = DOMRect
+/**
+ * Where a row's menu opens: by its ⋯, their right edges on one line, so it stays over the sidebar and clear
+ * of the page (as claude.ai's); or from the pointer on, for a right-click. A box as it was at the press,
+ * since the list may move under the open menu.
+ */
+export interface MenuAt {
+  box: DOMRect
+  align: 'start' | 'end'
+}
 
 /**
  * The menu of a session's row in the sidebar: one for the whole list, opened for the row pressed, as
@@ -222,7 +229,7 @@ export function SessionRowMenu({
   return (
     <>
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
-        <DropdownMenuContent aria-label={`${of.name}, session actions`} align="start" sideOffset={4} anchor={{ getBoundingClientRect: () => at }} finalFocus={returnTo} className="min-w-[14rem]">
+        <DropdownMenuContent aria-label={`${of.name}, session actions`} align={at.align} sideOffset={4} anchor={{ getBoundingClientRect: () => at.box }} finalFocus={returnTo} className="min-w-[14rem]">
           {menu.items}
         </DropdownMenuContent>
       </DropdownMenu>

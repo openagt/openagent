@@ -37,6 +37,13 @@ test("a session is pinned from the ⋯ of its row, stays pinned over a reload, a
     await drawnAt(page, 'log', '1', 'under the pointer it shows the ⋯')
     const at = page.url()
     await dots(logged).click()
+    // It opens to the left of the ⋯, over the sidebar and not the page: their right edges on one line, once it has come in.
+    const menu = page.getByRole('menu')
+    await menu.waitFor()
+    await page.waitForTimeout(400)
+    const [menuBox, dotsBox] = [await menu.boundingBox(), await dots(logged).boundingBox()]
+    assert.ok(menuBox && dotsBox)
+    assert.ok(Math.abs(menuBox.x + menuBox.width - (dotsBox.x + dotsBox.width)) <= 1, `the menu ends at ${menuBox.x + menuBox.width}, the ⋯ at ${dotsBox.x + dotsBox.width}`)
     await item(page, 'Pin').click()
     const pinned = rowIn(page, 'pinned')
     await pinned.waitFor()
