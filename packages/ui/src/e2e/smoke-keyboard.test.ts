@@ -249,6 +249,24 @@ test("with Vimium, one Esc in the box's menu search shuts it and gives the caret
   })
 })
 
+test('with Vimium, one Esc in the message box shuts Session setup opened by a click beside it, and the box gets the caret back (#2983)', needsChrome, async () => {
+  await flow('vimium-box-menu-by-click', async page => {
+    await page.addInitScript(VIMIUM)
+    await page.reload()
+    const button = boxMenuButton(page)
+    const setup = page.getByRole('dialog', { name: 'Session setup' })
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await button.filter({ hasText: 'Opus 5.5 Medium' }).waitFor()
+    await button.click()
+    await setup.waitFor()
+    await page.waitForTimeout(300)
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+    await page.keyboard.press('Escape')
+    await setup.waitFor({ state: 'hidden' })
+    await page.waitForFunction(`document.activeElement?.closest('[contenteditable]') != null`)
+  })
+})
+
 test('with Vimium, an Esc in the message box only leaves it, as Vimium does: no Esc reaches the page', needsChrome, async () => {
   await flow('vimium-message-box', async page => {
     await page.addInitScript(VIMIUM)
