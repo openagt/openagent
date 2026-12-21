@@ -19,9 +19,10 @@ vi.mock('../rpc/control.js', () => ({
 // The editor picker (#727) lives in the menu's editor submenu; stub the preference store and the
 // detected-editors read so the tests drive a fixed set.
 const updatePreferences = vi.hoisted(() => vi.fn())
-let prefs: { editor?: string } = {}
+const pinRun = vi.hoisted(() => vi.fn())
+let prefs: { editor?: string; pinnedRuns?: string[] } = {}
 let detectedEditors: { bin: string; label: string }[] = []
-vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs, updatePreferences }))
+vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs, usePreferencesLoaded: () => true, updatePreferences, pinRun }))
 vi.mock('../lib/editors.js', () => ({ useDetectedEditors: () => detectedEditors }))
 
 const { AgentActionsMenu } = await import('./AgentActionsMenu.js')
@@ -51,7 +52,31 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     openMenu()
     // No retained worktree here, so the folder item names the project root it will actually open.
     await waitFor(() => expect(screen.getByText('Open on GitHub')).toBeTruthy())
-    expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent!.trim())).toEqual(['Pin', 'Copy link', 'Open project folder', 'Open in editor', 'Open on GitHub', 'Delete session…'])
+  })
+
+  test('Pin pins the session, and Unpin takes its pin off', async () => {
+    prefs = { pinnedRuns: ['run-0'] }
+    render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Pin'))
+    expect(pinRun).toHaveBeenLastCalledWith('run-1', true)
+    cleanup()
+    prefs = { pinnedRuns: ['run-0', 'run-1'] }
+    render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Unpin'))
+    expect(pinRun).toHaveBeenLastCalledWith('run-1', false)
+  })
+
+  test("Copy link copies the whole address of the session's page, and says so", async () => {
+    const writeText = vi.fn(async () => {})
+    Object.assign(navigator, { clipboard: { writeText } })
+    render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Copy link'))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p1/run-1`)
+    expect(await screen.findByText('Copied')).toBeTruthy()
   })
 
   test('opening the folder addresses this session, whichever checkout it resolves to', async () => {

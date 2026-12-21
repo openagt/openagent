@@ -139,6 +139,8 @@ export async function sendDeleteAgent(projectId: string, agentId: string): Promi
       const host = await runHostOf(run)
       if (!host.delete) return { ok: false, error: `A session on ${host.label} is not deleted from here.` }
       await host.delete(run)
+      // Its pin goes with it, whoever pinned it; one that could not be written is no reason to say the session is still there.
+      await contextPreferences().unpinDeleted(agentId).catch(() => {})
       return { ok: true }
     } catch (err) {
       return { ok: false, error: errorMessage(err) }

@@ -8,6 +8,8 @@ import {
   registryPath,
   writePreferences,
   patchPreferences,
+  pinRun,
+  PINNED_MOST,
   REGISTRY_FILE,
   REGISTRY_FILE_MODE,
   type Preferences,
@@ -174,6 +176,24 @@ test('the sidebar\'s order keeps only the orders it offers; the default, by crea
   assert.deepEqual(await stored({ recentsPerson: false, recentsAgent: 'yes', recentsGroup: 'state' }), { recentsPerson: false })
   assert.deepEqual(await stored({ recentsGroup: 'none' }), { recentsGroup: 'none' })
   assert.deepEqual(await stored({ recentsGroup: 'project' }), { recentsGroup: 'project' })
+})
+
+test('the pinned sessions are kept in the order they were pinned, each once and by a run\'s id, and none is stored as nothing', async () => {
+  const fs = memFs()
+  assert.deepEqual(await patchPreferences({ pinnedRuns: ['b', 'a', 'b', '../etc', 3] as string[] }, ENV, fs), { pinnedRuns: ['b', 'a'] })
+  assert.deepEqual(await readPreferences(ENV, fs), { pinnedRuns: ['b', 'a'] })
+  assert.deepEqual(await patchPreferences({ pinnedRuns: [] }, ENV, fs), {})
+})
+
+test('a pin is put among the ones stored, whatever the page that sent it had; two at once both stay, the oldest going past the most kept', async () => {
+  const fs = memFs()
+  await Promise.all([pinRun('a', true, ENV, fs), pinRun('b', true, ENV, fs)])
+  assert.deepEqual(await readPreferences(ENV, fs), { pinnedRuns: ['a', 'b'] })
+  assert.deepEqual(await pinRun('a', true, ENV, fs), { pinnedRuns: ['a', 'b'] }, 'pinned already, it keeps its place')
+  assert.deepEqual(await pinRun('a', false, ENV, fs), { pinnedRuns: ['b'] })
+  for (let at = 0; at < PINNED_MOST; at++) await pinRun(`r${at}`, true, ENV, fs)
+  const kept = (await readPreferences(ENV, fs)).pinnedRuns!
+  assert.deepEqual([kept.length, kept[0], kept.at(-1)], [PINNED_MOST, 'r0', `r${PINNED_MOST - 1}`])
 })
 
 test('patchPreferences merges only the keys it is given (#1148)', async () => {

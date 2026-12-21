@@ -5,7 +5,7 @@ import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs
 import { hostname, tmpdir } from 'node:os'
 import { sendStop, sendMessage } from './control.js'
 import { callModule } from './module-calls.js'
-import { LISTED_INTENT_CHARS, onAgents, onWaiting } from './reads.js'
+import { LISTED_INTENT_CHARS, onAgents, onSessionMenu, onWaiting } from './reads.js'
 import { listTestProject } from '../test-projects.js'
 import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
 import { projectDataDir } from '@openagt/store-filesystem'
@@ -319,6 +319,24 @@ test("a project's list sends each run as its row reads it, and the run open on t
     const open = await row(other)
     assert.equal(open?.intent, prompt)
     assert.deepEqual(open?.options, options)
+  } finally {
+    ctx.restore()
+    await rm(ctx.dir, { recursive: true, force: true })
+  }
+})
+
+test("a session's menu is told what its row in a list is not: its agent session, and whether it kept a folder of its own; nothing for a run that is not there", async () => {
+  const session = { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false }
+  const update = { kind: 'session-update', sessionId: 's-1', sessionLink: 'https://claude.ai/code/s-1' }
+  const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'elsewhere' }, { status: 'done', diary: [session, update, { kind: 'ended', status: 'done' }] })
+  try {
+    const facts = await onSessionMenu(ctx.projectId, ctx.agentId)
+    assert.equal(facts?.session?.sessionId, 's-1')
+    assert.equal(facts?.session?.sessionLink, 'https://claude.ai/code/s-1')
+    assert.equal(facts?.ownFolder, true)
+    assert.equal(await onSessionMenu(ctx.projectId, '2020-01-01T00-00-00-000Z'), null)
+    assert.equal(await onSessionMenu(ctx.projectId, '../../etc'), null)
+    assert.equal(await onSessionMenu('no-such-project', ctx.agentId), null)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })

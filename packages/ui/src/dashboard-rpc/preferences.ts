@@ -1,3 +1,4 @@
+import { isRunId } from '../agent-id.js'
 import { contextPreferences } from './context.js'
 import { detectEditors, type EditorInfo } from '../dashboard/open-in-app.js'
 import type { Preferences } from '../registry.js'
@@ -42,6 +43,16 @@ export async function patchPreferences(patch: Preferences): Promise<PatchPrefere
   // Typed error rather than a rejection, like `savePreferences` — one shape for every failure.
   try {
     return { ok: true, preferences: await contextPreferences().patch(patch) }
+  } catch {
+    return { ok: false, error: 'failed to save preferences' }
+  }
+}
+
+/** Pin a session, or take its pin off, among the ones the caller has stored; answers as {@link patchPreferences} does. */
+export async function pinSession(agentId: string, pinned: boolean): Promise<PatchPreferencesResult<Preferences>> {
+  if (typeof agentId !== 'string' || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
+  try {
+    return { ok: true, preferences: await contextPreferences().pin(agentId, pinned === true) }
   } catch {
     return { ok: false, error: 'failed to save preferences' }
   }

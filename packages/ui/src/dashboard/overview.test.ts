@@ -107,6 +107,13 @@ test('buildRecentAgents keeps a run at work past the limit, however long ago it 
   assert.deepEqual(recent.at(-1), { projectId: 'session', projectName: '', agent: working })
 })
 
+test('buildRecentAgents keeps a pinned run past the limit, in its place by when it started', async () => {
+  const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
+  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, pinned: ['r3', 'r39', 'gone'] }, 30)
+  assert.equal(recent.length, 31)
+  assert.equal(recent.at(-1)!.agent.id, 'r3')
+})
+
 test('buildRecentAgents tolerates a project whose runs cannot be read', async () => {
   const recent = await buildRecentAgents([project('ok', '/ok'), project('bad', '/bad')], {
     agents: async ({ path }) => {

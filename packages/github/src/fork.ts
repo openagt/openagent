@@ -167,15 +167,33 @@ export async function mayWrite(repo: string, cwd: string, gh: GhRunner, env?: Re
 /**
  * The session checkout at `cwd` pushes to `repo` (`owner/repo`), by its own config (`git config
  * --worktree`), never the project's shared one. A push address there is one more of origin's, all
- * of which git pushes to: one the shared config has is set aside first, by an empty value (git 2.46).
+ * of which git pushes to: one the shared config has is set aside first, by an empty value. A git
+ * older than 2.46 reads that value as one more address: there the checkout rewrites the shared
+ * address to `repo`'s instead (`url.<repo>.insteadOf`), which its fetches from that address follow too.
  */
 async function pushTo(cwd: string, git: GitRunner, repo: string): Promise<void> {
+  const to = `https://github.com/${repo}.git`
+  const own = (...args: string[]): Promise<string> => git(['config', '--worktree', ...args], cwd)
+  const lines = (out: string): string[] => out.split('\n').filter(line => line !== '')
   await git(['config', 'extensions.worktreeConfig', 'true'], cwd)
-  await git(['config', '--worktree', '--unset-all', 'remote.origin.pushurl'], cwd).catch(() => undefined)
-  const shared = (await git(['config', '--local', '--get-all', 'remote.origin.pushurl'], cwd).catch(() => '')).trim()
-  if (shared) await git(['config', '--worktree', '--add', 'remote.origin.pushurl', ''], cwd)
-  await git(['config', '--worktree', '--add', 'remote.origin.pushurl', `https://github.com/${repo}.git`], cwd)
+  await own('--unset-all', 'remote.origin.pushurl').catch(() => undefined)
+  const rewrites = lines(await own('--name-only', '--get-regexp', REWRITES).catch(() => ''))
+  for (const key of new Set(rewrites)) await own('--unset-all', key)
+  const shared = lines(await git(['config', '--local', '--get-all', 'remote.origin.pushurl'], cwd).catch(() => ''))
+  if (shared.length > 0) await own('--add', 'remote.origin.pushurl', '')
+  await own('--add', 'remote.origin.pushurl', to)
+  if (shared.length === 0 || (await git(['remote', 'get-url', '--push', '--all', 'origin'], cwd)).trim().split('\n').length === 1) return
+  await own('--unset-all', 'remote.origin.pushurl')
+  const elsewhere = shared.filter(url => homeUrlFromRemote(url)?.toLowerCase() !== `https://github.com/${repo}`.toLowerCase())
+  // git rewrites every address that starts with the one named: origin's own would then be read from `repo` too.
+  const read = (await git(['config', '--get', 'remote.origin.url'], cwd)).trim()
+  const both = elsewhere.find(url => read.startsWith(url))
+  if (both !== undefined) throw new Error(`the project's git config sets ${both} as origin's push address, which a git older than 2.46 cannot set aside for one session: update git, or run \`git config --unset-all remote.origin.pushurl\` in the project's folder`)
+  for (const url of new Set(elsewhere)) await own('--add', `url.${to}.insteadOf`, url)
 }
+
+/** The rewrites {@link pushTo} writes, by their config key: of an address to one repository's on GitHub. */
+const REWRITES = '^url\\.https://github\\.com/[^/]+/[^/]+\\.git\\.insteadof$'
 
 /**
  * Whether `cwd` is a checkout of a session's own, not the project's folder: its checkout of the
