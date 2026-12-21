@@ -3,9 +3,10 @@ import { act, renderHook } from '@testing-library/react'
 import type { AgentMeta } from '../../src/index.js'
 
 const onAgents = vi.hoisted(() => vi.fn())
-vi.mock('../rpc/reads.js', () => ({ onAgents }))
+const onRecentAgents = vi.hoisted(() => vi.fn())
+vi.mock('../rpc/reads.js', () => ({ onAgents, onRecentAgents }))
 
-const { useAgents } = await import('./use-agents.js')
+const { useAgents, useRecentAgents } = await import('./use-agents.js')
 const { forgetRemembered } = await import('./use-async.js')
 
 const agents = (id: string): AgentMeta[] => [{ id, status: 'done' } as AgentMeta]
@@ -178,5 +179,31 @@ describe('useAgents', () => {
     await settle()
     await settle(1900)
     expect(onAgents).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useRecentAgents', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    onRecentAgents.mockReset()
+    forgetRemembered()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  test('asked for more, it reads that many at once, and keeps what it shows until they are in', async () => {
+    const pooled = (count: number) => Array.from({ length: count }, (_, at) => ({ projectId: 'p', projectName: 'p', agent: { id: `r${at}`, status: 'done' } as AgentMeta }))
+    const none = { id: null, projectId: null, at: 0 }
+    onRecentAgents.mockImplementation(async (limit: number) => pooled(limit))
+    const { result, rerender } = renderHook(({ limit, pinned }) => useRecentAgents(true, none, limit, pinned), { initialProps: { limit: 50, pinned: [] as string[] } })
+    await settle()
+    expect(result.current.recentAgents).toHaveLength(50)
+    rerender({ limit: 75, pinned: [] })
+    expect(onRecentAgents).toHaveBeenLastCalledWith(75, [])
+    expect([result.current.recentAgents.length, result.current.state]).toEqual([50, 'fresh'])
+    await settle()
+    expect(result.current.recentAgents).toHaveLength(75)
+    // A session pinned is asked for at once too, however old.
+    rerender({ limit: 75, pinned: ['old'] })
+    expect(onRecentAgents).toHaveBeenLastCalledWith(75, ['old'])
   })
 })

@@ -179,21 +179,21 @@ export function onOverview(): Promise<Overview> {
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
-/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail, with the ones the person pinned (`pinned`, by id) however old. */
-export async function onRecentAgents(pinned: string[] = []): Promise<RecentAgent[]> {
-  return pooledRuns(undefined, pinned)
+/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail: the newest `limit`, every one at work, and the ones the person pinned (`pinned`, by id). */
+export async function onRecentAgents(limit: number, pinned: string[] = []): Promise<RecentAgent[]> {
+  return pooledRuns(limit, pinned)
 }
 
 /** Every run of every project and the sessions with no project, newest first, each in the few fields the jump finds it by and marks it with. */
 export async function onAllAgents(): Promise<FoundAgent[]> {
-  return (await pooledRuns(Infinity)).map(({ projectId, projectName, agent: { id, status, title, intent, branch, pr, prTitle, startedAt } }) => ({
+  return (await pooledRuns()).map(({ projectId, projectName, agent: { id, status, title, intent, branch, pr, prTitle, startedAt } }) => ({
     projectId,
     projectName,
     agent: { id, status, startedAt, ...(title !== undefined ? { title } : {}), ...(intent !== undefined ? { intent } : {}), ...(branch !== undefined ? { branch } : {}), ...(pr !== undefined ? { pr } : {}), ...(prTitle !== undefined ? { prTitle } : {}) },
   }))
 }
 
-/** The runs of every project, as each project's own list shows them: the newest `limit`, and the `pinned` ones. */
+/** The runs of every project, as each project's own list shows them: the newest `limit` every one at work and the `pinned` ones, or all of them. */
 async function pooledRuns(limit?: number, pinned: string[] = []): Promise<RecentAgent[]> {
   return withProjects(projects =>
     buildRecentAgents(

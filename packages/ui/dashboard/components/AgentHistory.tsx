@@ -18,7 +18,8 @@ import { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/
 import { usePinnedRuns } from '../lib/pinned-runs.js'
 import { readSessionMenuAhead } from '../lib/session-menu-facts.js'
 import { SessionRowMenu, type MenuAt } from './SessionMenu.js'
-import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from '../lib/recents-sort.js'
+import { LOG_PAGE, useEndReached, useLogShown } from '../lib/log-shown.js'
+import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, firstRows, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from '../lib/recents-sort.js'
 import { useGlide } from '../lib/glide.js'
 import { useRailScroll } from '../lib/rail-scroll.js'
 import { useProjectLabel } from '../lib/project-labels.js'
@@ -105,6 +106,7 @@ export function AgentHistory({
   recentAgents,
   onSelectRecent,
   onDeleted = () => {},
+  onRecentShown = () => {},
   projects = [],
   onNewAgentInProject,
   startTick = 0,
@@ -189,6 +191,8 @@ export function AgentHistory({
   onSelectRecent?: (projectId: string, agentId: string) => void
   /** Told after a session is deleted from its row's menu, so the shell can leave its page and read the lists again. */
   onDeleted?: (projectId: string, agentId: string) => void
+  /** Told how many of `recentAgents` the Log shows, as it is scrolled: the shell reads that many, and the next ones. */
+  onRecentShown?: (shown: number) => void
   /** Every registered project, so "New" knows whether to add one, start in the only one, or pick. */
   projects?: ProjectSummary[]
   /** Start a new session in a project (its launcher). */
@@ -332,6 +336,14 @@ export function AgentHistory({
   // from the button beside "Log", all off until asked for. One project's list has no projects to cut it by.
   const show: Showing = { person: preferences.recentsPerson === true, agent: preferences.recentsAgent === true }
   const groups = groupRuns(logged, groupBy === 'project' && !crossProject ? 'state' : groupBy, order)
+  // The first rows alone are drawn, and more as the Log is scrolled to its end (`log-shown.ts`).
+  const inOrder = groups.flatMap(group => group.rows)
+  const { shown, more } = useLogShown(crossProject ? 'every project' : `project:${listOf}`, inOrder.findIndex(row => row.active))
+  const moreRows = inOrder.length > shown
+  const logEnd = useRef<HTMLDivElement>(null)
+  useEndReached(logEnd, shown, moreRows, more)
+  const recentShown = crossProject ? shown : LOG_PAGE
+  useEffect(() => onRecentShown(recentShown), [recentShown]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const hasRecents = rows.length > 0 || showOptimistic
 
@@ -658,7 +670,7 @@ export function AgentHistory({
                               />
                             </SidebarMenuItem>
                           )}
-                          {groups.map(group => (
+                          {firstRows(groups, shown).map(group => (
                             <Fragment key={group.label ?? ''}>
                               {group.label !== undefined && (
                                 <SidebarMenuItem role="presentation" className="flex h-6 items-center gap-2 px-2 text-xs text-faint-foreground not-first:mt-1.5 after:h-px after:flex-1 after:bg-border">
@@ -671,6 +683,7 @@ export function AgentHistory({
                             </Fragment>
                           ))}
                         </SidebarMenu>
+                        {moreRows && <div ref={logEnd} data-log-end aria-hidden />}
                         {/* Nothing while the list is read: it takes a moment, and "No sessions yet." would not be true yet. */}
                         {!hasRecents && listLoaded && <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">No sessions yet.</p>}
                         {/* Every session waits on the person, under "Waiting on human": the Log is not left a heading over nothing. */}

@@ -41,6 +41,7 @@ import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { usePinnedRuns } from './lib/pinned-runs.js'
+import { LOG_PAGE } from './lib/log-shown.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, leaving, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
@@ -348,7 +349,10 @@ export function App() {
   // The shared sidebar's recents when all projects show (#shared-shell): the rail pools every
   // project's sessions here.
   const allShow = scope === null && !scopePending
-  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, usePinnedRuns())
+  // A page more than the Log shows, so the next rows are there as it is scrolled to its end; the pinned ones are not in the Log.
+  const pinnedRuns = usePinnedRuns()
+  const [recentShown, setRecentShown] = useState(LOG_PAGE)
+  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, recentShown + LOG_PAGE + pinnedRuns.length, pinnedRuns)
   // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
   // A session listed under the picked project is the sessions' own.
   const pageRuns = useMemo(
@@ -863,6 +867,7 @@ export function App() {
           recentAgents={recentAgents}
           onSelectRecent={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
           onDeleted={sessionDeleted}
+          onRecentShown={setRecentShown}
           projects={projects}
           onNewAgentInProject={newAgentInProject}
           startTick={agentStart.tick}

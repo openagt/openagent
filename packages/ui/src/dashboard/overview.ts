@@ -64,9 +64,6 @@ export interface RecentAgent {
 /** How many recent projects the Overview surfaces. */
 const RECENT_LIMIT = 5
 
-/** How many recent sessions the home rail pools across every project. */
-const RECENT_RUNS_LIMIT = 30
-
 /** A run as the jump finds it (`onAllAgents`): what it is named and found by, and where it is. */
 export interface FoundAgent {
   projectId: string
@@ -90,7 +87,7 @@ export interface RecentAgentsDeps {
  * the project it belongs to, so selecting it jumps into that project's session. Forgiving — a project
  * whose agents cannot be read simply contributes nothing.
  */
-export async function buildRecentAgents(projects: ProjectSummary[], deps: RecentAgentsDeps = {}, limit = RECENT_RUNS_LIMIT): Promise<RecentAgent[]> {
+export async function buildRecentAgents(projects: ProjectSummary[], deps: RecentAgentsDeps = {}, limit = Infinity): Promise<RecentAgent[]> {
   const readAgents = deps.agents ?? contextRuns
   // Every project at once: each one's read is a git read of its branches too (the rows' marks), and
   // one after the other the list waited for all of them in turn. Kept in the projects' order, so

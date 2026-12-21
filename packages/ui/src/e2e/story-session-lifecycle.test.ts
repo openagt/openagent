@@ -78,7 +78,7 @@ test("start a run on this computer's host, watch it live, and read the recorded 
     // The feed also names the project as read whole, which is what lets the browser's notifier tell
     // this apart from a poll that simply could not reach it (#1625).
     assert.ok(activity.whole.includes(project.id))
-    assert.ok((await rpc(onRecentAgents)()).some(r => r.projectId === project.id && r.agent.id === agentId))
+    assert.ok((await rpc(onRecentAgents)(50)).some(r => r.projectId === project.id && r.agent.id === agentId))
 
     // The project's row reads the branch off the repository: it exists, and it is not pushed.
     const handoff = await waitFor(async () => {
