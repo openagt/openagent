@@ -314,7 +314,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   // The sentence its level adds, as agent-runner hands it: when the conversation does not have it yet.
   const told = Told.from(continued ? ((await readDiary(repo, id)) ?? []) : [], FAKE_SESSION)
   const publish = card.caller?.['publish']
-  const level = addedLine(isPublish(publish) ? publish : undefined)
+  const level = addedLine(isPublish(publish) ? publish : undefined, undefined, undefined, inFolder)
   const added = told.newSentence(level)
   const extras = added !== undefined ? { added } : {}
   // It answers the person's words: what OpenAgent sent after them is not theirs.

@@ -158,21 +158,37 @@ test("the runs at work in the project's folder are the ones whose process is ali
   }
 })
 
-test("what a run in the project's folder leaves to do is all that is uncommitted there; Commit asks it for its own changes alone", async () => {
+test("what a run in the project's folder leaves to do is what it changed there and did not commit, none of the person's own changes; one that changed nothing leaves nothing; Commit asks it for its own changes alone", async () => {
   const p = await busyProject()
   try {
-    await openInFolder(p.dir, ID, git)
     const said: unknown[] = []
     const host = rpcHost({ root: p.dir, run: async () => ({ checkout: p.dir, record: { status: 'done', options: IN_FOLDER } }) as unknown as RunFound, say: async (_id: string, line: unknown) => void said.push(line) })
-    const left = await handoff(host, { agentId: ID })
-    assert.deepEqual([left?.inFolder, left?.branch, left?.pendingFiles?.sort(), left?.commits], [true, 'my/work', ['README.md', 'draft.md', 'staged.md'], []])
+    const pending = async () => (await handoff(host, { agentId: ID }))?.pendingFiles
+
+    // A leg that changed nothing: the person's changes are theirs.
+    await openInFolder(p.dir, ID, git)
+    assert.deepEqual([await pending(), (await worktree(host, { agentId: ID }))?.checkout], [[], { path: p.dir, dirty: false }])
+    await leaveFolder(p.dir, ID, git)
+    assert.deepEqual(await pending(), [])
+
+    // A leg that writes a new file and changes one of the person's: both said while it works, and once it ended.
+    await openInFolder(p.dir, ID, git)
+    await mkdir(join(p.dir, 'src'))
+    await writeFile(join(p.dir, 'src', 'new.ts'), 'new\n')
+    await writeFile(join(p.dir, 'draft.md'), 'draft, longer now\n')
+    assert.deepEqual(await pending(), ['draft.md', 'src/new.ts'])
     assert.deepEqual((await worktree(host, { agentId: ID }))?.checkout, { path: p.dir, dirty: true })
+    await leaveFolder(p.dir, ID, git)
+    // The person goes on with their own afterwards: it is not the run's.
+    await writeFile(join(p.dir, 'later.md'), 'mine\n')
+    const left = await handoff(host, { agentId: ID })
+    assert.deepEqual([left?.inFolder, left?.branch, left?.pendingFiles, left?.commits], [true, 'my/work', ['draft.md', 'src/new.ts'], []])
     assert.deepEqual(await commit(host, { agentId: ID }), { ok: true })
     assert.deepEqual(said, [{ kind: 'message', text: COMMIT_IN_FOLDER_ASK }])
 
-    await git(['add', '-A'], p.dir)
-    await git(['commit', '-q', '-m', 'all of it'], p.dir)
-    assert.deepEqual((await handoff(host, { agentId: ID }))?.pendingFiles, [], 'committed, nothing is left')
+    await git(['add', 'src/new.ts', 'draft.md'], p.dir)
+    await git(['commit', '-q', '-m', 'the run\'s'], p.dir)
+    assert.deepEqual(await pending(), [], 'committed, nothing is left')
   } finally {
     await rm(p.dir, { recursive: true, force: true })
   }

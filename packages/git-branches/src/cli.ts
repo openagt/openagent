@@ -166,7 +166,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async merge(args, cwd, git) {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const repo = await project(cwd, git)
-    const outcome = await mergeBranch(repo, positionals[0]!, git)
+    const outcome = await mergeBranch(repo, positionals[0]!, git, process.env[AGENT_ID_ENV]?.trim())
     if (!outcome.ok) throw new Refused(outcome, mergeRefusalLine(outcome))
     // A link named after a branch that just went is stale from this moment.
     if (outcome.deleted) await reconcileBranchLinks(repo, { git })
@@ -247,6 +247,8 @@ export function mergeRefusalLine(outcome: MergeOutcome & { ok: false }): string 
       return `${outcome.branch} does not merge cleanly into ${outcome.into}: it conflicts in ${outcome.files.join(', ')}; nothing was changed`
     case 'merge-failed':
       return `${outcome.branch} could not be merged into ${outcome.into}: ${outcome.detail}`
+    case 'folder-busy':
+      return `${outcome.sessions.length === 1 ? 'a session is' : `${outcome.sessions.length} sessions are`} working in the project's folder; merge ${outcome.branch} once ${outcome.sessions.length === 1 ? 'it ends' : 'they end'}`
   }
 }
 

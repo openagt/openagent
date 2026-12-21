@@ -237,7 +237,7 @@ test("two sessions in the project's folder: beside the person's uncommitted chan
     assert.match(await readFile(join(project.cwd, 'README.md'), 'utf8'), /Edited by the demo's agent/)
     assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
     const left = await branchesRead<{ inFolder?: true; pendingFiles?: string[] }>(rpc, project.id, 'handoff', edits)
-    assert.deepEqual([left.inFolder, ['README.md', 'mine.txt'].every(file => left.pendingFiles?.includes(file))], [true, true], "the session's change and the person's")
+    assert.deepEqual([left.inFolder, left.pendingFiles], [true, ['README.md']], "the session's change, not the person's")
     assert.equal((await rpc(onAgents)(project.id)).find(agent => agent.id === edits)?.branch, undefined, 'its record names no branch')
 
     await release(project, held)

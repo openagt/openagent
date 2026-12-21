@@ -2,6 +2,7 @@ import { gitReason, nodeGitRunner } from './git.js'
 import type { GitRunner } from '@openagt/hooks'
 import { isAgentBranch } from './branch-names.js'
 import { checkoutOn, currentBranch, worktreeClean } from './worktree.js'
+import { workingInFolder } from './in-folder.js'
 
 /**
  * Merging a finished agent's branch into the project's default branch, on this machine: how the
@@ -43,6 +44,8 @@ export type MergeOutcome =
   | { ok: false; reason: 'not-on-default'; branch: string; into: string; current?: string }
   | { ok: false; reason: 'conflict'; branch: string; into: string; files: string[] }
   | { ok: false; reason: 'merge-failed'; branch: string; into: string; detail: string }
+  /** Sessions work in the project's folder, by id: its files are not changed under them. */
+  | { ok: false; reason: 'folder-busy'; branch: string; into: string; sessions: string[] }
 
 /** The project's default branch, as a local branch: what origin's HEAD names, else the first local conventional one. */
 export async function defaultBranch(repo: string, git: GitRunner): Promise<string | undefined> {
@@ -53,8 +56,11 @@ export async function defaultBranch(repo: string, git: GitRunner): Promise<strin
   return undefined
 }
 
-/** Merge `branch` into the project's default branch, in the project's folder, then delete the branch when it is an agent's. */
-export async function mergeBranch(repo: string, branch: string, git: GitRunner = nodeGitRunner()): Promise<MergeOutcome> {
+/**
+ * Merge `branch` into the project's default branch, in the project's folder, then delete the branch when it is an agent's.
+ * Refused while a session works in that folder (`in-folder.ts`), `but` the session that asks, as its sync from origin is.
+ */
+export async function mergeBranch(repo: string, branch: string, git: GitRunner = nodeGitRunner(), but?: string): Promise<MergeOutcome> {
   const ref = `refs/heads/${branch}`
   const commit = await git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repo).then(out => out.trim(), () => '')
   if (!commit) return { ok: false, reason: 'no-branch', branch }
@@ -62,6 +68,8 @@ export async function mergeBranch(repo: string, branch: string, git: GitRunner =
   if (!into) return { ok: false, reason: 'no-default-branch', branch }
   const current = await currentBranch(repo, git)
   if (current !== into) return { ok: false, reason: 'not-on-default', branch, into, ...(current ? { current } : {}) }
+  const sessions = await workingInFolder(repo, but)
+  if (sessions.length > 0) return { ok: false, reason: 'folder-busy', branch, into, sessions }
 
   // The agent's own checkout, when it is still there, holds the branch: what is merged is what is committed.
   const checkout = await checkoutOn(repo, branch, git)

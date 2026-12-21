@@ -35,7 +35,7 @@ export { reconcileBranchLinks, type LinksFs, type BranchLinksDeps } from './bran
 export { reclaimWorktree, discardWorktree, type ReclaimOptions, type ReclaimOutcome, type ReclaimRefusal } from './reclaim.js'
 export { projectRoot } from './worktree.js'
 export { nameBranch, isSessionName, type NameBranchOutcome, type NameBranchRefusal } from './name.js'
-export { isInFolder, dropInFolder, workingInFolder, openInFolder, leaveFolder } from './in-folder.js'
+export { isInFolder, dropInFolder, workingInFolder, openInFolder, leaveFolder, changedInFolder } from './in-folder.js'
 export { createCheckout, attachCheckout, relinkCheckout, type CheckoutSkills } from './checkout.js'
 export { localBranches, markRunBranch, runBranches } from './run-branch.js'
 export { liftSkillRules } from './cleanup.js'

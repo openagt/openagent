@@ -13,6 +13,7 @@ import { inboxPath } from './live-card.js'
 import { readRunLine } from './run-line.js'
 import { runArgs, type SpawnedRun } from './runner.js'
 import { resumeRun, runCommand } from './run.js'
+import { IN_FOLDER_COMMIT_LINE } from './session.js'
 import { fakeGithub, sweptWhenKeptOut, testModules, ticking, wrap } from './run-test-support.js'
 import { git, readUntimedDiary, removeRepo, testRepo } from './test-repo.js'
 
@@ -92,6 +93,18 @@ test("a run in the project's folder edits it where the person left it, commits n
     assert.equal(await exists(sessionFolder(sessionsHome(), outcome.id)), false)
     assert.deepEqual(await state(), [left, 'my/work\n', head, 'main\nmy/work\n'])
     assert.equal(await readFile(join(repo, '.env'), 'utf8'), 'KEY=1\n', 'a file git ignores would not come back')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a run in the project's folder at Commit is told to commit only its own changes, on the branch the folder is on", async () => {
+  const repo = await busyRepo()
+  try {
+    const outcome = await runCommand(repo, { prompt: 'fix it', publish: 'commit', driver: workingDriver(async () => {}), inFolder: true, now: ticking(), modules: testModules() })
+    const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
+    assert.equal(start?.['added'], IN_FOLDER_COMMIT_LINE)
+    assert.match(IN_FOLDER_COMMIT_LINE, /none of the person's/)
   } finally {
     await removeRepo(repo)
   }

@@ -225,7 +225,7 @@ async function reclaim(ctx: RunContext, git: GitRunner): Promise<void> {
 
 async function reclaimCheckout(ctx: RunContext, git: GitRunner): Promise<void> {
   const facts = (ctx.facts['git-branches'] ??= {})
-  if (ctx.project && worksInFolder(ctx.options)) await leaveFolder(ctx.project.dir, ctx.id).catch(() => {})
+  if (ctx.project && worksInFolder(ctx.options)) await leaveFolder(ctx.project.dir, ctx.id, git).catch(() => {})
   if (ctx.workspace === undefined) facts.reclaimed = { reclaimed: false, reason: 'no checkout' }
   else if (ctx.outcome?.status === 'waiting' || ctx.outcome?.status === 'paused') facts.reclaimed = { reclaimed: false, reason: ctx.outcome.status }
   else if (!ctx.project) facts.reclaimed = { reclaimed: false, reason: SESSION_FOLDER_STAYS }

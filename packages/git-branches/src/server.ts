@@ -9,6 +9,7 @@ import { checkoutDir, reclaimAgent, refusalLine } from './agent-checkout.js'
 import { bringRefusalLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
 import { readFolderBehind, updateFolder } from './folder-behind.js'
 import { readGitStatus } from './git-status.js'
+import { changedInFolder } from './in-folder.js'
 import { readFolderHandoff, readHandoff, sessionCopies, copyRepos, workAt, type CopyRepo, type Handoff } from './handoff.js'
 import { mergeBranch } from './merge.js'
 import { branchesOnOrigin } from './origin-branches.js'
@@ -59,7 +60,7 @@ async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunFoun
 export const handoff = read(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Handoff | null> => {
   if (!isRunId(agentId)) return null
   const run = await host.run(agentId)
-  if (repo === undefined && worksInFolder(run?.record?.options)) return readFolderHandoff(host.root).catch(() => null)
+  if (repo === undefined && worksInFolder(run?.record?.options)) return readFolderHandoff(host.root, agentId).catch(() => null)
   const at = await workAt(host.root, agentId, run, repo)
   return (at && (await readHandoff(at).catch(() => undefined))) ?? null
 })
@@ -93,7 +94,9 @@ export const worktree = read(async (host: RpcHost, { agentId }: { agentId: strin
     if (!run?.record) return null
     return run.record.branch !== undefined ? { branch: run.record.branch } : {}
   }
-  return { checkout: { path, dirty: status.dirty }, branch: status.branch }
+  // In the project's own folder, what is uncommitted is the person's too: dirty is what the run changed there.
+  const dirty = worksInFolder(run?.record?.options) ? (await changedInFolder(host.root, agentId).catch(() => [])).length > 0 : status.dirty
+  return { checkout: { path, dirty }, branch: status.branch }
 })
 
 /** The names of the session's copies of repos, in its folder: each has a row of its own in the panel above the box. */

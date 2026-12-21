@@ -7,6 +7,7 @@ import { parsePorcelain, readBranchStates } from './branch-state.js'
 import { copyStart } from './session-folder.js'
 import { isCopyName } from './repo-names.js'
 import { currentBranch } from './worktree.js'
+import { changedInFolder } from './in-folder.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where
 // the branch stands, the files its checkout left uncommitted. What the bar above the message box
@@ -160,14 +161,13 @@ export async function workAt(root: string, agentId: string, run: RunFound | unde
 }
 
 /**
- * What a session that works in the project's own folder has to hand off: the files uncommitted
- * there, and nothing of a branch, which is the person's. Nobody can tell the session's files from
- * the person's own, so all are named.
+ * What the session `id`, which works in the project's own folder, has to hand off: the files it
+ * changed there that are still uncommitted (`changedInFolder`), and nothing of a branch, which is the person's.
  */
-export async function readFolderHandoff(root: string, git: GitRunner = nodeGitRunner()): Promise<Handoff> {
-  const [branch, status] = await Promise.all([currentBranch(root, git), git(['status', '--porcelain'], root)])
+export async function readFolderHandoff(root: string, id: string, git: GitRunner = nodeGitRunner()): Promise<Handoff> {
+  const [branch, pendingFiles] = await Promise.all([currentBranch(root, git), changedInFolder(root, id, git)])
   const nothing = { commits: [], files: [], insertions: 0, deletions: 0, empty: true, hasRemote: false, pushed: false, merged: false }
-  return { ...nothing, branch: branch ?? 'HEAD', exists: true, inFolder: true, pendingFiles: parsePorcelain(status) }
+  return { ...nothing, branch: branch ?? 'HEAD', exists: true, inFolder: true, pendingFiles }
 }
 
 /** The files a copy's folder holds uncommitted, by their paths; nothing where git cannot say. */

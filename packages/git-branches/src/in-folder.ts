@@ -4,6 +4,7 @@ import { sessionsHome, type GitRunner } from '@openagt/hooks'
 import { BRANCHES_DIR, isSafeAgentId } from './branch-names.js'
 import { nodeGitRunner } from './git.js'
 import { excludeFromGit } from './git-exclude.js'
+import { parsePorcelain } from './branch-state.js'
 import { dropScratch } from './scratch.js'
 import { worktreeDirEntries, worktreePath } from './worktree.js'
 
@@ -15,11 +16,24 @@ import { worktreeDirEntries, worktreePath } from './worktree.js'
 // from git with the checkouts. So every reader finds it where it finds any run's, two runs in one
 // project's folder never share an inbox, and whatever removes a run removes that folder: nothing
 // here, and nothing that acts on a run's checkout, ever removes, resets or cleans the project's.
+//
+// git cannot tell the run's changes from the person's. What the run changed is read by the files
+// uncommitted in the folder, each by its size and its time: as each leg of the run starts
+// (`AT_START`), and as it ends, the files that differ kept as the run's (`CHANGED`). Its own are
+// those of them still uncommitted; the person's edits made while it works count as its own too.
 
 /** The mark a run's own folder holds when the run works in the project's: the pid of its process while it works, nothing once it does not. */
 const MARK = '.in-project-folder'
 
-/** The own folder of the run `id`, made, its process `pid` marked as working in the project's folder. */
+/** What the folder held uncommitted as the run's leg began, each path with its stamp. */
+const AT_START = '.folder-at-start.json'
+/** The paths the run's ended legs changed. */
+const CHANGED = '.changed-in-folder.json'
+
+/** A file uncommitted in the folder, by its size and its time, `null` for one deleted; a path with none is as committed. */
+type Stamps = Record<string, string | null>
+
+/** The own folder of the run `id`, made, its process `pid` marked as working in the project's folder, and what the folder holds uncommitted noted. */
 export async function openInFolder(repo: string, id: string, git: GitRunner = nodeGitRunner(), pid: number = process.pid): Promise<string> {
   if (!isSafeAgentId(id)) throw new Error(`unsafe agent id: ${id}`)
   const own = worktreePath(repo, id)
@@ -27,12 +41,44 @@ export async function openInFolder(repo: string, id: string, git: GitRunner = no
   await excludeFromGit(repo, `/${BRANCHES_DIR}`, undefined, git).catch(() => {})
   await mkdir(own, { recursive: true })
   await writeFile(join(own, MARK), String(pid))
+  await writeFile(join(own, AT_START), JSON.stringify(await stampsOf(repo, git))).catch(() => {})
   return own
 }
 
-/** The run `id` stopped working in the project's folder, for now: its own folder stays, for its next message. */
-export async function leaveFolder(repo: string, id: string): Promise<void> {
-  if (await isInFolder(repo, id)) await writeFile(join(worktreePath(repo, id), MARK), '')
+/** The run `id` stopped working in the project's folder, for now, what it changed there kept: its own folder stays, for its next message. */
+export async function leaveFolder(repo: string, id: string, git: GitRunner = nodeGitRunner()): Promise<void> {
+  if (!(await isInFolder(repo, id))) return
+  const own = worktreePath(repo, id)
+  const changed = await changedSoFar(repo, own, git).catch((): string[] => [])
+  await writeFile(join(own, CHANGED), JSON.stringify(changed))
+  await rm(join(own, AT_START), { force: true })
+  await writeFile(join(own, MARK), '')
+}
+
+/** The files the run `id` changed in the project's folder that are uncommitted there now, by path; none for a run that works elsewhere. */
+export async function changedInFolder(repo: string, id: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
+  if (!(await isInFolder(repo, id))) return []
+  const [now, changed] = await Promise.all([stampsOf(repo, git), changedSoFar(repo, worktreePath(repo, id), git)])
+  return changed.filter(path => path in now).sort()
+}
+
+/** The paths the run's ended legs changed, and those its leg under way changed so far. */
+async function changedSoFar(repo: string, own: string, git: GitRunner): Promise<string[]> {
+  const [ended, atStart] = await Promise.all([readJson<string[]>(join(own, CHANGED)), readJson<Stamps>(join(own, AT_START))])
+  const now = atStart !== undefined ? await stampsOf(repo, git) : {}
+  const differ = atStart !== undefined ? [...new Set([...Object.keys(atStart), ...Object.keys(now)])].filter(path => (atStart[path] ?? 'committed') !== (now[path] ?? 'committed')) : []
+  return [...new Set([...(ended ?? []), ...differ])]
+}
+
+/** What the folder holds uncommitted, each file by its size and its time. */
+async function stampsOf(repo: string, git: GitRunner): Promise<Stamps> {
+  const paths = parsePorcelain(await git(['status', '--porcelain', '--untracked-files=all'], repo))
+  const stamps = await Promise.all(paths.map(path => stat(join(repo, path)).then(found => `${found.size}:${found.mtimeMs}`, () => null)))
+  return Object.fromEntries(paths.map((path, at) => [path, stamps[at] ?? null]))
+}
+
+async function readJson<T>(path: string): Promise<T | undefined> {
+  return readFile(path, 'utf8').then(text => JSON.parse(text) as T, () => undefined)
 }
 
 /** Whether the run `id` works in the project's folder, by its own folder: marked so, and no git worktree. */

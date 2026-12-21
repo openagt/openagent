@@ -65,6 +65,13 @@ const COMMIT_OPENING = 'When you finish, if you changed any file, commit your wo
 const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
 /**
+ * Commit, in the project's own folder (`RunMark.inFolder`), where the person's uncommitted changes are
+ * too: only the run's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). No other
+ * level reaches such a run: what publishes takes a branch of its own.
+ */
+export const IN_FOLDER_COMMIT_LINE = `${COMMIT_OPENING}, on the branch the folder is on: the changes you made, and none of the person's.`
+
+/**
  * How far each level takes the work, every level starting with the commit, a pull request into
  * `prBase` where one is named. The levels that open one name the command that does (`github open`,
  * the github skill's): an agent that opened its request with `gh pr create` left out the first line
@@ -124,13 +131,14 @@ export interface Copies {
  * One level holds for all the run works in (his pick, over a level per repo): a run with copies
  * of repos is told to take each one it changed as far, on the copy's own branch. A session with
  * no project and no copy is told so of each project it brings in; one that may bring in none has
- * nothing to publish, and gets no sentence.
+ * nothing to publish, and gets no sentence. A run in the project's own folder (`inFolder`) is told
+ * to commit only its own changes ({@link IN_FOLDER_COMMIT_LINE}).
  */
-export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies): string | undefined {
+export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies, inFolder = false): string | undefined {
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
   if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
-  const line = levelLine(publish, prBase)
+  const line = inFolder && publish === 'commit' ? IN_FOLDER_COMMIT_LINE : levelLine(publish, prBase)
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
   const covered =
     copies?.alone === true && folders.length === 0 ? `${line} That is for each project you bring in and change, on its own branch there.` : folders.length === 0 ? line : copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
@@ -451,7 +459,7 @@ function publishLevel(
   // Said as things stand when it is sent: a message may have changed the level, or given the session more copies. Only
   // when the conversation was not told it last: a sentence it has goes again only once it changed.
   const added = (): { added?: string } => {
-    const now = addedLine(leg.mark.publish, leg.mark.prBase, copies) ?? (told.hasSentence() ? NO_LEVEL_LINE : undefined)
+    const now = addedLine(leg.mark.publish, leg.mark.prBase, copies, leg.mark.inFolder === true) ?? (told.hasSentence() ? NO_LEVEL_LINE : undefined)
     const line = told.newSentence(now)
     return line !== undefined ? { added: line } : {}
   }
