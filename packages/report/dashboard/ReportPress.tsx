@@ -3,7 +3,7 @@ import { computerRpcClient, useModuleHost, usePolled, type UiRailPressProps } fr
 import { browserOf, seenLine, type Seen } from '../src/body.js'
 import type { Account } from '../src/server.js'
 import { AreaPicker } from './AreaPicker.js'
-import { capturePage, pngOf, type Area, type Picture } from './capture.js'
+import { capturePage, pngOf, shown, type Area, type Picture } from './capture.js'
 import { attachmentOf, dropped, EMPTY, type Attachment, type Draft } from './draft.js'
 import { Editor } from './Editor.js'
 import { flattened, type Mark } from './marks.js'
@@ -72,6 +72,8 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
     setCapturing(true)
     setProblem(undefined)
     try {
+      // The page holds still while it is drawn: the panel says so first.
+      await shown()
       setStep({ picture: await capturePage(area), label: area ? 'Area' : 'Page' })
     } catch (err) {
       setProblem(`The picture could not be taken: ${reason(err)}`)
