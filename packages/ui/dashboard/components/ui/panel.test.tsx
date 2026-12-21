@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { hiddenAtRest } from '../../test-controls.js'
 import { Facts, Panel, PanelRow } from './panel.js'
 
 afterEach(cleanup)
@@ -34,10 +35,10 @@ describe('Facts', () => {
 })
 
 describe('PanelRow', () => {
-  test('its fact and its presses at rest are each a cell of the row of their own, after its parts, so a list lines each up down its rows', () => {
+  test('its fact and its presses, both always shown, are each a cell of the row of their own, after its parts, so a list lines each up down its rows', () => {
     render(
       <Panel>
-        <PanelRow title="Login page" meta={['Needs push']} columns={<span>Claude Code</span>} fact="1m ago" actions={<button type="button">Review</button>} actionsAtRest href="#a" />
+        <PanelRow title="Login page" meta={['Needs push']} columns={<span>Claude Code</span>} fact="1m ago" actions={<button type="button">Review</button>} href="#a" />
       </Panel>,
     )
     const row = screen.getByRole('listitem')
@@ -47,5 +48,7 @@ describe('PanelRow', () => {
     expect(cells[0]!.textContent).toContain('Claude Code')
     expect(cells[1]!.textContent).toBe('1m ago')
     expect(cells[2]!.contains(screen.getByRole('button', { name: 'Review' }))).toBe(true)
+    // Neither waits for the pointer (#2986).
+    expect(hiddenAtRest(row)).toEqual([])
   })
 })

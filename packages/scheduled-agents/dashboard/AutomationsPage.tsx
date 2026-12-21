@@ -19,10 +19,9 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 // what it says it does and a small tag of what its runs do when they finish (open a pull request for
 // review, merge PRs with low uncertainty, or what its skill says, as "Only updates tickets"), and its
 // three controls: "Run now" starts one run of it at once (`scheduler now`), "Edit" opens its dialog
-// (`EditPanel.tsx`), both shown under the pointer and in a "⋯" on a phone, and its switch, always
-// there, says whether it runs by itself (`switch`); then one line of its picks (when it runs, how many
-// agents at once) and of where it stands (when it last ran or that its last run failed, and what the
-// scheduler last decided for it). One dialog or form is open at a time, and nothing opens over one
+// (`EditPanel.tsx`), both in a "⋯" on a phone, and its switch says whether it runs by itself
+// (`switch`); then one line of its picks (when it runs, how many agents at once) and of where it
+// stands (when it last ran or that its last run failed, and what the scheduler last decided for it). One dialog or form is open at a time, and nothing opens over one
 // that holds a change not saved yet.
 //
 // "New automation", the page's primary (beside each project's name when it shows several), opens a form for a prompt of the person's own
@@ -283,7 +282,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                   key={id}
                                   aria-label={title}
                                   className={cn(
-                                    'group/row relative px-4 py-3 text-sm',
+                                    'relative px-4 py-3 text-sm',
                                     'before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline',
                                     saving && 'opacity-60',
                                   )}
@@ -305,17 +304,10 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                       </p>
                                       <Stands host={host} project={row.project} scheduled={scheduled} stopped={schedulerStopped(row)} />
                                     </div>
-                                    {/* Centred on the name and its line. Under a mouse the presses take room only while the
-                                        pointer or the keyboard is on the row, or while what they did is open; the switch is
-                                        always there. On a phone they are the "⋯"'s, pulled out by its padding to the inset. */}
+                                    {/* Centred on the name and its line. On a phone the presses are the "⋯"'s, pulled out by its padding to the inset. */}
                                     <div className="-my-1 flex shrink-0 items-center gap-1 self-center">
                                       {phone ? null : (
-                                        <div
-                                          className={cn(
-                                            'flex items-center gap-1',
-                                            shown === undefined && !starting.includes(id) && 'pointer-fine:w-0 pointer-fine:overflow-hidden pointer-fine:group-hover/row:w-auto pointer-fine:group-hover/row:overflow-visible pointer-fine:group-focus-within/row:w-auto pointer-fine:group-focus-within/row:overflow-visible',
-                                          )}
-                                        >
+                                        <div className="flex items-center gap-1">
                                           <Button variant="secondary" size="sm" disabled={saving || down || unstartable} onClick={() => void startNow(id, row.project, scheduled.command)} aria-label={`Run ${title} now`}>
                                             <Play className="size-3.5" aria-hidden />
                                             {starting.includes(id) ? 'Starting…' : 'Run now'}

@@ -6,7 +6,7 @@ import { AutomationsPage } from './AutomationsPage.js'
 import { CodeWords } from './CodeWords.js'
 import { ANY_AGENT, ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
 import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
-import { checked, choices, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
+import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
 
 // The coding agents as each says itself, with its own list: what a row's agent and model are picked from, and named by.
 vi.mock('../../ui/dashboard/rpc/agents.js', () => ({
@@ -146,8 +146,11 @@ describe('the Automations page: its rows', () => {
     expect(within(queueRow).getByText('Work one queued task.')).toBeTruthy()
     expect(within(queueRow).getByText('Never ran').parentElement!.textContent).toBe('Never ran·When the queue holds a task')
     expect(within(queueRow).getByRole('switch', { name: 'Run /work-queue by itself' }).getAttribute('aria-checked')).toBe('false')
-    // The same three controls on every row.
-    for (const name of ['/post-merge-cleanup', '/work-queue']) expect(within(row(name)).getAllByRole('button').map(b => b.textContent)).toEqual(['Run now', 'Edit'])
+    // The same three controls on every row, none waiting for the pointer (#2986).
+    for (const name of ['/post-merge-cleanup', '/work-queue']) {
+      expect(within(row(name)).getAllByRole('button').map(b => b.textContent)).toEqual(['Run now', 'Edit'])
+      expect(hiddenAtRest(row(name))).toEqual([])
+    }
   })
 
   test('on a phone a row is its name, its line and its switch, with "Run now" and "Edit" in its "⋯"; the panel closed, the keyboard is back on the "⋯"', async () => {

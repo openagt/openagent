@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { SettingsItem, SettingsItems, SettingsSelectRow, type SettingsOption } from './SettingsRows.js'
-import { choices, closeList, offered, openList, pick, showing } from '../test-controls.js'
+import { choices, closeList, hiddenAtRest, offered, openList, pick, showing } from '../test-controls.js'
 
 afterEach(cleanup)
 
@@ -110,8 +110,7 @@ test("a listed row shows its presses at rest, beside what it is now, which stays
     </SettingsItems>,
   )
   const row = screen.getByRole('listitem')
-  const hidden = [...row.querySelectorAll('*')].filter(one => /(^|[\s:])(invisible|opacity-0|hidden)(\s|$)/.test(one.getAttribute('class') ?? ''))
-  expect(hidden).toEqual([])
+  expect(hiddenAtRest(row)).toEqual([])
   expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy()
   expect(within(row).getByText('On')).toBeTruthy()
 })

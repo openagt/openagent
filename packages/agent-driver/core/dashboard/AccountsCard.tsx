@@ -509,7 +509,7 @@ function AccountRow({
         aria-label={`Details of ${shown}`}
         aria-expanded={isOpen}
         onClick={() => onOpen(isOpen ? undefined : {})}
-        className="group flex w-full min-w-0 items-start gap-3 text-left outline-none after:absolute after:inset-0"
+        className="flex w-full min-w-0 items-start gap-3 text-left outline-none after:absolute after:inset-0"
       >
         <span className="flex h-5 w-4 shrink-0 items-center">
           <agent.Logo className="size-4 text-muted-foreground" />
@@ -521,7 +521,7 @@ function AccountRow({
           </span>
           <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
         </span>
-        <MoreHorizontal className={cn('size-4 shrink-0 self-center text-muted-foreground transition-opacity', isOpen ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} aria-hidden />
+        <MoreHorizontal className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
         {reading ? (
           <Skeleton className="size-8 shrink-0 self-center rounded-full" />
         ) : (reads?.windows.length ?? 0) > 0 ? (

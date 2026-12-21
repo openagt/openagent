@@ -201,7 +201,7 @@ export function OverviewCards({
       stale={card.stale === true}
       // The card being moved stays where it was, faded, until it is dropped where the bar shows.
       // A card that draws nothing now (every tip opened) takes no room, but while it is arranged.
-      className={cn('flex min-w-0 flex-col', FLEX[width], !arranging && 'has-[>div:empty]:hidden', arranging && 'group/cell relative cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
+      className={cn('flex min-w-0 flex-col', FLEX[width], !arranging && 'has-[>div:empty]:hidden', arranging && 'relative cursor-grab rounded-lg outline-1 outline-offset-8 outline-hairline outline-dashed', dragging?.id === card.id && 'opacity-40')}
       {...(arranging && {
         draggable: true,
         onDragStart: (event: DragEvent) => {
@@ -367,8 +367,8 @@ function CardBar({ label, widths, width, first, last, onStep, onWidth, onHide }:
         </BarButton>
       </span>
       {widths.length > 1 && (
-        // Not in a narrow column, where every part is full width; under a pointer, on the part it rests on or the keyboard is in.
-        <div role="group" aria-label={`Width of ${label}`} className="items-center text-xs @max-2xl:hidden @2xl:pointer-coarse:flex @2xl:pointer-fine:hidden @2xl:pointer-fine:group-hover/cell:flex @2xl:pointer-fine:group-focus-within/cell:flex">
+        // Not in a narrow column, where every part is full width.
+        <div role="group" aria-label={`Width of ${label}`} className="flex items-center text-xs @max-2xl:hidden">
           {widths.map(option => (
             <button
               key={option}

@@ -97,3 +97,7 @@ export function radio(container: HTMLElement, name: string): HTMLElement {
 
 /** Whether a radio is the pick of its group, or a switch is on. */
 export const checked = (control: HTMLElement): boolean => control.getAttribute('aria-checked') === 'true'
+
+/** What in a row waits for the pointer or the keyboard: the elements a class hides, or gives no width, on a wide screen. None, in a row whose presses always show. */
+export const hiddenAtRest = (row: HTMLElement): Element[] =>
+  [...row.querySelectorAll('*')].filter(one => (one.getAttribute('class') ?? '').split(/\s+/).some(name => !name.includes('max-') && /(^|:)(invisible|opacity-0|hidden|w-0)$/.test(name)))

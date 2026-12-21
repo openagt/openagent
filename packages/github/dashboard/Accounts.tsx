@@ -123,8 +123,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                     )}
                   </>
                 }
-                // Its menu stands at rest, faint, on the inset: the row has no fact that could give way to it.
-                actionsAtRest
+                // Its menu, faint, on the inset.
                 actions={
                   <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="-mr-1.5 text-faint-foreground hover:text-foreground" />} aria-label={`More for @${account.login}`} disabled={pending !== undefined}>
@@ -157,7 +156,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
       {empty && (
         // No account keeps the host's place, as a row that adds one: its mark and name, what is missing, the press.
         <Panel>
-          <PanelRow aria-label={p.name} state={<PackageLogo svg={p.logo} />} title={p.name} meta={[p.installed ? 'No account' : missingWords(p)]} actionsAtRest actions={<AccountFix accounts={p} label="Add account" variant="secondary" onChanged={onChanged} />} />
+          <PanelRow aria-label={p.name} state={<PackageLogo svg={p.logo} />} title={p.name} meta={[p.installed ? 'No account' : missingWords(p)]} actions={<AccountFix accounts={p} label="Add account" variant="secondary" onChanged={onChanged} />} />
         </Panel>
       )}
       {error !== undefined && (
