@@ -189,6 +189,16 @@ export function StartAgentForm({
     } else setRefused(true)
   }
 
+  // A pick changed after a refused start (where it works, the coding agent, the host, the level): the refusal was of the
+  // picks before, and is dropped, as an edit of the text drops it (#948).
+  const picked = JSON.stringify([asked, place ?? null, publishPick, host?.id ?? null])
+  const refusedWith = useRef<string | null>(null)
+  useEffect(() => {
+    if (!error) refusedWith.current = null
+    else if (refusedWith.current === null) refusedWith.current = picked
+    else if (refusedWith.current !== picked) reset()
+  }, [picked, error, reset])
+
   const loaded = (label: string, replaced: boolean) => {
     reset()
     setNote(replaced ? `${label} loaded over your draft — undo (${shortcut('Z')}) brings the draft back` : `${label} loaded — review or edit, then Start`)

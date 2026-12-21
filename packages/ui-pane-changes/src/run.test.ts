@@ -419,10 +419,14 @@ test('each changed file carries its lines added and removed, committed or on dis
   const base = git(root, 'rev-parse', 'main')
   commit(path, 'two lines', { 'counted.txt': 'one\ntwo\n' })
   await writeFile(join(path, 'loose.txt'), 'a\nb\nc\n')
+  await writeFile(join(path, 'staged.txt'), 'x\ny\n')
+  git(path, 'add', 'staged.txt')
   const read = await readChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: base }), 'run-counts'))
   assert.ok('changes' in read)
   assert.deepEqual(read.changes['counted.txt'], { status: 'added', committed: true, added: 2, removed: 0 })
   assert.deepEqual(read.changes['loose.txt'], { status: 'untracked', committed: false, added: 3, removed: 0 })
+  // A new file staged and not committed is added, as git marks it, not modified.
+  assert.deepEqual(read.changes['staged.txt'], { status: 'added', committed: false, added: 2, removed: 0 })
 })
 
 test("a run's copy of another repository is read in its own folder, measured from the commit it was made at; a name that is no folder's own, or a copy not there, is gone", async () => {

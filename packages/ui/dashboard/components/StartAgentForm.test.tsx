@@ -599,6 +599,23 @@ describe('StartAgentForm (#1774)', () => {
     startSays.error = null
   })
 
+  test("a pick changed after a failed start drops the red line: a start on its own branch refused for want of an account, then the project's folder picked", async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    startReset.mockClear()
+    onWorksIn.mockResolvedValue({ place: 'branch' })
+    const { rerender } = render(<StartAgentForm {...props} />)
+    await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: { place: string } }).worksIn?.place).toBe('branch'))
+    // The Start, refused.
+    startSays.error = 'OpenAgent has no GitHub account.'
+    rerender(<StartAgentForm {...props} />)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(startReset).not.toHaveBeenCalled()
+    onWorksIn.mockResolvedValue({ place: 'folder' })
+    act(() => (composerProps.current.controlBox as { pickWorksIn: (place: string) => void }).pickWorksIn('folder'))
+    await waitFor(() => expect(startReset).toHaveBeenCalled())
+    startSays.error = null
+  })
+
   test("the picked files ride the prompt as one line at its end, after the command's own words", async () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: true })
     start.mockResolvedValue({ agentId: 'r1' })

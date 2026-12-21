@@ -1,3 +1,4 @@
+import { worksInFolder } from '@openagt/hooks'
 import { RevealedTitle } from './RevealedTitle.js'
 import { Fragment, memo, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, Plus, SlidersHorizontal, Check, Folder, Laptop, LayoutDashboard, Blocks, FilePen, GitBranch, ChevronDown, Settings, Ellipsis } from 'lucide-react'
@@ -706,6 +707,7 @@ export function AgentHistory({
             projectId={menuRow.projectId}
             agentId={menuRow.agent.id}
             live={menuRow.agent.status === 'running'}
+            inFolder={worksInFolder(menuRow.agent.options)}
             name={agentLabel(menuRow.agent)?.trim() || menuRow.agent.id}
             onDeleted={() => onDeleted(menuRow.projectId!, menuRow.agent.id)}
             at={rowMenu.at}

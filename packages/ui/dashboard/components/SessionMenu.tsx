@@ -30,6 +30,8 @@ export interface SessionMenuOf {
   resumeCommand?: string | undefined
   /** An ended run that kept a checkout of its own (#737): the menu opens that folder. Undefined where it could not be read: the menu then promises neither folder. */
   ownFolder: boolean | undefined
+  /** It works in the project's own folder: it has no branch of its own, and what it changed there stays the person's. */
+  inFolder?: boolean | undefined
   /** Told once the session is deleted; absent, no delete is offered. */
   onDeleted?: (() => void) | undefined
   /** Given when what the menu says of the session could not be read: it says so, and this reads it again. */
@@ -47,7 +49,7 @@ export interface SessionMenuOf {
  * the message box. The editor keeps its preferred-editor submenu; Delete opens its confirm dialog
  * (a menu item cannot also be the dialog's trigger, so the dialog is controlled).
  */
-export function useSessionMenu({ projectId, agentId, live, name, session, resumeCommand, ownFolder, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
+export function useSessionMenu({ projectId, agentId, live, name, session, resumeCommand, ownFolder, inFolder = false, onDeleted, onRetry }: SessionMenuOf, open: boolean): { items: ReactNode; overlay: ReactNode } {
   const sessionLink = describeSessionLink(session)
 
   // Whether this session still has a checkout of its own. A live agent is working in one; a finished
@@ -186,7 +188,8 @@ export function useSessionMenu({ projectId, agentId, live, name, session, resume
           body={
             <>
               Deleting <span className="font-medium text-foreground">{name}</span> removes it from the dashboard for good — its
-              history can&rsquo;t be recovered. What it left running on this computer is stopped. Its branch and any pull request stay in git.
+              history can&rsquo;t be recovered. What it left running on this computer is stopped.{' '}
+              {inFolder ? 'What it changed in the project’s folder stays there.' : 'Its branch and any pull request stay in git.'}
             </>
           }
           confirmLabel="Delete"

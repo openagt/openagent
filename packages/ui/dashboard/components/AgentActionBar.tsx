@@ -25,6 +25,7 @@ export function AgentActionBar({
   events,
   live = false,
   retainedWorktree = false,
+  inFolder = false,
   onDeleted,
   label,
   naming,
@@ -53,6 +54,8 @@ export function AgentActionBar({
   naming?: boolean | undefined
   /** True when this finished agent still has a worktree on disk (#737): its menu opens that folder. */
   retainedWorktree?: boolean
+  /** It works in the project's own folder: see `SessionMenuOf.inFolder`. */
+  inFolder?: boolean
   /** Told after this session is deleted, so the caller can leave it (#1032). Given only for a
    * finished run: absent, no delete is offered. */
   onDeleted?: (() => void) | undefined
@@ -95,6 +98,7 @@ export function AgentActionBar({
           label={label}
           {...(naming ? { naming } : {})}
           retainedWorktree={retainedWorktree}
+          inFolder={inFolder}
           onDeleted={onDeleted}
           {...(onToggle ? { details: { open: expanded, onToggle } } : {})}
           resumeCommand={resumeCommand}
