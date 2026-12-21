@@ -71,7 +71,7 @@ export function chatGate(choice: { id: string; at?: string | undefined }): strin
 }
 
 /** A question's row: answered through its gate (`pick`), passed by with a message instead (`passed`), or still waiting for its answer. */
-export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; passed?: true }
+export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string[]; /** Picked by a headless run itself, not by a person. */ auto?: true; passed?: true }
 
 /**
  * Fold the log's choice traffic: which gates are a ✓ card, and which lines are no row.
@@ -110,7 +110,7 @@ export function foldChoiceRows(events: RunEvent[]): {
     } else if (resolved && resolved.at > firing.at) {
       // A resolution from BEFORE this firing answered an earlier gate, not this one — a gate
       // re-fired and then closed by `end` must not wear a pick it never received.
-      rows.set(firing.e, { choice, pick: resolved.e.picked })
+      rows.set(firing.e, { choice, pick: resolved.e.picked, ...(resolved.e.by === 'auto' ? { auto: true as const } : {}) })
       hidden.add(resolved.e)
     } else if (events.slice(firing.at + 1).some(isPrompt)) {
       // Not answered in its card: the person wrote a message instead.

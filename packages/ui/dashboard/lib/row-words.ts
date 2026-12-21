@@ -1,5 +1,4 @@
 import { limitGoOn, restartOf, type DriverEvent, type RunEvent } from '@openagt/hooks'
-import { whoWords } from '../../src/client.js'
 import { formatResetMoment } from './format-date.js'
 
 /**
@@ -37,7 +36,7 @@ export function rowWords(e: RunEvent): RowWords | undefined {
   switch (e.kind) {
     case 'end':
       // A clean end and an end waiting on an answer are no rows at all: the chat drops them
-      // before this is asked. A stopped one is the chat's rule, with this word in it.
+      // before this is asked. A stopped one is the person's bubble or the chat's rule, with this word in it.
       // Paused by OpenAgent itself, for an update or to start again: the same rule, with a line under it (`restart-stop.ts`).
       if (e.stopped || e.paused) return { said: 'Stopped' }
       // Why it failed is a reason, not a name: it belongs in the sentence, not beside it.
@@ -53,9 +52,6 @@ export function rowWords(e: RunEvent): RowWords | undefined {
       return { said: 'Pull request', thing: `#${e.number}`, href: e.url }
     case 'log':
       return { said: e.message }
-    // What was done to the session from outside its agent, and who did it, named in the page's own colour.
-    case 'act':
-      return e.by !== undefined ? { said: `${e.act} by`, thing: whoWords(e.by) } : { said: e.act }
     case 'intent':
       return { said: 'Asked for', thing: e.text }
     case 'driver':

@@ -1010,7 +1010,7 @@ describe('EventList row colour', () => {
     expect(screen.getByText('Failed — exited 1').className).toContain('text-danger')
   })
 
-  test('a stopped run is no error: a rule says where the person stopped it, as T3 Code\'s chat has it (#1199)', () => {
+  test('a stopped run is no error: a rule says where it was stopped, when its log has no Stop of a person (#1199)', () => {
     render(<EventList events={[{ kind: 'end', ok: false, stopped: true }]} stick={false} />)
     expect(screen.getByText('Stopped')).toBeTruthy()
     expect(document.querySelector('.text-danger')).toBeNull()
@@ -1137,6 +1137,18 @@ describe('EventList choice rows', () => {
     expect(screen.queryByText(/chose/)).toBeNull()
     // And the gate is no longer answerable.
     expect(screen.queryByRole('region', { name: 'Start the next backlog item?' })).toBeNull()
+  })
+
+  test("a person's pick is a bubble on the right, with no time beside it; one a headless run made itself stays an outlined card on the left", () => {
+    const card = () => screen.getByRole('button', { name: /Start the next backlog item\?/ }).parentElement!
+    const at = '2026-11-21T19:14:00.000Z'
+    const { rerender } = render(<EventList events={[{ ...gate(), at }, resolved()]} stick={false} projectId="p1" />)
+    expect(card().className).toContain('bg-(--sent)')
+    expect(card().className).toContain('self-end')
+    expect(card().closest('[data-message-id]')!.children).toHaveLength(1)
+    rerender(<EventList events={[{ ...gate(), at }, { kind: 'choice-resolved', id: 'gate-1', picked: 'work', by: 'auto' }]} stick={false} projectId="p1" />)
+    expect(card().className).toContain('border-border')
+    expect(card().className).not.toContain('self-end')
   })
 
   test('the collapsed line expands to what was picked', () => {
@@ -2076,10 +2088,10 @@ describe('EventList an agent waiting on work in the background', () => {
     // A Stop of an earlier turn says nothing of this one.
     rerender(<EventList events={[stop, ...waiting]} working person="suleimansh" stick={false} />)
     expect(screen.getByTestId('live-line').textContent).toContain('Waiting on a background command:')
-    // Ended, the rule says it.
+    // Ended, the bubble says it.
     rerender(<EventList events={[...waiting, stop, { kind: 'end', ok: false, stopped: true }]} person="suleimansh" stick={false} />)
     expect(screen.queryByText(/stopping…/)).toBeNull()
-    expect(screen.getByText('Stopped by Rom')).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Done by Rom' }).textContent).toBe('Stopped')
     // The session's own person's Stop names nobody.
     const own: RunEvent = { ...stop, by: { login: 'SuleimanSh', name: 'Suleiman Shahbari' } }
     rerender(<EventList events={[...waiting, own]} working person="suleimansh" stick={false} />)
