@@ -563,7 +563,7 @@ export const Composer = forwardRef<ComposerHandle, {
           <TooltipsPastBox value={surface}>
             <div className={cn('relative mt-1', rowClass)}>
               <div className={rowLeftClass}>
-                {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} />}
+                {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} text={textArea} />}
                 {ranOn}
               </div>
               {rowEnd}

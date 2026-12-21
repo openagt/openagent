@@ -751,13 +751,13 @@ export function ProjectList({ none, picked, onPick }: { none: NoneRow; picked: s
           </ProjectMark>
           <span>Add a project…</span>
         </button>
-        <AddFolder choices={choices} opener={menu.button} onOpen={menu.close} />
+        <AddFolder choices={choices} opener={menu.back} onOpen={menu.close} />
       </div>
-      {choices.panel(menu.button)}
+      {choices.panel(menu.back)}
       {/* The rail's "Add a project" dialog: the project added is the session's. */}
       {adding && (
         <AddProjectDialog
-          opener={menu.button}
+          opener={menu.back}
           onAdded={id => {
             setAdding(false)
             onPick(id)

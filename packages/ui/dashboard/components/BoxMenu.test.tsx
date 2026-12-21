@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Bot, UserRound } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -29,12 +29,13 @@ function ModelControl({ say }: UiComposerControlProps) {
   return <SetupSaid icon={<Bot aria-hidden />} label="Model" value="Opus 5.5" tip="The model" />
 }
 
-/** A module's list in the left column: two picks, one a project, one none. */
+/** A module's list in the left column: its search, and two picks, one a project, one none. */
 function ProjectsControl({ pickProject }: UiComposerControlProps) {
   const menu = useBoxMenu()
   if (!pickProject) return null
   return (
     <div>
+      <input aria-label="Search projects" />
       <button type="button" onClick={() => (menu.close(), pickProject('shop-1'))}>
         pick shop
       </button>
@@ -59,15 +60,33 @@ function renderMenu({ box = {}, lines = <span />, said = '', warn, busy = false,
   render(
     <ModulesContext.Provider value={modules}>
       <ShellProjectsContext.Provider value={projects}>
-        <BoxMenu setup={{ lines, said, warn }} controls={controls} busy={busy} runOn={runOn} />
+        <Box>
+          {text => <BoxMenu setup={{ lines, said, warn }} controls={controls} busy={busy} runOn={runOn} text={text} />}
+        </Box>
+        <input aria-label="Elsewhere" />
       </ShellProjectsContext.Provider>
     </ModulesContext.Provider>,
   )
   return { pickProject }
 }
 
+/** The message box's text, as the Composer holds it: an editable element in what it hands the menu. */
+function Box({ children }: { children: (text: React.RefObject<HTMLDivElement | null>) => ReactNode }) {
+  const text = useRef<HTMLDivElement>(null)
+  return (
+    <>
+      <div ref={text}>
+        {/* jsdom has no `isContentEditable`: the tab stop makes it focusable there, as an editor is in a browser. */}
+        <div contentEditable="true" suppressContentEditableWarning tabIndex={0} aria-label="Message" />
+      </div>
+      {children(text)}
+    </>
+  )
+}
+
 const button = () => screen.getByRole('button', { name: /^Session setup/ })
 const popup = () => screen.getByRole('dialog', { name: 'Session setup', hidden: true })
+const message = () => screen.getByLabelText('Message')
 
 describe('the one button under the box', () => {
   test("says the project with its mark, each entry a module says with its own icon, and a gear; its name says the same", async () => {
@@ -136,15 +155,37 @@ describe('the one button under the box', () => {
     expect((button() as HTMLButtonElement).disabled).toBe(true)
   })
 
-  test('one press opens the menu; Escape shuts it and gives the focus back to the button', async () => {
+  test('one press opens the menu, which holds the focus itself, not its search; Escape shuts it and gives the caret back to the box (#2983)', async () => {
     renderMenu()
     expect(screen.getByText('list shut')).toBeTruthy()
     await openMenu(button())
     expect(screen.getByText('list open')).toBeTruthy()
     expect(popup().hidden).toBe(false)
-    fireEvent.keyDown(document.activeElement ?? popup(), { key: 'Escape' })
+    await waitFor(() => expect(document.activeElement).toBe(popup()))
+    fireEvent.keyDown(popup(), { key: 'Escape' })
     await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
-    await waitFor(() => expect(document.activeElement).toBe(button()))
+    await waitFor(() => expect(document.activeElement).toBe(message()))
+  })
+
+  test('shut by its own button, it gives the caret back to the box too; shut by a press on another field, it leaves the focus there', async () => {
+    renderMenu()
+    await openMenu(button())
+    await waitFor(() => expect(document.activeElement).toBe(popup()))
+    fireEvent.click(button())
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+    await waitFor(() => expect(document.activeElement).toBe(message()))
+    await openMenu(button())
+    await waitFor(() => expect(document.activeElement).toBe(popup()))
+    const elsewhere = screen.getByLabelText('Elsewhere')
+    fireEvent.pointerDown(elsewhere)
+    fireEvent.mouseDown(elsewhere)
+    elsewhere.focus()
+    fireEvent.pointerUp(elsewhere)
+    fireEvent.mouseUp(elsewhere)
+    fireEvent.click(elsewhere)
+    await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(document.activeElement).toBe(elsewhere)
   })
 
   test('in the launcher: the project list at the left, a pick there moving the launcher, and the menu shut after it', async () => {
@@ -158,6 +199,7 @@ describe('the one button under the box', () => {
     fireEvent.click(left)
     expect(pickProject).toHaveBeenCalledWith('shop-1')
     await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+    await waitFor(() => expect(document.activeElement).toBe(message()))
   })
 
   test('in a session: no project list, the menu the right column alone, and over the box', async () => {
@@ -223,5 +265,7 @@ describe('on a phone', () => {
     expect(left.compareDocumentPosition(agent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     fireEvent.click(left)
     await waitFor(() => expect(button().getAttribute('aria-expanded')).toBe('false'))
+    // The box's text would bring up the keyboard over the page: the focus goes back to the button.
+    await waitFor(() => expect(document.activeElement).toBe(button()))
   })
 })
