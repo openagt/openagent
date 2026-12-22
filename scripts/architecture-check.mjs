@@ -229,7 +229,7 @@ function check({ repository, number, baseRef, head, reviewer }) {
   say(
     `${changeText(waiting)}\n\n` +
       (validated === null ? '' : `Changed since the last validation, at ${sha}.\n\n`) +
-      `Waits for @${reviewer}'s \`/validate\` on this pull request: nothing to fix in the code.\n\n` +
+      `@${reviewer} must \`/validate\` this change.\n\n` +
       `To the agent working on this pull request: comment on it, mentioning @${reviewer}, to explain why it needs the changes listed above. ` +
       `Assume @${reviewer} has read nothing else of this pull request: not its description, its diff, its issue or its ticket. ` +
       `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them.`,
