@@ -330,6 +330,19 @@ describe('AgentComposer, live (#714)', () => {
     expect(sendMessage.mock.calls[1]![4]).toEqual({ id: expect.any(String) })
   })
 
+  test('the model and the effort go with a message only once one of them changed: the session goes on with what a message names, and ends a turn for it (#3004)', async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    const options = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 500_000 } }
+    renderComposer({ options })
+    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 200_000 } }))
+    fireEvent.click(screen.getByText('submit'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledWith('p1', 'hello', 'run-1', null, { id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', context: 200_000 } } }))
+    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } }))
+    fireEvent.click(screen.getByText('submit'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
+    expect(sendMessage.mock.calls[1]![4]).toEqual({ id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
+  })
+
   test('⌘Enter sends it for after the turn', async () => {
     sendMessage.mockResolvedValue({ ok: true })
     const onQueued = vi.fn()

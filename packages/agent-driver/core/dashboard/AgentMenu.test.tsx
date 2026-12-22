@@ -303,6 +303,38 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
   })
 
+  test("in a session its model and effort are offered among its coding agent's own (#3004): the one its record names lit by either id; a pick goes with the next message, and says so; the effort goes where the new model has it", async () => {
+    const models = [
+      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'high'] },
+      { id: 'fable', name: 'Fable 5.2', efforts: ['high', 'max'] },
+    ]
+    const { host } = hostFor({ agents: [{ ...OFFERED[0], models: { models } }, OFFERED[1]] })
+    const seen = vi.fn()
+    renderWithHost(<Box box="session" seen={seen} start={{ 'agent-driver': { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' } }} />, host)
+    await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'High']))
+    // Its own agent's models alone, and the agent is said, no pick: the other could not open its conversation.
+    expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5', 'Fable 5.2'])
+    expect(screen.queryByRole('radiogroup', { name: 'Coding agent' })).toBeNull()
+    expect(screen.queryByText('From your next message on')).toBeNull()
+    fireEvent.click(within(segments('Model')).getByRole('radio', { name: 'Fable 5.2' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'high' } })
+    await waitFor(() => expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['High', 'Max']))
+    expect(screen.getAllByText('From your next message on')).toHaveLength(1)
+    // The model it runs, picked again, is no change.
+    fireEvent.click(within(segments('Model')).getByRole('radio', { name: 'Opus 5.5' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' } })
+    await waitFor(() => expect(screen.queryByText('From your next message on')).toBeNull())
+    fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'Low' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'low' } })
+    expect(await screen.findByText('From your next message on')).toBeTruthy()
+    // A model without that level goes at its own, lit as the launcher lights it where the record says none.
+    fireEvent.click(within(segments('Model')).getByRole('radio', { name: 'Fable 5.2' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'fable' } })
+    cleanup()
+    renderWithHost(<Box box="session" start={{ 'agent-driver': { driver: 'claude-code', model: 'claude-opus-5-5' } }} />, host)
+    await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
+  })
+
   test('switching back restores the model and effort into the next session options', async () => {
     const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
     const codex = { driver: 'codex', model: 'gpt-5.6', effort: 'high' }
@@ -523,13 +555,12 @@ describe('the control under the message box', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Account' })).toBeNull()
   })
 
-  test('in a session it says the agent and model the record keeps, in words, and is no button; the button says it short', async () => {
+  test('in a session it says its coding agent, and the model and the effort the record keeps are lit among its picks; the button says them short', async () => {
     const { host } = hostFor()
     const say = vi.fn()
     const { container } = renderWithHost(<Box box="session" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
-    const said = await screen.findByText('Opus 5.5')
-    expect(said.closest('button')).toBeNull()
-    expect(screen.getByText('High').className).toContain('text-xs')
+    await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'High']))
+    expect(screen.getByText('Claude Code').closest('button')).toBeNull()
     // The agent said with its mark before its name.
     expect(screen.getByText('Claude Code').previousElementSibling?.getAttribute('aria-hidden')).toBe('true')
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High', short: entries('Opus 5.5 High') })

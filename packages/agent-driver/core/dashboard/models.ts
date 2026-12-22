@@ -109,6 +109,11 @@ function listed(agent: AgentOffered | undefined, id: string) {
   return models.find(m => m.id === id) ?? models.find(m => m.resolvedId === id)
 }
 
+/** The id the agent lists a model under (`opus` for `claude-opus-5-5`), found by either; none for one it does not list. */
+export function listedId(agent: AgentOffered | undefined, id: string | undefined): string | undefined {
+  return id !== undefined ? listed(agent, id)?.id : undefined
+}
+
 /** A model's name as its agent shows it ("Opus 5.5" for `opus`); the id itself for one it does not list. */
 export function modelName(agent: AgentOffered | undefined, id: string): string {
   return listed(agent, id)?.name ?? id

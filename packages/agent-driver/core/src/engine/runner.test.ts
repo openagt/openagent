@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FakeDriver } from '../fake.js'
+import { FakeDriver, type FakeDriverSession } from '../fake.js'
 import { findRun } from '../record-store.js'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, type RunContext, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
@@ -183,15 +183,16 @@ test('a run goes on its accounts, starting on the one whoever started it named, 
 test('a resumed run continues on the tool its record names, and a Codex run with no model resumes with none', async () => {
   const repo = await testRepo()
   try {
-    const startedWith: Array<{ model?: string; token?: string }> = []
+    const started: Array<{ session: FakeDriverSession; token?: string }> = []
     const codex = (turn: string): Driver => ({
       id: 'codex',
       namingModel: 'gpt-5.6-luna',
-      start: opts => {
+      start: async opts => {
+        const session = await new FakeDriver({ turns: [{ text: turn }], sessionId: 's-codex' }).start(opts)
         // The session that names the run is its own, on the small model (`title.ts`): not one of
         // the run's own, so it is not counted here.
-        if (opts.system !== TITLE_SYSTEM) startedWith.push({ ...(opts.model !== undefined ? { model: opts.model } : {}), ...(opts.env?.['GH_TOKEN'] !== undefined ? { token: opts.env['GH_TOKEN'] } : {}) })
-        return new FakeDriver({ turns: [{ text: turn }], sessionId: 's-codex' }).start(opts)
+        if (opts.system !== TITLE_SYSTEM) started.push({ session, ...(opts.env?.['GH_TOKEN'] !== undefined ? { token: opts.env['GH_TOKEN'] } : {}) })
+        return session
       },
     })
     // The run is on a profile, kept with the person through the store: the record keeps its id, and the resume goes on with its accounts as this computer has them.
@@ -224,6 +225,7 @@ test('a resumed run continues on the tool its record names, and a Codex run with
       else process.env.XDG_CONFIG_HOME = homeBefore
       await rm(home, { recursive: true, force: true })
     }
+    const startedWith = started.map(({ session, token }) => ({ ...(session.sent[0]?.model !== undefined ? { model: session.sent[0].model } : {}), ...(token !== undefined ? { token } : {}) }))
     assert.deepEqual(startedWith, [{ token: 'tok-one' }, { token: 'tok-one' }], 'no model named at the start nor at the resume: Codex runs on its own default')
   } finally {
     await removeRepo(repo)

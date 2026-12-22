@@ -68,8 +68,9 @@ export interface Leg {
   readonly id: string
   readonly here: RunProcess
   readonly driver: Driver
-  readonly model?: string
-  readonly effort?: string
+  /** The model the session's turns run on, and how hard it thinks: the run's, until a message picks others (`session.ts`); each the coding agent's own default when absent. */
+  model?: string | undefined
+  effort?: string | undefined
   /** What the agent is sent first: the run's prompt, or what continues it. */
   readonly prompt: string
   /** What waited for the run after that prompt, sent after it in order (`run --resume --inbox`). */

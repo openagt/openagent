@@ -62,13 +62,15 @@ test('a message goes on with an ended run: on its branch, its conversation resum
   try {
     await runTurn(repo, { id: ID, prompt: 'add a --verbose flag' }, world().deps)
     const { deps, calls } = world()
-    const card = await runTurn(repo, { id: ID, prompt: 'and document it', resume: true }, deps)
+    const card = await runTurn(repo, { id: ID, prompt: 'and document it', resume: true, model: 'claude-fable-5-2' }, deps)
     assert.equal(card.status, 'done')
+    assert.equal(card.model, 'claude-fable-5-2', 'a model a message picked goes on from its turn, and the record says it (#3004)')
     const dispatch = calls.find(c => c.url.includes('/dispatches'))!.body as { ref: string; inputs: Record<string, string> }
     assert.equal(dispatch.ref, 'claude/issue-610')
     assert.equal(dispatch.inputs['branch'], 'claude/issue-610')
     assert.equal(dispatch.inputs['prompt'], 'and document it')
     assert.equal(dispatch.inputs['resume_session_id'], 'sess-abc')
+    assert.equal(dispatch.inputs['model'], 'claude-fable-5-2')
     const lines = await kinds(repo)
     assert.equal(lines.filter(kind => kind === 'start').length, 2)
     assert.equal(lines.filter(kind => kind === 'ended').length, 2)

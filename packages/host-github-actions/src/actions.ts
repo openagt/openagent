@@ -140,7 +140,7 @@ export class ActionsSession implements DriverSession {
     const correlationId = `${this.id}-turn-${++this.turnCounter}`
     const resume = opts.resume ? this.lastSessionId : undefined
 
-    await this.dispatch(prompt, correlationId, resume)
+    await this.dispatch(prompt, correlationId, resume, opts.model)
     emit({ type: 'notice', message: `Dispatched ${correlationId} to ${this.config.owner}/${this.config.repo}; waiting for the runner.` })
 
     const run = await this.awaitWorkflowRun(correlationId, emit, opts.signal)
@@ -173,11 +173,12 @@ export class ActionsSession implements DriverSession {
   }
 
   /** Fire the workflow. Returns nothing useful: dispatch is 204 with no body, hence the correlation id. */
-  private async dispatch(prompt: string, correlationId: string, resume: string | undefined): Promise<void> {
+  private async dispatch(prompt: string, correlationId: string, resume: string | undefined, model: string | undefined): Promise<void> {
     const inputs: Record<string, string> = { prompt, correlation_id: correlationId, branch: this.runBranch }
     // These reach a shell on the runner as environment variables. They are ids and
     // model names, so anything outside that alphabet is a bug or an attack.
-    if (this.startOpts.model) inputs['model'] = assertToken(this.startOpts.model, 'model')
+    // The prompt's model: a continued session goes on with the one a message picked.
+    if (model) inputs['model'] = assertToken(model, 'model')
     if (resume) inputs['resume_session_id'] = assertToken(resume, 'resume session id')
     await this.api(`/repos/${this.owner}/actions/workflows/${encodeURIComponent(this.config.workflow)}/dispatches`, {
       method: 'POST',

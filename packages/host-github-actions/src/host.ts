@@ -67,15 +67,17 @@ export function actionsHost(deps: ActionsHostDeps = {}): RunHost {
     return card?.caller?.['target'] === ACTIONS_HOST ? card : undefined
   }
 
-  const resume = async (run: RunRef, input: RunInput): Promise<void> => {
+  /** Go on with the run in a turn of its own: on the model `model` from it on, when one is given. */
+  const goOn = async (run: RunRef, input: RunInput, model?: string): Promise<void> => {
     const card = await recordOf(run)
     if (!card || !run.project) throw new Error('This run did not run on GitHub Actions.')
     if (card.status === 'running') throw new Error('It is still working on GitHub Actions: say it once its turn has ended.')
     // A run there asks no question of its own (`turn.ts`): an answer is what the person replied, as a message is.
     const said = input.text ?? input.answer
     if (said === undefined || !said.trim()) throw new Error('A run goes on with a message.')
-    await spawnTurn(run.project.dir, { id: run.id, prompt: said, resume: true }, {})
+    await spawnTurn(run.project.dir, { id: run.id, prompt: said, resume: true, ...(model !== undefined ? { model } : {}) }, {})
   }
+  const resume = (run: RunRef, input: RunInput): Promise<void> => goOn(run, input)
 
   return {
     id: ACTIONS_HOST,
@@ -104,7 +106,8 @@ export function actionsHost(deps: ActionsHostDeps = {}): RunHost {
 
     async steer(run, line: InboxLine) {
       // A runner takes no word from outside while its turn runs: what is said goes on with the run once it has ended.
-      for (const said of promptLines([line])) await resume(run, inputOf(said))
+      // A message's model goes on from its turn (the session's Session setup).
+      for (const said of promptLines([line])) await goOn(run, inputOf(said), said.kind === 'message' ? said.options?.['agent-driver']?.model : undefined)
     },
 
     async stop(run, opts = {}) {

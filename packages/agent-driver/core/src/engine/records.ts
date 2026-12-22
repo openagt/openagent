@@ -5,6 +5,7 @@ import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
+import type { AgentPick } from '../inbox.js'
 
 /**
  * A run in flight is a run record (#1774): the `logs` skill's card in the project's data,
@@ -71,6 +72,11 @@ export interface Lasting {
   for?: string
   /** How much conversation its session holds (`run --context`): a cap in tokens, or the model's full window; the default cap when absent. */
   context?: ContextPick
+  /**
+   * The model and the effort a message picked since the run started (its Session setup, or a resume
+   * that names them), which it goes on with: over the ones it was started on. Absent while none was picked.
+   */
+  picked?: AgentPick
   /** The repos a session has as context (`run --repos`), each a copy in its folder. */
   repos?: SessionRepo[]
   /** The person's projects the session may bring in itself (`run --projects`), by name and folder. */
@@ -128,6 +134,13 @@ const isPluginName = (name: unknown): boolean => typeof name === 'string' && MOD
 /** The plugins a mark says the run goes without: an empty list too, a pick of none over its profile's. */
 const pluginsOf = (value: unknown): string[] | undefined => (Array.isArray(value) && value.every(isPluginName) ? (value as string[]) : undefined)
 
+/** A pick of the model and the effort as a mark keeps it: each a word, or left out. */
+function agentPickOf(value: unknown): AgentPick | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const { model, effort } = value as Record<string, unknown>
+  return { ...(typeof model === 'string' && model !== '' ? { model } : {}), ...(typeof effort === 'string' && effort !== '' ? { effort } : {}) }
+}
+
 /** What `mark` keeps for the run's whole life ({@link Lasting}), as far as each is what it should be: anything else there is left out. */
 export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
   const repos = reposOf(mark.repos)
@@ -137,6 +150,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
   const installedSkills = installedPicksOf(mark.installedSkills)
   const startedFor = teamCallerOf(mark.startedFor)
   const context = contextPickOf(mark.context)
+  const picked = agentPickOf(mark.picked)
   return {
     ...(isPublish(mark.publish) ? { publish: mark.publish } : {}),
     ...(typeof mark.base === 'string' ? { base: mark.base } : {}),
@@ -145,6 +159,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
     ...(typeof mark.baseCommit === 'string' ? { baseCommit: mark.baseCommit } : {}),
     ...(typeof mark.for === 'string' ? { for: mark.for } : {}),
     ...(context !== undefined ? { context } : {}),
+    ...(picked !== undefined ? { picked } : {}),
     ...(repos !== undefined && repos.length > 0 ? { repos } : {}),
     ...(projects !== undefined && projects.length > 0 ? { projects } : {}),
     ...(isProfileId(mark.profile) ? { profile: mark.profile } : {}),

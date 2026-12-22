@@ -241,7 +241,7 @@ export class CodexSession implements DriverSession {
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
     const env = this.config.env ?? process.env
-    const emit = this.withDefaultEffort(makeEmit(this.startOpts.onEvent, 'codex'))
+    const emit = this.withDefaultEffort(makeEmit(this.startOpts.onEvent, 'codex'), opts.effort)
     const accounts = this.config.accounts
     const turn = accounts
       ? await accounts.turn(env, {
@@ -270,12 +270,12 @@ export class CodexSession implements DriverSession {
    * answer in two seconds where a fresh process takes four). On the account a turn would take
    * first; one at its limit fails the prompt rather than moving on.
    */
-  ready(): ReadyPrompt {
+  ready(opts: Pick<DriverPromptOptions, 'model' | 'effort'> = {}): ReadyPrompt {
     return readyPrompt(async (words, stop) => {
       const env = this.config.env ?? process.env
       const first = this.config.accounts?.first(env)
       const turnEnv = first === undefined ? env : await accountEnv(first, env, this.config.personal?.skills !== false, baseHome(this.config, env))
-      return this.turnOn('', { signal: stop }, this.parser(words, {}), turnEnv, makeEmit(this.startOpts.onEvent, 'codex'))
+      return this.turnOn('', { ...opts, signal: stop }, this.parser(words, opts), turnEnv, makeEmit(this.startOpts.onEvent, 'codex'))
     })
   }
 
@@ -290,7 +290,8 @@ export class CodexSession implements DriverSession {
       cwd: this.cwd,
       sandbox: this.config.sandbox ?? 'workspace-write',
       ...(framing ? { framing } : {}),
-      ...(this.startOpts.model ? { model: this.startOpts.model } : {}),
+      // The prompt's model: a resumed conversation goes on with another as well as with its own.
+      ...(opts.model ? { model: opts.model } : {}),
       ...(resumeId !== undefined ? { resumeId } : {}),
       // For the session's log: one that keeps none (naming a run) is not asked.
       ...(this.log ? { sayLoaded: loadedEvents({ cwd: this.cwd, system: this.startOpts.system, later: CODEX_LATER_FILES }) } : {}),
@@ -302,11 +303,11 @@ export class CodexSession implements DriverSession {
     const resumeId = parser.resumeId
     // Resolved every turn, not at start: the agent may `git init` in turn 1.
     const gitDir = await gitCommonDir(this.cwd)
-    const cap = await this.capInForce(opts.contextCap)
+    const cap = await this.capInForce(opts.contextCap, opts.model)
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'codex',
-        args: this.buildArgs(gitDir, cap),
+        args: this.buildArgs(gitDir, cap, opts.effort),
         cwd: this.cwd,
         env: agentEnv(env, this.log),
         prompt: text,
@@ -317,7 +318,7 @@ export class CodexSession implements DriverSession {
         parser,
         driver: 'codex',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
-        ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts) } : {}),
+        ...(opts.inbox !== undefined ? { inbox: opts.inbox, steered: line => steeredMessage(line, opts), ...(opts.ownTurn ? { ownTurn: opts.ownTurn } : {}) } : {}),
       })
     // A conversation Codex no longer has (its rollout deleted, or never written on this machine) is
     // refused before the turn starts: the caller's to go on without.
@@ -329,8 +330,8 @@ export class CodexSession implements DriverSession {
    * its model's default, as Codex's model list gives it, once the list is read. A list that cannot
    * be read leaves the model as it was said.
    */
-  private withDefaultEffort(emit: (event: DriverEvent) => void): (event: DriverEvent) => void {
-    if (this.startOpts.effort || !this.models) return emit
+  private withDefaultEffort(emit: (event: DriverEvent) => void, picked: string | undefined): (event: DriverEvent) => void {
+    if (picked || !this.models) return emit
     const models = this.models
     return event => {
       emit(event)
@@ -359,14 +360,15 @@ export class CodexSession implements DriverSession {
    * less is left to compact by its own default, which is sooner. A model Codex does not list, or a
    * list it cannot give, takes the cap as it is.
    */
-  private async capInForce(cap: number | undefined): Promise<number | undefined> {
+  private async capInForce(cap: number | undefined, picked: string | undefined): Promise<number | undefined> {
     if (cap === undefined || !this.models) return cap
     const listed = await (this.listed ??= this.models()).catch((): DriverModel[] => [])
-    const model = this.startOpts.model !== undefined ? listed.find(one => one.id === this.startOpts.model) : (listed.find(one => one.recommended) ?? listed[0])
+    const model = picked !== undefined ? listed.find(one => one.id === picked) : (listed.find(one => one.recommended) ?? listed[0])
     return model?.contextWindow !== undefined && model.contextWindow <= cap ? undefined : cap
   }
 
-  private buildArgs(gitDir: string | undefined, cap: number | undefined): string[] {
+  /** The `codex app-server` command line of one prompt's process: its effort and its cap of conversation are the prompt's. */
+  private buildArgs(gitDir: string | undefined, cap: number | undefined, effort: string | undefined): string[] {
     const args = ['app-server']
     // `workspace-write` keeps a `.git/` directory at the workspace root read-only,
     // so in a plain checkout (not a worktree) the agent's commit fails on
@@ -376,7 +378,7 @@ export class CodexSession implements DriverSession {
     if ((this.config.sandbox ?? 'workspace-write') === 'workspace-write' && gitDir) args.push('-c', `sandbox_workspace_write.writable_roots=${JSON.stringify([gitDir])}`)
     // How hard the model may think: Codex takes it as a config override, by the names its own
     // model list gives ({@link DriverModel.efforts}). Its own default when none is asked for.
-    if (this.startOpts.effort) args.push('-c', `model_reasoning_effort=${JSON.stringify(this.startOpts.effort)}`)
+    if (effort) args.push('-c', `model_reasoning_effort=${JSON.stringify(effort)}`)
     // How much conversation the session holds: Codex compacts its history once it fills this many
     // tokens (`model_auto_compact_token_limit`, "token threshold that triggers automatic history compaction").
     if (cap !== undefined) args.push('-c', `model_auto_compact_token_limit=${cap}`)

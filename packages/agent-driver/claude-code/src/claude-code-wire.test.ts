@@ -100,8 +100,8 @@ test('the installed claude asks AskUserQuestion over stdin as the driver reads i
       IS_SANDBOX: '1',
     }
     const events: DriverEvent[] = []
-    const session = await new ClaudeCodeDriver({ env, permissionMode: 'bypassPermissions' }).start({ cwd, model: 'claude-sonnet-5-5', signal: stop.signal, onEvent: e => events.push(e) })
-    const turn = await within(session.prompt('Ask me which colour.'), 'end the turn on its question')
+    const session = await new ClaudeCodeDriver({ env, permissionMode: 'bypassPermissions' }).start({ cwd, signal: stop.signal, onEvent: e => events.push(e) })
+    const turn = await within(session.prompt('Ask me which colour.', { model: 'claude-sonnet-5-5' }), 'end the turn on its question')
 
     // The flag gives the model the tool, and only that one: plan mode's two stay out.
     assert.ok(asked[0]!.tools.includes('AskUserQuestion'), `AskUserQuestion is offered: ${asked[0]!.tools.join(', ')}`)

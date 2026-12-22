@@ -141,6 +141,20 @@ export interface RunCliSessionOptions extends PromptExtras {
   inbox?: string
   /** What a message read from the inbox is sent as, and what of it is the caller's. Default its text alone. */
   steered?: (line: Extract<InboxLine, { kind: 'message' }>) => Promise<Pick<SteeredMessage, 'words' | 'attached' | 'attachedParts' | 'added'>>
+  /**
+   * Whether a message read from the inbox needs a turn of its own (`DriverPromptOptions.ownTurn`):
+   * the turn is ended where it is, and the message is on its `held`, for the next prompt.
+   */
+  ownTurn?: (line: Extract<InboxLine, { kind: 'message' }>) => boolean
+}
+
+/**
+ * What the session's log says where a turn was ended for a message that needs a turn of its own:
+ * why, and what the agent was running then, which ended with it.
+ */
+export function endedForNextLine(running: readonly string[]): string {
+  const cut = running.length > 0 ? ` What it was running ended with it: ${running.join('; ')}.` : ''
+  return `The turn was ended here: the next message goes on with another model or effort, which a turn keeps to its end.${cut}`
 }
 
 /**
@@ -246,6 +260,8 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     // Stop: the agent is asked to end its turn, and its process is ended only when it cannot be
     // asked or does not end it in time.
     let stopTimer: ReturnType<typeof setTimeout> | undefined
+    // The turn was ended for a message that needs a turn of its own: it is over, not stopped, and that message goes next.
+    let endedForNext = false
     // What the agent was running as OpenAgent's restart came, before stopping it ends any of it.
     let cutOff: string[] = []
     const onStop = () => {
@@ -263,7 +279,18 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
     }
     opts.stop?.addEventListener('abort', onStop, { once: true })
 
-    const reading = opts.inbox !== undefined && parser.steer ? readInbox(opts.inbox, parser, opts.steered, opts.emit) : undefined
+    // A message that needs a turn of its own: the agent is asked to end this one, as on a stop, and
+    // the log says what that ended. One that cannot be asked goes on to its end, the message after it.
+    const endForNext = (): void => {
+      if (settled || endedForNext || opts.stop?.aborted) return
+      const running = parser.running?.() ?? []
+      if (!parser.stop?.()) return
+      endedForNext = true
+      opts.emit({ type: 'notice', message: endedForNextLine(running) })
+      stopTimer = setTimeout(terminate, STOP_GRACE_MS)
+    }
+
+    const reading = opts.inbox !== undefined && parser.steer ? readInbox(opts.inbox, parser, opts.steered, opts.emit, opts.ownTurn && { ownTurn: opts.ownTurn, end: endForNext }) : undefined
 
     child.on('error', err => {
       cleanup()
@@ -288,7 +315,10 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
 
     const closed = (code: number | null, held: PromptLine[]): void => {
       if (settled) return
-      const turn: DriverTurn = { ...parser.result(), ...(held.length > 0 ? { held } : {}), ...(cutOff.length > 0 ? { cutOff } : {}) }
+      const ended = parser.result()
+      // Ended for the message held for the next turn: over, so the turns after it go on.
+      const { stopped: _stopped, ...over } = ended
+      const turn: DriverTurn = { ...(endedForNext && !opts.stop?.aborted ? over : ended), ...(held.length > 0 ? { held } : {}), ...(cutOff.length > 0 ? { cutOff } : {}) }
       const failure = parser.failure?.()
       // A non-zero exit is a failed turn even when the agent streamed some text
       // first: the loop gates on the outcome, so a crash mid-build must not pass
@@ -296,7 +326,7 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
       // Surface the failure the agent reported, else stderr, else (for a crash) the partial text, as context.
       // A turn the driver stopped, on the agent's own question or on the person's Stop, is over:
       // the CLI says its stopped turn failed, and exits so, but nothing went wrong.
-      if ((code !== 0 || failure !== undefined) && turn.question === undefined && turn.stopped === undefined) {
+      if ((code !== 0 || failure !== undefined) && turn.question === undefined && ended.stopped === undefined) {
         const detail = failure || Buffer.concat(stderrChunks).toString('utf8').trim() || (code === 0 ? 'the turn did not finish' : turn.text.trim() || `exit code ${code ?? 'null'}`)
         opts.emit({ type: 'error', message: detail })
         finish(() => rejectPromise(new AgentExitError(agent, code, detail)))
@@ -357,7 +387,14 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
  * Each message held for later is said as it is held, and again as it stops waiting (taken back,
  * or sent now): the run's log is where its page reads what is queued, from any device.
  */
-export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | 'withdraw' | 'hurry' | 'stopTask'>, steered: RunCliSessionOptions['steered'], emit: RunCliSessionOptions['emit']) {
+export function readInbox(
+  path: string,
+  parser: Pick<AgentCliParser, 'steer' | 'withdraw' | 'hurry' | 'stopTask'>,
+  steered: RunCliSessionOptions['steered'],
+  emit: RunCliSessionOptions['emit'],
+  /** A message that needs a turn of its own is held, and the turn ended. */
+  next?: { ownTurn: NonNullable<RunCliSessionOptions['ownTurn']>; end: () => void },
+) {
   const taken: PromptLine[] = []
   const landed = new Set<string>()
   const cancelled = new Set<string>()
@@ -365,6 +402,8 @@ export function readInbox(path: string, parser: Pick<AgentCliParser, 'steer' | '
   let over = false
   const steer = async (message: Extract<PromptLine, { kind: 'message' }> & { id: string }) => {
     if (over || cancelled.has(message.id)) return
+    // Held, as the agent never read it: the turn's end hands it on as the next prompt.
+    if (next?.ownTurn(message)) return next.end()
     const sent = steered ? await steered(message) : { words: message.text }
     if (!over && !cancelled.has(message.id)) parser.steer!({ id: message.id, text: message.text, ...sent, ...attachmentsOf(message), ...byField(message.by) })
   }

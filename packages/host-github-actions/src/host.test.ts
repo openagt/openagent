@@ -113,17 +113,20 @@ test('what a person says to an ended run goes on with it in a turn of its own; s
     const project = projectAt(repo)
     await actions.resume({ id: FIRST, project }, { text: 'and document it' })
     await actions.steer({ id: FIRST, project }, { kind: 'message', text: 'add a test too' })
+    // A message that picks another model goes on with it, from its turn on (#3004).
+    await actions.steer({ id: FIRST, project }, { kind: 'message', text: 'on Fable now', options: { 'agent-driver': { driver: 'claude-code', model: 'claude-fable-5-2' } } })
     // A run there asks nothing with a card of its own: an answer is a reply like any other.
     await actions.resume({ id: FIRST, project }, { answer: '--verbose' })
     assert.deepEqual(turns, [
       { id: FIRST, prompt: 'and document it', resume: true },
       { id: FIRST, prompt: 'add a test too', resume: true },
+      { id: FIRST, prompt: 'on Fable now', resume: true, model: 'claude-fable-5-2' },
       { id: FIRST, prompt: '--verbose', resume: true },
     ])
     await assert.rejects(actions.steer({ id: SECOND, project }, { kind: 'message', text: 'faster' }), /still working on GitHub Actions: say it once its turn has ended/)
     await assert.rejects(actions.resume({ id: FIRST, project }, { text: '  ' }), /goes on with a message/)
     await assert.rejects(actions.resume({ id: '2026-11-19T08-00-00-000Z', project }, { text: 'go on' }), /did not run on GitHub Actions/)
-    assert.equal(turns.length, 3)
+    assert.equal(turns.length, 4)
   } finally {
     await removeRepo(repo)
   }

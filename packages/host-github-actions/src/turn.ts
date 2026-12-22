@@ -31,7 +31,7 @@ export interface TurnRequest {
   prompt: string
   /** The turn goes on with the run, ended: its branch, its conversation, its record. */
   resume?: true
-  /** The model the run was started on; the workflow's default when absent. */
+  /** The model the turn runs on: the run's first pick, or the one a message to it picked since; the workflow's default for a first turn without, its record's for a later one. */
   model?: string
   /** One of OpenAgent's GitHub accounts, by its login: the run is dispatched and read as it. The one runs use when absent. */
   account?: string
@@ -107,7 +107,6 @@ export async function runTurn(dir: string, request: TurnRequest, deps: TurnDeps 
         { owner: access.owner, repo: access.repo, token: access.token, workflow: WORKFLOW, ...(card.branch !== undefined ? { branch: card.branch } : {}), ...deps.actions },
         {
           cwd: dir,
-          ...(card.model !== undefined ? { model: card.model } : {}),
           ...(typeof card.caller?.['sessionId'] === 'string' ? { resumeSessionId: card.caller['sessionId'] } : {}),
           ...(deps.stop ? { stop: deps.stop } : {}),
           log: { dir: logDir, card: logCardOf(withCaller(card, { gitAccount: access.login })), continue: diary.length > 0 },
@@ -115,7 +114,7 @@ export async function runTurn(dir: string, request: TurnRequest, deps: TurnDeps 
         },
       )
       log = session.log
-      const turn = await session.prompt(request.prompt, { resume: request.resume === true })
+      const turn = await session.prompt(request.prompt, { resume: request.resume === true, ...(card.model !== undefined ? { model: card.model } : {}) })
       if (session.branch !== undefined) await log?.patch({ branch: session.branch })
       await log?.end(turn.stopped ? 'stopped' : 'done')
     } catch (err) {
@@ -148,7 +147,8 @@ async function opening(dir: string, request: TurnRequest, at: { host: string; pi
   const diary = (await readDiary(dir, request.id, at.logs)) ?? []
   const { endedAt: _ended, ...open } = recorded
   // Its process now is this one, on this computer, which may not be the one its last turn ran on.
-  const card = withCaller({ ...open, status: 'running' }, { host: at.host, pid: at.pid, runner: { host: at.host, pid: at.pid } })
+  // The model a message picked goes on from this turn, and its record says so.
+  const card = withCaller({ ...open, ...(request.model !== undefined ? { model: request.model } : {}), status: 'running' }, { host: at.host, pid: at.pid, runner: { host: at.host, pid: at.pid } })
   await recordRun(dir, card, diary, at.logs)
   return { card, diary }
 }

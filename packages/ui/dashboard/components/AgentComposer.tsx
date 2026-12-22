@@ -6,7 +6,7 @@ import { IN_BOX } from '../lib/in-box.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { sendMessage } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
-import { useNextOptions } from '../lib/next-options.js'
+import { sentOptions, useNextOptions } from '../lib/next-options.js'
 import { useStop } from '../lib/use-stop.js'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments } from '../lib/draft-handoff.js'
 import { splitAttachments } from '../lib/attachments.js'
@@ -198,7 +198,7 @@ export function AgentComposer({
       else onSending?.(text)
     }
     const id = crypto.randomUUID()
-    const extras = { ...splitAttachments(attachments), ...(next !== null ? { options: next } : {}) }
+    const extras = { ...splitAttachments(attachments), ...(next !== null ? { options: sentOptions(next, options) } : {}) }
     // To an ended run, the level goes only when one was picked, and how it is sent only with images, files or changed options.
     const send = () => {
       if (wasLive) return sendMessage(projectId, text, agentId, picked, { id, ...(later ? { later } : {}), ...extras })

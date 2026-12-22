@@ -1,6 +1,6 @@
 import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
-import { appendInbox, attachments, givenContext, givenRepos, attachmentsOf, promptLines, promptOf, takeInbox } from '../inbox.js'
+import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachmentsOf, pickedFrom, promptLines, promptOf, takeInbox, type AgentPick } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
@@ -155,6 +155,8 @@ interface Queued {
   repos?: string[]
   /** The Context its message gives the session from it on. */
   context?: ContextPick
+  /** The model and the effort its message gives the session from it on. */
+  agent?: AgentPick
   /** The images it goes with, by their names in the image store. */
   images?: string[]
   /** The files it goes with, by their names in the file store. */
@@ -173,6 +175,7 @@ function queued(line: PromptLine): Queued {
     ...(line.kind === 'message' && line.publish !== undefined ? { publish: line.publish } : {}),
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
     ...(givenContext(line) !== undefined ? { context: givenContext(line)! } : {}),
+    ...(givenAgent(line) !== undefined ? { agent: givenAgent(line)! } : {}),
     ...attachmentsOf(line),
     ...byField(line.by),
   }
@@ -202,8 +205,6 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       cwd: workspace,
       env,
       system: BACKGROUND_WAITS,
-      ...modelOf(leg.model),
-      ...effortOf(leg.effort),
       signal: leg.killed,
       stop: stopped,
       ...(resumeSessionId !== undefined ? { resumeSessionId } : {}),
@@ -217,11 +218,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
   const repos = runRepos(leg, driverSession, copies)
   const level = publishLevel(leg, driverSession, copies, repos, told)
   const context = sessionContext(leg, driverSession)
-  // A line the driver takes from the inbox: what it changes of the level and the repos, then of the Context, and the cap in force from it on.
+  const agent = sessionAgent(leg, driverSession)
+  // A line the driver takes from the inbox: what it changes of the level and the repos, then of the Context, the model and the effort, and the ones in force from it on.
   const onInboxLine = async (line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> => {
     const said = await level.onInboxLine(line, sent)
     await context.take(givenContext(line))
-    return context.capped(said)
+    await agent.take(givenAgent(line))
+    return agent.on(context.capped(said))
   }
   const unwatch = repos.watch()
   try {
@@ -249,12 +252,13 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, files, repos: given, context: pick, by }] of queue.entries()) {
+        for (const [i, { prompt, publish, images, files, repos: given, context: pick, agent: picked, by }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
           await level.take(publish)
           await context.take(pick)
+          await agent.take(picked)
           // The repos its message gives the session are copied first, and it goes with the line saying where.
           const where = given !== undefined ? await repos.add(given) : undefined
           // Only the last one drains the inbox: a line written meanwhile comes after these.
@@ -271,14 +275,15 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
             const found = fromCheck && untold[0] === parts[0] ? { found: leg.attached! } : {}
             return { ...(handed.length > 0 ? { attached: handed } : {}), ...found, ...level.added() }
           }
-          const base = context.capped({
-            ...(last ? { inbox, onInboxLine } : {}),
+          const base = agent.on(context.capped({
+            // A message read while the turn runs that picks another model or effort ends it, and goes as the next prompt.
+            ...(last ? { inbox, onInboxLine, ownTurn: agent.changes } : {}),
             ...(resume ? { resume: true } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(files !== undefined ? { files } : {}),
             ...(asking ? { questionIn: asking.questionIn } : {}),
             ...byField(by),
-          })
+          }))
           const session = driverSession
           const anew = (): Promise<DriverTurn> => {
             told.forget()
@@ -494,6 +499,37 @@ function sessionContext(leg: Leg, session: DriverSession | undefined): { take(pi
       const { contextCap: _was, ...rest } = sent
       const cap = contextCapOf(leg.mark.context)
       return cap !== undefined ? { ...rest, contextCap: cap } : rest
+    },
+  }
+}
+
+/**
+ * The model and the effort the session runs on as its process goes on: the leg's, which a message
+ * can change from it on (the session box's Model and Effort), the record saying so at once; each
+ * prompt goes with them. The coding agent stays the one the session started on: a model is always
+ * one of its own, as no coding agent can open another's conversation.
+ */
+function sessionAgent(leg: Leg, session: DriverSession | undefined): { changes(line: PromptLine): boolean; take(pick: AgentPick | undefined): Promise<void>; on(sent: DriverPromptOptions): DriverPromptOptions } {
+  const inForce = (): AgentPick => ({ ...modelOf(leg.model), ...effortOf(leg.effort) })
+  const differs = (to: AgentPick): boolean => to.model !== leg.model || to.effort !== leg.effort
+  return {
+    changes(line) {
+      const pick = givenAgent(line)
+      return pick !== undefined && differs(pickedFrom(inForce(), pick))
+    },
+    async take(pick) {
+      if (pick === undefined) return
+      const to = pickedFrom(inForce(), pick)
+      if (!differs(to)) return
+      leg.model = to.model
+      leg.effort = to.effort
+      leg.mark = { ...leg.mark, picked: to }
+      // The card says the pick until the agent names the model it runs, its full id; an effort left to the model is none until it says one.
+      await session?.log?.patch({ ...modelOf(to.model), effort: to.effort, caller: { runner: leg.mark } })
+    },
+    on(sent) {
+      const { model: _model, effort: _effort, ...rest } = sent
+      return { ...rest, ...inForce() }
     },
   }
 }

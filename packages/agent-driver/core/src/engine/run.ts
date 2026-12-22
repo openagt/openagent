@@ -5,11 +5,11 @@ import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
-import { appendInbox, attachments, givenContext, givenRepos, attachmentsOf, promptLines, takeInbox } from '../inbox.js'
+import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachmentsOf, pickedFrom, promptLines, takeInbox, type AgentPick } from '../inbox.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
-import { detailOf, modelOf } from './session.js'
+import { detailOf, effortOf, modelOf } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
@@ -228,9 +228,9 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   by?: By
   /** Whose words on the git host the scheduler's row resumes it for (`run --resume --called-by`), by their username. */
   calledBy?: string
-  /** The model this leg starts on; the record's own when absent. */
+  /** The model the run goes on with from this leg on (`run --resume --model`), at its own default effort unless one is given; the record's own when absent. */
   model?: string
-  /** How hard the model may think on this leg; the record's own when absent. */
+  /** How hard the model may think from this leg on (`run --resume --effort`); the record's own when absent, or the model's default when a model is given. */
   effort?: string
   /** The repos the message gives the session, by their folders: named beside the ones its record names, and copied as its modules start the leg. */
   repos?: string[]
@@ -261,6 +261,11 @@ async function waitingLines(repo: string, id: string, asking: boolean): Promise<
 function contextOf(line: PromptLine): Pick<ResumeOptions, 'context'> {
   const context = givenContext(line)
   return context !== undefined ? { context } : {}
+}
+
+/** The model and the effort a line gives the session from it on, as a resume is given them. */
+function agentOf(line: PromptLine): Pick<ResumeOptions, 'model' | 'effort'> {
+  return givenAgent(line) ?? {}
 }
 
 /** The level a line takes the run to from it on, as a resume is given it. */
@@ -307,7 +312,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
-      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...publishOf(first), ...byField(first.by) }
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...publishOf(first), ...byField(first.by) }
     }
 
     // A resume its scheduler's row asks for is the scheduler's.
@@ -337,9 +342,11 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     const given = opts.repos !== undefined && opts.repos.length > 0 ? await moreRepos(sessionsHome(), opts.id, had ?? [], opts.repos, here.git) : []
     const repos = [...(had ?? []), ...given]
     // The person's role as it stands now, and the Context the message gives the session from here on, each over the one its record keeps.
-    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(opts.startedFor !== undefined ? { startedFor: opts.startedFor } : {}), ...(opts.context !== undefined ? { context: opts.context } : {}), ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
-    const model = opts.model ?? card.model
-    const effort = opts.effort ?? card.effort
+    // The model and the effort it goes on with: the ones its record says it ran on, or the ones this resume picks from here on.
+    const ran: AgentPick = { ...modelOf(card.model), ...effortOf(card.effort) }
+    const picked = opts.model !== undefined || opts.effort !== undefined ? pickedFrom(ran, { ...modelOf(opts.model), ...effortOf(opts.effort) }) : undefined
+    const { model, effort } = picked ?? ran
+    const mark: RunnerMark = { host: here.host, pid: here.pid, ...lasts, ...(opts.startedFor !== undefined ? { startedFor: opts.startedFor } : {}), ...(opts.context !== undefined ? { context: opts.context } : {}), ...(picked !== undefined ? { picked } : {}), ...(repos.length > 0 ? { repos } : {}), ...(publish !== undefined ? { publish } : {}), ...(resumed !== undefined ? { resumed } : {}) }
 
     return runLeg(
       {

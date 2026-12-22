@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { mock, test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { PassThrough, Readable, Writable } from 'node:stream'
-import { AgentExitError, runCliSession, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './cli-session.js'
+import { AgentExitError, endedForNextLine, runCliSession, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './cli-session.js'
 import type { DriverEvent } from '@openagt/hooks'
 
 test('runCliSession streams the parser events and resolves the final turn', async () => {
@@ -479,4 +479,70 @@ test('the parser is told the turn is over however it ends, so nothing it holds k
   kill.abort()
   await assert.rejects(turnKilled, /aborted/)
   assert.equal(killed, 1, 'a killed turn')
+})
+
+test('a message that needs a turn of its own ends the turn under way, as over and not stopped, and waits for the next prompt, with the ones after it; the log says what the turn was running', async () => {
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { appendInbox } = await import('./inbox.js')
+  const inbox = join(await mkdtemp(join(tmpdir(), 'inbox-own-turn-')), 'inbox.jsonl')
+  const agent = drivenProcess()
+  const steered: string[] = []
+  let stopping = false
+  const parser: AgentCliParser = {
+    push: line => (line.startsWith('read ') ? [{ type: 'steered', text: 'x', id: line.slice(5) }] : []),
+    // The CLI says its interrupted turn stopped, as it says the person's Stop.
+    result: () => ({ text: 'half', ...(stopping ? { stopped: true as const } : {}) }),
+    steer: message => {
+      if (stopping) return false
+      steered.push(message.id)
+      return true
+    },
+    stop: () => {
+      stopping = true
+      return true
+    },
+    running: () => ['pnpm test'],
+  }
+  const said: DriverEvent[] = []
+  const ownTurn = (line: { text: string }): boolean => line.text.startsWith('On Fable:')
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, ownTurn })
+  await appendInbox(inbox, { kind: 'message', text: 'Read this now.', id: 'a' })
+  await until(() => steered.length === 1)
+  agent.say('read a')
+  await appendInbox(inbox, { kind: 'message', text: 'On Fable: go on.', id: 'b' })
+  await appendInbox(inbox, { kind: 'message', text: 'And this.', id: 'c' })
+  await until(() => stopping && said.some(e => e.type === 'notice'))
+  assert.deepEqual(steered, ['a'], 'neither it nor the one after it reaches the turn that ends')
+  assert.deepEqual(
+    said.flatMap(e => (e.type === 'notice' ? [e.message] : [])),
+    [endedForNextLine(['pnpm test'])],
+  )
+  assert.match(endedForNextLine(['pnpm test']), /What it was running ended with it: pnpm test\.$/)
+  agent.exit(1)
+  const done = await turn
+  assert.equal(done.stopped, undefined, 'over, not stopped: the turns after it go on')
+  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['b', 'c'], 'it goes next, in order')
+  assert.deepEqual(agent.killed, [], 'the agent ended its turn itself')
+})
+
+test('a message for after the turn that needs a turn of its own waits for the turn to end, which nothing cuts short', async () => {
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { appendInbox } = await import('./inbox.js')
+  const inbox = join(await mkdtemp(join(tmpdir(), 'inbox-own-later-')), 'inbox.jsonl')
+  const agent = drivenProcess()
+  let stops = 0
+  const parser: AgentCliParser = { push: () => [], result: () => ({ text: 'all of it' }), steer: () => true, stop: () => (stops++, true) }
+  const said: DriverEvent[] = []
+  const turn = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: e => said.push(e), signals: [], driver: 'agent', parser, inbox, ownTurn: () => true })
+  await appendInbox(inbox, { kind: 'message', text: 'On Fable, after.', id: 'q', later: true })
+  await until(() => said.some(e => e.type === 'queued'))
+  assert.equal(stops, 0)
+  agent.exit(0)
+  const done = await turn
+  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['q'])
+  assert.equal(stops, 0, 'the turn went to its end')
 })

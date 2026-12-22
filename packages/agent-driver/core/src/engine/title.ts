@@ -167,6 +167,8 @@ export function titleOf(said: string, named: string): string | undefined {
 /** A session that names runs, and how to end it. */
 export interface NamingSession {
   session: DriverSession
+  /** What each of its prompts goes with: the agent's small model. */
+  on: { model: string }
   /** End the session and remove its folder. Never throws. */
   close(): Promise<void>
 }
@@ -236,9 +238,10 @@ export async function startNaming(driver: Driver, signal?: AbortSignal): Promise
     return rm(dir, { recursive: true, force: true }).catch(() => {})
   }
   try {
-    const session = await driver.start({ cwd: dir, model, system: TITLE_SYSTEM, noTools: true, ...(signal ? { signal } : {}) })
+    const session = await driver.start({ cwd: dir, system: TITLE_SYSTEM, noTools: true, ...(signal ? { signal } : {}) })
     return {
       session,
+      on: { model },
       close: async () => {
         await session.dispose().catch(() => {})
         await removeDir()
@@ -271,8 +274,8 @@ export async function nameRun(
     // Through a ready prompt where the driver has one: the same fresh turn, over at its answer
     // rather than when the agent's process is gone (`DriverSession.ready`).
     const asked = titlePrompt(opts.prompt, opts.from)
-    ready = naming.session.ready?.()
-    return titleOf((ready ? await ready.prompt(asked) : await naming.session.prompt(asked)).text, opts.prompt)
+    ready = naming.session.ready?.(naming.on)
+    return titleOf((ready ? await ready.prompt(asked) : await naming.session.prompt(asked, naming.on)).text, opts.prompt)
   } catch {
     return undefined
   } finally {
