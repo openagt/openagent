@@ -37,6 +37,8 @@ export interface AccountRow {
   asOf?: number
   /** Until when a limit keeps it out, epoch ms. */
   limitedUntil?: number
+  /** Its agent refused it, rather than a limit keeping it out until then: what the agent said. */
+  refused?: string
   /** `in-use`: the first one a run takes now; `next`: the one after it; `limited`: a limit keeps it out. */
   state?: 'in-use' | 'next' | 'limited'
 }
@@ -57,6 +59,7 @@ interface Listed {
   of?: string
   mine?: boolean
   limitedUntil?: number
+  refused?: string
 }
 
 /** How full an account is, as `usage` says it. */
@@ -92,7 +95,7 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       ...(account.signedOut ? { loggedOut: true as const } : {}),
       windows: accountWindows(usage?.windows ?? []),
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),
-      ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil } : {}),
+      ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil, ...(account.refused !== undefined ? { refused: account.refused } : {}) } : {}),
     }
   })
   // The first free one is the one a run takes; with one account there is no order to say.

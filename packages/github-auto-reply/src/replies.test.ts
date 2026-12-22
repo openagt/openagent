@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -220,6 +220,13 @@ test("what counts on an issue: its text and its maintainers' comments that call 
       { at: AFTER, line: '@rom, who opened it, commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', body: 'Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
     ],
   })
+})
+
+test("on a report posted from the dashboard for a person, what reaches the run that answered it is that person's comments, as its reporter's (#2973)", () => {
+  const body = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Log out button."
+  const comments = { nodes: [comment('suleimansh', 'It is on the Safe page.', AFTER), comment('suleimansh-agent', 'Fixing it.', AFTER)] }
+  const [read] = parseThreads(answer([], [issue(5, { author: { login: 'suleimansh-agent' }, body, comments })]), { agents: ['suleimansh-agent'] })
+  assert.deepEqual(read?.reporter.map(came => came.line), ['@suleimansh, who reported it, commented (https://github.com/o/r/pull/1#c-suleimansh):\nIt is on the Safe page.'])
 })
 
 test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent, as /agent does, and a run started for it works as that account; not inside an address or a team's name, nor another login (vikejs/vike#3832)", async () => {
@@ -1488,6 +1495,81 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     clock = Date.parse('2026-12-06T15:31:10Z')
     assert.deepEqual(await look(), [], 'each open comment woke it once: it is only shown on its page now')
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3 woken', 'r4 woken', 'r5 woken'])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a wake whose leg failed before the agent did anything (Claude Code refused the account) is given back, and the run woken again, three times at most; one that reached the agent is spent (#3014)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-missed-'))
+  try {
+    const url = 'https://github.com/o/r/pull/3841#discussion_r1'
+    const said = [{ ...comment('brillout', 'Why?', '2026-12-22T17:16:00Z', 'OWNER', 'r1'), path: 'src/a.ts', line: 3, url }]
+    let etag = 0
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(3841, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-22T17:16:00Z', url: 'u-r', comments: { nodes: said } }] } })])))
+    const actAs = async (): Promise<GhRunner> => async () => '{}'
+    const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
+    const leg = (turnStartedAt: string, endedAt: string | undefined, status: RunCard['status']): RunCard => ({ id: 'r1', startedAt: '2026-12-22T10:00:00.000Z', turnStartedAt, status, branch: 'b3841', caller, ...(endedAt !== undefined ? { endedAt } : {}) })
+    // The run was handed the comment while it worked, and ended without answering it.
+    await updateOwed(owedPath(dir, 'r1'), () => [{ url, said: '@brillout on #3841, src/a.ts line 3: Why?', id: 'r1', handed: '2026-12-22T17:18:16.000Z' }])
+    let runs = [leg('2026-12-22T17:10:00.000Z', '2026-12-22T17:18:30.000Z', 'done')]
+    let didSomething = false
+    const asked: string[] = []
+    let clock = Date.parse('2026-12-22T17:23:00Z')
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), hand: async () => true, now: () => clock, acted: async (_run, since) => (asked.push(since), didSomething) })
+    const owed = async () => (await readOwed(owedPath(dir, 'r1'))).map(line => [line.woken ?? null, line.missed ?? 0])
+    const reminded = (told: Told[]) => told.filter(one => one.text.includes('you were handed these and have not cleared them') && one.text.includes(url)).length
+    // A first look reads it all; the next wakes the run for the comment.
+    await look()
+    clock = Date.parse('2026-12-22T17:23:40Z')
+    assert.equal(reminded(await look()), 1)
+    /** The run takes the wake at `start`, and its leg ends `status` at `end`: the look after it says what is owed. */
+    const wokenLeg = async (start: string, end: string, status: RunCard['status']): Promise<Told[]> => {
+      runs = [leg(start, undefined, 'running')]
+      clock = Date.parse(start) + 5_000
+      await look()
+      runs = [leg(start, end, status)]
+      clock = Date.parse(end) + 10_000
+      return look()
+    }
+    // Its leg failed at once, Claude Code refusing the account: the wake is given back, and it is woken again.
+    assert.equal(reminded(await wokenLeg('2026-12-22T17:23:44.000Z', '2026-12-22T17:23:47.000Z', 'failed')), 1)
+    assert.deepEqual(asked, ['2026-12-22T17:23:44.000Z'], 'asked whether the agent did anything in that leg')
+    assert.deepEqual(await owed(), [[null, 1]])
+    // Twice more, then the wake stands: a run that cannot start is not woken at every look.
+    assert.equal(reminded(await wokenLeg('2026-12-22T17:29:00.000Z', '2026-12-22T17:29:03.000Z', 'failed')), 1)
+    assert.equal(reminded(await wokenLeg('2026-12-22T17:35:00.000Z', '2026-12-22T17:35:03.000Z', 'failed')), 1)
+    assert.equal(reminded(await wokenLeg('2026-12-22T17:41:00.000Z', '2026-12-22T17:41:03.000Z', 'failed')), 0)
+    assert.deepEqual((await owed()).map(([woken, missed]) => [typeof woken, missed]), [['string', 3]])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a wake whose leg reached the agent is spent, even when the leg failed (#3014)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-reached-'))
+  try {
+    const url = 'https://github.com/o/r/pull/3841#discussion_r1'
+    const said = [{ ...comment('brillout', 'Why?', '2026-12-22T17:16:00Z', 'OWNER', 'r1'), path: 'src/a.ts', line: 3, url }]
+    let etag = 0
+    const gh: GhRunner = async args => (args[1] !== 'graphql' ? `HTTP/2.0 200 OK\nEtag: W/"e${++etag}"\n\n[]` : JSON.stringify(answer([pr(3841, { reviews: { nodes: [{ id: 'PRR_1', author: { login: 'brillout' }, authorAssociation: 'OWNER', body: '', state: 'COMMENTED', submittedAt: '2026-12-22T17:16:00Z', url: 'u-r', comments: { nodes: said } }] } })])))
+    const actAs = async (): Promise<GhRunner> => async () => '{}'
+    const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
+    const leg = (turnStartedAt: string, endedAt: string | undefined, status: RunCard['status']): RunCard => ({ id: 'r1', startedAt: '2026-12-22T10:00:00.000Z', turnStartedAt, status, branch: 'b3841', caller, ...(endedAt !== undefined ? { endedAt } : {}) })
+    await updateOwed(owedPath(dir, 'r1'), () => [{ url, said: '@brillout on #3841, src/a.ts line 3: Why?', id: 'r1', handed: '2026-12-22T17:18:16.000Z' }])
+    let runs = [leg('2026-12-22T17:10:00.000Z', '2026-12-22T17:18:30.000Z', 'done')]
+    let clock = Date.parse('2026-12-22T17:23:00Z')
+    const look = () => listReplies(dir, { gh, actAs, host: 'this-box', runs: async () => runs, cache: join(dir, 'replies.json'), hand: async () => true, now: () => clock, acted: async () => true })
+    await look()
+    clock = Date.parse('2026-12-22T17:23:40Z')
+    assert.equal((await look()).length, 1)
+    runs = [leg('2026-12-22T17:23:44.000Z', undefined, 'running')]
+    clock = Date.parse('2026-12-22T17:23:50Z')
+    await look()
+    runs = [leg('2026-12-22T17:23:44.000Z', '2026-12-22T17:30:00.000Z', 'failed')]
+    clock = Date.parse('2026-12-22T17:30:10Z')
+    assert.deepEqual(await look(), [])
+    assert.deepEqual((await readOwed(owedPath(dir, 'r1'))).map(line => [line.woken, line.missed]), [['2026-12-22T17:23:40.000Z', undefined]])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

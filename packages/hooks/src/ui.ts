@@ -594,7 +594,7 @@ export interface ViewPlaces {
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
   'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
-   * The projects' rail's "Add a project" press, at the foot of its projects: the repos that could
+   * The projects' rail's "Add a project" press, at the top of its projects: the repos that could
    * be one, as the launcher offers them, made a project on a pick (the projects module's). The
    * first module's that has one.
    */

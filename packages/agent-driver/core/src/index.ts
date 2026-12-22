@@ -105,5 +105,6 @@ export { accountRotation, UsageLimitError, type AccountsOption } from './account
 export { removeAdded } from './accounts/login.js'
 export { loginWiring, type LoginWiring } from './accounts/wiring.js'
 export { summaryOf, standing, workingCard, runEvents, inFolder, workedIn, type SummaryAt } from './reads/run-reads.js'
+export { actedSince } from './engine/diary-end.js'
 export { fromDiaryLine, eventsOf } from './reads/run-events.js'
 export { pickedFor } from './agent-picks.js'
