@@ -3,7 +3,7 @@ import { mock, test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import { AgentExitError, endedForNextLine, runCliSession, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './cli-session.js'
-import type { DriverEvent } from '@openagt/hooks'
+import type { DriverEvent, DriverTurn } from '@openagt/hooks'
 
 test('runCliSession streams the parser events and resolves the final turn', async () => {
   const events: DriverEvent[] = []
@@ -545,4 +545,35 @@ test('a message for after the turn that needs a turn of its own waits for the tu
   const done = await turn
   assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['q'])
   assert.equal(stops, 0, 'the turn went to its end')
+})
+
+test('a turn ended for a message that needs a turn of its own, whose agent does not end it in time, is ended by its process, and is over all the same: the message goes next, not lost to a failed session', async () => {
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { appendInbox } = await import('./inbox.js')
+  const inbox = join(await mkdtemp(join(tmpdir(), 'inbox-own-slow-')), 'inbox.jsonl')
+  const agent = drivenProcess()
+  let stopping = false
+  let turned: Promise<DriverTurn> | undefined
+  const parser: AgentCliParser = { push: () => [], result: () => ({ text: 'half' }), steer: () => !stopping, stop: () => (stopping = true), running: () => [], failure: () => '' }
+  // The grace is a timeout: mocked from the start, the inbox read every 250 ms on its own interval, waited for by turns of the event loop.
+  mock.timers.enable({ apis: ['setTimeout'] })
+  try {
+    const turn0 = runCliSession({ bin: 'agent', args: [], cwd: '/ws', env: {}, prompt: 'go', spawn: agent.spawn, emit: () => {}, signals: [], driver: 'agent', parser, inbox, ownTurn: () => true })
+    turned = turn0
+    await appendInbox(inbox, { kind: 'message', text: 'On Fable: go on.', id: 'b' })
+    for (const end = Date.now() + 5000; !stopping && Date.now() < end; ) await new Promise(resolve => setImmediate(resolve))
+    assert.equal(stopping, true)
+    // Codex's interrupt waits on what the agent runs: past the grace, its process is ended.
+    mock.timers.tick(10_000)
+    assert.deepEqual(agent.killed, ['SIGTERM'])
+  } finally {
+    mock.timers.reset()
+  }
+  const turn = turned!
+  agent.exit(null)
+  const done = await turn
+  assert.equal(done.stopped, undefined)
+  assert.deepEqual(done.held?.map(line => (line.kind === 'message' ? line.id : line.kind)), ['b'])
 })

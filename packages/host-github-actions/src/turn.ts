@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { findRun, logCardFile, logDiaryFile, parseDiary, parseRunCard, readDiary, type AnyDiaryLine, type RecordDeps, type RunCard, acquireRunLock, isPidAlive, markerCard, recordRun, releaseRunLock, writeMarker } from '@openagt/agent-driver'
+import { findRun, logCardFile, logDiaryFile, parseDiary, parseRunCard, readDiary, type AnyDiaryLine, type RecordDeps, type RunCard, acquireRunLock, isPidAlive, markerCard, recordRun, releaseRunLock, runnerMark, writeMarker } from '@openagt/agent-driver'
 import type { DriverEvent, LogCard, SessionLog } from '@openagt/hooks'
 import { accountToken, homeUrlFor, nodeGhRunner } from '@openagt/github'
 import { ActionsSession, type ActionsOptions } from './actions.js'
@@ -147,8 +147,10 @@ async function opening(dir: string, request: TurnRequest, at: { host: string; pi
   const diary = (await readDiary(dir, request.id, at.logs)) ?? []
   const { endedAt: _ended, ...open } = recorded
   // Its process now is this one, on this computer, which may not be the one its last turn ran on.
-  // The model a message picked goes on from this turn, and its record says so.
-  const card = withCaller({ ...open, ...(request.model !== undefined ? { model: request.model } : {}), status: 'running' }, { host: at.host, pid: at.pid, runner: { host: at.host, pid: at.pid } })
+  // The model a message picked goes on from this turn, and its record says so: its card, and its mark's pick, which the session's
+  // options say over the ones it started with, so its rows light it and a later pick of its effort sends it, not the first one.
+  const picked = request.model !== undefined ? { model: request.model } : runnerMark(recorded)?.picked
+  const card = withCaller({ ...open, ...(request.model !== undefined ? { model: request.model } : {}), status: 'running' }, { host: at.host, pid: at.pid, runner: { host: at.host, pid: at.pid, ...(picked !== undefined ? { picked } : {}) } })
   await recordRun(dir, card, diary, at.logs)
   return { card, diary }
 }

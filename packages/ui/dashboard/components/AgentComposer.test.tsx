@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import type { RunOptions } from '@openagt/hooks'
 
 // The two writes this component makes: what the person says to the run, and the slot's Stop (#1455).
 const sendMessage = vi.hoisted(() => vi.fn())
@@ -60,7 +61,7 @@ vi.mock('./Composer.js', async () => {
 const { AgentComposer } = await import('./AgentComposer.js')
 import type { GiveBack } from './AgentComposer.js'
 const { keepDraft, keptDraft } = await import('../lib/draft-handoff.js')
-const { setNextOptions } = await import('../lib/next-options.js')
+const { dropSentPick, keepSentPick, sentOptions, setNextOptions, useRecordedOptions } = await import('../lib/next-options.js')
 const { ConfirmDialog } = await import('./ui/confirm-dialog.js')
 
 function renderComposer(over: Partial<Parameters<typeof AgentComposer>[0]> = {}) {
@@ -341,6 +342,31 @@ describe('AgentComposer, live (#714)', () => {
     fireEvent.click(screen.getByText('submit'))
     await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(2))
     expect(sendMessage.mock.calls[1]![4]).toEqual({ id: expect.any(String), options: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low', context: 500_000 } } })
+  })
+
+  test('a model picked with a message queued behind the turn stays in view until the session takes it, so an effort picked meanwhile goes with it, not with the model before; taken back, it is gone (#3004)', async () => {
+    sendMessage.mockResolvedValue({ ok: true })
+    const recorded = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }
+    renderComposer({ options: recorded })
+    act(() => setNextOptions('p1', 'run-1', { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'high' } }))
+    fireEvent.click(screen.getByText('submit later'))
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1))
+    const id = (sendMessage.mock.calls[0]![4] as { id: string }).id
+    // The record says Opus until the turn ends: the box shows the pick, and compares the next one with it.
+    const shown = renderHook(({ options }) => useRecordedOptions('p1', 'run-1', options), { initialProps: { options: recorded as RunOptions } })
+    await waitFor(() => expect(shown.result.current?.['agent-driver']).toEqual({ driver: 'claude-code', model: 'fable', effort: 'high' }))
+    expect(sentOptions({ 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'low' } }, shown.result.current)).toEqual({ 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'low' } })
+    // Taken back before the turn ended: the session never had it.
+    act(() => dropSentPick('p1', 'run-1', id))
+    await waitFor(() => expect(shown.result.current).toBe(recorded))
+    // Sent again and taken: the record says it, at the model's own level, and the box goes by the record again.
+    keepSentPick('p1', 'run-1', id, { 'agent-driver': { driver: 'claude-code', model: 'fable' } }, recorded)
+    await waitFor(() => expect(shown.result.current?.['agent-driver']).toEqual({ driver: 'claude-code', model: 'fable' }))
+    const took = { 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'medium' } }
+    shown.rerender({ options: took })
+    await waitFor(() => expect(shown.result.current).toBe(took))
+    shown.rerender({ options: recorded })
+    expect(shown.result.current).toBe(recorded)
   })
 
   test('⌘Enter sends it for after the turn', async () => {

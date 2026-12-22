@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { stat } from 'node:fs/promises'
 import { test } from 'node:test'
-import { runLockPath, findRun, readDiary } from '@openagt/agent-driver'
+import { runLockPath, findRun, readDiary, runnerMark } from '@openagt/agent-driver'
 import { ACTIONS_HOST, runTurn, type GitHubAccess, type TurnDeps } from './turn.js'
 import { fakeGitHub, removeRepo, testRepo, type FakeOptions } from './test-support.js'
 
@@ -65,6 +65,8 @@ test('a message goes on with an ended run: on its branch, its conversation resum
     const card = await runTurn(repo, { id: ID, prompt: 'and document it', resume: true, model: 'claude-fable-5-2' }, deps)
     assert.equal(card.status, 'done')
     assert.equal(card.model, 'claude-fable-5-2', 'a model a message picked goes on from its turn, and the record says it (#3004)')
+    // Its mark keeps the pick, which the session's options say over the ones it started with, on every turn after it.
+    assert.deepEqual(runnerMark(card)?.picked, { model: 'claude-fable-5-2' })
     const dispatch = calls.find(c => c.url.includes('/dispatches'))!.body as { ref: string; inputs: Record<string, string> }
     assert.equal(dispatch.ref, 'claude/issue-610')
     assert.equal(dispatch.inputs['branch'], 'claude/issue-610')
@@ -74,6 +76,8 @@ test('a message goes on with an ended run: on its branch, its conversation resum
     const lines = await kinds(repo)
     assert.equal(lines.filter(kind => kind === 'start').length, 2)
     assert.equal(lines.filter(kind => kind === 'ended').length, 2)
+    const later = await runTurn(repo, { id: ID, prompt: 'and test it', resume: true }, world().deps)
+    assert.deepEqual([later.model, runnerMark(later)?.picked], ['claude-fable-5-2', { model: 'claude-fable-5-2' }])
   } finally {
     await removeRepo(repo)
   }

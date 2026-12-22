@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { findRun, isRunId, listRuns, promptLines, type RunCard, nameHandOver, runEvents, runIdFrom, runnerMark, runStderrPath, summaryOf } from '@openagt/agent-driver'
+import { findRun, givenAgent, isRunId, listRuns, promptLines, type RunCard, nameHandOver, runEvents, runIdFrom, runnerMark, runStderrPath, summaryOf } from '@openagt/agent-driver'
 import type { ProjectRef, RunFound, RunHost, RunInput, RunOptions, RunReadiness, RunRef, InboxLine, PromptLine } from '@openagt/hooks'
 import { GitHubError, githubRequest, type FetchLike } from './actions.js'
 import { ACTIONS_HOST, WORKFLOW, githubAccess, type GitHubAccess, type TurnRequest } from './turn.js'
@@ -107,7 +107,7 @@ export function actionsHost(deps: ActionsHostDeps = {}): RunHost {
     async steer(run, line: InboxLine) {
       // A runner takes no word from outside while its turn runs: what is said goes on with the run once it has ended.
       // A message's model goes on from its turn (the session's Session setup).
-      for (const said of promptLines([line])) await goOn(run, inputOf(said), said.kind === 'message' ? said.options?.['agent-driver']?.model : undefined)
+      for (const said of promptLines([line])) await goOn(run, inputOf(said), givenAgent(said)?.model)
     },
 
     async stop(run, opts = {}) {

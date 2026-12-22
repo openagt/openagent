@@ -326,7 +326,9 @@ export function runCliSession(opts: RunCliSessionOptions): Promise<DriverTurn> {
       // Surface the failure the agent reported, else stderr, else (for a crash) the partial text, as context.
       // A turn the driver stopped, on the agent's own question or on the person's Stop, is over:
       // the CLI says its stopped turn failed, and exits so, but nothing went wrong.
-      if ((code !== 0 || failure !== undefined) && turn.question === undefined && ended.stopped === undefined) {
+      // So is one ended for the message held for the next turn, also when it had to be killed (an agent that did not end its turn in time):
+      // the turns after it go on, the message first.
+      if ((code !== 0 || failure !== undefined) && turn.question === undefined && ended.stopped === undefined && !endedForNext) {
         const detail = failure || Buffer.concat(stderrChunks).toString('utf8').trim() || (code === 0 ? 'the turn did not finish' : turn.text.trim() || `exit code ${code ?? 'null'}`)
         opts.emit({ type: 'error', message: detail })
         finish(() => rejectPromise(new AgentExitError(agent, code, detail)))

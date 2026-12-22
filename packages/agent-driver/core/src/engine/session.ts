@@ -4,7 +4,7 @@ import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachm
 import { waitingPath } from './run-lock.js'
 import { watch } from 'node:fs'
 import { join } from 'node:path'
-import { contextCapOf, sessionsHome, type ContextPick } from '@openagt/hooks'
+import { capWords, contextCapOf, sessionsHome, type ContextPick, type DriverModel } from '@openagt/hooks'
 import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
 import { copiesLine } from '@openagt/projects/module'
 import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
@@ -231,7 +231,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...(leg.pick !== undefined ? { agent: leg.pick } : {}), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
     // A continued run whose agent never took a prompt had no conversation: it begins one, as a fresh run does.
     let resume = continued && (resumeSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
     // A continued run whose record names no conversation it had has none to go on with: it starts afresh.
@@ -508,18 +508,62 @@ function sessionContext(leg: Leg, session: DriverSession | undefined): { take(pi
  * can change from it on (the session box's Model and Effort), the record saying so at once; each
  * prompt goes with them. The coding agent stays the one the session started on: a model is always
  * one of its own, as no coding agent can open another's conversation.
+ *
+ * A pick is checked against the models the coding agent lists, read the first time one comes: a
+ * model it does not list is not taken, nor an effort its model does not take, nor a model that
+ * holds less than the conversation does now (no coding agent was seen compacting a conversation
+ * for a smaller model it resumes on); the session's log says why. An agent that cannot list its
+ * models has its pick taken as it is: its turn says so if its agent refuses it.
  */
 function sessionAgent(leg: Leg, session: DriverSession | undefined): { changes(line: PromptLine): boolean; take(pick: AgentPick | undefined): Promise<void>; on(sent: DriverPromptOptions): DriverPromptOptions } {
   const inForce = (): AgentPick => ({ ...modelOf(leg.model), ...effortOf(leg.effort) })
   const differs = (to: AgentPick): boolean => to.model !== leg.model || to.effort !== leg.effort
+  // The coding agent's models, read the first time a pick comes; `known` once they are in.
+  let listing: Promise<DriverModel[] | undefined> | undefined
+  let known: DriverModel[] | undefined
+  const listed = (): Promise<DriverModel[] | undefined> =>
+    (listing ??= (leg.driver.listModels?.().catch(() => undefined) ?? Promise.resolve(undefined)).then(models => (known = models !== undefined && models.length > 0 ? models : undefined)))
+  const say = (message: string): Promise<void> => session?.log?.record({ type: 'notice', message }) ?? Promise.resolve()
+  const entry = (models: readonly DriverModel[], id: string): DriverModel | undefined => models.find(one => one.id === id || one.resolvedId === id)
+  /** Why the session does not take a pick, by the models its agent lists: none where it takes it. */
+  const refusal = (to: AgentPick, models: readonly DriverModel[]): string | undefined => {
+    if (to.model === undefined) return undefined
+    const model = entry(models, to.model)
+    const now = leg.model !== undefined ? (entry(models, leg.model)?.name ?? leg.model) : 'the model it runs'
+    if (model === undefined) return `${to.model} is not a model of this coding agent's: the session goes on with ${now}.`
+    const used = session?.log?.card.contextTokens
+    if (used !== undefined && model.contextWindow !== undefined && used > model.contextWindow)
+      return `${model.name} holds ${capWords(model.contextWindow)}, less than this conversation's ${capWords(used)}: the session goes on with ${now}. Pick a Context ${model.name} holds first, and once the conversation is compacted to it, pick ${model.name}.`
+    return undefined
+  }
+  /** The pick as the session takes it, or why it is not taken. */
+  const checked = async (to: AgentPick): Promise<AgentPick | { refused: string }> => {
+    const models = await listed()
+    if (models === undefined) return to
+    const refused = refusal(to, models)
+    if (refused !== undefined) return { refused }
+    const model = to.model !== undefined ? entry(models, to.model) : undefined
+    if (model !== undefined && to.effort !== undefined && !(model.efforts ?? []).includes(to.effort)) {
+      await say(`${model.name} does not think at ${to.effort}: it goes on at its own level.`)
+      return modelOf(to.model)
+    }
+    return to
+  }
   return {
+    // A turn is not ended for a pick that will not be taken, where the agent's models are in by then.
     changes(line) {
       const pick = givenAgent(line)
-      return pick !== undefined && differs(pickedFrom(inForce(), pick))
+      if (pick === undefined) return false
+      void listed()
+      const to = pickedFrom(inForce(), pick)
+      return differs(to) && (known === undefined || refusal(to, known) === undefined)
     },
     async take(pick) {
       if (pick === undefined) return
-      const to = pickedFrom(inForce(), pick)
+      const asked = pickedFrom(inForce(), pick)
+      if (!differs(asked)) return
+      const to = await checked(asked)
+      if ('refused' in to) return say(to.refused)
       if (!differs(to)) return
       leg.model = to.model
       leg.effort = to.effort

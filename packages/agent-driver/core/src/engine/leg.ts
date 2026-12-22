@@ -6,6 +6,7 @@ import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, Promp
 import { isPidAlive } from './run-lock.js'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
+import type { AgentPick } from '../inbox.js'
 
 /**
  * What a run's process is handed beside what the run is asked, the same for a fresh run and a
@@ -71,6 +72,8 @@ export interface Leg {
   /** The model the session's turns run on, and how hard it thinks: the run's, until a message picks others (`session.ts`); each the coding agent's own default when absent. */
   model?: string | undefined
   effort?: string | undefined
+  /** The model and the effort its first prompt picks (`run --resume --model`, a message that waited for it): taken as a message's pick is. */
+  readonly pick?: AgentPick
   /** What the agent is sent first: the run's prompt, or what continues it. */
   readonly prompt: string
   /** What waited for the run after that prompt, sent after it in order (`run --resume --inbox`). */

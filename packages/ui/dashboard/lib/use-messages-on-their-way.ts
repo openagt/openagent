@@ -7,6 +7,7 @@ import type { QueuedRow } from '../components/QueuedBar.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from './draft-handoff.js'
 import { queuedInLog } from './queued-log.js'
+import { dropSentPick } from './next-options.js'
 import { useAction } from './use-action.js'
 
 /** How long a message stays shown once its run's record says the run went on and ended without it: the lines of a leg that began on it may come after that record. */
@@ -169,10 +170,15 @@ export function useMessagesOnTheirWay(
   const onQueued = useCallback((message: QueuedMessage) => setQueued(was => [...was, { ...message, prompts }]), [setQueued, prompts])
   // Cancel and edit puts the message back in the box; the composer says how.
   const editInBox = useRef<((text: string, attachments?: string[]) => void) | null>(null)
+  // Taken back, a message's pick of the model and the effort is not the session's.
+  const withdraw = (id: string) => {
+    dropSentPick(projectId, agentId, id)
+    void withdrawMessage(projectId, agentId, id)
+  }
   // Take a message back from the run; edited, it goes back into the box.
   const takeBack = (message: Queued, edit: boolean) => {
     setQueued(was => was.filter(other => other.id !== message.id))
-    void withdrawMessage(projectId, agentId, message.id)
+    withdraw(message.id)
     if (edit) editInBox.current?.(message.text, message.attachments)
   }
   // The messages sent with Enter are in the chat. Send now has the run read every one it has not yet at
@@ -227,14 +233,14 @@ export function useMessagesOnTheirWay(
           handle(message.id)
           if (own) takeBack(own, true)
           else {
-            void withdrawMessage(projectId, agentId, message.id)
+            withdraw(message.id)
             editInBox.current?.(message.text, message.attachments)
           }
         },
         onRemove: () => {
           handle(message.id)
           if (own) takeBack(own, false)
-          else void withdrawMessage(projectId, agentId, message.id)
+          else withdraw(message.id)
         },
       }
     })

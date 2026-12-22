@@ -6,7 +6,7 @@ import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { appendDiary, findRun, readDiary } from '../record-store.js'
 import { promptSent } from '../session-support.js'
-import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, splitParts, type Driver, type DriverSession, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/hooks'
+import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, splitParts, type Driver, type DriverSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
@@ -946,6 +946,54 @@ test("a message changes a session's model and effort from it on (#3004): one tha
     card = (await findRun(repo, run.id))!
     assert.deepEqual(runnerMark(card)?.picked, { model: 'opus' })
     assert.equal(card.model, 'opus')
+    // A resume that picks a model alone leaves no effort before it on the record: the leg after it runs at the model's own level too.
+    picks.length = 0
+    await resumeRun(repo, { id: run.id, text: 'think hard', effort: 'max', driver: plain, now: () => NOW, modules: testModules() })
+    assert.equal((await findRun(repo, run.id))?.effort, 'max')
+    await resumeRun(repo, { id: run.id, text: 'on Sonnet', model: 'sonnet', driver: plain, now: () => NOW, modules: testModules() })
+    assert.equal((await findRun(repo, run.id))?.effort, undefined)
+    await resumeRun(repo, { id: run.id, text: 'go on', driver: plain, now: () => NOW, modules: testModules() })
+    assert.deepEqual(picks, ['opus max', 'sonnet -', 'sonnet -'])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a pick the coding agent's models do not allow is not taken, and the log says why: a model it does not list, one that holds less than the conversation, an effort the model does not take; nor does it end a turn once the models are known", async () => {
+  const repo = await testRepo()
+  try {
+    const picks: string[] = []
+    const models: DriverModel[] = [
+      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'high'], contextWindow: 1_000_000 },
+      { id: 'haiku', name: 'Haiku 5.5', efforts: ['low'], contextWindow: 200_000 },
+    ]
+    const ownTurn: boolean[] = []
+    const listing = picksDriver(picks, async (_cwd, i, sent) => {
+      if (i !== 0) return
+      const line = (slice: Record<string, unknown>) => picking('x', slice)
+      // The first look starts reading the models: until they are in, a pick ends the turn as it looks.
+      ownTurn.push(sent.ownTurn?.(line({ model: 'gpt-6-sol' })) ?? false)
+      await new Promise(resolve => setTimeout(resolve, 20))
+      ownTurn.push(sent.ownTurn?.(line({ model: 'gpt-6-sol' })) ?? false, sent.ownTurn?.(line({ model: 'haiku' })) ?? false)
+    })
+    const driver: Driver = { ...listing, listModels: async () => models }
+    const run = await runCommand(repo, { prompt: 'build it', model: 'opus', effort: 'high', driver, now: () => NOW, modules: testModules() })
+    assert.deepEqual(ownTurn, [true, false, true])
+    const notices = async () => ((await readDiary(repo, run.id)) ?? []).flatMap(line => (line.kind === 'notice' ? [String(line['message'])] : []))
+    picks.length = 0
+    await resumeRun(repo, { id: run.id, text: 'on GPT', model: 'gpt-6-sol', driver, now: () => NOW, modules: testModules() })
+    assert.equal((await notices()).at(-1), 'gpt-6-sol is not a model of this coding agent\'s: the session goes on with Opus 5.5.')
+    await resumeRun(repo, { id: run.id, text: 'think at max', effort: 'max', driver, now: () => NOW, modules: testModules() })
+    assert.equal((await notices()).at(-1), 'Opus 5.5 does not think at max: it goes on at its own level.')
+    assert.deepEqual(picks, ['opus high', 'opus -'], 'the model stays, at its own level')
+    // A conversation bigger than the model holds.
+    const card = (await findRun(repo, run.id))!
+    await recordRun(repo, { ...card, contextTokens: 350_000 }, (await readDiary(repo, run.id)) ?? [])
+    picks.length = 0
+    await resumeRun(repo, { id: run.id, text: 'on Haiku', model: 'haiku', driver, now: () => NOW, modules: testModules() })
+    assert.equal((await notices()).at(-1), 'Haiku 5.5 holds 200k, less than this conversation\'s 350k: the session goes on with Opus 5.5. Pick a Context Haiku 5.5 holds first, and once the conversation is compacted to it, pick Haiku 5.5.')
+    assert.deepEqual(picks, ['opus -'])
+    assert.deepEqual(runnerMark((await findRun(repo, run.id))!)?.picked, { model: 'opus' }, 'the pick before it, at its own level, stands')
   } finally {
     await removeRepo(repo)
   }
