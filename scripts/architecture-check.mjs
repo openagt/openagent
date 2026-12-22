@@ -200,7 +200,7 @@ function say(text) {
 
 const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: MAX_BUFFER, stdio: ['ignore', 'pipe', 'inherit'] })
 
-/** The pull request's check: whether it passes. */
+/** The pull request's check: whether it passes. Red, it asks the agent of the pull request to explain the change to the reviewer (#3008). */
 function check({ repository, number, baseRef, head, reviewer }) {
   const git = gitIn(ROOT)
   const base = 'refs/architecture/base'
@@ -229,7 +229,10 @@ function check({ repository, number, baseRef, head, reviewer }) {
   say(
     `${changeText(waiting)}\n\n` +
       (validated === null ? '' : `Changed since the last validation, at ${sha}.\n\n`) +
-      `Waits for @${reviewer}'s \`/validate\` on this pull request: nothing to fix in the code.`,
+      `@${reviewer} must \`/validate\` this change.\n\n` +
+      `Ping @${reviewer} and explain why the changes listed above are needed. ` +
+      `Assume @${reviewer} has read nothing else of this pull request: not its description, its diff, its issue or its ticket. ` +
+      `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them.`,
   )
   return false
 }
