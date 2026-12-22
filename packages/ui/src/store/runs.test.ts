@@ -95,6 +95,14 @@ test("a run's events as they are now: what its host streams up to the end-of-rep
   assert.equal(await readRunEvents(silent as RunHost, { id }), undefined)
 })
 
+test("a read of a run's events waits no longer than it is told to, and has what came by then", async () => {
+  const host = fakeHost()
+  const { id } = await host.start({ prompt: 'p', options: {} })
+  // No end-of-replay marker follows.
+  host.emit(id, { kind: 'log', message: 'one' })
+  assert.deepEqual(await readRunEvents(host, { id }, 20), [{ kind: 'log', message: 'one' }])
+})
+
 test('what a working run is doing, by its events: the last tool it used with what, or the last thing it said, on one line; the call it is at, the last tool, and how many calls it made', () => {
   const doing = (lines: AnyDiaryLine[]) => doingOf(eventsOf(lines) as RunEvent[])
   assert.deepEqual(doing([{ kind: 'start', prompt: 'do it' }, { kind: 'action', label: 'Read', detail: 'a.ts' }, { kind: 'action', label: 'Edit', detail: 'src/\n  login.ts' }, { kind: 'cost', usd: 1 }]), { doing: 'Edit src/ login.ts', step: { label: 'Edit', detail: 'src/\n  login.ts' }, tool: 'Edit', calls: 2 })

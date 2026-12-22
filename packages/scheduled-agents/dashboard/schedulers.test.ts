@@ -451,7 +451,7 @@ describe('when a row that is on starts next', () => {
     expect(said('started 2026-10-08T09-00-00-000Z')).toBe('Next start in 3h, if there is work')
     expect(said('cap reached (1 in flight, cap 1)')).toBe('One is already running')
     expect(said('quota: 96% of the week used')).toBe('Waits for quota: 96% of the week used')
-    expect(said('check failed: jq: not found')).toBe('Check failed: jq: not found')
+    expect(said('check failed: it needs jq, which is not installed on this computer')).toBe('Check failed: it needs jq, which is not installed on this computer')
     // A row its coding agent cannot run says so whatever the pace says.
     expect(startsNext({ ...row, runsOn: 'codex', able: ['claude-code'] }, now)).toBe('Cannot start on Codex: its skill is not in .agents/skills')
   })

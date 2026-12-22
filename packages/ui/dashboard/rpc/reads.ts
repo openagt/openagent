@@ -13,6 +13,7 @@ export type * from '../../src/dashboard-rpc/reads.js'
 export const onAgents = rpc<typeof impl.onAgents>('onAgents')
 export const onModuleAgents = rpc<typeof impl.onModuleAgents>('onModuleAgents')
 export const onRunCheckout = rpc<typeof impl.onRunCheckout>('onRunCheckout')
+export const onSessionMenu = rpc<typeof impl.onSessionMenu>('onSessionMenu')
 export const onAgent = rpc<typeof impl.onAgent>('onAgent')
 export const onAgentBefore = rpc<typeof impl.onAgentBefore>('onAgentBefore')
 export const onCallDetail = rpc<typeof impl.onCallDetail>('onCallDetail')

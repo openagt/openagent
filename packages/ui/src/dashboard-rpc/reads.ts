@@ -2,7 +2,8 @@ import { withProjectsUnder } from '../dashboard/projects-under.js'
 import { SESSIONS_ID } from '../project-address.js'
 import { stat } from 'node:fs/promises'
 import { moduleAgents, type ModuleAgent, type ModuleAgentsWanted } from '../dashboard/module-agents.js'
-import { doingOf, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRunId } from '../store/index.js'
+import { sessionInfo, type SessionInfo } from '../agent-view.js'
+import { doingOf, readRun, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRunId } from '../store/index.js'
 import { readDocs, type WorkspaceDoc } from '../dashboard/docs.js'
 import { buildOverview, buildRecentAgents, type FoundAgent, type Overview, type RecentAgent } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
@@ -100,6 +101,28 @@ export async function onRunCheckout(projectId: string, agentId: string): Promise
   return checkout !== undefined && (await stat(checkout).then(() => true, () => false)) ? checkout : null
 }
 
+/** What a session's menu says of it beyond its row in a list. */
+export interface SessionMenuFacts {
+  /** Its agent session: its id, and its link when it has one. */
+  session: SessionInfo | null
+  /** The command that picks that session back up in a terminal, as its coding agent says it. */
+  resumeCommand?: string
+  /** It has a checkout of its own, which its menu opens. */
+  ownFolder: boolean
+}
+
+/** How long a session's menu waits for its events: it opens on what they say by then. A run just started has none for a moment, and a session's id and link are among the first. */
+const MENU_WAIT_MS = 1_000
+
+/** A session's {@link SessionMenuFacts}, for its menu on its row in the sidebar: a list is sent none of them, and its page has them already. Null for a run or a project that is not there. */
+export async function onSessionMenu(projectId: string, agentId: string): Promise<SessionMenuFacts | null> {
+  const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
+  if (!run) return null
+  const [card, events, checkout] = await Promise.all([readRun(contextHosts(), run.project, agentId), runEventsOf(projectId, agentId, MENU_WAIT_MS), onRunCheckout(projectId, agentId)])
+  if (!card) return null
+  return { session: sessionInfo(events), ...(card.resumeCommand !== undefined ? { resumeCommand: card.resumeCommand } : {}), ownFolder: checkout !== null }
+}
+
 /**
  * The end of one run's events, as a page opens on it (`log-window.ts`): its last turn or so, as its
  * host says them, each call without what it printed. An empty window
@@ -125,10 +148,10 @@ export async function onCallDetail(projectId: string, agentId: string, callId: s
 }
 
 /** Every event of a run, as its host has them now; none for a run that is not there. */
-async function runEventsOf(projectId: string, agentId: string): Promise<RunEvent[]> {
+async function runEventsOf(projectId: string, agentId: string, within?: number): Promise<RunEvent[]> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
   if (!run) return []
-  return (await readRunEvents(await runHostOf(run), run).catch(() => undefined)) ?? []
+  return (await readRunEvents(await runHostOf(run), run, within).catch(() => undefined)) ?? []
 }
 
 /** What each of the named runs of a project is doing now, by id, as its events say; a run that is not working has no entry. */
@@ -159,9 +182,9 @@ export function onOverview(): Promise<Overview> {
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
-/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail: the newest `limit`, and every one at work. */
-export async function onRecentAgents(limit: number): Promise<RecentAgent[]> {
-  return pooledRuns(limit)
+/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail: the newest `limit`, every one at work, and the ones the person pinned (`pinned`, by id). */
+export async function onRecentAgents(limit: number, pinned: string[] = []): Promise<RecentAgent[]> {
+  return pooledRuns(limit, pinned)
 }
 
 /** Every run of every project and the sessions with no project, newest first, each in the few fields the jump finds it by and marks it with. */
@@ -173,14 +196,15 @@ export async function onAllAgents(): Promise<FoundAgent[]> {
   }))
 }
 
-/** The runs of every project, as each project's own list shows them: the newest `limit` and every one at work, or all of them. */
-async function pooledRuns(limit?: number): Promise<RecentAgent[]> {
+/** The runs of every project, as each project's own list shows them: the newest `limit` every one at work and the `pinned` ones, or all of them. */
+async function pooledRuns(limit?: number, pinned: string[] = []): Promise<RecentAgent[]> {
   return withProjects(projects =>
     buildRecentAgents(
       projects,
       {
         agents: project => runRows({ id: project.id, name: project.name, dir: project.path }),
         sessions: sessionRows,
+        pinned,
       },
       limit,
     ),

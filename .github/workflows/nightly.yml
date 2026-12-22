@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+      # The checks of the automations read JSON with it, and the image has none.
+      - run: apt-get update && apt-get install -y jq
       - run: pnpm install
       - run: pnpm build
       # The latest of each, on purpose: the point is to hear of the release that changes them.

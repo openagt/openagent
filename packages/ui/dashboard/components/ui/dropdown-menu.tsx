@@ -86,11 +86,12 @@ export function DropdownMenuContent({
   align = 'start',
   anchor,
   collisionBoundary,
+  collisionAvoidance,
   keepMounted = false,
   children,
   ...props
 }: ComponentProps<typeof Menu.Popup> &
-  Partial<Pick<ComponentProps<typeof Menu.Positioner>, 'side' | 'anchor' | 'collisionBoundary'>> & {
+  Partial<Pick<ComponentProps<typeof Menu.Positioner>, 'side' | 'anchor' | 'collisionBoundary' | 'collisionAvoidance'>> & {
     sideOffset?: number
     align?: 'start' | 'center' | 'end'
     /** What is inside stays mounted, hidden, while the menu is shut: a part of it that says something of itself, or opens a dialog, goes on doing so. */
@@ -106,6 +107,7 @@ export function DropdownMenuContent({
         align={align}
         {...(anchor !== undefined ? { anchor } : {})}
         {...(collisionBoundary !== undefined ? { collisionBoundary } : {})}
+        {...(collisionAvoidance !== undefined ? { collisionAvoidance } : {})}
         className="z-50 outline-none"
       >
         <Menu.Popup data-overlay="menu" className={cn(MENU_POPUP_CLASS, className)} {...props}>

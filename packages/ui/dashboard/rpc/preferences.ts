@@ -15,4 +15,5 @@ export type { EditorInfo } from '../../src/dashboard/open-in-app.js'
 export const onPreferences = rpc<typeof impl.onPreferences>('onPreferences')
 export const savePreferences = rpc<typeof impl.savePreferences>('savePreferences')
 export const patchPreferences = rpc<typeof impl.patchPreferences>('patchPreferences')
+export const pinSession = rpc<typeof impl.pinSession>('pinSession')
 export const onEditors = rpc<typeof impl.onEditors>('onEditors')

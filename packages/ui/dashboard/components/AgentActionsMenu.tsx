@@ -1,42 +1,17 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
 import { sessionInfo } from '../../src/client.js'
 import { RevealedTitle } from './RevealedTitle.js'
-import { ChevronDown, FolderOpen, Code, Check, ExternalLink, Square, Trash2, Copy, Info } from 'lucide-react'
-import {
-  sendOpenInApp,
-  sendDeleteAgent,
-} from '../rpc/control.js'
-import { useLoaded } from '../lib/use-async.js'
+import { ChevronDown, Info } from 'lucide-react'
 import { buttonVariants } from './ui/button.js'
-import { useAction } from '../lib/use-action.js'
-import { useStop } from '../lib/use-stop.js'
-import { DaemonDown } from '../lib/use-daemon-health.js'
 import { cn } from '../lib/utils.js'
-import { describeSessionLink } from '../lib/session-link.js'
-import { PreferredEditorItems } from './PreferredEditorItems.js'
-import { ConfirmDialog } from './ui/confirm-dialog.js'
-import { useMenuActions } from './Places.js'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-} from './ui/dropdown-menu.js'
+import { useSessionMenu } from './SessionMenu.js'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu.js'
 
 // A session's menu, in its page's top bar: the session's name is its button, the name with a small ⌄,
-// opening to the session's details, its folder, its editor, its session link, the command that
-// resumes it, the modules' items (git-branches' Remove worktree, the git host's Open on the host),
-// and Stop, Delete. The project's own menu is its name at the head of the sidebar's column
+// opening to the session's details, which only its page has, then what its menu holds everywhere
+// (`useSessionMenu`). The project's own menu is its name at the head of the sidebar's column
 // (AgentHistory), not here: a second one in the bar, beside the session's name, read as the session's.
-//
-// The handoff's Push / Open PR are not here: they move the work forward, and sit in the bar above
-// the message box. The editor keeps its preferred-editor submenu; Delete opens its confirm dialog
-// (a menu item cannot also be the dialog's trigger, so the dialog is controlled).
 export function AgentActionsMenu({
   projectId,
   agentId,
@@ -65,51 +40,14 @@ export function AgentActionsMenu({
   /** The command that picks the session's agent session back up in a terminal, as its coding agent says it (#1195); none where it has none. */
   resumeCommand?: string | undefined
 }) {
-  const info = sessionInfo(events)
-  const sessionLink = describeSessionLink(info)
-
-  // Whether this session still has a checkout of its own. A live agent is working in one; a finished
-  // run only keeps one while its work has not reached the remote (#737/E5), since that is what
-  // teardown waits for before reclaiming it. Without this the folder item promised the session's
-  // folder and silently opened the project root instead, because `resolveAgentCheckout` falls back
-  // there once the worktree is gone.
-  const hasOwnFolder = live || retainedWorktree
-
-  // Flash a confirmation for a beat, the same feedback the CopyButton gives, since a click that
-  // only fills the clipboard has nothing else to show for itself.
-  const [copied, setCopied] = useState(false)
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(copiedTimer.current), [])
-  const copyResume = () => {
-    if (!resumeCommand) return
-    void navigator.clipboard?.writeText(resumeCommand).then(() => {
-      setCopied(true)
-      clearTimeout(copiedTimer.current)
-      copiedTimer.current = setTimeout(() => setCopied(false), 1500)
-    })
-  }
-  // Per session, as in the composer: the page keeps this menu from one session to the next, and an answer is the session's it was pressed in.
-  const { busy, error, run } = useAction(agentId)
-
-  // The message box's Stop and this one are one press (`use-stop.ts`).
-  const { stopping, error: stopError, stop: stopSession } = useStop(projectId, agentId, live)
-  // OpenAgent is not answering: Stop cannot reach the agent, here as in the composer.
-  const down = useContext(DaemonDown)
-
-  const [confirmDelete, setConfirmDelete] = useState(false)
-
-  const openApp = (target: 'files' | 'editor') => run(() => sendOpenInApp(projectId, target, agentId), 'Failed to open.')
-
   // A name the run was being given comes in letter by letter, as the session's row in the list does.
   // Per session: the next one opened has a name of its own, and was not waited for because this one's was.
   const waited = useRef<{ agent: string; naming: boolean }>({ agent: agentId, naming: false })
   if (waited.current.agent !== agentId) waited.current = { agent: agentId, naming: false }
   if (naming) waited.current.naming = true
   const name = label?.trim() || agentId
-  const deletable = !!onDeleted && !live
-  // What the modules offer in the session's menu (`chat.menu`), asked again as it opens.
   const [open, setOpen] = useState(false)
-  const offered = useMenuActions('chat.menu', { projectId, agentId }, projectId, open)
+  const menu = useSessionMenu({ projectId, agentId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: retainedWorktree, onDeleted }, open)
 
   return (
     <>
@@ -136,98 +74,11 @@ export function AgentActionsMenu({
               <Info className="h-3.5 w-3.5 shrink-0" /> {details.open ? 'Hide details' : 'Show details'}
             </DropdownMenuItem>
           )}
-          {/* Named for what it actually opens (#1195): once a session's worktree is gone this
-              resolves to the project root, and calling that "the session's folder" was a lie the
-              user could not see. */}
-          <DropdownMenuItem
-            disabled={busy}
-            onClick={() => void openApp('files')}
-            title={!hasOwnFolder ? 'This session no longer has its own checkout' : undefined}
-          >
-            <FolderOpen className="h-3.5 w-3.5 shrink-0" />{' '}
-            {hasOwnFolder ? "Open session's folder" : 'Open project folder'}
-          </DropdownMenuItem>
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger disabled={busy}>
-              <Code className="h-3.5 w-3.5 shrink-0" /> Open in editor
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-[15rem]">
-              <DropdownMenuItem
-                disabled={busy}
-                onClick={() => void openApp('editor')}
-                title={!hasOwnFolder ? 'This session no longer has its own checkout' : undefined}
-              >
-                <Code className="h-3.5 w-3.5 shrink-0" /> {hasOwnFolder ? "Open this session's checkout" : 'Open the project'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <PreferredEditorItems busy={busy} />
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-          {sessionLink && (
-            <DropdownMenuItem render={<a href={sessionLink.href} target="_blank" rel="noreferrer" />}>
-              <ExternalLink className="h-3.5 w-3.5 shrink-0" /> {sessionLink.label.replace(' ↗', '')}
-            </DropdownMenuItem>
-          )}
-          {/* The agent's session id (#1195), shown because it is the only handle on the
-              conversation once you leave the dashboard, and clickable because on its own an id is
-              not actionable: the click copies the command that reopens it in a terminal. Stays
-              open on click so the confirmation is visible. */}
-          {resumeCommand && info?.sessionId && (
-            <DropdownMenuItem closeOnClick={false} onClick={copyResume} title={resumeCommand}>
-              {copied ? (
-                <Check className="h-3.5 w-3.5 shrink-0 text-success" />
-              ) : (
-                <Copy className="h-3.5 w-3.5 shrink-0" />
-              )}
-              <span className="flex-1">
-                {copied ? 'Copied' : 'Copy resume command'}
-              </span>
-              <span className="ml-auto pl-3 font-mono text-xs text-muted-foreground">
-                {info.sessionId.slice(0, 8)}
-              </span>
-            </DropdownMenuItem>
-          )}
-
-          {offered.items}
-
-          {/* A rule only above something: a menu with nothing to stop or delete ends on its last item. */}
-          {(live || deletable) && <DropdownMenuSeparator />}
-
-          {live && (
-            <DropdownMenuItem disabled={stopping || down} onClick={stopSession}>
-              <Square className="h-3 w-3 shrink-0 fill-current" /> {stopping ? 'Stopping…' : 'Stop agent'}
-            </DropdownMenuItem>
-          )}
-
-          {deletable && (
-            <DropdownMenuItem onClick={() => setConfirmDelete(true)} className="text-danger">
-              <Trash2 className="h-3.5 w-3.5 shrink-0" /> Delete session…
-            </DropdownMenuItem>
-          )}
-
-          {(error ?? stopError) && <p className="px-2 py-1.5 text-xs text-danger">{error ?? stopError}</p>}
+          {menu.items}
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {offered.overlay}
-      {onDeleted && (
-        <ConfirmDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
-          title="Delete this session?"
-          body={
-            <>
-              Deleting <span className="font-medium text-foreground">{name}</span> removes it from the dashboard for good — its
-              history can&rsquo;t be recovered. What it left running on this computer is stopped. Its branch and any pull request stay in git.
-            </>
-          }
-          confirmLabel="Delete"
-          confirmBusyLabel="Deleting…"
-          fallbackError="Could not delete the agent."
-          onConfirm={() => sendDeleteAgent(projectId, agentId)}
-          onSuccess={onDeleted}
-        />
-      )}
+      {menu.overlay}
     </>
   )
 }

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { makeWorld, waitFor, release } from './harness.js'
 import { onWaiting, onAgents, onAgent, onRunCheckout } from '../dashboard-rpc/reads.js'
 import { sendMessage, sendStop, sendDeleteAgent } from '../dashboard-rpc/control.js'
+import { onPreferences, pinSession } from '../dashboard-rpc/preferences.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The steering stories (README.md): everything the user does TO a run — answer its question (through
@@ -120,10 +121,13 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
     assert.equal(await rpc(onRunCheckout)(project.id, agentId), null, 'no checkout of its own is left')
     assert.ok((await rpc(onAgents)(project.id)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
 
-    // Delete is the destructive sibling: the row itself disappears from the dashboard.
+    // Delete is the destructive sibling: the row itself disappears from the dashboard, and its pin with it.
+    await rpc(pinSession)(agentId, true)
+    assert.deepEqual((await rpc(onPreferences)()).pinnedRuns, [agentId])
     const deleted = await rpc(sendDeleteAgent)(project.id, agentId)
     assert.equal(deleted.ok, true, `delete failed: ${'error' in deleted ? deleted.error : ''}`)
     assert.equal((await rpc(onAgents)(project.id)).some(r => r.id === agentId), false)
+    assert.equal((await rpc(onPreferences)()).pinnedRuns, undefined)
   } finally {
     await world.close()
   }

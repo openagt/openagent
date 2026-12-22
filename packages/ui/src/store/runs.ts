@@ -174,10 +174,10 @@ const EVENTS_WAIT_MS = 5_000
  * A run's events as they are now, for a reader that replays them: what its host streams up to the
  * end-of-replay marker. None for a host that streams no events.
  */
-export async function readRunEvents(host: RunHost, run: RunRef): Promise<RunEvent[] | undefined> {
+export async function readRunEvents(host: RunHost, run: RunRef, within = EVENTS_WAIT_MS): Promise<RunEvent[] | undefined> {
   if (!host.events) return undefined
   const stop = new AbortController()
-  const timer = setTimeout(() => stop.abort(), EVENTS_WAIT_MS)
+  const timer = setTimeout(() => stop.abort(), within)
   const events: RunEvent[] = []
   try {
     for await (const event of host.events(run, stop.signal)) {
