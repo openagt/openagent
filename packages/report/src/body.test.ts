@@ -15,6 +15,7 @@ test('posted as an account that is not theirs, a report opens with who reported 
   assert.equal(reporterLine({ login: 'suleimansh' }), "_Reported by @suleimansh, from OpenAgent's dashboard._")
   assert.equal(reporterLine({ name: 'Suleiman' }), "_Reported by Suleiman, from OpenAgent's dashboard._")
   assert.equal(reporterLine({}), undefined)
+  assert.equal(reporterLine({ name: 'Bob (@rom)' }), "_Reported by Bob (rom), from OpenAgent's dashboard._", 'a name holds no username')
   assert.ok(bodyOf({ text: 'It is empty.', seen, reporter: { login: 'suleimansh' } }).startsWith("_Reported by @suleimansh, from OpenAgent's dashboard._\n\nIt is empty.\n\n<sub>"))
 })
 

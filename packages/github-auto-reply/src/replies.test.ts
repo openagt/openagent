@@ -222,6 +222,13 @@ test("what counts on an issue: its text and its maintainers' comments that call 
   })
 })
 
+test("on a report posted from the dashboard for a person, what reaches the run that answered it is that person's comments, as its reporter's (#2973)", () => {
+  const body = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Log out button."
+  const comments = { nodes: [comment('suleimansh', 'It is on the Safe page.', AFTER), comment('suleimansh-agent', 'Fixing it.', AFTER)] }
+  const [read] = parseThreads(answer([], [issue(5, { author: { login: 'suleimansh-agent' }, body, comments })]), { agents: ['suleimansh-agent'] })
+  assert.deepEqual(read?.reporter.map(came => came.line), ['@suleimansh, who reported it, commented (https://github.com/o/r/pull/1#c-suleimansh):\nIt is on the Safe page.'])
+})
+
 test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent, as /agent does, and a run started for it works as that account; not inside an address or a team's name, nor another login (vikejs/vike#3832)", async () => {
   const words = [
     '@Brillout-Agent remove tests',

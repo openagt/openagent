@@ -6,7 +6,8 @@ import { copyHome, handWhileWorking, listCopiedRuns, listRuns, workingCard, type
 import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { projectIssueClaims, type IssueClaims } from '@openagt/tickets'
-import type { GitRunner, InboxLine } from '@openagt/hooks'
+import { sameLogin, type GitRunner, type InboxLine } from '@openagt/hooks'
+import { reportedBy } from './reported-by.js'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**
@@ -555,6 +556,18 @@ const text = (value: unknown): string | undefined => (typeof value === 'string' 
 const author = (node: Node): string | undefined => text((node['author'] as Node | null | undefined)?.['login'])
 const login = (node: Node): string => author(node) ?? 'someone'
 
+/**
+ * Whose an issue is: whoever opened it; for a report one of OpenAgent's accounts, `agents`, posted for a person from
+ * the dashboard, that person, as its first line names them (#2973), `reported` then. Its body is read for it.
+ */
+export function issueOpener(issue: Record<string, unknown>, agents: readonly string[]): { login: string; reported?: true } | undefined {
+  const opener = author(issue)
+  if (opener === undefined) return undefined
+  const isAgent = (login: string): boolean => agents.some(agent => sameLogin(agent, login))
+  const reporter = isAgent(opener) ? reportedBy(text(issue['body']) ?? '') : undefined
+  return reporter !== undefined && !isAgent(reporter) ? { login: reporter, reported: true } : { login: opener }
+}
+
 /** A call's writer, by GitHub login, when GitHub says one. */
 const by = (node: Node): { by?: string } => (author(node) !== undefined ? { by: author(node)! } : {})
 
@@ -653,19 +666,21 @@ function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
 
 function issueOf(issue: Node, agents: readonly string[]): Thread | undefined {
   if (!known(issue)) return undefined
-  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [], reporter: reporterWords(issue) }
+  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [], reporter: reporterWords(issue, agents) }
 }
 
-/** The comments of an issue by whoever opened it, whoever they are, none an agent's: their answers to what the run that answered the issue asked. */
-function reporterWords(issue: Node & { number: number }): Came[] {
-  const opener = author(issue)?.toLowerCase()
-  if (opener === undefined) return []
+/** The comments of an issue by whoever it is of ({@link issueOpener}), whoever they are, none an agent's: their answers to what the run that answered the issue asked. */
+function reporterWords(issue: Node & { number: number }, agents: readonly string[]): Came[] {
+  const whose = issueOpener(issue, agents)
+  if (whose === undefined) return []
+  const opener = whose.login.toLowerCase()
+  const role = whose.reported ? 'who reported it' : 'who opened it'
   return nodes(issue['comments']).flatMap(comment => {
     const body = text(comment['body'])?.trim()
     const at = writtenAt(comment, 'createdAt')
     const url = text(comment['url'])
     if (!body || !at || author(comment)?.toLowerCase() !== opener || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK)) return []
-    return [{ at, line: `@${login(comment)}, who opened it, commented (${url}):\n${body}`, short: `@${login(comment)} on #${issue.number}: ${body}`, body, ...(url !== undefined ? { url } : {}), ...seen(comment), ...by(comment) }]
+    return [{ at, line: `@${login(comment)}, ${role}, commented (${url}):\n${body}`, short: `@${login(comment)} on #${issue.number}: ${body}`, body, ...(url !== undefined ? { url } : {}), ...seen(comment), ...by(comment) }]
   })
 }
 
@@ -1473,26 +1488,26 @@ export function seenWorkingArgs(seen: string[], working: string[]): string[] {
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
 const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
 
-/** The gh command line that reads whoever opened the issue at `url`, its address, and its comments, each with its id, words and writer, and who reads them. None for another address. */
+/** The gh command line that reads whoever opened the issue at `url`, its address, its text, and its comments, each with its id, words and writer, and who reads them. None for another address. */
 export function issueCommentsArgs(url: string): string[] | undefined {
   const issue = ISSUE_URL.exec(url)
   if (issue === null) return undefined
   const [, host, owner, repo, number] = issue
-  const query = 'query($owner: String!, $name: String!, $number: Int!) { viewer { login } repository(owner: $owner, name: $name) { issue(number: $number) { author { login } comments(first: 100) { nodes { id body author { login } } } } } }'
+  const query = 'query($owner: String!, $name: String!, $number: Int!) { viewer { login } repository(owner: $owner, name: $name) { issue(number: $number) { author { login } body comments(first: 100) { nodes { id body author { login } } } } } }'
   return ['api', '--hostname', host!, 'graphql', '-f', `owner=${owner}`, '-f', `name=${repo}`, '-F', `number=${number}`, '-f', `query=${query}`]
 }
 
 /**
- * The ids of the comments whoever opened the issue wrote in it, of GitHub's answer to {@link issueCommentsArgs}: all of
+ * The ids of the comments whoever the issue is of ({@link issueOpener}, `agents` OpenAgent's accounts) wrote in it, of GitHub's answer to {@link issueCommentsArgs}: all of
  * them, `seen`, and those an agent works on, `working`: none they wrote to someone other than the account that reads
  * them ({@link toSomeoneElse}).
  */
-export function openerComments(output: unknown, people: readonly string[] = []): { seen: string[]; working: string[] } {
+export function openerComments(output: unknown, people: readonly string[] = [], agents: readonly string[] = []): { seen: string[]; working: string[] } {
   const data = (output as { data?: { viewer?: { login?: string } | null; repository?: { issue?: unknown } } } | null)?.data
-  const issue = (data?.repository?.issue ?? null) as { author?: { login?: unknown } | null; comments?: { nodes?: unknown } } | null
-  const opener = issue?.author?.login
+  const issue = (data?.repository?.issue ?? null) as ({ comments?: { nodes?: unknown } } & Record<string, unknown>) | null
+  const opener = issue === null ? undefined : issueOpener(issue, agents)?.login
   const comments = issue?.comments?.nodes
-  if (typeof opener !== 'string' || !Array.isArray(comments)) return { seen: [], working: [] }
+  if (opener === undefined || !Array.isArray(comments)) return { seen: [], working: [] }
   const its = comments.flatMap(comment => {
     const { id, body, author } = (comment ?? {}) as { id?: unknown; body?: unknown; author?: { login?: unknown } | null }
     return typeof id === 'string' && typeof author?.login === 'string' && author.login.toLowerCase() === opener.toLowerCase() ? [{ id, body: String(body ?? '') }] : []
