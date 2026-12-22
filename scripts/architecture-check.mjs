@@ -232,8 +232,7 @@ function check({ repository, number, baseRef, head, reviewer }) {
       `Waits for @${reviewer}'s \`/validate\` on this pull request: nothing to fix in the code.\n\n` +
       `To the agent working on this pull request: comment on it, mentioning @${reviewer}, to explain why it needs the changes listed above. ` +
       `Assume @${reviewer} has read nothing else of this pull request: not its description, its diff, its issue or its ticket. ` +
-      `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them. ` +
-      'Comment once for the same changes: not again while the changes listed above are the ones you already explained.',
+      `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them.`,
   )
   return false
 }
