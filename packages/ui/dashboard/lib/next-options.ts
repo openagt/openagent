@@ -36,12 +36,25 @@ interface Pick {
   effort?: string
 }
 
-/** The model and the effort a session's last message picked, its id (a message to a session at work), and the record's as it went. */
+/**
+ * The model and the effort a session's last message picked, its id (a message to a session at work), and the record's as it went;
+ * for a message to an ended session, how many prompts its log had once the page saw the pick; and when the page saw the session read
+ * the message.
+ */
 interface SentPick {
   id: string | undefined
   pick: Pick
   was: Pick
+  prompts?: number
+  readAt?: number
 }
+
+/**
+ * How long a sent pick stays in view once its message was read, while the record does not say it: the record's read comes on its
+ * own time after the log's. Past it, the session did not take the pick (a model its agent does not list, one smaller than the
+ * conversation), and its log says why.
+ */
+export const READ_GRACE_MS = 5_000
 
 // The model and the effort a session's last message picked, by the session, shown as its record's until the record takes them: a
 // message queued behind the turn is taken only once the turn ends, and the record says the old ones until then. A pick of the
@@ -73,6 +86,30 @@ export function dropSentPick(projectId: string, agentId: string, id: string): vo
   notify()
 }
 
+/** Something that changes as a session's sent pick does: to look again at whether its message was read. */
+export function useSentPick(projectId: string, agentId: string): object | undefined {
+  const key = keyOf(projectId, agentId)
+  return useSyncExternalStore(subscribe, () => sentPicks.get(key))
+}
+
+/**
+ * The session read a message: the one a sent pick went with, by its id, or for a message to an ended session, a prompt begun since
+ * the pick was seen. The session settles a pick before its agent reads the message: it took it, took less (an effort its model
+ * does not take), or did not take it.
+ */
+export function sentPickRead(projectId: string, agentId: string, read: (id: string) => boolean, prompts: number): void {
+  const key = keyOf(projectId, agentId)
+  const sent = sentPicks.get(key)
+  if (sent === undefined || sent.readAt !== undefined) return
+  if (sent.id === undefined && sent.prompts === undefined) {
+    sentPicks.set(key, { ...sent, prompts })
+    return
+  }
+  if (sent.id !== undefined ? !read(sent.id) : prompts <= sent.prompts!) return
+  sentPicks.set(key, { ...sent, readAt: Date.now() })
+  notify()
+}
+
 /**
  * Whether the record took a sent pick: it says another model or effort than as the message went, and the one picked, at the effort
  * picked where one was (a model picked alone runs at a level its agent says, or none).
@@ -86,11 +123,27 @@ function taken(recorded: Pick, sent: SentPick): boolean {
 export function useRecordedOptions(projectId: string, agentId: string, recorded: RunOptions | undefined): RunOptions | undefined {
   const key = keyOf(projectId, agentId)
   const sent = useSyncExternalStore(subscribe, () => sentPicks.get(key))
-  const done = sent !== undefined && taken(pickOf(recorded), sent)
+  // Taken as it was picked; or, its message read, the record says another model or effort (the session took less of it).
+  const now = pickOf(recorded)
+  const moved = sent !== undefined && (now.model !== sent.was.model || now.effort !== sent.was.effort)
+  const done = sent !== undefined && (taken(now, sent) || (sent.readAt !== undefined && moved))
   useEffect(() => {
     if (!done || sentPicks.get(key) !== sent) return
     sentPicks.delete(key)
     notify()
+  }, [done, key, sent])
+  // Read, and the record still says what it did: the session did not take it, once the record has had its time.
+  useEffect(() => {
+    if (done || sent?.readAt === undefined) return
+    const timer = setTimeout(
+      () => {
+        if (sentPicks.get(key) !== sent) return
+        sentPicks.delete(key)
+        notify()
+      },
+      Math.max(0, READ_GRACE_MS - (Date.now() - sent.readAt)),
+    )
+    return () => clearTimeout(timer)
   }, [done, key, sent])
   return useMemo(() => {
     if (sent === undefined || done) return recorded

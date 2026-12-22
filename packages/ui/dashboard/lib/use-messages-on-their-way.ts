@@ -7,7 +7,7 @@ import type { QueuedRow } from '../components/QueuedBar.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from './draft-handoff.js'
 import { queuedInLog } from './queued-log.js'
-import { dropSentPick } from './next-options.js'
+import { dropSentPick, sentPickRead, useSentPick } from './next-options.js'
 import { useAction } from './use-action.js'
 
 /** How long a message stays shown once its run's record says the run went on and ended without it: the lines of a leg that began on it may come after that record. */
@@ -106,6 +106,14 @@ export function useMessagesOnTheirWay(
     return (message: Queued) => steered.has(message.id) || starts.slice(Math.max(0, message.prompts - turnsBefore)).includes(message.text)
   }, [shown, turnsBefore])
   const unread = queued.filter(message => !isRead(message))
+  // The model and the effort the last message picked are settled once the session read it: one it did not take is no longer shown.
+  // A message this page saw waiting and waits on no longer was read.
+  const seenWaiting = useRef(new Set<string>())
+  const sentPick = useSentPick(projectId, agentId)
+  useEffect(() => {
+    for (const message of queued) seenWaiting.current.add(message.id)
+    sentPickRead(projectId, agentId, id => seenWaiting.current.has(id) && !queued.some(message => message.id === id && !isRead(message)), prompts)
+  }, [projectId, agentId, queued, isRead, prompts, sentPick])
   useEffect(() => {
     if (unread.length !== queued.length) setQueued(() => unread)
   }, [unread.length, queued.length]) // eslint-disable-line react-hooks/exhaustive-deps
