@@ -1,6 +1,4 @@
-import { reportedByLine, type Reporter } from '@openagt/hooks/reported-by'
-
-// What a report says as an issue: who reported it (`reportedByLine`), when the account it is posted as is not their
+// What a report says as an issue: who reported it, when the account it is posted as is not their
 // own, the person's text, then a line the plugin adds about where it was seen. The panel shows that
 // line before Post, built here too, so what is posted is what was seen: the repository is public,
 // and a page's address names its project.
@@ -22,6 +20,12 @@ export interface Seen {
   version: string
 }
 
+/** Who reported it, as the dashboard knows them: their name, their GitHub username, or both. */
+export interface Reporter {
+  name?: string
+  login?: string
+}
+
 /** One line of what the person typed or the browser said, with nothing that would break out of where it stands. */
 function oneLine(text: string, max: number): string {
   return text.replace(/[`\r\n]+/g, ' ').trim().slice(0, max)
@@ -33,9 +37,20 @@ export function seenLine(seen: Seen): string {
   return [`Page \`${oneLine(seen.page, 200)}\``, version && `OpenAgent ${version}`, oneLine(seen.browser, 80), oneLine(seen.window, 20)].filter(part => part !== '').join(' · ')
 }
 
+/**
+ * Who reported it, in words: none when nothing is known of them. The issue check reads the username back from it
+ * (`reportedBy` in @openagt/github-auto-reply, #2973), so a name has no `@`: only the username can be read as one.
+ */
+export function reporterLine(reporter: Reporter): string | undefined {
+  const name = reporter.name === undefined ? '' : oneLine(reporter.name.replaceAll('@', ''), 60)
+  const login = reporter.login === undefined ? '' : `@${reporter.login}`
+  const who = name && login ? `${name} (${login})` : name || login
+  return who ? `_Reported by ${who}, from OpenAgent's dashboard._` : undefined
+}
+
 /** The issue's body: who reported it when `reporter` says so, the text, then where it was seen. The attachments are added after it by `gh`. */
 export function bodyOf({ text, seen, reporter }: { text: string; seen: Seen; reporter?: Reporter | undefined }): string {
-  const by = reporter && reportedByLine(reporter)
+  const by = reporter && reporterLine(reporter)
   return [...(by ? [by] : []), ...(text.trim() ? [text.trim()] : []), `<sub>${seenLine(seen)}</sub>`].join('\n\n') + '\n'
 }
 

@@ -617,6 +617,9 @@ importers:
         specifier: workspace:*
         version: link:../tickets
     devDependencies:
+      '@openagt/report':
+        specifier: workspace:*
+        version: link:../report
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))

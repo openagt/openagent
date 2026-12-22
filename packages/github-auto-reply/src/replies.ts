@@ -7,7 +7,7 @@ import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine }
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { projectIssueClaims, type IssueClaims } from '@openagt/tickets'
 import { sameLogin, type GitRunner, type InboxLine } from '@openagt/hooks'
-import { reportedBy } from '@openagt/hooks/reported-by'
+import { reportedBy } from './reported-by.js'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**

@@ -1,7 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { reportedBy } from '@openagt/hooks/reported-by'
-import { bodyOf, browserOf, seenLine } from './body.js'
+import { bodyOf, browserOf, reporterLine, seenLine } from './body.js'
 
 const seen = { page: '/shop/tickets', browser: 'Chrome 143 on macOS', window: '1280×800', version: '0.1.14' }
 
@@ -12,8 +11,12 @@ test('a report ends with where it was seen: the page, the version, the browser a
 })
 
 test('posted as an account that is not theirs, a report opens with who reported it', () => {
+  assert.equal(reporterLine({ name: 'Suleiman Shahbari', login: 'suleimansh' }), "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._")
+  assert.equal(reporterLine({ login: 'suleimansh' }), "_Reported by @suleimansh, from OpenAgent's dashboard._")
+  assert.equal(reporterLine({ name: 'Suleiman' }), "_Reported by Suleiman, from OpenAgent's dashboard._")
+  assert.equal(reporterLine({}), undefined)
+  assert.equal(reporterLine({ name: 'Bob (@rom)' }), "_Reported by Bob (rom), from OpenAgent's dashboard._", 'a name holds no username')
   assert.ok(bodyOf({ text: 'It is empty.', seen, reporter: { login: 'suleimansh' } }).startsWith("_Reported by @suleimansh, from OpenAgent's dashboard._\n\nIt is empty.\n\n<sub>"))
-  assert.equal(reportedBy(bodyOf({ text: 'It is empty.', seen, reporter: { name: 'Suleiman Shahbari', login: 'suleimansh' } })), 'suleimansh', 'the issue check reads who reported it')
 })
 
 test('what the page sends stays one line of the body, in its own words', () => {
