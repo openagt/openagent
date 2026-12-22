@@ -25,9 +25,11 @@ import { ScrollArea } from './ui/scroll-area.js'
 // sidebar's first column, a press per project. Home, a house (Rom's, agreed 12-02), is every project:
 // the Overview and the sessions with no project, as Discord's Direct Messages are; its press opens
 // the Overview, `/`, from any page (his #2506). A project's press shows that project on every page, its sessions in the column
-// beside the rail. Under the projects, "Add a project" (the projects module's, `sidebar.project`); at
-// the foot, the presses modules put there (`rail.press`: a report of a bug, #2768), Search, Settings (the one press) and the person's menu. The bar on the left is a picked
-// project's or Home's alone (his ask, 12-01): Settings shown, its press is only filled.
+// beside the rail. Over the projects, under Home's line, "Add a project" (the projects module's,
+// `sidebar.project`; at their top, Rom's #3010, where it stays however many there are); at the foot,
+// the presses modules put there (`rail.press`: a report of a bug, #2768), Search, Settings (the one
+// press) and the person's menu. The bar on the left is a picked project's or Home's alone (his ask,
+// 12-01): Settings shown, its press is only filled.
 // With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
 // column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
 // have no tooltips, which would only cover the column, whose head already names what the press is.
@@ -106,6 +108,7 @@ export function ProjectRail({
             </span>
           </RailPress>
           <span aria-hidden className="my-0.5 h-0.5 w-7 rounded-full bg-sidebar-border" />
+          <SidebarProject onAdded={onProject} />
           {projects.map(project => {
             const name = label(project.id, project.name)
             const count = counts.get(project.id) ?? 0
@@ -136,7 +139,6 @@ export function ProjectRail({
               </RailPress>
             )
           })}
-          <SidebarProject onAdded={onProject} />
         </div>
       </ScrollArea>
       {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}
