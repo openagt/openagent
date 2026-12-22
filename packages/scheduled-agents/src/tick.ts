@@ -369,7 +369,7 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
-  if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} free again in ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
+  if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, tried again in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
   const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, now })) ?? {}
   if ('reason' in room) return { reason: `quota: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the run is told which, the one a limit named, else the first free one, as a person's run takes it. The person's own login alone is named to no run.

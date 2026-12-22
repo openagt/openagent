@@ -1,13 +1,9 @@
-import { open } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { AgentAccount, AgentLogins, TeamCaller } from '@openagt/hooks'
 import { accountsFor, accountsPath, isLimited, readAccounts, withLogin } from '../accounts/accounts.js'
 import { codingAgent } from '../agents.js'
-import { parseDiary, type AnyDiaryLine } from '../record.js'
-import { findRun, runFiles } from '../record-store.js'
-import { folderOf } from '../reads/run-reads.js'
-import { logDiaryFile } from '../session-log.js'
-import { liveDir } from './live-card.js'
+import type { AnyDiaryLine } from '../record.js'
+import { findRun } from '../record-store.js'
+import { diaryEnd } from './diary-end.js'
 
 // A run its coding agent's usage limit stopped (`claude-code exited (1)` at "You've hit your
 // 5-hour limit"): its page said the failure and nothing more, and sat there for nine hours, the
@@ -28,8 +24,6 @@ export interface LimitStop {
   roomOn?: string
 }
 
-/** How much of the diary's end is read: its last turn's end, many times over, and never the megabytes a long session has. */
-const DIARY_TAIL_BYTES = 256 * 1024
 
 /**
  * Whether the diary's last turn was stopped by a usage limit, and which: the turn ended failed,
@@ -53,22 +47,6 @@ export function limitStopIn(lines: readonly AnyDiaryLine[]): { window: string; r
     return { window: limit.window, resetsAt: limit.resetsAt }
   }
   return undefined
-}
-
-/** The last `bytes` of a file, from its first whole line; `undefined` when it cannot be read. */
-async function fileTail(path: string, bytes: number): Promise<string | undefined> {
-  const file = await open(path, 'r').catch(() => undefined)
-  if (!file) return undefined
-  try {
-    const { size } = await file.stat()
-    const from = Math.max(0, size - bytes)
-    const buffer = Buffer.alloc(size - from)
-    await file.read(buffer, 0, buffer.length, from)
-    const text = buffer.toString('utf8')
-    return from === 0 ? text : text.slice(text.indexOf('\n') + 1)
-  } finally {
-    await file.close()
-  }
 }
 
 /** Whether an account has room now, as far as this computer knows: not kept out until a limit frees, and no window it last said is used up. */
@@ -101,11 +79,8 @@ export interface LimitStopDeps {
 export async function limitStopOf(root: string, id: string, deps: LimitStopDeps = {}): Promise<LimitStop | undefined> {
   const card = await findRun(root, id).catch(() => undefined)
   if (card?.status !== 'failed') return undefined
-  // The diary in the run's checkout while it has one (a dirty one stays), else its record's.
-  const folder = await folderOf(root, id).catch(() => undefined)
-  const diary = folder ? join(liveDir(folder.path), logDiaryFile(id)) : (await runFiles(root, id).catch(() => undefined))?.diary
-  const text = diary === undefined ? undefined : await fileTail(diary, DIARY_TAIL_BYTES)
-  const stop = text === undefined ? undefined : limitStopIn(parseDiary(text))
+  const lines = await diaryEnd(root, id)
+  const stop = lines === undefined ? undefined : limitStopIn(lines)
   if (!stop) return undefined
   const now = (deps.now ?? Date.now)()
   const logins = await (deps.logins ?? (async driver => (await codingAgent(driver).catch(() => undefined))?.accounts))(card.driver).catch(() => undefined)

@@ -14,10 +14,12 @@ export function readingHasRoom(windows: readonly UsageWindow[], now: number): bo
 /**
  * Whether `account` is still at its limit, as its agent says now. One whose reading since the
  * limit has room is freed on the list at `path`; with no reading (the agent cannot read it now, or
- * refused) the limit stands.
+ * refused) the limit stands. One its agent refused stays out until its time is up: room in its
+ * windows says nothing of its plan.
  */
 export async function stillLimited(account: AgentAccount, logins: Pick<AgentLogins, 'usage'>, env: NodeJS.ProcessEnv, now: number, path: string): Promise<boolean> {
   if (!isLimited(account, now)) return false
+  if (account.refused !== undefined) return true
   const windows = await logins.usage(account, env, account.limitedAt ?? now).catch(() => undefined)
   if (windows === undefined || !readingHasRoom(windows, now)) return true
   markFree(account.name, path)

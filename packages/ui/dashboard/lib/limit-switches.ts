@@ -8,7 +8,9 @@ import type { RowWords } from './row-words.js'
 // "The agent reported an error", and the switch's notice; then the prompt the next account went on
 // with. Nothing stopped: the session went on by itself. So the chat says it once, calmly, where the
 // session went on: "Dani's Claude hit its weekly limit, went on with Dani_4's". The red box stays
-// for a limit that did stop the session: every account at its limit, with no switch after it.
+// for a limit that did stop the session: every account at its limit, with no switch after it. An
+// account its agent refused (its plan ended) is switched over the same, and said so: "Claude
+// refused Dani_4's, went on with Dani's".
 
 /** The rows a switch of accounts folds into one line: the ones it hides, and the line, on the row that says it. */
 export interface LimitSwitches {
@@ -51,7 +53,7 @@ export function limitSwitches(events: readonly RunEvent[]): LimitSwitches {
         hidden.add(e)
       } else if (isWork(e)) break
     }
-    const line = { said: `${change.from}'s ${change.agent} hit its ${window !== undefined ? `${limitWindowWords(window)} ` : ''}limit, went on with ${change.to}'s` }
+    const line = { said: change.refused ? `${change.agent} refused ${change.from}'s, went on with ${change.to}'s` : `${change.from}'s ${change.agent} hit its ${window !== undefined ? `${limitWindowWords(window)} ` : ''}limit, went on with ${change.to}'s` }
     const next = events.slice(at + 1).find(isPrompt)
     const goesOn = isPrompt(next) && limitGoOn(next.event.prompt)
     if (goesOn && 'switched' in goesOn) {

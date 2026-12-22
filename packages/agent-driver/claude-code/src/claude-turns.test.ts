@@ -121,6 +121,53 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
   assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), ['Rom', 'Dani', 'Dani'])
 }))
 
+/** What Claude Code says when it refuses the account itself, as it did for Dani_4 (#3014): the agent's message with `error: billing_error`, and the turn failing. */
+const REFUSED = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)"
+const REFUSAL = (error = 'billing_error'): string[] => [
+  JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' }),
+  JSON.stringify({ type: 'assistant', error, isApiErrorMessage: true, message: { content: [{ type: 'text', text: REFUSED }] } }),
+  JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: REFUSED, session_id: 's1' }),
+]
+
+test('an account Claude Code refuses (its plan, its payment, its sign-in) is passed over as a limit is, kept out for a few hours, said so, and no reading of its windows frees it sooner (#3014)', withFile(async (path, home) => {
+  home.add('Dani_4', DANI)
+  home.add('Dani', ROM)
+  const seen: Spawned[] = []
+  const events: DriverEvent[] = []
+  let read = 0
+  const logins = { ...claudeLogins(), usage: async () => (read++, [{ window: 'five_hour', percentUsed: 3 }]) }
+  const driver = new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }, { lines: DONE('answered') }], seen), env: home.env, accounts: accountRotation(logins, { ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW }) })
+  const session = await driver.start({ cwd: '/ws', onEvent: e => events.push(e) })
+  const turn = await session.prompt('answer the reply')
+  assert.equal(turn.text, 'answered')
+  assert.deepEqual(seen.map(on), [DANI, ROM])
+  assert.match(seen[1]!.stdin, /Claude refused the account you ran on\. The work goes on now on another Claude account/)
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Dani's Claude: Claude refused Dani_4's, tried again in 5 h." }])
+  const dani4 = readAccounts(path).find(a => a.name === 'Dani_4')!
+  assert.deepEqual([dani4.limitedUntil, dani4.refused], [NOW + 5 * HOUR, REFUSED])
+  // A new session prefers Dani_4 still: its windows have room, yet it is not asked of them, and Dani takes the turn.
+  const later: Spawned[] = []
+  const again = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('again') }], later), env: home.env, accounts: accountRotation(logins, { ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW + HOUR }) }).start({ cwd: '/ws' })
+  assert.equal((await again.prompt('next')).text, 'again')
+  assert.deepEqual(later.map(on), [ROM])
+  assert.equal(read, 0)
+}))
+
+test("a refused sign-in is passed over the same; with one account the turn fails as before, and the account is kept out of unattended work (#3014)", withFile(async (path, home) => {
+  home.add('Dani_4', DANI)
+  home.add('Dani', ROM)
+  const seen: Spawned[] = []
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL('authentication_failed'), code: 1 }, { lines: DONE('answered') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW }) }).start({ cwd: '/ws' })
+  assert.equal((await session.prompt('go')).text, 'answered')
+  assert.deepEqual(seen.map(on), [DANI, ROM])
+
+  const alone: Spawned[] = []
+  const only = await new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }], alone), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => false, path, only: ['Dani'], now: () => NOW }) }).start({ cwd: '/ws' })
+  await assert.rejects(only.prompt('go'), (err: unknown) => !(err instanceof UsageLimitError))
+  assert.deepEqual(alone.map(on), [ROM])
+  assert.equal(readAccounts(path).find(a => a.name === 'Dani')?.refused, REFUSED)
+}))
+
 test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {
   home.add('Dani', DANI)
   const seen: Spawned[] = []

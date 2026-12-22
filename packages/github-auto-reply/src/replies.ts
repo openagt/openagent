@@ -2,8 +2,8 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { copyHome, handWhileWorking, listCopiedRuns, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
-import { open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
+import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
+import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { projectIssueClaims, type IssueClaims } from '@openagt/tickets'
 import { sameLogin, type GitRunner, type InboxLine } from '@openagt/hooks'
@@ -1583,7 +1583,8 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
  * owed and given its 👀 as it is; what is told the scheduler for an ended run is owed as it is told.
  * A whole read clears what a run's account answered of what it owes ({@link answeredBy}); a run that
  * ended with a comment open is woken for it once, unless a look has not seen it yet or its account
- * wrote on its thread since it came. Throws when GitHub cannot answer.
+ * wrote on its thread since it came; a wake whose leg failed before its agent did anything is given
+ * back, {@link MISSED_WAKES} times at most. Throws when GitHub cannot answer.
  */
 export async function listReplies(
   repo: string,
@@ -1607,6 +1608,8 @@ export async function listReplies(
     hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
     /** Where a run keeps what it owes, by its id. */
     owed?: (run: string) => string
+    /** Whether the agent of an ended run did anything (a tool call) since `since`, ISO 8601: undefined when that cannot be read. */
+    acted?: (run: RunCard, since: string) => Promise<boolean | undefined>
     /** Where what a run started for a thread will owe waits, by the thread's address and the account it works as, until the run takes it as it starts. */
     owedFor?: (thread: string, account?: string) => string
     /** A run's card as it stands while it works, given where its runs work: its record's, with its live card over it. */
@@ -1637,6 +1640,7 @@ export async function listReplies(
   )
   const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
+  const acted = deps.acted ?? ((run: RunCard, since: string) => actedSince(dirOf(run.id), run.id, since))
   const owedForOf = deps.owedFor ?? ((thread, account) => owedForPath(repo, thread, account))
   const gh = deps.gh ?? nodeGhRunner()
   const actAs = deps.actAs ?? (async () => gh)
@@ -1647,7 +1651,7 @@ export async function listReplies(
   const oweTo = async (run: string, owed: readonly Owing[], at: number, wake: readonly string[] = []): Promise<void> => {
     if (owed.length === 0 && wake.length === 0) return
     const handed = new Date(at).toISOString()
-    await updateOwed(owedOf(run), lines => owe(lines, owed.map(line => ({ ...line, handed }))).map(line => (wake.includes(line.url) ? { ...line, woken: true as const } : line)))
+    await updateOwed(owedOf(run), lines => owe(lines, owed.map(line => ({ ...line, handed }))).map(line => (wake.includes(line.url) ? { ...line, woken: handed } : line)))
   }
   // What was handed and is taken now is the run's, its 👀 put as it was told. What no run took (its row's cap is held, the quota is out)
   // keeps its 👀, and is read again below, and handed again, until a run takes it.
@@ -1744,8 +1748,22 @@ export async function listReplies(
       const reply = answeredBy(line, comments.find(c => c.came.url === line.url)?.came, replies, as)
       return reply === undefined ? [] : [[line.url, { at: reply.at, how: reply.url ?? 'replied' }] as const]
     }))
-    const standing = answered.size === 0 ? before : await updateOwed(owedOf(card.id), lines => lines.map(line => (line.done === undefined && answered.has(line.url) ? { ...line, done: answered.get(line.url)! } : line)))
+    let standing = answered.size === 0 ? before : await updateOwed(owedOf(card.id), lines => lines.map(line => (line.done === undefined && answered.has(line.url) ? { ...line, done: answered.get(line.url)! } : line)))
     if (card.status === 'running' || card.endedAt === undefined) continue
+    // A wake whose leg failed before its agent did anything (Claude Code refused the account, the program did not start) was
+    // none: it is given back, a few times at most, and the line wakes the run again.
+    const leg = card.turnStartedAt ?? card.startedAt
+    const missed = card.status !== 'failed' ? [] : open(standing).filter(line => line.woken !== undefined && Date.parse(leg) >= Date.parse(line.woken) && (line.missed ?? 0) < MISSED_WAKES)
+    if (missed.length > 0 && (await acted(card, leg)) === false) {
+      const back = new Set(missed.map(line => line.url))
+      standing = await updateOwed(owedOf(card.id), lines =>
+        lines.map(line => {
+          if (!back.has(line.url) || line.done !== undefined) return line
+          const { woken: _woken, ...rest } = line
+          return { ...rest, missed: (line.missed ?? 0) + 1 }
+        }),
+      )
+    }
     // Woken once for a line it had before it ended, that a look has seen since (one handed by the last look may be answered
     // in a moment), and that its account wrote nothing on since it came: such a reply may answer it in words no rule reads.
     const owes = open(standing).filter(line => {

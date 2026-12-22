@@ -68,7 +68,7 @@ function driverWords(event: DriverEvent): RowWords | undefined {
     case 'start': {
       const limit = limitGoOn(event.prompt)
       if (limit === undefined) return undefined
-      if ('switched' in limit) return { said: `A usage limit stopped the agent, and OpenAgent went on with another ${limit.switched.agent} account.` }
+      if ('switched' in limit) return { said: `${limit.switched.refused ? `${limit.switched.agent} refused the account` : 'A usage limit stopped the agent'}, and OpenAgent went on with another ${limit.switched.agent} account.` }
       return { said: 'The usage limit has room again, and the agent went on where it stopped.' }
     }
     case 'notice':
