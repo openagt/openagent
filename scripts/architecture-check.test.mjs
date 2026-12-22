@@ -136,6 +136,31 @@ test('a dependency of @openagt/dashboard is no change; one on it is', () => {
   })
 })
 
+test('a dependency on a util-* package is no change, under another name too; one on a util-* package that is a module is', () => {
+  inProject(({ commit, change }) => {
+    const util = commit({
+      'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { exports: { '.': './dist/index.js' } }),
+      'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/util-chrome': 'workspace:*' } }),
+      'packages/queue/package.json': manifest('@openagt/queue', { dependencies: { chrome: 'workspace:@openagt/util-chrome@*' } }),
+    })
+    assert.deepEqual(change(util), NOTHING)
+    for (const entry of ['./module', './dashboard']) {
+      const module = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { exports: { '.': './dist/index.js', [entry]: './dist/x.js' } }) })
+      assert.deepEqual(change(module), { api: [], dependencies: ['@openagt/logs -> @openagt/util-chrome', '@openagt/queue -> @openagt/util-chrome'] }, entry)
+    }
+  })
+})
+
+test("a util-* package's own dependency counts, on @openagt/hooks too, but one on another util-* package", () => {
+  inProject(({ commit, change }) => {
+    const own = commit({
+      'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { '@openagt/hooks': 'workspace:*', '@openagt/util-paths': 'workspace:*', '@openagt/logs': 'workspace:*' } }),
+      'packages/util-paths/package.json': manifest('@openagt/util-paths'),
+    })
+    assert.deepEqual(change(own), { api: [], dependencies: ['@openagt/util-chrome -> @openagt/hooks', '@openagt/util-chrome -> @openagt/logs'] })
+  })
+})
+
 test('a validation holds through pushes that change neither, main merged in with its own changes included, and ends with one that does', () => {
   inProject(({ git, commit, change }) => {
     const withBy = START.replace('at: number', 'at: number\n  by?: string')

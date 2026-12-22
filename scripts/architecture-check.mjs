@@ -1,8 +1,11 @@
 // Keeps a change to the architecture red until the architecture's reviewer validates it (#2841). Such a
 // change is one to the Hooks API (the public types of `@openagt/hooks`), or a package that gains an
-// `@openagt/*` dependency; one that goes is fine. Three kinds never count (#2960): one on `@openagt/hooks`,
-// which every plugin has; a dev dependency, which is for tests and is not installed with the package; and
-// any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships.
+// `@openagt/*` dependency; one that goes is fine. Four kinds never count (#2960): one on `@openagt/hooks`,
+// which every plugin has; a dev dependency, which is for tests and is not installed with the package;
+// any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships; and one on a
+// `util-*` package (#3003), a library that does one thing and knows nothing of OpenAgent, so a plugin that
+// uses it depends on no other plugin. A `util-*` package is one only while it is no module (no `./module`,
+// no `./dashboard`), and every `@openagt/*` dependency of its own counts, one on `@openagt/hooks` too.
 // `.github/workflows/architecture.yml` runs it:
 //
 //   node scripts/architecture-check.mjs check      the pull request's check: red while such a change waits
@@ -122,13 +125,20 @@ export function lineChanges(before, after) {
 
 const DEPENDENCY_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies']
 
+/** Whether a package.json is a `util-*` package's: named so, and no module, neither a `./module` nor a `./dashboard` entry. */
+export function isUtil(manifest) {
+  const exports = typeof manifest.exports === 'object' && manifest.exports !== null ? manifest.exports : {}
+  return typeof manifest.name === 'string' && manifest.name.startsWith('@openagt/util-') && !Object.hasOwn(exports, './module') && !Object.hasOwn(exports, './dashboard')
+}
+
 /** Every dependency on an `@openagt/*` package that a package.json of the commit `ref` has, those that never count (above) left out: `<package> -> @openagt/<name>`. */
 export function openagtDependencies(repo, ref) {
   const git = gitIn(repo)
   const found = new Set()
-  const manifests = git('ls-tree', '-r', '-z', '--name-only', ref).split('\0').filter(file => posix.basename(file) === 'package.json')
-  for (const file of manifests) {
-    const manifest = JSON.parse(git('show', `${ref}:${file}`))
+  const files = git('ls-tree', '-r', '-z', '--name-only', ref).split('\0').filter(file => posix.basename(file) === 'package.json')
+  const manifests = files.map(file => ({ file, manifest: JSON.parse(git('show', `${ref}:${file}`)) }))
+  const utils = new Set(manifests.filter(({ manifest }) => isUtil(manifest)).map(({ manifest }) => manifest.name))
+  for (const { file, manifest } of manifests) {
     // On one line whatever the name holds: the run's log reads a line that starts with `::` as a command
     const name = String(manifest.name ?? file).replace(/\s+/g, ' ')
     if (name === '@openagt/dashboard') continue
@@ -136,7 +146,8 @@ export function openagtDependencies(repo, ref) {
       for (const [dependency, spec] of Object.entries(manifest[field] ?? {})) {
         // The version first: `"tasks": "workspace:@openagt/queue@*"` is a dependency on the queue, whatever its name
         const on = /@openagt\/[\w.-]+/.exec(`${spec} ${dependency}`)?.[0]
-        if (on && on !== '@openagt/hooks') found.add(`${name} -> ${on}`)
+        if (on === undefined || utils.has(on)) continue
+        if (on !== '@openagt/hooks' || utils.has(name)) found.add(`${name} -> ${on}`)
       }
     }
   }
