@@ -121,15 +121,16 @@ test('a turn the account\'s limit stops goes on in the same conversation on the 
   assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), ['Rom', 'Dani', 'Dani'])
 }))
 
-/** What Claude Code says when it refuses the account itself, as it did for Dani_4 (#3014): the agent's message with `error: billing_error`, and the turn failing. */
+/** What Claude Code says when it refuses the account itself, as a real turn on Dani_4 said it (#3014, #3015): the agent's message with `error: oauth_org_not_allowed`, and the turn failing. */
 const REFUSED = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due · Pay or renew at https://claude.ai/settings/billing (if you just paid, try again shortly)"
-const REFUSAL = (error = 'billing_error'): string[] => [
+const API_ERROR = { is_api_error_message: true, api_error_status: 403, api_error_code: 'oauth_not_allowed_for_organization', api_error_type: 'permission_error', api_error_origin: 'first_party' }
+const REFUSAL = (): string[] => [
   JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' }),
-  JSON.stringify({ type: 'assistant', error, isApiErrorMessage: true, message: { content: [{ type: 'text', text: REFUSED }] } }),
-  JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: REFUSED, session_id: 's1' }),
+  JSON.stringify({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: REFUSED }] }, session_id: 's1', error: 'oauth_org_not_allowed', ...API_ERROR }),
+  JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: REFUSED, session_id: 's1', terminal_reason: 'api_error', ...API_ERROR }),
 ]
 
-test('an account Claude Code refuses (its plan, its payment, its sign-in) is passed over as a limit is, kept out for a few hours, said so, and no reading of its windows frees it sooner (#3014)', withFile(async (path, home) => {
+test('an account Claude Code refuses (its plan, its payment) is passed over as a limit is, kept out for a few hours, said so, and no reading of its windows frees it sooner (#3014)', withFile(async (path, home) => {
   home.add('Dani_4', DANI)
   home.add('Dani', ROM)
   const seen: Spawned[] = []
@@ -153,14 +154,9 @@ test('an account Claude Code refuses (its plan, its payment, its sign-in) is pas
   assert.equal(read, 0)
 }))
 
-test("a refused sign-in is passed over the same; with one account the turn fails as before, and the account is kept out of unattended work (#3014)", withFile(async (path, home) => {
+test("with one account a refused turn fails as before, and the account is kept out of unattended work (#3014)", withFile(async (path, home) => {
   home.add('Dani_4', DANI)
   home.add('Dani', ROM)
-  const seen: Spawned[] = []
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL('authentication_failed'), code: 1 }, { lines: DONE('answered') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Dani_4', now: () => NOW }) }).start({ cwd: '/ws' })
-  assert.equal((await session.prompt('go')).text, 'answered')
-  assert.deepEqual(seen.map(on), [DANI, ROM])
-
   const alone: Spawned[] = []
   const only = await new ClaudeCodeDriver({ spawn: turns([{ lines: REFUSAL(), code: 1 }], alone), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => false, path, only: ['Dani'], now: () => NOW }) }).start({ cwd: '/ws' })
   await assert.rejects(only.prompt('go'), (err: unknown) => !(err instanceof UsageLimitError))

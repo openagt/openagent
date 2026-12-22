@@ -202,7 +202,7 @@ export class StreamJsonParser {
   private readonly saidBy = new Set<string>()
   /** The agent's message is the CLI's own "You've hit your limit" (`error: "rate_limit"`): the account's limit stopped the turn. */
   private stoppedByLimit = false
-  /** Claude Code refused the account itself, the agent's message's `error` said (`billing_error`: its plan ended or a payment is past due; `authentication_failed`: its sign-in was refused): what it said. */
+  /** Claude Code refused the account itself (its plan ended, a payment is past due), the agent's message's `error` said ({@link REFUSALS}): what it said. */
   private refused: string | undefined
   /** A rate-limit line said `rejected`: a turn that failed after it failed on the account's limit. When it frees, where said. */
   private rejected: { resetsAt?: number } | undefined
@@ -902,10 +902,11 @@ function parseRateLimit(obj: Record<string, unknown>): DriverRateLimit | undefin
 
 /**
  * The `error` of the agent's message when Claude Code refuses the account itself, no limit: its plan
- * ended or a payment is past due ("Claude Code can't use your Claude subscription…"), or its
- * sign-in was refused. The kinds, not the words, which Claude Code rewords.
+ * ended or a payment is past due ("Claude Code can't use your Claude subscription…", the API's 403
+ * `oauth_not_allowed_for_organization`), as a real turn on such an account said it (#3015). The
+ * kind, not the words, which Claude Code rewords.
  */
-const REFUSALS = new Set(['billing_error', 'authentication_failed'])
+const REFUSALS = new Set(['oauth_org_not_allowed'])
 
 /** When the limit an agent's "You've hit your limit" message is about frees, where the message's `apiErrorParams` say. */
 function limitFrees(obj: Record<string, unknown>): { resetsAt?: number } {
