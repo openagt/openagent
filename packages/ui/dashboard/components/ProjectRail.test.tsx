@@ -115,9 +115,10 @@ describe('ProjectRail', () => {
     expect(rail.getByRole('link', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
   })
 
-  test('Add a project under the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
-    const { rail, onSettings } = renderRail({ scope: 'app-1' })
-    expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
+  test('Add a project between Home and the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
+    const { onSettings, rail } = renderRail({ scope: 'app-1' })
+    const top = [...screen.getByRole('navigation', { name: 'Projects' }).querySelectorAll('a, button')].slice(0, 4)
+    expect(top.map(press => press.getAttribute('aria-label') ?? press.textContent)).toEqual(['Home: every project', 'Add a project', 'app', 'my-site'])
     const foot = [...screen.getByRole('navigation', { name: 'Projects' }).querySelectorAll('a, button')].slice(-3)
     expect(foot.map(press => press.getAttribute('aria-label') ?? press.textContent)).toEqual(['Search', 'Settings', 'the person'])
     fireEvent.click(rail.getByRole('link', { name: 'Settings' }))
