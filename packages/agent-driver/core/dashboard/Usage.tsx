@@ -107,18 +107,18 @@ export function paceWords(week: Week): string {
   return `${formatDuration(Math.abs(deviation))} ${deviation > 0 ? 'over' : 'under'} pace`
 }
 
-/** The line under the account's name: until when a limit keeps it out, else when its week resets and how it is going. */
+/** The line under the account's name: until when a limit or a refusal keeps it out, else when its week resets and how it is going. */
 function standing(account: AccountRow, week: Week | undefined, now: number): { words: string; title?: string } {
-  if (account.state === 'limited' && account.limitedUntil !== undefined) return { words: `Limited, free again in ${timeUntil(account.limitedUntil, now)}` }
+  if (account.state === 'limited' && account.limitedUntil !== undefined) return account.refused !== undefined ? { words: `Refused, tried again in ${timeUntil(account.limitedUntil, now)}`, title: account.refused } : { words: `Limited, free again in ${timeUntil(account.limitedUntil, now)}` }
   if (week) return { words: `Resets ${formatResetDay(week.boundary.resetsAt)} · ${paceWords(week)}`, title: formatResetTooltip(week.boundary.resetsAt) }
   const window = longest(account)
   if (window?.resetsAt !== undefined) return { words: `Resets ${formatResetDay(window.resetsAt)}`, title: formatResetTooltip(window.resetsAt) }
   return { words: window === undefined ? 'Not read yet' : 'Reset not known yet' }
 }
 
-/** What a row says at its end: limited, full, or how full. */
+/** What a row says at its end: limited, refused, full, or how full. */
 function rowWords(account: AccountRow, percent: number | undefined): string {
-  if (account.state === 'limited') return 'limited'
+  if (account.state === 'limited') return account.refused !== undefined ? 'refused' : 'limited'
   if (percent === undefined) return ''
   return percent >= 100 ? 'full' : `${Math.round(percent)}%`
 }

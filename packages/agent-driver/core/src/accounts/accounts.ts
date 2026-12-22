@@ -186,9 +186,21 @@ export function pickAccount(accounts: AgentAccount[], now: number, prefer?: stri
   return preferred ?? accounts.find(a => !isLimited(a, now))
 }
 
-/** The accounts with `name` kept out until `until`, or for a few hours when the limit said no time; hit `now`. */
-export function markLimited(name: string, until: number | undefined, now: number, path: string): AgentAccount[] {
-  return changeAccounts(accounts => accounts.map(a => (a.name === name ? { ...a, limitedUntil: until !== undefined && until > now ? until : now + UNSAID_LIMIT_MS, limitedAt: now } : a)), path)
+/**
+ * The accounts with `name` kept out until `until`, or for a few hours when the limit said no time;
+ * hit `now`. `refused`: its agent refused it, as it said, rather than a limit: kept out for those
+ * few hours the same, since a payment that was late may have gone through by then.
+ */
+export function markLimited(name: string, until: number | undefined, now: number, path: string, refused?: string): AgentAccount[] {
+  return changeAccounts(
+    accounts =>
+      accounts.map(a => {
+        if (a.name !== name) return a
+        const { refused: _was, ...rest } = a
+        return { ...rest, limitedUntil: until !== undefined && until > now ? until : now + UNSAID_LIMIT_MS, limitedAt: now, ...(refused !== undefined ? { refused } : {}) }
+      }),
+    path,
+  )
 }
 
 /** The accounts with `name` no longer kept out: its agent says it has room again (a new plan, a limit lifted early). */
@@ -197,7 +209,7 @@ export function markFree(name: string, path: string): AgentAccount[] {
     accounts =>
       accounts.map(a => {
         if (a.name !== name) return a
-        const { limitedUntil: _until, limitedAt: _at, ...free } = a
+        const { limitedUntil: _until, limitedAt: _at, refused: _refused, ...free } = a
         return free
       }),
     path,

@@ -3,9 +3,9 @@ import { firstFree, stillLimited } from './recheck.js'
 import { switchedAccountPrompt, switchedNotice, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
 
 // The rotation a driver is handed (`AccountRotation` in `agent-driver`): a turn runs on the first
-// free account of the list, and one its account's limit stops goes on, the same conversation, with
-// the next free one. The list and its order are `accounts.ts`'s; what a session may use of it is
-// its caller's (`AccountsOption`).
+// free account of the list, and one its account's limit stops, or its agent refuses the account,
+// goes on, the same conversation, with the next free one. The list and its order are
+// `accounts.ts`'s; what a session may use of it is its caller's (`AccountsOption`).
 
 /** Which accounts file a session runs on, and the account it starts on when that one is free. */
 export interface AccountsOption {
@@ -54,10 +54,11 @@ function allLimited(accounts: AgentAccount[], agent: string, now: number): strin
  * A turn on the person's accounts: on the one the session is on, or the first free one. The
  * account's windows are kept as the turn says them; a turn its account's limit stops marks the
  * account limited until it frees, and the same conversation goes on with the next free account,
- * told to go on where it stopped. An account a limit keeps out is asked of its agent before it is
- * passed over, as the limit may be gone (a bigger plan), but not one this turn's own limit just
- * stopped. Every account at its limit ends the turn. One account is no choice: the turn tries it,
- * as one always did, whatever a limit said of it before.
+ * told to go on where it stopped. An account its agent refused (its plan ended, a payment is past
+ * due) is kept out the same, for a few hours, and passed over the same. An account a limit keeps
+ * out is asked of its agent before it is passed over, as the limit may be gone (a bigger plan), but
+ * not one this turn's own limit just stopped. Every account at its limit ends the turn. One account
+ * is no choice: the turn tries it, as one always did, whatever a limit said of it before.
  */
 export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const now = on.option.now ?? Date.now
@@ -71,7 +72,10 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   if (first.length < 2) {
     // Which one it is on, for its record, as with two or more: the session's line says it, with how full it is (#2776).
     if (first[0] !== undefined) on.emit({ type: 'account', account: first[0].name })
-    return ended(await on.run(first[0]!, on.text, on.opts))
+    const result = await on.run(first[0]!, on.text, on.opts)
+    // One its agent refused is no choice either, but kept out as with two or more: unattended work waits for it rather than fail on it again.
+    if (result.refused !== undefined && first[0] !== undefined) markLimited(first[0].name, undefined, now(), on.path, result.refused)
+    return ended(result)
   }
   let said = on.text
   let sent = on.opts
@@ -87,19 +91,20 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     on.emit({ type: 'account', account: account.name })
     const result = await on.run(account, said, sent)
     if (result.windows) noteWindows(account.name, result.windows, now(), on.path)
-    if (!result.limited || on.stopped()) return ended(result)
+    const refused = result.refused !== undefined
+    if ((!result.limited && !refused) || on.stopped()) return ended(result)
     hit.add(account.name)
-    const next = await firstFree(usable(markLimited(account.name, result.resetsAt, now(), on.path)), stillOut, now())
+    const next = await firstFree(usable(markLimited(account.name, refused ? undefined : result.resetsAt, now(), on.path, result.refused)), stillOut, now())
     const after = usable(readAccounts(on.path))
     if (next === undefined) throw new UsageLimitError(allLimited(after, on.agent, now()))
     const frees = after.find(a => a.name === account.name)?.limitedUntil
-    on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}) }) })
+    on.emit({ type: 'notice', message: switchedNotice({ from: account.name, to: next.name, agent: on.agent, ...(frees !== undefined ? { freesIn: freesIn(frees, now()) } : {}), ...(refused ? { refused: true as const } : {}) }) })
     on.current.account = next.name
     if (result.sessionId !== undefined) on.continueFrom(result.sessionId)
     // The prompt is in the conversation already: the next account is told to go on with it, and
     // nothing of what went with it is handed over twice.
     const { attached: _attached, added: _added, images: _images, files: _files, inbox: _inbox, onInboxLine: _onInboxLine, ...rest } = on.opts
-    said = switchedAccountPrompt(on.agent)
+    said = switchedAccountPrompt(on.agent, refused)
     sent = { ...rest, resume: true }
   }
 }
