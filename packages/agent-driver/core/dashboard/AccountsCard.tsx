@@ -75,6 +75,8 @@ interface Account {
   limitedUntil?: number
   /** When that limit was hit. */
   limitedAt?: number
+  /** Its agent refused it, rather than a limit keeping it out: what the agent said. */
+  refused?: string
   /** Who its login is at the agent's service, where the agent keeps that. */
   signedInAs?: { name?: string; email?: string; plan?: string }
   /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
@@ -203,10 +205,16 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
         )}
       </Fact>
       {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? `${moment(reads.at, now)}, by its last run` : 'Now'}</Fact>}
-      {isLimited(account, now) && (
+      {isLimited(account, now) && account.refused === undefined && (
         <Fact name="Limit">
           <span className="text-warning">{`Resets ${moment(account.limitedUntil!, now)}`}</span>
           {account.limitedAt !== undefined && <span className="text-muted-foreground">{`, hit ${moment(account.limitedAt, now)}`}</span>}
+        </Fact>
+      )}
+      {isLimited(account, now) && account.refused !== undefined && (
+        <Fact name="Refused">
+          <span className="block text-warning">{account.refused}</span>
+          <span className="text-muted-foreground">{`Kept out until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
       {place.of > 1 && <Fact name="Order">{[`${ordinal(place.at)} of ${place.of}`, inUse ? 'in use' : next ? 'next in line' : undefined].filter(Boolean).join(' · ')}</Fact>}
@@ -519,7 +527,7 @@ function AccountRow({
             <span className="min-w-0 truncate font-medium">{shown}</span>
             {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
           </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
+          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `${account.refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
         </span>
         <MoreHorizontal className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
         {reading ? (

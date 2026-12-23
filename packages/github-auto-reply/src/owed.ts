@@ -12,7 +12,8 @@ import { waitingPath } from '@openagt/agent-driver'
  * the comment asks and no reply says so (`github-auto-reply owed done <url>`). Before it starts on
  * one, it puts 🚀 on it (`github-auto-reply working <url>`), beside OpenAgent's 👀, so
  * whoever wrote it sees an agent works on it, with no comment that says so. A run that ends with
- * a line open is woken for it, once. The session's page shows the list.
+ * a line open is woken for it, once: a wake whose leg failed before the agent did anything (its
+ * account refused) is no wake, a few times at most. The session's page shows the list.
  *
  * One file per run, beside the lines that wait for its next leg, in the folder its runs are kept in:
  * the project's, or the sessions home for a session with no project. It outlives the run's checkout.
@@ -30,9 +31,14 @@ export interface OwedLine {
   handed: string
   /** Answered or done: when, and how, the reply's address or what the agent said it did. */
   done?: { at: string; how: string }
-  /** The run ended with it open and was woken for it: it is not woken for it again. */
-  woken?: true
+  /** The run ended with it open and was woken for it, then (ISO 8601): it is not woken for it again, unless that leg failed before its agent did anything. */
+  woken?: string
+  /** How many wakes for it failed before the agent did anything (its account refused, its program not started): each gave the wake back, up to {@link MISSED_WAKES}. */
+  missed?: number
 }
+
+/** How many wakes that never reached the agent a line gets again: a run that cannot start at all is not woken at every look. */
+export const MISSED_WAKES = 3
 
 /** The variable that names a run's owed list to the run's agent: what `owed` reads and clears. */
 export const OWED_ENV = 'OPENAGENT_GITHUB_OWED'
@@ -75,7 +81,7 @@ export async function readOwed(path: string): Promise<OwedLine[]> {
 function isOwedLine(value: unknown): value is OwedLine {
   const v = value as Partial<OwedLine> | null
   if (typeof v !== 'object' || v === null || typeof v.url !== 'string' || typeof v.said !== 'string' || typeof v.handed !== 'string' || (v.id !== undefined && typeof v.id !== 'string')) return false
-  return (v.done === undefined || (typeof v.done === 'object' && v.done !== null && typeof v.done.at === 'string' && typeof v.done.how === 'string')) && (v.woken === undefined || v.woken === true)
+  return (v.done === undefined || (typeof v.done === 'object' && v.done !== null && typeof v.done.at === 'string' && typeof v.done.how === 'string')) && (v.woken === undefined || typeof v.woken === 'string') && (v.missed === undefined || typeof v.missed === 'number')
 }
 
 /** Change what the file at `path` holds, written whole in one step: a reader never sees half of it. */

@@ -1,8 +1,13 @@
 // Keeps a change to the architecture red until the architecture's reviewer validates it (#2841). Such a
 // change is one to the Hooks API (the public types of `@openagt/hooks`), or a package that gains an
-// `@openagt/*` dependency; one that goes is fine. Three kinds never count (#2960): one on `@openagt/hooks`,
-// which every plugin has; a dev dependency, which is for tests and is not installed with the package; and
-// any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships.
+// `@openagt/*` dependency; one that goes is fine. Four kinds never count (#2960): one on `@openagt/hooks`,
+// which every plugin has; a dev dependency, which is for tests and is not installed with the package;
+// any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships; and one on a
+// `util-*` package (#3003), a library that does one thing and knows nothing of OpenAgent, so a plugin that
+// uses it depends on no other plugin. That it knows nothing of OpenAgent is no validation's to allow: a
+// `util-*` package that is a module (a `./module` or a `./dashboard` entry), or that depends on an
+// `@openagt/*` package other than another `util-*`, `@openagt/hooks` included, keeps the check red whatever
+// is validated (#3018).
 // `.github/workflows/architecture.yml` runs it:
 //
 //   node scripts/architecture-check.mjs check      the pull request's check: red while such a change waits
@@ -122,53 +127,77 @@ export function lineChanges(before, after) {
 
 const DEPENDENCY_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies']
 
-/** Every dependency on an `@openagt/*` package that a package.json of the commit `ref` has, those that never count (above) left out: `<package> -> @openagt/<name>`. */
-export function openagtDependencies(repo, ref) {
+/** Whether a package is a `util-*` one, by its name. */
+const isUtil = name => name.startsWith('@openagt/util-')
+
+/** The entries that make a package a module. */
+const MODULE_ENTRIES = ['./module', './dashboard']
+
+/**
+ * What the package.json files of the commit `ref` say of the architecture: `dependencies`, each on an
+ * `@openagt/*` package that counts (above), `<package> -> @openagt/<name>`; and `forbidden`, each thing a
+ * `util-*` package is or has that it must not.
+ */
+export function packagesAt(repo, ref) {
   const git = gitIn(repo)
-  const found = new Set()
-  const manifests = git('ls-tree', '-r', '-z', '--name-only', ref).split('\0').filter(file => posix.basename(file) === 'package.json')
-  for (const file of manifests) {
+  const dependencies = new Set()
+  const forbidden = new Set()
+  const files = git('ls-tree', '-r', '-z', '--name-only', ref).split('\0').filter(file => posix.basename(file) === 'package.json')
+  for (const file of files) {
     const manifest = JSON.parse(git('show', `${ref}:${file}`))
     // On one line whatever the name holds: the run's log reads a line that starts with `::` as a command
     const name = String(manifest.name ?? file).replace(/\s+/g, ' ')
     if (name === '@openagt/dashboard') continue
+    const exports = typeof manifest.exports === 'object' && manifest.exports !== null ? manifest.exports : {}
+    if (isUtil(name)) for (const entry of MODULE_ENTRIES) if (Object.hasOwn(exports, entry)) forbidden.add(`${name} is a module: it has a ${entry} entry`)
     for (const field of DEPENDENCY_FIELDS) {
       for (const [dependency, spec] of Object.entries(manifest[field] ?? {})) {
         // The version first: `"tasks": "workspace:@openagt/queue@*"` is a dependency on the queue, whatever its name
         const on = /@openagt\/[\w.-]+/.exec(`${spec} ${dependency}`)?.[0]
-        if (on && on !== '@openagt/hooks') found.add(`${name} -> ${on}`)
+        if (on === undefined || isUtil(on)) continue
+        if (isUtil(name)) forbidden.add(`${name} -> ${on}`)
+        else if (on !== '@openagt/hooks') dependencies.add(`${name} -> ${on}`)
       }
     }
   }
-  return [...found].sort()
+  return { dependencies: [...dependencies].sort(), forbidden: [...forbidden].sort() }
 }
 
 // ───────────────────────────── The verdict ─────────────────────────────
 
-/** What the commit `head` changes in the architecture since it left `base`: `api`, lines of the Hooks API, and `dependencies`, the new ones. */
+/**
+ * What the commit `head` changes in the architecture since it left `base`: `api`, lines of the Hooks API;
+ * `dependencies`, the new ones; and `forbidden`, what a `util-*` package newly is or has that it must not.
+ */
 export function architectureChange(repo, base, head) {
   const fork = gitIn(repo)('merge-base', base, head).trim()
-  const before = new Set(openagtDependencies(repo, fork))
+  const [before, after] = [packagesAt(repo, fork), packagesAt(repo, head)]
   return {
     api: lineChanges(hooksApi(repo, fork), hooksApi(repo, head)),
-    dependencies: openagtDependencies(repo, head).filter(dependency => !before.has(dependency)),
+    dependencies: after.dependencies.filter(dependency => !before.dependencies.includes(dependency)),
+    forbidden: after.forbidden.filter(thing => !before.forbidden.includes(thing)),
   }
 }
 
-/** What of `change` still waits for a validation, given `validated`, the change that had one (`null`: none had). */
+/** What of `change` still waits for a validation, given `validated`, the change that had one (`null`: none had). What is forbidden waits whatever was validated. */
 export function unvalidated(change, validated) {
   const sameApi = validated !== null && JSON.stringify(validated.api) === JSON.stringify(change.api)
   return {
     api: sameApi ? [] : change.api,
     dependencies: change.dependencies.filter(dependency => !validated?.dependencies.includes(dependency)),
+    forbidden: change.forbidden,
   }
 }
 
-const isNothing = change => change.api.length === 0 && change.dependencies.length === 0
+const isNothing = change => change.api.length === 0 && change.dependencies.length === 0 && change.forbidden.length === 0
+
+/** What heads the forbidden things of a change. */
+const FORBIDDEN = 'Forbidden, whatever is validated: a `util-*` package is no module (no `./module`, no `./dashboard` entry) and depends on no `@openagt/*` package but another `util-*` (#3003):'
 
 /** `change` in words, for the run's page. */
-export function changeText({ api, dependencies }) {
+export function changeText({ api, dependencies, forbidden = [] }) {
   const parts = []
+  if (forbidden.length > 0) parts.push([FORBIDDEN, '', ...forbidden.map(thing => `    ${thing}`)])
   if (dependencies.length > 0) parts.push(['New `@openagt/*` dependencies:', '', ...dependencies.map(dependency => `    ${dependency}`)])
   if (api.length > 0) parts.push(['Changes to the Hooks API (the public types of `@openagt/hooks`):', '', ...api.map(line => `    ${line}`)])
   return parts.map(lines => lines.join('\n')).join('\n\n')
@@ -206,6 +235,10 @@ function check({ repository, number, baseRef, head, reviewer }) {
   const base = 'refs/architecture/base'
   git('fetch', '--quiet', 'origin', `+refs/heads/${baseRef}:${base}`, head)
   const change = architectureChange(ROOT, base, head)
+  if (change.forbidden.length > 0) {
+    say(`${changeText({ api: [], dependencies: [], forbidden: change.forbidden })}\n\nNo \`/validate\` allows it: change the pull request so that no \`util-*\` package is a module, or depends on an \`@openagt/*\` package but another \`util-*\`.`)
+    return false
+  }
   if (isNothing(change)) {
     say('The Hooks API is unchanged and no package gains an `@openagt/*` dependency that counts: nothing to validate.')
     return true

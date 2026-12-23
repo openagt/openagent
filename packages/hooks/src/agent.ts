@@ -1008,6 +1008,8 @@ export interface AgentAccount {
   limitedUntil?: number
   /** When that limit was hit, epoch milliseconds: a reading of how full it is from before then says nothing of it. */
   limitedAt?: number
+  /** Its agent refused it rather than a limit keeping it out, as it said why ("Claude Code can't use your Claude subscription…"): kept out the same, until `limitedUntil`, and no reading of how full it is frees it sooner. */
+  refused?: string
   /** Its windows as the last turn on it said them. */
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
@@ -1022,6 +1024,8 @@ export interface AgentAccount {
 export interface AccountReading {
   /** Whether the account's limit is what stopped the turn. */
   limited: boolean
+  /** The agent refused the account itself, no limit (its plan ended, a payment is past due, its sign-in was refused): what it said. */
+  refused?: string
   /** When that limit frees, epoch ms, when the agent said. */
   resetsAt?: number
   /** The account's windows as the turn said them. */

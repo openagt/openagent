@@ -202,6 +202,8 @@ export class StreamJsonParser {
   private readonly saidBy = new Set<string>()
   /** The agent's message is the CLI's own "You've hit your limit" (`error: "rate_limit"`): the account's limit stopped the turn. */
   private stoppedByLimit = false
+  /** Claude Code refused the account itself (its plan ended, a payment is past due), the agent's message's `error` said ({@link REFUSALS}): what it said. */
+  private refused: string | undefined
   /** A rate-limit line said `rejected`: a turn that failed after it failed on the account's limit. When it frees, where said. */
   private rejected: { resetsAt?: number } | undefined
   /** The account's windows as this turn's last rate-limit line said them. */
@@ -447,6 +449,7 @@ export class StreamJsonParser {
   accountReading(failed: boolean): AccountReading {
     return {
       limited: this.stoppedByLimit || (failed && this.rejected !== undefined),
+      ...(this.refused !== undefined ? { refused: this.refused } : {}),
       ...(this.rejected?.resetsAt !== undefined ? { resetsAt: this.rejected.resetsAt } : {}),
       ...(this.windows ? { windows: this.windows } : {}),
       ...(this.sessionId !== undefined ? { sessionId: this.sessionId } : {}),
@@ -532,6 +535,7 @@ export class StreamJsonParser {
       this.stoppedByLimit = true
       this.rejected = { ...this.rejected, ...limitFrees(obj) }
     }
+    if (type === 'assistant' && REFUSALS.has(obj['error'] as string)) this.refused = resultText((obj['message'] as Record<string, unknown> | undefined)?.['content']).trim() || String(obj['error'])
     if (type === 'assistant') return [...announced, ...this.handleAssistant(obj)]
     // A user line the CLI repeats is one it read: a message handed over while the turn ran landed
     // here. The CLI repeats its own lines too (the prompt, a background task's note): not the person's.
@@ -895,6 +899,14 @@ function parseRateLimit(obj: Record<string, unknown>): DriverRateLimit | undefin
   const windows = rateWindows(info['unifiedWindows'])
   return { status, window, resetsAt: resetsAt * 1000, ...(windows.length > 0 ? { windows } : {}) }
 }
+
+/**
+ * The `error` of the agent's message when Claude Code refuses the account itself, no limit: its plan
+ * ended or a payment is past due ("Claude Code can't use your Claude subscription…", the API's 403
+ * `oauth_not_allowed_for_organization`), as a real turn on such an account said it (#3015). The
+ * kind, not the words, which Claude Code rewords.
+ */
+const REFUSALS = new Set(['oauth_org_not_allowed'])
 
 /** When the limit an agent's "You've hit your limit" message is about frees, where the message's `apiErrorParams` say. */
 function limitFrees(obj: Record<string, unknown>): { resetsAt?: number } {
