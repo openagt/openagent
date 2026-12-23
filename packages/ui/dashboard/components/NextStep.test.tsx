@@ -205,6 +205,33 @@ describe("the next step's card, on the message box", () => {
     expect(shownRows()).toEqual(['oa-newuser #2623 #2623: its work'])
   })
 
+  test('with labels on several lines, the pointer crossing those above on its way up to the card keeps the card it opened; one it stays on takes it', () => {
+    vi.useFakeTimers()
+    const [above, below] = [2623, 2633].map(number => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'open' }))
+    steps = { above: 'Merge PR', below: 'Merge PR' }
+    rowPrs = { above: above!, below: below! }
+    render(draw(work, [above, below] as Prs))
+    const [first, second] = ['#2623', '#2633'].map(name => screen.getByRole('link', { name }))
+    first!.getBoundingClientRect = () => new DOMRect(0, 0, 60, 24)
+    second!.getBoundingClientRect = () => new DOMRect(0, 32, 60, 24)
+    fireEvent.pointerOver(second!)
+    expect(shownRows()).toEqual(['below #2633: its work'])
+    fireEvent.pointerOver(first!)
+    act(() => vi.advanceTimersByTime(60))
+    fireEvent.pointerLeave(label())
+    fireEvent.pointerEnter(card())
+    leftAWhile()
+    expect([shown(), shownRows()]).toEqual([true, ['below #2633: its work']])
+    // Stayed on, it is the one asked for.
+    fireEvent.pointerOver(second!)
+    fireEvent.pointerOver(first!)
+    leftAWhile()
+    expect(shownRows()).toEqual(['above #2623: its work'])
+    // Down to a line below, no card is on the way: it takes the card at once.
+    fireEvent.pointerOver(second!)
+    expect(shownRows()).toEqual(['below #2633: its work'])
+  })
+
   test("a request's row draws its checks after its number, as the run's; the pointer on a label's checks opens their own card, not this one", () => {
     vi.useFakeTimers()
     const open = { number: 2633, url: 'https://github.com/o/r/pull/2633', state: 'open', checks: [{ name: 'test', state: 'failed' as const }] }
