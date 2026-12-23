@@ -13,7 +13,7 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'chat.pane', id: 'changes', label: 'Changes', icon: FileDiff, changes: true, View: ChangesPanel },
-      { place: 'chat.summary', id: 'changes', View: ChangesSummary },
+      { place: 'chat.part', at: 'summary', id: 'changes', View: ChangesSummary },
     ],
   },
 })

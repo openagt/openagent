@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
-import { forgetRemembered, type ModuleCallResult, type UiChatLabelsProps } from '@openagt/ui/module'
+import { forgetRemembered, type ModuleCallResult, type UiChatPartProps } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { RunPrs } from './RunPrLabels.js'
 
@@ -19,18 +19,18 @@ afterEach(() => {
   call.mockClear()
 })
 
-const props = (prs: UiChatLabelsProps['prs']): UiChatLabelsProps => ({ projectId: 'p1', agentId: '2026-12-03T17-05-46-182Z', working: false, prs })
+const props = (earlier: NonNullable<UiChatPartProps['earlierPrs']>[number], pr: NonNullable<UiChatPartProps['pr']>): UiChatPartProps => ({ projectId: 'p1', agentId: '2026-12-03T17-05-46-182Z', working: false, ended: true, saving: false, earlierPrs: [earlier], pr })
 
 const labels = () => screen.getAllByRole('link').map(link => link.getAttribute('aria-label'))
 
 describe("the run's pull request labels", () => {
   test('stand as the run the shell gives them says, from the first frame and as it changes, whatever the last read of GitHub answered', async () => {
     const merged = { number: 2478, url: 'https://github.com/o/r/pull/2478', state: 'merged' as const }
-    const { rerender } = renderWithHost(<RunPrs {...props([merged, { number: 2479, url: 'https://github.com/o/r/pull/2479', state: 'open' }])} />, host)
+    const { rerender } = renderWithHost(<RunPrs {...props(merged, { number: 2479, url: 'https://github.com/o/r/pull/2479', state: 'open' })} />, host)
     expect(labels()).toEqual(['PR #2478 merged, on GitHub', 'PR #2479 open, on GitHub'])
     await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'runPrs', { agentId: '2026-12-03T17-05-46-182Z' }))
     // Merge PR pressed: the list of runs marks #2479 merged, and the label turns with it.
-    rerender(<RunPrs {...props([merged, { number: 2479, url: 'https://github.com/o/r/pull/2479', state: 'merged' }])} />)
+    rerender(<RunPrs {...props(merged, { number: 2479, url: 'https://github.com/o/r/pull/2479', state: 'merged' })} />)
     expect(labels()).toEqual(['PR #2478 merged, on GitHub', 'PR #2479 merged, on GitHub'])
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(labels()).toEqual(['PR #2478 merged, on GitHub', 'PR #2479 merged, on GitHub'])

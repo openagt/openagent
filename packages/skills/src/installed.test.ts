@@ -4,7 +4,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeF
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { memorySettings } from '@openagt/hooks/testing'
-import { INSTALLED_SKILLS, installedInForce, installSkill, removeSkill, switchSkill, updateSkill, type InstallDeps, type InstalledSkill } from './installed.js'
+import { INSTALLED_SKILLS, installedIn, installedInForce, installSkill, PROJECT_SWITCHES, removeSkill, switchSkill, updateSkill, type InstallDeps, type InstalledSkill } from './installed.js'
 import { commitFiles, git, servedAs, skillsRepo } from './test-repo.js'
 
 // Installing skills on the computer, from a repository git serves as GitHub would (each address of
@@ -233,4 +233,22 @@ test('the installed skills a run gets: each its pick names on, each it does not 
   const installed = [skill('style', true), skill('notes', false), skill('tone', true)]
   assert.deepEqual(installedInForce(installed, undefined).map(one => one.name), ['style', 'tone'])
   assert.deepEqual(installedInForce(installed, { notes: true, tone: false }).map(one => one.name), ['style', 'notes'])
+})
+
+test('a project has the installed skills as every project does until it switches one itself; switched back, it follows every project again (#3062)', async () => {
+  const settings = memorySettings()
+  const skill = (name: string, on: boolean): InstalledSkill => ({ name, description: name, on, at: '2026-12-18T12:00:00.000Z' })
+  await settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false)])
+  const [shop, site] = [{ id: 'shop', name: 'shop', dir: '/work/shop' }, { id: 'site', name: 'site', dir: '/work/site' }]
+  const on = async (project?: typeof shop) => (await installedIn(project, settings)).filter(one => one.on).map(one => one.name)
+  assert.deepEqual(await switchSkill('notes', true, settings, shop), { ok: true })
+  assert.deepEqual(await switchSkill('style', false, settings, shop), { ok: true })
+  assert.deepEqual([await on(shop), await on(site), await on()], [['notes'], ['style'], ['style']])
+  assert.deepEqual((await installedIn(shop, settings)).map(one => one.everywhere), [true, false])
+  // Its own switch stays through every project's, and is gone once it says what every project has.
+  await switchSkill('style', true, settings, shop)
+  assert.deepEqual(await settings.get(PROJECT_SWITCHES, shop), { notes: true })
+  await switchSkill('style', false, settings)
+  assert.deepEqual([await on(shop), await on(site)], [['notes'], []])
+  assert.deepEqual(await switchSkill('gone', true, settings, shop), { ok: false, error: 'No skill named gone is installed.' })
 })

@@ -5,12 +5,12 @@ import { ActivityPart as Part, EnvironmentRow, repoPath } from './EnvironmentRow
 import { lasted } from './BackgroundTasksPane.js'
 import { useNow } from '../lib/use-now.js'
 import { StopTask } from './StopTask.js'
-import type { UiWorkProps } from '../module/index.js'
+import type { UiChatPartProps } from '../module/index.js'
 import { formatResetMoment } from '../lib/format-date.js'
 import { cn } from '../lib/utils.js'
 import { contextPart, NEARLY_FULL, tokenWords, WHEN_FULL } from './ContextCircle.js'
 import { ContextSize, pickWords, type ContextChoice } from './ContextCaps.js'
-import { RowsOfRun, ViewsAt } from './Places.js'
+import { ChatParts, RowsOfRun } from './Places.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { Button } from './ui/button.js'
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js'
@@ -22,9 +22,9 @@ import { useIsMobile } from '../lib/use-mobile.js'
 
 // A session's Activity panel, as Claude Code on the web has its details: where the session runs
 // and with what (its Environment: the machine, the project, the copied repos, the branch), how full
-// its context is, what it does in the background while it does, the modules' parts (`chat.activity`:
+// its context is, what it does in the background while it does, the modules' parts (`chat.part` at `activity`:
 // what it owes on GitHub), and its changes, a row per repo
-// with its next step (the modules' `chat.work` rows). It stands beside the chat while the side
+// with its next step (the modules' rows, `chat.part` at `work`). It stands beside the chat while the side
 // panel is closed; with the side panel open it is a pop-over from the top bar's list icon, and on a
 // phone a sheet (AgentView).
 
@@ -49,7 +49,7 @@ export function ActivityPanel({
   finished = 0,
   subagents,
   onOpenSubagent,
-  work,
+  run,
   className,
 }: {
   /** Where the session runs: this machine, or a host by its name. */
@@ -72,8 +72,8 @@ export function ActivityPanel({
   /** Its subagents working now. */
   subagents: readonly WorkingSubagent[]
   onOpenSubagent?: ((key: string) => void) | undefined
-  /** What the rows of the session's work are told. */
-  work: UiWorkProps
+  /** The session's run, as the modules' parts of its page are told it. */
+  run: UiChatPartProps
   className?: string
 }) {
   const now = useNow(background.length > 0 || subagents.length > 0)
@@ -90,7 +90,7 @@ export function ActivityPanel({
             {project.address ? repoPath(project.address) : project.name}
           </EnvironmentRow>
         )}
-        <ViewsAt place="chat.environment" projectId={work.projectId} props={{ projectId: work.projectId, agentId: work.agentId, working: work.working }} label="session's repos" />
+        <ChatParts at="environment" run={run} />
         {branch && (
           <EnvironmentRow icon={GitBranch} title={`Branch\n${branch}`}>
             {branch}
@@ -116,7 +116,7 @@ export function ActivityPanel({
             <div className={cn('h-full rounded-full', part >= NEARLY_FULL ? 'bg-danger' : part >= 0.75 ? 'bg-warning' : 'bg-primary')} style={{ width: `${part * 100}%` }} />
           </div>
           {/* Nearly full, what happens next: the agent does not stop, it summarizes and goes on. While it works, the reading follows it. */}
-          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : work.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
+          <p className="text-xs text-muted-foreground">{part >= NEARLY_FULL ? WHEN_FULL : run.working ? 'Updates as the agent works.' : 'As of the last turn.'}</p>
           {/* A pick made for the next message: the session holds the one its record keeps until then. */}
           {contextChoice?.pending !== undefined && contextChoice.pending !== contextChoice.pick && (
             <p className="text-xs text-muted-foreground">{`${pickWords(contextChoice.pending, contextChoice.window)} from your next message`}</p>
@@ -138,7 +138,7 @@ export function ActivityPanel({
               end={
                 <>
                   {one.since !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(one.since))}</span>}
-                  {one.task !== undefined && <StopTask projectId={work.projectId} agentId={work.agentId} task={one.task} name={one.name} />}
+                  {one.task !== undefined && <StopTask projectId={run.projectId} agentId={run.agentId} task={one.task} name={one.name} />}
                 </>
               }
             >
@@ -157,7 +157,7 @@ export function ActivityPanel({
                 end={
                   <>
                     <span className="shrink-0 text-xs text-muted-foreground">{lasted(now - Date.parse(task.since))}</span>
-                    <StopTask projectId={work.projectId} agentId={work.agentId} task={task.id} name={name} />
+                    <StopTask projectId={run.projectId} agentId={run.agentId} task={task.id} name={name} />
                   </>
                 }
               >
@@ -168,10 +168,10 @@ export function ActivityPanel({
           {finished > 0 && <p className="text-xs text-muted-foreground">{`${finished} finished`}</p>}
         </Part>
       )}
-      <ViewsAt place="chat.activity" projectId={work.projectId} props={{ projectId: work.projectId, agentId: work.agentId, working: work.working }} label="session's activity" />
+      <ChatParts at="activity" run={run} />
       <Part name="Changes">
-        <RowsOfRun run={work}>
-          <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
+        <RowsOfRun run={run}>
+          <ChatParts at="work" run={run} />
         </RowsOfRun>
         {/* No row says anything: the session has no work to hand off. */}
         <p className="hidden text-xs text-muted-foreground [section:not(:has([data-work-row]))>&]:block">No changes yet.</p>

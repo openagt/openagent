@@ -497,7 +497,7 @@ describe('the Automations page: its rows', () => {
     expect(within(row('/work-queue')).queryByRole('alert')).toBeNull()
     choose(publish(panel), PR)
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(within(panel).getByRole('alert').textContent).toBe('The publish pick was not saved: the schedule of work-queue cannot be read: unknown key evry'))
+    await waitFor(() => expect(within(panel).getByRole('alert').textContent).toBe('Its settings were not saved: the schedule of work-queue cannot be read: unknown key evry'))
     expect(editing('/work-queue')).toBeTruthy()
     expect(chosen(publish(panel))).toBe(PR)
     refuse = false
@@ -775,7 +775,7 @@ describe("the Edit panel of a skill's row", () => {
     // Nothing is saved until Save.
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'post-merge-cleanup', 'merge']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'post-merge-cleanup', '--publish=merge']))
     await gone('/post-merge-cleanup')
     expect(await inForce('/post-merge-cleanup')).toContain('Open a pull request.')
 
@@ -791,7 +791,7 @@ describe("the Edit panel of a skill's row", () => {
     choose(publish(second), PR)
     fireEvent.click(within(second).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog', { name: 'Editing /work-queue' })).toBeNull()
-    expect(saves(runCommand)).toEqual([['publish', 'post-merge-cleanup', 'merge']])
+    expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--publish=merge']])
   })
 
   test('a skill that does not say what it does is said so', async () => {
@@ -829,10 +829,10 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. Open a pull request.')).toBeTruthy()
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', '2d', '10:00']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'post-merge-cleanup', '--pace=2d 10:00']))
     await gone('/post-merge-cleanup')
     // The other picks did not change: one command ran.
-    expect(saves(runCommand)).toEqual([['pace', 'post-merge-cleanup', '2d', '10:00']])
+    expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--pace=2d 10:00']])
   })
 
   test('minutes and hours take no time of day; a count that is no whole number above 0 is no pace yet, and Save waits', async () => {
@@ -890,7 +890,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(disabled(save)).toBe(false)
     fireEvent.click(save)
     // The time typed beside days is not sent beside minutes.
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', '30m']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'post-merge-cleanup', '--pace=30m']))
   })
 
   test('a row with a pace of its own opens on it; "As the skill says" takes it back; a row whose skill has an interval and a check is offered "No wait"; a pace and a publish pick changed together are two saves, the pace first', async () => {
@@ -921,7 +921,7 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.click(radio(part(editor, 'When it runs'), 'As the skill says'))
     expect(within(editor).getByText('Every day. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', 'skill']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'post-merge-cleanup', '--pace=skill']))
     await gone('/post-merge-cleanup')
 
     const second = await edit('/update-tickets')
@@ -933,11 +933,10 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(second).getByText('When an issue changed. Claude Code. Open a pull request.')).toBeTruthy()
     choose(publish(second), MERGE)
     fireEvent.click(within(second).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'update-tickets', 'merge']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'update-tickets', '--pace=work', '--publish=merge']))
     expect(saves(runCommand)).toEqual([
-      ['pace', 'post-merge-cleanup', 'skill'],
-      ['pace', 'update-tickets', 'work'],
-      ['publish', 'update-tickets', 'merge'],
+      ['set', 'post-merge-cleanup', '--pace=skill'],
+      ['set', 'update-tickets', '--pace=work', '--publish=merge'],
     ])
     await gone('/update-tickets')
   })
@@ -1017,7 +1016,7 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(time, { target: { value: '10:00' } })
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/update-tickets')
-    expect(saves(runCommand)).toEqual([['pace', 'update-tickets', '15d', '10:00']])
+    expect(saves(runCommand)).toEqual([['set', 'update-tickets', '--pace=15d 10:00']])
 
     const alone = part(await edit('/post-merge-cleanup'), 'When it runs')
     expect((within(alone).getByLabelText('Time of day') as HTMLInputElement).type).toBe('time')
@@ -1059,7 +1058,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(editor).getByText('Every 3 days. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
-    expect(saves(runCommand)).toEqual([['pace', 'post-merge-cleanup', '3d']])
+    expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--pace=3d']])
 
     // A unit picked is a wait typed too.
     editor = await edit('/post-merge-cleanup')
@@ -1069,7 +1068,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(picks(when)).toEqual([['As the skill says', false], ['A wait you set', true]])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
-    expect(saves(runCommand).slice(1)).toEqual([['pace', 'post-merge-cleanup', '1w']])
+    expect(saves(runCommand).slice(1)).toEqual([['set', 'post-merge-cleanup', '--pace=1w']])
 
     // So is a time of day.
     editor = await edit('/post-merge-cleanup')
@@ -1078,7 +1077,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(picks(when)).toEqual([['As the skill says', false], ['A wait you set', true]])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
-    expect(saves(runCommand).slice(2)).toEqual([['pace', 'post-merge-cleanup', '1d', '08:30']])
+    expect(saves(runCommand).slice(2)).toEqual([['set', 'post-merge-cleanup', '--pace=1d 08:30']])
 
     // The same from "No wait".
     editor = await edit('/update-tickets')
@@ -1089,11 +1088,11 @@ describe("the Edit panel of a skill's row", () => {
     expect(picks(when)).toEqual([['As the skill says', false], ['A wait you set', true], ['No wait', false]])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/update-tickets')
-    expect(saves(runCommand).slice(3)).toEqual([['pace', 'update-tickets', '2m']])
+    expect(saves(runCommand).slice(3)).toEqual([['set', 'update-tickets', '--pace=2m']])
   })
 
-  test('a pace that is not taken stops there: the publish pick is not sent, the panel stays open with both picks, and says why', async () => {
-    const { host, runCommand } = scheduler((projectId, args) => (args[0] === 'pace' ? { ok: false, error: 'post-merge-cleanup has no check, so nothing would say when there is work' } : { ok: true, output: { ok: true } }))
+  test('a pace that is not taken: nothing is saved, the panel stays open with both picks, and says why', async () => {
+    const { host, runCommand } = scheduler((projectId, args) => (args[0] === 'set' ? { ok: false, error: 'post-merge-cleanup has no check, so nothing would say when there is work' } : { ok: true, output: { ok: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const editor = await edit('/post-merge-cleanup')
@@ -1101,17 +1100,17 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '3' } })
     choose(publish(editor), MERGE)
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    expect((await within(editing('/post-merge-cleanup')).findByRole('alert')).textContent).toBe('The pace was not saved: post-merge-cleanup has no check, so nothing would say when there is work')
+    expect((await within(editing('/post-merge-cleanup')).findByRole('alert')).textContent).toBe('Its settings were not saved: post-merge-cleanup has no check, so nothing would say when there is work')
     const still = editing('/post-merge-cleanup')
     expect((within(still).getByLabelText('How long') as HTMLInputElement).value).toBe('3')
     expect(chosen(publish(still))).toBe(MERGE)
-    expect(saves(runCommand)).toEqual([['pace', 'post-merge-cleanup', '3d']])
+    expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--pace=3d', '--publish=merge']])
     // Picking again takes the line away.
     fireEvent.change(within(still).getByLabelText('How long'), { target: { value: '4' } })
     expect(within(row('/post-merge-cleanup')).queryByRole('alert')).toBeNull()
   })
 
-  test('the panel offers how many agents may work on the row at once: as the skill says, or up to a number; Save runs `agents`, between the pace and the publish pick; a row with its own number opens on it', async () => {
+  test('the panel offers how many agents may work on the row at once: as the skill says, or up to a number; Save sends it with the pace and the publish pick, in one command; a row with its own number opens on it', async () => {
     const { host, runCommand } = hostAnswering((projectId, args) =>
       args[0] !== 'status'
         ? { ok: true, output: { ok: true } }
@@ -1152,12 +1151,8 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '3' } })
     choose(publish(editor), MERGE)
     fireEvent.click(save)
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'post-merge-cleanup', 'merge']))
-    expect(saves(runCommand)).toEqual([
-      ['pace', 'post-merge-cleanup', '3d'],
-      ['agents', 'post-merge-cleanup', '4'],
-      ['publish', 'post-merge-cleanup', 'merge'],
-    ])
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'post-merge-cleanup', '--pace=3d', '--agents=4', '--publish=merge']))
+    expect(saves(runCommand).length).toBe(1)
     await gone('/post-merge-cleanup')
 
     // A row with its own number opens on it, and "As the skill says" takes it back.
@@ -1167,13 +1162,13 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(second).getByText('(one at a time)')).toBeTruthy()
     fireEvent.click(radio(second, 'As the skill says'))
     fireEvent.click(within(editing('/work-queue')).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['agents', 'work-queue', 'skill']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'work-queue', '--agents=skill']))
   })
 
-  test("a person's own number of one is said in the panel; a number of agents that is not taken stops there: the publish pick is not sent and the panel stays open; a pace that is no pace yet is the hint that shows first", async () => {
+  test("a person's own number of one is said in the panel; with a number of agents that is not taken nothing is saved and the panel stays open; a pace that is no pace yet is the hint that shows first", async () => {
     const { host, runCommand } = hostAnswering((projectId, args) => {
       if (args[0] === 'status') return { ok: true, output: { ...STATUS, agents: { 'work-queue': 1 } } }
-      return args[0] === 'agents' ? { ok: false, error: 'no skill of this project schedules post-merge-cleanup' } : { ok: true, output: { ok: true } }
+      return args[0] === 'set' ? { ok: false, error: 'no skill of this project schedules post-merge-cleanup' } : { ok: true, output: { ok: true } }
     })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1194,11 +1189,10 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(within(many).getByLabelText('How many agents'), { target: { value: '99' } })
     choose(publish(editor), MERGE)
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    expect((await within(editing('/post-merge-cleanup')).findByRole('alert')).textContent).toBe('The number of agents was not saved: no skill of this project schedules post-merge-cleanup')
+    expect((await within(editing('/post-merge-cleanup')).findByRole('alert')).textContent).toBe('Its settings were not saved: no skill of this project schedules post-merge-cleanup')
     expect(editing('/post-merge-cleanup')).toBeTruthy()
     expect(saves(runCommand)).toEqual([
-      ['pace', 'post-merge-cleanup', '2d'],
-      ['agents', 'post-merge-cleanup', '99'],
+      ['set', 'post-merge-cleanup', '--pace=2d', '--agents=99', '--publish=merge'],
     ])
   })
 
@@ -1229,7 +1223,7 @@ describe("the Edit panel of a skill's row", () => {
     const editor = await edit('/post-merge-cleanup')
     choose(publish(editor), MERGE)
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'post-merge-cleanup', 'merge']))
+    await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['set', 'post-merge-cleanup', '--publish=merge']))
     // It says it saves, at the press.
     expect(disabled(within(editor).getByRole('button', { name: 'Saving…' }))).toBe(true)
     expect(disabled(within(editor).getByRole('button', { name: 'Cancel' }))).toBe(true)
@@ -1245,7 +1239,7 @@ describe("the Edit panel of a skill's row", () => {
     answer({ ok: true, output: { ok: true } })
     await gone('/post-merge-cleanup')
     expect(call.mock.calls.filter(([, name]) => name === 'status').length).toBeGreaterThan(statusReads)
-    expect(saves(runCommand)).toEqual([['publish', 'post-merge-cleanup', 'merge']])
+    expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--publish=merge']])
   })
 
   test('a half-typed "New automation" comes back after a reload; Cancel puts it away', async () => {
@@ -1360,8 +1354,7 @@ describe('the Edit panel of a row a person made', () => {
     // Its interval went into its file with its words: no pick of this machine's stands in for it.
     expect(saves(runCommand)).toEqual([
       ['edit', 'answer-comments', '--prompt=- Answer in one line.', '--every=30m', '--when=gh api comments', '--waits-for=when someone commented'],
-      ['agents', 'answer-comments', '2'],
-      ['publish', 'answer-comments', 'merge'],
+      ['set', 'answer-comments', '--agents=2', '--publish=merge'],
     ])
     const note = screen.getByRole('dialog', { name: 'Saved /answer-comments' })
     expect(note.textContent).toContain(`Saved /answer-comments again, in ${SHOWN.file}.`)
@@ -1400,7 +1393,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).getByText('Every day at 10:00. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
-    expect(saves(runCommand)).toEqual([['pace', 'tidy', '1d', '10:00']])
+    expect(saves(runCommand)).toEqual([['set', 'tidy', '--pace=1d 10:00']])
 
     panel = await edit('tidy')
     fireEvent.change(within(panel).getByLabelText('What the agent is told'), { target: { value: 'Tidy up, gently.' } })
@@ -1478,7 +1471,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(saves(runCommand)).toEqual([])
   })
 
-  test('an interval changed with a time of day is two saves: the interval into the file with `edit`, then the two with `pace`; a pick alone runs neither', async () => {
+  test('an interval changed with a time of day is two saves: the interval into the file with `edit`, then the two on this computer with `set`; a pick alone writes no file', async () => {
     const { host, runCommand } = mine(() => ({ ok: true, output: { ok: true, command: 'tidy', file: KEPT.file, startsFrom: 'origin/main', onThisMachine: true } }))
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -1489,13 +1482,13 @@ describe('the Edit panel of a row a person made', () => {
     await gone('tidy')
     expect(saves(runCommand)).toEqual([
       ['edit', 'tidy', '--prompt=Tidy up.', '--every=2d', '--when=', '--waits-for='],
-      ['pace', 'tidy', '2d', '09:30'],
+      ['set', 'tidy', '--pace=2d 09:30'],
     ])
     panel = await edit('tidy')
     choose(publish(panel), MERGE)
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
-    expect(saves(runCommand).slice(2)).toEqual([['publish', 'tidy', 'merge']])
+    expect(saves(runCommand).slice(2)).toEqual([['set', 'tidy', '--publish=merge']])
   })
 
   test('"No wait" waits for a shell line; picked, the automation is saved with no interval; with the line taken out again nothing says when, and Save waits; "Try it" tries the line as it stands, and saves nothing', async () => {
@@ -1560,7 +1553,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
     // The file already says every day: only this machine's pick goes.
-    expect(saves(runCommand)).toEqual([['pace', 'tidy', 'skill']])
+    expect(saves(runCommand)).toEqual([['set', 'tidy', '--pace=skill']])
 
     cleanup()
     picks = { paces: { tidy: { every: '2d', at: '10:00', since } } }
@@ -1604,7 +1597,7 @@ describe('the Edit panel of a row a person made', () => {
     choose(publish(panel), MERGE)
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/answer-comments')
-    expect(saves(runCommand)).toEqual([['publish', 'answer-comments', 'merge']])
+    expect(saves(runCommand)).toEqual([['set', 'answer-comments', '--publish=merge']])
 
     panel = await edit('/answer-comments')
     expect(within(panel).getByText('Its words cannot be changed here: its file holds something this panel cannot show')).toBeTruthy()
@@ -1771,7 +1764,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(false)
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
-    expect(saves(runCommand)).toEqual([['pace', 'tidy', '1d', '10:00'], ['publish', 'tidy', 'merge']])
+    expect(saves(runCommand)).toEqual([['set', 'tidy', '--pace=1d 10:00', '--publish=merge']])
     // The words themselves are too long to send from here.
     const again = await edit('tidy')
     fireEvent.change(within(again).getByLabelText('What the agent is told'), { target: { value: `${long}!` } })
@@ -1793,13 +1786,13 @@ describe('the Edit panel of a row a person made', () => {
     await pick(within(panel).getByLabelText('Unit'), 'days')
     fireEvent.change(within(panel).getByLabelText('Not before this time of day'), { target: { value: '10:00' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
-    expect((await within(panel).findByRole('alert')).textContent).toBe('The pace was not saved: the state could not be written. Its words and its pace are saved, in .claude/skills/answer-comments/SKILL.md: a change of yours to commit.')
+    expect((await within(panel).findByRole('alert')).textContent).toBe('Its settings were not saved: the state could not be written. Its words and its pace are saved, in .claude/skills/answer-comments/SKILL.md: a change of yours to commit.')
     // Pressed again, only what is still to save is sent: the file is not written twice.
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     const said = await savedAgain('/answer-comments')
     expect(said).toContain('It is a change to a file of yours, in this project, and nothing was committed for you.')
-    expect(saves(runCommand).map(args => args[0])).toEqual(['edit', 'pace', 'pace'])
-    expect(saves(runCommand)[2]).toEqual(['pace', 'answer-comments', '2d', '10:00'])
+    expect(saves(runCommand).map(args => args[0])).toEqual(['edit', 'set', 'set'])
+    expect(saves(runCommand)[2]).toEqual(['set', 'answer-comments', '--pace=2d 10:00'])
   })
 
   test('a pick of "No wait" left on this computer for a row whose file has only a shell line goes once the person picks a pace: it would stand in for the pace in the file', async () => {
@@ -1816,7 +1809,7 @@ describe('the Edit panel of a row a person made', () => {
     await gone('watch')
     expect(saves(runCommand)).toEqual([
       ['edit', 'watch', '--prompt=Look for new threads.', '--every=1d', '--when=gh api threads', '--waits-for='],
-      ['pace', 'watch', 'skill'],
+      ['set', 'watch', '--pace=skill'],
     ])
   })
 })
@@ -1878,7 +1871,7 @@ describe('what a row runs on', () => {
     picks = { models: { 'update-tickets': { agent: 'claude-code', model: 'opus' } } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/update-tickets')
-    expect(saves(runCommand)).toEqual([['model', 'update-tickets', 'opus']])
+    expect(saves(runCommand)).toEqual([['set', 'update-tickets', '--model=opus']])
     // Opened on the pick, as the panel's sentence says it; the first choice takes it back.
     const again = await edit('/update-tickets')
     expect(within(again).getByText('Every 15 minutes. Claude Code, Opus 5.5. Open a pull request. Nothing is changed yet.')).toBeTruthy()
@@ -1887,13 +1880,13 @@ describe('what a row runs on', () => {
     picks = {}
     fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
     await gone('/update-tickets')
-    expect(saves(runCommand).slice(1)).toEqual([['model', 'update-tickets', 'skill']])
+    expect(saves(runCommand).slice(1)).toEqual([['set', 'update-tickets', '--model=skill']])
     // A row with no model of its skill's follows the scheduler's.
     const other = await edit('/post-merge-cleanup')
     await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe('Your pick for new sessions'))
   })
 
-  test('the panel offers how hard the model thinks, once the row names a model, and the account of the agent its runs start on, both first on the person\'s own pick; Save runs `effort` and `account` after `model`; another model takes the level back', async () => {
+  test('the panel offers how hard the model thinks, once the row names a model, and the account of the agent its runs start on, both first on the person\'s own pick; Save sends the three in one command; another model takes the level back', async () => {
     let picks: object = {}
     const accounts = { codingAccounts: { 'claude-code': ['This computer', 'Work'], codex: ['This computer'] } }
     const { host, runCommand } = hostAnswering((_, args) => (args[0] === 'status' ? { ok: true, output: { ...RUNS, ...accounts, ...picks } } : { ok: true, output: { ok: true } }))
@@ -1917,8 +1910,8 @@ describe('what a row runs on', () => {
     picks = { models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus' } }, efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } }, accounts: { 'post-merge-cleanup': { agent: 'claude-code', account: 'Work' } } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
-    expect(saves(runCommand)).toEqual([['model', 'post-merge-cleanup', 'opus'], ['effort', 'post-merge-cleanup', 'high'], ['account', 'post-merge-cleanup', 'Work']])
-    // Opened on the picks; another model takes the level back, which `model` does by itself.
+    expect(saves(runCommand)).toEqual([['set', 'post-merge-cleanup', '--model=opus', '--effort=high', '--account=Work']])
+    // Opened on the picks; another model takes the level back, which the command does by itself.
     const again = await edit('/post-merge-cleanup')
     expect([showing(menu(again, 'Model')), showing(menu(again, 'Effort')), showing(menu(again, 'Account'))]).toEqual(['Opus 5.5', 'High', 'Work'])
     await pick(menu(again, 'Model'), 'Haiku 5.5')
@@ -1927,7 +1920,7 @@ describe('what a row runs on', () => {
     picks = { models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'haiku' } } }
     fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
-    expect(saves(runCommand).slice(3)).toEqual([['model', 'post-merge-cleanup', 'haiku'], ['account', 'post-merge-cleanup', 'skill']])
+    expect(saves(runCommand).slice(1)).toEqual([['set', 'post-merge-cleanup', '--model=haiku', '--account=skill']])
     // A level picked for another model than the one the runs start on is none.
     picks = { efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } } }
     const stale = await edit('/post-merge-cleanup')
@@ -1989,8 +1982,8 @@ describe('what a row runs on', () => {
     picks = { runsOn: { 'say-pear': 'claude-code' } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/say-pear')
-    expect(saves(runCommand)).toEqual([['agent', 'say-pear', 'claude-code']])
-    // With a model picked for the new agent: the agent first, which takes back any model picked before, then the model.
+    expect(saves(runCommand)).toEqual([['set', 'say-pear', '--agent=claude-code']])
+    // With a model picked for the new agent, both are sent.
     const again = await edit('/say-pear')
     expect(showing(menu(again, 'Agent'))).toBe('Claude Code')
     await pick(menu(again, 'Agent'), 'Codex')
@@ -1998,12 +1991,12 @@ describe('what a row runs on', () => {
     picks = { models: { 'say-pear': { agent: 'codex', model: 'gpt-5.5' } } }
     fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
     await gone('/say-pear')
-    expect(saves(runCommand).slice(1)).toEqual([['agent', 'say-pear', 'skill'], ['model', 'say-pear', 'gpt-5.5']])
+    expect(saves(runCommand).slice(1)).toEqual([['set', 'say-pear', '--agent=skill', '--model=gpt-5.5']])
     expect(await inForce('/say-pear')).toContain('Codex, GPT-5.5.')
   })
 
-  test('the agent and the model are saved after the number of agents and before the publish pick; one that is not taken stops there and says why; a model the agent does not list stays the pick', async () => {
-    const answers: ModuleCommandResult[] = [{ ok: true, output: { ok: true } }, { ok: false, error: 'Codex reads a project\'s skills from .agents/skills, and the skill of tidy is only under .claude/skills' }]
+  test('the agent is saved with the number of agents and the publish pick; when it is not taken nothing is saved, and the panel says why; a model the agent does not list stays the pick', async () => {
+    const answers: ModuleCommandResult[] = [{ ok: false, error: 'Codex reads a project\'s skills from .agents/skills, and the skill of tidy is only under .claude/skills' }]
     const { host, runCommand } = runs({ models: { tidy: { agent: 'claude-code', model: 'claude-opus-9' } } }, () => answers.shift() ?? { ok: true, output: { ok: true } })
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
@@ -2016,8 +2009,8 @@ describe('what a row runs on', () => {
     await pick(menu(panel, 'Agent'), 'Codex')
     choose(publish(panel), MERGE)
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
-    expect((await within(panel).findByRole('alert')).textContent).toBe("The agent was not saved: Codex reads a project's skills from .agents/skills, and the skill of tidy is only under .claude/skills")
-    expect(saves(runCommand)).toEqual([['agents', 'tidy', '2'], ['agent', 'tidy', 'codex']])
+    expect((await within(panel).findByRole('alert')).textContent).toBe("Its settings were not saved: Codex reads a project's skills from .agents/skills, and the skill of tidy is only under .claude/skills")
+    expect(saves(runCommand)).toEqual([['set', 'tidy', '--agents=2', '--agent=codex', '--publish=merge']])
     // Everything picked is still there.
     expect(showing(menu(panel, 'Agent'))).toBe('Codex')
     expect(chosen(publish(panel))).toBe(MERGE)
@@ -2602,9 +2595,9 @@ describe('a save held against what the panel opened', () => {
     await savedAgain('/answer-comments')
     expect(saves(runCommand)).toEqual([
       ['edit', 'answer-comments', '--prompt=Answer each new comment below.', '--every=2d', '--when=gh api comments', '--waits-for=when someone commented', '--was=v1'],
-      ['pace', 'answer-comments', '2d', '10:00'],
+      ['set', 'answer-comments', '--pace=2d 10:00'],
       ['edit', 'answer-comments', '--prompt=Answer in one line.', '--every=2d', '--when=gh api comments', '--waits-for=when someone commented', '--was=v2'],
-      ['pace', 'answer-comments', '2d', '10:00'],
+      ['set', 'answer-comments', '--pace=2d 10:00'],
     ])
   })
 
@@ -2670,7 +2663,7 @@ describe('a row with each', () => {
     fireEvent.change(within(many).getByLabelText('How many agents'), { target: { value: '3' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/reply')
-    expect(saves(runCommand)).toEqual([['agents', 'reply', '3']])
+    expect(saves(runCommand)).toEqual([['set', 'reply', '--agents=3']])
   })
 
   test("what the scheduler last decided says the reason of a run it did not resume or start in the page's words, and nothing of one it did; \"Run now\" says whether it resumed or started a run, which \"Open it\" opens", async () => {

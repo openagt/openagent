@@ -456,7 +456,8 @@ function PickLine({ id, label, items, value, disabled, width, onChange }: { id: 
       <Label htmlFor={id} className="w-16">
         {label}
       </Label>
-      <Select items={items} value={value} disabled={disabled} onValueChange={next => onChange(next as string)}>
+      {/* The select says `null` by itself when the pick leaves the list, as a model does when another agent is picked: nobody picked that. */}
+      <Select items={items} value={value} disabled={disabled} onValueChange={next => next !== null && onChange(next as string)}>
         <SelectTrigger id={id} className={cn(width, PHONE_FIELD)}>
           <SelectValue />
         </SelectTrigger>

@@ -391,7 +391,7 @@ test("merged: a request merged otherwise than by merge (GitHub's auto-merge) is 
   const git = nodeGitRunner()
   try {
     await git(['init', '-q', '-b', 'main', folder], folder)
-    // The answer-issue run of #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
+    // The run that answered #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
     const told: string[] = []
     const merged = async ({ request }: RequestMergedArgs) => (told.push(`#${request.number} ${request.body}`), request.number === 2811 && told.length === 1 ? ['2026-12-14_updates-page-reloads.md'] : [])
     let state = 'OPEN'
@@ -651,7 +651,7 @@ test("comment from a run's copy of a repo its project adds: the first line links
     // The run's log is kept in its checkout of the project, its record beside it.
     mkdirSync(join(checkout, '.openagent'))
     writeFileSync(join(checkout, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
-    writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'answer-issue' } })}\n`)
+    writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
     const tickets = join(await projectDataDir(vike), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-09_meta.md'), '# Meta\n')
     await writeFileWhole(join(tickets, '2026-12-09_meta.plan.md'), 'Effort: 1\nUncertainty: 1\n\n# [Plan] Meta\n')

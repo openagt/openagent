@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import type { InstalledSkill, SkillStanding } from './calls.js'
+import type { ListedSkill, SkillStanding } from './calls.js'
 import { SkillsSettings, sourceSaid } from './SkillsSettings.js'
 
 // Settings › Skills, its server part's answers as a test gives them: the skills installed on the
@@ -10,16 +10,17 @@ import { SkillsSettings, sourceSaid } from './SkillsSettings.js'
 
 const project = (id: string) => ({ id, name: id, remote: 'github.com/me/project' })
 
-const STYLE: InstalledSkill = {
+const STYLE: ListedSkill = {
   name: 'human-parsable',
   description: 'Efficiently communicating large amounts of information to humans.',
   on: true,
   source: { address: 'https://github.com/brillout/skills/blob/5452b7b8feba62c171918642f0f3b38ec9cd954d/skills/human-parsable/SKILL.md', commit: '5452b7b8feba62c171918642f0f3b38ec9cd954d' },
   at: new Date().toISOString(),
+  differs: [],
 }
-const NOTES: InstalledSkill = { name: 'notes', description: 'Keep notes as you go.', on: false, at: new Date().toISOString() }
+const NOTES: ListedSkill = { name: 'notes', description: 'Keep notes as you go.', on: false, at: new Date().toISOString(), differs: [] }
 
-function render(given: { projects?: ReturnType<typeof project>[]; installed?: InstalledSkill[]; own?: Record<string, string[]>; answers?: Record<string, unknown>; standings?: Record<string, SkillStanding> } = {}) {
+function render(given: { projects?: ReturnType<typeof project>[]; installed?: ListedSkill[]; own?: Record<string, string[]>; answers?: Record<string, unknown>; standings?: Record<string, SkillStanding> } = {}) {
   let installed = given.installed ?? []
   const call = vi.fn(async (projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'installedSkills') return { ok: true, output: { skills: installed } }
@@ -29,13 +30,14 @@ function render(given: { projects?: ReturnType<typeof project>[]; installed?: In
     }
     if (name === 'skillStanding') return { ok: true, output: given.standings?.[(input as { name: string }).name] ?? null }
     const answer = given.answers?.[name] ?? { ok: true }
-    if (name === 'installSkill' && (answer as { ok: boolean }).ok) installed = [...installed, (answer as { skill: InstalledSkill }).skill]
+    if (name === 'installSkill' && (answer as { ok: boolean }).ok) installed = [...installed, (answer as { skill: ListedSkill }).skill]
     if (name === 'removeSkill') installed = installed.filter(skill => skill.name !== (input as { name: string }).name)
     return { ok: true, output: answer }
   })
   const projects = given.projects ?? [project('shop')]
-  renderWithHost(<SkillsSettings projects={projects} />, fakeHost('@openagt/skills', { call }))
-  return call
+  const host = fakeHost('@openagt/skills', { call })
+  renderWithHost(<SkillsSettings projects={projects} />, host)
+  return Object.assign(call, { host })
 }
 
 afterEach(() => {
@@ -67,6 +69,18 @@ describe('the installed skills', () => {
     expect(rows[1]!.textContent).toContain('·shop and blog use their own copies')
     expect(screen.queryByText('deploy')).toBeNull()
     expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(['Add a skill', 'Installed 2'])
+  })
+
+  test('a row names the projects that have it the other way, each a link to its own Skills tab (#3062)', async () => {
+    const projects = ['shop', 'blog', 'site'].map(project)
+    const { host } = render({ projects, installed: [{ ...STYLE, differs: ['site'] }, { ...NOTES, differs: ['shop', 'blog'] }] })
+    const rows = within(await screen.findByRole('list', { name: 'Installed skills' })).getAllByRole('listitem')
+    expect(rows[0]!.textContent).toContain('·Off in site')
+    expect(rows[1]!.textContent).toContain('·On in shop, blog')
+    const blog = within(rows[1]!).getByRole('link', { name: 'blog' })
+    expect(blog.getAttribute('href')).toBe('/settings/skills/blog')
+    fireEvent.click(blog)
+    expect(host.openSettings).toHaveBeenCalledWith('skills', 'blog')
   })
 
   test('no installed skill asks no project for its own', async () => {
@@ -159,7 +173,7 @@ describe('installing', () => {
     expect((screen.getByLabelText(/The address of its SKILL.md/) as HTMLInputElement).value).toBe('')
   })
 
-  test('pasted, off by default: no run gets it until a profile or a session turns it on', async () => {
+  test('pasted, off by default: no run gets it until a project, a profile or a session turns it on', async () => {
     const call = render({ answers: { installSkill: { ok: true, skill: NOTES } } })
     fireEvent.click(screen.getByRole('radio', { name: 'Paste' }))
     const text = '---\nname: notes\ndescription: Keep notes as you go.\n---\n'

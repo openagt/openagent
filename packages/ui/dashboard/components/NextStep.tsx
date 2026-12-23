@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronRight, X } from 'lucide-react'
-import type { UiChatLabelsProps, UiWorkProps } from '../module/index.js'
+import type { UiChatPartProps } from '../module/index.js'
 import { askActivity } from '../lib/panes.js'
 import { cn } from '../lib/utils.js'
-import { RowsOfRun, usePressSaid, ViewsAt } from './Places.js'
+import { ChatParts, RowsOfRun, usePressSaid } from './Places.js'
+import { partPrs } from '../lib/pr-marks.js'
 import { WorkRowPlace } from './WorkRow.js'
 
 // A session's next step, at its message box (his picks, 12-09). Its label stands at the right of the
-// row under the box: the session's pull requests, as the modules draw them (`chat.labels`), or, with
+// row under the box: the session's pull requests, as the modules draw them (`chat.part` at `labels`), or, with
 // none, the step that waits by its press's words. While the session works the modules' labels are
 // drawn with no request too: they read its requests, and so find one it opens on the way. Its card opens on the box itself, at the box's
 // right edge, while the pointer or the keyboard is on the label or on the card, and at a tap of the
 // label on a touch screen. The step's words are its press as well while one repo alone waits: Open PR
 // is one press, not a card with Open PR again in it; with more, they open the card. It shows one repo's row as the Activity panel says it (the modules'
-// `chat.work` rows): a pull request's label opens its own request's row (`data-pr-url`), with its
+// rows of `chat.part` at `work`): a pull request's label opens its own request's row (`data-pr-url`), with its
 // step's press while one waits, and "Merged" in place of a press once it merged; the step's words
 // open the first row with a step waiting. "N more" says the other rows waiting that no label leads
 // to, and opens the Activity panel. Nothing to show, no card: the labels are then what they are
@@ -48,7 +49,7 @@ const LEAVE_MS = 150
 /** A label's look, as a pull request's (the git host's `RunPrLabels`). */
 const LABEL = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-border px-2 text-xs text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
 
-export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiChatLabelsProps }): {
+export function useNextStep(run: UiChatPartProps): {
   /** At the right of the row under the box. */
   label: ReactNode
   /** Inside the box, which it lies on: drawn always, since the step is read from its rows, and seen while it is open. */
@@ -59,7 +60,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
   const [rows, setRows] = useState<HTMLDivElement | null>(null)
   // The pull request whose label the pointer or the keyboard is on (or a tap was), by its address.
   const [aim, setAim] = useState<string | null>(null)
-  const labelled = labels.prs.map(pr => pr.url).join('\n')
+  const prs = partPrs(run)
+  const labelled = prs.map(pr => pr.url).join('\n')
   // What the rows hold now: how many wait, how many of them no label leads to besides the one shown, and which the shown one is, by its repo and its press's words.
   const [now, setNow] = useState<{ count: number; more: number; step: string }>({ count: 0, more: 0, step: '' })
   const read = useCallback(() => {
@@ -84,8 +86,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     return () => observer.disconnect()
   }, [read, rows])
   // What the last press said, while no step waits: once the run's request moves on it is old news.
-  const { said, forget } = usePressSaid(work.projectId, work.agentId)
-  const prState = work.pr?.state
+  const { said, forget } = usePressSaid(run.projectId, run.agentId)
+  const prState = run.pr?.state
   const prSeen = useRef(prState)
   useEffect(() => {
     if (prSeen.current !== prState) forget()
@@ -164,7 +166,7 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
   }
   const words = now.step.split('\n')[1] ?? ''
   // One repo waits: the step's words press its step (Open PR), unless it cannot be pressed now (busy, or greyed with its hover saying why), which the card shows.
-  const oneStep = labels.prs.length === 0 && now.count === 1
+  const oneStep = prs.length === 0 && now.count === 1
   const pressStep = () => {
     const step = oneStep && rows ? waiting(rows)[0]?.querySelector<HTMLElement>('[data-next-step]') : undefined
     if (step && !step.matches(':disabled, [aria-disabled="true"]')) step.click()
@@ -205,8 +207,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       }}
     >
       {/* Drawn while the session works, with no request yet: the modules' labels read its requests, and so find one it opens. */}
-      {(labels.prs.length > 0 || labels.working) && <ViewsAt place="chat.labels" projectId={labels.projectId} props={labels} label="session labels" />}
-      {labels.prs.length === 0 && now.count > 0 && (
+      {(prs.length > 0 || run.working) && <ChatParts at="labels" run={run} />}
+      {prs.length === 0 && now.count > 0 && (
         <button type="button" aria-label={`Next step: ${words}`} aria-expanded={oneStep ? undefined : shown} className={LABEL} onClick={pressStep}>
           {words}
         </button>
@@ -234,8 +236,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       )}
       <div ref={setRows} className="min-w-0 flex-1" hidden={saying}>
         <WorkRowPlace.Provider value="line">
-          <RowsOfRun run={work}>
-            <ViewsAt place="chat.work" projectId={work.projectId} props={work} label="session's work" />
+          <RowsOfRun run={run}>
+            <ChatParts at="work" run={run} />
           </RowsOfRun>
         </WorkRowPlace.Provider>
       </div>

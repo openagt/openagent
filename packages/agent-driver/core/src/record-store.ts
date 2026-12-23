@@ -19,7 +19,7 @@ import {
   type RunCard,
   type RunPatch,
 } from './record.js'
-import { findEntry, readCard, runEntries, type RecordsReader } from './records.js'
+import { findEntry, readCard, readCards, type RecordsReader } from './records.js'
 
 // Where the runs live: `agents/<who>/<id>.json` and `<id>.jsonl` in the project's data directory
 // in the personal folder. This module reads that directory, walking it as `records.ts` does, and
@@ -94,16 +94,9 @@ async function locate(data: string, id: string, r: RecordFiles): Promise<{ card:
  */
 export async function listRuns(root: string, opts: { since?: number } = {}, deps: RecordDeps = {}): Promise<ListedRun[]> {
   const r = resolveRecordDeps(deps)
-  const dir = await runsPath(root, r.git)
-  const records = asRecords(r)
-  const cards: ListedRun[] = []
-  for (const run of await runEntries(records, dir)) {
-    const card = await readCard(records, dir, run)
-    if (!card) continue
-    if (opts.since !== undefined && !(Date.parse(card.startedAt) >= opts.since)) continue
-    cards.push({ ...card, person: run.person })
-  }
-  return cards
+  const cards = await readCards(asRecords(r), await runsPath(root, r.git))
+  const since = opts.since
+  return since === undefined ? cards : cards.filter(card => Date.parse(card.startedAt) >= since)
 }
 
 /**
@@ -113,14 +106,7 @@ export async function listRuns(root: string, opts: { since?: number } = {}, deps
  */
 export async function listCopiedRuns(root: string, deps: RecordDeps = {}): Promise<ListedRun[]> {
   const r = resolveRecordDeps(deps)
-  const dir = join(await projectDataDir(root, { git: r.git }), COPIES_DIR)
-  const records = asRecords(r)
-  const cards: ListedRun[] = []
-  for (const run of await runEntries(records, dir)) {
-    const card = await readCard(records, dir, run)
-    if (card) cards.push({ ...card, person: run.person })
-  }
-  return cards
+  return readCards(asRecords(r), join(await projectDataDir(root, { git: r.git }), COPIES_DIR))
 }
 
 /** One run of elsewhere that had a copy of the project, as its record was copied into its data; `undefined` when there is none such. */

@@ -10,7 +10,7 @@ import { sendMessage } from '../dashboard-rpc/control.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // An image dropped or pasted into the box (README.md): the page sends its bytes once, the module
-// that keeps images (agent-driver's `composer.images`) keeps it on this computer under its hash, and
+// that keeps images (agent-driver's `composer.attachments`) keeps it on this computer under its hash, and
 // a Start or a message names it. The run
 // is handed the names, its record keeps them with the prompt they went with, and the image itself
 // stays in the image store: never in the run's checkout, never in the project's records.

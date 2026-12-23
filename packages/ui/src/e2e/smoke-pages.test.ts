@@ -28,7 +28,8 @@ test("Settings › Skills, not a row of the project's sidebar, has the skills ad
     await page.getByRole('link', { name: 'Tickets', exact: true }).waitFor()
     assert.equal(await page.getByRole('link', { name: 'Skills', exact: true }).count(), 0)
     await page.getByRole('link', { name: 'Settings' }).or(page.getByRole('button', { name: 'Settings', exact: true })).first().click()
-    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Skills', exact: true }).click()
+    // A project's settings have a Skills tab too (#3062).
+    await page.getByRole('region', { name: 'You and this computer' }).getByRole('link', { name: 'Skills', exact: true }).click()
     await page.waitForURL(url => url.pathname === '/settings/skills')
     await page.getByText('No skill is added yet.', { exact: false }).waitFor()
     // The project's own skills are not listed (#2884): the Skills line under the message box lists them.
@@ -64,6 +65,21 @@ test("a class the dashboard says for one case wins over a module's plain one, wh
       return { dark: shown('hidden dark:inline-flex'), narrow: shown('flex max-sm:hidden') }
     })()`)
     assert.deepEqual(display, { dark: 'inline-flex', narrow: 'none' })
+  })
+})
+
+test("the rail's projects fade out above its foot while more are below, and not once the last one is in view (#3066)", needsChrome, async () => {
+  await flow('rail-fade', async page => {
+    const project = page.getByRole('navigation', { name: 'Projects' }).getByRole('link', { name: 'shop' })
+    const fade = (opacity: string) => page.waitForFunction(`getComputedStyle(document.querySelector('nav[aria-label="Projects"] [data-slot="scroll-area"]'), '::after').opacity === '${opacity}'`)
+    await project.waitFor()
+    await fade('0')
+    // So short that the demo's one project does not fit under Home.
+    await page.setViewportSize({ width: 1280, height: 300 })
+    await fade('1')
+    await project.hover()
+    await page.mouse.wheel(0, 1000)
+    await fade('0')
   })
 })
 

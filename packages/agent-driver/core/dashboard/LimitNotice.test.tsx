@@ -15,7 +15,7 @@ function render(working = false) {
     if (name === 'goOn') return { ok: true as const, output: await calls.goOn(input) }
     return { ok: false as const, error: `no ${name}` }
   })
-  return renderWithHost(<LimitNotice projectId="p" agentId="2026-12-03T02-38-28-716Z" working={working} />, fakeHost('@openagt/agent-driver', { call }))
+  return renderWithHost(<LimitNotice projectId="p" agentId="2026-12-03T02-38-28-716Z" working={working} ended={!working} saving={false} />, fakeHost('@openagt/agent-driver', { call }))
 }
 
 afterEach(() => {
