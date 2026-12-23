@@ -55,9 +55,7 @@ export {
   type SignInSaid,
   type UsageWindow,
   type WrittenCard,
-  type ListedFile,
-  type ListedServer,
-  type ListedSkill,
+  type GivenItem,
 } from './agent.js'
 export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWords, type SaidCall } from './calls.js'
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'
