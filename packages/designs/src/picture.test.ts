@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { resolveChromePath } from '@openagt/browser'
+import { resolveChromePath } from '@openagt/util-chrome'
 import { HOST_RULES, shootSmall, smallSize } from './picture.js'
 import { THUMB_SIDES, thumbSide } from './thumb-sides.js'
 
