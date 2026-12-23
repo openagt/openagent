@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Laptop } from 'lucide-react'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
-import type { UiWorkProps } from '../module/index.js'
+import type { UiChatPartProps } from '../module/index.js'
 import { openMenu } from '../module/testing.js'
 import { COMPACTS_NEXT } from './ContextCaps.js'
 
@@ -13,8 +13,8 @@ const { ActivityPanel } = await import('./ActivityPanel.js')
 
 afterEach(cleanup)
 
-const work: UiWorkProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
-const base = { runsOn: 'This computer', runsOnIcon: Laptop, background: [], subagents: [], work }
+const run: UiChatPartProps = { projectId: 'p1', agentId: 'r1', working: false, ended: true, saving: false }
+const base = { runsOn: 'This computer', runsOnIcon: Laptop, background: [], subagents: [], run }
 const part = (name: string) => screen.getByRole('region', { name })
 const rows = (name: string) => [...part(name).querySelectorAll('.truncate:not(.truncate .truncate)')].map(row => row.textContent)
 
@@ -22,7 +22,7 @@ describe("a session's Activity panel", () => {
   test('its Environment, as Claude Code\'s: where it runs, the project as its repository names it, the copied repos the modules list, then the branch', () => {
     const Copies = () => <p>suleimansh/oa-newuser</p>
     render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'chat.environment': [{ place: 'chat.environment', id: 'copies', View: Copies, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'environment', id: 'copies', View: Copies, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
         <ActivityPanel {...base} project={{ name: 'test-project', address: 'github.com/suleimansh/test-project' }} branch="agent-2026-11-24T15-37-40-716Z" />
       </ModulesContext.Provider>,
     )
@@ -56,10 +56,10 @@ describe("a session's Activity panel", () => {
   })
 
   test('while the agent works, its context fills up as it goes: each new reading shows without waiting for the turn to end', () => {
-    const working = { ...work, working: true, ended: false }
-    const { rerender } = render(<ActivityPanel {...base} work={working} context={{ used: 0, size: 1_000_000 }} />)
+    const working = { ...run, working: true, ended: false }
+    const { rerender } = render(<ActivityPanel {...base} run={working} context={{ used: 0, size: 1_000_000 }} />)
     expect(part('Context').textContent).toBe('Context0% used0 / 1.0MUpdates as the agent works.')
-    rerender(<ActivityPanel {...base} work={working} context={{ used: 310_000, size: 1_000_000 }} />)
+    rerender(<ActivityPanel {...base} run={working} context={{ used: 310_000, size: 1_000_000 }} />)
     expect(part('Context').textContent).toBe('Context31% used310k / 1.0MUpdates as the agent works.')
     expect(within(part('Context')).getByRole('img', { name: '31% of the context used' })).toBeTruthy()
   })
@@ -113,9 +113,9 @@ describe("a session's Activity panel", () => {
   })
 
   test("its Changes hold the modules' rows, told the session's work", () => {
-    const Row = (props: UiWorkProps) => <div data-work-row>{`${props.projectId} ${props.agentId} ${props.ended}`}</div>
+    const Row = (props: UiChatPartProps) => <div data-work-row>{`${props.projectId} ${props.agentId} ${props.ended}`}</div>
     render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'chat.work': [{ place: 'chat.work', id: 'project', View: Row, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'work', id: 'project', View: Row, package: '@openagt/git-branches', projects: ['p1'] }] } })}>
         <ActivityPanel {...base} />
       </ModulesContext.Provider>,
     )

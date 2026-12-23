@@ -183,7 +183,7 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
     // No /reply here: the press is offered.
     assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: false })
     // github-auto-reply on and its row switched on: /reply hands the run its own request's red check.
-    const replying = { ...host, modulesOn: async () => [{ name: 'github-auto-reply', label: 'GitHub replies', plugin: true, skills: ['reply', 'answer-issue'], steps: true }] }
+    const replying = { ...host, modulesOn: async () => [{ name: 'github-auto-reply', label: 'GitHub replies', plugin: true, skills: ['reply'], steps: true }] }
     assert.deepEqual(await checksHelp(replying, { agentId: RUN, url }), { reply: false, asked: false }, 'its row is off')
     await host.settings.set(SCHEDULED_COMMANDS, { [projectId(dir)]: { reply: { on: '2026-12-11T10:00:00.000Z' } } })
     assert.deepEqual(await checksHelp(replying, { agentId: RUN, url }), { reply: true, asked: false })

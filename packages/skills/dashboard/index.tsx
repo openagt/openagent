@@ -8,7 +8,7 @@
 // What it reads is its own server part's (`../src/server.ts`).
 import { defineUiModule } from '@openagt/ui/module'
 import { GraduationCap } from 'lucide-react'
-import { readCommands, SKILLS_SETTINGS } from './calls.js'
+import { menuCommands, SKILLS_SETTINGS } from './calls.js'
 import { ProjectSkillsSettings } from './ProjectSkillsSettings.js'
 import { SkillsControl } from './SkillsControl.js'
 import { SkillsSettings } from './SkillsSettings.js'
@@ -22,6 +22,6 @@ export default defineUiModule({
       { place: 'settings.section', id: SKILLS_SETTINGS, title: 'Skills', icon: GraduationCap, order: 16, View: ProjectSkillsSettings },
       { place: 'composer.control', id: 'skills', at: 'setup', order: 20, View: SkillsControl },
     ],
-    'ui.option': [{ place: 'composer.commands', id: 'commands', list: (host, projectId) => readCommands(host, projectId) }],
+    'ui.option': [{ place: 'composer.menu', id: 'commands', list: menuCommands }],
   },
 })

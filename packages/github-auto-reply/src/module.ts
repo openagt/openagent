@@ -4,8 +4,8 @@ import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
-import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { ANSWER_ISSUE, REPLY, forgetLooks, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
+import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir } from '@openagt/github'
+import { REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
@@ -31,32 +31,6 @@ async function bringsComments(ctx: RunContext): Promise<void> {
     if (account !== undefined) await takeOwed(owedForPath(dir, ctx.for, account), owedPath(dir, ctx.id))
     await takeOwed(owedForPath(dir, ctx.for), owedPath(dir, ctx.id))
   }
-}
-
-/**
- * Puts 🚀 on the issue an answer-issue run is for as it starts, beside the 👀 its check put: an agent
- * works on it, whether it then fixes it, makes a ticket or asks back (#2829). And 👀 and 🚀 on the comments
- * whoever it is of wrote in it so far (its opener, or the person a report from the dashboard was posted for), which the run reads with it (#2886): one written since the check's
- * last look has no 👀 yet; one written to a person, beginning with @ and them, gets its 👀 but no 🚀 (#2597). What is written after the run started, the reply look hands it, with its 👀.
- * Put as the account the run works as (`GH_TOKEN`, set at `RunOrder.ACCOUNTS`), never a person's: a run
- * with no account of OpenAgent's puts none. Once, on the run's first start; one that cannot be put is
- * left, and the run goes on.
- */
-export async function workOnIssue(
-  ctx: RunContext,
-  gh: GhRunner = nodeGhRunner(),
-  people: () => Promise<readonly string[]> = () => peopleLogins(),
-  agents: () => readonly string[] = () => accountLogins(accountsRoot()),
-): Promise<void> {
-  if (ctx.resume !== undefined || ctx.for === undefined || !ANSWER_ISSUE.test(ctx.prompt) || !ctx.env['GH_TOKEN']) return
-  const put = issueReactionArgs(ctx.for, 'rocket')
-  const read = issueCommentsArgs(ctx.for)
-  if (put === undefined || read === undefined) return
-  const cwd = ctx.project?.dir ?? homedir()
-  await gh(put, cwd, ctx.env).catch(() => undefined)
-  const persons = await people().catch(() => [])
-  const comments = await gh(read, cwd, ctx.env).then(answered => openerComments(JSON.parse(answered) as unknown, persons, agents()), () => ({ seen: [], working: [] }))
-  if (comments.seen.length > 0) await gh(seenWorkingArgs(comments.seen, comments.working), cwd, ctx.env).catch(() => undefined)
 }
 
 /** The repositories, `owner/name`, of the projects `app` is on in, on GitHub: their reply check reads them. */
@@ -155,8 +129,8 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * github-auto-reply, a plugin kept per project (#2394): an agent whose pull request got a
  * maintainer's comment, a red check or a conflict answers it. Where its Enabled row is on, the
  * project's runs get its skill, whose front matter is the scheduler's row; the row's check is this
- * package's command, `github-auto-reply replies`. Its second skill, answer-issue, has a row of its
- * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 put as the check sees it, its 🚀 as its run starts, on its opener's comments in it too. What the check keeps in a project's clone goes
+ * package's command, `github-auto-reply replies`, which also has an agent answer each new issue someone who can write to
+ * the project opened (#2588), as a call of theirs, its 👀 put as the check sees it, on its opener's comments in it too. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
@@ -168,15 +142,8 @@ export default defineModule({
   plugin: { scope: 'project', label: 'GitHub replies', about: 'Wakes an agent when its pull request gets a comment, a red check or a conflict.', needs: ['scheduled-agents'] },
   hooks: {
     // Its command is the check's, by name: on the PATH of the check and of the run.
-    'run.skills': () => [
-      { name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' },
-      // Its own row, switched on apart: an agent answers each new issue within a minute or two (#2588).
-      { name: 'answer-issue', dir: new URL('../commands/answer-issue/', import.meta.url), command: 'github-auto-reply' },
-    ],
-    'run.step': [
-      { order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments },
-      { order: RunOrder.CONTEXT, name: "put 🚀 on the issue an answer-issue run answers, and on its opener's comments", run: ctx => workOnIssue(ctx) },
-    ],
+    'run.skills': () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
+    'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
   },
 })

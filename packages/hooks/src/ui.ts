@@ -80,7 +80,43 @@ export interface UiBannerProps {
   pinned: boolean
 }
 
-/** What an Overview card is given. */
+/** An Overview card. */
+export interface UiCardEntry {
+  notice?: undefined
+  /** Which card this is, for the shell's key and its error line; never shown as a title. */
+  id: string
+  /** Its name where the person arranges the Overview's cards. */
+  label: string
+  /** How wide it stands until the person picks: half the Overview when unsaid. */
+  width?: UiCardWidth
+  /** The narrowest it fits: a third of the Overview when unsaid. */
+  minWidth?: UiCardWidth
+  /** Its place among every module's cards, lower first; 50 when unsaid, ties by package name. */
+  order?: number
+  /**
+   * It is the card of what needs the person: the Overview's notices stand right under it,
+   * wherever the layout puts it, and no card after it is drawn until what waits on the person
+   * was first read. The first module's card that says so.
+   */
+  needsYou?: true
+  /**
+   * On the Overview of every project, it is given every project shown, whether its package is
+   * on there or not: a card of what the dashboard knows of each project (its runs), not only
+   * of what its package keeps. With a project picked, it is drawn as any card.
+   */
+  everyProject?: true
+}
+
+/** A notice on the Overview, which the person does not arrange: news of this computer, such as a disk almost full. Nothing drawn when there is none. */
+export interface UiNoticeEntry {
+  notice: true
+  /** Which notice this is, for the shell's key and its error line. */
+  id: string
+  /** Its place among every module's notices, lower first; 50 when unsaid, ties by package name. */
+  order?: number
+}
+
+/** What an Overview card, or a notice there, is given. */
 export interface UiCardProps {
   /** The registered projects that have the module (every one, for a card of every project on the Overview of all), in the registry's order; with a project picked, that one alone. */
   projects: UiProject[]
@@ -120,11 +156,43 @@ export interface UiRunProps {
   working: boolean
 }
 
-/**
- * What a row of the panel of a session's work above its message box is given: the run, where it
- * stands as its page knows it, and what the shell knows of it beside its work.
- */
-export interface UiWorkProps extends UiRunProps {
+/** Which part of a run's page a module draws. */
+export type UiChatPartAt =
+  /** A strip above the chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
+  | 'notice'
+  /**
+   * The rows of the panel of a session's work above its message box: one per pull
+   * request of the project the session opened before its last, the oldest first (github's, each
+   * with its own next steps: `chat.handoff` with its number), the project's
+   * (git-branches': its branch, what the branch holds, its pull request and its next steps), then
+   * one per repo the session holds work in beside its project (git-branches' copies of repos), each
+   * with its next steps (`chat.handoff`, with the repo for a copy). A row with nothing to say draws
+   * nothing, and a panel with no row is not drawn.
+   */
+  | 'work'
+  /**
+   * A few words in the project's row of that panel, while the run works and until what its work
+   * holds is read (ui-pane-changes': what the run has changed so far). The module that draws the
+   * project's row draws them in it.
+   */
+  | 'summary'
+  /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
+  | 'labels'
+  /**
+   * Rows of the Environment of a session's Activity panel, after where it runs and its project:
+   * git-branches' copies of repos, each by the repository it is a copy of. Drawn with the shell's
+   * `EnvironmentRow`.
+   */
+  | 'environment'
+  /**
+   * Parts of a session's Activity panel, after its background tasks and before its changes:
+   * github-auto-reply's comments the run owes on GitHub. Each draws its own name over its rows,
+   * with the shell's `ActivityPart` and `EnvironmentRow`, and nothing when it has nothing to say.
+   */
+  | 'activity'
+
+/** What a module's part of a run's page is given, wherever on the page it is: the run, where it stands as its page knows it, and what the shell knows of it. */
+export interface UiChatPartProps extends UiRunProps {
   /**
    * The run works, or is about to (a message was just sent to it): what its work holds is still
    * being written. Neither this nor {@link ended}: not known yet.
@@ -134,6 +202,8 @@ export interface UiWorkProps extends UiRunProps {
   ended: boolean
   /** It ended, and its clean-up is still going: its record being saved, its checkout cleaned up. */
   saving: boolean
+  /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
+  host?: string
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
   /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
@@ -179,22 +249,23 @@ export interface UiMessageProps extends UiRunProps {
   at?: string
 }
 
-/** What a strip above a run's chat is given: the run, and the host it runs on. */
-export interface UiRunNoticeProps extends UiRunProps {
-  /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
-  host?: string
-}
-
-/** A prompt a person saved, as the message box offers it: its menus list it, and a pick loads its text into the box. */
-export interface UiPrompt {
-  /** Which prompt this is among the module's own: what deleting it names. */
+/** An entry of the message box's `/` menu and its Commands menu: a pick puts its text in the box. */
+export interface UiMenuEntry {
+  /** Which entry this is among the module's own: what deleting it names. */
   id: string
-  /** Its name, as the menus list it. */
+  /** Its name, as the menus list it and as it is typed to find it: a command's with its slash ("/deploy"). */
   label: string
-  /** What it loads into the box, word for word. */
+  /** What a pick puts in the box, word for word: a command's ends in a space, for what is typed after it. */
   text: string
-  /** Whose it is, as the menus group it: "Your saved prompts". */
-  group: string
+  /** What the Commands menu lists it under: "Your saved prompts"; its commands when unsaid. */
+  group?: string
+  /** What it does, in a sentence: said in its hover. */
+  description?: string
+  /**
+   * The branch it has yet to reach, by name, when a run started now would not have it: the `/`
+   * menu leaves it out, and the Commands menu says it waits.
+   */
+  waiting?: string
 }
 
 /** What the panel that saves a prompt is given: the box's project, what the box holds, and how it says it is done. */
@@ -213,7 +284,7 @@ export interface UiPromptSaveProps {
  */
 export const PROJECT_SETTINGS = 'project'
 
-/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(ACCOUNTS_SETTINGS)`. */
+/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own, with the modules' parts (`settings.section` in it): `openSettings(ACCOUNTS_SETTINGS)`. */
 export const ACCOUNTS_SETTINGS = 'accounts'
 
 /** The Settings entry of Team mode, the dashboard's own: `openSettings(TEAM_SETTINGS)`. */
@@ -225,12 +296,68 @@ export const TEAM_SETTINGS = 'team'
  */
 export const PLUGINS_SETTINGS = 'plugins'
 
-/** The Settings entry of every update of what is on this computer, the dashboard's own, with the modules' parts (`settings.updates`): `openSettings(UPDATES_SETTINGS)`. */
+/** The Settings entry of every update of what is on this computer, the dashboard's own, with the modules' parts (`settings.section` in it): `openSettings(UPDATES_SETTINGS)`. */
 export const UPDATES_SETTINGS = 'updates'
 
-/** What a Settings entry is given: the projects whose settings it shows and saves. */
+/** What both an entry of Settings and a part of one say of themselves. */
+interface UiSettingsNamed {
+  /** Which this is among the module's own: the shell's key, and an entry's name in the address (`/settings/<id>`). */
+  id: string
+  /** Its name: an entry's in the list, a part's in the line one that failed says. */
+  title: string
+  /**
+   * Its place among the entries of its group, or the parts of its entry, lower first; 50 when
+   * unsaid, ties by package name. Among the person's and this computer's entries, the dashboard's
+   * own stand at 20 to 80.
+   */
+  order?: number
+}
+
+/** An entry in Settings: the module's own settings. */
+export interface UiSettingsEntry extends UiSettingsNamed {
+  in?: undefined
+  icon: UiIcon
+  /**
+   * A module of the computer's entry about each project (projects' General): a tab of every
+   * project's page, drawn for that project.
+   */
+  project?: true
+  /**
+   * The entry is no project's, though its package is a project's: the person's (github's users
+   * and organizations, kept in the person's own folder) or this computer's (skills' installed
+   * skills): listed among the person's and this computer's entries, drawn for every project
+   * that has the package.
+   */
+  person?: true
+}
+
+/** A part of one of the dashboard's own entries, which `in` names by its id. */
+export type UiSettingsPart = UiSettingsNamed &
+  (
+    | {
+        /** Accounts, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
+        in: typeof ACCOUNTS_SETTINGS
+      }
+    | {
+        /**
+         * Updates, under OpenAgent's own card: what the module keeps up to date on this computer (the
+         * coding agents), each with its version and, behind, its press. The ones behind are counted on
+         * Settings' Updates row by the module's notes that are an `update` (`app.attention`). A module
+         * of this computer's alone.
+         */
+        in: typeof UPDATES_SETTINGS
+        /**
+         * Whether everything it lists is known to be at its newest version: the Updates row says all
+         * is up to date only once every part does. Asked in the background as the page loads, every
+         * ten minutes, and as an update comes or goes: keep the answer where finding it out is slow.
+         */
+        upToDate(host: UiHost): Promise<boolean>
+      }
+  )
+
+/** What an entry of Settings, or a part of one, is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
-  /** The project the entry is drawn for, a project's page's tab: its one project; for an entry of the person's or the computer's, the projects that have its package. */
+  /** The project the entry is drawn for, a project's page's tab: its one project; for an entry of the person's or the computer's, and for a part, the projects that have its package. */
   projects: UiProject[]
   /** A page inside the entry to open, by what the entry knows it as. */
   item?: string
@@ -340,16 +467,6 @@ export interface UiComposerControlProps {
   say(said: UiControlSaid | undefined): void
 }
 
-/** What the labels at the end of the row above a session's message box are given: the run, whether its agent is working, and its pull requests. */
-export interface UiChatLabelsProps extends UiRunProps {
-  /**
-   * The run's pull requests, oldest first (the ones it opened before, the one its record names, its
-   * copies'), each with how it stands as the list of runs marks it: the state its row in the
-   * sidebar, its title bar and its Changes rows show, so a label turns with them.
-   */
-  prs: readonly (PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined })[]
-}
-
 /**
  * The view places, by name: what an entry says of itself there (`entry`), and what its
  * component is given (`props`).
@@ -385,36 +502,8 @@ export interface ViewPlaces {
    * own banner says when it does not), the first that shows alone.
    */
   'app.banner': { entry: { id: string }; props: UiBannerProps }
-  /** An Overview card. */
-  'overview.card': {
-    entry: {
-      /** Which card this is, for the shell's key and its error line; never shown as a title. */
-      id: string
-      /** Its name where the person arranges the Overview's cards. */
-      label: string
-      /** How wide it stands until the person picks: half the Overview when unsaid. */
-      width?: UiCardWidth
-      /** The narrowest it fits: a third of the Overview when unsaid. */
-      minWidth?: UiCardWidth
-      /** Its place among every module's cards, lower first; 50 when unsaid, ties by package name. */
-      order?: number
-      /**
-       * It is the card of what needs the person: the Overview's notices (`overview.notice`) stand
-       * right under it, wherever the layout puts it, and no card after it is drawn until what
-       * waits on the person was first read. The first module's card that says so.
-       */
-      needsYou?: true
-      /**
-       * On the Overview of every project, it is given every project shown, whether its package is
-       * on there or not: a card of what the dashboard knows of each project (its runs), not only
-       * of what its package keeps. With a project picked, it is drawn as any card.
-       */
-      everyProject?: true
-    }
-    props: UiCardProps
-  }
-  /** A notice on the Overview, under the card of what needs the person: news of this computer, such as a coding agent's newer version. Nothing drawn when there is none. */
-  'overview.notice': { entry: { id: string; order?: number }; props: UiCardProps }
+  /** A card on the Overview, or, with `notice`, a notice under the card of what needs the person. */
+  'overview.card': { entry: UiCardEntry | UiNoticeEntry; props: UiCardProps }
   /** A pane beside the chat, on every project's page and every run's page: a tab of the side panel, which the panel's "+" and its list open. */
   'chat.pane': {
     entry: {
@@ -432,36 +521,8 @@ export interface ViewPlaces {
     }
     props: UiPaneProps
   }
-  /**
-   * A few words in the project's row of the panel above a run's message box, while the run works
-   * and until what its work holds is read (ui-pane-changes': what the run has changed so far). The
-   * module that draws the project's row (`chat.work`) draws them in it.
-   */
-  'chat.summary': { entry: { id: string }; props: UiRunProps }
-  /**
-   * The rows of the panel of a session's work above its message box, by `order`: one per pull
-   * request of the project the session opened before its last, the oldest first (github's, each
-   * with its own next steps: `chat.handoff` with its number), the project's
-   * (git-branches': its branch, what the branch holds, its pull request and its next steps), then
-   * one per repo the session holds work in beside its project (git-branches' copies of repos), each
-   * with its next steps (`chat.handoff`, with the repo for a copy). A row with nothing to say draws
-   * nothing, and a panel with no row is not drawn.
-   */
-  'chat.work': { entry: { id: string; order?: number }; props: UiWorkProps }
-  /**
-   * Rows of the Environment of a session's Activity panel, after where it runs and its project, by
-   * `order`: git-branches' copies of repos, each by the repository it is a copy of. Drawn with the
-   * shell's `EnvironmentRow`.
-   */
-  'chat.environment': { entry: { id: string; order?: number }; props: UiRunProps }
-  /**
-   * Parts of a session's Activity panel, after its background tasks and before its changes, by
-   * `order`: github-auto-reply's comments the run owes on GitHub. Each draws its own name over its
-   * rows, with the shell's `ActivityPart` and `EnvironmentRow`, and nothing when it has nothing to say.
-   */
-  'chat.activity': { entry: { id: string; order?: number }; props: UiRunProps }
-  /** A strip above a run's chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
-  'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
+  /** A part of a run's page, where `at` says, among the module parts there by `order`. */
+  'chat.part': { entry: { id: string; at: UiChatPartAt; order?: number }; props: UiChatPartProps }
   /**
    * A card in a run's chat, under a row of the agent's steps: what the steps made, as the module's
    * own server part knows it (designs': a card of each design the agent put while they ran). A
@@ -491,8 +552,6 @@ export interface ViewPlaces {
     }
     props: UiMessageProps
   }
-  /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
-  'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
   /**
    * The mark of a pull request's checks, right after its number, in the session's Changes rows (the
    * shell's `WorkRow`) and the labels under its message box: github's, a ring that fills as they end,
@@ -509,84 +568,8 @@ export interface ViewPlaces {
    * (`SetupRows`).
    */
   'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
-  /**
-   * Prompts a person saved, which the message box offers in its `/` menu and its Commands menu,
-   * each loading its text into the box. The view is the panel that saves what the box holds as
-   * one: the first module's, which the menus' "Save prompt…" opens.
-   */
-  'composer.prompts': {
-    entry: {
-      /** Which entry this is among the module's own, for the shell's key. */
-      id: string
-      /** The prompts the box offers in the project `projectId`, in the order the menus list them. */
-      list(host: UiHost, projectId: string): Promise<UiPrompt[]>
-      /** Delete one of them, by its id. */
-      remove(host: UiHost, projectId: string, id: string): Promise<UiActionResult>
-    }
-    props: UiPromptSaveProps
-  }
-  /** An entry in Settings: the module's own settings. */
-  'settings.section': {
-    entry: {
-      /** Which entry this is: the shell's key, and its name in the address (`/settings/<id>`). */
-      id: string
-      title: string
-      icon: UiIcon
-      /**
-       * Its place among the entries of its group, lower first; 50 when unsaid, ties by package name.
-       * Among the person's and this computer's, the dashboard's own stand at 20 to 80.
-       */
-      order?: number
-      /**
-       * A module of the computer's entry about each project (projects' General): a tab of every
-       * project's page, drawn for that project.
-       */
-      project?: true
-      /**
-       * The entry is no project's, though its package is a project's: the person's (github's users
-       * and organizations, kept in the person's own folder) or this computer's (skills' installed
-       * skills): listed among the person's and this computer's entries, drawn for every project
-       * that has the package.
-       */
-      person?: true
-    }
-    props: UiSettingsProps
-  }
-  /**
-   * A part of Settings › Updates, under OpenAgent's own card: what the module keeps up to date on
-   * this computer (the coding agents), each with its version and, behind, its press. The ones behind
-   * are counted on Settings' Updates row by the module's notes that are an `update`
-   * (`app.attention`). A module of this computer's alone.
-   */
-  'settings.updates': {
-    entry: {
-      /** Which part this is among the module's own, for the shell's key. */
-      id: string
-      /** Its name, in the line a part that failed says. */
-      label: string
-      /** Its place among every module's parts, lower first; 50 when unsaid, ties by package name. */
-      order?: number
-      /**
-       * Whether everything it lists is known to be at its newest version: the Updates row says all
-       * is up to date only once every part does. Asked in the background as the page loads, every
-       * ten minutes, and as an update comes or goes: keep the answer where finding it out is slow.
-       */
-      upToDate(host: UiHost): Promise<boolean>
-    }
-    props: Record<string, never>
-  }
-  /** A part of the Accounts page, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
-  'accounts.section': {
-    entry: {
-      /** Which part this is among the module's own, for the shell's key. */
-      id: string
-      /** Its name, in the line a part that failed says. */
-      label: string
-      /** Its place among every module's parts, lower first; 50 when unsaid, ties by package name. */
-      order?: number
-    }
-    props: Record<string, never>
-  }
+  /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
+  'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
   'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
@@ -724,6 +707,16 @@ export interface UiActionAt<P extends ActionPlace> {
 /** Something to do at a place. */
 export type UiAction = { [P in ActionPlace]: UiActionAt<P> }[ActionPlace]
 
+/** What images a module keeps for a message (`composer.attachments`). A box draws an image past these bounds, or past `maxBytes`, smaller, as a PNG or else a JPEG: keep both. */
+export interface UiImageBounds {
+  /** The kinds it keeps, by media type. */
+  types: readonly string[]
+  /** Those kinds in words, for a file of another kind: "PNG, JPEG, GIF or WebP". */
+  kinds: string
+  /** The longest edge an image is kept at, in pixels. */
+  maxEdge: number
+}
+
 /** The option places, by name: what an option there is. */
 export interface OptionPlaces {
   /**
@@ -767,51 +760,35 @@ export interface OptionPlaces {
     Panel: ComponentType<UiAddProjectProps>
   }
   /**
-   * Where the images a message goes with are kept: what the message box's attach button, a drop and
-   * a paste take, the box's tiles and the chat's show, and a run is handed by the names they are kept
-   * under (`RunInput.images`). The first module's; with none, a box takes no image.
+   * Where the images, or the files of any other kind (a PDF, a Zip), a message goes with are kept:
+   * what the message box's attach button, a drop and a paste take, a tile each in the box and in the
+   * chat, and a run is handed by the names they are kept under (`RunInput.images`, `RunInput.files`:
+   * a file's is `<sha256>/<file name>`). The first module's that keeps images (`images`), and the
+   * first's that keeps files; with none of a kind, a box takes none of it.
    */
-  'composer.images': {
-    /** The kinds it keeps, by media type. A box draws an image past the bounds below smaller, as a PNG or else a JPEG: keep both. */
-    types: readonly string[]
-    /** Those kinds in words, for a file of another kind: "PNG, JPEG, GIF or WebP". */
-    kinds: string
-    /** The most bytes an image is kept at. */
+  'composer.attachments': {
+    /** It keeps images, and these alone; unsaid, files of any kind. */
+    images?: UiImageBounds
+    /** The most bytes one is kept at. */
     maxBytes: number
-    /** The longest edge an image is kept at, in pixels. */
-    maxEdge: number
-    /** The most images one message goes with. */
+    /** The most of them one message goes with. */
     perMessage: number
-    /** Keep an image of the media type `type`, its bytes in base64: the name a message names it by, or why it was not kept, in words. */
-    keep(host: UiHost, image: { type: string; data: string }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
-    /** Where the page loads the image kept under `name`. */
-    src(name: string): string
-  }
-  /**
-   * Where the files a message goes with are kept, of any kind but the images {@link 'composer.images'}
-   * keeps (a PDF, a Zip): what the message box's attach button, a drop and a paste take, a tile each in
-   * the box and a chip each in the chat, and a run is handed by the names they are kept under
-   * (`RunInput.files`), `<sha256>/<file name>`. The first module's; with none, a box takes images only.
-   */
-  'composer.files': {
-    /** The most bytes a file is kept at. */
-    maxBytes: number
-    /** That most in words, for a file past it: "100 MB". */
-    maxSize: string
-    /** The most files one message goes with. */
-    perMessage: number
-    /** Keep `file`, its bytes as they are, under its name: the name a message names it by, or why it was not kept, in words. */
+    /** Keep `file`, its bytes and its media type as `data` has them: the name a message names it by, or why it was not kept, in words. */
     keep(host: UiHost, file: { name: string; data: Blob }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
-    /** Where the page downloads the file kept under `name`. */
+    /** Where the page loads the one kept under `name`. */
     src(name: string): string
   }
   /**
-   * The commands the message box offers in its `/` menu and its Commands menu: a module's, in the
-   * project the box is in, none for a session with no project. A pick puts `/<name> ` in the box.
+   * Entries of the message box's `/` menu and its Commands menu, each putting its text in the box:
+   * a project's commands (skills'), the prompts a person saved (saved-prompts').
    */
-  'composer.commands': {
-    /** The commands it offers in the project `projectId` now, in the order the menus list them. */
-    list(host: UiHost, projectId: string): Promise<UiCommand[]>
+  'composer.menu': {
+    /** The entries it offers now in the project `projectId`, or in a session with no project where the module is on there, in the order the menus list them. */
+    list(host: UiHost, projectId: string): Promise<UiMenuEntry[]>
+    /** Delete one of them, by its id: each of the module's entries then has the press. */
+    remove?(host: UiHost, projectId: string, id: string): Promise<UiActionResult>
+    /** The panel that saves what the box holds as an entry: the first module's that has one, which the menus' "Save prompt…" opens. */
+    Save?: ComponentType<UiPromptSaveProps>
   }
   /**
    * Where a reference in a session's chat leads: `#12`, the issue or pull request of that number at
@@ -861,19 +838,6 @@ export interface UiAddProjectProps {
   /** It is a project now: its folder on this computer. */
   onAdded: (path: string) => void
   onClose: () => void
-}
-
-/** A command the message box offers: typed after the slash, and what it asks the agent is the command's own. */
-export interface UiCommand {
-  /** What is typed after the slash. */
-  name: string
-  /** What it does, in a sentence: said beside its name. */
-  description?: string
-  /**
-   * The branch it has yet to reach, by name, when a run started now would not have it: the `/`
-   * menu leaves it out, and the Commands menu says it waits.
-   */
-  waiting?: string
 }
 
 /** A repository the project picker offers to add as a project: a folder on this computer, or an address it is cloned from. */

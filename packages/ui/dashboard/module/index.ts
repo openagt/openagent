@@ -258,7 +258,7 @@ export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
 export { GaugeFace } from '../components/ui/gauge.js'
 export { cn } from '../lib/utils.js'
-export { PR_MARKS, prStateOf, type PrState } from '../lib/pr-marks.js'
+export { PR_MARKS, partPrs, prStateOf, type PrState } from '../lib/pr-marks.js'
 export { inPlace } from '../lib/in-place.js'
 export { runWord, runSaid, runTone, runLineTone, runState } from '../lib/run-words.js'
 // What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
@@ -324,10 +324,10 @@ export { Segmented, segmentClass } from '../components/ui/segmented.js'
 export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from '../components/ContextCaps.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
-// The places a module draws itself: a profile's editor draws every control of the message box, the usage card the usage bar's line.
-export { ComposerControls, HandoffOffers, ViewsAt, useViewsAt, useControlsSaid, useOptionsAt, type ControlBox, type ControlsSaid } from '../components/Places.js'
+// The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
+export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useControlsSaid, useOptionsAt, type ControlBox, type ControlsSaid } from '../components/Places.js'
 export { ModuleSlot } from '../components/ModulePageView.js'
-// A row of the panel of a session's work above its message box (`chat.work`): a repo's name, its branch, what it holds, its next steps.
+// A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
 export { WorkRow } from '../components/WorkRow.js'
 export { ActivityPart, EnvironmentRow, prTone, repoPath } from '../components/EnvironmentRow.js'
 /** For a read of what a pick for every next run decides (the profile picked under the box): read again the moment one is saved, which its control tells. */

@@ -12,7 +12,7 @@ import { WebRunNotice, scrubMirrorText } from './WebRunNotice.js'
 
 afterEach(cleanup)
 
-const RUN = { projectId: 'p', agentId: '2026-11-19T10-00-00-000Z' }
+const RUN = { projectId: 'p', agentId: '2026-11-19T10-00-00-000Z', ended: false, saving: false }
 const SESSION = { id: 'session_01ABCdefGHIjklMNO', url: 'https://claude.ai/code/session_01ABCdefGHIjklMNO' }
 const QUESTION = {
   sessionId: SESSION.id,

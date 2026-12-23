@@ -100,7 +100,8 @@ export function ProjectRail({
   const settingsHref = useSettingsHref()
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
-      <ScrollArea quiet className="min-h-0 w-full flex-1">
+      {/* While more projects are below, the last in view fades out above the foot, as Settings does above its own: a square cut by a straight line looked broken (Rom's #3066). */}
+      <ScrollArea quiet className="min-h-0 w-full flex-1 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-8 after:bg-gradient-to-t after:from-sidebar after:opacity-0 data-[overflow-y-end]:after:opacity-100">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
           <RailPress label="Home: every project" name="Home" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
             <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">

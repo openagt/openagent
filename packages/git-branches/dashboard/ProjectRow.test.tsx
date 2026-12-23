@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
-import { forgetRemembered, type ModuleCallResult, type UiRunProps, type UiWorkProps } from '@openagt/ui/module'
+import { forgetRemembered, type ModuleCallResult, type UiRunProps, type UiChatPartProps } from '@openagt/ui/module'
 import { fakeHost, hoverTooltip, mountedOf, renderWithHost, type MountedAction, type MountedView } from '@openagt/ui/module/testing'
 import type { Handoff, Worktree } from './calls.js'
 import { ProjectRow } from './ProjectRow.js'
 
-// The project's row in the panel of a session's work above its message box (`chat.work`): when it
+// The project's row in the panel of a session's work above its message box (`chat.part` at `work`): when it
 // is there, what it says, and the next steps it offers, read off git-branches' server part.
 
 /** A branch with a commit of its own, pushed: what a next step is offered for. */
@@ -36,18 +36,18 @@ const reads = (name: string) => call.mock.calls.filter(([, called]) => called ==
 
 /** A module's next step for the run's work (`chat.handoff`), offered whenever it is asked. */
 const step: MountedAction<'chat.handoff'> = { place: 'chat.handoff', id: 'step', label: 'Next step', run: async () => ({ ok: true }), package: '@me/steps', module: 'steps', projects: ['p1'] }
-/** Another module's words in the row while the run works (`chat.summary`). */
+/** Another module's words in the row while the run works (`chat.part` at `summary`). */
 const Summary = ({ agentId, working }: UiRunProps) => <span>summary {agentId} {String(working)}</span>
-const summary = (projects: string[]): MountedView<'chat.summary'> => ({ place: 'chat.summary', id: 'changes', View: Summary, package: '@me/changes', projects })
-const modules = mountedOf({ actions: { 'chat.handoff': [step] }, views: { 'chat.summary': [summary(['p1'])] } })
+const summary = (projects: string[]): MountedView<'chat.part'> => ({ place: 'chat.part', at: 'summary', id: 'changes', View: Summary, package: '@me/changes', projects })
+const modules = mountedOf({ actions: { 'chat.handoff': [step] }, views: { 'chat.part': [summary(['p1'])] } })
 
 const ENDED = { working: false, ended: true, saving: false }
 const WORKING = { working: true, ended: false, saving: false }
 // Each test's own run: what was read of one run's branch answers every place that asks within a second.
 let runs = 0
 let id = ''
-const props = (over: Partial<UiWorkProps> = {}): UiWorkProps => ({ projectId: 'p1', agentId: id, ...ENDED, ...over })
-const draw = (over: Partial<UiWorkProps> = {}) => renderWithHost(<ProjectRow {...props(over)} />, host, modules)
+const props = (over: Partial<UiChatPartProps> = {}): UiChatPartProps => ({ projectId: 'p1', agentId: id, ...ENDED, ...over })
+const draw = (over: Partial<UiChatPartProps> = {}) => renderWithHost(<ProjectRow {...props(over)} />, host, modules)
 const row = () => screen.queryByRole('group', { name: /: its work$/ })
 const settle = () => new Promise(resolve => setTimeout(resolve, 30))
 
@@ -126,7 +126,7 @@ describe('while the agent works', () => {
   })
 
   test('a project without the module that says words gets none of them', async () => {
-    renderWithHost(<ProjectRow {...props({ ...WORKING, pr: { number: 4, url: 'https://x/pull/4' } })} />, host, mountedOf({ views: { 'chat.summary': [summary(['p2'])] } }))
+    renderWithHost(<ProjectRow {...props({ ...WORKING, pr: { number: 4, url: 'https://x/pull/4' } })} />, host, mountedOf({ views: { 'chat.part': [summary(['p2'])] } }))
     await waitFor(() => expect(row()).toBeTruthy())
     expect(screen.queryByText(/^summary/)).toBeNull()
   })

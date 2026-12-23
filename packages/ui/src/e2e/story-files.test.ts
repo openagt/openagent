@@ -8,7 +8,7 @@ import { onAgent } from '../dashboard-rpc/reads.js'
 import { sendMessage } from '../dashboard-rpc/control.js'
 
 // A file of any kind dropped into the box (README.md): the page sends its bytes to agent-driver's
-// route (`composer.files`), which keeps it on this computer under its hash and its own name, and a
+// route (`composer.attachments`), which keeps it on this computer under its hash and its own name, and a
 // Start or a message names it. The run is handed the names, the agent told each one's path, and its
 // record keeps them with the prompt they went with; the file stays in the store, never in the checkout.
 

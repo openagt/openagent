@@ -2,6 +2,7 @@ import type { ComponentType } from 'react'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import type { PullRequestCheck } from '@openagt/hooks'
 import type { AgentMeta } from '../../src/index.js'
+import type { UiChatPartProps } from '../module/index.js'
 
 /** How a run's pull request stands, as the git host last said. */
 export type PrState = NonNullable<AgentMeta['prState']>
@@ -47,6 +48,14 @@ export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' | 'p
   const marked = ({ number, url, state, checks, conflictsWith }: RunPr): RunPr => ({ number, url, ...(state ? { state } : {}), ...(checks ? { checks } : {}), ...(conflictsWith ? { conflictsWith } : {}) })
   const others = (prs: readonly RunPr[] | undefined): RunPr[] => (prs ?? []).filter(pr => pr.url !== own?.url).map(marked)
   return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState, checks: agent.prChecks, conflictsWith: agent.prConflictsWith })] : []), ...others(agent.copyPrs)]
+}
+
+/**
+ * The pull requests of the run a part of its page is told of, each once, in the order of {@link runPrs}:
+ * what the labels under its message box label, and the card there opens the rows of.
+ */
+export function partPrs({ pr, earlierPrs = [], copyPrs = [] }: Pick<UiChatPartProps, 'pr' | 'earlierPrs' | 'copyPrs'>) {
+  return [...earlierPrs, ...(pr ? [pr] : []), ...copyPrs.filter(copy => copy.url !== pr?.url)]
 }
 
 /**

@@ -2,19 +2,25 @@ import type { OptionPlaces } from '@openagt/ui/module'
 import { IMAGE_KINDS, IMAGE_MAX_BYTES, IMAGE_MAX_EDGE, IMAGE_TYPES, IMAGES_PER_MESSAGE, imageAddress } from '../src/image-bounds.js'
 import { server } from './reads.js'
 
+/** The image's bytes as base64, the way a call carries them. */
+async function base64(image: Blob): Promise<string> {
+  const bytes = new Uint8Array(await image.arrayBuffer())
+  let text = ''
+  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
+  return btoa(text)
+}
+
 /**
- * Where the images a message goes with are kept (`composer.images`): this computer's store, which a
+ * Where the images a message goes with are kept (`composer.attachments`): this computer's store, which a
  * run here is handed them from. The message box keeps each through the server part as it comes in,
  * and shows a kept one from the module's route.
  */
-export const images: { place: 'composer.images'; id: string } & OptionPlaces['composer.images'] = {
-  place: 'composer.images',
+export const images: { place: 'composer.attachments'; id: string } & OptionPlaces['composer.attachments'] = {
+  place: 'composer.attachments',
   id: 'images',
-  types: IMAGE_TYPES,
-  kinds: IMAGE_KINDS,
+  images: { types: IMAGE_TYPES, kinds: IMAGE_KINDS, maxEdge: IMAGE_MAX_EDGE },
   maxBytes: IMAGE_MAX_BYTES,
-  maxEdge: IMAGE_MAX_EDGE,
   perMessage: IMAGES_PER_MESSAGE,
-  keep: (host, image) => server(host).keepImage(image),
+  keep: async (host, { data }) => server(host).keepImage({ type: data.type, data: await base64(data) }),
   src: imageAddress,
 }

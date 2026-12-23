@@ -112,12 +112,12 @@ test("the first update over tickets written here matches the tracker to them ins
 })
 
 test('an issue a session is answering or working on gets no second ticket, nor its work queued (#2610, #2861)', async () => {
-  // On #2610 an update started 25 seconds after the answer-issue run, read the tickets before that run wrote its own, and made a second one and queued it.
+  // On #2610 an update started 25 seconds after the run that answered the new issue, read the tickets before that run wrote its own, and made a second one and queued it.
   const text = await readFile(SKILL, 'utf8')
   assert.match(text, /an issue a session is answering or working on now, as `github-auto-reply answering` lists them[^\n]*, gets no ticket from you, nor its work queued: that session writes its ticket, and has what a maintainer writes there;/)
 })
 
-test('an issue an answer-issue run is answering is no change: its comments start no update, until the run ends (#2804)', async () => {
+test('an issue a run is answering is no change: its comments start no update, until the run ends (#2804)', async () => {
   // Five updates started on #2804 while a run answered it, one per comment, and each only moved the import time.
   const changed = [
     { number: 2804, title: 'One Esc closes a popup', url: 'https://github.com/o/r/issues/2804', state: 'OPEN' },
@@ -132,7 +132,7 @@ test('an issue an answer-issue run is answering is no change: its comments start
   await assert.rejects(due(IMPORTED, [], changed.slice(0, 1), [], 'fails'), (err: { code?: number; stderr?: string }) => err.code !== 0 && /runs could not be read/.test(err.stderr ?? ''))
 })
 
-test("an issue an answer-issue run answered counts only once it changed after the run last ended: the run's own last comments start nothing (#2810)", async () => {
+test("an issue a run answered counts only once it changed after the run last ended: the run's own last comments start nothing (#2810)", async () => {
   // The run answering #2810 ended at 17:39:07 after its last comments, and an update started 27 seconds later only to move the import time.
   const issue = { number: 2810, title: 'Settings › Updates says Reload', url: 'https://github.com/o/r/issues/2810', state: 'OPEN', updatedAt: '2026-12-14T17:39:05Z' }
   const answered = [{ for: issue.url, run: '2026-12-14T17-33-24-236Z', endedAt: '2026-12-14T17:39:07.287Z' }]
@@ -145,7 +145,7 @@ test("an issue an answer-issue run answered counts only once it changed after th
   assert.equal(await due(IMPORTED, [], [issue]), said, 'a project without the command counts every issue')
 })
 
-test('a change on an issue an answer-issue run answered that the reply look has not read yet counts at no check: the look hands it to the run, and the run goes on with it (#2828)', async () => {
+test('a change on an issue a run answered that the reply look has not read yet counts at no check: the look hands it to the run, and the run goes on with it (#2828)', async () => {
   // Rom's comments on #2828 came after its run had ended: twice an update started, seconds before the look handed one to the run, to do nothing.
   const issue = { number: 2828, title: 'Secure Mode', url: 'https://github.com/o/r/issues/2828', state: 'OPEN', updatedAt: '2026-12-17T16:48:02Z' }
   const ended = { for: issue.url, run: '2026-12-17T12-18-09-661Z', endedAt: '2026-12-17T16:29:50.706Z' }
@@ -161,7 +161,7 @@ test('a change on an issue an answer-issue run answered that the reply look has 
 })
 
 test("an issue whose only change since the last import is comments of OpenAgent's agents is no change: a person's word, an edit, a closing, a new title count", async () => {
-  // #2861's session commented on it, from no answer-issue run: an update started 14 seconds later, and found nothing to do.
+  // #2861's session commented on it, from no run started for it: an update started 14 seconds later, and found nothing to do.
   const agents = (said: string): string => `${said}\n\n<!-- openagent -->`
   const issue = {
     number: 2861,

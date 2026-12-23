@@ -1,5 +1,5 @@
 import { ExternalLink, Github } from 'lucide-react'
-import { rpcClient, usePolled, useModuleHost, type UiRunNoticeProps } from '@openagt/ui/module'
+import { rpcClient, usePolled, useModuleHost, type UiChatPartProps, type UiRunProps } from '@openagt/ui/module'
 
 /** The host's id, as the run's page names the host a run is on (`ACTIONS_HOST`). */
 const ACTIONS = 'actions'
@@ -13,11 +13,11 @@ const WHILE_WORKING_MS = 5_000
  * says the wait is expected, and links to the Actions run once GitHub has made it. Nothing on a
  * run of another host.
  */
-export function ActionsRunNotice({ host, ...run }: UiRunNoticeProps) {
+export function ActionsRunNotice({ host, ...run }: UiChatPartProps) {
   return host === ACTIONS ? <OnActions {...run} /> : null
 }
 
-function OnActions({ projectId, agentId, working }: Omit<UiRunNoticeProps, 'host'>) {
+function OnActions({ projectId, agentId, working }: UiRunProps) {
   const moduleHost = useModuleHost()
   const server = rpcClient<typeof import('../src/server.js')>(moduleHost)
   // Asked again while the turn runs, until GitHub's address is in; once the run has ended, once.

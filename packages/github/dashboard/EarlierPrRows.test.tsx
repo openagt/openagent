@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
-import { forgetRemembered, type UiWorkProps } from '@openagt/ui/module'
+import { forgetRemembered, type UiChatPartProps } from '@openagt/ui/module'
 import { fakeHost, mountedOf, renderWithHost, type MountedAction } from '@openagt/ui/module/testing'
 import { EarlierPrRows } from './EarlierPrRows.js'
 
 // The rows of the requests of the project a session opened before its last, in the panel of its
-// work above its message box (`chat.work`): one each, oldest first, each with its own mark, its own
+// work above its message box (`chat.part` at `work`): one each, oldest first, each with its own mark, its own
 // count and, while it is open, its own step, asked for that request by its number (`chat.handoff`).
 // Session 2026-12-06T02-39-14-231Z drew #2518 and #2521 as one row, "openagent #2518 #2521 +449 −68",
 // with the mark, the count and the step all #2521's.
@@ -34,7 +34,7 @@ afterEach(() => {
 })
 
 const url = (number: number) => `https://github.com/o/openagent/pull/${number}`
-const draw = (earlierPrs: UiWorkProps['earlierPrs'], ended = true) =>
+const draw = (earlierPrs: UiChatPartProps['earlierPrs'], ended = true) =>
   renderWithHost(<EarlierPrRows projectId="p1" agentId="2026-12-06T02-39-14-231Z" working={!ended} ended={ended} saving={false} projectName="openagent" earlierPrs={earlierPrs!} />, host, modules)
 const rows = () => screen.getAllByRole('group', { name: /: its work$/ })
 

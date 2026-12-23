@@ -6,7 +6,7 @@ import { prTone } from './EnvironmentRow.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 
 // A repo's row in the Changes of a session's Activity panel, drawn by the module whose work it is
-// (`chat.work`): one per pull request of the project the session opened before its last, the oldest
+// (`chat.part` at `work`): one per pull request of the project the session opened before its last, the oldest
 // first, then the project's, then one per copy of a repo the session holds work in, and one per
 // other pull request of that copy, each read and taken further alike, and one per pull request the
 // session opened in a repo it holds no copy of.

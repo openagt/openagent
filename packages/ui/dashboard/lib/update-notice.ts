@@ -6,7 +6,8 @@ import { moduleHost } from '../module/index.js'
 import type { HostServices } from './host-services.js'
 import { usePolled } from './use-async.js'
 import { useAttention } from './use-attention.js'
-import type { MountedModules } from './use-modules.js'
+import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
+import { useSettingsParts, type MountedModules } from './use-modules.js'
 
 // An update of OpenAgent as the rail's Settings gear says it (Rom's pick D2):
 // while one is out, a still blue dot, the one place it shows (no notice on the Overview); while
@@ -21,7 +22,7 @@ import type { MountedModules } from './use-modules.js'
 // dot while it is out and its badge while it installs. Settings' Updates row (#2755) says more: the
 // version that runs, then how many updates are out, or a check once everything is known to be up to
 // date: OpenAgent by its last look, and what each module keeps up to date by its own word
-// (`settings.updates`), read here, in the background, so opening Settings reads nothing.
+// (`settings.section` in `updates`), read here, in the background, so opening Settings reads nothing.
 
 /** How often the page asks while no update goes, and while one builds or starts again. */
 const EVERY_MS = 15_000
@@ -109,7 +110,7 @@ function onSeen(listener: () => void): () => void {
 
 /** Whether each module with a part of Settings › Updates says what it keeps is up to date: not while one has not answered, nor before the modules are loaded. */
 function useModulesUpToDate({ views, loaded }: Pick<MountedModules, 'views' | 'loaded'>, services: HostServices, others: readonly Attention[]): boolean {
-  const parts = views['settings.updates']
+  const parts = useSettingsParts({ views }, UPDATES_SETTINGS)
   const { value } = usePolled<boolean>(
     loaded ? async () => (await Promise.all(parts.map(part => part.upToDate(moduleHost({ ...services, package: part.package })).catch(() => false)))).every(Boolean) : null,
     false,

@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ComponentType } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
-import { RENDER_KINDS } from '@openagt/hooks/ui'
+import { RENDER_KINDS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
-import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiTextRender, UiView, ViewPlace } from '../module/index.js'
+import type { ActionPlace, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
 import { usePolled } from './use-async.js'
 import { knowModuleReads } from './rpc.js'
 import { missingFile } from './build-watch.js'
@@ -28,6 +28,10 @@ export type Mounted<Brought> = Brought & Of
 
 /** The view at `place`, as the shell mounts it. */
 export type MountedView<P extends ViewPlace> = Mounted<Extract<UiView, { place: P }>>
+/** An entry of Settings of a module's own, as the shell mounts it. */
+export type MountedSettingsEntry = Extract<MountedView<'settings.section'>, UiSettingsEntry>
+/** A module's part of the dashboard's own Settings entry `In`, as the shell mounts it. */
+export type MountedSettingsPart<In extends UiSettingsPart['in']> = Extract<MountedView<'settings.section'>, { in: In }>
 /** The action at `place`, as the shell mounts it. */
 export type MountedAction<P extends ActionPlace> = Mounted<UiActionAt<P>>
 /** The option at `place`, as the shell mounts it. */
@@ -44,9 +48,9 @@ export interface MountedModules {
   /**
    * The views, by place: the pages (a word two modules claim going to the first), the Overview's
    * cards and line and the Settings entries by their `order` then their package, the panes, the
-   * parts of a run's page, what this computer's modules draw over every page, and the usage
-   * bar's line (the first module's that has one); the message box's controls, the labels of a
-   * session's row, the rows of its work and the rail's presses by their `order`; every other place in package order. Actions and options by
+   * what this computer's modules draw over every page, and the usage
+   * bar's line (the first module's that has one); the message box's controls, the
+   * parts of a run's page and the rail's presses by their `order`; every other place in package order. Actions and options by
    * their `order`, then their package.
    */
   views: { [P in ViewPlace]: MountedView<P>[] }
@@ -58,9 +62,9 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.call', 'chat.message', 'chat.labels', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'settings.updates', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project', 'rail.press']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'settings.section', 'usage.line', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
-const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.images', 'composer.files', 'composer.commands', 'chat.references', 'project.add', 'jump.places']
+const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.attachments', 'composer.menu', 'chat.references', 'project.add', 'jump.places']
 
 /** Nothing mounted at any place. */
 function nothingAt(loaded: boolean): MountedModules {
@@ -311,7 +315,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
       // A page is of projects: a plugin on in none of them, there for the sessions with no project alone, adds none.
       if (view.place === 'app.page' && !of.computer && of.projects.length === 0) continue
       // Only a module of this computer's draws over every page, and has updates of this computer: a project's package does not put things on every page.
-      if ((view.place === 'app.overlay' || view.place === 'app.banner' || view.place === 'rail.press' || view.place === 'settings.updates') && !of.computer) continue
+      if ((view.place === 'app.overlay' || view.place === 'app.banner' || view.place === 'rail.press' || (view.place === 'settings.section' && view.in === UPDATES_SETTINGS)) && !of.computer) continue
       // The bar has one line, the sidebar one project select: the first module's.
       if ((view.place === 'usage.line' || view.place === 'sidebar.project') && at.length > 0) continue
       at.push({ ...view, ...of })
@@ -321,7 +325,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
     for (const render of definition.hooks['ui.render'] ?? []) if (!mounted.renders.some(each => each.kind === render.kind)) mounted.renders.push({ ...render, ...of })
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.
-  for (const place of ['overview.card', 'overview.notice', 'settings.section', 'settings.updates', 'accounts.section', 'chat.labels', 'chat.work', 'chat.environment', 'chat.activity', 'composer.control', 'rail.press'] as const) views[place].sort(byMountOrder)
+  for (const place of ['overview.card', 'settings.section', 'chat.part', 'composer.control', 'rail.press'] as const) views[place].sort(byMountOrder)
   // The pages by their own order alone: at the same order they stay in the order the modules are loaded.
   const pages = views['app.page'] as MountedView<'app.page'>[]
   pages.sort((a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER))
@@ -380,6 +384,12 @@ export const ModulesContext = createContext<MountedModules>(nothingAt(true))
 /** What the installed modules bring, as the shell mounted it. */
 export function useMountedModules(): MountedModules {
   return useContext(ModulesContext)
+}
+
+/** The modules' parts of the dashboard's own Settings entry `entry` among `views`, in their order: the same list as long as the mounted views are. */
+export function useSettingsParts<In extends UiSettingsPart['in']>({ views }: Pick<MountedModules, 'views'>, entry: In): MountedSettingsPart<In>[] {
+  const sections = views['settings.section']
+  return useMemo(() => sections.filter((section): section is MountedSettingsPart<In> => section.in === entry), [sections, entry])
 }
 
 /** Where the modules' pages the sidebar listed are kept in this browser, for the next load's first frame. */

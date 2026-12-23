@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { Check, Cloud, ExternalLink, Loader2, TriangleAlert } from 'lucide-react'
-import { AskedQuestion, CopyButton, buttonVariants, rpcClient, usePolled, useModuleHost, type ModuleHost, type UiRunNoticeProps } from '@openagt/ui/module'
+import { AskedQuestion, CopyButton, buttonVariants, rpcClient, usePolled, useModuleHost, type ModuleHost, type UiChatPartProps, type UiRunProps } from '@openagt/ui/module'
 import { questionCard, type BridgeQuestion } from '../src/bridge-question.js'
 import type { BridgeEvent } from '../src/bridge-endpoints.js'
 import type { BridgeAnswer } from '../src/bridge-store.js'
@@ -23,11 +23,11 @@ const server = (host: ModuleHost) => rpcClient<typeof import('../src/server.js')
  * through the bridge, and under it a best-effort mirror of what the session said. Nothing on a run
  * of another host.
  */
-export function WebRunNotice({ host, ...run }: UiRunNoticeProps) {
+export function WebRunNotice({ host, ...run }: UiChatPartProps) {
   return host === WEB ? <OnTheWeb {...run} /> : null
 }
 
-function OnTheWeb({ projectId, agentId, working }: Omit<UiRunNoticeProps, 'host'>) {
+function OnTheWeb({ projectId, agentId, working }: UiRunProps) {
   const moduleHost = useModuleHost()
   const { value: view, reload } = usePolled<WebRunView | null>(() => server(moduleHost).run(projectId, { agentId }).catch(() => null), null, POLL_MS, [projectId, agentId])
   const session = view?.session

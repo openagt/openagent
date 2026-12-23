@@ -22,7 +22,7 @@ import {
 import { AccountFix, useAddAccount } from './AddAccount.js'
 import { missingWords, server, useAccounts, type AccountsRead, type Pressed } from './calls.js'
 
-// GitHub's part of the Accounts page (`accounts.section`): "Git host accounts", OpenAgent's
+// GitHub's part of the Accounts page (`settings.section` in `accounts`): "Git host accounts", OpenAgent's
 // own accounts on GitHub, drawn from what gh answers (its logo, OpenAgent's accounts there, the
 // one runs use). Its rows are as the coding agents' accounts are, and no account is a row that adds
 // one (his pick). The accounts are OpenAgent's, added here: the person's own gh and its logins are
