@@ -157,7 +157,7 @@ test("a run started for a thread owes, from its start, the call it was started f
     const url = 'https://github.com/o/r/issues/23'
     const call = `${url}#issuecomment-7465027577`
     const issue = { id: 'I_23', number: 23, title: 'Mention test', url, author: { login: 'rom' }, authorAssociation: 'OWNER', body: 'Something.', createdAt: '2026-12-06T21:00:00Z', comments: { nodes: [{ id: 'IC_1', author: { login: 'rom' }, authorAssociation: 'OWNER', body: '@octo-agent what is the last line of README.md?', createdAt: '2026-12-06T21:11:49Z', url: call }] } }
-    const gh: GhRunner = async args => (args[1] === 'graphql' ? JSON.stringify({ data: { repository: { issues: { nodes: [issue] }, pullRequests: { nodes: [] } } } }) : 'HTTP/2.0 200 OK\n\n[]')
+    const gh: GhRunner = async args => (args[1] === 'graphql' ? JSON.stringify({ data: { repository: { issues: { nodes: [issue] }, pullRequests: { nodes: [] } } } }) : args[1] === '--include' ? 'HTTP/2.0 200 OK\n\n[]' : '[]')
     // The check tells the scheduler to start a run for the thread: the run has no id yet.
     const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache: join(dir, 'look.json'), since: '2026-12-06T21:10:00Z', agents: () => ['octo-agent'], calledAs: async () => undefined })
     assert.deepEqual(told.map(one => ('for' in one ? one.for : one.run)), [url])
