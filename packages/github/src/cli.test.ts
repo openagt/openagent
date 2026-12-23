@@ -709,12 +709,40 @@ test("comment and open from a session with no project: the first line links the 
     })
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'suleimansh-agent'), AGENT_DIARY: diary }
     const first = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [@suleimansh's session](https://experiment.tail928322.ts.net/session/2026-12-13T08-00-00-000Z)`
+    assert.deepEqual((await run(clone, ['header'], { gh, env })).out, { header: first }, 'what it posts any other way opens with the same')
     const commented = await run(clone, ['comment', '59', '--body', 'Done'], { gh, env })
     assert.equal(commented.code, 0, commented.err)
     assert.equal(asked[0]![3], `body=${first}\n\nDone\n\n<!-- openagent -->`)
     const opened = await run(clone, ['open', '--title=Fix it', '--body=Closes #59'], { gh, env })
     assert.equal(opened.code, 0, opened.err)
     assert.equal(created[0]!.at(-1), `${first}\n\nCloses #59`)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("header: what a comment opens with, for what an agent posts any other way, the session named the same: an automation's is an agent session (#3052)", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
+  try {
+    const project = join(dir, 'vike')
+    const config = join(dir, 'config')
+    const logs = join(project, '.branches', 'agent-r9', '.openagent')
+    // A clone outside the project, as the agent opens an issue on another repository from.
+    const clone = join(dir, 'clone')
+    for (const repo of [project, dirname(logs), clone]) (mkdirSync(repo, { recursive: true }), await nodeGitRunner()(['init', '-q', '-b', 'main'], repo))
+    mkdirSync(logs)
+    makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
+    writeFileSync(join(logs, 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-6', effort: 'high' }))
+    writeFileSync(join(logs, 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'work-queue' } })}\n`)
+    const asked: string[][] = []
+    const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
+    const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(logs, 'r9.jsonl') }
+    const header = `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-6, high effort) · [Agent session](https://experiment.tail928322.ts.net/vike/r9)`
+    for (const cwd of [project, clone]) assert.deepEqual((await run(cwd, ['header'], { gh, env })).out, { header }, cwd)
+    assert.deepEqual(asked, [], 'GitHub is asked nothing')
+    await run(project, ['comment', '7', '--body', 'Done'], { gh, env })
+    assert.equal(asked[0]![3], `body=${header}\n\nDone\n\n<!-- openagent -->`)
+    assert.equal((await run(project, ['header', '7'], { gh, env })).code, 2, 'it takes nothing')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

@@ -1,5 +1,6 @@
 /**
- * Loopback-address helpers, for the RPC mount (rejecting a cross-origin page and a rebound `Host`).
+ * Loopback-address helpers, for the RPC mount (rejecting a cross-origin page and a rebound `Host`)
+ * and for the page (whether reaching OpenAgent takes a network).
  */
 
 /** The `127.0.0.0/8` loopback range, in dotted-quad form. */
