@@ -1,7 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf, worktreePath } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
-import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
@@ -16,8 +15,9 @@ import { MAX_PEOPLE, peopleByEmail } from './people.js'
 import { createRepository, offerRepository, type CreateOffer, type CreateOutcome } from './create.js'
 import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
+import { sessionsPage } from './session-link.js'
 import { noteOpened, openedNoteBeside, openedNoteIn, readOpened } from './opened.js'
-import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, projectUrl, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
+import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
@@ -161,11 +161,10 @@ async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd
   const writes = await writing(writer, env)
   const root = await runsProject(writes, env, cwd, git)
   if (root === undefined) {
-    const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${projectUrl(await dashboardUrl(env), 'session')}/${encodeURIComponent(writes.run)}` : undefined
+    const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.run)}` : undefined
     return { line: bylineOf(writes, session !== undefined ? { session } : {}), linked: new Map() }
   }
-  // The project by its address on the dashboard: its folder's name, as its id writes it.
-  const project = projectUrl(await dashboardUrl(env), projectId(root).replace(/-[^-]+$/, ''))
+  const project = sessionsPage(await dashboardUrl(env), root)
   const rated = await ticketRatings(root, tickets, git)
   const linked = new Map(rated.map(({ file }) => [file, `${project}/tickets/${encodeURIComponent(file)}`]))
   return {

@@ -559,15 +559,17 @@ export const Composer = forwardRef<ComposerHandle, {
           </div>
 
           {/* How it runs, under the box (his pick A, 2026-11-27): the one button at the left, on the box's own edge, and in a
-              session, at the right, its pull requests or the step that waits, then how full its context is. */}
+              session, at the right, its pull requests, on as many lines as they need (#3034), or the step that waits, then how full its context is. */}
           <TooltipsPastBox value={surface}>
-            <div className={cn('relative mt-1', rowClass)}>
-              <div className={rowLeftClass}>
-                {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} text={textArea} />}
-                {ranOn}
+            <div className="relative mt-1 flex items-end gap-2">
+              <div className={rowClass}>
+                <div className={rowLeftClass}>
+                  {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} text={textArea} />}
+                  {ranOn}
+                </div>
+                {rowEnd}
               </div>
-              {rowEnd}
-              {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
+              {sessionContext && <span className="flex h-8 shrink-0 items-center">{sessionContext}</span>}
             </div>
           </TooltipsPastBox>
         </div>

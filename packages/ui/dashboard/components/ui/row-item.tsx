@@ -9,10 +9,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip.js'
 // has its own copy of a plain class, which would win.
 export const rowItemClass = 'inline-flex h-7 min-w-0 @xl:max-w-full items-center gap-1.5 overflow-hidden rounded-md px-2 text-sm font-normal text-muted-foreground'
 
-/** A row of items under the box: one line of a fixed height, no wrap. */
-export const rowClass = 'flex h-8 items-center gap-2'
-/** Its left side, the one that gives way: each item cut short. */
-export const rowLeftClass = 'flex min-w-0 flex-1 items-center gap-0.5'
+/** The items under the box: a line 32 high, and as many more as they need, each full one going on in the next, against the right edge. */
+export const rowClass = 'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-1.5 gap-y-2 py-1'
+/** Its left side, the one that gives way, each item cut short, but never to less than the box's button takes with a short name: past that, what stands at its right goes on in the next line. */
+export const rowLeftClass = 'flex h-6 min-w-0 grow shrink basis-44 items-center gap-0.5'
 
 /**
  * Words a session keeps from its start, in a row item's look, not a press: the keyboard stops on them
