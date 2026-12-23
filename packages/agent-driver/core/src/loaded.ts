@@ -3,15 +3,29 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { frontMatter } from '@openagt/skills'
-import type { DriverEvent, ListedFile, ListedServer, ListedSkill } from '@openagt/hooks'
+import type { DriverEvent, GivenItem } from '@openagt/hooks'
 import { keepSkillFile } from './skill-files.js'
 
 /** What an agent's program says it loaded for a conversation: its instruction files, its MCP servers, and its skills, each with its description or with the `SKILL.md` that says it. */
 export interface Loaded {
   files: string[]
-  servers: ListedServer[]
-  skills: (ListedSkill & { path?: string })[]
+  servers: LoadedServer[]
+  skills: { name: string; description?: string; path?: string }[]
 }
+
+/**
+ * An MCP server an agent's program has: its name; why it gives the agent no tools, when it does not: it needs the
+ * person's login, or it failed to connect; and what the agent always reads of the server's own `instructions`, when it
+ * has some and the program keeps them.
+ */
+export interface LoadedServer {
+  name: string
+  without?: 'login' | 'connection'
+  instructions?: string
+}
+
+/** Why a server gives the agent no tools, in words. */
+const WITHOUT = { login: 'not connected: it needs a login', connection: 'it failed to connect' }
 
 /** What an agent's program loaded, as its driver says it. */
 export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
@@ -21,7 +35,7 @@ export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
  * prompt, and `later` the instruction files its program reads only once the agent works where they apply, as globs of
  * git's: the project's, less the ones loaded already. A file's text, a `SKILL.md`'s too, is the one it had at the process's
  * first event: its program read it as it started, and what the agent writes there since is for the next process. A
- * `SKILL.md`'s is kept on this computer (`skill-files.ts`), and the event only names it.
+ * `SKILL.md`'s is kept on this computer (`skill-files.ts`), and the event only names it. Every group is said, an empty one too.
  */
 export function loadedEvents({ cwd, system, later }: { cwd: string; system?: string | undefined; later: readonly string[] }): (loaded: Loaded) => LoadedEvent {
   const texts = new Map<string, string | undefined>()
@@ -30,27 +44,40 @@ export function loadedEvents({ cwd, system, later }: { cwd: string; system?: str
     const text = texts.get(path)
     return text !== undefined && text.trim() !== '' ? text : undefined
   }
-  const withText = (file: ListedFile, at: string): ListedFile => {
+  const fileAt = (name: string, at: string, note: string): GivenItem => {
     const text = textAt(at)
-    return text !== undefined ? { ...file, text } : file
+    return { name, note, ...(text !== undefined ? { text } : {}) }
   }
   return ({ files, servers, skills }) => {
-    const read = files.map(file => withText({ path: readablePath(file, cwd) }, file))
-    const readPaths = new Set(read.map(file => file.path))
+    const read = files.map(file => fileAt(readablePath(file, cwd), file, 'agent always reads it'))
+    const readPaths = new Set(read.map(file => file.name))
+    const unread = committed(later, cwd).filter(path => !readPaths.has(path))
     return {
       type: 'loaded',
-      files: [...read, ...committed(later, cwd).flatMap(path => (readPaths.has(path) ? [] : readLater(path, cwd).map(file => withText(file, join(cwd, path)))))],
-      // By name: a person looks for a server or a skill by its name, and a program names its servers as they start, in no
-      // order, which the log would keep as a change.
-      servers: [...servers].sort(byName),
-      skills: skills
-        .map(({ name, description, path }) => {
-          const text = path !== undefined ? textAt(path) : undefined
-          const said = description ?? (text !== undefined ? descriptionIn(text) : undefined)
-          const file = text !== undefined ? attempt(() => keepSkillFile(text)) : undefined
-          return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}), ...(file !== undefined ? { file } : {}) }
-        })
-        .sort(byName),
+      given: [
+        { label: 'Files', items: [...read, ...unread.flatMap(path => readLater(path, cwd).map(note => fileAt(path, join(cwd, path), note)))] },
+        {
+          label: 'MCP servers',
+          ...(servers.some(server => server.instructions !== undefined) ? { note: 'agent always reads the following MCP descriptions' } : {}),
+          // By name: a person looks for a server or a skill by its name, and a program names its servers as they start, in no
+          // order, which the log would keep as a change.
+          items: servers
+            .map(({ name, without, instructions }) => ({ name, ...(without !== undefined ? { note: WITHOUT[without] } : {}), ...(instructions !== undefined ? { text: instructions } : {}) }))
+            .sort(byName),
+        },
+        {
+          label: 'Skills',
+          note: 'agent always reads the following skill descriptions',
+          items: skills
+            .map(({ name, description, path }) => {
+              const text = path !== undefined ? textAt(path) : undefined
+              const said = (description ?? (text !== undefined ? descriptionIn(text) : undefined))?.trim()
+              const kept = text !== undefined ? attempt(() => keepSkillFile(text)) : undefined
+              return { name, ...(said !== undefined && said !== '' ? { text: said } : {}), ...(kept !== undefined ? { items: [{ name: 'SKILL.md', note: 'agent reads it only when it uses the skill', kept }] } : {}) }
+            })
+            .sort(byName),
+        },
+      ],
       ...(system !== undefined && system !== '' ? { system } : {}),
     }
   }
@@ -59,7 +86,7 @@ export function loadedEvents({ cwd, system, later }: { cwd: string; system?: str
 const byName = (a: { name: string }, b: { name: string }): number => a.name.localeCompare(b.name)
 
 /** `servers`, each with the instructions of it the agent read, as `said` has them by its name. */
-export function withInstructions(servers: readonly ListedServer[], said: (name: string) => string | undefined): ListedServer[] {
+export function withInstructions(servers: readonly LoadedServer[], said: (name: string) => string | undefined): LoadedServer[] {
   return servers.map(server => {
     const instructions = said(server.name)?.trim()
     return { ...server, ...(instructions !== undefined && instructions !== '' ? { instructions } : {}) }
@@ -70,27 +97,33 @@ export function withInstructions(servers: readonly ListedServer[], said: (name: 
  * `now`, with the texts it lacks and `was` has: a server's instructions, which the agent's program has only once the
  * server connected, some way into each turn, and a file's text, a skill's description or its `SKILL.md`, which could not be
  * read just then.
- * A text not there is one not read yet, never one that went. A server that gives the agent nothing (`without`) has none.
+ * A text not there is one not read yet, never one that went, as long as the thing's note is the same: a server that gives
+ * the agent nothing any more has none. A group's note on the texts of its items comes with them.
  */
 export function withKnownTexts(now: LoadedEvent, was: LoadedEvent): LoadedEvent {
-  const instructions = new Map(was.servers.map(server => [server.name, server.instructions]))
-  const skills = new Map(was.skills.map(skill => [skill.name, skill]))
-  const texts = new Map(was.files.map(file => [file.path, file.text]))
+  const groups = new Map(was.given.map(group => [group.label, group]))
   return {
     ...now,
-    files: now.files.map(file => {
-      const known = file.text ?? texts.get(file.path)
-      return known !== undefined ? { ...file, text: known } : file
+    given: now.given.map(group => {
+      const before = groups.get(group.label)
+      const known = new Map(before?.items.map(item => [item.name, item]))
+      const items = group.items.map(item => withKnownText(item, known.get(item.name)))
+      const note = group.note ?? (items.some(item => item.text !== undefined) ? before?.note : undefined)
+      return { label: group.label, ...(note !== undefined ? { note } : {}), items }
     }),
-    servers: now.servers.map(server => {
-      const known = server.without === undefined ? (server.instructions ?? instructions.get(server.name)) : undefined
-      return known !== undefined ? { ...server, instructions: known } : server
-    }),
-    skills: now.skills.map(({ name, description = skills.get(name)?.description, file = skills.get(name)?.file }) => ({
-      name,
-      ...(description !== undefined ? { description } : {}),
-      ...(file !== undefined ? { file } : {}),
-    })),
+  }
+}
+
+/** The fields in the order `loadedEvents` writes them: the log tells a change by the line's text. */
+function withKnownText({ name, note, text, kept, items }: GivenItem, was: GivenItem | undefined): GivenItem {
+  const known = was?.note === note ? was : undefined
+  const [saidText, under] = [text ?? known?.text, items ?? known?.items]
+  return {
+    name,
+    ...(note !== undefined ? { note } : {}),
+    ...(saidText !== undefined ? { text: saidText } : {}),
+    ...(kept !== undefined ? { kept } : {}),
+    ...(under !== undefined ? { items: under } : {}),
   }
 }
 
@@ -123,15 +156,15 @@ function committed(globs: readonly string[], cwd: string): string[] {
 }
 
 /**
- * A file the agent reads only once it works where it applies: in the folder it is in, or its `.claude` is; a rule of the
- * project's whole (`.claude/rules`), on what its front matter's `paths` match. One for the whole project that its program
- * did not read is none of the agent's.
+ * When the agent reads a file it has not read yet, in words: only once it works where the file applies, in the folder it
+ * is in, or its `.claude` is; a rule of the project's whole (`.claude/rules`), on what its front matter's `paths` match.
+ * None for one for the whole project that its program did not read: it is none of the agent's.
  */
-function readLater(path: string, cwd: string): ListedFile[] {
+function readLater(path: string, cwd: string): string[] {
   const folder = dirname(path).replace(/(^|\/)\.claude(\/rules(\/.*)?)?$/, '')
-  if (folder !== '' && folder !== '.') return [{ path, only: [`${folder}/`] }]
+  if (folder !== '' && folder !== '.') return [`agent reads it only if working inside \`${folder}/\``]
   const only = [frontMatterOf(join(cwd, path))['paths']].flat().filter(glob => typeof glob === 'string')
-  return only.length > 0 ? [{ path, only }] : []
+  return only.length > 0 ? [`agent reads it only if working ${only.every(glob => glob.endsWith('/')) ? 'inside' : 'on'} ${only.map(glob => `\`${glob}\``).join(' or ')}`] : []
 }
 
 /** The description a `SKILL.md`, `text`, gives its skill. */

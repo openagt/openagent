@@ -120,7 +120,7 @@ test('a window that cuts a turn comes with that turn\'s prompt, and none of its 
 })
 
 test('a window comes with what the agent had loaded last before it, so its first message says only what changed since', () => {
-  const loaded = (path: string): RunEvent => ({ kind: 'driver', event: { type: 'loaded', files: [{ path }], servers: [], skills: [] } })
+  const loaded = (path: string): RunEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: [{ name: path }] }] } })
   const log = [prompt('one'), loaded('a.md'), prompt('two'), loaded('b.md'), prompt('three'), loaded('c.md')]
   assert.deepEqual(windowOf(log, 4).earlier, [loaded('b.md')])
   assert.deepEqual(windowOf(log, 0).earlier, [])
