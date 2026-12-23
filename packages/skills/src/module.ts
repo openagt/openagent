@@ -1,9 +1,9 @@
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HARNESS_SKILL_DIRS, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
+import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
 import { type GitRunner, defineModule, RunOrder, sessionsHome, worksInFolder, type ModuleDefinition, type RunContext } from '@openagt/hooks'
-import { INSTALLED_SKILLS, installedInForce, installedSkillsFolder } from './installed.js'
+import { installedIn, installedInForce, installedSkillsFolder } from './installed.js'
 import { leavingOut } from './left-out.js'
 
 /**
@@ -21,8 +21,8 @@ import { leavingOut } from './left-out.js'
  * project's package manager rewrites on every install (`command-link.ts`).
  *
  * The skills installed on the computer (#2847) the run gets, by its profile's and its session's
- * picks over each one's default, are linked beside the modules' the same way: a module's skill of
- * a name, or the project's own, wins.
+ * picks over each one's default in its project, are linked beside the modules' the same way: a
+ * module's skill of a name, or the project's own, wins.
  *
  * Then the skills of the run's copies of other repositories (their own `.claude/skills` and
  * `.agents/skills`), linked beside them the same way, so the agent working on several repos has
@@ -54,7 +54,7 @@ async function linkSkills(ctx: RunContext, git: GitRunner, installed: string): P
 /** The installed skills the run gets, each linked to its folder in `folder`: one a module's skill already names is left to the module's. */
 async function installedLinks(ctx: RunContext, folder: string): Promise<SkillLink[]> {
   // Settings that cannot be read cost the run its installed skills alone, never the others.
-  const installed = await ctx.settings.get(INSTALLED_SKILLS).catch(() => [])
+  const installed = await installedIn(ctx.project, ctx.settings).catch(() => [])
   const taken = new Set(ctx.skills.map(skill => skill.name))
   return installedInForce(installed, ctx.options.skills?.installed)
     .filter(skill => !taken.has(skill.name) && existsSync(join(folder, skill.name, 'SKILL.md')))

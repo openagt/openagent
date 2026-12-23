@@ -47,7 +47,7 @@ export const RUN_SKILLS_DIR = AGENT_SKILLS_DIR[DEFAULT_AGENT]
 /** A skill's file inside its folder: its front matter may hold the skill's `schedule`. */
 export const SKILL_FILE = 'SKILL.md'
 
-/** How a run of a scheduled command ends on a machine where nobody picked: its pull request opened for review, which a person merges. */
+/** How a run of a scheduled command ends on a machine where nobody picked: its pull request opened. */
 export const DEFAULT_PUBLISH = 'pr'
 
 /** Runs of one command in flight at once, where neither its skill nor a person names a number. */

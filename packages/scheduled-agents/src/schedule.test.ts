@@ -351,7 +351,7 @@ test('a row may say a run takes the first of what its check lists, or all of it:
 
 test('a row may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of a row', () => {
   assert.equal(read('plan-tickets', skill('plan-tickets', 'schedule:\n  when: npx queue\n  finishes: Only updates tickets. It never opens a pull request.\n')).commands[0]?.finishes, 'Only updates tickets. It never opens a pull request.')
-  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request for review, or merges as its person picks')
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request, or merges as its person picks')
   for (const line of ['""', '"two\\nlines"', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  finishes: ${line}\n`)).unreadable[0]?.reason, 'finishes is one line of text', line)
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n  publish: merge\n')).unreadable[0]?.reason, 'unknown key publish')
 })

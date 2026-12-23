@@ -1,4 +1,4 @@
-import { newestFirst, parseDiary, parseRunCard, runCardFile, runDiaryFile, runIdOfFile, type AnyDiaryLine, type RunCard } from './record.js'
+import { newestFirst, parseDiary, parseRunCard, runCardFile, runDiaryFile, runIdOfFile, type AnyDiaryLine, type ListedRun, type RunCard } from './record.js'
 
 // Walking the runs of a project's data. A run is two files in the folder of the person it
 // is kept under, `<dir>/<person>/<id>.json` and `<id>.jsonl`; this module is the one place that
@@ -38,6 +38,24 @@ export async function findEntry(reader: RecordsReader, dir: string, id: string):
 /** A run's card, `undefined` when it does not parse. */
 export async function readCard(reader: RecordsReader, dir: string, run: RunEntry): Promise<RunCard | undefined> {
   return parseRunCard((await reader.read(`${dir}/${run.person}/${runCardFile(run.id)}`)) ?? '')
+}
+
+/** How many cards are read at a time: a project keeps every run it had, and a process may have only so many files open. */
+const READ_AT_ONCE = 64
+
+/**
+ * The card of every run under `dir`, newest first, each with the person it is kept under; one that
+ * does not parse is left out. Read many at a time: one after the other, each waits for a turn of a
+ * busy process, and a dashboard with 900 runs waited 2 seconds for its list (#3061).
+ */
+export async function readCards(reader: RecordsReader, dir: string): Promise<ListedRun[]> {
+  const entries = await runEntries(reader, dir)
+  const cards: ListedRun[] = []
+  for (let at = 0; at < entries.length; at += READ_AT_ONCE) {
+    const read = await Promise.all(entries.slice(at, at + READ_AT_ONCE).map(async run => ({ run, card: await readCard(reader, dir, run) })))
+    for (const { run, card } of read) if (card) cards.push({ ...card, person: run.person })
+  }
+  return cards
 }
 
 /** A run's diary, every line: `[]` for a run with no diary file. */

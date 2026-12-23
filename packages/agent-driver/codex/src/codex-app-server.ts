@@ -1,7 +1,7 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
-import { type AgentCliParser, type CliIo, type Loaded, conversationLines, withInstructions, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedServer } from '@openagt/hooks'
+import { type AgentCliParser, type CliIo, type Loaded, type LoadedServer, conversationLines, withInstructions, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
 // requests that open the conversation and start the turn, and what Codex sends back, turned into
@@ -293,7 +293,7 @@ export class CodexAppServerParser implements AgentCliParser {
   /** The agent's sub agents, by their threads. */
   private readonly subThreads = new Map<string, SubThread>()
   /** The MCP servers Codex started for the conversation, by name. */
-  private readonly servers = new Map<string, ListedServer>()
+  private readonly servers = new Map<string, LoadedServer>()
   /** What Codex loaded beside them, once it answered, and whether it was said. */
   private loaded: Omit<Loaded, 'servers'> | undefined
   private toldLoaded = false

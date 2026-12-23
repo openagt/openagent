@@ -299,7 +299,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return runEvents(placeOf(run.project), run.id, signal)
     },
 
-    skillFile: file => readSkillFile(file),
+    kept: name => readSkillFile(name),
   }
 }
 

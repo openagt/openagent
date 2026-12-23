@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, GraduationCap } from 'lucide-react'
 import {
   AlertDialog,
@@ -21,22 +21,26 @@ import {
   Textarea,
   cn,
   formatRelative,
+  inPlace,
   inWords,
   isUnreachable,
   useAction,
   useModuleHost,
   usePolled,
+  useProjectLabel,
   type UiProject,
   type UiSettingsProps,
 } from '@openagt/ui/module'
-import { readInstalled, readProjectSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, type InstalledSkill, type SkillStanding } from './calls.js'
+import { readInstalled, readProjectSkills, readStanding, sendInstall, sendRemove, sendSwitch, sendUpdate, SKILLS_SETTINGS, type ListedSkill, type SkillStanding } from './calls.js'
 
 // Settings › Skills (#2847, in Settings since #2917): the skills installed on this computer, which
 // every run of every project can get. A skill is installed from the address of its `SKILL.md` or its
 // folder on GitHub, or pasted; installing asks whether every agent gets it by default, which its
-// row's switch changes after. A profile and a session turn each one on or off over that, in the
-// gear's Skills line. A project's own skills are not listed here (#2884): that line lists them, in
-// the project. A row only says which projects have a skill of its name, which their runs get instead.
+// row's switch changes after. A project can differ, in its own Skills tab (`ProjectSkillsSettings.tsx`),
+// and the row names the ones that do (#3062). A profile and a session turn each one on or off over
+// that, in the gear's Skills line. A project's own skills are not listed here (#2884): that line
+// lists them, in the project. A row only says which projects have a skill of its name, which their
+// runs get instead.
 
 /** How often the entry reads again: a skill installed from another device, or a project's own of its name, shows within this. */
 const EVERY_MS = 15_000
@@ -46,9 +50,9 @@ const STANDING_EVERY_MS = 60_000
 
 export function SkillsSettings({ projects }: UiSettingsProps) {
   const host = useModuleHost()
-  const installed = usePolled<InstalledSkill[] | undefined>(() => readInstalled(host).then(answer => answer.skills), undefined, EVERY_MS, [], { remember: 'skills:installed' })
+  const installed = usePolled<ListedSkill[] | undefined>(() => readInstalled(host).then(answer => answer.skills), undefined, EVERY_MS, [], { remember: 'skills:installed' })
   return (
-    <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and the ones in its project’s repository.">
+    <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and the ones in its project’s repository. “Every agent” switches a skill for every project; a project can differ, in its own Skills tab.">
       {/* Over the list, so adding one takes no scrolling past the skills there are (#2957). */}
       <InstallForm again={installed.reload} />
       <Section title="Installed" {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}>
@@ -60,8 +64,8 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
   )
 }
 
-/** The installed skills, a row each: what it says of itself, where it came from and where that stands on its branch, the projects that have their own of its name, its default switch, Update and Remove. */
-function InstalledList({ skills, projects, again }: { skills: InstalledSkill[]; projects: UiProject[]; again: () => Promise<void> }) {
+/** The installed skills, a row each: what it says of itself, where it came from and where that stands on its branch, the projects where its switch differs, the ones that have their own of its name, its default switch, Update and Remove. */
+function InstalledList({ skills, projects, again }: { skills: ListedSkill[]; projects: UiProject[]; again: () => Promise<void> }) {
   const host = useModuleHost()
   // Each project with the names of its own skills: one that cannot be read has none to say, and takes nothing from the others.
   const { value: own } = usePolled<{ project: string; names: string[] }[]>(
@@ -81,14 +85,18 @@ function InstalledList({ skills, projects, again }: { skills: InstalledSkill[]; 
   return (
     <SettingsItems aria-label="Installed skills">
       {skills.map(skill => (
-        <InstalledRow key={skill.name} skill={skill} own={own.filter(({ names }) => names.includes(skill.name)).map(({ project }) => project)} again={again} />
+        <InstalledRow key={skill.name} skill={skill} differs={projects.filter(({ id }) => skill.differs.includes(id))} own={own.filter(({ names }) => names.includes(skill.name)).map(({ project }) => project)} again={again} />
       ))}
     </SettingsItems>
   )
 }
 
-/** `own`: the projects whose repository has a skill of this name, by their names: their runs get that one, which neither the switch nor Update changes. */
-function InstalledRow({ skill, own, again }: { skill: InstalledSkill; own: readonly string[]; again: () => Promise<void> }) {
+/**
+ * `differs`: the projects that have it the other way than its switch says. `own`: the projects whose
+ * repository has a skill of this name, by their names: their runs get that one, which neither the
+ * switch nor Update changes.
+ */
+function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; differs: readonly UiProject[]; own: readonly string[]; again: () => Promise<void> }) {
   const host = useModuleHost()
   const switching = useAction()
   const updating = useAction()
@@ -105,6 +113,7 @@ function InstalledRow({ skill, own, again }: { skill: InstalledSkill; own: reado
       {standing?.newest && <CheckCircle2 role="img" aria-label={`Up to date with ${standing.branch}`} className="mr-1 inline size-3.5 align-text-bottom text-success" />}
       {`${source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`}
     </>,
+    ...(differs.length > 0 ? [{ fact: <Differs on={!skill.on} projects={differs} />, className: 'whitespace-normal' }] : []),
     ...(own.length > 0 ? [{ fact: `${inWords(own)} ${own.length === 1 ? 'uses its own copy' : 'use their own copies'}`, className: 'whitespace-normal' }] : []),
     // Said in words only where no check says it: for a tag, or where GitHub does not say where the commit stands.
     ...(upToDate !== undefined && !standing?.newest ? [`Already up to date with ${upToDate}`] : []),
@@ -164,6 +173,25 @@ function InstalledRow({ skill, own, again }: { skill: InstalledSkill; own: reado
         </span>
       }
     />
+  )
+}
+
+/** The projects that have a skill the other way than every project, each a link to its Skills tab: "On in alpha, beta". */
+function Differs({ on, projects }: { on: boolean; projects: readonly UiProject[] }) {
+  const host = useModuleHost()
+  const label = useProjectLabel()
+  return (
+    <>
+      {on ? 'On in ' : 'Off in '}
+      {projects.map(({ id, name }, at) => (
+        <Fragment key={id}>
+          {at > 0 && ', '}
+          <a href={host.settingsHref(SKILLS_SETTINGS, id)} onClick={inPlace(() => host.openSettings(SKILLS_SETTINGS, id))} className="underline underline-offset-2 hover:text-foreground">
+            {label(id, name)}
+          </a>
+        </Fragment>
+      ))}
+    </>
   )
 }
 
@@ -264,7 +292,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
           <AlertDialog.Popup data-overlay="question" finalFocus={given ? undefined : how === 'address' ? addressField : textField} className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
             <AlertDialog.Title className="text-base font-semibold">Apply it to every agent by default?</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-              Yes: every run gets it, unless its profile or its session turns it off. No: no run gets it until a profile or a session turns it on. The switch on its row changes this later.
+              Yes: every run gets it, unless its project, its profile or its session turns it off. No: no run gets it until a project, a profile or a session turns it on. The switch on its row changes this later.
             </AlertDialog.Description>
             {installing.error && <p role="alert" className="mt-2 text-xs text-danger">{installing.error}</p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>
