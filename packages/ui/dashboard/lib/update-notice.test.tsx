@@ -123,7 +123,7 @@ describe('the update notice', () => {
   test('the updates out are counted, OpenAgent one however many commits behind, and what runs is named; all is up to date once OpenAgent and every module say so (#2755)', async () => {
     const codex = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'agent-driver' }
     const upToDate = vi.fn(async () => false)
-    const modules = mountedOf({ views: { 'settings.updates': [{ place: 'settings.updates', id: 'agents', label: 'Coding agents', upToDate, View: () => null, package: '@openagt/agent-driver', projects: [], computer: true }] } })
+    const modules = mountedOf({ views: { 'settings.section': [{ place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate, View: () => null, package: '@openagt/agent-driver', projects: [], computer: true }] } })
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, name: 'main~3', state: { step: 'available', to: NEXT, behind: 3, at: '2026-12-09T10:00:00Z' } })
     onAttention.mockResolvedValue({ items: [codex], whole: true })
     const { result, rerender } = renderHook(({ loaded }) => useNotice(false, { ...modules, loaded }), { initialProps: { loaded: true } })

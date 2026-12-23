@@ -7,7 +7,7 @@ test("the module adds Settings › Skills, among the person's and this computer'
   const views = skills.hooks['ui.view'] ?? []
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['settings.section skills', 'composer.control skills'])
   const [entry, control] = views
-  expect(entry?.place === 'settings.section' && [entry.title, entry.order, entry.person]).toEqual(['Skills', 46, true])
+  expect(entry).toMatchObject({ title: 'Skills', order: 46, person: true })
   expect(control?.place === 'composer.control' && [control.at, control.order]).toEqual(['setup', 20])
 })
 

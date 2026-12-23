@@ -241,7 +241,7 @@ export interface UiPromptSaveProps {
  */
 export const PROJECT_SETTINGS = 'project'
 
-/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own: `openSettings(ACCOUNTS_SETTINGS)`. */
+/** The Settings entry of every account OpenAgent's work goes as, the dashboard's own, with the modules' parts (`settings.section` in it): `openSettings(ACCOUNTS_SETTINGS)`. */
 export const ACCOUNTS_SETTINGS = 'accounts'
 
 /** The Settings entry of Team mode, the dashboard's own: `openSettings(TEAM_SETTINGS)`. */
@@ -253,12 +253,68 @@ export const TEAM_SETTINGS = 'team'
  */
 export const PLUGINS_SETTINGS = 'plugins'
 
-/** The Settings entry of every update of what is on this computer, the dashboard's own, with the modules' parts (`settings.updates`): `openSettings(UPDATES_SETTINGS)`. */
+/** The Settings entry of every update of what is on this computer, the dashboard's own, with the modules' parts (`settings.section` in it): `openSettings(UPDATES_SETTINGS)`. */
 export const UPDATES_SETTINGS = 'updates'
 
-/** What a Settings entry is given: the projects whose settings it shows and saves. */
+/** What both an entry of Settings and a part of one say of themselves. */
+interface UiSettingsNamed {
+  /** Which this is among the module's own: the shell's key, and an entry's name in the address (`/settings/<id>`). */
+  id: string
+  /** Its name: an entry's in the list, a part's in the line one that failed says. */
+  title: string
+  /**
+   * Its place among the entries of its group, or the parts of its entry, lower first; 50 when
+   * unsaid, ties by package name. Among the person's and this computer's entries, the dashboard's
+   * own stand at 20 to 80.
+   */
+  order?: number
+}
+
+/** An entry in Settings: the module's own settings. */
+export interface UiSettingsEntry extends UiSettingsNamed {
+  in?: undefined
+  icon: UiIcon
+  /**
+   * A module of the computer's entry about each project (projects' General): a tab of every
+   * project's page, drawn for that project.
+   */
+  project?: true
+  /**
+   * The entry is no project's, though its package is a project's: the person's (github's users
+   * and organizations, kept in the person's own folder) or this computer's (skills' installed
+   * skills): listed among the person's and this computer's entries, drawn for every project
+   * that has the package.
+   */
+  person?: true
+}
+
+/** A part of one of the dashboard's own entries, which `in` names by its id. */
+export type UiSettingsPart = UiSettingsNamed &
+  (
+    | {
+        /** Accounts, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
+        in: typeof ACCOUNTS_SETTINGS
+      }
+    | {
+        /**
+         * Updates, under OpenAgent's own card: what the module keeps up to date on this computer (the
+         * coding agents), each with its version and, behind, its press. The ones behind are counted on
+         * Settings' Updates row by the module's notes that are an `update` (`app.attention`). A module
+         * of this computer's alone.
+         */
+        in: typeof UPDATES_SETTINGS
+        /**
+         * Whether everything it lists is known to be at its newest version: the Updates row says all
+         * is up to date only once every part does. Asked in the background as the page loads, every
+         * ten minutes, and as an update comes or goes: keep the answer where finding it out is slow.
+         */
+        upToDate(host: UiHost): Promise<boolean>
+      }
+  )
+
+/** What an entry of Settings, or a part of one, is given: the projects whose settings it shows and saves. */
 export interface UiSettingsProps {
-  /** The project the entry is drawn for, a project's page's tab: its one project; for an entry of the person's or the computer's, the projects that have its package. */
+  /** The project the entry is drawn for, a project's page's tab: its one project; for an entry of the person's or the computer's, and for a part, the projects that have its package. */
   projects: UiProject[]
   /** A page inside the entry to open, by what the entry knows it as. */
   item?: string
@@ -513,68 +569,8 @@ export interface ViewPlaces {
     }
     props: UiPromptSaveProps
   }
-  /** An entry in Settings: the module's own settings. */
-  'settings.section': {
-    entry: {
-      /** Which entry this is: the shell's key, and its name in the address (`/settings/<id>`). */
-      id: string
-      title: string
-      icon: UiIcon
-      /**
-       * Its place among the entries of its group, lower first; 50 when unsaid, ties by package name.
-       * Among the person's and this computer's, the dashboard's own stand at 20 to 80.
-       */
-      order?: number
-      /**
-       * A module of the computer's entry about each project (projects' General): a tab of every
-       * project's page, drawn for that project.
-       */
-      project?: true
-      /**
-       * The entry is no project's, though its package is a project's: the person's (github's users
-       * and organizations, kept in the person's own folder) or this computer's (skills' installed
-       * skills): listed among the person's and this computer's entries, drawn for every project
-       * that has the package.
-       */
-      person?: true
-    }
-    props: UiSettingsProps
-  }
-  /**
-   * A part of Settings › Updates, under OpenAgent's own card: what the module keeps up to date on
-   * this computer (the coding agents), each with its version and, behind, its press. The ones behind
-   * are counted on Settings' Updates row by the module's notes that are an `update`
-   * (`app.attention`). A module of this computer's alone.
-   */
-  'settings.updates': {
-    entry: {
-      /** Which part this is among the module's own, for the shell's key. */
-      id: string
-      /** Its name, in the line a part that failed says. */
-      label: string
-      /** Its place among every module's parts, lower first; 50 when unsaid, ties by package name. */
-      order?: number
-      /**
-       * Whether everything it lists is known to be at its newest version: the Updates row says all
-       * is up to date only once every part does. Asked in the background as the page loads, every
-       * ten minutes, and as an update comes or goes: keep the answer where finding it out is slow.
-       */
-      upToDate(host: UiHost): Promise<boolean>
-    }
-    props: Record<string, never>
-  }
-  /** A part of the Accounts page, which lists every account OpenAgent's work goes as: the accounts the module adds, and what they reach. */
-  'accounts.section': {
-    entry: {
-      /** Which part this is among the module's own, for the shell's key. */
-      id: string
-      /** Its name, in the line a part that failed says. */
-      label: string
-      /** Its place among every module's parts, lower first; 50 when unsaid, ties by package name. */
-      order?: number
-    }
-    props: Record<string, never>
-  }
+  /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
+  'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
   'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
