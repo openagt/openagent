@@ -3,7 +3,7 @@ import { IMAGES_ROUTE } from './image-bounds.js'
 import { imageMediaType, isImageName, readImage } from './images.js'
 
 /**
- * The images kept on this computer, for a message box's tile and the chat's (`composer.images`'
+ * The images kept on this computer, for a message box's tile and the chat's (`composer.attachments`'
  * `src`): `GET /_images/<name>`, by its name only, which is its content's hash, so it never changes
  * and is cached for good, and only a page that was shown the image's name can ask for it. A request
  * the browser says another site's page sent is refused: such a page cannot show the image either.

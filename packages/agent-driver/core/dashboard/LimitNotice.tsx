@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Hourglass } from 'lucide-react'
 import { limitWindowWords } from '@openagt/hooks'
-import { Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiRunNoticeProps } from '@openagt/ui/module'
+import { Button, formatResetMoment, rpcClient, usePolled, useModuleHost, type UiChatPartProps } from '@openagt/ui/module'
 
 // The strip above the chat of a session its coding agent's usage limit stopped: which limit, when
 // it resets, and one press that has the session go on from where it stopped, once it can — at the
@@ -26,11 +26,11 @@ function inWords(until: number, now: number): string {
 }
 
 /** The strip, on a session of this computer's that has ended; nothing on one at work, or of another host. */
-export function LimitNotice({ host, ...run }: UiRunNoticeProps) {
-  return host === undefined && !run.working ? <Stopped {...run} /> : null
+export function LimitNotice({ host, ended, projectId, agentId }: UiChatPartProps) {
+  return host === undefined && ended ? <Stopped projectId={projectId} agentId={agentId} /> : null
 }
 
-function Stopped({ projectId, agentId }: Omit<UiRunNoticeProps, 'host' | 'working'>) {
+function Stopped({ projectId, agentId }: Pick<UiChatPartProps, 'projectId' | 'agentId'>) {
   const server = rpcClient<typeof import('../src/server.js')>(useModuleHost())
   const { value: stop, reload } = usePolled(() => server.limitStop(projectId, { agentId }).catch(() => null), null, EVERY_MS, [projectId, agentId])
   const [now, setNow] = useState(Date.now)

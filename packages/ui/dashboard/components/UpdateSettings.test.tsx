@@ -378,7 +378,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
 })
 
 test("under OpenAgent's, each module's part: what it keeps up to date on this computer, with no package of OpenAgent's to update too", async () => {
-  const modules = mountedOf({ views: { 'settings.updates': [{ place: 'settings.updates', id: 'agents', label: 'Coding agents', upToDate: async () => true, View: () => <p>The coding agents’ versions</p>, package: '@openagt/agent-driver', projects: [], computer: true }] } })
+  const modules = mountedOf({ views: { 'settings.section': [{ place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: async () => true, View: () => <p>The coding agents’ versions</p>, package: '@openagt/agent-driver', projects: [], computer: true }] } })
   const page = () =>
     render(
       <ModulesContext.Provider value={modules}>

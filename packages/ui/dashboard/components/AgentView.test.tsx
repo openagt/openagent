@@ -5,7 +5,7 @@ import { continuationPrompt, type RunEvent } from '@openagt/hooks'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { questionCard } from '../test-utils.js'
 import { forgetRemembered } from '../lib/use-async.js'
-import type { UiRunNoticeProps, UiWorkProps } from '../module/index.js'
+import type { UiChatPartProps } from '../module/index.js'
 
 const onAgent = vi.fn(async () => [] as unknown)
 const onBridgeQuestion = vi.fn(async () => null as unknown)
@@ -117,12 +117,12 @@ const view = (over: Partial<Parameters<typeof AgentView>[0]> = {}) => (
   <AgentView projectId="p1" agentId="run-1" events={LIVE_EVENTS} live={false} files={[]} {...over} />
 )
 
-/** A module's row of the session's work (`chat.work`), saying what the view told it. */
-const Work = ({ agentId, working, ended, saving, projectName, pr }: UiWorkProps) => (
+/** A module's row of the session's work (`chat.part` at `work`), saying what the view told it. */
+const Work = ({ agentId, working, ended, saving, projectName, pr }: UiChatPartProps) => (
   <div data-testid="work-row" data-agent={agentId} data-working={String(working)} data-ended={String(ended)} data-saving={String(saving)} data-project={projectName ?? ''} data-pr={pr ? `${pr.number} ${pr.state ?? ''} ${pr.title ?? ''}` : ''} />
 )
-const WORK: MountedView<'chat.work'> = { place: 'chat.work', id: 'project', View: Work, package: '@openagt/git-branches', projects: ['p1'] }
-const withWork = (ui: ReactNode) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.work': [WORK] } })}>{ui}</ModulesContext.Provider>
+const WORK: MountedView<'chat.part'> = { place: 'chat.part', at: 'work', id: 'project', View: Work, package: '@openagt/git-branches', projects: ['p1'] }
+const withWork = (ui: ReactNode) => <ModulesContext.Provider value={mountedOf({ views: { 'chat.part': [WORK] } })}>{ui}</ModulesContext.Provider>
 /** The row the module drew in the Activity panel's Changes (the line above the box draws the same rows). */
 const row = () => within(screen.getByRole('region', { name: 'Changes' })).getByTestId('work-row').dataset
 
@@ -436,9 +436,9 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
 })
 
 describe("a strip above the chat, a module's word on the run (#2394)", () => {
-  const Notice = ({ agentId, working, host }: UiRunNoticeProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
+  const Notice = ({ agentId, working, host }: UiChatPartProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
   const withNotice = (ui: ReactNode, projects = ['p1']) => {
-    const modules = mountedOf({ views: { 'chat.notice': [{ place: 'chat.notice', id: 'actions-run', View: Notice, package: '@openagt/host-github-actions', projects }] } })
+    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@openagt/host-github-actions', projects }] } })
     return <ModulesContext.Provider value={modules}>{ui}</ModulesContext.Provider>
   }
 
@@ -446,7 +446,7 @@ describe("a strip above the chat, a module's word on the run (#2394)", () => {
     render(withNotice(view({ live: true, target: 'actions' })))
     expect(screen.getByText('notice run-1 true actions')).toBeTruthy()
     cleanup()
-    render(withNotice(view({ live: false })))
+    render(withNotice(view({ live: false, events: [] })))
     expect(screen.getByText('notice run-1 false here'), "a run on this computer is on no host").toBeTruthy()
   })
 

@@ -2,7 +2,7 @@ import { Check, MessageSquare } from 'lucide-react'
 import { ActivityPart, EnvironmentRow, HoverDetails, rpcClient, useModuleHost, usePolled, type UiRunProps } from '@openagt/ui/module'
 import type { OwedLine } from '../src/server.js'
 
-// What the session's run owes on GitHub, in its Activity panel (`chat.activity`): each comment
+// What the session's run owes on GitHub, in its Activity panel (`chat.part` at `activity`): each comment
 // OpenAgent handed it, open or answered, oldest first, each opening the comment on GitHub. Nothing
 // when it was handed none.
 

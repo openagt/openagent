@@ -1,5 +1,4 @@
-import type { UiCommand } from '../module/index.js'
-import type { OfferedPrompt } from '../lib/use-prompts.js'
+import type { MenuEntry } from '../lib/use-menu-entries.js'
 import { FileText, Paperclip, Plus, X } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { IN_BOX } from '../lib/in-box.js'
@@ -17,39 +16,38 @@ import {
   DropdownMenuSeparator,
 } from './ui/dropdown-menu.js'
 
-/** One of the commands the modules offer the box (`composer.commands`). */
-export type CommandEntry = UiCommand
-
 // The visible face of what a project can be asked to do (#948, #1774): its commands, and the
-// prompts a person saved, which the modules at `composer.prompts` offer (#2394). Loading used to
+// prompts a person saved, all entries the modules at `composer.menu` offer (#2394). Loading used to
 // live only behind typing `/` in the editor, which gave a first-time user no sign that any exist.
 // This button is the one surface that loads, saves, and deletes; the `/` menu stays as the fast
 // path for those who know it.
-/** One saved prompt's row: click loads it, the X or the Delete key deletes it. */
-function SavedPromptRow({
-  prompt,
+
+/** The row of an entry that can be deleted, a saved prompt's: click loads it, the X or the Delete key deletes it. */
+function RemovableRow({
+  entry,
   busy,
   onLoad,
   onDelete,
 }: {
-  prompt: OfferedPrompt
+  entry: MenuEntry
   busy: boolean
   onLoad: (text: string, label: string) => void
-  onDelete: (prompt: OfferedPrompt) => void
+  onDelete: (entry: MenuEntry) => void
 }) {
   return (
     <DropdownMenuItem
-      disabled={busy}
-      onClick={() => onLoad(prompt.text, prompt.label)}
+      disabled={busy || entry.waiting !== undefined}
+      title={entry.description}
+      onClick={() => onLoad(entry.text, entry.label)}
       onKeyDown={e => {
         if (!pressed(e, 'deletePrompt')) return
         e.preventDefault()
-        onDelete(prompt)
+        onDelete(entry)
       }}
       aria-keyshortcuts="Delete"
       className="items-center gap-2"
     >
-      <span className="flex-1 truncate">{prompt.label}</span>
+      <span className="flex-1 truncate">{entry.label}</span>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -59,31 +57,47 @@ function SavedPromptRow({
               onClick={e => {
                 // Delete, not load — keep the row's own click out of it.
                 e.stopPropagation()
-                onDelete(prompt)
+                onDelete(entry)
               }}
-              aria-label={`Delete saved prompt ${prompt.label}`}
+              aria-label={`Delete saved prompt ${entry.label}`}
               className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-danger"
             />
           }
         >
           <X className="h-3.5 w-3.5" aria-hidden />
         </TooltipTrigger>
-        <TooltipContent>Delete &quot;{prompt.label}&quot;</TooltipContent>
+        <TooltipContent>Delete &quot;{entry.label}&quot;</TooltipContent>
       </Tooltip>
     </DropdownMenuItem>
   )
 }
 
-/** The prompts in groups, by whose they are, in the order the first of each comes. */
-function grouped(prompts: readonly OfferedPrompt[]): [string, OfferedPrompt[]][] {
-  const groups = new Map<string, OfferedPrompt[]>()
-  for (const prompt of prompts) groups.set(prompt.group, [...(groups.get(prompt.group) ?? []), prompt])
+/** The row of any other entry, a command's: click loads it. */
+function EntryRow({ entry, busy, onLoad }: { entry: MenuEntry; busy: boolean; onLoad: (text: string, label: string) => void }) {
+  // A skill written into the folder and not yet on the branch agents start from: an agent started now does not have its command.
+  const itemProps = { disabled: busy || entry.waiting !== undefined, onClick: () => onLoad(entry.text, entry.label), className: 'items-start' }
+  const label = <OptionLabel label={entry.label} {...(entry.waiting !== undefined ? { description: `waiting to reach ${entry.waiting}` } : {})} />
+  if (!entry.description) return <DropdownMenuItem {...itemProps}>{label}</DropdownMenuItem>
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<DropdownMenuItem {...itemProps} />}>{label}</TooltipTrigger>
+      <TooltipContent className="max-w-[22rem]">{entry.description}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** What the entries that name no group are listed under. */
+const COMMANDS = 'Commands'
+
+/** The entries in groups, the commands (the ones that name no group) first, there with none too, then each group in the order the first of it comes. */
+function grouped(entries: readonly MenuEntry[]): [string, MenuEntry[]][] {
+  const groups = new Map<string, MenuEntry[]>([[COMMANDS, []]])
+  for (const entry of entries) groups.set(entry.group ?? COMMANDS, [...(groups.get(entry.group ?? COMMANDS) ?? []), entry])
   return [...groups]
 }
 
 export function CommandsMenu({
-  commands,
-  prompts,
+  entries,
   busy,
   onLoad,
   onNew,
@@ -91,16 +105,15 @@ export function CommandsMenu({
   onAddFiles,
   onAddFile,
 }: {
-  commands: CommandEntry[]
-  /** The saved prompts the box offers: each group of them is a part of the menu. */
-  prompts: readonly OfferedPrompt[]
+  /** What the box offers: the commands, and each group of the others, are a part of the menu each. */
+  entries: readonly MenuEntry[]
   busy: boolean
-  /** Load a text into the editor: a command as `/<name> `, a saved prompt verbatim. */
+  /** Load an entry's text into the editor, verbatim. */
   onLoad: (text: string, label: string) => void
   /** Open the panel that saves what the box holds; absent where none is there. */
   onNew?: (() => void) | undefined
-  /** Delete a saved prompt. */
-  onDelete: (prompt: OfferedPrompt) => void
+  /** Delete an entry that can be. */
+  onDelete: (entry: MenuEntry) => void
   /** Add files or photos from this computer, where the box takes images or any file. */
   onAddFiles?: (() => void) | undefined
   /** Point at a file of the project: the box's `#` menu, with the project's name. */
@@ -147,38 +160,15 @@ export function CommandsMenu({
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Commands</DropdownMenuLabel>
-          {commands.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">This project has no commands.</div>}
-          {commands.map(c => {
-            // A skill written into the folder and not yet on the branch agents start from: an agent started now does not have its command.
-            const itemProps = {
-              disabled: busy || c.waiting !== undefined,
-              onClick: () => onLoad(`/${c.name} `, `/${c.name}`),
-              className: 'items-start',
-            }
-            const label = <OptionLabel label={`/${c.name}`} {...(c.waiting !== undefined ? { description: `waiting to reach ${c.waiting}` } : {})} />
-            if (!c.description)
-              return (
-                <DropdownMenuItem key={c.name} {...itemProps}>
-                  {label}
-                </DropdownMenuItem>
-              )
-            return (
-              <Tooltip key={c.name}>
-                <TooltipTrigger render={<DropdownMenuItem {...itemProps} />}>{label}</TooltipTrigger>
-                <TooltipContent className="max-w-[22rem]">{c.description}</TooltipContent>
-              </Tooltip>
-            )
-          })}
-        </DropdownMenuGroup>
-        {grouped(prompts).map(([group, saved]) => (
+        {grouped(entries).map(([group, listed]) => (
           <DropdownMenuGroup key={group}>
-            <DropdownMenuSeparator />
+            {group !== COMMANDS && <DropdownMenuSeparator />}
             <DropdownMenuLabel>{group}</DropdownMenuLabel>
-            {saved.map(prompt => (
-              <SavedPromptRow key={`${prompt.package} ${prompt.id}`} prompt={prompt} busy={busy} onLoad={onLoad} onDelete={onDelete} />
-            ))}
+            {listed.length === 0 && <div className="px-2 py-1.5 text-xs text-muted-foreground">This project has no commands.</div>}
+            {listed.map(entry => {
+              const key = `${entry.from} ${entry.id}`
+              return entry.removable ? <RemovableRow key={key} entry={entry} busy={busy} onLoad={onLoad} onDelete={onDelete} /> : <EntryRow key={key} entry={entry} busy={busy} onLoad={onLoad} />
+            })}
           </DropdownMenuGroup>
         ))}
         {onNew && (
