@@ -1,13 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from '@openagt/github'
 import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun, workOnIssue } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
-import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHooks, type AppContext, type ProjectRef, type RunContext } from '@openagt/hooks'
@@ -267,4 +266,20 @@ test("a conflict or a red check being fixed is said on the pull request in one c
   assert.match(FIX_COMMENT_ASK, /Only when you had to choose something[^.]*, add one line saying what you chose\./)
   assert.match(FIX_COMMENT_ASK, /One you cannot fix: that line says what is stuck and that it is left for a person\./)
   assert.match(skill, /never an edit of an earlier one[^\n]*The one exception is the comment you say a fix of a conflict or a red check in/)
+})
+
+test("a comment the reply check missed waits on the person, on its project, with the press that opens it; a launcher's box is told nothing of it (#3040)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'auto-reply-missed-'))
+  try {
+    const word = { id: 'IC_1', url: 'https://github.com/o/r/issues/7#issuecomment-1', by: 'rom', at: new Date().toISOString(), on: '#7', why: 'No session was started for it' }
+    await mkdir(join(dir, '.git', 'openagent'), { recursive: true })
+    await writeFile(join(dir, '.git', 'openagent', 'replies.json'), JSON.stringify({ etags: {}, check: { from: 0, at: 0, left: [], missed: [word] } }))
+    const attention = replies.hooks['app.attention']!
+    const app = {} as AppContext
+    const project: ProjectRef = { id: 'p', name: 'p', dir }
+    assert.deepEqual(await attention({ project }, app), [{ kind: 'waiting', scope: 'project', id: word.url, words: 'Comment missed', title: "@rom's comment on #7", detail: word.why, since: word.at, fix: { label: 'Open comment', href: word.url } }])
+    assert.deepEqual(await attention({ project, options: {} }, app), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

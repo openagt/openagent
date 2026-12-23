@@ -5,9 +5,10 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { ANSWER_ISSUE, REPLY, forgetLooks, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
+import { missedItems } from './missed.js'
+import { ANSWER_ISSUE, REPLY, forgetLooks, missedWords, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
-import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { LOOK_EVERY_MS, lookUnheard, missedOff, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, its callers' and their teammates' next words where it was called, and maintainers' words on every thread it opened, works on or wrote on, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
@@ -88,6 +89,9 @@ async function everyRun(app: AppContext): Promise<PlacedRun[]> {
   return each.flat()
 }
 
+/** Where the watcher keeps what it heard: in the sessions home. */
+const heardAt = (): string => join(sessionsHome(), OPENAGENT_DIR, 'github-auto-reply', 'unheard.json')
+
 /** The watcher's hands on this machine: its accounts' notifications, and its runs, of every project and none. */
 export function unheardDeps(app: AppContext): UnheardDeps {
   const home = sessionsHome()
@@ -121,7 +125,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     },
     owed: run => owedPath(run.home, run.card.id),
     owedFor: (thread, account) => owedForPath(home, thread, account),
-    keptAt: join(home, OPENAGENT_DIR, 'github-auto-reply', 'unheard.json'),
+    keptAt: heardAt(),
     log: line => console.log(line),
   }
 }
@@ -160,7 +164,8 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
  * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
- * what they write there on a thread the account opened, or wrote on, whose session is not found (#3035, #3037).
+ * what they write there on a thread the account opened, or wrote on, whose session is not found (#3035, #3037). A comment
+ * the checks missed waits on the person (`missed.ts`, #3040).
  */
 export default defineModule({
   name: PLUGIN,
@@ -177,6 +182,8 @@ export default defineModule({
       { order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments },
       { order: RunOrder.CONTEXT, name: "put 🚀 on the issue an answer-issue run answers, and on its opener's comments", run: ctx => workOnIssue(ctx) },
     ],
+    // A comment that reached no agent is a bug, said where the person looks, with a notification: never handed late (#3040).
+    'app.attention': async ({ project, options }) => (options !== undefined ? [] : project === undefined ? missedItems(await missedOff(heardAt()), 'computer') : missedItems(await missedWords(project.dir), 'project')),
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
   },
 })
