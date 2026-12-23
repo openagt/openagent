@@ -60,7 +60,7 @@ import { owe, readOwed, updateOwed } from './owed.js'
  * read state, which a person reading the account's inbox changes (#2758's was read already).
  *
  * Every five minutes, a second check asks GitHub which of the last day's words there have no 👀,
- * whatever was kept as heard, and says them to the person as missed, or in the log why they rightly
+ * whatever was kept as heard, and says in the log which were missed, and why the others rightly
  * reach no agent ({@link checkAs}, #3037, #3040), as `missed.ts` does for a project's repository.
  */
 
@@ -340,12 +340,6 @@ async function readKept(path: string): Promise<Kept> {
   return { accounts }
 }
 
-/** The words the last second check of each account found missed, off this machine's projects, those of the last day: `path` is where the watcher keeps what it heard. */
-export async function missedOff(path: string, now = Date.now()): Promise<MissedWord[]> {
-  const missed = Object.values((await readKept(path)).accounts).flatMap(one => one.check?.missed ?? [])
-  return missed.filter((word, i) => Date.parse(word.at) > now - LOST_MS && missed.findIndex(other => other.id === word.id) === i)
-}
-
 async function writeKept(path: string, kept: Kept): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   const writing = `${path}.${process.pid}-${Date.now()}`
@@ -464,8 +458,8 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
 /**
  * The second check of one account (#3037), every {@link CHECK_EVERY_MS}: the words of OpenAgent's people, over
  * {@link MISSED_AFTER_MS} old and of the last day, on the threads the account takes part in, that have no 👀 on GitHub,
- * whatever the looks kept of them. Each is a failure of the looks, said to the person as missed and in the log, and handed
- * to nobody (#3040); one that rightly reaches no agent is in the log alone with why, once. The words from before its first
+ * whatever the looks kept of them. Each is a failure of the looks, kept as missed, said in the log once, and handed to nobody
+ * (#3040); one that rightly reaches no agent is in the log too with why, once. The words from before its first
  * look are left. A failure to ask is said in the log, and the next check asks again.
  */
 async function checkAs(account: string, was: KeptAccount, { deps, now, people, covered, log }: Look): Promise<KeptAccount> {

@@ -8,7 +8,7 @@ import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU } from './replies.js'
 import { readOwed } from './owed.js'
 import { sessionsLinked } from './opener.js'
-import { lookUnheard, missedOff, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { lookUnheard, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 // What people write to an agent account on a repository no project here reads (#2758, #2770): heard by
 // the account's notifications, a session with no project started for a ping, every word on a thread a
@@ -659,12 +659,16 @@ test('a word on an open thread the account only wrote on, its session not found,
   }
 })
 
-test("a word the looks never heard, or took as heard and handed to nobody, is missed five minutes on: it waits on the person until it has a 👀, said once in the log, and is handed to no session (#3040)", async () => {
+/** The words the second check keeps as missed, of every account. */
+const keptMissed = async (path: string): Promise<unknown[]> =>
+  Object.values((JSON.parse(await readFile(path, 'utf8')) as { accounts: Record<string, { check?: { missed: unknown[] } }> }).accounts).flatMap(one => one.check?.missed ?? [])
+
+test("a word the looks never heard, or took as heard and handed to nobody, is missed five minutes on: it is kept as missed until it has a 👀, said once in the log, and is handed to no session (#3040)", async () => {
   const lines: string[] = []
   const talk = words('C1', 'brillout', 'Why?')
   const world: World = { ...PING, notifications: [], comments: [talk], history: [wrote('https://box.example'), talk] }
   const f = await fixture(world, { runs: async () => [session('done')], log: line => void lines.push(line) })
-  const missed = () => missedOff(f.deps.keptAt, Date.parse('2026-12-12T10:07:00Z'))
+  const missed = () => keptMissed(f.deps.keptAt)
   try {
     // GitHub did not list the thread as the word was written, nor for the looks after.
     await f.looks()
@@ -712,7 +716,7 @@ test('a 👀 GitHub refused is put again at the next look, with nothing handed t
       nobody.at(at)
       await nobody.again()
     }
-    assert.deepEqual([nobody.started, nobody.eyed(), await missedOff(nobody.deps.keptAt, Date.parse('2026-12-12T10:13:00Z'))], [[], [], []])
+    assert.deepEqual([nobody.started, nobody.eyed(), await keptMissed(nobody.deps.keptAt)], [[], [], []])
     assert.deepEqual(lines, [`[github-auto-reply] ${THREAD}#issuecomment-C1 by @brillout reaches no agent: @brillout-agent wrote nothing there, and it does not call it`])
   } finally {
     await refused.done()
