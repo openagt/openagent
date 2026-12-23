@@ -38,6 +38,7 @@ test("a run's steps, in their order: its account, its project's repository, its 
       'github: note when the agent starts',
       'agent-driver: run the agent',
       'git-branches: read the branch back',
+      'github: sign the pull requests opened with gh',
       'github: read the pull request back',
       'agent-driver: save the record',
       'git-branches: reclaim the checkout',
