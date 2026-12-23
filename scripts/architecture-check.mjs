@@ -1,21 +1,25 @@
-// Keeps a change to the architecture red until the architecture's reviewer validates it (#2841). Such a
-// change is one to the Hooks API (the public types of `@openagt/hooks`), or a package that gains an
-// `@openagt/*` dependency; one that goes is fine. Four kinds never count (#2960): one on `@openagt/hooks`,
-// which every plugin has; a dev dependency, which is for tests and is not installed with the package;
-// any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships; and one on a
-// `util-*` package (#3003), a library that does one thing and knows nothing of OpenAgent, so a plugin that
-// uses it depends on no other plugin. That it knows nothing of OpenAgent is no validation's to allow: a
-// `util-*` package that is a module (a `./module` or a `./dashboard` entry), or that depends on an
-// `@openagt/*` package other than another `util-*`, `@openagt/hooks` included, keeps the check red whatever
-// is validated (#3018).
-// `.github/workflows/architecture.yml` runs it:
+// The architecture's two checks:
+// - A pull request's (#2841): red on a change to the architecture until the architecture's reviewer
+//   validates it. Such a change is one to the Hooks API (the public types of `@openagt/hooks`), or a package
+//   that gains an `@openagt/*` dependency; one that goes is fine. Four kinds never count (#2960): one on
+//   `@openagt/hooks`, which every plugin has; a dev dependency, which is for tests and is not installed with
+//   the package; any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships;
+//   and one on a `util-*` package (#3003), a library that does one thing and knows nothing of OpenAgent, so
+//   a plugin that uses it depends on no other plugin.
+// - Every commit's (#3018): red while a `util-*` package is a module (a `./module` or a `./dashboard`
+//   entry), or depends on an `@openagt/*` package other than another `util-*`, `@openagt/hooks` included.
+//   That is no reviewer's to allow, so no validation turns it green; and it is the commit's state, not a
+//   change, that is checked: however such a package came in, every commit after it shows it.
+// `.github/workflows/architecture.yml` runs them:
 //
 //   node scripts/architecture-check.mjs check      the pull request's check: red while such a change waits
 //   node scripts/architecture-check.mjs validate   answers the reviewer's `/validate`, and repeats the check
+//   node scripts/architecture-check.mjs state      every commit's check: red while a `util-*` package breaks its rule
 //
-// To see what the check finds between two commits, in any checkout:
+// To see what the checks find, in any checkout: between two commits, and in one.
 //
 //   node scripts/architecture-check.mjs changes origin/main HEAD
+//   node scripts/architecture-check.mjs state HEAD
 //
 // `check` reads pull requests of anyone, so nothing of the pull request is ever run: its files are read
 // out of git, and compiled by this checkout's compiler and settings.
@@ -165,39 +169,42 @@ export function packagesAt(repo, ref) {
 
 // ───────────────────────────── The verdict ─────────────────────────────
 
-/**
- * What the commit `head` changes in the architecture since it left `base`: `api`, lines of the Hooks API;
- * `dependencies`, the new ones; and `forbidden`, what a `util-*` package newly is or has that it must not.
- */
+/** What the commit `head` changes in the architecture since it left `base`: `api`, lines of the Hooks API, and `dependencies`, the new ones. */
 export function architectureChange(repo, base, head) {
   const fork = gitIn(repo)('merge-base', base, head).trim()
-  const [before, after] = [packagesAt(repo, fork), packagesAt(repo, head)]
+  const before = new Set(packagesAt(repo, fork).dependencies)
   return {
     api: lineChanges(hooksApi(repo, fork), hooksApi(repo, head)),
-    dependencies: after.dependencies.filter(dependency => !before.dependencies.includes(dependency)),
-    forbidden: after.forbidden.filter(thing => !before.forbidden.includes(thing)),
+    dependencies: packagesAt(repo, head).dependencies.filter(dependency => !before.has(dependency)),
   }
 }
 
-/** What of `change` still waits for a validation, given `validated`, the change that had one (`null`: none had). What is forbidden waits whatever was validated. */
+/** What of `change` still waits for a validation, given `validated`, the change that had one (`null`: none had). */
 export function unvalidated(change, validated) {
   const sameApi = validated !== null && JSON.stringify(validated.api) === JSON.stringify(change.api)
   return {
     api: sameApi ? [] : change.api,
     dependencies: change.dependencies.filter(dependency => !validated?.dependencies.includes(dependency)),
-    forbidden: change.forbidden,
   }
 }
 
-const isNothing = change => change.api.length === 0 && change.dependencies.length === 0 && change.forbidden.length === 0
+const isNothing = change => change.api.length === 0 && change.dependencies.length === 0
 
-/** What heads the forbidden things of a change. */
-const FORBIDDEN = 'Forbidden, whatever is validated: a `util-*` package is no module (no `./module`, no `./dashboard` entry) and depends on no `@openagt/*` package but another `util-*` (#3003):'
+/** What a commit's `util-*` packages are or have that they must not ({@link packagesAt}'s `forbidden`), in words, for the run's page. */
+export function stateText(forbidden) {
+  if (forbidden.length === 0) return 'Every `util-*` package is no module and depends on no `@openagt/*` package but another `util-*`.'
+  return [
+    'Forbidden: a `util-*` package is no module (no `./module`, no `./dashboard` entry) and depends on no `@openagt/*` package but another `util-*` (#3003):',
+    '',
+    ...forbidden.map(thing => `    ${thing}`),
+    '',
+    'No `/validate` allows it: change it so that no `util-*` package is a module, or depends on an `@openagt/*` package but another `util-*`.',
+  ].join('\n')
+}
 
 /** `change` in words, for the run's page. */
-export function changeText({ api, dependencies, forbidden = [] }) {
+export function changeText({ api, dependencies }) {
   const parts = []
-  if (forbidden.length > 0) parts.push([FORBIDDEN, '', ...forbidden.map(thing => `    ${thing}`)])
   if (dependencies.length > 0) parts.push(['New `@openagt/*` dependencies:', '', ...dependencies.map(dependency => `    ${dependency}`)])
   if (api.length > 0) parts.push(['Changes to the Hooks API (the public types of `@openagt/hooks`):', '', ...api.map(line => `    ${line}`)])
   return parts.map(lines => lines.join('\n')).join('\n\n')
@@ -235,10 +242,6 @@ function check({ repository, number, baseRef, head, reviewer }) {
   const base = 'refs/architecture/base'
   git('fetch', '--quiet', 'origin', `+refs/heads/${baseRef}:${base}`, head)
   const change = architectureChange(ROOT, base, head)
-  if (change.forbidden.length > 0) {
-    say(`${changeText({ api: [], dependencies: [], forbidden: change.forbidden })}\n\nNo \`/validate\` allows it: change the pull request so that no \`util-*\` package is a module, or depends on an \`@openagt/*\` package but another \`util-*\`.`)
-    return false
-  }
   if (isNothing(change)) {
     say('The Hooks API is unchanged and no package gains an `@openagt/*` dependency that counts: nothing to validate.')
     return true
@@ -268,6 +271,13 @@ function check({ repository, number, baseRef, head, reviewer }) {
       `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them.`,
   )
   return false
+}
+
+/** Every commit's check: whether no `util-*` package of the commit `head` breaks its rule. */
+function state({ head }) {
+  const { forbidden } = packagesAt(ROOT, head)
+  say(stateText(forbidden))
+  return forbidden.length === 0
 }
 
 const CHECK_TIMEOUT_MS = 10 * 60_000
@@ -304,9 +314,14 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const pullRequest = { repository: env.GITHUB_REPOSITORY, number: env.PR_NUMBER }
   if (command === 'check') {
     if (!check({ ...pullRequest, baseRef: env.BASE_REF, head: env.HEAD_SHA, reviewer: env.REVIEWER })) process.exitCode = 1
+  } else if (command === 'state' && args.length <= 1) {
+    // The commit a push or a pull request brings, read out of git as `check` reads it; a commit of this checkout's when named
+    const head = args[0] ?? env.HEAD_SHA ?? 'HEAD'
+    if (args.length === 0 && env.HEAD_SHA) gitIn(ROOT)('fetch', '--quiet', 'origin', head)
+    if (!state({ head })) process.exitCode = 1
   } else if (command === 'validate') {
     await validate({ ...pullRequest, comment: env.COMMENT })
   } else if (command === 'changes' && args.length === 2) {
     console.log(changeText(architectureChange(process.cwd(), ...args)) || 'No change to the architecture.')
-  } else throw new Error('Usage: node scripts/architecture-check.mjs check | validate | changes <base> <head>')
+  } else throw new Error('Usage: node scripts/architecture-check.mjs check | validate | state [<commit>] | changes <base> <head>')
 }

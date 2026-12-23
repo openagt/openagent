@@ -4,9 +4,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { architectureChange, asksToValidate, changeText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
+import { architectureChange, asksToValidate, changeText, packagesAt, stateText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
 
-const NOTHING = { api: [], dependencies: [], forbidden: [] }
+const NOTHING = { api: [], dependencies: [] }
 
 const INDEX = `export { start, type Started } from './start.js'\n`
 const START = `
@@ -52,7 +52,7 @@ function inProject(body) {
       'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { react: '^19.0.0' } }),
     })
     git('switch', '-q', '-c', 'work')
-    body({ git, commit, change: ref => architectureChange(root, 'main', ref) })
+    body({ git, commit, change: ref => architectureChange(root, 'main', ref), forbidden: ref => packagesAt(root, ref).forbidden })
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -72,7 +72,7 @@ test('what the Hooks API does inside, its comments, its tests and the files it d
 test('a change to a public type is found, said with the declaration it is in', () => {
   inProject(({ commit, change }) => {
     const head = commit({ 'packages/hooks/src/start.ts': START.replace('at: number', 'at: number\n  by?: string') })
-    assert.deepEqual(change(head), { api: ['+ start.d.ts › export interface Started { › by?: string;'], dependencies: [], forbidden: [] })
+    assert.deepEqual(change(head), { api: ['+ start.d.ts › export interface Started { › by?: string;'], dependencies: [] })
     assert.match(changeText(change(head)), /Changes to the Hooks API[^]*by\?: string;/)
   })
 })
@@ -95,7 +95,7 @@ test("a package's new dependency on an @openagt package is found, in any field b
       'packages/logs/package.json': manifest('@openagt/logs', { peerDependencies: { '@openagt/ask': 'workspace:*' }, dependencies: { tasks: 'workspace:@openagt/queue@*', vue: '^3.0.0' } }),
       'packages/new/package.json': manifest('@openagt/new', { optionalDependencies: { '@openagt/logs': 'workspace:*' } }),
     })
-    assert.deepEqual(change(added), { api: [], dependencies: ['@openagt/logs -> @openagt/ask', '@openagt/logs -> @openagt/queue', '@openagt/new -> @openagt/logs'], forbidden: [] })
+    assert.deepEqual(change(added), { api: [], dependencies: ['@openagt/logs -> @openagt/ask', '@openagt/logs -> @openagt/queue', '@openagt/new -> @openagt/logs'] })
     const removed = commit({
       'package.json': manifest('openagent'),
       'packages/queue/package.json': manifest('@openagt/queue'),
@@ -114,7 +114,7 @@ test('a dependency on @openagt/hooks is no change, of a new package or an old on
     })
     assert.deepEqual(change(plugin), NOTHING)
     const renamed = commit({ 'packages/new/package.json': manifest('@openagt/new', { dependencies: { '@openagt/hooks': 'workspace:@openagt/queue@*' } }) })
-    assert.deepEqual(change(renamed), { api: [], dependencies: ['@openagt/new -> @openagt/queue'], forbidden: [] })
+    assert.deepEqual(change(renamed), { api: [], dependencies: ['@openagt/new -> @openagt/queue'] })
   })
 })
 
@@ -123,7 +123,7 @@ test('a dev dependency is no change; the same one made a regular dependency is',
     const dev = commit({ 'packages/logs/package.json': manifest('@openagt/logs', { devDependencies: { '@openagt/queue': 'workspace:*' } }) })
     assert.deepEqual(change(dev), NOTHING)
     const regular = commit({ 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/queue': 'workspace:*' } }) })
-    assert.deepEqual(change(regular), { api: [], dependencies: ['@openagt/logs -> @openagt/queue'], forbidden: [] })
+    assert.deepEqual(change(regular), { api: [], dependencies: ['@openagt/logs -> @openagt/queue'] })
   })
 })
 
@@ -132,7 +132,7 @@ test('a dependency of @openagt/dashboard is no change; one on it is', () => {
     const shipped = commit({ 'packages/dashboard/package.json': manifest('@openagt/dashboard', { dependencies: { '@openagt/logs': 'workspace:*', '@openagt/queue': 'workspace:*' } }) })
     assert.deepEqual(change(shipped), NOTHING)
     const on = commit({ 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/dashboard': 'workspace:*' } }) })
-    assert.deepEqual(change(on), { api: [], dependencies: ['@openagt/logs -> @openagt/dashboard'], forbidden: [] })
+    assert.deepEqual(change(on), { api: [], dependencies: ['@openagt/logs -> @openagt/dashboard'] })
   })
 })
 
@@ -147,18 +147,23 @@ test('a dependency on a util-* package is no change, under another name too', ()
   })
 })
 
-test('a util-* package that is a module, or that depends on an @openagt package but another util-*, @openagt/hooks too, is forbidden, whatever was validated', () => {
-  inProject(({ commit, change }) => {
+test("a commit's util-* package that is a module, or depends on an @openagt package but another util-*, @openagt/hooks too, breaks the state of every commit until it is fixed; it is no change to validate", () => {
+  inProject(({ commit, change, forbidden }) => {
     const module = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { exports: { '.': './dist/index.js', './module': './dist/module.js', './dashboard': './dist/dashboard.js' } }) })
-    assert.deepEqual(change(module), { ...NOTHING, forbidden: ['@openagt/util-chrome is a module: it has a ./dashboard entry', '@openagt/util-chrome is a module: it has a ./module entry'] })
+    assert.deepEqual(forbidden(module), ['@openagt/util-chrome is a module: it has a ./dashboard entry', '@openagt/util-chrome is a module: it has a ./module entry'])
     const imports = commit({
       'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { '@openagt/hooks': 'workspace:*', '@openagt/logs': 'workspace:*', paths: 'workspace:@openagt/util-paths@*' }, devDependencies: { '@openagt/queue': 'workspace:*' } }),
       'packages/util-paths/package.json': manifest('@openagt/util-paths'),
     })
-    const forbidden = { ...NOTHING, forbidden: ['@openagt/util-chrome -> @openagt/hooks', '@openagt/util-chrome -> @openagt/logs'] }
-    assert.deepEqual(change(imports), forbidden)
-    assert.deepEqual(unvalidated(change(imports), change(imports)), forbidden)
-    assert.match(changeText(change(imports)), /^Forbidden, whatever is validated: .*\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n/)
+    assert.deepEqual(forbidden(imports), ['@openagt/util-chrome -> @openagt/hooks', '@openagt/util-chrome -> @openagt/logs'])
+    assert.deepEqual(change(imports), NOTHING)
+    // A later commit that leaves it as it is still shows it: the state is checked, not what changed
+    const later = commit({ 'README.md': 'An unrelated push\n' })
+    assert.deepEqual(forbidden(later), forbidden(imports))
+    assert.match(stateText(forbidden(later)), /^Forbidden: .*\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n {4}@openagt\/util-chrome -> @openagt\/logs\n\nNo `\/validate` allows it/)
+    const fixed = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { paths: 'workspace:@openagt/util-paths@*' } }) })
+    assert.deepEqual(forbidden(fixed), [])
+    assert.match(stateText([]), /^Every `util-\*` package is no module/)
   })
 })
 
@@ -183,7 +188,7 @@ test('a validation holds through pushes that change neither, main merged in with
 
     // The dependency goes again, which is fine, and another comes
     const other = commit({ 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/queue': 'workspace:*' } }) })
-    assert.deepEqual(waits(other), { api: [], dependencies: ['@openagt/logs -> @openagt/queue'], forbidden: [] })
+    assert.deepEqual(waits(other), { api: [], dependencies: ['@openagt/logs -> @openagt/queue'] })
 
     // The same member, in another type than the validated one
     const moved = commit({ 'packages/hooks/src/start.ts': START.replace('export interface Started {', 'export interface Stopped {\n  why: string\n  by?: string\n}\nexport interface Started {') })
