@@ -56,7 +56,7 @@ test('its row lets 4 runs work at once, each on a thread of its own: one busy th
 test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this machine's projects (#2821's \"On it\" comments)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
-  const lost = unheardPrompt({ repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' }, 'rom', 'octo-agent', true)
+  const lost = unheardPrompt({ repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' }, 'rom', 'octo-agent', 'opened')
   for (const told of [skill, unheard, lost]) {
     assert.doesNotMatch(told, /first post a short comment|when finished/)
     assert.match(told, /Put 🚀 on [^:]+ before you start[^:]*: `github-auto-reply working <its address>`\. It says you are on it: post no comment that only says so/)
