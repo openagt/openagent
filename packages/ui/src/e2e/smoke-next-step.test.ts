@@ -3,12 +3,16 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
+import { writeRun } from '@openagt/agent-driver'
 import { worktreePath } from '@openagt/git-branches'
+import type { Page } from 'playwright-core'
+import type { Demo } from './demo.js'
 import { needsChrome, smoke } from './smoke.js'
 
 // The card of a session's next step, on its message box, laid out in a real browser (smoke.ts): it
 // opens with the pointer on its label under the box, lies on the box, and what it says of the
-// session's work stays readable however narrow the box is.
+// session's work stays readable however narrow the box is. And its labels under the box, however
+// many pull requests the session has.
 
 const { demo, flow, start, runIn } = smoke()
 
@@ -75,6 +79,67 @@ test("a session's work with files left uncommitted: the repo's name, what its br
       const narrow = (await page.evaluate(MEASURE)) as Record<string, boolean | number>
       assert.deepEqual([narrow.heldInside, narrow.noteAfterHeld, narrow.pressAfterNote, narrow.pressInside, narrow.onBox], [true, true, true, true, true], `nothing drawn over anything at ${width}`)
       if (narrow.nameCut) assert.equal(narrow.noteWidth, 0, `at ${width}, the name is cut only once the files are`)
+    }
+  })
+})
+
+const MANY = '2026-07-19T10-00-00-000Z'
+const NUMBERS = [3010, 3012, 3018, 3020, 3024, 3025, 3026, 3031, 3032]
+
+/** Record an ended run that opened nine pull requests in the demo's project. */
+async function recordManyRequests(to: Demo): Promise<void> {
+  const home = process.env.XDG_CONFIG_HOME
+  // Where the demo's dashboard keeps its records: its own home's.
+  process.env.XDG_CONFIG_HOME = join(to.home, '.config')
+  try {
+    const requests = NUMBERS.map(number => ({ number, url: `https://github.com/acme/shop/pull/${number}` }))
+    const card = {
+      id: MANY,
+      startedAt: '2026-07-19T10:00:00.000Z',
+      endedAt: '2026-07-19T12:00:00.000Z',
+      status: 'done',
+      intent: 'many requests',
+      pr: requests.at(-1),
+      caller: { earlierPrs: requests.slice(0, -1) },
+    }
+    const written = await writeRun(to.project.cwd, card as Parameters<typeof writeRun>[1], [{ kind: 'start', prompt: 'many requests' }, { kind: 'result', text: 'opened them' }, { kind: 'ended', status: 'done' }])
+    assert.ok(written.ok, 'the run is recorded')
+  } finally {
+    if (home === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = home
+  }
+}
+
+/** The labels under the box: how many lines they take, and which are drawn past the box, over the button at its left, or over each other. */
+const labelsUnder = (page: Page) =>
+  page.evaluate(`(() => {
+    const at = element => element.getBoundingClientRect()
+    const over = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+    const box = at(document.querySelector('[data-slot="message-box"]'))
+    const button = at(document.querySelector('button[aria-label^="Session setup"]'))
+    const labels = [...document.querySelectorAll('[data-next-step-label] [data-pr-url]')]
+    const named = labels.map(label => ({ is: label.textContent, ...at(label).toJSON() }))
+    return {
+      labels: named.length,
+      lines: new Set(named.map(label => Math.round(label.top))).size,
+      pastBox: named.filter(label => label.right > box.right + 0.5 || label.left < box.left - 0.5).map(label => label.is),
+      overButton: named.filter(label => over(label, button)).map(label => label.is),
+      overEachOther: named.filter((label, i) => named.some((other, j) => i !== j && over(label, other))).map(label => label.is),
+    }
+  })()`) as Promise<{ labels: number; lines: number; pastBox: string[]; overButton: string[]; overEachOther: string[] }>
+
+test("a session's many pull requests go on in more lines under the box, never over its button nor past its edge", needsChrome, async () => {
+  await recordManyRequests(demo())
+  await flow('many-requests', async page => {
+    await page.goto(`${demo().url}/${demo().project.id}/${MANY}`)
+    await page.locator(`[data-next-step-label] [data-pr-url$="/${NUMBERS.at(-1)}"]`).waitFor({ timeout: 15_000 })
+    // A desktop's width, then a phone's.
+    for (const [width, height] of [[1280, 800], [390, 844]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(300)
+      const { lines, ...drawn } = await labelsUnder(page)
+      assert.deepEqual(drawn, { labels: NUMBERS.length, pastBox: [], overButton: [], overEachOther: [] }, `at ${width} wide`)
+      assert.ok(lines > 1, `at ${width} wide, on more than one line`)
     }
   })
 })

@@ -703,7 +703,9 @@ describe('the rows around the box', () => {
     const under = box().nextElementSibling!
     expect(under.contains(gear())).toBe(true)
     expect(under.querySelector('button')).toBe(gear())
-    expect(under.className).toContain('h-8')
+    // One line of it is 32 high: the button's 24, with 4 over it and 4 under.
+    expect(under.firstElementChild!.className.split(' ')).toContain('py-1')
+    expect(gear().parentElement!.className.split(' ')).toContain('h-6')
     expect(under.contains(screen.getByText('a-line'))).toBe(false)
     expect(under.contains(rowControl())).toBe(false)
     expect((await hoverTooltip(gear())).textContent).toBe('Profile Default · 3 skills')
