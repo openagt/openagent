@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import { runCli } from './cli.js'
@@ -45,8 +45,8 @@ async function run(cwd: string, argv: string[], stdin = '') {
   return { code, json: out.length ? JSON.parse(out.join('\n')) : undefined, stderr: err.join('\n') }
 }
 
-test('reads: list and show, and a missing ticket is a refusal', async () => {
-  const { agents, cleanup } = await rig(1)
+test('reads: list and show, each ticket with its page on the dashboard and its link (#3003), and a missing ticket is a refusal', async () => {
+  const { root, agents, cleanup } = await rig(1)
   const [a] = agents
   try {
     const list = await run(a!, ['list'])
@@ -55,9 +55,15 @@ test('reads: list and show, and a missing ticket is a refusal', async () => {
       ['2026-08-30_a.md', '8', false, undefined],
       ['2026-08-29_b.md', undefined, true, 1],
     ])
+    // Its page, in the project the agent's checkout is of, by its folder's name; its link to it.
+    const page = new RegExp(`^https?://[^/]+/${basename(root).toLowerCase()}/tickets/2026-08-29_b\\.md$`)
+    const b = list.json[1] as { url: string; link: string }
+    assert.match(b.url, page)
+    assert.equal(b.link, `[Ticket](${b.url})`)
     const show = await run(a!, ['show', '2026-08-29_b.md'])
     assert.equal(show.code, 0)
     assert.equal(show.json.ticket.content, '# B\n')
+    assert.deepEqual([show.json.ticket.url, show.json.ticket.link], [b.url, b.link])
     assert.match(show.json.plan, /^Effort: 1/)
     assert.equal(show.json.holder, undefined)
     // The ticket may be named by its path too.

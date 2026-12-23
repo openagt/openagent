@@ -9,6 +9,7 @@ import { applyClaim, applyRelease, lockOn } from './locks.js'
 import { holderOf } from './holder.js'
 import { closeTicket } from './close.js'
 import { closeLeftTickets } from './merged.js'
+import { withLinks } from './links.js'
 
 /**
  * The command line over the package: the same operations a daemon calls, for an agent (and a
@@ -24,8 +25,8 @@ import { closeLeftTickets } from './merged.js'
 export const USAGE = `usage: tickets <command>
 
 ${helpRows([
-  ['list', 'every open ticket, as one JSON array'],
-  ['show <file>', 'one ticket: its text, its plan, who holds it'],
+  ['list', 'every open ticket, as one JSON array, each with its page on the dashboard (url) and the words that link it on the git host (link)'],
+  ['show <file>', 'one ticket: its text, its plan, who holds it, its page (url) and its link (link)'],
   ['meta', 'when the tickets last caught up with the issue tracker'],
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
   ['close <file> [--pr <url>]', `close a ticket: it goes to ${TICKETS_DIR}/${CLOSED_DIR}/ with its plan, its lock lifted (not while someone else holds it); --pr: the pull request that closed it`],
@@ -53,7 +54,7 @@ export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner
 const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async list(args, io, git) {
     parseCommandArgs(args, {}, 0)
-    return readTickets(TICKETS_DIR, await commandReader(io.cwd, git))
+    return withLinks(await readTickets(TICKETS_DIR, await commandReader(io.cwd, git)), io.cwd, git)
   },
 
   async meta(args, io, git) {
@@ -66,7 +67,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const file = ticketArg(positionals[0]!)
     const shown = await readShownTicket(TICKETS_DIR, file, await commandReader(io.cwd, git))
     if (!shown) throw noTicket(file)
-    return { ok: true, ...shown }
+    const [ticket] = await withLinks([shown.ticket], io.cwd, git)
+    return { ok: true, ...shown, ticket }
   },
 
   async put(args, io, git) {
