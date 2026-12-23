@@ -28,7 +28,8 @@ type RpcResponse = { ret?: unknown; error?: string }
  * say it as its own error.
  */
 export class Unreachable extends Error {
-  constructor() {
+  /** `byGateway`: a gateway in front of OpenAgent answered in its place ({@link gatewayOnly}), so the network is up and OpenAgent is not. */
+  constructor(readonly byGateway = false) {
     super('OpenAgent did not answer')
     this.name = 'Unreachable'
   }
@@ -216,7 +217,7 @@ async function send(name: string, body: string, signal: AbortSignal | undefined,
     if (gatewayOnly(res)) {
       // Its body let go, so the connection is free for the next.
       await res.body?.cancel().catch(() => {})
-      throw new Unreachable()
+      throw new Unreachable(true)
     }
     heard()
     heardBuild(res.headers.get(BUILD_HEADER))
