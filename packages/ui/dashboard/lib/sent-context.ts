@@ -104,7 +104,8 @@ export function sentPrompt(e: RunEvent, context: MessageContext | undefined): Se
 
 /**
  * How `now` differs from `was`; nothing when it does not. A text only one of them has (a file's, a server's
- * instructions, a skill's description) is one that was not read yet, and no change.
+ * instructions, a skill's description) is one that was not read yet, and no change. Nor is a `SKILL.md` that says something
+ * else (a skill's `file`): the agent has it only once it uses the skill.
  */
 function contextChange(was: LoadedEvent, now: LoadedEvent): ContextChange | undefined {
   const files = changed(was.files, now.files, file => file.path, (a, b) => a.only?.join('\n') === b.only?.join('\n') && sameText(a.text, b.text))

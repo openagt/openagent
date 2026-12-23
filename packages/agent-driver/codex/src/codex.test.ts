@@ -1061,7 +1061,7 @@ test('Codex is asked for its skills once its conversation opened, and says them,
   const dir = mkdtempSync(join(tmpdir(), 'codex-loaded-'))
   const conversation = join(dir, 'rollout.jsonl')
   const state = (full: boolean, tools: Record<string, string | null>) => appendFileSync(conversation, JSON.stringify({ type: 'world_state', payload: { full, state: { tools } } }) + '\n')
-  const result = { data: [{ cwd: '/ws', skills: [{ name: 'deploy', description: 'Deploy the shop.', enabled: true }, { name: 'off', description: 'Switched off.', enabled: false }] }] }
+  const result = { data: [{ cwd: '/ws', skills: [{ name: 'deploy', description: 'Deploy the shop.', path: '/ws/.agents/skills/deploy/SKILL.md', enabled: true }, { name: 'off', description: 'Switched off.', enabled: false }] }] }
   const opened = (reply: (id: unknown) => object) => {
     const written: Record<string, unknown>[] = []
     const parser = new CodexAppServerParser({ text: 'go', cwd: '/ws', sandbox: 'workspace-write', sayLoaded: ({ files, ...loaded }) => ({ type: 'loaded', files: files.map(path => ({ path })), ...loaded }) })
@@ -1089,7 +1089,7 @@ test('Codex is asked for its skills once its conversation opened, and says them,
   }
   const servers = [{ name: 'docs', instructions: 'Search first.' }, { name: 'db', without: 'connection' }, { name: 'linear', without: 'login' }, { name: 'slow-one' }]
   const withSlow = servers.map(server => (server.name === 'slow-one' ? { ...server, instructions: 'Slow to start.' } : server))
-  const loaded = { type: 'loaded', files: [{ path: '/ws/AGENTS.md' }], servers, skills: [{ name: 'deploy', description: 'Deploy the shop.' }] }
+  const loaded = { type: 'loaded', files: [{ path: '/ws/AGENTS.md' }], servers, skills: [{ name: 'deploy', description: 'Deploy the shop.', path: '/ws/.agents/skills/deploy/SKILL.md' }] }
   assert.deepEqual(opened(id => ({ id, result })), { atWork: [loaded], atEnd: [{ ...loaded, servers: withSlow }] }, 'again as the turn ends, with a server that started meanwhile')
   assert.deepEqual(opened(id => ({ id, error: { code: -32601, message: 'no such method' } })).atWork, [{ ...loaded, skills: [] }])
   assert.equal(talkedParser().written.some(m => m['method'] === 'skills/list'), false, 'not asked when nothing is to be said of it')

@@ -17,6 +17,13 @@ describe('the context of each message', () => {
     expect(messageContexts([prompt('one'), full, later, loaded({ files: [file('Be thorough.')] })]).get(later)?.change?.files).toEqual({ ...none, changed: [file('Be thorough.')] })
   })
 
+  test("a skill's SKILL.md that says something else is no change: the agent has it only once it uses the skill", () => {
+    const later = prompt('two')
+    const deploy = (file: string, description = 'Deploy.') => loaded({ skills: [{ name: 'deploy', description, file }] })
+    expect(messageContexts([prompt('one'), deploy('a.md'), later, deploy('b.md')]).get(later)).toEqual({ first: false })
+    expect(messageContexts([prompt('one'), deploy('a.md'), later, deploy('b.md', 'Ship.')]).get(later)?.change?.skills.changed).toEqual([{ name: 'deploy', description: 'Ship.', file: 'b.md' }])
+  })
+
   test('a change OpenAgent restarted into counts for the message whose work went on, and is not said again', () => {
     const [one, two, three] = [prompt('one'), prompt('two'), prompt('three')]
     const gone = loaded({ servers: [] })

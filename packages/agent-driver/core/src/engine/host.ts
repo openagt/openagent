@@ -25,6 +25,7 @@ import { agentDefaults, inForce } from '../in-force.js'
 import { readPersonal } from './config.js'
 import { refusedImages } from '../images.js'
 import { refusedFiles } from '../files.js'
+import { readSkillFile } from '../skill-files.js'
 import { stopLeft, type StopLeftDeps } from './left-running.js'
 
 /**
@@ -295,6 +296,8 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     events(run, signal) {
       return runEvents(placeOf(run.project), run.id, signal)
     },
+
+    skillFile: file => readSkillFile(file),
   }
 }
 
