@@ -413,8 +413,7 @@ export function AgentsFields({ name, draft, asSaid, start, where, each = false, 
 
 /**
  * "When it finishes": what a run does with its work. Two choices, each with what it means: its pull
- * request opened for review, the default, or set to merge by itself, which a run does only at low
- * uncertainty. A row whose skill says how its runs finish has no choice: its one line, as the skill says it.
+ * request opened, the default, or every one set to merge by itself once its checks pass. A row whose skill says how its runs finish has no choice: its one line, as the skill says it.
  */
 export function PublishField({ finishes, pick, disabled, onChange }: { /** The skill's line, for a row with no choice. */ finishes: string | undefined; pick: PublishPick; disabled: boolean; onChange: (next: PublishPick) => void }) {
   const id = useId()

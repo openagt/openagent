@@ -194,7 +194,7 @@ test('who switched a command on is kept with its switch: the teammate it was run
   }
 })
 
-test('publish writes whether this machine\'s runs of a scheduled command merge PRs with low uncertainty; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
+test('publish writes whether this machine\'s runs of a scheduled command merge every PR; the default is no pick to keep; a command no skill schedules, or one whose skill says how its runs finish, is refused', async () => {
   const repo = await testRepo()
   try {
     const none = await run(repo, 'publish', 'work-queue', 'merge')
@@ -209,7 +209,7 @@ test('publish writes whether this machine\'s runs of a scheduled command merge P
     assert.deepEqual((merge.out as { publishes: unknown }).publishes, { 'work-queue': 'merge' })
     await run(repo, 'publish', 'triage quick', 'merge')
     assert.deepEqual((await readState(repo)).publishes, { 'work-queue': 'merge', 'triage quick': 'merge' })
-    // A pull request for review is what nobody picking gives: picking it takes the pick back.
+    // A pull request is what nobody picking gives: picking it takes the pick back.
     await run(repo, 'publish', 'work-queue', 'pr')
     assert.deepEqual((await readState(repo)).publishes, { 'triage quick': 'merge' })
 
