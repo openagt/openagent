@@ -1,8 +1,11 @@
 name: Architecture
-# Red on a pull request that changes the architecture, until its reviewer comments `/validate` on it
-# (#2841): one that changes the Hooks API (the public types of @openagt/hooks), or gives a package a
-# new @openagt/* dependency. scripts/architecture-check.mjs says what counts. `architecture` is in the
-# required checks of main's branch protection: without that, a red one stops no merge.
+# Two checks, scripts/architecture-check.mjs says what each counts:
+# - `architecture lint-change`, a pull request's: red on one that changes the architecture, until its reviewer comments
+#   `/validate` on it (#2841): one that changes the Hooks API (the public types of @openagt/hooks), or gives
+#   a package a new @openagt/* dependency.
+# - `architecture lint-commit`, every commit's, a push's and a pull request's: red while a util-* package is a
+#   module or depends on an OpenAgent package (#3018). No `/validate` turns it green.
+# Both are in the required checks of main's branch protection: without that, a red one stops no merge.
 #
 # On pull_request: GitHub blocks pull_request_target on public repositories, unless an admin allows it by
 # an Actions policy. So the copy of this file that runs is the pull request's own: one that edits this file
@@ -12,6 +15,8 @@ on:
   pull_request:
     # `edited` too: a pull request moved to another base branch changes other things than before
     types: [ opened, synchronize, reopened, edited ]
+  # Every commit pushed, to any branch: `architecture lint-commit`
+  push:
   issue_comment:
     types: [ created ]
 
@@ -22,8 +27,9 @@ env:
   REVIEWER: ${{ vars.ARCHITECTURE_REVIEWER || 'brillout' }}
 
 jobs:
-  # The check, by this name. Never skipped on a pull request: GitHub takes a skipped check for a passed one.
-  architecture:
+  # Never skipped on a pull request: GitHub takes a skipped check for a passed one.
+  lint-change:
+    name: architecture lint-change
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -43,12 +49,33 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --filter @openagt/hooks
-      - run: node scripts/architecture-check.mjs check
+      - run: node scripts/architecture-check.mjs lint-change
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  # Every commit's state, never a change: however a forbidden util-* package came in, each commit after it shows it.
+  lint-commit:
+    name: architecture lint-commit
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # main's script, reading the commit out of git, as `architecture lint-change` does
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/architecture-check.mjs lint-commit
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
   # A comment's run is none of the pull request's checks, so this one repeats the check above.
   validate:
