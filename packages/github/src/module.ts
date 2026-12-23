@@ -22,6 +22,7 @@ import { keptByCopy } from './copy-requests.js'
 import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { pushAsAccount } from './publish.js'
 import { nameHumans } from './co-authors.js'
+import { tellSessionLink } from './session-link.js'
 import { NO_ACCOUNT, accountNamed, tokenOf } from './working-account.js'
 
 /**
@@ -203,6 +204,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         { order: RunOrder.ACCOUNTS, name: "work as the run's account", run: ctx => workAsAccount(ctx, onGithub, workAs) },
         { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, onGithub, forkFor) },
         { order: RunOrder.CONTEXT, name: 'tell the agent to name the humans in its commits', run: nameHumans },
+        { order: RunOrder.CONTEXT, name: "tell the agent its session's link, for what it posts", run: tellSessionLink },
         { order: RunOrder.RUN - 1, name: 'note when the agent starts', run: ctx => void started.set(ctx, new Date().toISOString()) },
         { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, requestNumbered, left(ctx), openedInCopy(ctx)) },
       ],

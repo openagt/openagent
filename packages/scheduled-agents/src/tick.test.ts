@@ -438,6 +438,11 @@ test('the checks in order: not a command of its coding agent, check failed, not 
 
   const notDue = deps({ check: async () => ({ ok: true, stdout: '[]\n', stderr: '' }) })
   assert.deepEqual((await tick(notDue.deps)).decisions, [{ command: 'work-queue', outcome: 'not due' }])
+  // What a check that went well says on stderr is in the log (#3037).
+  const lines: string[] = []
+  const said = deps({ check: async () => ({ ok: true, stdout: '[]\n', stderr: 'a comment reaches no agent: it is closed\n' }) })
+  await tick({ ...said.deps, log: line => void lines.push(line) })
+  assert.deepEqual(lines, ['[scheduler] work-queue: a comment reaches no agent: it is closed'])
 
   const limit = limiting()
   const capped = deps({ inFlightCards: [running('2026-09-16T13-00-00-000Z', 'work-queue')], limit: limit.limit })
