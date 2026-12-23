@@ -1,11 +1,11 @@
 // The architecture's two checks:
 // - `architecture lint-change`, a pull request's (#2841): red on a change to the architecture until the
 //   architecture's reviewer validates it. Such a change is one to the Hooks API (the public types of
-//   `@openagt/hooks`), or a package that gains an `@openagt/*` dependency; one that goes is fine. Four kinds never count (#2960): one on
-//   `@openagt/hooks`, which every plugin has; a dev dependency, which is for tests and is not installed with
-//   the package; any of `@openagt/dashboard`'s, the distribution, which lists every package OpenAgent ships;
-//   and one on a `util-*` package (#3003), a library that does one thing and knows nothing of OpenAgent, so
-//   a plugin that uses it depends on no other plugin.
+//   `@openagt/hooks`), or a package that gains an `@openagt/*` dependency; one that goes is fine. Four
+//   kinds never count (#2960): one on `@openagt/hooks`, which every plugin has; a dev dependency, which is
+//   for tests and is not installed with the package; any of `@openagt/dashboard`'s, the distribution, which
+//   lists every package OpenAgent ships; and one on a `util-*` package (#3003), a library that does one
+//   thing and knows nothing of OpenAgent, so a plugin that uses it depends on no other plugin.
 // - `architecture lint-state`, every commit's (#3018): red while a `util-*` package is a module (a `./module`
 //   or a `./dashboard` entry), or depends on an `@openagt/*` package other than another `util-*`,
 //   `@openagt/hooks` included.
