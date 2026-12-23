@@ -16,6 +16,9 @@
 // directly, as from the terminal: one npm with `npm trust` is fetched once when the installed one is
 // older, rather than `pnpm dlx` at each call, and npm runs without what `pnpm run` adds to the
 // environment, with which npm tells the registry it is pnpm.
+//
+// npm asks for 2FA with a link to npmjs.com, which answers a browser not signed in there with a 404
+// rather than its sign-in page (https://github.com/npm/cli/issues/6242): the run says so first (#3027).
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -103,7 +106,8 @@ async function main(scratch) {
   const npm = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { stdio: 'inherit', env }).status === 0
   const npmOutput = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env })
 
-  if (npmOutput('whoami').status !== 0) throw new Error('npm is not logged in: run `npm login`, then this again.')
+  const whoami = npmOutput('whoami')
+  if (whoami.status !== 0) throw new Error('npm is not logged in: run `npm login`, then this again.')
 
   // 1. What npm's registry says
   const status = new Map()
@@ -118,6 +122,10 @@ async function main(scratch) {
     return
   }
   console.log(`To connect to ${repo}'s ${RELEASE_WORKFLOW}: ${toConnect.map(pkg => pkg.name).join(', ')}`)
+  console.log(
+    `\nnpm asks for 2FA with a link. Before you open it, sign in to https://www.npmjs.com/login as ${whoami.stdout.trim()}, in the same browser:\n` +
+      `when you are not signed in there, the link shows "404 Route not found!".`,
+  )
 
   // 2. A first version for each missing package
   for (const pkg of missing) {
