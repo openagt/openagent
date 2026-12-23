@@ -66,8 +66,8 @@ const part = (panel: HTMLElement, name: string): HTMLElement => within(panel).ge
 const disabled = (control: HTMLElement): boolean => (control as HTMLButtonElement).disabled === true || control.getAttribute('aria-disabled') === 'true'
 /** The radios of a dialog that pick what its runs do when they finish. */
 const publish = (panel: HTMLElement): HTMLElement => within(panel).getByRole('radiogroup', { name: 'When it finishes' })
-const PR = 'Open a pull request for review'
-const MERGE = 'Merge PRs with low uncertainty'
+const PR = 'Open a pull request'
+const MERGE = 'Merge every PR'
 /** Pick one of the two. */
 const choose = (group: HTMLElement, label: string): void => void fireEvent.click(radio(group, label))
 /** The one picked. */
@@ -138,7 +138,7 @@ describe('the Automations page: its rows', () => {
     expect(within(cleanupRow).getByText('Write up merged pull requests.')).toBeTruthy()
     // Its line: where it stands, then when it runs and how far its runs publish; its other picks are its panel's.
     expect(within(cleanupRow).getByText('Never ran').parentElement!.textContent).toBe('Never ran·Every day')
-    expect(await inForce('/post-merge-cleanup')).toContain('Every day. Claude Code. Open a pull request for review.')
+    expect(await inForce('/post-merge-cleanup')).toContain('Every day. Claude Code. Open a pull request.')
     expect(within(cleanupRow).getByRole('switch', { name: 'Run /post-merge-cleanup by itself' }).getAttribute('aria-checked')).toBe('true')
 
     // Nobody switched it on here: Off, whatever its skill says.
@@ -760,24 +760,24 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(does).queryByRole('textbox')).toBeNull()
     expect(within(does).queryByText('Its shell line')).toBeNull()
     expect(within(editor).queryByRole('button', { name: 'Remove' })).toBeNull()
-    // Two choices, each with what it means; nobody picked here, so its pull request is opened for review.
+    // Two choices, each with what it means; nobody picked here, so its pull request is opened.
     const menu = publish(editor)
     expect(radioNames(menu)).toEqual([PR, MERGE])
-    expect(radio(menu, MERGE).getAttribute('aria-describedby') && document.getElementById(radio(menu, MERGE).getAttribute('aria-describedby')!)!.textContent).toBe('Merges once its checks pass, only at uncertainty 1 or less after the work; anything else opens for review.')
-    expect(within(menu).getByText('The default: you always merge it yourself.')).toBeTruthy()
+    expect(radio(menu, MERGE).getAttribute('aria-describedby') && document.getElementById(radio(menu, MERGE).getAttribute('aria-describedby')!)!.textContent).toBe('Every pull request merges on its own once its checks pass, unreviewed.')
+    expect(within(menu).getByText('The default. It merges on its own only where a skill of the run allows it.')).toBeTruthy()
     expect(chosen(menu), 'nobody picked here').toBe(PR)
-    expect(within(editor).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(editor).getByRole('button', { name: 'Save' }))).toBe(true)
     expect(within(editor).getByText('Saved for you, in this project, on this computer. No tracked file changes.')).toBeTruthy()
     choose(menu, MERGE)
     expect(chosen(menu)).toBe(MERGE)
-    expect(within(editor).getByText('Every day. Claude Code. Merge PRs with low uncertainty.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. Merge every PR.')).toBeTruthy()
     // Nothing is saved until Save.
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'post-merge-cleanup', 'merge']))
     await gone('/post-merge-cleanup')
-    expect(await inForce('/post-merge-cleanup')).toContain('Open a pull request for review.')
+    expect(await inForce('/post-merge-cleanup')).toContain('Open a pull request.')
 
     // A skill with a shell line shows it, greyed, with what it waits for.
     const second = await edit('/work-queue')
@@ -786,7 +786,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(shown).getByText('Its shell line')).toBeTruthy()
     expect(within(shown).getByText('when the queue holds a task')).toBeTruthy()
     expect(shown.querySelector('pre')?.textContent).toBe('npx queue')
-    // Picked here: merge PRs with low uncertainty.
+    // Picked here: merge every PR.
     expect(chosen(publish(second))).toBe(MERGE)
     choose(publish(second), PR)
     fireEvent.click(within(second).getByRole('button', { name: 'Cancel' }))
@@ -826,7 +826,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(editor).getByText('Counted from its last start, on any computer that shares this repository.')).toBeTruthy()
     fireEvent.change(within(editor).getByLabelText('Time of day'), { target: { value: '10:00' } })
     expect(within(editor).getByText("optional, this computer's time")).toBeTruthy()
-    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. Open a pull request.')).toBeTruthy()
     expect(saves(runCommand)).toEqual([])
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', '2d', '10:00']))
@@ -844,7 +844,7 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.change(within(editor).getByLabelText('Time of day'), { target: { value: '10:00' } })
     await pick(within(editor).getByLabelText('Unit'), 'hour')
     expect(within(editor).queryByLabelText('Time of day')).toBeNull()
-    expect(within(editor).getByText('Every hour. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every hour. Claude Code. Open a pull request.')).toBeTruthy()
     const save = within(editor).getByRole('button', { name: 'Save' })
     for (const typed of ['', '0', '1.5']) {
       fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: typed } })
@@ -862,7 +862,7 @@ describe("the Edit panel of a skill's row", () => {
     Object.defineProperty(time, 'validity', { configurable: true, value: { badInput: false } })
     fireEvent.change(time, { target: { value: '09:30' } })
     expect(disabled(save)).toBe(false)
-    expect(within(editor).getByText('Every 2 days at 09:30. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days at 09:30. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.change(time, { target: { value: '' } })
     expect(within(editor).getByText("optional, this computer's time")).toBeTruthy()
     // A blank time typed part-way sends no change: the field is read again when it is left.
@@ -882,7 +882,7 @@ describe("the Edit panel of a skill's row", () => {
     await pick(within(editor).getByLabelText('Unit'), 'hours')
     await pick(within(editor).getByLabelText('Unit'), 'days')
     expect(disabled(save)).toBe(false)
-    expect(within(editor).getByText('Every 2 days. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days. Claude Code. Open a pull request.')).toBeTruthy()
     await pick(within(editor).getByLabelText('Unit'), 'months')
     expect(within(editor).getByText("optional, this computer's time; a month counts as 30 days")).toBeTruthy()
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '30' } })
@@ -917,9 +917,9 @@ describe("the Edit panel of a skill's row", () => {
     const editor = await edit('/post-merge-cleanup')
     expect(checked(radio(part(editor, 'When it runs'), 'A wait you set'))).toBe(true)
     expect([(within(editor).getByLabelText('How long') as HTMLInputElement).value, showing(within(editor).getByLabelText('Unit')), (within(editor).getByLabelText('Time of day') as HTMLInputElement).value]).toEqual(['2', 'days', '10:00'])
-    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every 2 days at 10:00. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     fireEvent.click(radio(part(editor, 'When it runs'), 'As the skill says'))
-    expect(within(editor).getByText('Every day. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['pace', 'post-merge-cleanup', 'skill']))
     await gone('/post-merge-cleanup')
@@ -930,7 +930,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(within(part(second, 'When it runs')).getByText('(15 minutes)')).toBeTruthy()
     fireEvent.click(radio(second, 'No wait'))
     expect(checked(radio(second, 'No wait'))).toBe(true)
-    expect(within(second).getByText('When an issue changed. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(second).getByText('When an issue changed. Claude Code. Open a pull request.')).toBeTruthy()
     choose(publish(second), MERGE)
     fireEvent.click(within(second).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['publish', 'update-tickets', 'merge']))
@@ -1041,7 +1041,7 @@ describe("the Edit panel of a skill's row", () => {
     // Passing through the time of day types nothing.
     fireEvent.blur(within(when).getByLabelText('Time of day'))
     expect(picks(when)).toEqual([['As the skill says', true], ['A wait you set', false]])
-    expect(within(editor).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     // A time left half typed is the pick, and still holds Save after another choice and back: its text is still on screen.
     const time = within(when).getByLabelText('Time of day') as HTMLInputElement
     Object.defineProperty(time, 'validity', { configurable: true, value: { badInput: true } })
@@ -1056,7 +1056,7 @@ describe("the Edit panel of a skill's row", () => {
     fireEvent.click(radio(when, 'As the skill says'))
     fireEvent.change(count, { target: { value: '3' } })
     expect(picks(when)).toEqual([['As the skill says', false], ['A wait you set', true]])
-    expect(within(editor).getByText('Every 3 days. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every 3 days. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
     expect(saves(runCommand)).toEqual([['pace', 'post-merge-cleanup', '3d']])
@@ -1130,7 +1130,7 @@ describe("the Edit panel of a skill's row", () => {
     expect(checked(radio(many, 'As the skill says'))).toBe(true)
     expect(within(many).getByText('(up to 2 at once)')).toBeTruthy()
     expect(within(many).getByText('A new one starts only when the row is due, and only while fewer than this are working on any computer that shares this repository.')).toBeTruthy()
-    expect(within(editor).getByText('Every day. Up to 2 at once. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Up to 2 at once. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     // Picking a number starts from the skill's.
     fireEvent.click(radio(many, 'A number you set'))
     expect([checked(radio(many, 'As the skill says')), checked(radio(many, 'A number you set'))]).toEqual([false, true])
@@ -1145,9 +1145,9 @@ describe("the Edit panel of a skill's row", () => {
     // Lowered to one where the skill lets two: the sentence says so, it does not go quiet.
     fireEvent.change(count, { target: { value: '1' } })
     expect(within(many).getByText('agent at once')).toBeTruthy()
-    expect(within(editor).getByText('Every day. One at a time. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. One at a time. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.change(count, { target: { value: '4' } })
-    expect(within(editor).getByText('Every day. Up to 4 at once. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(editor).getByText('Every day. Up to 4 at once. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(radio(part(editor, 'When it runs'), 'A wait you set'))
     fireEvent.change(within(editor).getByLabelText('How long'), { target: { value: '3' } })
     choose(publish(editor), MERGE)
@@ -1345,7 +1345,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).getByRole('button', { name: 'Remove' })).toBeTruthy()
     expect(within(panel).getByText(`Its words and its pace are in a skill file of this project, ${SHOWN.file}: a change to them is yours to commit. The rest is saved on this computer.`)).toBeTruthy()
     // Nothing to save yet.
-    expect(within(panel).getByText('Every 15 minutes at most, when someone commented. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every 15 minutes at most, when someone commented. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
 
     fireEvent.change(within(does).getByLabelText('What the agent is told'), { target: { value: '- Answer in one line.' } })
@@ -1353,7 +1353,7 @@ describe('the Edit panel of a row a person made', () => {
     fireEvent.change(within(many).getByLabelText('How many agents'), { target: { value: '2' } })
     expect(within(many).getByText('agents at once')).toBeTruthy()
     choose(publish(panel), MERGE)
-    expect(within(panel).getByText('Every 30 minutes at most, when someone commented. Up to 2 at once. Claude Code. Merge PRs with low uncertainty.')).toBeTruthy()
+    expect(within(panel).getByText('Every 30 minutes at most, when someone commented. Up to 2 at once. Claude Code. Merge every PR.')).toBeTruthy()
     const statusReads = call.mock.calls.filter(([, name]) => name === 'status').length
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     const saved = await screen.findByText(/It is a change to a file of yours, in this project, and nothing was committed for you\./)
@@ -1387,7 +1387,7 @@ describe('the Edit panel of a row a person made', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     let panel = await edit('tidy')
     expect(call).toHaveBeenCalledWith('p1', 'show', { name: 'tidy' })
-    // The same two choices as any row, its pull request opened for review until a person picks.
+    // The same two choices as any row, its pull request opened until a person picks.
     expect([radioNames(publish(panel)), chosen(publish(panel))]).toEqual([[PR, MERGE], PR])
     expect(within(panel).getByText('Kept on this computer alone, outside git: .scheduler/automations/tidy.md.')).toBeTruthy()
     // It counts this machine's runs alone.
@@ -1395,9 +1395,9 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(panel).getByText(/only while fewer than this are working on this computer\./)).toBeTruthy()
     expect(within(panel).queryByText(/any computer that shares this repository/)).toBeNull()
     expect(waitsFor(panel)).toBe('By time alone. It starts again once the wait is over.')
-    expect(within(panel).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '10:00' } })
-    expect(within(panel).getByText('Every day at 10:00. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(panel).getByText('Every day at 10:00. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
     expect(saves(runCommand)).toEqual([['pace', 'tidy', '1d', '10:00']])
@@ -1521,7 +1521,7 @@ describe('the Edit panel of a row a person made', () => {
     expect(disabled(within(panel).getByLabelText('How long'))).toBe(false)
     expect(disabled(within(panel).getByLabelText('Unit'))).toBe(false)
     expect(within(when).getByText('it starts as soon as there is work')).toBeTruthy()
-    expect(within(panel).getByText('When someone commented. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(panel).getByText('When someone commented. Claude Code. Open a pull request.')).toBeTruthy()
     unfold(panel)
     const line = within(panel).getByLabelText(/A shell line that prints what is new/)
     fireEvent.change(line, { target: { value: '' } })
@@ -1553,10 +1553,10 @@ describe('the Edit panel of a row a person made', () => {
     expect(within(row('tidy')).getByText('Every day at 10:00')).toBeTruthy()
     const panel = await edit('tidy')
     expect([(within(panel).getByLabelText('How long') as HTMLInputElement).value, showing(within(panel).getByLabelText('Unit')), (within(panel).getByLabelText('Time of day') as HTMLInputElement).value]).toEqual(['1', 'day', '10:00'])
-    expect(within(panel).getByText('Every day at 10:00. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day at 10:00. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(true)
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '' } })
-    expect(within(panel).getByText('Every day. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. Open a pull request.')).toBeTruthy()
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('tidy')
     // The file already says every day: only this machine's pick goes.
@@ -1570,7 +1570,7 @@ describe('the Edit panel of a row a person made', () => {
     const second = await edit('tidy')
     expect([(within(second).getByLabelText('How long') as HTMLInputElement).value, showing(within(second).getByLabelText('Unit')), (within(second).getByLabelText('Time of day') as HTMLInputElement).value]).toEqual(['2', 'days', '10:00'])
     // Opened, not changed: nothing is to save, and nothing else is held.
-    expect(within(second).getByText('Every 2 days at 10:00. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(second).getByText('Every 2 days at 10:00. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     expect(disabled(within(second).getByRole('button', { name: 'Save' }))).toBe(true)
     expect(disabled(screen.getByRole('button', { name: 'Edit /work-queue', hidden: true }))).toBe(false)
     fireEvent.change(within(second).getByLabelText('What the agent is told'), { target: { value: 'Tidy up, twice.' } })
@@ -1765,7 +1765,7 @@ describe('the Edit panel of a row a person made', () => {
     show(host)
     await screen.findByRole('region', { name: 'gemstack' })
     const panel = await edit('tidy')
-    expect(within(panel).getByText('Every day. Claude Code. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     choose(publish(panel), MERGE)
     fireEvent.change(within(panel).getByLabelText('Time of day'), { target: { value: '10:00' } })
     expect(disabled(within(panel).getByRole('button', { name: 'Save' }))).toBe(false)
@@ -1872,16 +1872,16 @@ describe('what a row runs on', () => {
     expect(within(panel).getByText(/Codex cannot run this row: it reads the project's skills from/).textContent).toBe("Codex cannot run this row: it reads the project's skills from .agents/skills, and this row's skill is not there.")
     await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As the skill says (Haiku 5.5)', 'Opus 5.5', 'Haiku 5.5']))
     expect(showing(menu(panel, 'Model'))).toBe('As the skill says (Haiku 5.5)')
-    expect(within(panel).getByText('Every 15 minutes. Claude Code, Haiku 5.5. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every 15 minutes. Claude Code, Haiku 5.5. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     await pick(menu(panel, 'Model'), 'Opus 5.5')
-    expect(within(panel).getByText('Every 15 minutes. Claude Code, Opus 5.5. Open a pull request for review.')).toBeTruthy()
+    expect(within(panel).getByText('Every 15 minutes. Claude Code, Opus 5.5. Open a pull request.')).toBeTruthy()
     picks = { models: { 'update-tickets': { agent: 'claude-code', model: 'opus' } } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/update-tickets')
     expect(saves(runCommand)).toEqual([['model', 'update-tickets', 'opus']])
     // Opened on the pick, as the panel's sentence says it; the first choice takes it back.
     const again = await edit('/update-tickets')
-    expect(within(again).getByText('Every 15 minutes. Claude Code, Opus 5.5. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(again).getByText('Every 15 minutes. Claude Code, Opus 5.5. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     expect(showing(menu(again, 'Model'))).toBe('Opus 5.5')
     await pick(menu(again, 'Model'), 'As the skill says (Haiku 5.5)')
     picks = {}
@@ -1913,7 +1913,7 @@ describe('what a row runs on', () => {
     await pick(menu(panel, 'Effort'), 'High')
     await pick(menu(panel, 'Account'), 'Work')
     expect(within(panel).getByText('Its runs start on Work, and a usage limit moves a run on to the next account with room.')).toBeTruthy()
-    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5 High, account Work. Open a pull request for review.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code, Opus 5.5 High, account Work. Open a pull request.')).toBeTruthy()
     picks = { models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus' } }, efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } }, accounts: { 'post-merge-cleanup': { agent: 'claude-code', account: 'Work' } } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
@@ -1977,7 +1977,7 @@ describe('what a row runs on', () => {
     await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['Your pick for new sessions', 'GPT-5.5']))
     expect(showing(menu(panel, 'Model'))).toBe('Your pick for new sessions')
     expect(within(panel).getByText("How much of Codex's quota is left cannot be read, so its runs start without that check, and their cost is not recorded.")).toBeTruthy()
-    expect(within(panel).getByText('Every day. Codex. Open a pull request for review. Nothing is changed yet.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Codex. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     await pick(menu(panel, 'Model'), 'GPT-5.5')
     expect(showing(menu(panel, 'Model'))).toBe('GPT-5.5')
     await pick(menu(panel, 'Agent'), 'Claude Code')
@@ -1985,7 +1985,7 @@ describe('what a row runs on', () => {
     expect(showing(menu(panel, 'Model'))).toBe('Your pick for new sessions')
     expect(await choices(menu(panel, 'Model'))).toEqual(['Your pick for new sessions', 'Opus 5.5', 'Haiku 5.5'])
     expect(within(panel).queryByText(/quota is left cannot be read/)).toBeNull()
-    expect(within(panel).getByText('Every day. Claude Code. Open a pull request for review.')).toBeTruthy()
+    expect(within(panel).getByText('Every day. Claude Code. Open a pull request.')).toBeTruthy()
     picks = { runsOn: { 'say-pear': 'claude-code' } }
     fireEvent.click(within(panel).getByRole('button', { name: 'Save' }))
     await gone('/say-pear')
@@ -2636,7 +2636,7 @@ describe('a row with each', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     expect(within(row('/reply')).getByText('When a maintainer wrote /agent')).toBeTruthy()
     const said = await inForce('/reply', panel => expect(showing(within(part(panel, 'What it runs on')).getByLabelText('Model'))).not.toMatch(/^As the skill says/))
-    expect(said).toContain('Claude Code, Haiku 5.5. Merge PRs with low uncertainty.')
+    expect(said).toContain('Claude Code, Haiku 5.5. Merge every PR.')
   })
 
   test('a run the last look could not continue, its coding agent not ready, holds back that run alone: the row still runs now, beside a run it continued', async () => {

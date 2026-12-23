@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
-import { closeMergedTickets, namedInBody, ticketRatings, type MergedPullRequest, type RatedTicket } from '@openagt/tickets'
+import { closeMergedTickets, type MergedPullRequest } from '@openagt/tickets'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
 /**
@@ -48,9 +48,9 @@ ${helpRows([
   ['comment --edit <comment> --body <text>', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended`],
   ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
   ['header', `the header \`comment\` and \`open\` put on the first line of what they post, for what an agent posts any other way, such as an issue: { header }, the coding agent's logo, the model and the effort, and a link to the run's session on the dashboard. Asks GitHub nothing`],
-  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the run, a link to that run on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused); or where the body rates the uncertainty after the work above 1 (a line \`Uncertainty after the work: <n>/10\`): then it is opened for review, its body ending with why it waits, or a comment saying so on one open already (merge-unsure). At 1 or less it lands, whatever the plan of a ticket it closes says. A body with no such line is refused in a run the scheduler started, before anything is pushed or opened (merge-unrated); in any other agent's run, the plan of each ticket it closes is read instead. An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
+  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the run, a link to that run on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
-  ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is, the uncertainty after the work read from its body on GitHub (above 1, with a comment on it saying why it waits)`],
+  ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is`],
   ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, closing the tickets it closes as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
@@ -147,61 +147,6 @@ function outsidersLine(issues: OutsidersIssue[]): string {
   return `it closes an issue opened by someone who cannot write to the project (${each.join(', ')}): a person with write access merges it`
 }
 
-/**
- * The most uncertainty a pull request may have to merge by itself in an agent's run: the one its
- * body rates after the work ({@link uncertaintyAfterWork}), whatever its tickets' plans say (#2911).
- */
-const LOW_UNCERTAINTY = 1
-
-/** The line of a pull request's body that rates the uncertainty after the work, plain, bold or a heading, `<n>` its number. */
-const AFTER_WORK_LINE = /^(?:#{1,6} +)?(\*\*)?Uncertainty after the work: (?<n>10|\d)\/10\1[ \t]*$/gm
-
-/** The uncertainty after the work `body` rates, the highest where it rates it twice; nothing when no line of its own says it. */
-function uncertaintyAfterWork(body: string): number | undefined {
-  const rated = [...body.matchAll(AFTER_WORK_LINE)].map(line => Number(line.groups!['n']))
-  return rated.length > 0 ? Math.max(...rated) : undefined
-}
-
-/** Whether the scheduler started the run that writes, for a person or not. */
-const byScheduler = (writes: Writer | undefined): boolean => writes?.started !== undefined && ('automation' in writes.started || writes.started.scheduled === true)
-
-/** A ticket whose plan rates the uncertainty. */
-type UnsureTicket = RatedTicket & { uncertainty: number }
-
-/** What keeps an agent's request from merging by itself: the uncertainty its body rates after the work, or, where it rates none, its tickets whose plans rate it above low. */
-type Unsure = { uncertainty: number } | { tickets: UnsureTicket[] }
-
-/**
- * What keeps a request an agent's run merges, of this `body` and closing the tickets `rated`, from
- * merging by itself; nothing when it may. Refused (merge-unrated) when a run the scheduler started
- * rates nothing after the work: its commands ask for that line, and nobody looks before it lands. A
- * session a person started is asked for none: there the tickets' plans say it.
- */
-function unsureOf(body: string, rated: readonly RatedTicket[], writes: Writer | undefined): Unsure | undefined {
-  const uncertainty = uncertaintyAfterWork(body)
-  if (uncertainty !== undefined) return uncertainty > LOW_UNCERTAINTY ? { uncertainty } : undefined
-  if (byScheduler(writes)) {
-    throw new Refused(
-      { ok: false, reason: 'merge-unrated' },
-      `not set to merge by itself: in a run the scheduler started, the pull request's body rates the uncertainty after the work, on a line of its own: **Uncertainty after the work: <n>/10**. At ${LOW_UNCERTAINTY} or less it merges once its checks pass, above it waits for a review. Rate the work as it is now, write the line into the body, and ask again`,
-    )
-  }
-  const tickets = rated.filter((ticket): ticket is UnsureTicket => ticket.uncertainty !== undefined && ticket.uncertainty > LOW_UNCERTAINTY)
-  return tickets.length > 0 ? { tickets } : undefined
-}
-
-/** Why a request waits for a review: the end of a line for a person, and what the request says on GitHub. */
-function unsureLine(unsure: Unsure): string {
-  const rates =
-    'uncertainty' in unsure
-      ? `its uncertainty after the work is ${unsure.uncertainty}`
-      : `its ticket's plan rates the uncertainty above ${LOW_UNCERTAINTY} (${unsure.tickets.map(ticket => `tickets/${ticket.file} at ${ticket.uncertainty}`).join(', ')})`
-  return `${rates}, and only one with low uncertainty, ${LOW_UNCERTAINTY} or less, merges by itself: a person reviews and merges it`
-}
-
-/** What a request whose merge is held for its uncertainty says on GitHub. */
-const waitsLine = (unsure: Unsure): string => `**Waits for a review:** ${unsureLine(unsure)}.`
-
 /** What writes on GitHub: its {@link Services.writer}, else the run record beside the agent's log. */
 async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Promise<Writer | undefined> {
   return writer ?? (await writerOf(env[DIARY_ENV]))
@@ -210,18 +155,18 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
 /**
  * The first line of a comment or a pull request: what writes it, and who started the run, a link to the run's page on the
  * dashboard at the address people reach it at (`dashboardUrl`). A session with no project has its page too:
- * `/session/<id>`. Out of any session, what writes it alone. With what writes it, and the folder of the run's project.
+ * `/session/<id>`. Out of any session, what writes it alone.
  * A ticket the text names is the agent's to link, as the tickets skill says (#3003): this command knows nothing of tickets.
  */
-async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<{ line: string; writes: Writer | undefined; root: string | undefined }> {
+async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<{ line: string }> {
   const writes = await writing(writer, env)
   const root = await runsProject(writes, env, cwd, git)
   if (root === undefined) {
     const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.run)}` : undefined
-    return { line: bylineOf(writes, session !== undefined ? { session } : {}), writes, root }
+    return { line: bylineOf(writes, session !== undefined ? { session } : {}) }
   }
   const project = sessionsPage(await dashboardUrl(env), root)
-  return { line: bylineOf(writes, writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}), writes, root }
+  return { line: bylineOf(writes, writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}) }
 }
 
 /**
@@ -453,16 +398,13 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const body = closingOnlyOnOwnLines(values.body?.trim() ?? '')
     // Opened with what wrote it, as a comment is: the request is posted with a person's account.
     const first = await firstLine(writer, env, cwd, git)
-    // In an agent's run, only a request with low uncertainty merges by itself: one above it is opened for review, and says why.
-    const rated = values.merge && !byPerson(env) && first.root !== undefined ? await ticketRatings(first.root, namedInBody(values.body), git) : []
-    const held = values.merge && !byPerson(env) ? unsureOf(values.body ?? '', rated, first.writes) : undefined
     const outcome = await openRequest(cwd, {
       ...(values.branch ? { branch: values.branch } : {}),
       ...(values.fork ? { fork: values.fork } : {}),
       title: title.text,
-      body: [first.line, body.text, held !== undefined ? waitsLine(held) : undefined].filter(Boolean).join('\n\n'),
+      body: [first.line, body.text].filter(Boolean).join('\n\n'),
       ...(values.base ? { base: values.base.trim() } : {}),
-      ...(values.merge && held === undefined ? { merge: true } : {}),
+      ...(values.merge ? { merge: true } : {}),
       ...(values.draft ? { draft: true } : {}),
       ...(byPerson(env) ? { byPerson: true } : {}),
       gh,
@@ -473,11 +415,6 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (outcome.ok && !outcome.existing && changed.length > 0) stderr(`in a sentence, GitHub would close the issue whatever the sentence says, so "issue" was put before its number in: ${changed.join(', ')}. For the pull request to close an issue, its body needs a line of its own: Closes #<number>`)
     if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfRun(writer, env, outcome.request, outcome.branch)
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
-    if (held !== undefined) {
-      // A request open already keeps its body: it says why it waits in a comment.
-      if (outcome.existing) await gitHostAnswer(`pull request ${outcome.request.number} could not say why it waits`, () => writeComment(cwd, outcome.request.number, waitsLine(held), first.line, gh))
-      throw new Refused({ ok: false, reason: 'merge-unsure', branch: outcome.branch, request: outcome.request, ...held }, `pull request ${outcome.request.number} is open, and does not merge by itself: ${unsureLine(held)}`)
-    }
     // Merged at once, its checks green already: the project's folder comes up to it, and its tickets close, as for `merge`.
     if (outcome.merge?.outcome === 'merged') {
       const closed = await landed(cwd, outcome.request.number, gh, git)
@@ -496,9 +433,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
   async merge(args, ctx) {
     const { values, positionals } = parseCommandArgs(args, { user: { type: 'string' } }, 1)
     const number = numberArg(positionals[0]!)
-    const { cwd, git, watch, env, writer } = ctx
+    const { cwd, git, watch, env } = ctx
     const gh = await accountGh(values.user, ctx)
-    if (!byPerson(env)) await holdUnsure(writer, env, cwd, number, gh, git)
     const outcome = await mergeRequest(cwd, number, { gh, watch, ...(byPerson(env) ? { byPerson: true } : {}) })
     if (outcome.outcome === 'refused') throw new Refused({ ok: false, reason: 'merge-refused', number, issues: outcome.issues }, `pull request ${number} does not merge by itself: ${outsidersLine(outcome.issues)}`)
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
@@ -526,10 +462,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { ok: true, number, outcome: outcome.outcome }
   }),
 
-  watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env, writer }) => {
+  watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
     if (!byPerson(env)) {
-      await holdUnsure(writer, env, cwd, number, gh, git)
       const issues = await gitHostAnswer(`whether the issues pull request ${number} closes were opened by someone who can write to the project could not be read`, () => outsidersIssues(cwd, number, gh))
       if (issues.length > 0) throw new Refused({ ok: false, reason: 'merge-refused', number, issues }, `pull request ${number} does not merge by itself: ${outsidersLine(issues)}`)
     }
@@ -666,26 +601,6 @@ function createRefusalLine(outcome: (CreateOffer | CreateOutcome) & { ok: false 
     case 'create-failed':
       return `the repository could not be created: ${outcome.detail}`
   }
-}
-
-/**
- * In an agent's run, a request with more than low uncertainty, as its body on GitHub says it, merges
- * not by itself: refused (merge-unsure), the request saying why in a comment, as `open --merge` says it.
- */
-async function holdUnsure(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, number: number, gh: GhRunner, git: GitRunner): Promise<void> {
-  const { body, rated, writes } = await gitHostAnswer(`how uncertain pull request ${number} is could not be read`, async () => {
-    const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'body'], cwd)) as { body?: unknown }
-    const body = typeof view.body === 'string' ? view.body : ''
-    const named = namedInBody(body)
-    const writes = await writing(writer, env)
-    const root = named.size > 0 ? await runsProject(writes, env, cwd, git) : undefined
-    return { body, rated: root !== undefined ? await ticketRatings(root, named, git) : [], writes }
-  })
-  const held = unsureOf(body, rated, writes)
-  if (held === undefined) return
-  const first = await firstLine(writer, env, cwd, git)
-  await gitHostAnswer(`pull request ${number} could not say why it waits`, () => writeComment(cwd, number, waitsLine(held), first.line, gh))
-  throw new Refused({ ok: false, reason: 'merge-unsure', number, ...held }, `pull request ${number} does not merge by itself: ${unsureLine(held)}`)
 }
 
 /** Why a request was not opened, as one line for a person. */

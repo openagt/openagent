@@ -7,6 +7,7 @@ schedule:
   agents: 4
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
+  signal: github-auto-reply signal
   waits-for: when a maintainer wrote /agent or @ and an agent's GitHub account on an issue, a pull request or a discussion, or commented on an issue a session of this machine works on (it claimed the issue's ticket, commented on it, or opened a pull request that closes it), or on any thread an agent opened or wrote on, or commented on, reviewed or pushed to a pull request an agent of this machine opened, or that pull request has a red check or a conflict
   finishes: Follows the session it answers.
 ---
@@ -31,7 +32,7 @@ Put 🚀 on each call, comment and review you answer or act on, before you start
 
 On someone else's pull request you are on its branch: your changes go there, never in a pull request of your own. One from a fork that lets the project's maintainers push to it, when your account can write to the project: your changes go to its branch there, as the call says, never in a pull request of your own. One from a fork you cannot push to: answer, and say that you cannot change it.
 
-On a pull request of yours opened for review for an open choice, its uncertainty after the work at 2 or more: when a comment of someone with write access settles that choice, or asks to merge it as it is, which settles every choice it made, rate the uncertainty after the work again, against the pull request as it now is, and update it in the body. When its ticket's plan names the choice, claim the ticket, write into the plan who settled it and where, rate it again, and release your claim. When the uncertainty after the work is now 1 or less, the other conditions of work-queue's rule hold, and you were started to set your pull requests to merge on their own, arm it with `github merge <number>`, which reads the uncertainty from the body on GitHub, and say so on it.
+On a pull request of yours, when a comment of someone with write access settles a choice its ticket's plan names, or asks to merge it as it is, which settles every choice it made: claim the ticket, write into the plan who settled it and where, rate it again, and release your claim.
 
 On a pull request of yours that is merged or closed, the discussion may go on: a change it asks for goes on a new branch from the base branch, in a new pull request, which you link from there; never on the merged branch.
 
