@@ -1,9 +1,10 @@
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
-import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
+import type { BackgroundTask, By, DriverEvent, ListedSkill, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
 import { RunImages } from './run-images.js'
+import { keepSkillFile } from './skill-files.js'
 
 /**
  * The session's log: two files at a directory the caller gives, written as the agent works, in
@@ -27,7 +28,9 @@ import { RunImages } from './run-images.js'
  *
  * The images of the run's (`run-images.ts`) are kept on this computer as the lines are written: an
  * `output` line names those its call gave back or made, and a `said` line the image files its
- * message names, each as `images`, by its name in the image store and its path.
+ * message names, each as `images`, by its name in the image store and its path. So is what the
+ * `SKILL.md` of each skill the agent was given says (`skill-files.ts`): a `loaded` line names it as
+ * the skill's `file`.
  *
  * A third file, `<id>.live`, holds the message the agent is writing, as far as it has got, as
  * plain text: rewritten as the pieces arrive, and removed once the message is whole in the diary.
@@ -210,7 +213,8 @@ export class FileSessionLog implements SessionLog {
       const { kind: _kind, at: _at, ...was } = last !== undefined ? (JSON.parse(last) as Record<string, unknown>) : {}
       if (last !== undefined) this.loaded = { type: 'loaded', ...was } as LoadedEvent
     }
-    const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
+    const said = { ...event, skills: await Promise.all(event.skills.map(withKeptFile)) }
+    const now = this.loaded === undefined ? said : withKnownTexts(said, this.loaded)
     if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return
     this.loaded = now
     await appendFile(this.diaryPath, JSON.stringify({ ...diaryLine(now), at: this.clock() }) + '\n')
@@ -322,6 +326,12 @@ export function diaryLine(event: DriverEvent): { kind: string } & Record<string,
       return { kind: type, ...rest }
     }
   }
+}
+
+/** `skill` as the diary has it: its `SKILL.md`'s text kept on this computer, and named; not named when it could not be kept. */
+async function withKeptFile({ text, ...skill }: ListedSkill): Promise<ListedSkill> {
+  const file = text !== undefined ? await keepSkillFile(text).catch(() => undefined) : undefined
+  return file !== undefined ? { ...skill, file } : skill
 }
 
 /**

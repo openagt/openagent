@@ -988,7 +988,8 @@ test('a session with a log says what claude loaded for it: the instruction files
   const cwd = mkdtempSync(join(tmpdir(), 'claude-loaded-'))
   try {
     mkdirSync(join(cwd, '.claude', 'skills', 'deploy'), { recursive: true })
-    writeFileSync(join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), '---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy\n')
+    const text = '---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy\n'
+    writeFileSync(join(cwd, '.claude', 'skills', 'deploy', 'SKILL.md'), text)
     const home = join(cwd, 'home')
     const loadedWith = async (said: { context: object; servers?: object } | undefined, log: boolean): Promise<{ events: DriverEvent[]; asked: boolean }> => {
       const written: string[] = []
@@ -1013,7 +1014,7 @@ test('a session with a log says what claude loaded for it: the instruction files
     }
     const refused = { subtype: 'error', error: 'Unsupported control request subtype' }
     const servers = { subtype: 'success', response: { mcpServers: [{ name: 'docs', status: 'connected' }, { name: 'slow', status: 'pending' }, { name: 'linear', status: 'needs-auth' }, { name: 'db', status: 'failed', error: 'ENOENT' }, { name: 'off', status: 'disabled' }] } }
-    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }, { name: 'init' }], system: 'Give every wait a time limit.' }
+    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.', text }, { name: 'init' }], system: 'Give every wait a time limit.' }
     const conversations = join(home, '.claude', 'projects', '-ws')
     mkdirSync(conversations, { recursive: true })
     writeFileSync(join(conversations, 'n1.jsonl'), JSON.stringify({ type: 'attachment', attachment: { type: 'mcp_instructions_delta', addedNames: ['docs'], addedBlocks: ['## docs\nSearch first.'], removedNames: [] } }) + '\n')
