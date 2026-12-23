@@ -2,11 +2,11 @@ import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows
 import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import { codingAgent, driverFor } from '@openagt/agent-driver'
-import { agentAccounts, checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
-import { PUBLISH_PICKS, agentInForce, modelInForce, readState, updateState, withAgent, withModel, withoutCommand, withoutListed, withPacePicked, withPick, withSwitchedOff, withSwitchedOn, switcherOf, type PublishPick, type State } from './state.js'
-import { parseInterval, parseTimeOfDay, takesTimeOfDay } from './pace.js'
-import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent, isAgents } from './names.js'
-import { ableAgents, homeAgent, readSchedule, whyUnlisted, type ScheduledCommand } from './schedule.js'
+import { checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
+import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
+import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'
+import { AGENTS, DEFAULT_AGENT, MAX_AGENTS, WRITE_LINE_TIMEOUT_MS, isAgent } from './names.js'
+import { readSchedule, whyUnlisted, type ScheduledCommand } from './schedule.js'
 import { addAutomation, editAutomation, removeAutomation, shownAutomation, whyRefused } from './automation.js'
 import { tryCheck } from './check.js'
 import type { NewAutomation } from './automation-file.js'
@@ -29,6 +29,7 @@ ${helpRows([
   ['effort <command> <level|skill>', `how hard this machine's runs of a scheduled command think, a level of the model they start on, as its coding agent names it (low, high, …); kept with that model, and holding only while the runs start on it, so refused while the command names no model here (neither picked nor its skill's); skill for the person's own pick again, with their model, else the model's own level, taken for any name. Picking another model takes it back`],
   ['account <command> <name|skill>', `the account of its coding agent's that this machine's runs of a scheduled command start on, by the name the person gave it (the one of their own login is This computer until they rename it); kept with that agent, so refused for a name the agent has no account by here; a start waits while that account is at its limit, and a usage limit moves a run on to the next account with room. skill for whichever account has room again, taken for any name`],
   ['agent <command> <claude-code|codex|skill>', `the coding agent this machine's runs of a scheduled command are on; refused for an agent whose own skills folder does not hold the command's skill (.claude/skills for Claude Code, .agents/skills for Codex); skill for the agent its skill is made for again, taken for any name; the command quoted when it has a word after it. The model, effort and account picked for the command go with either: each is one agent's.`],
+  ['set <command> [--pace <p>] [--agents <n>] [--agent <a>] [--model <id>] [--effort <level>] [--account <name>] [--publish <p>]', `several of a scheduled command's settings at once, each as the command of its name takes it, a pace with its time of day as one value ("2d 10:00"): all are saved, or none when one is refused`],
   ['switch <command> <on|off>', "whether a scheduled command runs on this machine, the command as status names it (quoted when it has a word after it); every one starts off, and off is taken for any name. Kept with its pace in OpenAgent's settings, so both are saved only where OpenAgent started this command: from its dashboard, or an agent it started"],
   ['publish <command> <pr|merge>', `how this machine's runs of a scheduled command end: pr, the default, opens their pull request for review, which you merge; merge sets one with low uncertainty, 1 or less after the work, to merge by itself once its checks pass, any other opened for review. Refused for a row whose skill says how its runs finish (finishes:). Of a row that also resumes runs, as its agent and model, only for the runs it starts: one it resumes goes on with its own`],
   ['pace <command> <skill|work|N<m|h|d|w|mo>> [HH:MM]', `how often at most a scheduled command starts on this machine: an interval (15m, 6h, 2d, 2w, 1mo; 1 to 9999), with a time of day for days, weeks or months (2d 10:00, this machine's time); work for whenever its check finds work; skill for the skill's own pace again, taken for any name`],
@@ -88,59 +89,29 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     return { ok: true, ...(await schedulerStatus(repo, git)) }
   },
 
-  async model(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2)
-    const repo = await project(io.cwd, git)
-    const [name, to] = positionals as [string, string]
-    // Taking a model back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to === 'skill') return saved(repo, s => withModel(s, name, undefined), git)
-    if (!to.trim()) throw new UsageError('a model is the id its coding agent knows it by')
-    const command = await scheduled(repo, name)
-    // A model is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
-    return saved(repo, s => withModel(s, name, { agent: agentInForce(s, command), model: to }), git)
-  },
+  model: setting('model'),
+  effort: setting('effort'),
+  account: setting('account'),
+  agent: setting('agent'),
+  publish: setting('publish'),
+  pace: setting('pace', 3),
+  agents: setting('agents'),
 
-  async effort(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2)
+  async set(args, io, git) {
+    const flag = { type: 'string' } as const
+    const { positionals, values } = parseCommandArgs(args, { pace: flag, agents: flag, agent: flag, model: flag, effort: flag, account: flag, publish: flag } satisfies Record<SettingName, typeof flag>, 1)
+    const given = SETTING_NAMES.flatMap(name => (values[name] !== undefined ? [{ name, value: values[name] }] : []))
+    if (given.length === 0) throw new UsageError(`set needs what to set: ${SETTING_NAMES.map(name => `--${name}`).join(', ')}`)
     const repo = await project(io.cwd, git)
-    const [name, to] = positionals as [string, string]
-    // Taking an effort back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to === 'skill') return saved(repo, s => withPick(s, 'efforts', name, undefined), git)
-    if (!/^[\w.-]+$/.test(to)) throw new UsageError('an effort is one word, the level as the coding agent names it (low, high, …)')
-    const command = await scheduled(repo, name)
-    const state = await readState(repo)
-    const agent = agentInForce(state, command)
-    // A level is one model's: the pick is kept with the model the command's runs start on here, and holds only while they do.
-    const model = modelInForce(state, command, agent)
-    if (model === undefined) throw new Refused({ ok: false, reason: 'no-model', command: name }, `${name} names no model here, so a level would be one of whatever model is picked for new sessions: pick its model first`)
-    return saved(repo, s => withPick(s, 'efforts', name, { agent, model, effort: to }), git)
-  },
-
-  async account(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2)
-    const repo = await project(io.cwd, git)
-    const [name, to] = positionals as [string, string]
-    // Taking an account back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to === 'skill') return saved(repo, s => withPick(s, 'accounts', name, undefined), git)
-    const command = await scheduled(repo, name)
-    // An account is one agent's: the pick is kept with the agent the command runs on here, and holds only while it does.
-    const agent = agentInForce(await readState(repo), command)
-    const names = agentAccounts(agent).map(account => account.name)
-    if (!names.includes(to)) throw new Refused({ ok: false, reason: 'no-account', command: name, agent, account: to }, `${AGENT_LABELS[agent]} has no account named ${to} on this computer: ${names.join(', ')}`)
-    return saved(repo, s => withPick(s, 'accounts', name, { agent, account: to }), git)
-  },
-
-  async agent(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2)
-    const [name, to] = positionals as [string, string]
-    if (to !== 'skill' && !isAgent(to)) throw new UsageError(`${to} is none of skill, ${AGENTS.join(', ')}`)
-    const repo = await project(io.cwd, git)
-    // Taking an agent back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to === 'skill') return saved(repo, s => withAgent(s, name, undefined), git)
-    const command = await scheduled(repo, name)
-    if (!ableAgents(command).includes(to)) throw new Refused({ ok: false, reason: 'no-skill-there', command: name, agent: to }, `${AGENT_LABELS[to]} reads a project's skills from ${AGENT_SKILLS_DIR[to]}, and the skill of ${name} is only under ${command.dirs.join(' and ')}`)
-    // The agent the command is made for is no pick to keep: the command then follows its skill again. The model picked for the command goes either way: a model is one agent's.
-    return saved(repo, s => withAgent(s, name, to === homeAgent(command) ? undefined : to), git)
+    const target = targetOf(repo, positionals[0]!)
+    const changes: ((state: State) => State)[] = []
+    for (const { name, value } of given) {
+      // A pace is one value of one word or two, its time of day the second; any other value is taken as it is: an account's name may have a space.
+      const [to, at, ...more] = name === 'pace' ? value.trim().split(/\s+/) : [value]
+      if (more.length > 0) throw new UsageError(`${value} is no pace like 2d 10:00`)
+      changes.push(await SETTINGS[name](target, to!, at))
+    }
+    return saved(repo, s => changes.reduce((state, change) => change(state), s), git)
   },
 
   async switch(args, io, git) {
@@ -154,45 +125,6 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     const now = new Date()
     // Who switched it on is kept with it, for its row to say.
     return saved(repo, s => withSwitchedOn(s, name, now, switcherOf()), git)
-  },
-
-  async publish(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2)
-    const [name, to] = positionals as [string, string]
-    if (!(PUBLISH_PICKS as readonly string[]).includes(to)) throw new UsageError(`${to} is none of ${PUBLISH_PICKS.join(', ')}`)
-    const repo = await project(io.cwd, git)
-    const command = await scheduled(repo, name)
-    if (command.finishes !== undefined) throw new Refused({ ok: false, reason: 'no-choice', command: name, finishes: command.finishes }, `${name} has no choice of how its runs end: ${command.finishes}`)
-    // The default is no pick to keep.
-    return saved(repo, s => withPick(s, 'publishes', name, to === DEFAULT_PUBLISH ? undefined : (to as PublishPick)), git)
-  },
-
-  async pace(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2, 3)
-    const [name, to, at] = positionals as [string, string, string | undefined]
-    const interval = parseInterval(to)
-    if (to !== 'skill' && to !== 'work' && !interval) throw new UsageError(`${to} is none of skill, work, or an interval like 15m, 6h, 2d, 2w, 1mo`)
-    const time = at === undefined ? undefined : parseTimeOfDay(at)
-    if (at !== undefined && !time) throw new UsageError(`${at} is no time of day like 10:00`)
-    if (time && !(interval && takesTimeOfDay(interval.unit))) throw new UsageError('a time of day goes with days, weeks or months')
-    const repo = await project(io.cwd, git)
-    // Taking a pace back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to === 'skill') return saved(repo, s => withPick(s, 'paces', name, undefined), git)
-    const command = await scheduled(repo, name)
-    if (to === 'work' && command.when === undefined) throw new Refused({ ok: false, reason: 'no-check', command: name }, `${name} has no check, so nothing would say when there is work`)
-    const pace = interval ? { every: interval.text, ...(time ? { at: time.text } : {}) } : { work: true as const }
-    return saved(repo, s => withPacePicked(s, name, pace, new Date()), git)
-  },
-
-  async agents(args, io, git) {
-    const { positionals } = parseCommandArgs(args, {}, 2)
-    const [name, to] = positionals as [string, string]
-    const count = /^\d+$/.test(to) ? Number(to) : undefined
-    if (to !== 'skill' && !isAgents(count)) throw new UsageError(`${to} is neither skill nor a whole number from 1 to ${MAX_AGENTS}`)
-    const repo = await project(io.cwd, git)
-    // Taking a number back needs no scheduled command: one left for a skill that is gone can always be taken back.
-    if (to !== 'skill') await scheduled(repo, name)
-    return saved(repo, s => withPick(s, 'agents', name, count), git)
   },
 
   async add(args, io, git) {
@@ -265,6 +197,22 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     return { ok: true, ...written }
   },
 
+}
+
+/** The command that saves one setting of a scheduled command: its name, then the setting's own words. */
+function setting(name: SettingName, most = 2): Command<[CliIo, GitRunner]> {
+  return async (args, io, git) => {
+    const { positionals } = parseCommandArgs(args, {}, 2, most)
+    const [command, to, at] = positionals as [string, string, string | undefined]
+    const repo = await project(io.cwd, git)
+    return saved(repo, await SETTINGS[name](targetOf(repo, command), to, at), git)
+  }
+}
+
+/** The command of that name as what settings are made for: read once, and only where one of them needs it. */
+function targetOf(repo: string, name: string): Target {
+  let read: Promise<ScheduledCommand> | undefined
+  return { name, scheduled: () => (read ??= scheduled(repo, name)) }
 }
 
 /** Write a change of the state, and answer the state as written: what a command that sets something answers. */

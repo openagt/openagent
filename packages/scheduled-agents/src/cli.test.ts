@@ -476,6 +476,56 @@ test("model writes, with a command and a word, the model this machine's runs of 
   }
 })
 
+test('set saves several settings of a command at once, each held against the ones given with it, whatever their order; when one is refused none is saved', async () => {
+  const repo = await testRepo()
+  try {
+    await writeSkill(repo, 'review', 'schedule:\n  every: 1d\n')
+    await mkdir(join(repo, '.agents', 'skills'), { recursive: true })
+    await symlink(join('..', '..', '.claude', 'skills', 'review'), join(repo, '.agents', 'skills', 'review'))
+    const kept = async () => {
+      const { paces, agents, runsOn, models, efforts, accounts, publishes } = await readState(repo)
+      return { paces, agents, runsOn, models, efforts, accounts, publishes }
+    }
+    // The level is one of the model given with it, and both are of the agent given with them, though the agent comes last; an account's name may have a space.
+    const all = await run(repo, 'set', 'review', '--effort=high', '--account=This computer', '--model=gpt-5.5', '--publish=merge', '--agents=2', '--pace=2d 10:00', '--agent=codex')
+    assert.equal(all.code, 0, all.err)
+    const saved = await kept()
+    const pace = saved.paces?.['review'] as { every: string; at: string }
+    assert.deepEqual([pace.every, pace.at], ['2d', '10:00'])
+    assert.deepEqual({ ...saved, paces: undefined }, {
+      paces: undefined,
+      agents: { review: 2 },
+      runsOn: { review: 'codex' },
+      models: { review: { agent: 'codex', model: 'gpt-5.5' } },
+      efforts: { review: { agent: 'codex', model: 'gpt-5.5', effort: 'high' } },
+      accounts: { review: { agent: 'codex', account: 'This computer' } },
+      publishes: { review: 'merge' },
+    })
+
+    // One refused, by its own words, by the command's skill, or by what the state says: none is saved.
+    for (const [argv, code, why] of [
+      [['--agents=5', '--pace=often'], 2, /^often is none of skill, work/],
+      [['--agents=5', '--pace=2d 10:00 11:00'], 2, /is no pace like 2d 10:00/],
+      [['--agents=5', '--pace=work'], 1, /^review has no check/],
+      [['--agents=5', '--account=Nobody'], 1, /^Codex has no account named Nobody/],
+      [['--agents=5', '--model=skill', '--effort=low'], 1, /^review names no model here/],
+    ] as const) {
+      const refused = await run(repo, 'set', 'review', ...argv)
+      assert.equal(refused.code, code, argv.join(' '))
+      assert.match(refused.err, why)
+      assert.deepEqual(await kept(), saved, argv.join(' '))
+    }
+    assert.match((await run(repo, 'set', 'review')).err, /^set needs what to set: --pace, --agents, --agent, --model, --effort, --account, --publish/)
+    assert.deepEqual((await run(repo, 'set', 'triage', '--agents=2')).out, { ok: false, reason: 'not-scheduled', command: 'triage' })
+
+    // Another agent takes back what was the last one's.
+    assert.equal((await run(repo, 'set', 'review', '--agent=skill', '--publish=pr', '--pace=skill', '--agents=skill')).code, 0)
+    assert.deepEqual(Object.values(await kept()).filter(pick => pick !== undefined), [])
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
 test("add saves a person's own automation as a command skill of the project, which its switch then takes; what cannot be saved is refused with why, and a text that opens with a dash is the flag's own", async () => {
   const repo = await testRepo()
   try {
