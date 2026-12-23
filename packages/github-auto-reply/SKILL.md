@@ -7,6 +7,7 @@ schedule:
   agents: 4
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
+  signal: github-auto-reply signal
   waits-for: when a maintainer wrote /agent or @ and an agent's GitHub account on an issue, a pull request or a discussion, or commented on an issue a session of this machine works on (it claimed the issue's ticket, commented on it, or opened a pull request that closes it), or on any thread an agent opened or wrote on, or commented on, reviewed or pushed to a pull request an agent of this machine opened, or that pull request has a red check or a conflict
   finishes: Follows the session it answers.
 ---

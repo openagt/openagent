@@ -15,6 +15,7 @@ import { automationLimit, picksSettings } from './picks.js'
 import { sharedInGit } from './automation.js'
 import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
+import { Signals } from './signals.js'
 
 /**
  * `git`, its fetches going as the account runs use at the git host (`gitHostEnv`), never the
@@ -67,10 +68,15 @@ export function checkPath(schedule: Pick<Schedule, 'commandDirs'>, path: string 
  */
 export function checkAsRuns(schedule: Pick<Schedule, 'commandDirs'>): typeof runCheck {
   return async (repo, shell, timeoutMs, lastRun, switchedOn) => {
-    const account = await gitHostEnv(repo)
-    if (!account.ok) return { ok: false, stdout: '', stderr: account.error }
-    return runCheck(repo, shell, timeoutMs, lastRun, switchedOn, { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) })
+    const env = await checkEnv(repo, schedule)
+    return typeof env === 'string' ? { ok: false, stdout: '', stderr: env } : runCheck(repo, shell, timeoutMs, lastRun, switchedOn, env)
   }
+}
+
+/** The environment a check runs with, or why there is none. */
+async function checkEnv(repo: string, schedule: Pick<Schedule, 'commandDirs'>): Promise<Record<string, string> | string> {
+  const account = await gitHostEnv(repo)
+  return account.ok ? { ...account.env, PATH: checkPath(schedule, account.env['PATH'] ?? process.env['PATH']) } : account.error
 }
 
 /**
@@ -171,12 +177,21 @@ export async function tickProject(repo: string, wiring: Wiring = {}): Promise<Ti
 
 /**
  * Between the minute's ticks, the rows of the real project that may be checked more often and are
- * due again by `due`; what one of them started or resumed is a log line.
+ * due again by `due`; what one of them started or resumed is a log line. The `signals` of those
+ * switched on are kept running.
  */
-async function glanceProject(repo: string, due: (command: ScheduledCommand) => boolean, wiring: Wiring): Promise<void> {
+async function glanceProject(repo: string, due: (command: ScheduledCommand) => boolean, signals: Signals, wiring: Wiring): Promise<void> {
   const schedule = await readSchedule(repo)
+  const state = await readState(repo)
+  if (wiring.stopped?.()) return
+  // With no account to go as, the check says so, each minute.
+  const env = async (): Promise<Record<string, string> | undefined> => {
+    const given = await checkEnv(repo, schedule)
+    return typeof given === 'string' || wiring.stopped?.() ? undefined : given
+  }
+  await signals.keep(state.on ? schedule.commands.flatMap(({ name, signal }) => (signal !== undefined && isSwitchedOn(state, name) ? [{ name, shell: signal }] : [])) : [], env)
   if (!schedule.commands.some(command => command.checkEvery)) return
-  const decided = await glance(projectDeps(repo, await readState(repo), schedule, CHECK_TIMEOUT_MS, wiring), due)
+  const decided = await glance(projectDeps(repo, state, schedule, CHECK_TIMEOUT_MS, wiring), due)
   for (const decision of decided) if (decision.run !== undefined) wiring.log?.(`[scheduler] between ticks: ${decision.command}: ${decision.outcome}`)
 }
 
@@ -227,11 +242,12 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
       .catch(err => log(`[scheduler] tick failed: ${err instanceof Error ? err.message : String(err)}`))
   }
   // Between ticks, the rows that may be checked more often, each when its own interval is over;
-  // one look at a time, after the tick in flight, and none queued while one waits.
+  // one look at a time, after the tick in flight, and none queued while one waits. A row whose signal came is due at once.
   const glanced = new Map<string, number>()
+  const signalled = new Set<string>()
   const due = (command: ScheduledCommand): boolean => {
     const at = glanced.get(command.name)
-    if (at !== undefined && Date.now() - at < command.checkEvery!.ms) return false
+    if (!signalled.delete(command.name) && at !== undefined && Date.now() - at < command.checkEvery!.ms) return false
     glanced.set(command.name, Date.now())
     return true
   }
@@ -242,10 +258,11 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
     inflight = inflight
       .then(() => {
         waiting = false
-        return stopped ? undefined : glanceProject(repo, due, { log, stopped: () => stopped })
+        return stopped ? undefined : glanceProject(repo, due, signals, { log, stopped: () => stopped })
       })
       .catch(err => log(`[scheduler] look between ticks failed: ${err instanceof Error ? err.message : String(err)}`))
   }
+  const signals = new Signals(repo, name => (signalled.add(name), look()), log)
   const timer = setInterval(once, everyMs)
   const glancer = setInterval(look, GLANCE_MS)
   once()
@@ -255,6 +272,7 @@ async function loop(repo: string, everyMs: number, log: (line: string) => void):
       stopped = true
       clearInterval(timer)
       clearInterval(glancer)
+      signals.stop()
       resolve()
     }
     process.once('SIGINT', stop)
