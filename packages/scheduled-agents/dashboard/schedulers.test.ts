@@ -9,19 +9,19 @@ const OTHER = { id: 'p2', name: 'other' }
 const MADE = { home: 'claude-code', able: ['claude-code', 'codex'] } as const
 
 describe('a scheduler row, from what status printed', () => {
-  test("each scheduled command carries this computer's switch and publish pick, off until switched on here and a pull request for review until picked here, what its skill says it does, and the last tick's decision for it", () => {
+  test("each scheduled command carries this computer's switch and publish pick, off until switched on here and a pull request until picked here, what its skill says it does, and the last tick's decision for it", () => {
     const row = schedulerRow(GEMSTACK, STATUS)
     expect(row).toMatchObject({ project: GEMSTACK, on: true, keepAlive: false, running: true, unreadable: [] })
     expect(row.commands).toEqual([
       // Switched on here; nobody picked.
       { command: 'post-merge-cleanup', every: '1d', on: true, switchedOn: { at: '2026-10-03T08:00:00.000Z' }, publish: 'pr', description: 'Write up merged pull requests.', decision: STATUS.lastTick.decisions[0], home: 'claude-code', able: ['claude-code'] },
-      // Nobody switched it on here; the pick made here is to merge PRs with low uncertainty.
+      // Nobody switched it on here; the pick made here is to merge every PR.
       { command: 'work-queue', when: 'npx queue', waitsFor: 'when the queue holds a task', on: false, publish: 'merge', description: 'Work one queued task.', decision: STATUS.lastTick.decisions[1], home: 'claude-code', able: ['claude-code'] },
     ])
     expect(row.lastTick).toEqual({ at: '2026-10-03T10:00:00.000Z', decisions: STATUS.lastTick.decisions })
   })
 
-  test("until a person picks here, a command opens its pull request for review; a word that is no pick is none; a row whose skill says how its runs finish carries that line", () => {
+  test("until a person picks here, a command opens its pull request; a word that is no pick is none; a row whose skill says how its runs finish carries that line", () => {
     const TICKETS = 'Only updates tickets. It never opens a pull request.'
     const row = schedulerRow(GEMSTACK, { ...STATUS, schedule: [{ command: 'work-queue', when: 'npx queue' }, { command: 'triage', every: '1h', finishes: TICKETS }, { command: 'tidy', every: '1d' }], publishes: { 'work-queue': 'merge', tidy: 'commit' } })
     expect(row.commands.map(c => [c.command, c.publish, c.finishes])).toEqual([['work-queue', 'merge', undefined], ['triage', 'pr', TICKETS], ['tidy', 'pr', undefined]])
@@ -342,7 +342,7 @@ describe('in words', () => {
 
   test("what a row's runs do when they finish, in its tag's few words: the pick made here, or the first sentence of its skill's line", () => {
     const base = { command: 'a', on: true, ...MADE }
-    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request for review', 'Merge PRs with low uncertainty'])
+    expect([publishes({ ...base, publish: 'pr' }), publishes({ ...base, publish: 'merge' })]).toEqual(['Open a pull request', 'Merge every PR'])
     expect(publishes({ ...base, publish: 'merge', finishes: 'Only updates tickets. It never opens a pull request.' })).toBe('Only updates tickets')
     expect(publishes({ ...base, publish: 'pr', finishes: 'Follows the session it answers.' })).toBe('Follows the session it answers')
     expect(publishes({ ...base, publish: 'pr', finishes: 'Pushes v1.2 tags' })).toBe('Pushes v1.2 tags')

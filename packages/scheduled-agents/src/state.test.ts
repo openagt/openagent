@@ -89,7 +89,7 @@ test('a scheduler ending clears its own pid only: a pid another scheduler wrote 
   assert.deepEqual(withoutPid({ ...DEFAULT_STATE, on: true }, 100), { ...DEFAULT_STATE, on: true })
 })
 
-test("a run of a scheduled command opens its pull request for review until a person picks merge on this machine; a row whose skill says how its runs finish is told no level, whatever was picked", () => {
+test("a run of a scheduled command opens its pull request until a person picks merge on this machine; a row whose skill says how its runs finish is told no level, whatever was picked", () => {
   assert.equal(publishInForce(DEFAULT_STATE, { name: 'post-merge-cleanup' }), 'pr')
 
   const picked = withPick(withPick(DEFAULT_STATE, 'publishes', 'work-queue', 'merge'), 'publishes', 'triage quick', 'merge')
