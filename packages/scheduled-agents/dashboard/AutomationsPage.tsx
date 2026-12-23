@@ -16,8 +16,8 @@ import { atOnce, atOnceWords, switchedOnWords, cannotRun, checkFailed, decided, 
 // the project's files say them now, and those the skills of the plugins on in it schedule.
 //
 // A row is the same whichever group it is in, two lines after the mark of its last run: its name with
-// what it says it does and a small tag of what its runs do when they finish (open a pull request for
-// review, merge PRs with low uncertainty, or what its skill says, as "Only updates tickets"), and its
+// what it says it does and a small tag of what its runs do when they finish (open a pull request,
+// merge every PR, or what its skill says, as "Only updates tickets"), and its
 // three controls: "Run now" starts one run of it at once (`scheduler now`), "Edit" opens its dialog
 // (`EditPanel.tsx`), both in a "⋯" on a phone, and its switch says whether it runs by itself
 // (`switch`); then one line of its picks (when it runs, how many agents at once) and of where it

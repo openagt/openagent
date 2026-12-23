@@ -27,6 +27,7 @@ export const WATCH_LOG_DIR = 'merge-on-green'
 
 export type WatchOutcome =
   | { outcome: 'merged' }
+  | { outcome: 'draft' }
   /** Merged or closed by someone else meanwhile. */
   | { outcome: 'closed'; state: string }
   | { outcome: 'checks-failed'; failed: string[] }
@@ -35,6 +36,7 @@ export type WatchOutcome =
 
 interface PrView {
   state: string
+  isDraft: boolean
   checks: ChecksState
   failed: string[]
 }
@@ -53,15 +55,16 @@ export async function readPr(repo: string, number: number, gh: GhRunner): Promis
     context?: string
     state?: string
   }
-  let parsed: { state?: string; statusCheckRollup?: RollupEntry[] }
+  let parsed: { state: string; isDraft: boolean; statusCheckRollup?: RollupEntry[] }
   try {
-    parsed = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,statusCheckRollup'], repo)) as typeof parsed
+    parsed = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,isDraft,statusCheckRollup'], repo)) as typeof parsed
+    if (typeof parsed.state !== 'string' || typeof parsed.isDraft !== 'boolean') throw new Error('Missing pull request state')
   } catch {
-    return { state: 'OPEN', checks: 'pending', failed: [] }
+    return { state: 'OPEN', isDraft: false, checks: 'pending', failed: [] }
   }
-  const state = typeof parsed.state === 'string' ? parsed.state : 'OPEN'
+  const { state, isDraft } = parsed
   const rollup = Array.isArray(parsed.statusCheckRollup) ? parsed.statusCheckRollup : []
-  if (rollup.length === 0) return { state, checks: 'none', failed: [] }
+  if (rollup.length === 0) return { state, isDraft, checks: 'none', failed: [] }
   const passing = /^(SUCCESS|NEUTRAL|SKIPPED)$/
   let pending = false
   const failed: string[] = []
@@ -72,7 +75,7 @@ export async function readPr(repo: string, number: number, gh: GhRunner): Promis
     if (!done) pending = true
     else if (!passing.test(verdict)) failed.push(entry.name ?? entry.context ?? 'unnamed check')
   }
-  return { state, checks: failed.length > 0 ? 'failing' : pending ? 'pending' : 'passing', failed }
+  return { state, isDraft, checks: failed.length > 0 ? 'failing' : pending ? 'pending' : 'passing', failed }
 }
 
 export interface WatchOptions {
@@ -87,7 +90,7 @@ export interface WatchOptions {
 
 /**
  * Wait for the pull request's checks, then merge it (squash). Red ends the watch with the request
- * left open for a person; a request merged or closed meanwhile ends it too. No checks at all is
+ * left open for a person. Returning to draft, merging or closing ends the watch too. No checks at all is
  * green once the grace has passed: a repository without CI has nothing to wait for.
  */
 export async function watchAndMerge(repo: string, number: number, opts: WatchOptions): Promise<WatchOutcome> {
@@ -98,8 +101,9 @@ export async function watchAndMerge(repo: string, number: number, opts: WatchOpt
   for (;;) {
     const pr = await readPr(repo, number, opts.gh)
     const elapsed = now() - started
-    log(`[github] #${number}: ${pr.state}, checks ${pr.checks}`)
+    log(`[github] #${number}: ${pr.isDraft ? 'DRAFT' : pr.state}, checks ${pr.checks}`)
     if (pr.state !== 'OPEN') return { outcome: 'closed', state: pr.state }
+    if (pr.isDraft) return { outcome: 'draft' }
     if (pr.checks === 'failing') return { outcome: 'checks-failed', failed: pr.failed }
     if (pr.checks === 'passing' || (pr.checks === 'none' && elapsed >= (opts.graceMs ?? NO_CHECKS_GRACE_MS))) {
       try {
