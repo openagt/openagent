@@ -457,7 +457,8 @@ test("on the agent's own pull request, a call naming another account starts a ru
   const own = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
   assert.deepEqual(answersFor(threads, [own], 'this-box', SINCE).map(a => [who([a])[0], a.seen]), [
     ['r1', ['C-dani']],
-    [`new: ${url}`, ['C-call']],
+    // Their next words go with the call, not after its run started (#3040).
+    [`new: ${url}`, ['C-call', 'C-rom']],
   ])
   const called = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running', branch: 'b1' })
   assert.deepEqual(answersFor(threads, [own, called], 'this-box', SINCE).map(a => [who([a])[0], reached(a), a.seen, a.text.split('\n')[0]]), [
@@ -893,11 +894,12 @@ test("on an issue or a discussion the agent opened, open or closed, every mainta
 test("what a maintainer says on a thread the agent opened whose session is not found starts one that takes it over, once: not words to a person, old ones, nor with no --since (#3035)", () => {
   const url = 'https://github.com/o/r/issues/7'
   const lost = (comments: Record<string, unknown>[]) => parseThreads(answer([], [issue(7, { ...OPENED, comments: { nodes: comments } })]), { agents: ['octo-agent'] }).map(thread => ({ ...thread, lost: { account: 'octo-agent' } }))
-  const [started, ...more] = answersFor(lost([ROM, ASIDE]), [], 'this-box', SINCE)
+  const [started, aside, ...more] = answersFor(lost([ROM, ASIDE]), [], 'this-box', SINCE)
+  assert.deepEqual([aside?.eyesOnly, aside?.seen], [true, ['IC_aside']])
   assert.deepEqual(more, [])
   assert.deepEqual(told([started!]), [{ for: url, text: `New on your issue #7 (${url}), "Issue 7". You opened it in a session that is not found, so you take it over:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom', named: 'octo-agent' }])
   assert.deepEqual(started!.owed?.map(line => line.id), ['IC_rom'])
-  assert.deepEqual(answersFor(lost([ASIDE]), [], 'this-box', SINCE), [])
+  assert.deepEqual(answersFor(lost([ASIDE]), [], 'this-box', SINCE), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box'), [])
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box', SINCE, [], {}, '2026-10-19T11:30:00Z'), [], 'said before the time a lost thread is heard from')
   // The session that took it over hears what comes next, once the thread is closed too.
