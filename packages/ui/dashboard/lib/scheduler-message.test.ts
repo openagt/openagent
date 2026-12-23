@@ -103,7 +103,7 @@ test("the command of the automation a message is from: a session's by what it wa
   expect(schedulerCommand(driver({ type: 'start', prompt: '/reply' }))).toBeUndefined()
 })
 
-test("a new issue, the answer-issue check's: who opened it, its number and its title, the issue's address the link", () => {
+test("a new issue, as the reply check starts a run for it: who opened it, its number and its title, the issue's address the link", () => {
   expect(newsItems('A new issue: #2610, "Automations: the two "/triage" rows" (https://github.com/o/r/issues/2610), opened by @suleimansh, who can write to the project.')).toEqual([
     { kind: 'issue', login: 'suleimansh', place: { label: 'issue #2610', url: 'https://github.com/o/r/issues/2610' }, title: 'Automations: the two "/triage" rows' },
   ])
@@ -130,7 +130,7 @@ test('a session started for a call on an issue: who called, the issue, the words
 
 test('a session started for a new issue: who opened it, its number and its title', () => {
   const found = `${FOUND}\nA new issue: #2636, "Root project page URL" (https://github.com/openagt/openagent/issues/2636), opened by @brillout, who can write to the project.`
-  expect(schedulerNews(started('/answer-issue', found, { openagent: 'scheduler', row: 'answer-issue' }))?.items).toEqual([
+  expect(schedulerNews(started('/reply', found, { openagent: 'scheduler', row: 'reply' }))?.items).toEqual([
     { kind: 'issue', login: 'brillout', place: { label: 'issue #2636', url: 'https://github.com/openagt/openagent/issues/2636' }, title: 'Root project page URL' },
   ])
 })

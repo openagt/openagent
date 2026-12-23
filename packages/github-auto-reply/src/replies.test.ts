@@ -220,19 +220,7 @@ test("what counts on an issue: its text and its maintainers' comments that call 
     broken: [],
     pushed: [],
     replies: [],
-    // Whoever opened it, maintainer or not: what reaches the run that answered it as a new issue (#2588).
-    reporter: [
-      { at: AFTER, line: '@rom, who opened it, commented (https://github.com/o/r/pull/1#c-rom):\n/agent in English.', short: '@rom on #5: /agent in English.', body: '/agent in English.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
-      { at: AFTER, line: '@rom, who opened it, commented (https://github.com/o/r/pull/1#c-rom):\nThanks.', short: '@rom on #5: Thanks.', body: 'Thanks.', url: 'https://github.com/o/r/pull/1#c-rom', seen: 'C-rom', by: 'rom' },
-    ],
   })
-})
-
-test("on a report posted from the dashboard for a person, what reaches the run that answered it is that person's comments, as its reporter's (#2973)", () => {
-  const body = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Log out button."
-  const comments = { nodes: [comment('suleimansh', 'It is on the Safe page.', AFTER), comment('suleimansh-agent', 'Fixing it.', AFTER)] }
-  const [read] = parseThreads(answer([], [issue(5, { author: { login: 'suleimansh-agent' }, body, comments })]), { agents: ['suleimansh-agent'] })
-  assert.deepEqual(read?.reporter.map(came => came.line), ['@suleimansh, who reported it, commented (https://github.com/o/r/pull/1#c-suleimansh):\nIt is on the Safe page.'])
 })
 
 test("a maintainer who names one of OpenAgent's GitHub accounts calls the agent, as /agent does, and a run started for it works as that account; not inside an address or a team's name, nor another login (vikejs/vike#3832)", async () => {
@@ -808,28 +796,27 @@ test("once the agent was called on a thread, every later word of a maintainer's 
   assert.deepEqual(answersFor(read('OPEN', [stranger, outsideTeammate]), [ended], 'this-box', undefined, given, { people }), [])
 })
 
-test("on a new issue the answer-issue row's run answered, whoever opened it reaches the run, maintainer or not, while it works and once it ended, once each, with their 👀 and owed, as a caller's next words; nobody else, and not a run another row started (#2588)", () => {
+test("on a new issue a run was started for, what whoever opened it writes next reaches that run as a maintainer's words on an issue it works on: while it works and once it ended, with their 👀 and owed; a report's person's too; an outsider's not (#2588, #2973, #3024)", () => {
   const url = 'https://github.com/o/r/issues/77'
   const at = (minute: number) => `2026-12-08T16:${minute}:00Z`
-  const said = (login: string, body: string, minute: number, id: string, association = 'NONE') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
-  const read = (comments: Record<string, unknown>[], over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(77, { author: { login: 'dani' }, authorAssociation: 'NONE', createdAt: at(10), comments: { nodes: comments }, ...over })]))
-  const answered = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(11), turnStartedAt: at(11), endedAt: at(13), status: 'done', intent: '/answer-issue', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
+  const said = (login: string, body: string, minute: number, id: string, association = 'MEMBER') => ({ ...comment(login, body, at(minute), association, id), url: `${url}#${id}` })
+  const read = (comments: Record<string, unknown>[], over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(77, { author: { login: 'dani' }, authorAssociation: 'MEMBER', createdAt: at(10), comments: { nodes: comments }, ...over })]), { agents: ['octo-agent'] })
+  const answered = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(11), turnStartedAt: at(11), endedAt: at(13), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
   const question = { ...said('octo-agent', 'Which version?\n\n<!-- openagent -->', 12, 'IC_q'), author: { login: 'octo-agent' } }
   const reply = said('dani', '2.3, on Linux.', 20, 'IC_a')
-  // Their answer to its question, or a note to self: the run tells which, its 👀 on it and owed all the same (#2770).
-  const woken = answersFor(read([question, reply, said('eve', 'Same here.', 21, 'IC_e')]), [answered()], 'this-box')
-  assert.deepEqual(told(woken), [
-    { run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani, who opened it, commented (${url}#IC_a):\n2.3, on Linux.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_a'], by: 'dani' },
-  ])
+  const woken = answersFor(read([question, reply, said('eve', 'Same here.', 21, 'IC_e', 'NONE')]), [answered()], 'this-box')
+  assert.deepEqual(told(woken), [{ run: 'r', text: `On issue #77 (${url}), since your last turn began:\n- @dani commented (${url}#IC_a):\n2.3, on Linux.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_a'], by: 'dani' }])
   assert.deepEqual([reached(woken[0]!), woken[0]!.owed], [['IC_a'], [{ url: `${url}#IC_a`, said: '@dani on #77: 2.3, on Linux.', id: 'IC_a' }]])
   const working = answered({ status: 'running' })
   delete working.endedAt
   assert.deepEqual(who(answersFor(read([reply]), [working], 'this-box')), ['r'], 'handed while it works')
-  assert.deepEqual(answersFor(read([reply]), [answered({ intent: '/reply' })], 'this-box'), [], 'a run a call started hears its callers alone')
-  assert.deepEqual(answersFor(read([said('eve', 'Any news?', 20, 'IC_e')]), [answered()], 'this-box'), [], "someone else's words are no answer")
-  // A maintainer who opened it and calls the agent again: one thing, not two, a call, which gets its 👀 and is owed.
-  const maintainer = read([said('dani', '/agent go ahead', 20, 'IC_m', 'MEMBER')], { authorAssociation: 'MEMBER' })
-  assert.deepEqual(answersFor(maintainer, [answered()], 'this-box').map(a => [a.seen, a.owed?.map(o => o.url), a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [[['IC_m'], [`${url}#IC_m`], false]])
+  assert.deepEqual(answersFor(read([said('eve', 'Any news?', 20, 'IC_e', 'NONE')]), [answered()], 'this-box'), [], "an outsider's words are no answer")
+  // A report posted from the dashboard for a person: their words reach it, as its opener's would.
+  const body = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._\n\nA Log out button."
+  const report = read([said('suleimansh', 'It is on the Safe page.', 20, 'IC_s')], { author: { login: 'octo-agent' }, body })
+  assert.deepEqual(who(answersFor(report, [answered()], 'this-box')), ['r'])
+  // Whoever opened it calling the agent again: one thing, a call, which gets its 👀 and is owed.
+  assert.deepEqual(answersFor(read([said('dani', '/agent go ahead', 20, 'IC_m')]), [answered()], 'this-box').map(a => [a.seen, a.owed?.map(o => o.url), a.text.endsWith(MAYBE_NOT_FOR_YOU)]), [[['IC_m'], [`${url}#IC_m`], false]])
 })
 
 test("on an issue, a maintainer's word that calls no run reaches the run that works on it, whatever started it: one that claimed its ticket, commented on it, or opened a pull request that closes it; while it works and once it ended (#2861)", () => {
@@ -883,7 +870,7 @@ test("the text of an issue as a person edited it reaches the session that works 
   const editor = (login: string, type = 'User') => ({ __typename: type, login })
   const edited = { createdAt: at(3, 32), lastEditedAt: at(5, 45), editor: editor('rom'), body: text }
   const read = (over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(3048, { ...edited, ...over })]), { agents: ['octo-agent'] })
-  const ended = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(4), turnStartedAt: at(4), endedAt: at(6, 31), status: 'done', intent: '/answer-issue', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
+  const ended = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(4), turnStartedAt: at(4), endedAt: at(6, 31), status: 'done', intent: '/reply', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
   const working = ended({ status: 'running' })
   delete working.endedAt
   const [handed, ...more] = answersFor(read(), [working], 'this-box')
