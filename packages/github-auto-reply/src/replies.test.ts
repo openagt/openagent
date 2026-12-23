@@ -457,7 +457,8 @@ test("on the agent's own pull request, a call naming another account starts a ru
   const own = card('r1', 1, { caller: { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } } })
   assert.deepEqual(answersFor(threads, [own], 'this-box', SINCE).map(a => [who([a])[0], a.seen]), [
     ['r1', ['C-dani']],
-    [`new: ${url}`, ['C-call']],
+    // Their next words go with the call, not after its run started (#3040).
+    [`new: ${url}`, ['C-call', 'C-rom']],
   ])
   const called = forThreadAs('rs', url, 'suleimansh-agent', { status: 'running', branch: 'b1' })
   assert.deepEqual(answersFor(threads, [own, called], 'this-box', SINCE).map(a => [who([a])[0], reached(a), a.seen, a.text.split('\n')[0]]), [
@@ -888,12 +889,24 @@ test("the text of an issue as a person edited it reaches the session that works 
   const given: Given[] = [{ run: 'r', since: handed!.since!, keys: handed!.keys! }]
   assert.deepEqual(answersFor(read(), [ended()], 'this-box', undefined, given), [])
   assert.deepEqual(who(answersFor(read({ lastEditedAt: at(9) }), [ended()], 'this-box', undefined, given)), ['r'])
-  // Never edited, or edited before its turn began: the session read it so.
+  // Made a moment before the session went on for something else, whose prompt did not have it.
+  const wentOn = ended({ turnStartedAt: at(7), endedAt: at(8) })
+  assert.deepEqual(who(answersFor(read({ reactionGroups: [{ content: 'EYES', createdAt: at(4) }] }), [wentOn], 'this-box')), ['r'])
+  assert.deepEqual(answersFor(read(), [wentOn], 'this-box', undefined, given), [], 'it had it')
+  // Never edited, or edited before it started: the session read it so.
   assert.deepEqual(answersFor(read({ lastEditedAt: null, editor: null }), [ended()], 'this-box'), [])
   assert.deepEqual(answersFor(read({ lastEditedAt: at(3, 50) }), [ended()], 'this-box'), [])
   for (const by of [editor('Octo-Agent'), editor('github-actions', 'Bot'), null]) assert.deepEqual(answersFor(read({ editor: by }), [ended()], 'this-box'), [], `edited by ${by?.login}`)
   assert.deepEqual(answersFor(read({ authorAssociation: 'NONE' }), [ended()], 'this-box'), [], "someone's who cannot write to the project")
   assert.deepEqual(answersFor(read(), [ended()], 'this-box', SINCE, [], {}, at(5, 46)), [], 'too old to wake a session')
+  // A text with an agent's mark is an agent's, whoever's account edits it: no words of a person's, nor a reply of its session's, which works on no issue it only opened.
+  const marked = read({ author: { login: 'octo-agent' }, body: `[@rom's session](https://box.ts.net/openagent/r)\n\n${text}\n\n🤖` })
+  assert.deepEqual(marked.map(thread => [thread.calls, thread.talk, thread.replies]), [[[], [], []]])
+  // Unlike a comment, a text that begins with @ and a person is no less its session's.
+  assert.deepEqual(answersFor(read({ body: `@dani ${text}` }), [ended()], 'this-box').map(a => [who([a])[0], a.eyesOnly, a.owed?.length]), [['r', undefined, 1]])
+  // Its caller's, while the session of their call is not started: with the call, once.
+  const next = answersFor(read({ comments: { nodes: [{ ...comment('rom', '/agent go on', at(5), 'OWNER', 'IC_2'), url: `${url}#IC_2` }] } }), [], 'this-box', at(1))
+  assert.deepEqual(next.map(a => [who([a])[0], a.owed?.map(line => line.id), a.text.includes(EDITED_TEXT), a.text.includes(MAYBE_NOT_FOR_YOU)]), [[`new: ${url}`, ['IC_2', 'I_3048'], true, false]])
   // One that calls the agent is a call, as before, and nothing more.
   assert.deepEqual(read({ body: '/agent do it' }).map(thread => [thread.calls.length, thread.talk.length]), [[1, 0]])
   // A comment beside it may be people talking; the edit is said apart.
@@ -938,11 +951,12 @@ test("on an issue or a discussion the agent opened, open or closed, every mainta
 test("what a maintainer says on a thread the agent opened whose session is not found starts one that takes it over, once: not words to a person, old ones, nor with no --since (#3035)", () => {
   const url = 'https://github.com/o/r/issues/7'
   const lost = (comments: Record<string, unknown>[]) => parseThreads(answer([], [issue(7, { ...OPENED, comments: { nodes: comments } })]), { agents: ['octo-agent'] }).map(thread => ({ ...thread, lost: { account: 'octo-agent' } }))
-  const [started, ...more] = answersFor(lost([ROM, ASIDE]), [], 'this-box', SINCE)
+  const [started, aside, ...more] = answersFor(lost([ROM, ASIDE]), [], 'this-box', SINCE)
+  assert.deepEqual([aside?.eyesOnly, aside?.seen], [true, ['IC_aside']])
   assert.deepEqual(more, [])
   assert.deepEqual(told([started!]), [{ for: url, text: `New on your issue #7 (${url}), "Issue 7". You opened it in a session that is not found, so you take it over:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom', named: 'octo-agent' }])
   assert.deepEqual(started!.owed?.map(line => line.id), ['IC_rom'])
-  assert.deepEqual(answersFor(lost([ASIDE]), [], 'this-box', SINCE), [])
+  assert.deepEqual(answersFor(lost([ASIDE]), [], 'this-box', SINCE), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box'), [])
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box', SINCE, [], {}, '2026-10-19T11:30:00Z'), [], 'said before the time a lost thread is heard from')
   // The session that took it over hears what comes next, once the thread is closed too.
