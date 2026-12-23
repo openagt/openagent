@@ -5,9 +5,10 @@ import { test } from 'node:test'
 import { worktreePath } from '@openagt/git-branches'
 import { git, removeRepo, testRepo } from '../engine/test-repo.js'
 import { liveDir } from '../engine/live-card.js'
-import { logCardFile } from '../session-log.js'
+import { logCardFile, logDiaryFile } from '../session-log.js'
 import type { RunCard } from '../record.js'
-import { workingCard } from './run-reads.js'
+import { writeRun } from '../record-store.js'
+import { wholeDiary, workingCard } from './run-reads.js'
 
 // A working run as a reader that tells runs by their branch reads it (ticket-platform#18).
 
@@ -28,6 +29,23 @@ test("a working run's first leg is read with its live card over its record: the 
     const ended: RunCard = { ...marker, status: 'done', endedAt: '2026-12-06T18:35:42.000Z', branch: `agent-${id}` }
     assert.equal(await workingCard(repo, ended), ended)
     assert.deepEqual(await workingCard(repo, { ...marker, id: '2026-12-06T18-40-00-000Z' }), { ...marker, id: '2026-12-06T18-40-00-000Z' }, 'no folder: its record')
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("all of a run's diary is read where it is: in its folder while it has one, else its record's; none for no such run", async () => {
+  const repo = await testRepo()
+  try {
+    const id = '2026-12-06T18-30-18-952Z'
+    const recorded = [{ kind: 'said', text: 'recorded' }]
+    await writeRun(repo, { id, startedAt: '2026-12-06T18:30:19.200Z', status: 'done' }, recorded)
+    assert.deepEqual(await wholeDiary(repo, id), recorded)
+    const checkout = worktreePath(repo, id)
+    await mkdir(liveDir(checkout), { recursive: true })
+    await writeFile(join(liveDir(checkout), logDiaryFile(id)), '{"kind":"said","text":"live"}\n')
+    assert.deepEqual(await wholeDiary(repo, id), [{ kind: 'said', text: 'live' }])
+    assert.deepEqual(await wholeDiary(repo, '2026-12-06T18-40-00-000Z'), [])
   } finally {
     await removeRepo(repo)
   }

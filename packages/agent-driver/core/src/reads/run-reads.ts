@@ -6,7 +6,7 @@ import { contextCapOf, type GitBranchesFacts, type GithubFacts, type PullRequest
 import { isCommitId, isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
 import { findRun, keptRuns, readDiary } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
-import { liveDir } from '../engine/live-card.js'
+import { liveDir, readLiveDiary } from '../engine/live-card.js'
 import { lasting } from '../engine/records.js'
 import { fromDiaryLine } from './run-events.js'
 import { partialReader, tailAgentEvents, type TailTarget } from './events-tail.js'
@@ -324,6 +324,12 @@ export async function diaryOf(dir: string, id: string): Promise<TailTarget<AnyDi
   const record = await findRun(dir, id).catch(() => undefined)
   if (!record || record.status === 'running') return { pending: true }
   return { finished: (await readDiary(dir, id).catch(() => undefined)) ?? [] }
+}
+
+/** All of a run's diary as it stands: in its folder while it has one, else its record's. None for no such run. */
+export async function wholeDiary(dir: string, id: string): Promise<AnyDiaryLine[]> {
+  const folder = await folderOf(dir, id)
+  return folder ? readLiveDiary(folder.path, id) : ((await readDiary(dir, id)) ?? [])
 }
 
 /**
