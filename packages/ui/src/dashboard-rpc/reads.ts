@@ -147,6 +147,13 @@ export async function onCallDetail(projectId: string, agentId: string, callId: s
   return callDetail(await runEventsOf(projectId, agentId), String(callId))
 }
 
+/** What the `SKILL.md` a run's log names `file` says, as it was for the run: a page asks for it as it is opened. Null when the run's host does not have it. */
+export async function onSkillFile(projectId: string, agentId: string, file: string): Promise<string | null> {
+  const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
+  if (!run) return null
+  return (await (await runHostOf(run)).skillFile?.(String(file))) ?? null
+}
+
 /** Every event of a run, as its host has them now; none for a run that is not there. */
 async function runEventsOf(projectId: string, agentId: string, within?: number): Promise<RunEvent[]> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined

@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { frontMatter } from '@openagt/skills'
 import type { DriverEvent, ListedFile, ListedServer, ListedSkill } from '@openagt/hooks'
+import { keepSkillFile } from './skill-files.js'
 
 /** What an agent's program says it loaded for a conversation: its instruction files, its MCP servers, and its skills, each with its description or with the `SKILL.md` that says it. */
 export interface Loaded {
@@ -18,15 +19,20 @@ export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
 /**
  * Makes the `loaded` events of one process of an agent working in `cwd`: `system` is what the caller put in its system
  * prompt, and `later` the instruction files its program reads only once the agent works where they apply, as globs of
- * git's: the project's, less the ones loaded already. A file's text is the one it had at the process's first event: its
- * program read it as it started, and what the agent writes there since is for the next process.
+ * git's: the project's, less the ones loaded already. A file's text, a `SKILL.md`'s too, is the one it had at the process's
+ * first event: its program read it as it started, and what the agent writes there since is for the next process. A
+ * `SKILL.md`'s is kept on this computer (`skill-files.ts`), and the event only names it.
  */
 export function loadedEvents({ cwd, system, later }: { cwd: string; system?: string | undefined; later: readonly string[] }): (loaded: Loaded) => LoadedEvent {
   const texts = new Map<string, string | undefined>()
+  const textAt = (path: string): string | undefined => {
+    if (!texts.has(path)) texts.set(path, textOf(path))
+    const text = texts.get(path)
+    return text !== undefined && text.trim() !== '' ? text : undefined
+  }
   const withText = (file: ListedFile, at: string): ListedFile => {
-    if (!texts.has(at)) texts.set(at, textOf(at))
-    const text = texts.get(at)
-    return text !== undefined && text.trim() !== '' ? { ...file, text } : file
+    const text = textAt(at)
+    return text !== undefined ? { ...file, text } : file
   }
   return ({ files, servers, skills }) => {
     const read = files.map(file => withText({ path: readablePath(file, cwd) }, file))
@@ -39,8 +45,10 @@ export function loadedEvents({ cwd, system, later }: { cwd: string; system?: str
       servers: [...servers].sort(byName),
       skills: skills
         .map(({ name, description, path }) => {
-          const said = description ?? (path !== undefined ? descriptionIn(path) : undefined)
-          return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}) }
+          const text = path !== undefined ? textAt(path) : undefined
+          const said = description ?? (text !== undefined ? descriptionIn(text) : undefined)
+          const file = text !== undefined ? attempt(() => keepSkillFile(text)) : undefined
+          return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}), ...(file !== undefined ? { file } : {}) }
         })
         .sort(byName),
       ...(system !== undefined && system !== '' ? { system } : {}),
@@ -60,12 +68,13 @@ export function withInstructions(servers: readonly ListedServer[], said: (name: 
 
 /**
  * `now`, with the texts it lacks and `was` has: a server's instructions, which the agent's program has only once the
- * server connected, some way into each turn, and a file's text or a skill's description, which could not be read just then.
+ * server connected, some way into each turn, and a file's text, a skill's description or its `SKILL.md`, which could not be
+ * read just then.
  * A text not there is one not read yet, never one that went. A server that gives the agent nothing (`without`) has none.
  */
 export function withKnownTexts(now: LoadedEvent, was: LoadedEvent): LoadedEvent {
   const instructions = new Map(was.servers.map(server => [server.name, server.instructions]))
-  const descriptions = new Map(was.skills.map(skill => [skill.name, skill.description]))
+  const skills = new Map(was.skills.map(skill => [skill.name, skill]))
   const texts = new Map(was.files.map(file => [file.path, file.text]))
   return {
     ...now,
@@ -77,10 +86,11 @@ export function withKnownTexts(now: LoadedEvent, was: LoadedEvent): LoadedEvent 
       const known = server.without === undefined ? (server.instructions ?? instructions.get(server.name)) : undefined
       return known !== undefined ? { ...server, instructions: known } : server
     }),
-    skills: now.skills.map(skill => {
-      const known = skill.description ?? descriptions.get(skill.name)
-      return known !== undefined ? { ...skill, description: known } : skill
-    }),
+    skills: now.skills.map(({ name, description = skills.get(name)?.description, file = skills.get(name)?.file }) => ({
+      name,
+      ...(description !== undefined ? { description } : {}),
+      ...(file !== undefined ? { file } : {}),
+    })),
   }
 }
 
@@ -124,9 +134,9 @@ function readLater(path: string, cwd: string): ListedFile[] {
   return only.length > 0 ? [{ path, only }] : []
 }
 
-/** The description a `SKILL.md` gives its skill; none for one that cannot be read. */
-function descriptionIn(path: string): string | undefined {
-  const description = frontMatterOf(path)['description']
+/** The description a `SKILL.md`, `text`, gives its skill. */
+function descriptionIn(text: string): string | undefined {
+  const description = frontMatter(text)['description']
   return typeof description === 'string' ? description : undefined
 }
 
