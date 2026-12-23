@@ -90,7 +90,11 @@ function eventOf(line: AnyDiaryLine): RunEvent | undefined {
     }
     case 'act':
       return typeof line['act'] === 'string' && line['act'] !== '' ? { kind: 'act', act: line['act'], ...byField(byOf(line['by'])) } : undefined
-    case 'loaded':
+    // One written before the things an agent was given had one shape has none of it: nothing to show.
+    case 'loaded': {
+      const { kind, ...rest } = line
+      return Array.isArray(line['given']) ? { kind: 'driver', event: { type: kind, ...rest } as DriverEvent } : undefined
+    }
     case 'queued':
     case 'unqueued':
     case 'action':
