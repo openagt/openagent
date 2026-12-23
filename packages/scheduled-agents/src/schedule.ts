@@ -49,7 +49,9 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * sentence. `agents` is how many runs of the command may be in flight at once, across every
  * machine that shares the repository, from 1 to 99. `check-every: <N>s`, from 10 to 59 seconds,
  * lets the check run that often between the minute's ticks, for a row whose answer is waited for:
- * its check must be cheap to run so often. `finishes` says, in one line, how its runs end, for a
+ * its check must be cheap to run so often. `signal: <shell line>`, beside it, is a command the scheduler keeps
+ * running while the row is switched on: each time it prints, the check runs at once. It must end when its standard
+ * input does, and the check may count on no signal: it runs every `check-every` all the same. `finishes` says, in one line, how its runs end, for a
  * row whose runs publish nothing a person could pick (`Only updates tickets. It never opens a pull
  * request.`): its runs are told no publish level, and the row offers no choice. Every other row's
  * runs open a pull request for review, unless the person picks that they merge PRs with low
@@ -100,6 +102,8 @@ export interface ScheduledCommand {
   waitsFor?: string
   /** How often the check may run between the minute's ticks, when the row says: its check is cheap and its answer waited for. */
   checkEvery?: { ms: number; text: string }
+  /** The command kept running whose every print has the check run at once, a shell command line. */
+  signal?: string
   /** Runs in flight at once, where no person set another number. */
   cap: number
   /** How its runs end, in one line, for a row whose runs publish nothing a person picks: they are told no publish level. */
@@ -166,7 +170,7 @@ export interface Schedule {
 
 const SKILL = /^[a-z0-9][a-z0-9-]*$/
 const WORD = SKILL
-const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'agents', 'agent', 'model', 'each', 'takes', 'finishes']
+const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'signal', 'agents', 'agent', 'model', 'each', 'takes', 'finishes']
 
 /** `check-every`: a whole number of seconds from 10 to 59, and `s`. */
 const CHECK_EVERY = /^([1-5][0-9])s$/
@@ -206,7 +210,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
 }
 
 /**
- * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `agents: <N>`,
+ * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `signal: <shell line>`, `agents: <N>`,
  * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes: <first|all>`, `finishes: <one line>`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
@@ -218,7 +222,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (!isMap(row)) return 'a row is a list of keys'
   const unknown = Object.keys(row).find(key => !ROW_KEYS.includes(key))
   if (unknown !== undefined) return `unknown key ${unknown}`
-  const { word, description, every, when, agents, agent, model, each, takes, finishes } = row
+  const { word, description, every, when, signal, agents, agent, model, each, takes, finishes } = row
   const waitsFor = row['waits-for']
   const checkEvery = row['check-every']
   if (word !== undefined && !(typeof word === 'string' && WORD.test(word))) return 'word is one word of lower-case letters, digits and dashes'
@@ -234,6 +238,8 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (waitsFor !== undefined && when === undefined) return 'waits-for says what when waits for, and there is no when'
   if (checkEvery !== undefined && !CHECK_EVERY.test(String(checkEvery))) return 'check-every is a number of seconds from 10 to 59 and s (15s)'
   if (checkEvery !== undefined && when === undefined) return 'check-every says how often when runs, and there is no when'
+  if (signal !== undefined && !(typeof signal === 'string' && signal.trim())) return 'signal is a shell command line'
+  if (signal !== undefined && checkEvery === undefined) return 'signal has the check run at once, and needs check-every, how often it runs without one'
   if (each !== undefined && each !== true) return 'each is true, or left out'
   if (finishes !== undefined && !(typeof finishes === 'string' && finishes.trim() && !finishes.trim().includes('\n'))) return 'finishes is one line of text'
   if (each === true && when === undefined) return 'a row with each needs when, the check that names the runs'
@@ -247,6 +253,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
     ...(asEvery ? { every: asEvery } : {}),
     ...(typeof waitsFor === 'string' ? { waitsFor: waitsFor.trim() } : {}),
     ...(checkEvery !== undefined ? { checkEvery: { ms: Number(CHECK_EVERY.exec(String(checkEvery))![1]) * 1000, text: String(checkEvery) } } : {}),
+    ...(typeof signal === 'string' ? { signal: signal.trim() } : {}),
     cap: isAgents(agents) ? agents : DEFAULT_CAP,
     dir,
     dirs: [dir],
