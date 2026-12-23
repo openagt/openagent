@@ -401,7 +401,7 @@ test("close-tickets: a request merged otherwise than by merge (GitHub's auto-mer
     let state = 'OPEN'
     const views: Record<string, string> = { '2811': 'Closes tickets/2026-12-14_updates-page-reloads.md', '12': 'The fix.\n\nCloses tickets/2026-12-14_watched.md' }
     const gh: GhRunner = async args => {
-      if (args[1] === 'view' && args.includes('state,statusCheckRollup')) return JSON.stringify({ state: 'OPEN', statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }] })
+      if (args[1] === 'view' && args.includes('state,isDraft,statusCheckRollup')) return JSON.stringify({ state: 'OPEN', isDraft: false, statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }] })
       if (args[1] === 'view') return JSON.stringify({ state: args[2] === '12' ? 'MERGED' : state, url: `https://github.com/o/r/pull/${args[2]}`, body: views[args[2]!] })
       if (args[1] === 'merge') return ''
       throw new Error(`unexpected gh ${args.join(' ')}`)

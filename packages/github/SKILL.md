@@ -93,3 +93,12 @@ github merge <number>
 ```
 
 A draft is marked ready, then the merge is armed as `--merge` arms it: `outcome` says `auto-armed`, `merged` or `watching`; a request no longer open is refused as `not-open`. Only when whoever started you asked you to land it, or another of your skills lets your own pull request merge on its own.
+
+## Canceling a pending merge
+
+Use the result of `github open --merge` or `github merge` to cancel a merge you scheduled.
+
+- **`auto-armed`** — Run `gh pr merge <number> --disable-auto`.
+- **`watching`** — Run `gh pr ready <number> --undo` and leave the pull request in draft. GitHub blocks the merge immediately. The watcher stops when it sees the draft on its next check. Confirm a fresh `DRAFT` entry in `.branches/merge-on-green/<number>.log` in the checkout that started it before marking it ready again.
+
+Check with `gh pr view <number> --json state,autoMergeRequest,isDraft`. The pull request must still be open with no auto-merge request and, for `watching`, in draft. If it already merged or you can't confirm cancellation, tell the maintainer immediately.
