@@ -10,7 +10,7 @@ import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
 import { useSettingsHref } from '../lib/host-services.js'
 import { ProjectMark } from './ProjectMark.js'
-import { SettingsRowShapes, ToggleRow } from './SettingsRows.js'
+import { DiffersNote, NOTE_PRESS, SettingsRowShapes, ToggleRow } from './SettingsRows.js'
 import { Slot } from './ui/slot.js'
 
 // Settings › Plugins (#2394): each plugin of the distribution with its Enabled switch. One kept per
@@ -22,9 +22,6 @@ import { Slot } from './ui/slot.js'
 
 /** Read again this often while the page is open: another device may switch one. */
 const EVERY_MS = 10_000
-
-/** A press in a row's note, a finger's 44 on a phone. */
-const NOTE_PRESS = 'focus-ring relative rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 hover:decoration-foreground max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-inset-y-3'
 
 /** Settings › Plugins: every plugin, one switch each; a row says which projects differ, each a press to its Plugins. */
 export function PluginsSettings({ projects, onProject }: { projects: readonly ProjectSummary[]; /** Show a project's own Plugins. */ onProject: (projectId: string) => void }) {
@@ -74,17 +71,7 @@ export function ProjectPluginsSettings({ projectId, name }: { projectId: string;
       {rows =>
         rows ? (
           <PluginGroup title={`What is on in ${name}`} about="Follows Settings › Plugins until you switch one here." rows={rows} projectId={projectId}>
-            {(row, pick) =>
-              row.on !== row.everywhere && (
-                <>
-                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
-                  {row.everywhere ? 'On in every project, off here' : 'Off in every project, on here'}
-                  <button type="button" aria-label={`Reset ${row.label}`} className={NOTE_PRESS} onClick={() => pick(row.everywhere)}>
-                    Reset
-                  </button>
-                </>
-              )
-            }
+            {(row, pick) => row.on !== row.everywhere && <DiffersNote label={row.label} everywhere={row.everywhere} onReset={() => pick(row.everywhere)} />}
           </PluginGroup>
         ) : (
           <p className="text-sm text-muted-foreground">This project&rsquo;s plugins are switched on the computer the project is on.</p>

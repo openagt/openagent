@@ -28,7 +28,8 @@ test("Settings › Skills, not a row of the project's sidebar, has the skills ad
     await page.getByRole('link', { name: 'Tickets', exact: true }).waitFor()
     assert.equal(await page.getByRole('link', { name: 'Skills', exact: true }).count(), 0)
     await page.getByRole('link', { name: 'Settings' }).or(page.getByRole('button', { name: 'Settings', exact: true })).first().click()
-    await page.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name: 'Skills', exact: true }).click()
+    // A project's settings have a Skills tab too (#3062).
+    await page.getByRole('region', { name: 'You and this computer' }).getByRole('link', { name: 'Skills', exact: true }).click()
     await page.waitForURL(url => url.pathname === '/settings/skills')
     await page.getByText('No skill is added yet.', { exact: false }).waitFor()
     // The project's own skills are not listed (#2884): the Skills line under the message box lists them.
