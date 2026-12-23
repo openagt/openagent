@@ -16,10 +16,13 @@ export function nodeGhRunner(): GhRunner {
 
 let plainGh: GhRunner | undefined
 
+/** The most `gh` may answer, in bytes: Node's own limit, 1 MB, failed every read of a repository with long threads (telefunc's, 2.5 MB, #3040). */
+const MAX_ANSWER = 64 * 1024 * 1024
+
 function ghOnPath(): GhRunner {
   return (args, cwd, env, input) =>
     new Promise<string>((resolve, reject) => {
-      const child = execFile('gh', args, { cwd, timeout: 60_000, ...(env ? { env: { ...process.env, ...env } } : {}) }, (err, stdout, stderr) => {
+      const child = execFile('gh', args, { cwd, timeout: 60_000, maxBuffer: MAX_ANSWER, ...(env ? { env: { ...process.env, ...env } } : {}) }, (err, stdout, stderr) => {
         if (err) reject(new Error(String(stderr).trim() || err.message))
         else resolve(String(stdout))
       })

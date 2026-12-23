@@ -10,7 +10,8 @@ import { sameLogin, type GitRunner, type InboxLine } from '@openagt/hooks'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
-import type { MissedFound, MissedLook } from './missed.js'
+import { Inbox, KEPT_MS, type KeptInbox, type Word } from './inbox.js'
+import { idsIn, listedSince, placeOf, type Listed, type Place } from './listed.js'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
 /**
@@ -38,7 +39,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * accounts' notifications instead (`unheard.ts`, #2758, #2770).
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
- * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. The run is told, as
+ * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. A comment
+ * it owes is read at once too, as a person's Send now is: a command the agent waits on goes on in the
+ * background (#3056: two comments had 👀 and no 🚀 for up to 9 minutes, their agent in a `sleep 580`).
+ * What nobody waits on, a red check say, is read once that command ended. The run is told, as
  * it starts, that OpenAgent brings it these, so it never reads GitHub for them too and answers
  * twice. Each comment it is handed goes on its owed list (`owed.ts`), which its page shows: a
  * reply of its account clears one, or the agent does; a run that ends with one open is woken for
@@ -125,7 +129,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   or a closed one (vikejs/vike#3852: "Without test", a minute after "@brillout-agent Open PR";
  *   #2692: the caller's answer to its "Done in #55"). They may be talking to each other: they get
  *   their 👀 and are owed as a call is, and the run is told it may leave one not for it, clearing it
- *   with no reply (#2770: whether to answer is the agent's call);
+ *   with no reply (#2770: whether to answer is the agent's call). Its text as a person edited it, calling nobody, counts
+ *   as a comment of theirs (#3049, {@link hearText});
  * - on the agent's own pull request, one whose branch a run of this machine made, a run started for
  *   no other pull request: every comment, review and line comment, `/agent` or not, as a person
  *   who opened a pull request answers every review of it (vikejs/vike#3820); its text is the
@@ -163,7 +168,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   someone closes an issue, asks nothing). Not when a session of another machine is linked there, which
  *   hears it, nor for words over a day old ({@link LOST_MS}). A run that only opened an issue does not
  *   work on it: update-tickets still makes its ticket.
- * What of all this no case fits, a second check finds five minutes later, by GitHub's own 👀 (`missed.ts`).
+ * Every comment is a row of the inbox (`inbox.ts`, #3044) before any of this is decided, and stays there until a run has it and
+ * it has its 👀, or it is for no agent, and why ({@link undecided}). So what is new for a run is what no run has, on a thread the
+ * run took part in when it was written, though the run's window began after it (#3040): a comment written a moment before a
+ * session went on reached nobody. What of all this no case fits is a failure, tried again at the next looks and said in the log.
  * Words that begin with `@` and a person, and call no agent, are for that person, wherever they are
  * written ({@link toSomeoneElse}, #2597): a run that would be handed them has them as context only,
  * told to do nothing about them. They are owed nothing and wake no ended run: they come with what
@@ -184,7 +192,7 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * read has the {@link CLOSED_LIMIT} closed last of each: a comment makes its thread the one changed
  * last, and a look is every few seconds.
  *
- * One GitHub call a look, whatever the number of threads, and one for each discussion that changed
+ * A look reads the threads in one GitHub call, whatever their number, and one for each discussion that changed
  * since the look before: it is read whole, every comment and reply however old (a call may be a reply
  * under its first comment), and what counts of it kept in the cache. The read is GraphQL's, which
  * GitHub charges by what it asks for, from 5000 points an hour an account has for everything: it
@@ -196,9 +204,11 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * whatever order it is asked for): where the repository has them on, GraphQL is asked which one
  * changed last, for a point (#3021: a comment on a discussion waited 210 seconds for its 👀, and its
  * writer took it as missed). Conflicts and a red check of no workflow have none either, so the whole
- * read is made every {@link WHOLE_READ_EVERY_MS} anyway. What the questions last answered, when the last whole read was
+ * read is made every {@link WHOLE_READ_EVERY_MS} anyway. That read has the newest threads, and the last comments of each: with it
+ * GitHub is asked for all that changed since the last one (`listed.ts`), and a thread or a comment it left out is read alone
+ * ({@link readAlone}), however long the machine was away. What the questions last answered, when the last whole read was
  * and how many open threads it found, what was handed and what each run was given, and what counts
- * of each discussion, are a cache in the clone's own `.git` folder.
+ * of each discussion, are a cache in the clone's own `.git` folder, the inbox with them.
  */
 
 /**
@@ -224,14 +234,10 @@ const CHANGED = {
 
 /**
  * How old words that call nobody may be to start a run on a thread whose own is not found, to reach the last run of a thread
- * that is not its own nor its open issue, or to be handed by the second check: older ones, from before a machine was away
- * or this rule was there, reach none.
+ * that is not its own nor its open issue: older ones, from before a machine
+ * was away or this rule was there, reach none.
  */
 export const LOST_MS = 24 * 60 * 60_000
-
-/** How often the second check is made ({@link lookMissed}), and how old a word with no 👀 is by then: the looks before had it many times over. */
-export const CHECK_EVERY_MS = 5 * 60_000
-export const MISSED_AFTER_MS = 5 * 60_000
 
 /** How old a thread is once no log can still come to name it as its run opened it (`opener.ts`), clocks that differ included. */
 const SETTLED_MS = 5 * 60_000
@@ -250,12 +256,10 @@ interface Looked {
   elsewhere?: string[]
   /** The open issues a run of this machine works on, as the last whole read found them ({@link workingOn}). */
   working?: Working[]
-  /** The words written to a person that wait for an ended run's next wake, by GitHub's ids, that got their 👀 already: each is put once. */
-  eyed?: string[]
   /** The run that opened each thread an account of OpenAgent's opened, by its log ({@link placed}), by the thread's address: none, `''`. */
   openers?: Record<string, string>
-  /** The second check's own ({@link lookMissed}): from when on it answers for words, when it last looked, the words it left for good, by GitHub's ids, and what it handed that no run took yet. */
-  check?: { from: number; at: number; left: string[]; handed: Answer[] }
+  /** Every comment and what became of it, and from when the next whole read asks what changed ({@link listedSince}): none before the first. */
+  inbox?: KeptInbox & { listed: number }
 }
 
 /** A discussion as its last whole read found it, by its number and its last change: what counts of it ({@link keptOf}), as GitHub answers it. */
@@ -398,19 +402,25 @@ export function callIn(body: string, agents: readonly string[]): { named: string
 /** A check's ending that is red. */
 const RED = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'ERROR', 'CANCELLED'])
 
+/** What says whether words have a 👀 already: its group has a time once someone put one. A list, no connection: GitHub charges nothing for it. */
+const EYES = 'reactionGroups { content createdAt }'
+
 /** The words of a thread, a comment or a review, as the query reads them. */
-const WORDS = 'id author { login } authorAssociation body createdAt lastEditedAt url'
+const WORDS = `id author { login } authorAssociation body createdAt lastEditedAt url ${EYES}`
+
+/** The words of a thread's own text, as the query reads them, with who last edited it. */
+const TEXT = `${WORDS} editor { __typename login }`
 
 /** An issue's words, as the query reads them, with its last `comments`. */
-const issueFields = (comments = 30): string => `number title state ${WORDS} comments(last: ${comments}) { nodes { ${WORDS} } }`
+const issueFields = (comments = 30): string => `number title state ${TEXT} comments(last: ${comments}) { nodes { ${WORDS} } }`
 
 /** A pull request's words and branch, as the query reads them, with its last `comments`: all a closed one needs. */
-const pullRequestFields = (comments = 30): string => `number title state ${WORDS} headRefName isCrossRepository headRepository { nameWithOwner } maintainerCanModify
+const pullRequestFields = (comments = 30): string => `number title state ${TEXT} headRefName isCrossRepository headRepository { nameWithOwner } maintainerCanModify
         closingIssuesReferences(first: ${CLOSES_LIMIT}) { nodes { url } }
         comments(last: ${comments}) { nodes { ${WORDS} } }
         reviews(last: ${REVIEWS_LIMIT}) {
           nodes {
-            id author { login } authorAssociation body state submittedAt lastEditedAt url
+            id author { login } authorAssociation body state submittedAt lastEditedAt url ${EYES}
             comments(first: 30) { nodes { ${WORDS} path line replyTo { url } } }
           }
         }`
@@ -480,7 +490,7 @@ export function lastDiscussionArgs(): string[] {
 const DISCUSSION_QUERY = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     discussion(number: $number) {
-      number title closed isAnswered updatedAt ${WORDS}
+      number title closed isAnswered updatedAt ${TEXT}
       comments(first: ${DISCUSSION_PAGE}, after: $after) {
         pageInfo { hasNextPage endCursor }
         nodes { ${WORDS} replies(last: ${DISCUSSION_PAGE}) { nodes { ${WORDS} } } }
@@ -506,6 +516,8 @@ export interface Came {
   short: string
   url?: string
   seen?: string
+  /** Someone put 👀 on it: an agent has it, or had. */
+  eyed?: true
   /** Who wrote it, by GitHub login: none for a red check or a conflict. */
   by?: string
   /** A person's words as written: what a reply that quotes them quotes. */
@@ -516,6 +528,8 @@ export interface Came {
   named?: string
   /** A commit someone else pushed, which the agent reviews. */
   commit?: true
+  /** A thread's own text as someone edited it, calling no agent: it replaces the one the run read. */
+  edit?: true
   /** What it is as a run is given it once, when not its words nor its line and time ({@link keyOf}): a conflict is one for its pull request's last commit, however often the base branch moves. */
   key?: string
 }
@@ -630,8 +644,14 @@ const writtenAt = (node: Node, written: string): string | undefined => {
   return at === undefined ? undefined : edited !== undefined && Date.parse(edited) > Date.parse(at) ? edited : at
 }
 
-/** A comment's or a review's id, for its 👀. */
-const seen = (node: Node): { seen?: string } => (text(node['id']) !== undefined ? { seen: text(node['id'])! } : {})
+/** A comment's or a review's id, for its 👀, and whether it has one. */
+const seen = (node: Node): { seen?: string; eyed?: true } => (text(node['id']) !== undefined ? { seen: text(node['id'])!, ...(hasEyes(node) ? { eyed: true as const } : {}) } : {})
+
+/** Whether anyone put 👀 on words read with {@link EYES}. */
+export const hasEyes = (node: Node): boolean => {
+  const groups = node['reactionGroups']
+  return Array.isArray(groups) && groups.some((group: Node | null) => group?.['content'] === 'EYES' && text(group['createdAt']) !== undefined)
+}
 
 /**
  * A maintainer's words that are no agent's, and whether they call the agent, with `/agent` or by
@@ -656,22 +676,39 @@ export interface Said {
  * one line, to what a thread's maintainers said, a call by `/agent` or by one of `agents`: none of
  * anyone else's, or with no time.
  */
-export function hear(said: Said, agents: readonly string[], node: Node, at: string | undefined, line: string, short: string, thread?: string): void {
+export function hear(said: Said, agents: readonly string[], node: Node, at: string | undefined, line: string, short: string, thread?: string, edit?: true): void {
   const body = text(node['body'])?.trim()
   const url = text(node['url'])
   if (body !== undefined && at && (body.includes(COMMENT_MARK) || body.includes(AGENT_MARK))) said.replies.push({ body, at, ...by(node), ...(url !== undefined ? { url } : {}), ...(thread !== undefined ? { thread } : {}), ...runOfComment(body) })
   const words = maintainers(node, agents)
   if (!words || !at) return
-  const came: Came = { at, line: `${line}:\n${words.body}`, short: `${short}: ${words.body}`, body: words.body, ...(url !== undefined ? { url } : {}), ...seen(node), ...by(node), ...(thread !== undefined ? { thread } : {}) }
+  const came: Came = { at, line: `${line}:\n${words.body}`, short: `${short}: ${words.body}`, body: words.body, ...(url !== undefined ? { url } : {}), ...seen(node), ...by(node), ...(thread !== undefined ? { thread } : {}), ...(edit ? { edit } : {}) }
   // Words naming several agents are a call of each: each goes to its own account's run, or starts one.
-  if (words.named.length > 0) said.calls.push(...words.named.map(named => ({ ...came, named })))
+  if (words.named.length > 0) said.calls.push(...words.named.map(named => ({ ...came, named, ...(words.named.length > 1 ? { key: `${wordOf(came)}>${named.toLowerCase()}` } : {}) })))
   else said[words.call ? 'calls' : 'talk'].push(came)
 }
 
-/** A thread's maintainers' words, a call by `/agent` or by one of `agents`: its own text when it calls the agent (without a call it is no comment, and on the agent's own pull request the agent's), and its conversation's comments. */
+/**
+ * Add a thread's own text to what its maintainers said: one that calls the agent, as whoever opened it wrote it; any other
+ * once a person edited it, as that person's (#3049: #3048's run had read it 91 seconds before a line was added, and answered
+ * without it). Not as it was first written, which is no comment, nor an edit by one of `agents` or by a bot, nor a text with
+ * an agent's mark: an agent may edit it as the person whose account it posted with.
+ */
+function hearText(said: Said, agents: readonly string[], thread: Node & { number: number }): void {
+  const { number, url } = thread
+  const words = maintainers(thread, agents)
+  if (words === undefined) return
+  if (words.call) return hear(said, agents, thread, writtenAt(thread, 'createdAt'), `@${login(thread)} opened it (${url})`, `@${login(thread)} opened #${number}`)
+  const editor = thread['editor'] as Node | null | undefined
+  const who = text(editor?.['login'])
+  if (who === undefined || editor?.['__typename'] !== 'User' || agents.some(agent => sameLogin(agent, who))) return
+  hear(said, agents, { ...thread, author: editor }, text(thread['lastEditedAt']), `@${who} edited its text (${url}), which now reads`, `@${who} edited the text of #${number}`, undefined, true)
+}
+
+/** A thread's maintainers' words, a call by `/agent` or by one of `agents`: its own text ({@link hearText}), and its conversation's comments. */
 function threadWords(thread: Node & { number: number }, agents: readonly string[]): Said {
   const said: Said = { calls: [], talk: [], replies: [] }
-  if (maintainers(thread, agents)?.call) hear(said, agents, thread, writtenAt(thread, 'createdAt'), `@${login(thread)} opened it (${thread['url']})`, `@${login(thread)} opened #${thread.number}`)
+  hearText(said, agents, thread)
   for (const comment of nodes(thread['comments'])) hear(said, agents, comment, writtenAt(comment, 'createdAt'), `@${login(comment)} commented (${comment['url']})`, `@${login(comment)} on #${thread.number}`)
   return said
 }
@@ -745,7 +782,7 @@ function reporterWords(issue: Node & { number: number }, agents: readonly string
 }
 
 /**
- * A discussion as read: its text when it calls the agent, as an issue's, and its comments and their
+ * A discussion as read: its text, as an issue's ({@link hearText}), and its comments and their
  * replies, each in the thread of the comment it replies to, where the agent answers it. Said by the
  * repository's address, `repository`, as its comments are: GitHub gives an organization's
  * discussion the organization's (`github.com/orgs/vikejs/discussions/3869`). Closed or marked
@@ -756,7 +793,7 @@ function discussionOf(discussion: Node, agents: readonly string[], repository: s
   const { number } = discussion
   const url = repository !== undefined ? `${repository}/discussions/${number}` : discussion.url
   const said: Said = { calls: [], talk: [], replies: [] }
-  if (maintainers(discussion, agents)?.call) hear(said, agents, discussion, writtenAt(discussion, 'createdAt'), `@${login(discussion)} opened it (${url})`, `@${login(discussion)} opened #${number}`)
+  hearText(said, agents, { ...discussion, url })
   for (const comment of nodes(discussion['comments'])) {
     const thread = text(comment['url'])
     for (const words of [comment, ...nodes(comment['replies'])]) hear(said, agents, words, writtenAt(words, 'createdAt'), `@${login(words)} commented (${words['url']})`, `@${login(words)} on #${number}`, thread)
@@ -942,7 +979,7 @@ export type Told = { run: string; text: string; by?: string } | { for: string; b
  * comments it owes from when they are handed (`owed`), those that do not call it among them. `hand`: the run works, and its words are handed to
  * it at once, in its turn under way, never told the scheduler. `wake`: the comments it owes still, by
  * their addresses, that the words remind it of: it ended with them open. `eyesOnly`: nothing to tell
- * the run, ended, only words written to a person that wait for its next wake, whose 👀 is put now.
+ * the run, ended, nor any to start: only words written to a person, whose 👀 is put now, and which an ended run's next wake brings it.
  */
 export type Answer = Told & { seen: string[]; by?: string; named?: string; as?: string; keys?: string[]; since?: string; hand?: true; owed?: Owing[]; wake?: string[]; eyesOnly?: true }
 
@@ -962,7 +999,10 @@ export interface Given {
 }
 
 /** A thing that came, as a run is given it once: a person's words by GitHub's id, a red check by what it says, a conflict by its pull request's last commit; an edit, written anew, is new. */
-export const keyOf = (came: Came): string => came.key ?? `${came.seen ?? came.line}@${came.at}`
+const keyOf = (came: Came): string => came.key ?? wordOf(came)
+
+/** What words are one by, whoever they call: GitHub's id of them and when they were written, or last edited. */
+const wordOf = (came: Came): string => `${came.seen ?? came.line}@${came.at}`
 
 /** A run as a thread's: its branch, what it was started for, the requests of its copies of the project, whether it still works, when its last turn began and when it ended, its machine, the GitHub account it worked as. */
 export interface Ran {
@@ -1015,7 +1055,7 @@ export const REPLY = 'reply'
 export const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
 
 /** Each thing once: a maintainer who opened an issue says the same words as its caller and as its reporter. */
-const once = (came: Came[]): Came[] => came.filter((c, i) => came.findIndex(other => keyOf(other) === keyOf(c)) === i)
+const once = (came: Came[]): Came[] => came.filter((c, i) => came.findIndex(other => keyOf(other) === keyOf(c) || (c.seen !== undefined && wordOf(other) === wordOf(c))) === i)
 
 /** Oldest first, and only what came after `since`. ISO times compare as text only in one shape: GitHub's have no fraction, a record's do. */
 const cameAfter = (came: Came[], since: string): Came[] => oldestFirst(came.filter(c => Date.parse(c.at) > Date.parse(since)))
@@ -1041,7 +1081,7 @@ function onBranchOf(thread: Thread, run: Ran, branch: string): boolean {
 }
 
 /** Whether a pull request is the run's own, not one it was started for: it opened it, or it is on its branch. */
-export const madeBy = (pr: Thread, run: Ran): boolean => run.prs.includes(pr.url) || (pr.branch !== undefined && onBranchOf(pr, run, pr.branch)) || pushedFrom(pr, run)
+const madeBy = (pr: Thread, run: Ran): boolean => run.prs.includes(pr.url) || (pr.branch !== undefined && onBranchOf(pr, run, pr.branch)) || pushedFrom(pr, run)
 
 /** The runs of `runs` that are a thread's: those that work on it ({@link workersOn}), and the one that opened it; with none, those that wrote there. */
 export const runsOn = (thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] => {
@@ -1167,6 +1207,10 @@ export interface Accounts {
 export const MAYBE_NOT_FOR_YOU =
   'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`; when none is for you, clear them and end your turn.'
 
+/** What a run is told after a thread's own text as someone edited it: it may have answered the one before, and the thread's 👀 is from before the edit. */
+export const EDITED_TEXT =
+  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your ticket and its plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, clear it with no reply: `github-auto-reply owed done <its address> --how "changes nothing"`.'
+
 /**
  * What a run is told after words that begin with @ and someone else ({@link toSomeoneElse}): they are
  * that person's to answer, context for the run and nothing more.
@@ -1231,17 +1275,24 @@ function notesOf(replies: readonly Reply[], as: string | undefined, since: strin
  * last turn began, as its record says, for one recorded before the runner kept that time since its
  * start while it works and since its end once it ended. On a thread the agent opened whose run is not found
  * (`lost`), what a maintainer said since `lostSince` starts a run too, a call or not.
+ * A comment is new as the inbox says, by its key (`inbox`), and stays the run's it waits for (`to`): one no run has, written since the run took part there, whenever its
+ * window began, as a run that began right after it was never handed it. One the inbox does not know, at its first look, or with
+ * no inbox, is new by the run's window.
  */
-export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: string, since?: string, given: readonly Given[] = [], accounts: Accounts = {}, lostSince = since): Answer[] {
+export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: string, since?: string, given: readonly Given[] = [], accounts: Accounts = {}, lostSince = since, inbox?: (key: string) => { state: ReturnType<Inbox['state']>; to: string | undefined }): Answer[] {
   const runs = cards.map(ran)
   const resolve = accounts.resolve ?? ((_writer: string, named: string) => named)
   const same = (a: string | undefined, b: string | undefined) => a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase()
   // A run that names no account worked as the account runs use: when that is not known, as any.
   const accountOfRun = (run: Ran): string | undefined => run.as ?? accounts.runsAs
+  /** Whether a comment is written to someone other than the run that works as `account` ({@link toSomeoneElse}): a thread's own text is for whoever works on it. */
+  const aside = (c: Came, account: string | undefined): boolean => !c.edit && c.body !== undefined && toSomeoneElse(c.body, account, accounts.people)
   const worksAs = (run: Ran, account: string | undefined) => accountOfRun(run) === undefined || account === undefined || same(accountOfRun(run), account)
   const answers: Answer[] = []
   for (const thread of threads) {
     const its = runsOn(thread, threads, runs)
+    // An edit of its text over a day old is left, whoever's the thread: from before edits were heard, or while the machine was away.
+    const talk = thread.talk.filter(word => !word.edit || lostSince === undefined || Date.parse(word.at) > Date.parse(lostSince))
     const last = latestOf(its)
     /** The account a call names, as it works: none for `/agent`. */
     const accountOf = (call: Came): string | undefined => (call.named !== undefined ? resolve(call.by ?? 'ghost', call.named) : undefined)
@@ -1264,7 +1315,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     /** The runs a word goes to, as its writer's last call there did, or a teammate's the thread's last call: none for anyone else, `new` for one whose run is not started yet. */
     const talkingTo = (word: Came): (Ran | 'new')[] => {
       const call = word.by !== undefined ? (lastCalls.get(word.by.toLowerCase()) ?? (teammate(word) ? byTime.at(-1) : undefined)) : undefined
-      return call === undefined ? [] : thread.calls.filter(one => keyOf(one) === keyOf(call)).map(one => routeOf(one) ?? 'new')
+      return call === undefined ? [] : thread.calls.filter(one => wordOf(one) === wordOf(call)).map(one => routeOf(one) ?? 'new')
     }
     // The agent's own pull request: its run made the branch, and no run of its account was started for the request.
     // Every word of a maintainer's wakes it there, as a person answers every review of their own pull request; elsewhere only a call.
@@ -1276,13 +1327,27 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const hears = own ? undefined : ((thread.kind === 'issue' ? latestOf(workersOn(thread, threads, runs)) : undefined) ?? its.find(r => r.id === thread.opener) ?? last)
     /** Too old to reach it, on a thread that is neither its own nor its open issue: said before it was heard there, or while the machine was away. */
     const tooOld = (word: Came): boolean => lostSince !== undefined && thread.own === undefined && (thread.kind !== 'issue' || isOver(thread)) && Date.parse(word.at) <= Date.parse(lostSince)
-    for (const run of its) {
+    /** The run a comment waits for since an earlier look: its, whatever is read of the thread now. */
+    const waitsFor = (c: Came): Ran | undefined => {
+      const to = inbox?.(keyOf(c)).to
+      return to === undefined ? undefined : runs.find(run => run.id === to)
+    }
+    const waitedFor = [...thread.calls, ...thread.talk, ...thread.reporter].flatMap(c => waitsFor(c) ?? [])
+    for (const run of new Set([...its, ...waitedFor])) {
       if (run.host !== host || (!run.running && run.endedAt === undefined)) continue
       const mine = own && run === owner
       const had = given.find(g => g.run === run.id)
       // Since its window began, not since it ended: what came while it worked, it may not have seen.
       const from = had?.since ?? run.turnStartedAt ?? (run.running ? run.startedAt : run.endedAt!)
-      const calls = thread.calls.filter(call => routeOf(call) === run)
+      // It takes part from its start, or from before: from the first call there, or from what it, or its account, wrote there first.
+      const partFrom = mine || thread.own !== undefined ? -Infinity : Math.min(Date.parse(run.startedAt), ...thread.replies.filter(reply => reply.run === run.id || same(reply.by, accountOfRun(run))).map(reply => Date.parse(reply.at)), ...thread.calls.map(call => Date.parse(call.at)))
+      // An edit is new since the run first started: its text's 👀 is from before it, and says nothing of who has it.
+      const isNew = (c: Came): boolean => {
+        const state = c.seen !== undefined ? inbox?.(keyOf(c)).state : undefined
+        if (state === undefined || c.edit) return state !== 'settled' && Date.parse(c.at) > Date.parse(c.edit ? run.startedAt : from)
+        return state === 'due' || (state === 'open' && Date.parse(c.at) >= partFrom)
+      }
+      const calls = thread.calls.filter(call => (waitsFor(call) ?? routeOf(call)) === run)
       // Once it was called on the thread, its callers and their teammates talk to it there: every word of theirs since the
       // thread's first call reaches it, a call or not, while it works and once it ended (vikejs/vike#3852: "Without test", as
       // it began; #2692: the caller's answer to its "Done in #55"). They may be talking to each other: the run is told it may
@@ -1290,43 +1355,55 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // The words of a maintainer who called no run there reach the run that hears the thread (a question it asked Rom on #2861).
       const followUps = mine
         ? []
-        : thread.talk.filter(c => {
+        : talk.filter(c => {
+            const waited = waitsFor(c)
+            if (waited !== undefined) return waited === run
             const to = talkingTo(c)
-            return to.length > 0 ? to.includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at) : run === hears && !tooOld(c)
+            // One that was due to a run before anyone called there still is: its writer calling an agent since takes it from no run.
+            if (to.length === 0 || (Date.parse(c.at) <= Date.parse(byTime[0]!.at) && inbox?.(keyOf(c)).state === 'due')) return run === hears && !tooOld(c)
+            return to.includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at)
           })
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
       // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
       // The run that answered a new issue may have asked whoever opened it a question: their words reach it, maintainer
       // or not, while it works and once it ended, as its caller's do (#2588).
       const reporter = run === last && run.for === thread.url && run.answering ? thread.reporter : []
-      const more = mine ? [...thread.talk.filter(c => talkingTo(c).length === 0 || talkingTo(c).includes(run)), ...thread.pushed] : [...followUps, ...reporter]
+      const more = mine ? [...talk.filter(c => (waitsFor(c) !== undefined ? waitsFor(c) === run : talkingTo(c).length === 0 || talkingTo(c).includes(run))), ...thread.pushed] : [...followUps, ...reporter]
       // A red check or a conflict is handed once, also one there before its window began: it may have ended with it there (#2885).
       const broken = mine ? thread.broken : []
-      const came = once(oldestFirst([...cameAfter([...calls, ...more], from), ...broken])).filter(c => !had?.keys.includes(keyOf(c)))
+      const all = oldestFirst([...[...calls, ...more].filter(isNew), ...broken]).filter(c => !had?.keys.includes(keyOf(c)))
+      const came = once(all)
       const called = (c: Came) => calls.some(call => keyOf(call) === keyOf(c))
       // Words that begin with @ and a person are for that person: context for the run, owed nothing, though they get their 👀.
       // They wake no ended run: they wait, not given yet, their 👀 put now (`eyesOnly`), and come with what wakes it next.
-      const toOthers = (c: Came) => !called(c) && c.body !== undefined && toSomeoneElse(c.body, accountOfRun(run), accounts.people)
+      const toOthers = (c: Came) => !called(c) && aside(c, accountOfRun(run))
       const forIt = came.filter(c => !toOthers(c))
       if (came.length === 0) continue
       const as = run.as !== undefined ? { as: run.as } : {}
       if (forIt.length === 0 && !run.running) {
-        answers.push({ run: run.id, text: '', seen: told('', came).seen, ...as, eyesOnly: true })
+        answers.push({ run: run.id, text: '', seen: told('', came).seen, keys: all.map(keyOf), ...as, eyesOnly: true })
         continue
       }
-      answers.push(tellRun(thread, run, came, { forIt, since: from, called, mine, account: accountOfRun(run) }))
+      answers.push({ ...tellRun(thread, run, came, { forIt, since: from, called, mine, account: accountOfRun(run) }), keys: all.map(keyOf) })
     }
     // A new run for each account called with no run of its own on the thread; on a thread with no run at all, a call that names
     // none goes with the last that names one, as one run.
-    const calls = since !== undefined ? cameAfter(thread.calls.filter(call => routeOf(call) === undefined), since) : []
+    // A call the inbox does not know, with a 👀, on a thread whose run is not found, was that run's.
+    const open = (c: Came): boolean => {
+      const state = c.seen !== undefined ? inbox?.(keyOf(c)).state : undefined
+      return state === undefined ? thread.lost === undefined || c.eyed !== true : state !== 'settled'
+    }
+    const calls = since !== undefined ? cameAfter(thread.calls.filter(call => routeOf(call) === undefined && waitsFor(call) === undefined && open(call)), since) : []
+    // What its caller, or a teammate, says next goes with a call whose run is not started yet, not after it.
+    const next = calls.length === 0 ? [] : cameAfter(talk.filter(c => talkingTo(c).includes('new') && waitsFor(c) === undefined && open(c) && !aside(c, accounts.runsAs)), byTime[0]!.at).map(({ named: _named, ...c }) => c)
     // On a thread the agent opened, or wrote on, whose run is not found, every word but those written to a person starts one, as
     // a call of that account does: none is dropped for want of its run (#3035, #3037). What was said before it last wrote, it had.
     const { lost } = thread
     const orphans: Came[] =
       lost !== undefined && lostSince !== undefined
-        ? cameAfter(thread.talk.filter(c => c.body !== undefined && !toSomeoneElse(c.body, lost.account, accounts.people)), lostSince).filter(c => lost.wrote === undefined || Date.parse(c.at) > Date.parse(lost.wrote)).map(c => ({ ...c, named: lost.account }))
+        ? cameAfter(talk.filter(c => inbox?.(keyOf(c)).state !== 'settled' && waitsFor(c) === undefined && !aside(c, lost.account)), lostSince).filter(c => lost.wrote === undefined || Date.parse(c.at) > Date.parse(lost.wrote)).map(c => ({ ...c, named: lost.account }))
         : []
-    const fresh = oldestFirst([...calls, ...orphans])
+    const fresh = oldestFirst([...calls, ...orphans, ...next])
     const lead = [...fresh].reverse().find(call => accountOf(call) !== undefined)
     const groups = new Map<string, Came[]>()
     for (const call of fresh) {
@@ -1334,9 +1411,39 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       groups.set(key, [...(groups.get(key) ?? []), call])
     }
     // Two agents a call named that work as one account are one run, told the call once.
-    for (const came of [...groups.values()].map(once)) answers.push(startOn(thread, came, came.some(c => orphans.includes(c))))
+    for (const all of groups.values()) {
+      const came = once(all)
+      answers.push({ ...startOn(thread, came, { takesOver: came.some(c => orphans.includes(c)), maybe: came.some(c => !calls.includes(c) && !c.edit) }), keys: all.map(keyOf) })
+    }
+    // Words written to a person start none, and get their 👀 all the same: OpenAgent saw them (#2932).
+    const asides = lost === undefined || lostSince === undefined ? [] : cameAfter(talk.filter(c => open(c) && aside(c, lost.account)), lostSince).filter(c => lost.wrote === undefined || Date.parse(c.at) > Date.parse(lost.wrote))
+    if (asides.length > 0) answers.push({ for: thread.url, text: '', seen: told('', asides).seen, keys: asides.map(keyOf), as: lost!.account, eyesOnly: true })
   }
   return answers
+}
+
+/**
+ * Why a comment that no run was given is for no agent (`none`), or that it should have been given, and is not (`why`): a
+ * failure of {@link answersFor} or of what it was told, never its to hide. An agent takes part in a thread one of `agents` opened,
+ * wrote on before the comment, or was called on.
+ */
+export function undecided(
+  thread: Thread,
+  word: Came,
+  { threads, runs, host, now, agents, dashboard, starts }: { threads: readonly Thread[]; runs: readonly ReadRun[]; host: string; now: number; agents: readonly string[]; dashboard: string; starts: boolean },
+): { none?: string; why?: string } {
+  const is = (other: Came): boolean => wordOf(other) === wordOf(word)
+  const isCall = thread.calls.some(is)
+  const calledBefore = thread.calls.some(call => Date.parse(call.at) < Date.parse(word.at))
+  if (!isCall && !calledBefore && thread.own === undefined && lastBy(thread, agents, Date.parse(word.at)) === undefined) return { none: 'no agent of this computer takes part there' }
+  if (!isCall && !thread.talk.some(is)) return { none: 'who wrote it cannot write to the repository' }
+  if (Date.parse(word.at) <= now - LOST_MS) return { none: 'it was over a day old when it was found' }
+  const run = latestOf(runsOn(thread, threads, runs.map(ran)))
+  if (run !== undefined && run.host !== host) return { none: `session ${run.id}, of another computer (${run.host}), has the thread` }
+  if (run !== undefined) return { why: `Session ${run.id} never got it` }
+  if (!allHere(linkedOn(thread), dashboard)) return { none: 'a session of another computer has the thread' }
+  if (isOver(thread) && !isCall && thread.own === undefined) return { none: `the ${thread.kind} is ${thread.closed}, and no session here worked on it` }
+  return starts ? { why: 'No session was started for it' } : { none: 'GitHub replies start no session here' }
 }
 
 /** A thread as a run is told it. One closed, or an answered discussion, is said so: the agent is called there, and has nothing to land on it. */
@@ -1344,25 +1451,25 @@ const nameOf = (thread: Thread): string => `${thread.kind} #${thread.number} (${
 
 /**
  * What `run` is told of `came` on `thread`: `forIt`, those of it not written to a person, which it owes; `called`, those that
- * call it; `mine`, its own pull request; `since`, from when its window counts. `late`: the first check missed them.
+ * call it; `mine`, its own pull request; `since`, from when its window counts.
  */
-export function tellRun(thread: Thread, run: Ran, came: Came[], { forIt, since, called, mine, account, late }: { forIt: Came[]; since: string; called: (c: Came) => boolean; mine: boolean; account: string | undefined; late?: true }): Answer {
+function tellRun(thread: Thread, run: Ran, came: Came[], { forIt, since, called, mine, account }: { forIt: Came[]; since: string; called: (c: Came) => boolean; mine: boolean; account: string | undefined }): Answer {
   // Elsewhere than on its own pull request, the words that do not call it may be people talking to each other, or to
   // themselves (#2588: whoever opened the issue, a note to self): they get their 👀 and are owed all the same, and the
   // run is told it may leave one not for it, clearing it (#2770).
-  const maybe = (c: Came): boolean => !mine && !called(c)
+  const maybe = (c: Came): boolean => !mine && !called(c) && !c.edit
   const where = mine || run.id === thread.opener ? `your ${nameOf(thread)}` : nameOf(thread)
-  const head = late ? `On ${where}, written there earlier and not brought to you until now:` : run.running ? `New on ${where}:` : `On ${where}, since your last turn began:`
+  const head = run.running ? `New on ${where}:` : `On ${where}, since your last turn began:`
   const words = { ...told(head, came), ...owedOf(forIt) }
   // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
   const notes = run.running ? [] : notesOf(thread.replies, account, run.turnStartedAt ?? since)
   const noted = notes.length > 0 ? [`Other agents wrote there since your last turn began (the last ${NOTES_LIMIT} at most, each by its first line):\n${notes.join('\n')}\n\n${OTHER_AGENTS_NOTES}`] : []
-  const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
-  return { run: run.id, ...words, text: [words.text, ...after].join('\n\n'), keys: came.map(keyOf), since, ...(run.as !== undefined ? { as: run.as } : {}), ...onePersons(forIt.length > 0 ? forIt : came), ...(run.running ? { hand: true as const } : {}) }
+  const after = [...(came.some(c => c.commit) ? [REVIEW_LINE] : []), ...(forIt.some(c => c.edit) ? [EDITED_TEXT] : []), ...(forIt.some(maybe) ? [MAYBE_NOT_FOR_YOU] : []), ...(forIt.length < came.length ? [ADDRESSED_TO_OTHERS] : []), ...noted]
+  return { run: run.id, ...words, text: [words.text, ...after].join('\n\n'), since, ...(run.as !== undefined ? { as: run.as } : {}), ...onePersons(forIt.length > 0 ? forIt : came), ...(run.running ? { hand: true as const } : {}) }
 }
 
-/** What a new run for `came` on `thread` is told: what called it, or, `takesOver`, what was said where the session that opened it or wrote there is not found. */
-export function startOn(thread: Thread, came: Came[], takesOver: boolean): Answer {
+/** What a new run for `came` on `thread` is told: what called it, or, `takesOver`, what was said where the session that opened it or wrote there is not found. `maybe`: some of it calls nobody. */
+function startOn(thread: Thread, came: Came[], { takesOver, maybe }: { takesOver: boolean; maybe: boolean }): Answer {
   const editableHead = thread.head?.editable ? thread.head : undefined
   const on =
     thread.branch !== undefined
@@ -1379,7 +1486,8 @@ export function startOn(thread: Thread, came: Came[], takesOver: boolean): Answe
   const head = !takesOver ? `You are called on ${what}:` : thread.own !== undefined ? `New on your ${what}. You opened it in a session that is not found, so you take it over:` : `New on ${what}. You wrote there in a session that is not found, so you take it over:`
   const words = toldOwing(head, came)
   const after = [
-    ...(takesOver ? [MAYBE_NOT_FOR_YOU] : []),
+    ...(came.some(c => c.edit) ? [EDITED_TEXT] : []),
+    ...(maybe ? [MAYBE_NOT_FOR_YOU] : []),
     ...(thread.kind === 'discussion' ? [discussionLine(thread.number)] : []),
     ...(editableHead !== undefined ? [editableForkLine(thread.number, editableHead)] : []),
     ...(thread.outsider ? [outsiderLine(thread.opened?.by, by)] : []),
@@ -1432,7 +1540,7 @@ async function readLooked(path: string | undefined): Promise<Looked> {
   const discussions = Array.isArray(read.discussions) ? read.discussions.filter(isKept) : []
   const elsewhere = Array.isArray(read.elsewhere) ? read.elsewhere.filter(id => typeof id === 'string') : []
   const working = Array.isArray(read.working) ? read.working.filter(w => typeof w?.for === 'string' && typeof w.run === 'string') : []
-  const eyed = Array.isArray(read.eyed) ? read.eyed.filter(id => typeof id === 'string') : []
+  const inbox = Inbox.read(read.inbox)
   return {
     etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {},
     ...(typeof read.wholeAt === 'number' ? { wholeAt: read.wholeAt } : {}),
@@ -1443,15 +1551,9 @@ async function readLooked(path: string | undefined): Promise<Looked> {
     ...(read.discussionsOn === true ? { discussionsOn: true } : {}),
     ...(elsewhere.length > 0 ? { elsewhere } : {}),
     ...(working.length > 0 ? { working } : {}),
-    ...(eyed.length > 0 ? { eyed } : {}),
-    ...(isChecked(read.check) ? { check: read.check } : {}),
+    ...(inbox !== undefined && typeof read.inbox?.listed === 'number' ? { inbox: { ...inbox, listed: read.inbox.listed } } : {}),
     ...(typeof read.openers === 'object' && read.openers !== null ? { openers: Object.fromEntries(Object.entries(read.openers).filter(([, run]) => typeof run === 'string')) } : {}),
   }
-}
-
-function isChecked(value: unknown): value is NonNullable<Looked['check']> {
-  const c = value as Partial<NonNullable<Looked['check']>> | null | undefined
-  return typeof c === 'object' && c !== null && typeof c.from === 'number' && typeof c.at === 'number' && Array.isArray(c.left) && Array.isArray(c.handed)
 }
 
 function isKept(value: unknown): value is KeptDiscussion {
@@ -1485,21 +1587,69 @@ async function discussionChanged(gh: GhRunner, repo: string, had: KeptDiscussion
   }
 }
 
-/** The gh command line that reads issue or pull request `number` alone, with its last hundred comments, of the repository the working directory is in. */
-export function threadArgs(kind: 'issue' | 'pull request', number: number): string[] {
-  const thread = kind === 'issue' ? `issue(number: $number) { ${issueFields(100)} }` : `pullRequest(number: $number) { ${pullRequestFields(100)} }`
-  return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-F', `number=${number}`, '-f', `query=query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { url thread: ${thread} } }`]
+/** The gh command line that reads issues and pull requests alone, each with its last hundred comments, of the repository the working directory is in. */
+export function threadsArgs(places: readonly Place[]): string[] {
+  const threads = places.map((place, i) => (place.kind === 'issue' ? `t${i}: issue(number: ${place.number}) { ${issueFields(100)} }` : `t${i}: pullRequest(number: ${place.number}) { ${pullRequestFields(100)} }`))
+  return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { ${threads.join(' ')} } }`]
 }
 
-/** Issue or pull request `number` read alone ({@link threadArgs}), as {@link parseThreads} reads each: none for one GitHub answers nothing of. */
-export async function readThread(gh: GhRunner, repo: string, kind: 'issue' | 'pull request', number: number, opts: Parameters<typeof parseThreads>[1]): Promise<Thread | undefined> {
-  const answered = JSON.parse(await gh(threadArgs(kind, number), repo)) as Node | null
-  const repository = (answered?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
-  const node = repository?.['thread'] as Node | null | undefined
-  if (!node) return undefined
-  const open = node['state'] === 'OPEN'
-  const where = kind === 'issue' ? (open ? 'issues' : 'closedIssues') : open ? 'pullRequests' : 'closedPullRequests'
-  return parseThreads({ data: { repository: { url: repository?.['url'], [where]: { nodes: [node] } } } }, opts)[0]
+/** The most threads one call reads alone. */
+const ALONE_PAGE = 10
+
+/** What `gh` fails with for an issue or a pull request GitHub has no more: deleted, or moved to another repository. */
+const GONE_THREAD = /Could not resolve to an? (?:Issue|PullRequest)\b/
+
+/** Threads read alone, as GitHub answers each: `gone`, the ones it has no more, and `failed`, those that could not be read, with why. */
+interface Alone {
+  read: { place: Place; node: Node }[]
+  gone: Place[]
+  failed: { place: Place; why: string }[]
+}
+
+/** Read `places` alone, several a call; one that fails leaves the others read. */
+async function readAlone(gh: GhRunner, repo: string, places: readonly Place[]): Promise<Alone> {
+  const alone: Alone = { read: [], gone: [], failed: [] }
+  const read = async (its: readonly Place[]): Promise<void> => {
+    try {
+      const answered = JSON.parse(await gh(threadsArgs(its), repo)) as Node | null
+      const repository = (answered?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
+      its.forEach((place, i) => {
+        const node = repository?.[`t${i}`] as Node | null | undefined
+        if (node) alone.read.push({ place, node })
+        else alone.gone.push(place)
+      })
+    } catch (err) {
+      if (its.length > 1) for (const place of its) await read([place])
+      else if (GONE_THREAD.test(errorMessage(err))) alone.gone.push(its[0]!)
+      else alone.failed.push({ place: its[0]!, why: errorMessage(err) })
+    }
+  }
+  const threads = places.filter(place => place.kind !== 'discussion')
+  for (let from = 0; from < threads.length; from += ALONE_PAGE) await read(threads.slice(from, from + ALONE_PAGE))
+  for (const place of places.filter(place => place.kind === 'discussion')) {
+    await readDiscussion(gh, repo, place.number).then(
+      node => (node !== undefined ? alone.read.push({ place, node: keptOf(node) }) : alone.gone.push(place)),
+      (err: unknown) => alone.failed.push({ place, why: errorMessage(err) }),
+    )
+  }
+  return alone
+}
+
+/** The lists of the read that have each kind of thread, open or not. */
+const listsOf = (kind: Place['kind']): string[] => (kind === 'discussion' ? ['discussions'] : kind === 'issue' ? ['issues', 'closedIssues'] : ['pullRequests', 'closedPullRequests'])
+
+/** GitHub's answer to the read, with the threads read alone in it: one it had keeps what only the read asks, its checks and commits. */
+function withAlone(output: unknown, alone: Alone['read']): unknown {
+  const data = (output as Node | null)?.['data'] as Node | null | undefined
+  const repository = { ...(data?.['repository'] as Node | null | undefined) }
+  for (const { place, node } of alone) {
+    const lists = listsOf(place.kind)
+    const had = lists.flatMap(list => nodes(repository[list])).find(one => one['number'] === place.number)
+    for (const list of lists) if (repository[list] !== undefined) repository[list] = { ...(repository[list] as Node), nodes: nodes(repository[list]).filter(one => one['number'] !== place.number) }
+    const list = lists[place.kind === 'discussion' || node['state'] === 'OPEN' ? 0 : 1]!
+    repository[list] = { ...(repository[list] as Node | undefined), nodes: [...nodes(repository[list]), { ...had, ...node }] }
+  }
+  return { ...(output as Node), data: { ...data, repository } }
 }
 
 /** What `gh` fails with for a discussion GitHub has no more: deleted, or moved to another repository. */
@@ -1624,25 +1774,6 @@ export function takenElsewhere(output: unknown): string[] {
   })
 }
 
-/** The most words one call of {@link eyesArgs} asks about: GitHub's own limit. */
-const EYES_PAGE = 100
-
-/** Which of the words `ids`, by GitHub's ids, nobody but their writer put 👀 on, each with when it was written, or last edited: one GitHub has no more is none. */
-export async function withoutEyes(gh: GhRunner, cwd: string, ids: readonly string[]): Promise<Map<string, string>> {
-  const found = new Map<string, string>()
-  for (let from = 0; from < ids.length; from += EYES_PAGE) {
-    const answered = JSON.parse(await gh(eyesArgs(ids.slice(from, from + EYES_PAGE)), cwd)) as { data?: { nodes?: (Node | null)[] } } | null
-    for (const node of answered?.data?.nodes ?? []) {
-      const id = text(node?.['id'])
-      const at = node !== null ? writtenAt(node, 'createdAt') : undefined
-      if (node === null || id === undefined || at === undefined) continue
-      const eyed = nodes(node['reactions']).some(eye => !sameLogin(text((eye['user'] as Node | null | undefined)?.['login']) ?? '', author(node) ?? ''))
-      if (!eyed) found.set(id, at)
-    }
-  }
-  return found
-}
-
 /**
  * `answers` without the new runs whose calls an agent elsewhere took: any of their words with a 👀
  * since written ({@link takenElsewhere}) of the account the run would work as (`accountOf`), or of
@@ -1731,12 +1862,15 @@ export function unseenArgs(ids: string[]): string[] {
   return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
 }
 
+/** Whether `card` is a run started for the thread a look handed, as the account it named. */
+const startedFor = (handed: Handed, card: RunCard): boolean => handed.for !== undefined && card.caller?.['for'] === handed.for && sameAccount(card.caller?.['gitAccount'], handed.as)
+
 /**
  * Whether what a look handed was taken: the run it named goes on with it, or went on and ended since;
  * or a run was started for the thread it named, as the account it named: a thread has a run of each account called there.
  */
 function taken(handed: Handed, cards: readonly RunCard[]): boolean {
-  if (handed.for !== undefined) return cards.some(card => card.caller?.['for'] === handed.for && sameAccount(card.caller?.['gitAccount'], handed.as))
+  if (handed.for !== undefined) return cards.some(card => startedFor(handed, card))
   const card = cards.find(one => one.id === handed.run)
   return card !== undefined && (card.status === 'running' || (card.endedAt !== undefined && Date.parse(card.endedAt) > handed.at))
 }
@@ -1755,40 +1889,6 @@ export async function lastLook(repo: string, cards: readonly RunCard[], cache?: 
 
 /** Whether two accounts, as records keep them, are one: none and none too. */
 const sameAccount = (a: unknown, b: unknown): boolean => (typeof a === 'string' ? a.toLowerCase() : undefined) === (typeof b === 'string' ? b.toLowerCase() : undefined)
-
-/** Put 👀 on the words of `ids`, as the account `as` acts (none: the account runs use), in one call; one that cannot be put is said in the log, and the second check puts it again. */
-async function markSeen(repo: string, ids: string[], as: string | undefined, actAs: (login: string | undefined) => Promise<GhRunner>, log: (line: string) => void): Promise<void> {
-  if (ids.length === 0) return
-  await actAs(as)
-    .then(gh => gh(seenArgs(ids), repo))
-    .catch((err: unknown) => log(`[github-auto-reply] no 👀 could be put on ${ids.join(', ')}${as !== undefined ? ` as @${as}` : ''}: ${errorMessage(err)}`))
-}
-
-/** `answers` with `more` after them, one for a run or a new session that `answers` has something for already going with that: a run is gone on with once. */
-function joined(answers: readonly Answer[], more: readonly Answer[]): Answer[] {
-  const whose = (answer: Answer): string => ('run' in answer ? answer.run : `${answer.for} ${answer.named?.toLowerCase() ?? ''}`)
-  const all = [...answers]
-  for (const answer of more) {
-    const at = all.findIndex(one => whose(one) === whose(answer))
-    const had = all[at]
-    if (had === undefined) {
-      all.push(answer)
-      continue
-    }
-    const { by, ...rest } = had
-    // A new run is whoever wrote first's; a run gone on with is one person's only when all its words are.
-    const one = 'for' in had || (by !== undefined && answer.by !== undefined && sameLogin(by, answer.by)) ? by : undefined
-    all[at] = {
-      ...rest,
-      text: `${had.text}\n\n${answer.text}`,
-      seen: [...new Set([...had.seen, ...answer.seen])],
-      owed: [...(had.owed ?? []), ...(answer.owed ?? [])],
-      ...(had.keys !== undefined ? { keys: [...new Set([...had.keys, ...(answer.keys ?? [])])] } : {}),
-      ...(one !== undefined ? { by: one } : {}),
-    } as Answer
-  }
-  return all
-}
 
 /**
  * The branches the working run `card` worked on since it started: its checkout's (`folder`, where
@@ -1832,8 +1932,8 @@ export async function listReplies(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own, and naming it calls nobody. */
     people?: () => Promise<readonly string[]>
-    /** Hand a message to a run while it works: whether it has it. */
-    hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
+    /** Hand a message to a run while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
+    hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
     /** Where a run keeps what it owes, by its id. */
     owed?: (run: string) => string
     /** Whether the agent of an ended run did anything (a tool call) since `since`, ISO 8601: undefined when that cannot be read. */
@@ -1850,8 +1950,6 @@ export async function listReplies(
     diary?: (run: RunCard) => Promise<readonly AnyDiaryLine[]>
     /** Where this machine's dashboard is, as a link to one of its sessions opens. */
     dashboard?: () => Promise<string>
-    /** The second check ({@link lookMissed}): none is made without it. */
-    missed?: (look: MissedLook) => Promise<MissedFound>
     log?: (line: string) => void
   } = {},
 ): Promise<Told[]> {
@@ -1876,7 +1974,7 @@ export async function listReplies(
     }),
   )
   const cards = readRuns.filter(card => workedIn(card) !== 'folder')
-  const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
+  const hand = deps.hand ?? ((run, message, now) => handWhileWorking(dirOf(run.id), run.id, message, { now }))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
   const acted = deps.acted ?? ((run: RunCard, since: string) => actedSince(dirOf(run.id), run.id, since))
   const owedForOf = deps.owedFor ?? ((thread, account) => owedForPath(repo, thread, account))
@@ -1895,28 +1993,41 @@ export async function listReplies(
   // What was handed and is taken now is the run's, its 👀 put as it was told. What no run took (its row's cap is held, the quota is out)
   // keeps its 👀, and is read again below, and handed again, until a run takes it.
   // What was given a run no record names any more is forgotten.
+  // A run started for a thread has what it was started for; what came there meanwhile is read at once.
+  const inbox = new Inbox(looked.inbox ?? { floor: now - KEPT_MS, rows: [] })
   const waiting: Handed[] = []
+  let started = false
   let given = (looked.given ?? []).filter(g => cards.some(card => card.id === g.run))
   for (const handed of looked.handed ?? []) {
     if (!taken(handed, cards)) {
       waiting.push(handed)
       continue
     }
-    if (handed.run === undefined) continue
-    if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, handed.keys)
+    if (handed.run === undefined) {
+      started = true
+      const run = cards.filter(card => startedFor(handed, card)).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0]
+      if (run !== undefined && handed.keys !== undefined) given = give(given, run.id, run.turnStartedAt ?? run.startedAt, inbox.give(handed.keys, run.id))
+      continue
+    }
+    if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, inbox.give(handed.keys, handed.run))
     await oweTo(handed.run, [], handed.at, handed.wake)
   }
-  const kept = { ...(looked.open !== undefined ? { open: looked.open } : {}), ...(given.length > 0 ? { given } : {}), ...(looked.discussions !== undefined ? { discussions: looked.discussions } : {}), ...(looked.discussionsOn ? { discussionsOn: looked.discussionsOn } : {}), ...(looked.elsewhere !== undefined ? { elsewhere: looked.elsewhere } : {}), ...(looked.working !== undefined ? { working: looked.working } : {}), ...(looked.eyed !== undefined ? { eyed: looked.eyed } : {}), ...(looked.openers !== undefined ? { openers: looked.openers } : {}), ...(looked.check !== undefined ? { check: looked.check } : {}) }
+  /** What a look that reads nothing keeps as it was, the inbox as it stands. */
+  const keep = async (etags: Looked['etags']): Promise<void> => {
+    const { handed: _handed, given: _given, inbox: _inbox, ...rest } = looked
+    await writeLooked(cache, { ...rest, etags, ...(waiting.length > 0 ? { handed: waiting } : {}), ...(given.length > 0 ? { given } : {}), ...(looked.inbox !== undefined ? { inbox: { ...inbox.kept(now, log), listed: looked.inbox.listed } } : {}) })
+  }
   // Nothing to resume or hand to, no thread to start for and nothing waiting asks GitHub nothing.
   const mine = cards.filter(card => card.caller?.['host'] === host && (card.endedAt !== undefined || card.status === 'running'))
   if (deps.since === undefined && waiting.length === 0 && mine.length === 0) {
-    if (looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags: looked.etags, ...(looked.wholeAt !== undefined ? { wholeAt: looked.wholeAt } : {}), ...kept })
+    if (looked.handed !== undefined || looked.given !== undefined || looked.inbox !== undefined) await keep(looked.etags)
     return []
   }
-  // The second check answers for what is written from its first look on, and asks GitHub, changed or not, every five minutes.
-  const checking = deps.missed !== undefined && looked.check !== undefined && now - looked.check.at >= CHECK_EVERY_MS
+  const put = async (ids: string[], as: string | undefined): Promise<unknown> => (await actAs(as))(seenArgs(ids), repo)
+  const see = (ids: readonly string[], as: string | undefined): Promise<void> => inbox.see(ids, as, put, now, log)
+  await inbox.seeAgain(put, now, log)
   const etags: Looked['etags'] = {}
-  let changed = checking
+  let changed = started || looked.inbox === undefined || inbox.eager(now)
   for (const what of Object.keys(CHANGED) as (keyof typeof CHANGED)[]) {
     const asked = await changedSince(gh, repo, CHANGED[what], looked.etags[what])
     if (asked.etag !== undefined) etags[what] = asked.etag
@@ -1924,7 +2035,7 @@ export async function listReplies(
   }
   // Nothing changed, the discussions included: what was handed and not taken yet (its row's cap is held, the quota is out) is told again as it was.
   if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS && !(looked.discussionsOn && (await discussionChanged(gh, repo, looked.discussions?.[0])))) {
-    if (looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt, ...(waiting.length > 0 ? { handed: waiting } : {}), ...kept })
+    if (looked.handed !== undefined || looked.given !== undefined || looked.inbox !== undefined) await keep(etags)
     return waiting.map(handed => handed.told)
   }
   const read = JSON.parse(await gh(repliesArgs(looked.open), repo)) as unknown
@@ -1942,13 +2053,49 @@ export async function listReplies(
     const claimed = thread.kind === 'issue' ? claims.find(claim => claim.issue.toLowerCase() === thread.url.toLowerCase())?.holders : undefined
     return claimed !== undefined ? { ...thread, claimed } : thread
   }
-  const parsed = parseThreads(withDiscussions(read, discussions), parsing).map(withClaims)
+  const whole = withDiscussions(read, discussions)
+  // What GitHub lists as changed since the last read, and what is still to be settled, is read whatever the read left out: a thread
+  // with many newer than it, or a comment with many after it.
+  const unread: { on: string; why: string }[] = []
+  // The first look asks for the last day's, all of which it judges or leaves as past: one it did not see would come in as new once its
+  // thread changes, and be told a second time. So it fails when GitHub does not say, and the next look is the first.
+  const listedTo = looked.inbox?.listed
+  const lists = await listedSince(gh, repo, listedTo ?? now - KEPT_MS, now).catch((err: unknown): Listed => {
+    if (listedTo === undefined) throw err
+    log(`[github-auto-reply] what changed could not be listed: ${errorMessage(err)}`)
+    unread.push({ on: text(((whole as Node)['data'] as { repository?: Node } | undefined)?.repository?.['url']) ?? repo, why: `What changed there could not be listed: ${errorMessage(err)}` })
+    return { threads: [], comments: [], to: listedTo }
+  })
+  const has = idsIn(whole)
+  const inRead = new Set((['issue', 'pull request', 'discussion'] as const).flatMap(kind => listsOf(kind)).flatMap(list => nodes(((whole as Node)['data'] as { repository?: Node } | undefined)?.repository?.[list]).map(node => node['number'])))
+  const wanted = new Map<number, Place>()
+  for (const place of lists.threads) if (!inRead.has(place.number)) wanted.set(place.number, place)
+  for (const { id, on } of lists.comments) if (!has.has(id)) wanted.set(on.number, on)
+  for (const row of inbox.unsettled()) {
+    const place = row.run === undefined && !has.has(row.id) ? placeOf(row.on) : undefined
+    if (place !== undefined) wanted.set(place.number, place)
+  }
+  const alone = wanted.size > 0 ? await readAlone(gh, repo, [...wanted.values()]) : { read: [], gone: [], failed: [] }
+  const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withClaims)
   // The account runs use: a run whose record names none worked as it.
   const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: RunCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
   const { threads, openers } = await placed(parsed, cards, looked.openers ?? {}, placing)
   const working = workingOn(threads, cards, host)
+  // Every comment there is in the inbox before anything is decided of it.
+  const words = new Map(threads.flatMap(thread => {
+    const heard = [...thread.calls, ...thread.talk]
+    const others = thread.reporter.filter(came => !heard.some(one => wordOf(one) === wordOf(came)))
+    return [...heard, ...others].flatMap(came => (came.seen !== undefined ? [[keyOf(came), { came, thread }] as const] : []))
+  }))
+  const wordAt = ({ came, thread }: { came: Came; thread: Thread }): Word => ({ id: came.seen!, at: came.at, on: thread.url, ...(came.url !== undefined ? { url: came.url } : {}), ...(came.by !== undefined ? { by: came.by } : {}) })
+  const first = looked.inbox === undefined
+  if (!first) for (const [key, word] of words) inbox.add(key, wordAt(word), now)
+  inbox.unread([...unread, ...alone.failed.map(({ place, why }) => ({ on: place.url, why: `It could not be read: ${why}` }))], now)
+  // One that is no more as it was, on a thread that was read, is gone: deleted, or edited since, which is another.
+  const readNow = new Set([...threads.map(thread => thread.url), ...alone.gone.map(place => place.url)])
+  for (const row of inbox.unsettled()) if (row.run === undefined && readNow.has(row.on) && !words.has(row.key)) inbox.drop(row.key)
   // Whose each call naming an account is, as it works: asked once per writer and account, for the runs it goes to and those it starts.
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = (writer: string, named?: string): Promise<string | undefined> => {
@@ -1963,50 +2110,38 @@ export async function listReplies(
     if (call.named === undefined) continue
     resolved.set(`${(call.by ?? 'ghost').toLowerCase()} ${call.named.toLowerCase()}`, (await askCalledAs(call.by ?? 'ghost', call.named)) ?? runsAs)
   }
-  const all = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people }, deps.since !== undefined ? new Date(Math.max(Date.parse(deps.since), now - LOST_MS)).toISOString() : undefined)
+  const all = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people }, deps.since !== undefined ? new Date(Math.max(Date.parse(deps.since), now - LOST_MS)).toISOString() : undefined, key => ({ state: inbox.state(key) ?? (first ? undefined : 'settled'), to: inbox.waitsFor(key) }))
   // Words written to a person that wait for an ended run's next wake get their 👀 now, each once, as the run's account: OpenAgent saw them (#2932).
   const eyesOnly = all.filter(answer => answer.eyesOnly)
-  for (const answer of eyesOnly) await markSeen(repo, answer.seen.filter(id => !looked.eyed?.includes(id)), answer.as, actAs, log)
-  const eyed = [...new Set(eyesOnly.flatMap(answer => answer.seen))]
-  // What the second check handed before and no run took yet is handed again, as the first's is, unless the first has it now.
-  const first = all.filter(answer => !answer.eyesOnly)
-  const inHand = new Set([...first.flatMap(answer => answer.seen), ...waiting.flatMap(handed => handed.seen)])
-  const again = (looked.check?.handed ?? []).filter(answer => answer.seen.every(id => waiting.some(handed => handed.seen.includes(id)) && !first.some(one => one.seen.includes(id))))
-  const missed = !checking
-    ? undefined
-    : await deps.missed!({
-        gh, repo, now, parsing, threads, host, inHand, left: looked.check!.left, starts: deps.since !== undefined,
-        // A machine that was away goes on from its last look, and says of what is over a day old by now that it is.
-        from: Math.max(looked.check!.from, Math.min(looked.check!.at - MISSED_AFTER_MS, now - LOST_MS)),
-        runs: cards, runsAs, dashboard,
-        place: async thread => (await placed([withClaims(thread)], cards, { ...looked.openers, ...openers }, placing)).threads[0]!,
-        accountOf: async (writer, named) => (await askCalledAs(writer, named)) ?? runsAs,
-        windowOf: run => given.find(g => g.run === run)?.since,
-        held: async () => {
-          const owed = await Promise.all(mine.map(async card => ({ card, urls: new Set((await readOwed(owedOf(card.id))).map(line => line.url)) })))
-          return word => {
-            const card = owed.find(({ urls }) => word.url !== undefined && urls.has(word.url))?.card ?? cards.find(card => given.some(g => g.run === card.id && g.keys.some(key => key.startsWith(`${word.seen}@`))))
-            const as = card?.caller?.['gitAccount']
-            return card === undefined ? undefined : typeof as === 'string' ? { as } : {}
-          }
-        },
-        log,
-      }).catch((err: unknown): MissedFound => {
-        log(`[github-auto-reply] the comments with no 👀 could not be looked for: ${errorMessage(err)}`)
-        return { answers: [], eyes: [], left: looked.check!.left }
-      })
-  for (const { ids, as } of missed?.eyes ?? []) await markSeen(repo, ids, as, actAs, log)
-  const check: Looked['check'] = deps.missed === undefined ? looked.check : { from: looked.check?.from ?? now, at: looked.check === undefined || checking ? now : looked.check.at, left: missed?.left ?? looked.check?.left ?? [], handed: [...again, ...(missed?.answers ?? []).filter(answer => !answer.hand)] }
-  const found = joined(first, [...again, ...(missed?.answers ?? [])])
+  const found = all.filter(answer => !answer.eyesOnly)
+  // The first look finds an empty inbox, and tells what is new by each run's window: that comes in now, and the rest is past.
+  if (first) {
+    const fresh = new Set(all.flatMap(answer => answer.keys ?? []))
+    for (const [key, word] of words) {
+      if (fresh.has(key)) inbox.add(key, wordAt(word), now, true)
+      else inbox.pass(key, wordAt(word), now)
+    }
+  }
+  for (const answer of eyesOnly) {
+    await see(answer.seen, answer.as)
+    for (const key of answer.keys ?? []) {
+      if ('run' in answer) inbox.wait(key, `It is written to a person: session ${answer.run} has it with what wakes it next`, answer.run)
+      else inbox.leave(key, 'it is written to a person', log)
+    }
+  }
   // A working run is handed its words at once, each thing once: one that ended as they came is handed them at the next look, as an ended run is.
   for (const answer of found) {
     if (!answer.hand || !('run' in answer)) continue
     const card = cards.find(one => one.id === answer.run)
     // OpenAgent's scheduler hands them, by the reply row whose check this is, for whoever wrote them: the run's log says so.
     const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
-    if (card === undefined || !(await hand(card, message).catch(() => false))) continue
-    given = give(given, answer.run, answer.since!, answer.keys ?? [])
-    await markSeen(repo, answer.seen.filter(id => !looked.eyed?.includes(id)), answer.as, actAs, log)
+    // Whoever wrote a comment waits for its 🚀, which its agent puts once it read it: no command it waits on holds that (#3056).
+    if (card === undefined || !(await hand(card, message, answer.owed !== undefined).catch(() => false))) {
+      for (const key of answer.keys ?? []) inbox.hold(key, `Session ${answer.run} could not be handed it`)
+      continue
+    }
+    given = give(given, answer.run, answer.since!, inbox.give(answer.keys ?? [], answer.run))
+    await see(answer.seen, answer.as)
     await oweTo(answer.run, answer.owed ?? [], now)
   }
   // A thread no run of this machine is on, whose call an agent elsewhere took already, its 👀 on it, is that agent's (#2665).
@@ -2015,6 +2150,23 @@ export async function listReplies(
   // The 👀 this machine put on the calls told before that wait for a run are its own: they take nothing.
   const ours = waiting.filter(handed => handed.for !== undefined).flatMap(handed => handed.seen.map(id => ((handed.as ?? runsAs) !== undefined ? `${id} ${(handed.as ?? runsAs)!.toLowerCase()}` : id)))
   const { left: toScheduler, elsewhere } = await leftToOthers(found.filter(answer => !answer.hand), looked.elsewhere ?? [], gh, repo, accountOfNew, ours)
+  // What is told the scheduler waits for the session it starts or wakes; what another machine took is its; and what went to nobody
+  // is for no agent, and why, or a failure, tried again at the next look.
+  const decided = new Set(all.filter(answer => answer.eyesOnly || answer.hand).flatMap(answer => answer.keys ?? []))
+  for (const answer of found.filter(answer => !answer.hand)) {
+    for (const key of answer.keys ?? []) {
+      decided.add(key)
+      if (toScheduler.includes(answer)) inbox.wait(key, 'It waits for the session the scheduler starts or wakes', 'run' in answer ? answer.run : undefined)
+      else inbox.leave(key, 'an agent of another computer took it', log)
+    }
+  }
+  const toNobody = [...words].filter(([key]) => !decided.has(key) && inbox.state(key) !== undefined && inbox.state(key) !== 'settled')
+  const dashboardAt = toNobody.length > 0 ? await dashboard() : ''
+  for (const [key, { came, thread }] of toNobody) {
+    const { none, why } = undecided(thread, came, { threads, runs: cards, host, now, agents: placing.agents, dashboard: dashboardAt, starts: deps.since !== undefined })
+    if (none !== undefined) inbox.leave(key, none, log)
+    else inbox.hold(key, why!)
+  }
   // What this machine's runs owe: what their account answered since is cleared; a run that ended with a comment open is woken for it, once.
   const comments = threads.flatMap(thread => [...thread.calls, ...thread.talk].map(came => ({ came, thread })))
   const replies = threads.flatMap(thread => thread.replies)
@@ -2068,10 +2220,8 @@ export async function listReplies(
       await oweTo(answer.run, answer.owed ?? [], now)
       } else if (answer.owed !== undefined) await updateOwed(owedForOf(answer.for, answer.gitAccount), lines => owe(lines, answer.owed!.map(line => ({ ...line, handed: new Date(now).toISOString() }))))
   }
-  // What is told the scheduler gets its 👀 now, as it is seen: but what was told before and waits for a run, which has it,
-  // and words written to a person that got theirs as they waited.
-  const waited = new Set([...waiting.flatMap(handed => handed.seen), ...(looked.eyed ?? [])])
-  for (const answer of answers) await markSeen(repo, answer.seen.filter(id => !waited.has(id)), answer.as, actAs, log)
+  // What is told the scheduler gets its 👀 now, as it is seen: but words that have theirs, told before or written to a person.
+  for (const answer of answers) await see(answer.seen, answer.as)
   const told = answers.map(({ seen: _seen, named: _named, as: _as, keys: _keys, since: _since, hand: _hand, owed: _owed, wake: _wake, ...answer }): Told => answer)
   const handed = answers.map(
     (a, i): Handed => ({
@@ -2085,7 +2235,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(eyed.length > 0 ? { eyed } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), ...(check !== undefined ? { check } : {}) })
+  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
   return told
 }
 
@@ -2112,16 +2262,17 @@ const QUOTE_LEAST = 30
 /**
  * The reply among `replies` that answers the comment a run owes (`line`, `comment` as the read has
  * it, when it does), written by the run's account (`as`; any agent's where it worked as the account
- * runs use): one that links to it, by its exact address; one that quotes it, the whole of it or at
+ * runs use): one that links to it, by its exact address, but for a thread's own text,
+ * whose address any mention of the thread has; one that quotes it, the whole of it or at
  * least {@link QUOTE_LEAST} characters of it as written; or, for a line comment, a reply in its own
  * thread written after it. Nothing looser: a comment that is not answered is never cleared.
  */
 export function answeredBy(line: Pick<OwedLine, 'url'>, comment: Pick<Came, 'at' | 'body' | 'thread'> | undefined, replies: readonly Reply[], as?: string): Reply | undefined {
-  const link = new RegExp(`${line.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`)
+  const link = line.url.includes('#') ? new RegExp(`${line.url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`) : undefined
   const body = comment?.body !== undefined ? oneSpaced(comment.body) : undefined
   return replies.find(reply => {
     if (as !== undefined && reply.by?.toLowerCase() !== as.toLowerCase()) return false
-    if (link.test(reply.body)) return true
+    if (link?.test(reply.body)) return true
     if (comment === undefined || Date.parse(reply.at) <= Date.parse(comment.at)) return false
     if (comment.thread !== undefined && reply.thread === comment.thread) return true
     return body !== undefined && quotesOf(reply.body).some(quote => quote === body || (quote.length >= QUOTE_LEAST && body.includes(quote)))

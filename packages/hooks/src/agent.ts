@@ -305,10 +305,15 @@ export interface ReadyPrompt {
   cancel(): void
 }
 
-/** A skill an agent's program lists to it: its name, and the line the agent decides to use it by, when the program says it. */
+/**
+ * A skill an agent's program lists to it: its name, and the line the agent decides to use it by, when the program says it.
+ * `file`: the name what its `SKILL.md` says is kept under, as its driver read it (`RunHost.skillFile` reads it); none for a
+ * skill with no such file.
+ */
 export interface ListedSkill {
   name: string
   description?: string
+  file?: string
 }
 
 /**

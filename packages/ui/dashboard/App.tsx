@@ -829,6 +829,19 @@ export function App() {
                   Start it again with <code className="font-mono">openagent</code> in a terminal; {INSTALLED_RESTARTS}.
                 </span>
               </span>
+            ) : daemon === 'offline' ? (
+              <span className="min-w-0 max-md:truncate">
+                This device is offline.
+                <span className="max-md:sr-only"> OpenAgent runs on another computer and may still be working: this page reconnects by itself.</span>
+              </span>
+            ) : daemon === 'unreachable' ? (
+              <span className="min-w-0 max-md:truncate">
+                Can’t reach OpenAgent: check your connection.
+                <span className="max-md:sr-only">
+                  {' '}
+                  If that is fine, OpenAgent may have stopped: start it again with <code className="font-mono">openagent</code> on its computer.
+                </span>
+              </span>
             ) : (
               <span className="min-w-0 max-md:truncate">
                 OpenAgent is not answering — retrying.

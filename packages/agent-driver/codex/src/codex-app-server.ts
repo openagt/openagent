@@ -1,7 +1,7 @@
 import { codexWindows } from './codex-accounts.js'
 import { existsSync } from 'node:fs'
 import { type AgentCliParser, type CliIo, type Loaded, conversationLines, withInstructions, type SteeredMessage, toolQuestions, callArgument, cutOutput, hunkLines, lineCount, oneLine, imageFile, patchSize } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedServer, ListedSkill } from '@openagt/hooks'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, DriverRateWindow, DriverTurn, DriverUsage, FileChange, ListedServer } from '@openagt/hooks'
 
 // One turn of Codex's app server (`codex app-server`, JSON-RPC over stdio), talked to and read: the
 // requests that open the conversation and start the turn, and what Codex sends back, turned into
@@ -171,12 +171,12 @@ function serverInstructions(conversation: string | undefined): Record<string, st
   return said
 }
 
-/** The skills Codex lists to the agent, in its answer to `skills/list`: the ones switched on. */
-function skillsIn(result: Record<string, unknown>): ListedSkill[] {
+/** The skills Codex lists to the agent, in its answer to `skills/list`: the ones switched on, each with where its `SKILL.md` is. */
+function skillsIn(result: Record<string, unknown>): Loaded['skills'] {
   const folders = Array.isArray(result['data']) ? result['data'] : []
   return folders
     .flatMap(folder => (Array.isArray(folder?.skills) ? folder.skills : []))
-    .flatMap(skill => (typeof skill?.name === 'string' && skill.enabled !== false ? [{ name: skill.name, ...(typeof skill.description === 'string' ? { description: skill.description } : {}) }] : []))
+    .flatMap(skill => (typeof skill?.name === 'string' && skill.enabled !== false ? [{ name: skill.name, ...(typeof skill.description === 'string' ? { description: skill.description } : {}), ...(typeof skill.path === 'string' ? { path: skill.path } : {}) }] : []))
 }
 
 /**
@@ -467,7 +467,7 @@ export class CodexAppServerParser implements AgentCliParser {
   /** Ask Codex for its skills (`skills/list`), to be said with the instruction files it named as the conversation opened; those alone when it refuses. */
   private askLoaded(files: string[]): void {
     if (!this.turn.sayLoaded) return
-    const loaded = (skills: ListedSkill[]): DriverEvent[] => {
+    const loaded = (skills: Loaded['skills']): DriverEvent[] => {
       this.loaded = { files, skills }
       return []
     }

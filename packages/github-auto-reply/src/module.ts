@@ -113,7 +113,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
       const caller = teammateOf(await readTeam(teamPath(process.env)), start.by)
       await startRun(home, unheardRun(start, caller, new Date().toISOString()))
     },
-    hand: (run, message) => handWhileWorking(run.home, run.card.id, message),
+    hand: (run, message, now) => handWhileWorking(run.home, run.card.id, message, { now }),
     resume: async (run, text, by) => {
       if ((await lockHolder(run.home, run.card.id, isPidAlive)) !== undefined) return false
       await startResume(run.home, unheardResume(run.card.id, text, by))

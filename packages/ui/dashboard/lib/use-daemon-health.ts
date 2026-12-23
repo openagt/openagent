@@ -1,6 +1,7 @@
 import { createContext, useEffect, useState } from 'react'
 import type * as impl from '../../src/dashboard-rpc/projects.js'
-import { heardSoFar, rpc } from './rpc.js'
+import { isLoopbackHost } from '../../src/loopback-host.js'
+import { heardSoFar, rpc, Unreachable } from './rpc.js'
 
 /** How often the liveness probe asks, healthy or not. */
 const PROBE_MS = 5000
@@ -51,8 +52,8 @@ export function useDaemonHealth(): Daemon {
         heardAtLast = heardSoFar()
         timer = setTimeout(probe, PROBE_MS)
       }
-      const refused = () => {
-        if (asking !== ask || refusedOnce) return settle(navigator.onLine ? 'stopped' : 'silent')
+      const refused = (err: unknown) => {
+        if (asking !== ask || refusedOnce) return settle(whyRefused(err))
         refusedOnce = true
         asking = undefined
         clearTimeout(timer)
@@ -63,10 +64,9 @@ export function useDaemonHealth(): Daemon {
       // waited in the browser's own line, which holds six requests to an address at a time, its streams among
       // them (a restart has every tab ask everything again at once). OpenAgent answers; nothing is blocked for it.
       timer = setTimeout(() => {
-        settle(heardSoFar() > heardBefore ? 'answering' : 'silent')
+        settle(heardSoFar() > heardBefore ? 'answering' : isOffline() ? 'offline' : 'silent')
         ask.abort()
       }, LONGER_THAN_A_WAITING_READ_MS)
-      // Refused at once, by a computer that is online: nothing serves the page's address.
       rpc<typeof impl.onProjects>('onProjects', { signal: ask.signal })().then(() => settle('answering'), refused)
     }
     timer = setTimeout(probe, PROBE_MS)
@@ -81,8 +81,28 @@ export function useDaemonHealth(): Daemon {
   return daemon
 }
 
-/** OpenAgent answers; takes a probe and answers nothing in time; or refuses it, as a stopped one's address does. */
-export type Daemon = 'answering' | 'silent' | 'stopped'
+/**
+ * OpenAgent answers; takes a probe and answers nothing in time (`silent`); has stopped (`stopped`);
+ * this device has no network (`offline`); or a probe failed at once, and the page cannot tell which
+ * of `stopped` and `offline` it is (`unreachable`).
+ */
+export type Daemon = 'answering' | 'silent' | 'stopped' | 'offline' | 'unreachable'
+
+/**
+ * Why a probe failed at once. The browser throws the same error for an address nothing serves as for
+ * a network that is down, and `navigator.onLine` stays true on a Wi-Fi with no internet or with
+ * Tailscale disconnected (#3046). So OpenAgent is said to have stopped only where the network is
+ * known to be up: a gateway answered in its place, or the page is at this computer's own address.
+ */
+function whyRefused(err: unknown): Daemon {
+  if ((err instanceof Unreachable && err.byGateway) || isLoopbackHost(location.hostname)) return 'stopped'
+  return isOffline() ? 'offline' : 'unreachable'
+}
+
+/** Whether the browser says this device has no network, on a page that needs one. */
+function isOffline(): boolean {
+  return !navigator.onLine && !isLoopbackHost(location.hostname)
+}
 
 /** How an installed OpenAgent starts again, said the same wherever the page asks for a restart. */
 export const INSTALLED_RESTARTS = 'an installed one restarts with the computer or with its installer\u2019s command'
