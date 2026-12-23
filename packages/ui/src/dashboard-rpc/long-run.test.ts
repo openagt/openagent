@@ -11,7 +11,7 @@ import { nodeGitRunner } from '../git.js'
 import { projectId as idFor } from '../project-id.js'
 import { listTestProject } from '../test-projects.js'
 import { streamAgentWindow, type PageFeedEvent } from './events.js'
-import { onAgent, onAgentBefore, onCallDetail, onSkillFile } from './reads.js'
+import { onAgent, onAgentBefore, onCallDetail, onKept } from './reads.js'
 import { provideTestContext } from './test-context.js'
 
 // A long run's page: what the daemon sends it to open on, the batches before that, a call's
@@ -106,16 +106,16 @@ test('what one command printed is read when its row is opened', async () => {
   assert.deepEqual(await onCallDetail('no-such-project', AGENT, 't2c7'), {})
 })
 
-test("a skill's SKILL.md is read as it is opened, by the name the run's log gives it, for a run there is", async () => {
+test("a text the run's log only names, a skill's SKILL.md, is read as it is opened, by that name, for a run there is", async () => {
   const text = '# Deploy\n'
   const name = `${createHash('sha256').update(text).digest('hex')}.md`
   const kept = join(process.env.XDG_CONFIG_HOME!, 'openagent-skill-files')
   await mkdir(kept, { recursive: true })
   await writeFile(join(kept, name), text)
-  assert.equal(await onSkillFile(projectId, AGENT, name), text)
-  assert.equal(await onSkillFile(projectId, AGENT, `${'e'.repeat(64)}.md`), null)
-  assert.equal(await onSkillFile(projectId, AGENT, `../openagent-skill-files/${name}`), null)
-  assert.equal(await onSkillFile('no-such-project', AGENT, name), null)
+  assert.equal(await onKept(projectId, AGENT, name), text)
+  assert.equal(await onKept(projectId, AGENT, `${'e'.repeat(64)}.md`), null)
+  assert.equal(await onKept(projectId, AGENT, `../openagent-skill-files/${name}`), null)
+  assert.equal(await onKept('no-such-project', AGENT, name), null)
 })
 
 /** The frames of a stream of the run until `enough` says so, then the stream is stopped. */
