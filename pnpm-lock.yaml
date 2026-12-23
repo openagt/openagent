@@ -343,9 +343,6 @@ importers:
       '@openagt/ui-renderer-mermaid':
         specifier: workspace:*
         version: link:../ui-renderer-mermaid
-      '@openagt/uncertainty':
-        specifier: workspace:*
-        version: link:../uncertainty
       '@openagt/usage-limit':
         specifier: workspace:*
         version: link:../usage-limit
@@ -2054,19 +2051,6 @@ importers:
       vitest:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@20.19.43)(jsdom@29.1.1)(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
-
-  packages/uncertainty:
-    dependencies:
-      '@openagt/hooks':
-        specifier: workspace:*
-        version: link:../hooks
-    devDependencies:
-      '@types/node':
-        specifier: ^20.0.0
-        version: 20.19.43
-      typescript:
-        specifier: ^7.0.2
-        version: 7.0.2
 
   packages/usage-limit:
     dependencies:
