@@ -120,11 +120,43 @@ export interface UiRunProps {
   working: boolean
 }
 
-/**
- * What a row of the panel of a session's work above its message box is given: the run, where it
- * stands as its page knows it, and what the shell knows of it beside its work.
- */
-export interface UiWorkProps extends UiRunProps {
+/** Which part of a run's page a module draws. */
+export type UiChatPartAt =
+  /** A strip above the chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
+  | 'notice'
+  /**
+   * The rows of the panel of a session's work above its message box: one per pull
+   * request of the project the session opened before its last, the oldest first (github's, each
+   * with its own next steps: `chat.handoff` with its number), the project's
+   * (git-branches': its branch, what the branch holds, its pull request and its next steps), then
+   * one per repo the session holds work in beside its project (git-branches' copies of repos), each
+   * with its next steps (`chat.handoff`, with the repo for a copy). A row with nothing to say draws
+   * nothing, and a panel with no row is not drawn.
+   */
+  | 'work'
+  /**
+   * A few words in the project's row of that panel, while the run works and until what its work
+   * holds is read (ui-pane-changes': what the run has changed so far). The module that draws the
+   * project's row draws them in it.
+   */
+  | 'summary'
+  /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
+  | 'labels'
+  /**
+   * Rows of the Environment of a session's Activity panel, after where it runs and its project:
+   * git-branches' copies of repos, each by the repository it is a copy of. Drawn with the shell's
+   * `EnvironmentRow`.
+   */
+  | 'environment'
+  /**
+   * Parts of a session's Activity panel, after its background tasks and before its changes:
+   * github-auto-reply's comments the run owes on GitHub. Each draws its own name over its rows,
+   * with the shell's `ActivityPart` and `EnvironmentRow`, and nothing when it has nothing to say.
+   */
+  | 'activity'
+
+/** What a module's part of a run's page is given, wherever on the page it is: the run, where it stands as its page knows it, and what the shell knows of it. */
+export interface UiChatPartProps extends UiRunProps {
   /**
    * The run works, or is about to (a message was just sent to it): what its work holds is still
    * being written. Neither this nor {@link ended}: not known yet.
@@ -134,6 +166,8 @@ export interface UiWorkProps extends UiRunProps {
   ended: boolean
   /** It ended, and its clean-up is still going: its record being saved, its checkout cleaned up. */
   saving: boolean
+  /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
+  host?: string
   /** The session's project, by its name: the project's row is named by it. */
   projectName?: string
   /** The pull request the run's record names, and how it stands as its git host module last read it, with its own lines added and taken out, and its checks. */
@@ -177,12 +211,6 @@ export interface UiMessageProps extends UiRunProps {
   text: string
   /** When it was sent. */
   at?: string
-}
-
-/** What a strip above a run's chat is given: the run, and the host it runs on. */
-export interface UiRunNoticeProps extends UiRunProps {
-  /** The host the run runs on, by its id (`RunHost.id`): this computer's when absent. */
-  host?: string
 }
 
 /** A prompt a person saved, as the message box offers it: its menus list it, and a pick loads its text into the box. */
@@ -340,16 +368,6 @@ export interface UiComposerControlProps {
   say(said: UiControlSaid | undefined): void
 }
 
-/** What the labels at the end of the row above a session's message box are given: the run, whether its agent is working, and its pull requests. */
-export interface UiChatLabelsProps extends UiRunProps {
-  /**
-   * The run's pull requests, oldest first (the ones it opened before, the one its record names, its
-   * copies'), each with how it stands as the list of runs marks it: the state its row in the
-   * sidebar, its title bar and its Changes rows show, so a label turns with them.
-   */
-  prs: readonly (PullRequest & { state?: PullRequestState | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined })[]
-}
-
 /**
  * The view places, by name: what an entry says of itself there (`entry`), and what its
  * component is given (`props`).
@@ -432,36 +450,8 @@ export interface ViewPlaces {
     }
     props: UiPaneProps
   }
-  /**
-   * A few words in the project's row of the panel above a run's message box, while the run works
-   * and until what its work holds is read (ui-pane-changes': what the run has changed so far). The
-   * module that draws the project's row (`chat.work`) draws them in it.
-   */
-  'chat.summary': { entry: { id: string }; props: UiRunProps }
-  /**
-   * The rows of the panel of a session's work above its message box, by `order`: one per pull
-   * request of the project the session opened before its last, the oldest first (github's, each
-   * with its own next steps: `chat.handoff` with its number), the project's
-   * (git-branches': its branch, what the branch holds, its pull request and its next steps), then
-   * one per repo the session holds work in beside its project (git-branches' copies of repos), each
-   * with its next steps (`chat.handoff`, with the repo for a copy). A row with nothing to say draws
-   * nothing, and a panel with no row is not drawn.
-   */
-  'chat.work': { entry: { id: string; order?: number }; props: UiWorkProps }
-  /**
-   * Rows of the Environment of a session's Activity panel, after where it runs and its project, by
-   * `order`: git-branches' copies of repos, each by the repository it is a copy of. Drawn with the
-   * shell's `EnvironmentRow`.
-   */
-  'chat.environment': { entry: { id: string; order?: number }; props: UiRunProps }
-  /**
-   * Parts of a session's Activity panel, after its background tasks and before its changes, by
-   * `order`: github-auto-reply's comments the run owes on GitHub. Each draws its own name over its
-   * rows, with the shell's `ActivityPart` and `EnvironmentRow`, and nothing when it has nothing to say.
-   */
-  'chat.activity': { entry: { id: string; order?: number }; props: UiRunProps }
-  /** A strip above a run's chat, with a word on the run: a host's, on a run it runs, say where the run is and when its news comes. */
-  'chat.notice': { entry: { id: string }; props: UiRunNoticeProps }
+  /** A part of a run's page, where `at` says, among the module parts there by `order`. */
+  'chat.part': { entry: { id: string; at: UiChatPartAt; order?: number }; props: UiChatPartProps }
   /**
    * A card in a run's chat, under a row of the agent's steps: what the steps made, as the module's
    * own server part knows it (designs': a card of each design the agent put while they ran). A
@@ -491,8 +481,6 @@ export interface ViewPlaces {
     }
     props: UiMessageProps
   }
-  /** Labels at the right of the row under a session's message box: github's pull request labels. With a step waiting, the pointer on them opens its card on the box. */
-  'chat.labels': { entry: { id: string; order?: number }; props: UiChatLabelsProps }
   /**
    * The mark of a pull request's checks, right after its number, in the session's Changes rows (the
    * shell's `WorkRow`) and the labels under its message box: github's, a ring that fills as they end,

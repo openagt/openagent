@@ -8,7 +8,7 @@ import { ActionsRunNotice } from './ActionsRunNotice.js'
 
 afterEach(cleanup)
 
-const RUN = { projectId: 'shop', agentId: '2026-11-19T10-00-00-000Z' }
+const RUN = { projectId: 'shop', agentId: '2026-11-19T10-00-00-000Z', ended: false, saving: false }
 
 function shown(working: boolean, answer: ModuleCallResult) {
   const call = vi.fn(async (): Promise<ModuleCallResult> => answer)

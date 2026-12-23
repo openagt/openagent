@@ -12,7 +12,7 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 70, View: ClaudeWebSettings },
-      { place: 'chat.notice', id: 'web-run', View: WebRunNotice },
+      { place: 'chat.part', at: 'notice', id: 'web-run', View: WebRunNotice },
     ],
   },
 })

@@ -44,9 +44,9 @@ export interface MountedModules {
   /**
    * The views, by place: the pages (a word two modules claim going to the first), the Overview's
    * cards and line and the Settings entries by their `order` then their package, the panes, the
-   * parts of a run's page, what this computer's modules draw over every page, and the usage
-   * bar's line (the first module's that has one); the message box's controls, the labels of a
-   * session's row, the rows of its work and the rail's presses by their `order`; every other place in package order. Actions and options by
+   * what this computer's modules draw over every page, and the usage
+   * bar's line (the first module's that has one); the message box's controls, the
+   * parts of a run's page and the rail's presses by their `order`; every other place in package order. Actions and options by
    * their `order`, then their package.
    */
   views: { [P in ViewPlace]: MountedView<P>[] }
@@ -58,7 +58,7 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.summary', 'chat.work', 'chat.environment', 'chat.activity', 'chat.notice', 'chat.call', 'chat.message', 'chat.labels', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'settings.updates', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project', 'rail.press']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'composer.prompts', 'settings.section', 'settings.updates', 'accounts.section', 'usage.line', 'overview.notice', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.images', 'composer.files', 'composer.commands', 'chat.references', 'project.add', 'jump.places']
 
@@ -321,7 +321,7 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
     for (const render of definition.hooks['ui.render'] ?? []) if (!mounted.renders.some(each => each.kind === render.kind)) mounted.renders.push({ ...render, ...of })
   }
   // Numbers, not a list the shell keeps: a third package sits between two others without the shell knowing it exists.
-  for (const place of ['overview.card', 'overview.notice', 'settings.section', 'settings.updates', 'accounts.section', 'chat.labels', 'chat.work', 'chat.environment', 'chat.activity', 'composer.control', 'rail.press'] as const) views[place].sort(byMountOrder)
+  for (const place of ['overview.card', 'overview.notice', 'settings.section', 'settings.updates', 'accounts.section', 'chat.part', 'composer.control', 'rail.press'] as const) views[place].sort(byMountOrder)
   // The pages by their own order alone: at the same order they stay in the order the modules are loaded.
   const pages = views['app.page'] as MountedView<'app.page'>[]
   pages.sort((a, b) => (a.order ?? DEFAULT_ORDER) - (b.order ?? DEFAULT_ORDER))

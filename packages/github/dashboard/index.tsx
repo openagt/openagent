@@ -6,8 +6,8 @@
 // reach and the person's own public ones, in the project picker (`composer.where`), with the users and organizations named in
 // Settings › GitHub (`settings.section`); the pull request presses of an ended run's work, in the
 // bar above its message box (`chat.handoff`), a row there for each request of the project the run
-// opened before its last (`chat.work`), and the run's requests at the end of the row above it
-// (`chat.labels`), each request's checks after its number there and in its Changes row (`pr.checks`); the project's page on GitHub and a repository created
+// opened before its last (`chat.part` at `work`), and the run's requests at the end of the row above it
+// (`chat.part` at `labels`), each request's checks after its number there and in its Changes row (`pr.checks`); the project's page on GitHub and a repository created
 // for it, in the project's menu and a session's (`project.menu`, `chat.menu`); and where `#12` in
 // a session's chat leads, the issue or pull request of that number (`chat.references`). What it
 // reads and does is its own server part's (`../src/server.ts`).
@@ -44,10 +44,10 @@ export default defineUiModule({
       { place: 'accounts.section', id: 'accounts', label: 'Git host accounts', View: AccountsSection },
       { place: 'composer.control', id: 'account', at: 'setup', order: 80, View: AccountControl },
       { place: 'composer.control', id: 'pr-base', at: 'setup', order: 85, View: PrBaseControl },
-      { place: 'chat.labels', id: 'prs', order: 90, View: RunPrs },
+      { place: 'chat.part', at: 'labels', id: 'prs', order: 90, View: RunPrs },
       { place: 'pr.checks', id: 'checks', View: ChecksMark },
       // Before git-branches' row of the project (10): the oldest request first.
-      { place: 'chat.work', id: 'earlier-prs', order: 5, View: EarlierPrRows },
+      { place: 'chat.part', at: 'work', id: 'earlier-prs', order: 5, View: EarlierPrRows },
       { place: 'settings.section', id: 'github', title: 'GitHub', icon: Github, person: true, View: RepoOwnersSettings },
     ],
     'ui.action': [addAccount, ...handoffActions, ...menuActions],

@@ -26,10 +26,10 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'composer.control', id: 'agent', at: 'agent', View: AgentControl },
-      { place: 'chat.notice', id: 'usage-limit', View: LimitNotice },
+      { place: 'chat.part', at: 'notice', id: 'usage-limit', View: LimitNotice },
       { place: 'overview.card', id: 'usage', label: 'Usage', order: 9, width: '1/2', minWidth: '1/3', View: Usage },
       { place: 'overview.card', id: 'left-running', label: 'Left running', order: 8, width: '1/2', minWidth: '1/3', everyProject: true, View: LeftRunningCard },
-      { place: 'chat.activity', id: 'left-running', order: 10, View: LeftPart },
+      { place: 'chat.part', at: 'activity', id: 'left-running', order: 10, View: LeftPart },
       { place: 'overview.notice', id: 'low-disk', View: DiskNotice },
       { place: 'overview.card', id: 'accounts', label: 'Coding agent accounts', order: 45, width: '1/3', minWidth: '1/4', View: OverviewAccounts },
       { place: 'settings.section', id: AGENT_SETTINGS, title: 'Coding agent', icon: Bot, order: 40, View: AgentSettings },
