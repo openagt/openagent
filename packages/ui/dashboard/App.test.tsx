@@ -8,6 +8,9 @@ import { holdEntry } from './lib/use-route.js'
 import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
 
+/** vitest's own, to open the page at another address. */
+declare const jsdom: { reconfigure: (to: { url: string }) => void }
+
 // The whole transport, stubbed at its one seam: every RPC stub is `rpc(name)`, so a map by name
 // answers every read the shell makes, and the live feed never emits.
 const answers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
@@ -28,6 +31,7 @@ vi.mock('./lib/rpc.js', () => ({
   heard: () => {},
   heardSoFar: () => 0,
   knowModuleReads: () => {},
+  Unreachable: class Unreachable extends Error {},
 }))
 
 // Settings and a project's launcher read a dozen things of their own; these tests are about the
@@ -828,6 +832,27 @@ describe('module cards on the Overview (#1818)', () => {
       const banner = (await screen.findByRole('alert')).textContent
       expect(banner).toBe('OpenAgent has stopped. Start it again with openagent in a terminal; an installed one restarts with the computer or with its installer\u2019s command.')
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  test("a page at another computer's address that loses its connection names the connection, not a stopped OpenAgent", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const here = location.href
+    try {
+      jsdom.reconfigure({ url: 'https://box.example.ts.net/' })
+      answerShell([])
+      render(<App />)
+      expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy()
+      answers.set('onProjects', () => { throw new TypeError('Failed to fetch') })
+      await act(async () => void (await vi.advanceTimersByTimeAsync(5000 + 1000)))
+      expect((await screen.findByRole('alert')).textContent).toBe('Can’t reach OpenAgent: check your connection. If that is fine, OpenAgent may have stopped: start it again with openagent on its computer.')
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+      await act(async () => void (await vi.advanceTimersByTimeAsync(5000)))
+      expect(screen.getByRole('alert').textContent).toBe('This device is offline. OpenAgent runs on another computer and may still be working: this page reconnects by itself.')
+    } finally {
+      vi.restoreAllMocks()
+      jsdom.reconfigure({ url: here })
       vi.useRealTimers()
     }
   })
