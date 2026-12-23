@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { unknownWord, usageError, wrongArguments, helpRows, helpText } from '@openagt/hooks/command'
-import { resolveChromePath } from './chrome.js'
+import { resolveChromePath } from '@openagt/util-chrome'
 import type { HostAnswer, HostCommand, HostState } from './host.js'
 
 /**
