@@ -4,8 +4,12 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 const { useDaemonHealth } = await import('./use-daemon-health.js')
 const { rpc, heard } = await import('./rpc.js')
 
-/** A probe's request as the daemon sees it: answered, failed, or left hanging; `deaf` hangs on even once the page aborts it. */
-type Way = 'answer' | 'fail' | 'hang' | 'deaf'
+/** vitest's own, to open the page at another address. */
+declare const jsdom: { reconfigure: (to: { url: string }) => void }
+const HERE = location.href
+
+/** A probe's request as the daemon sees it: answered, failed, answered by a gateway in its place, or left hanging; `deaf` hangs on even once the page aborts it. */
+type Way = 'answer' | 'fail' | 'gateway' | 'hang' | 'deaf'
 type Asked = { signal: AbortSignal | null | undefined; settled: boolean; fail: () => void }
 let asked: Asked[] = []
 let ways: Way[] = []
@@ -28,6 +32,9 @@ function daemon(_url: string, init: RequestInit): Promise<Response> {
     if (it === 'answer') {
       one.settled = true
       resolve(new Response(JSON.stringify({ ret: [] })))
+    } else if (it === 'gateway') {
+      one.settled = true
+      resolve(new Response('', { status: 502 }))
     } else if (it === 'fail') one.fail()
   })
 }
@@ -45,6 +52,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  jsdom.reconfigure({ url: HERE })
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.useRealTimers()
@@ -79,7 +87,7 @@ describe('useDaemonHealth', () => {
     expect(asked).toHaveLength(2)
   })
 
-  test('a probe refused at once reads stopped once a second try a second later is refused too; offline, it reads only silent', async () => {
+  test("at this computer's own address, a probe refused at once reads stopped once a second try a second later is refused too, offline or not", async () => {
     way = 'fail'
     render(<Probe />)
     await after(5000)
@@ -89,7 +97,40 @@ describe('useDaemonHealth', () => {
     expect(screen.getByText('stopped')).toBeTruthy()
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     await after(5000)
-    expect(screen.getByText('silent')).toBeTruthy()
+    expect(screen.getByText('stopped')).toBeTruthy()
+  })
+
+  // #3046: a lost connection was said to be a stopped OpenAgent.
+  test("at another computer's address, a refused probe reads unreachable, or offline when the browser says so, and answering once the connection is back", async () => {
+    jsdom.reconfigure({ url: 'https://box.example.ts.net/' })
+    way = 'fail'
+    render(<Probe />)
+    await after(5000 + 1000)
+    expect(screen.getByText('unreachable')).toBeTruthy()
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    await after(5000)
+    expect(screen.getByText('offline')).toBeTruthy()
+    onLine.mockReturnValue(true)
+    way = 'answer'
+    await after(5000)
+    expect(screen.getByText('answering')).toBeTruthy()
+  })
+
+  test("at another computer's address, a gateway that answers in OpenAgent's place reads stopped: the network is up", async () => {
+    jsdom.reconfigure({ url: 'https://box.example.ts.net/' })
+    way = 'gateway'
+    render(<Probe />)
+    await after(5000 + 1000)
+    expect(screen.getByText('stopped')).toBeTruthy()
+  })
+
+  test("at another computer's address, a probe that hangs reads offline when the browser says so", async () => {
+    jsdom.reconfigure({ url: 'https://box.example.ts.net/' })
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    way = 'hang'
+    render(<Probe />)
+    await after(5000 + 30_000)
+    expect(screen.getByText('offline')).toBeTruthy()
   })
 
   test('one refused probe that the second try answers never reads stopped', async () => {

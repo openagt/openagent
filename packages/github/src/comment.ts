@@ -120,7 +120,7 @@ function sessionOf(started: StartedBy | undefined): string | undefined {
 }
 
 /** The link to the session at `url`, by who started it. */
-export function sessionLink(started: StartedBy | undefined, url: string): string {
+function sessionLink(started: StartedBy | undefined, url: string): string {
   return `[${sessionOf(started) ?? 'session'}](${url})`
 }
 

@@ -94,9 +94,10 @@ export async function updateOwed(path: string, change: (lines: OwedLine[]) => Ow
   return lines
 }
 
-/** `lines` with `added` after them, each comment once: one handed again keeps its first line. */
+/** `lines` with `added` after them, each comment once: one handed again keeps its first line, but one handed after it was cleared, as it was edited since, is owed anew. */
 export function owe(lines: readonly OwedLine[], added: readonly OwedLine[]): OwedLine[] {
-  return [...lines, ...added.filter((line, i) => !lines.some(one => one.url === line.url) && added.findIndex(one => one.url === line.url) === i)]
+  const standing = lines.filter(line => line.done === undefined || !added.some(one => one.url === line.url && Date.parse(one.handed) > Date.parse(line.done!.at)))
+  return [...standing, ...added.filter((line, i) => !standing.some(one => one.url === line.url) && added.findIndex(one => one.url === line.url) === i)]
 }
 
 /** `lines` with the open one of `url` cleared at `at`, by `how`. */
