@@ -112,10 +112,9 @@ export interface State {
 }
 
 /**
- * A person's pick of how a scheduled command's runs end on their machine: their pull request opened
- * for review, or set to merge by itself once its checks pass. A run told to merge sets it so only
- * at low uncertainty, 1 or less after the work, with or without a ticket; any other it opens
- * for review, and `github open --merge` holds that line too.
+ * A person's pick of how a scheduled command's runs end on their machine: their pull request opened,
+ * or every one set to merge by itself once its checks pass, unreviewed. Opened, it merges by itself
+ * only where a skill of the run allows it: what the scheduler knows nothing of.
  */
 export type PublishPick = Extract<Publish, 'pr' | 'merge'>
 
@@ -321,7 +320,7 @@ export function withPacePicked(state: State, command: string, pace: { work: true
 
 /**
  * How far a run of a scheduled command publishes on this machine: none for a row whose skill says how
- * its runs finish; else what a person picked here, else a pull request for review. The state is a
+ * its runs finish; else what a person picked here, else a pull request. The state is a
  * file a person may edit: a word that is no pick is no pick.
  */
 export function publishInForce(state: State, command: Pick<ScheduledCommand, 'name' | 'finishes'>): PublishPick | undefined {
