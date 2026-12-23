@@ -11,11 +11,12 @@ import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
 import { pathsIn, useFileNames } from '../lib/use-file-names.js'
 import { inPlace } from '../lib/in-place.js'
 import { capitalized, cn } from '../lib/utils.js'
+import { onSkillFile } from '../rpc/reads.js'
 import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
 import { GitHubMark } from './TeamSignIn.js'
-import { Caret, OpenChevron } from './ToolCalls.js'
+import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
 import { Dialog } from './ui/dialog.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
@@ -369,7 +370,7 @@ function Panel({ foot, children }: { foot?: ReactNode; children: ReactNode }) {
 /**
  * What the agent was sent with a message ({@link SentText}) at a glance, under the message: what each file says and each
  * description folded, in a box that scrolls. With the whole context, "See entire context", a bar at the box's foot,
- * opens all of it in a popup, with nothing to fold.
+ * opens all of it in a popup, with nothing folded but each skill's `SKILL.md`.
  */
 function SentPanel({ sent, label }: { sent: SentPrompt; label: string }) {
   const [whole, setWhole] = useState(false)
@@ -408,7 +409,7 @@ function ChangePanel({ change: { files, servers, skills, system } }: { change: C
           {({ name, without, instructions }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : instructions} note={how !== 'gone' && without !== undefined ? `${how}, ${WITHOUT[without]}` : how} />}
         </ChangedPart>
         <ChangedPart label="Skills" things={skills}>
-          {({ name, description }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : description} note={how} />}
+          {({ name, description, file }, how) => <Described key={name} name={name} {...(how === 'gone' ? { description: undefined } : { description, file })} note={how} />}
         </ChangedPart>
         {system !== undefined && (
           <SentPart label="System prompt" note={system === '' ? "OpenAgent's words in it are gone" : "OpenAgent's words in it, as they are now"}>
@@ -434,12 +435,15 @@ function ChangedPart<Thing>({ label, things, children }: { label: string; things
 /** Why a server gives the agent no tools. */
 const WITHOUT = { login: 'not connected: it needs a login', connection: 'it failed to connect' }
 
-/** Whether all the agent was given stands open with nothing to fold, as in the popup of all of it. */
+/** Whether all the agent was given stands open, with nothing folded but each skill's `SKILL.md`, as in the popup of all of it. */
 const Unfolded = createContext(false)
 
-/** A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line, in a box of its own, a press anywhere on the line opening it. */
-function Listed({ line, children }: { line: ReactNode; children?: ReactNode }) {
-  const unfolded = useContext(Unfolded)
+/**
+ * A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line,
+ * in a box of its own, a press anywhere on the line opening it. `folds`: in the popup too.
+ */
+function Listed({ line, folds = false, children }: { line: ReactNode; folds?: boolean; children?: ReactNode }) {
+  const unfolded = useContext(Unfolded) && !folds
   const [open, setOpen] = useState(false)
   const opens = children !== undefined && !unfolded
   return (
@@ -525,8 +529,8 @@ function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEve
       {skills.length > 0 && (
         <SentPart label="Skills" note="agent always reads the following skill descriptions">
           <ul className="flex flex-col gap-1">
-            {skills.map(({ name, description }) => (
-              <Described key={name} name={name} description={description} />
+            {skills.map(({ name, description, file }) => (
+              <Described key={name} name={name} description={description} file={file} />
             ))}
           </ul>
         </SentPart>
@@ -559,15 +563,65 @@ function ListedPath({ file: { path, only, text }, how }: { file: LoadedEvent['fi
   return <Listed line={line}>{how !== 'gone' && text !== undefined ? <SentWords text={text.trim()} /> : undefined}</Listed>
 }
 
-/** A skill or an MCP server: its name, over its description, when it has one. `note`: what is wrong with it. */
-function Described({ name, description, note }: { name: string; description: string | undefined; note?: string | undefined }) {
+/** A skill or an MCP server: its name, over its description, when it has one, and a skill's `SKILL.md`, when the log kept it (`file`). `note`: what is wrong with it. */
+function Described({ name, description, note, file }: { name: string; description: string | undefined; note?: string | undefined; file?: string | undefined }) {
   const line = (
     <>
       <Code>{name}</Code>
       {note !== undefined && <span className="text-muted-foreground"> ({note})</span>}
     </>
   )
-  return <Listed line={line}>{description !== undefined ? <div className="wrap-anywhere whitespace-pre-wrap">{description}</div> : undefined}</Listed>
+  return (
+    <Listed line={line}>
+      {description !== undefined || file !== undefined ? (
+        <>
+          {description !== undefined && <div className="wrap-anywhere whitespace-pre-wrap">{description}</div>}
+          {file !== undefined && <SkillFile file={file} />}
+        </>
+      ) : undefined}
+    </Listed>
+  )
+}
+
+/** A skill's `SKILL.md`, folded under its description, in the popup too: it is none of what the agent has until it uses the skill, and all of them are long. */
+function SkillFile({ file }: { file: string }) {
+  const line = (
+    <>
+      <Code>SKILL.md</Code>
+      <span className="text-muted-foreground"> (agent reads it only when it uses the skill)</span>
+    </>
+  )
+  return (
+    <ul className="not-first:mt-2">
+      <Listed line={line} folds>
+        <SkillText file={file} />
+      </Listed>
+    </ul>
+  )
+}
+
+/** What the `SKILL.md` the run's log kept as `file` says, whole, as it was for the run: the page is sent it only now that it is opened. */
+function SkillText({ file }: { file: string }) {
+  const { projectId, agentId } = useContext(CallRun) ?? {}
+  const [read, setRead] = useState<{ text: string | null } | 'failed'>()
+  useEffect(() => {
+    if (projectId === undefined || agentId === undefined) return
+    let gone = false
+    onSkillFile(projectId, agentId, file).then(
+      text => void (gone || setRead({ text })),
+      () => void (gone || setRead('failed')),
+    )
+    return () => void (gone = true)
+  }, [projectId, agentId, file])
+  if (read === undefined) {
+    return (
+      <div role="status" aria-label="Loading SKILL.md" className="flex h-5 items-center">
+        <Dots />
+      </div>
+    )
+  }
+  if (read === 'failed') return <div className="text-danger">Could not load it.</div>
+  return read.text === null ? <div className="text-muted-foreground">Not on this computer.</div> : <SentWords text={read.text.trim()} />
 }
 
 /** One of the categories of what the agent was given: its name on a band, and room between it and the one before. */
