@@ -68,6 +68,21 @@ test("a class the dashboard says for one case wins over a module's plain one, wh
   })
 })
 
+test("the rail's projects fade out above its foot while more are below, and not once the last one is in view (#3066)", needsChrome, async () => {
+  await flow('rail-fade', async page => {
+    const project = page.getByRole('navigation', { name: 'Projects' }).getByRole('link', { name: 'shop' })
+    const fade = (opacity: string) => page.waitForFunction(`getComputedStyle(document.querySelector('nav[aria-label="Projects"] [data-slot="scroll-area"]'), '::after').opacity === '${opacity}'`)
+    await project.waitFor()
+    await fade('0')
+    // So short that the demo's one project does not fit under Home.
+    await page.setViewportSize({ width: 1280, height: 300 })
+    await fade('1')
+    await project.hover()
+    await page.mouse.wheel(0, 1000)
+    await fade('0')
+  })
+})
+
 test("a ticket opened from every project's list goes back to that list from its page, after a reload too", needsChrome, async () => {
   await flow('ticket-back', async page => {
     await page.goto(`${demo().url}/tickets`)
