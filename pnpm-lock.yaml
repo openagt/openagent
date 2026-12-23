@@ -616,9 +616,6 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
-      '@openagt/tickets':
-        specifier: workspace:*
-        version: link:../tickets
     devDependencies:
       '@openagt/report':
         specifier: workspace:*

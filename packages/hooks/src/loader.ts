@@ -10,6 +10,7 @@ import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.j
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
+import type { IssueWorkers } from './issue.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 import { chainStore, scopeKey, type Store } from './store.js'
@@ -94,6 +95,12 @@ export interface Hooks {
    * why, else the first account one names; with none, wherever runs go. One that throws holds it back.
    */
   automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom>
+  /**
+   * Who works on each issue of `project`, as every module on there that keeps such work
+   * (`issue.workers`) answers: an issue once, by its address in any case, its workers each once, in
+   * the distribution's order. One that throws names nobody.
+   */
+  issueWorkers(project: ProjectRef): Promise<IssueWorkers[]>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
@@ -383,6 +390,20 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         }
       }
       return account !== undefined ? { account } : {}
+    },
+    async issueWorkers(project) {
+      const byIssue = new Map<string, IssueWorkers>()
+      for (const module of await onModules(project, undefined, 'issue.workers')) {
+        try {
+          for (const { issue, workers } of await module.hooks['issue.workers']!({ project })) {
+            const kept = byIssue.get(issue.toLowerCase()) ?? { issue, workers: [] }
+            byIssue.set(issue.toLowerCase(), { issue: kept.issue, workers: [...new Set([...kept.workers, ...workers])] })
+          }
+        } catch (error) {
+          report(module.name, 'issue.workers', error)
+        }
+      }
+      return [...byIssue.values()].filter(({ workers }) => workers.length > 0)
     },
     gitAccess,
     gitAccounts: {

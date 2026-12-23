@@ -2,11 +2,10 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, workingCard, type RunCard } from '@openagt/agent-driver'
+import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, projectOf, workingCard, type RunCard } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { projectIssueClaims, type IssueClaims } from '@openagt/tickets'
-import { sameLogin, type GitRunner, type InboxLine } from '@openagt/hooks'
+import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine, type IssueWorkers } from '@openagt/hooks'
 import { reportedBy } from './reported-by.js'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
@@ -145,10 +144,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   note to self too: as a caller's next words, they get their 👀 and are owed, and the run is told
  *   it may leave one not for it. Anyone else's still counts as above.
  * - on an open issue a run works on, whatever started it (Start work on its ticket, the work queue,
- *   a call): one started for it, one that claimed the ticket whose `Issue:` line links it, one that
- *   commented on it (its comment's first line links its session), one whose pull request closes it
- *   (#2861: the session asked Rom a question there, and Rom answered with no call). Every maintainer's
- *   word there that goes to no caller's run goes to the last such run, while it works and once it
+ *   a call): one started for it, one the project's plugins name as working on it (`issue.workers`:
+ *   Tickets names who claimed its ticket), one that commented on it (its comment's first line links
+ *   its session), one whose pull request closes it (#2861: the session asked Rom a question there,
+ *   and Rom answered with no call). Every maintainer's word there that goes to no caller's run goes to the last such run, while it works and once it
  *   ended, told it may leave one not for it; a call naming no account goes to it too, rather than to
  *   a new run. The look keeps which run works on each open issue ({@link workingOn}): update-tickets
  *   leaves such an issue to its run (`issues.ts`), and handles one no run works on.
@@ -553,8 +552,8 @@ export interface Thread {
   reporter: Came[]
   /** The issues a pull request closes, by their addresses: its runs work on them. */
   closes?: string[]
-  /** Who claimed the open ticket that tracks an issue, newest first: a run's id or a branch. Its runs work on the issue. */
-  claimed?: readonly string[]
+  /** Who works on an issue, as the project's plugins say (`issue.workers`): a run's id or a branch, the one working on it now first. Its runs work on the issue. */
+  workers?: readonly string[]
 }
 
 type Node = Record<string, unknown>
@@ -996,8 +995,8 @@ const madeBy = (pr: Thread, run: Ran): boolean => run.prs.includes(pr.url) || (p
 
 /**
  * The runs of `runs` that are a thread's: one started for it, and one whose pull request it is. On an issue, also
- * those that work on it, whatever started them (a ticket's Start work, the work queue): one that claimed the ticket
- * that tracks it ({@link Thread.claimed}), one that commented on it, and one whose pull request among `threads` closes it.
+ * those that work on it, whatever started them (a ticket's Start work, the work queue): one the project's plugins name
+ * ({@link Thread.workers}), one that commented on it, and one whose pull request among `threads` closes it.
  */
 function runsOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] {
   const url = thread.url.toLowerCase()
@@ -1006,7 +1005,7 @@ function runsOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]
     r =>
       r.for === thread.url ||
       madeBy(thread, r) ||
-      (thread.kind === 'issue' && (thread.claimed?.some(holder => holder === r.id || holder === r.branch) || thread.replies.some(reply => reply.run === r.id) || closing.some(pr => madeBy(pr, r)))),
+      (thread.kind === 'issue' && (thread.workers?.some(worker => worker === r.id || worker === r.branch) || thread.replies.some(reply => reply.run === r.id) || closing.some(pr => madeBy(pr, r)))),
   )
 }
 
@@ -1606,6 +1605,15 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
 }
 
 /**
+ * Who works on each issue of the project at `repo`, as the plugins on there say (`issue.workers`),
+ * through the distribution handed down to this process: nobody outside OpenAgent, nor in the sessions home.
+ */
+async function issueWorkersOf(repo: string, git: GitRunner): Promise<IssueWorkers[]> {
+  const [modules, project] = await Promise.all([loadHandedDown(), projectOf(repo, git)])
+  return modules !== undefined && project !== undefined ? createHooks(modules).issueWorkers(project) : []
+}
+
+/**
  * What came on the project's open issues and pull requests for this machine's agents, and the calls
  * on the ones closed last, as a scheduler's row reads it; with `since`, the threads no run is on where someone called the agent
  * since then too. What it tells the scheduler gets its 👀 as it is first told, each as its run's
@@ -1648,8 +1656,8 @@ export async function listReplies(
     working?: (dir: string, card: RunCard) => Promise<RunCard>
     /** The branches the working run `card` worked on since it started, its checkout at `folder` where its card names one: its checkout's, the ones it made beside it, and its copies'. */
     worked?: (card: RunCard, folder: string | undefined) => Promise<string[]>
-    /** Who claimed each open ticket that tracks an issue: its runs work on the issue. */
-    claims?: () => Promise<IssueClaims[]>
+    /** Who works on each issue, as the project's plugins say: their runs work on it. */
+    workers?: () => Promise<IssueWorkers[]>
   } = {},
 ): Promise<Told[]> {
   // The project's runs, and the runs of elsewhere that worked on a copy of it: a session with no project, whose folder is in the
@@ -1725,11 +1733,11 @@ export async function listReplies(
   const discussions = await wholeDiscussions(read, looked.discussions ?? [], gh, repo)
   const fork = await pushFork(repo, deps.git)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  // An issue's ticket's claimants work on it: a session from Start work or the work queue hears its maintainers' words.
-  const claims = await (deps.claims ?? (() => projectIssueClaims(repo, deps.git ?? nodeGitRunner())))().catch((): IssueClaims[] => [])
+  // Who works on an issue, as the project's plugins say (Tickets: who claimed its ticket): a session from Start work or the work queue hears its maintainers' words.
+  const workers = await (deps.workers ?? (() => issueWorkersOf(repo, deps.git ?? nodeGitRunner())))().catch((): IssueWorkers[] => [])
   const threads = parseThreads(withDiscussions(read, discussions), { ...(fork !== undefined ? { fork } : {}), agents: (deps.agents ?? (() => accountLogins(accountsRoot())))(), people }).map(thread => {
-    const claimed = thread.kind === 'issue' ? claims.find(claim => claim.issue.toLowerCase() === thread.url.toLowerCase())?.holders : undefined
-    return claimed !== undefined ? { ...thread, claimed } : thread
+    const working = thread.kind === 'issue' ? workers.find(one => one.issue.toLowerCase() === thread.url.toLowerCase())?.workers : undefined
+    return working !== undefined ? { ...thread, workers: working } : thread
   })
   const working = workingOn(threads, cards, host)
   // Whose each call naming an account is, as it works: asked once per writer and account, for the runs it goes to and those it starts.
