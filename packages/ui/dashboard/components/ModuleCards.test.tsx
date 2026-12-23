@@ -3,12 +3,15 @@ import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
-import { useModuleCards } from './ModuleCards.js'
+import { OverviewNotices, useModuleCards } from './ModuleCards.js'
 
 afterEach(cleanup)
 
+/** A card of a package's, as the shell mounts it: no notice. */
+type MountedCard = Exclude<MountedView<'overview.card'>, { notice: true }>
+
 const projects = [{ id: 'p1', name: 'alpha', path: '/p1' }] as ProjectSummary[]
-const card = (pkg: string, id: string, needsYou?: true): MountedView<'overview.card'> => ({
+const card = (pkg: string, id: string, needsYou?: true): MountedCard => ({
   place: 'overview.card',
   package: pkg,
   projects: [],
@@ -64,4 +67,14 @@ test('a card of every project is given every project on the Overview of all, its
   drawn(two.slice(1), false)
   expect(screen.queryByText(/given/)).toBeNull()
   expect(screen.queryByText(/hot/)).toBeNull()
+})
+
+test('a notice is no card of the layout: it is drawn among the notices, in their order, and no card is', async () => {
+  const notice = (id: string, order: number): MountedView<'overview.card'> => ({ place: 'overview.card', notice: true, id, order, package: '@x/computer', projects: [], computer: true, View: () => <p>{`notice ${id}`}</p> })
+  const wrapper = ({ children }: { children: ReactNode }) => <ModulesContext.Provider value={mountedOf({ views: { 'overview.card': [notice('disk', 10), card('@x/tickets', 'hot'), notice('clock', 20)] } })}>{children}</ModulesContext.Provider>
+  const { result } = renderHook(() => useModuleCards(projects), { wrapper })
+  expect(result.current.map(one => one.id)).toEqual(['@x/tickets/hot'])
+  const { container } = render(<OverviewNotices projects={projects} />, { wrapper })
+  await screen.findByText('notice disk')
+  expect(container.textContent).toBe('notice disknotice clock')
 })

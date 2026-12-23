@@ -80,7 +80,43 @@ export interface UiBannerProps {
   pinned: boolean
 }
 
-/** What an Overview card is given. */
+/** An Overview card. */
+export interface UiCardEntry {
+  notice?: undefined
+  /** Which card this is, for the shell's key and its error line; never shown as a title. */
+  id: string
+  /** Its name where the person arranges the Overview's cards. */
+  label: string
+  /** How wide it stands until the person picks: half the Overview when unsaid. */
+  width?: UiCardWidth
+  /** The narrowest it fits: a third of the Overview when unsaid. */
+  minWidth?: UiCardWidth
+  /** Its place among every module's cards, lower first; 50 when unsaid, ties by package name. */
+  order?: number
+  /**
+   * It is the card of what needs the person: the Overview's notices stand right under it,
+   * wherever the layout puts it, and no card after it is drawn until what waits on the person
+   * was first read. The first module's card that says so.
+   */
+  needsYou?: true
+  /**
+   * On the Overview of every project, it is given every project shown, whether its package is
+   * on there or not: a card of what the dashboard knows of each project (its runs), not only
+   * of what its package keeps. With a project picked, it is drawn as any card.
+   */
+  everyProject?: true
+}
+
+/** A notice on the Overview, which the person does not arrange: news of this computer, such as a disk almost full. Nothing drawn when there is none. */
+export interface UiNoticeEntry {
+  notice: true
+  /** Which notice this is, for the shell's key and its error line. */
+  id: string
+  /** Its place among every module's notices, lower first; 50 when unsaid, ties by package name. */
+  order?: number
+}
+
+/** What an Overview card, or a notice there, is given. */
 export interface UiCardProps {
   /** The registered projects that have the module (every one, for a card of every project on the Overview of all), in the registry's order; with a project picked, that one alone. */
   projects: UiProject[]
@@ -459,36 +495,8 @@ export interface ViewPlaces {
    * own banner says when it does not), the first that shows alone.
    */
   'app.banner': { entry: { id: string }; props: UiBannerProps }
-  /** An Overview card. */
-  'overview.card': {
-    entry: {
-      /** Which card this is, for the shell's key and its error line; never shown as a title. */
-      id: string
-      /** Its name where the person arranges the Overview's cards. */
-      label: string
-      /** How wide it stands until the person picks: half the Overview when unsaid. */
-      width?: UiCardWidth
-      /** The narrowest it fits: a third of the Overview when unsaid. */
-      minWidth?: UiCardWidth
-      /** Its place among every module's cards, lower first; 50 when unsaid, ties by package name. */
-      order?: number
-      /**
-       * It is the card of what needs the person: the Overview's notices (`overview.notice`) stand
-       * right under it, wherever the layout puts it, and no card after it is drawn until what
-       * waits on the person was first read. The first module's card that says so.
-       */
-      needsYou?: true
-      /**
-       * On the Overview of every project, it is given every project shown, whether its package is
-       * on there or not: a card of what the dashboard knows of each project (its runs), not only
-       * of what its package keeps. With a project picked, it is drawn as any card.
-       */
-      everyProject?: true
-    }
-    props: UiCardProps
-  }
-  /** A notice on the Overview, under the card of what needs the person: news of this computer, such as a coding agent's newer version. Nothing drawn when there is none. */
-  'overview.notice': { entry: { id: string; order?: number }; props: UiCardProps }
+  /** A card on the Overview, or, with `notice`, a notice under the card of what needs the person. */
+  'overview.card': { entry: UiCardEntry | UiNoticeEntry; props: UiCardProps }
   /** A pane beside the chat, on every project's page and every run's page: a tab of the side panel, which the panel's "+" and its list open. */
   'chat.pane': {
     entry: {
