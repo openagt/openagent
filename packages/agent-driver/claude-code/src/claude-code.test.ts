@@ -2,6 +2,7 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
@@ -1014,7 +1015,7 @@ test('a session with a log says what claude loaded for it: the instruction files
     }
     const refused = { subtype: 'error', error: 'Unsupported control request subtype' }
     const servers = { subtype: 'success', response: { mcpServers: [{ name: 'docs', status: 'connected' }, { name: 'slow', status: 'pending' }, { name: 'linear', status: 'needs-auth' }, { name: 'db', status: 'failed', error: 'ENOENT' }, { name: 'off', status: 'disabled' }] } }
-    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.', text }, { name: 'init' }], system: 'Give every wait a time limit.' }
+    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.', file: `${createHash('sha256').update(text).digest('hex')}.md` }, { name: 'init' }], system: 'Give every wait a time limit.' }
     const conversations = join(home, '.claude', 'projects', '-ws')
     mkdirSync(conversations, { recursive: true })
     writeFileSync(join(conversations, 'n1.jsonl'), JSON.stringify({ type: 'attachment', attachment: { type: 'mcp_instructions_delta', addedNames: ['docs'], addedBlocks: ['## docs\nSearch first.'], removedNames: [] } }) + '\n')

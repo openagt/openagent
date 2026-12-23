@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { frontMatter } from '@openagt/skills'
 import type { DriverEvent, ListedFile, ListedServer, ListedSkill } from '@openagt/hooks'
+import { keepSkillFile } from './skill-files.js'
 
 /** What an agent's program says it loaded for a conversation: its instruction files, its MCP servers, and its skills, each with its description or with the `SKILL.md` that says it. */
 export interface Loaded {
@@ -19,7 +20,8 @@ export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
  * Makes the `loaded` events of one process of an agent working in `cwd`: `system` is what the caller put in its system
  * prompt, and `later` the instruction files its program reads only once the agent works where they apply, as globs of
  * git's: the project's, less the ones loaded already. A file's text, a `SKILL.md`'s too, is the one it had at the process's
- * first event: its program read it as it started, and what the agent writes there since is for the next process.
+ * first event: its program read it as it started, and what the agent writes there since is for the next process. A
+ * `SKILL.md`'s is kept on this computer (`skill-files.ts`), and the event only names it.
  */
 export function loadedEvents({ cwd, system, later }: { cwd: string; system?: string | undefined; later: readonly string[] }): (loaded: Loaded) => LoadedEvent {
   const texts = new Map<string, string | undefined>()
@@ -45,7 +47,8 @@ export function loadedEvents({ cwd, system, later }: { cwd: string; system?: str
         .map(({ name, description, path }) => {
           const text = path !== undefined ? textAt(path) : undefined
           const said = description ?? (text !== undefined ? descriptionIn(text) : undefined)
-          return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}), ...(text !== undefined ? { text } : {}) }
+          const file = text !== undefined ? attempt(() => keepSkillFile(text)) : undefined
+          return { name, ...(said !== undefined && said.trim() !== '' ? { description: said.trim() } : {}), ...(file !== undefined ? { file } : {}) }
         })
         .sort(byName),
       ...(system !== undefined && system !== '' ? { system } : {}),

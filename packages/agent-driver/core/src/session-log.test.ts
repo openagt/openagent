@@ -1,12 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
 import { fromDiaryLine } from './reads/run-events.js'
-import { readSkillFile, skillFilesDir } from './skill-files.js'
 import type { DriverEvent } from '@openagt/hooks'
 import type { AnyDiaryLine } from './record.js'
 
@@ -196,10 +195,10 @@ test('while a turn goes on, each reading of how full the conversation is goes on
   }
 })
 
-test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a file's text or a skill's description that could not be read", async () => {
+test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a file's text, or a skill's description or SKILL.md, that could not be read", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-late-'))
   try {
-    const skill = { name: 'deploy', description: 'Deploy the shop.' }
+    const skill = { name: 'deploy', description: 'Deploy the shop.', file: 'a.md' }
     const file = { path: 'AGENTS.md', text: 'Be brief.' }
     const said = (servers: object[], skills: object[] = [skill], files: object[] = [file]) => ({ type: 'loaded', files, servers, skills }) as Extract<DriverEvent, { type: 'loaded' }>
     const log = new FileSessionLog(dir, { id: 'r1' })
@@ -217,31 +216,6 @@ test("a server's text that comes late in a turn is kept once, and no change on a
     await log.record(said([{ name: 'docs', instructions: 'Search twice.' }]))
     await log.record(said([{ name: 'docs', without: 'login' }]))
     assert.deepEqual((await loaded()).slice(2).map(line => line.servers), [[{ name: 'docs', instructions: 'Search twice.' }], [{ name: 'docs', without: 'login' }]])
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
-
-test("what a skill's SKILL.md says is kept on this computer, once for every session, and the diary names it, with none of its text; one that could not be read just then is still named", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'session-log-skills-'))
-  try {
-    const text = '---\nname: deploy\ndescription: Deploy the shop.\n---\n\n# Deploy\n'
-    const loaded = (...skills: object[]) => ({ type: 'loaded', files: [], servers: [], skills }) as Extract<DriverEvent, { type: 'loaded' }>
-    const lines = async (id: string) => {
-      const log = new FileSessionLog(dir, { id })
-      await log.open()
-      await log.record(loaded({ name: 'deploy', description: 'Deploy the shop.', text }, { name: 'init' }))
-      await log.record(loaded({ name: 'deploy' }, { name: 'init' }))
-      await log.settled()
-      return (await readFile(log.diaryPath, 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(line => line.kind === 'loaded')
-    }
-    const [line, ...more] = await lines('r1')
-    assert.deepEqual(more, [])
-    const file = line.skills[0].file
-    assert.deepEqual(line.skills, [{ name: 'deploy', description: 'Deploy the shop.', file }, { name: 'init' }])
-    assert.equal(await readSkillFile(file), text)
-    assert.deepEqual((await lines('r2'))[0].skills, line.skills)
-    assert.deepEqual(await readdir(skillFilesDir()), [file])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

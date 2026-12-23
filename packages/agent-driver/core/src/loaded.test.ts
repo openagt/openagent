@@ -1,12 +1,13 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { loadedEvents } from './loaded.js'
+import { keepSkillFile, readSkillFile, skillFilesDir } from './skill-files.js'
 
-test("what an agent loaded reads as a person says it: a file of its folder from there, any other from their home or whole, the one a link leads to; the skills by name, each with the program's description, else its SKILL.md's, else its name alone, and with what its SKILL.md says", () => {
+test("what an agent loaded reads as a person says it: a file of its folder from there, any other from their home or whole, the one a link leads to; the skills by name, each with the program's description, else its SKILL.md's, else its name alone, and with the name what its SKILL.md says is kept under, once for every session", async () => {
   const base = mkdtempSync(join(tmpdir(), 'loaded-'))
   try {
     const cwd = join(base, 'shop')
@@ -24,7 +25,10 @@ test("what an agent loaded reads as a person says it: a file of its folder from 
     assert.deepEqual(files.slice(0, 3), [{ path: 'AGENTS.md' }, { path: join('web', 'AGENTS.md') }, { path: join('~', 'no-such-folder', 'CLAUDE.md') }])
     assert.match(files[3]!.path, /rules\.md$/)
     assert.equal(files[3]!.text, 'Be brief.\n')
-    assert.deepEqual(skills, [{ name: 'built-in' }, { name: 'deploy', description: 'Deploy the shop.', text }, { name: 'gone' }, { name: 'said', description: 'By the program.', text }])
+    const file = skills[1]!.file!
+    assert.equal(await readSkillFile(file), text)
+    assert.deepEqual(readdirSync(skillFilesDir()), [file])
+    assert.deepEqual(skills, [{ name: 'built-in' }, { name: 'deploy', description: 'Deploy the shop.', file }, { name: 'gone' }, { name: 'said', description: 'By the program.', file }])
     assert.equal(system, 'Give every wait a time limit.')
     assert.deepEqual(loadedEvents({ cwd, later: ['**/CLAUDE.md'] })({ files: [], servers: [{ name: 'web' }, { name: 'docs' }], skills: [] }), { type: 'loaded', files: [], servers: [{ name: 'docs' }, { name: 'web' }], skills: [] }, 'the servers by name; no repository: no file of its to read later; no words of the caller in its system prompt: none said')
   } finally {
@@ -45,7 +49,7 @@ test("each file says its text, and a skill its SKILL.md's, as it was when the pr
     assert.deepEqual(said(first), was)
     writeFileSync(agents, 'Be thorough.\n')
     assert.deepEqual(said(first), was)
-    assert.deepEqual(skill(first), [{ name: 'brief', text: 'Be brief.\n' }])
+    assert.deepEqual(skill(first), [{ name: 'brief', file: keepSkillFile('Be brief.\n') }])
     assert.deepEqual(said(loadedEvents({ cwd, later: [] })), [{ path: 'AGENTS.md', text: 'Be thorough.\n' }, { path: 'CLAUDE.md' }])
   } finally {
     rmSync(cwd, { recursive: true, force: true })
