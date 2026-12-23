@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, DISCUSSION_ASKED_EVERY_MS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -1945,7 +1945,7 @@ test("a look lists the discussions changed last, and reads one whole only when i
   }
 })
 
-test("a comment on a discussion is read within half a minute, though nothing else changed on GitHub: a look asks which discussion changed last, every 30 seconds at most, only where the repository has Discussions on; one GitHub cannot answer leaves the look as it was (#3021)", async () => {
+test("a comment on a discussion is read at the next look, though nothing else changed on GitHub: a look asks which discussion changed last, only where the repository has Discussions on; one GitHub cannot answer leaves the look as it was (#3021)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-discussion-asked-'))
   try {
     let on = true
@@ -1978,26 +1978,22 @@ test("a comment on a discussion is read within half a minute, though nothing els
     const graphql = () => calls.filter(args => args[1] === 'graphql')
     assert.deepEqual(await look(0), [])
 
-    await look(DISCUSSION_ASKED_EVERY_MS - 1)
-    assert.deepEqual(graphql(), [], 'the whole read listed them less than 30 seconds ago')
-    assert.deepEqual(await look(1), [])
+    assert.deepEqual(await look(15_000), [])
     assert.deepEqual(graphql(), [lastDiscussionArgs()], 'asked, and none changed: nothing else read')
-    await look(DISCUSSION_ASKED_EVERY_MS - 1)
-    assert.deepEqual(graphql(), [], 'asked less than 30 seconds ago')
 
     // The comment of #3021: nothing changed on GitHub but the discussion.
     updatedAt = AFTER
     replies = [discussionComment('brillout', '@brillout-agent answer', AFTER, 'MEMBER', 3)]
     fails = true
-    assert.deepEqual(await look(1), [], 'GitHub cannot say: the look goes on without it')
+    assert.deepEqual(await look(15_000), [], 'GitHub cannot say: the look goes on without it')
     fails = false
-    assert.deepEqual(await look(DISCUSSION_ASKED_EVERY_MS), ['new: https://github.com/o/r/discussions/3869'])
+    assert.deepEqual(await look(15_000), ['new: https://github.com/o/r/discussions/3869'])
     assert.deepEqual(calls.at(-1), seenArgs(['DC_3']), 'its 👀, at once')
 
     on = false
     cache = join(dir, 'off.json')
     await look(0)
-    await look(DISCUSSION_ASKED_EVERY_MS)
+    await look(15_000)
     assert.deepEqual(graphql(), [], 'Discussions are off: never asked')
   } finally {
     await rm(dir, { recursive: true, force: true })

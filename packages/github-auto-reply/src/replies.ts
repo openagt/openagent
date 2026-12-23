@@ -183,10 +183,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * by the answer it last had (its ETag): "not modified" is free, and then nothing is read.
  * Discussions have no such question (REST's list of a repository's discussions has the oldest first,
  * whatever order it is asked for): where the repository has them on, GraphQL is asked which one
- * changed last, for a point, every {@link DISCUSSION_ASKED_EVERY_MS} at most (#3021: a comment on a
- * discussion waited 210 seconds for its 👀, and its writer took it as missed). Conflicts and a red
- * check of no workflow have none either, so the whole read is made every
- * {@link WHOLE_READ_EVERY_MS} anyway. What the questions last answered, when the last whole read was
+ * changed last, for a point (#3021: a comment on a discussion waited 210 seconds for its 👀, and its
+ * writer took it as missed). Conflicts and a red check of no workflow have none either, so the whole
+ * read is made every {@link WHOLE_READ_EVERY_MS} anyway. What the questions last answered, when the last whole read was
  * and how many open threads it found, what was handed and what each run was given, and what counts
  * of each discussion, are a cache in the clone's own `.git` folder.
  */
@@ -200,12 +199,6 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * pull request).
  */
 export const WHOLE_READ_EVERY_MS = 5 * 60_000
-
-/**
- * How often, at most, a look asks which discussion changed last: each time is one of the 5000 GraphQL
- * points an hour every project's row shares, so not at every look, which may be every few seconds.
- */
-export const DISCUSSION_ASKED_EVERY_MS = 30_000
 
 /**
  * The cheap questions, REST's, free when GitHub answers "not modified": did an issue or a pull
@@ -228,8 +221,6 @@ interface Looked {
   discussions?: KeptDiscussion[]
   /** The repository has Discussions on, as the last whole read found it: else no look asks which changed last. */
   discussionsOn?: true
-  /** When a look last asked which discussion changed last ({@link DISCUSSION_ASKED_EVERY_MS}), when that was after the last whole read. */
-  discussionAskedAt?: number
   /** The 👀 someone else put on a call before a run of this machine was started for it ({@link takenElsewhere}), as `<id> <login>`: a call the account its run would work as took is never asked again. */
   elsewhere?: string[]
   /** The open issues a run of this machine works on, as the last whole read found them ({@link workingOn}). */
@@ -1323,7 +1314,6 @@ async function readLooked(path: string | undefined): Promise<Looked> {
     ...(given.length > 0 ? { given } : {}),
     ...(discussions.length > 0 ? { discussions } : {}),
     ...(read.discussionsOn === true ? { discussionsOn: true } : {}),
-    ...(typeof read.discussionAskedAt === 'number' ? { discussionAskedAt: read.discussionAskedAt } : {}),
     ...(elsewhere.length > 0 ? { elsewhere } : {}),
     ...(working.length > 0 ? { working } : {}),
     ...(eyed.length > 0 ? { eyed } : {}),
@@ -1724,14 +1714,9 @@ export async function listReplies(
     changed ||= asked.changed
   }
   // Nothing changed, the discussions included: what was handed and not taken yet (its row's cap is held, the quota is out) is told again as it was.
-  if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) {
-    const askedAt = looked.discussionAskedAt
-    const ask = looked.discussionsOn === true && now - (askedAt ?? looked.wholeAt) >= DISCUSSION_ASKED_EVERY_MS
-    if (!ask || !(await discussionChanged(gh, repo, looked.discussions?.[0]))) {
-      const discussionAskedAt = ask ? now : askedAt
-      if (ask || looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt, ...(waiting.length > 0 ? { handed: waiting } : {}), ...kept, ...(discussionAskedAt !== undefined ? { discussionAskedAt } : {}) })
-      return waiting.map(handed => handed.told)
-    }
+  if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS && !(looked.discussionsOn && (await discussionChanged(gh, repo, looked.discussions?.[0])))) {
+    if (looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt, ...(waiting.length > 0 ? { handed: waiting } : {}), ...kept })
+    return waiting.map(handed => handed.told)
   }
   const read = JSON.parse(await gh(repliesArgs(looked.open), repo)) as unknown
   const openNow = openCount(read)
