@@ -1507,9 +1507,9 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     }
     const reacted: { as: string | undefined; ids: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
-    const queued: { run: string; message: { text: string; id: string; later?: true } }[] = []
+    const queued: { run: string; message: { text: string; id: string; later?: true }; now: boolean }[] = []
     let takes = true
-    const hand = async (run: RunCard, message: { text: string; id: string; later?: true }) => (takes && queued.push({ run: run.id, message }), takes)
+    const hand = async (run: RunCard, message: { text: string; id: string; later?: true }, now: boolean) => (takes && queued.push({ run: run.id, message, now }), takes)
     const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
     // Its turn began at 15:12 and works on.
     const working = (turnStartedAt: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt, status: 'running', branch: 'b3841', caller })
@@ -1531,6 +1531,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     assert.deepEqual(texts(), [[PR, '- The check "test" failed (u-test).', `- @brillout on src/a.ts line 3 (${url('r1')}):\nWhy? Let's remove?`].join('\n')])
     assert.equal(queued[0]!.run, 'r1')
     assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
+    assert.equal(queued[0]!.now, true, 'read now, whatever command the agent waits on: its writer waits for the 🚀 (#3056)')
     assert.match(queued[0]!.message.id, /^github-/)
     assert.deepEqual((queued[0]!.message as { by?: unknown }).by, { openagent: 'scheduler', row: 'reply' }, "the reply row's (a red check with the comment: nobody's alone): the page names its command")
     assert.deepEqual(reacted, [{ as: 'brillout-agent', ids: ['r1'] }], "its 👀, as the run's account")
@@ -1545,6 +1546,12 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     await look()
     assert.deepEqual(texts().slice(1), [[PR, `- @brillout on src/a.ts line 3 (${url('r2')}):\nAnd rename it.`].join('\n')])
     assert.deepEqual(await owed(), ['r1', 'r2'])
+
+    // A check that turned red, alone: nobody waits for its answer, so it is read once the command the agent waits on ended.
+    red = '2026-12-06T15:19:20Z'
+    clock = Date.parse('2026-12-06T15:19:25Z')
+    await look()
+    assert.deepEqual(queued.slice(2).map(({ message, now }) => [message.text, now]), [[[PR, '- The check "test" failed (u-test).'].join('\n'), false]])
 
     // The agent answered both in their threads, as its account: both are cleared. Its turn ended at 15:20 with all of it
     // given and answered: nothing is handed, the red check it may have chosen to leave neither.
@@ -1565,7 +1572,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     runs = [working('2026-12-06T15:25:40.000Z')]
     clock = Date.parse('2026-12-06T15:25:50Z')
     assert.deepEqual(await look(), [])
-    assert.deepEqual(texts().slice(2), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`].join('\n')], 'the handed word is not handed again')
+    assert.deepEqual(texts().slice(3), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`].join('\n')], 'the handed word is not handed again')
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3', 'r4'])
 
     // A run that ended as its words came does not have them: they are handed at the next look, once it ended. It ended

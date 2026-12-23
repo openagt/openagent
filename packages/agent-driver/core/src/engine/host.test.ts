@@ -336,6 +336,8 @@ test("a message handed to a run while it works is in its inbox, for its turn und
     const deps = { host: HERE, isAlive: (pid: number) => pid === 4242, spawnResume: async (_repo: string, run: SpawnedResume) => void resumes.push(run) }
     assert.equal(await handWhileWorking(repo, working, message, deps), true)
     assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message])
+    assert.equal(await handWhileWorking(repo, working, message, { ...deps, now: true }), true)
+    assert.deepEqual(await takeInbox(inboxPath(worktreePath(repo, working))), [message, { kind: 'now' }], 'to be read now: no command the agent waits on holds it')
     assert.equal(await handWhileWorking(repo, ended, message, deps), false)
     assert.equal(await readFile(inboxPath(worktreePath(repo, ended)), 'utf8').catch(() => ''), '', 'nothing in its inbox')
     assert.deepEqual(await takeInbox(waitingPath(repo, ended)), [], 'nor waiting for it')
@@ -345,7 +347,7 @@ test("a message handed to a run while it works is in its inbox, for its turn und
     await writeMarker(repo, markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE } }))
     await appendInbox(inboxPath(worktreePath(repo, working)), { kind: 'message', text: 'the docs too' })
     let looks = 0
-    assert.equal(await handWhileWorking(repo, working, message, { ...deps, isAlive: () => looks++ === 0 }), false)
+    assert.equal(await handWhileWorking(repo, working, message, { ...deps, now: true, isAlive: () => looks++ === 0 }), false)
     assert.deepEqual(await takeInbox(waitingPath(repo, working)), [{ kind: 'message', text: 'the docs too' }])
     assert.deepEqual(resumes, [{ id: working, inbox: true }])
     assert.equal(await readFile(inboxPath(worktreePath(repo, working)), 'utf8').catch(() => ''), '', 'taken back')
