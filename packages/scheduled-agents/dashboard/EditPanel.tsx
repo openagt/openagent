@@ -15,18 +15,18 @@ import { EACH_KEEPS_OWN, agentOf, agentsArgs, agentsDraftOf, atOnce, atOnceWords
 // resumes runs says those go on with their own.
 //
 // A row that comes from a skill of the project shows what it does greyed, since its words are the
-// skill's, and its picks are this machine's: `scheduler pace`, `agents`, `agent`, `model`, `effort`,
-// `account` and `publish`, and no tracked file changes. Its pace may follow the skill.
+// skill's, and its picks are this machine's (`scheduler set`): no tracked file changes. Its pace may
+// follow the skill.
 //
 // A row a person made with "New automation" opens with its own words to change: what the agent is
 // told, and, after when it runs, its shell line. Its pace is the automation's own,
 // saved into its file with its words (`scheduler edit`); only a time of day, which is this
-// machine's, is kept here (`pace`). It can be removed, after one question (`remove`). When its
+// machine's, is kept here (`set`). It can be removed, after one question (`remove`). When its
 // file cannot be opened, changed by hand since it was saved, the panel says why and shows it as a
 // skill's row.
 //
-// Save sends only what changed, one command after the other, each only once the one before it is
-// taken; one that is not taken stops there and says why, with everything still as picked.
+// Save sends only what changed: the file's words, then, once they are taken, every pick in one
+// command. One that is not taken stops there and says why, with everything still as picked.
 
 const lower = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1)
 
@@ -144,7 +144,7 @@ export function EditPanel({
     pace: paced !== undefined && (own ? touched && paced.join(' ') !== heldPace(scheduled).join(' ') : paced.join(' ') !== paceArgs(draftOf(scheduled))!.join(' ')),
     agents: count !== undefined && count !== ownCount(agentsArgs(agentsDraftOf(scheduled))![0]!),
     agent: runsOn.agent !== agentOf(scheduled),
-    // Picking an agent takes the model, the level and the account picked for the row back, so one picked with another agent is always sent after it; and picking a model takes the level back.
+    // Picking an agent takes the model, the level and the account picked for the row back, so one picked with another agent is always sent with it; and picking a model takes the level back.
     model: runsOn.model !== (scheduled.model ?? 'skill') || (runsOn.agent !== agentOf(scheduled) && runsOn.model !== 'skill'),
     effort: runsOn.effort !== (scheduled.effort ?? 'skill') || (runsOn.agent !== agentOf(scheduled) && runsOn.effort !== 'skill'),
     account: runsOn.account !== (scheduled.account ?? 'skill') || (runsOn.agent !== agentOf(scheduled) && runsOn.account !== 'skill'),
@@ -180,14 +180,19 @@ export function EditPanel({
   const save = async (): Promise<void> => {
     if (problem !== undefined || paced === undefined || count === undefined) return
     const steps: [what: string, args: string[]][] = []
-    if (changes.file && own && opened) steps.push(['It', [...editArgs(own, opened.file)!, ...(version !== undefined ? [`--was=${version}`] : [])]])
-    if (changes.pace) steps.push(['The pace', ['pace', scheduled.command, ...paced]])
-    if (changes.agents) steps.push(['The number of agents', ['agents', scheduled.command, count]])
-    if (changes.agent) steps.push(['The agent', ['agent', scheduled.command, runsOn.agent === scheduled.home ? 'skill' : runsOn.agent]])
-    if (changes.model && !(changes.agent && runsOn.model === 'skill')) steps.push(['The model', ['model', scheduled.command, runsOn.model]])
-    if (changes.effort && !((changes.agent || changes.model) && runsOn.effort === 'skill')) steps.push(['The effort', ['effort', scheduled.command, runsOn.effort]])
-    if (changes.account && !(changes.agent && runsOn.account === 'skill')) steps.push(['The account', ['account', scheduled.command, runsOn.account]])
-    if (changes.publish) steps.push(['The publish pick', ['publish', scheduled.command, publish]])
+    if (changes.file && own && opened) steps.push(['It was', [...editArgs(own, opened.file)!, ...(version !== undefined ? [`--was=${version}`] : [])]])
+    // The settings go in one command, which saves them all or, when one is refused, none: a command each, one after the other, took seconds (#3061).
+    const settings = [
+      ...(changes.pace ? [`--pace=${paced.join(' ')}`] : []),
+      ...(changes.agents ? [`--agents=${count}`] : []),
+      ...(changes.agent ? [`--agent=${runsOn.agent === scheduled.home ? 'skill' : runsOn.agent}`] : []),
+      // What a new agent, or a new model, takes back by itself is not sent.
+      ...(changes.model && !(changes.agent && runsOn.model === 'skill') ? [`--model=${runsOn.model}`] : []),
+      ...(changes.effort && !((changes.agent || changes.model) && runsOn.effort === 'skill') ? [`--effort=${runsOn.effort}`] : []),
+      ...(changes.account && !(changes.agent && runsOn.account === 'skill') ? [`--account=${runsOn.account}`] : []),
+      ...(changes.publish ? [`--publish=${publish}`] : []),
+    ]
+    if (settings.length > 0) steps.push(['Its settings were', ['set', scheduled.command, ...settings]])
     setSaving(true)
     setFailed(undefined)
     let wrote = written
@@ -197,7 +202,7 @@ export function EditPanel({
         await reload().catch(() => {})
         setSaving(false)
         // A file written by an earlier step stays written: the person is told, since nothing else would say so.
-        const why = `${what} was not saved: ${answer.error}`
+        const why = `${what} not saved: ${answer.error}`
         return setFailed(wrote ? `${stopped(why)} Its words and its pace are saved, in ${wrote.file}${wrote.onThisMachine ? '' : ': a change of yours to commit'}.` : why)
       }
       if (args[0] === 'edit') {

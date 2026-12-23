@@ -1,6 +1,6 @@
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative } from 'node:path'
-import { defineSetting, installedPicksOf, isSkillName, type GitRunner, type Settings } from '@openagt/hooks'
+import { defineSetting, installedPicksOf, isSkillName, type GitRunner, type ProjectRef, type Settings } from '@openagt/hooks'
 import { foldersOf } from '@openagt/store-filesystem'
 import { fetchSkillFolder, MAX_SKILL_BYTES, MAX_SKILL_FILES, type FetchedFolder } from './fetch-skill.js'
 import { frontMatter } from './project-skills.js'
@@ -9,12 +9,13 @@ import { frontMatter } from './project-skills.js'
  * The skills installed on this computer (#2847, Rom's design): a skill added once, in
  * Settings › Skills, from the address of its `SKILL.md` or its folder on GitHub, or pasted, which
  * every run of every project can get without the project keeping it. Installing asks whether it
- * applies to every agent by default (`on`); a profile, and a session, turn each on or off over that
- * (`SkillsOptions.installed`). The list is a setting of the computer's; each skill's files are a
- * folder in the computer's own OpenAgent folder, which the skills module links into a run where it
- * works, as it links the modules' skills. A copy changes only when the person updates it: a push
- * to where it came from changes no run unseen. Updating one whose address names a commit brings the
- * repository's default branch, which it follows from then on (#2920).
+ * applies to every agent by default (`on`); a project can differ (#3062), and a profile, then a
+ * session, turn each on or off over that (`SkillsOptions.installed`). The list is a setting of the
+ * computer's; each skill's files are a folder in the computer's own OpenAgent folder, which the
+ * skills module links into a run where it works, as it links the modules' skills. A copy changes
+ * only when the person updates it: a push to where it came from changes no run unseen. Updating one
+ * whose address names a commit brings the repository's default branch, which it follows from then
+ * on (#2920).
  */
 
 /** A skill installed on this computer. */
@@ -23,7 +24,7 @@ export interface InstalledSkill {
   name: string
   /** Its `SKILL.md`'s `description`: the line an agent reads to decide when to use it. */
   description: string
-  /** Every run gets it unless its profile or its session turns it off (`true`); none does unless one turns it on (`false`). */
+  /** Every run gets it unless its project, its profile or its session turns it off (`true`); none does unless one turns it on (`false`). */
   on: boolean
   /** Where it was copied from, and the commit it was copied at; none for one pasted. */
   source?: { address: string; commit: string }
@@ -46,6 +47,22 @@ function installedSkillOf(value: unknown): InstalledSkill | undefined {
   const from = typeof source === 'object' && source !== null ? (source as Record<string, unknown>) : undefined
   const kept = from && typeof from['address'] === 'string' && typeof from['commit'] === 'string' ? { address: from['address'], commit: from['commit'] } : undefined
   return { name, description, on, ...(kept ? { source: kept } : {}), at }
+}
+
+/** The installed skills a project has the other way than every project does (#3062), by name: `true` on, `false` off. One it does not name follows {@link InstalledSkill.on}. */
+export const PROJECT_SWITCHES = defineSetting<Record<string, boolean>>({ key: 'skills.on', scope: 'project', default: {}, parse: installedPicksOf })
+
+/** An installed skill as a project has it. */
+export interface ProjectInstalledSkill extends InstalledSkill {
+  /** Whether every project has it on: the project differs where its own `on` says otherwise. */
+  everywhere: boolean
+}
+
+/** The skills installed on this computer as `project` has them, its own switches over each one's; with no project, as every project has them. */
+export async function installedIn(project: ProjectRef | undefined, settings: Settings): Promise<ProjectInstalledSkill[]> {
+  const installed = await settings.get(INSTALLED_SKILLS)
+  const own = project ? await settings.get(PROJECT_SWITCHES, project) : {}
+  return installed.map(skill => ({ ...skill, on: own[skill.name] ?? skill.on, everywhere: skill.on }))
 }
 
 /** Where the installed skills' folders are: `skills` in the computer's own OpenAgent folder (`~/.openagent-computer`). */
@@ -131,10 +148,19 @@ export async function removeSkill(name: string, deps: Pick<InstallDeps, 'setting
   if (isSkillName(name)) await rm(join(deps.folder ?? installedSkillsFolder(), name), { recursive: true, force: true })
 }
 
-/** Switch whether every run gets an installed skill by default. */
-export async function switchSkill(name: string, on: boolean, settings: Settings): Promise<{ ok: true } | { ok: false; error: string }> {
+/**
+ * Switch whether runs get an installed skill by default: `project`'s, else those of every project
+ * that has no switch of its own. A project switched to what every project has follows it again.
+ */
+export async function switchSkill(name: string, on: boolean, settings: Settings, project?: ProjectRef): Promise<{ ok: true } | { ok: false; error: string }> {
   const installed = await settings.get(INSTALLED_SKILLS)
-  if (!installed.some(one => one.name === name)) return { ok: false, error: `No skill named ${name} is installed.` }
+  const skill = installed.find(one => one.name === name)
+  if (!skill) return { ok: false, error: `No skill named ${name} is installed.` }
+  if (project) {
+    const { [name]: _was, ...others } = await settings.get(PROJECT_SWITCHES, project)
+    await settings.set(PROJECT_SWITCHES, on === skill.on ? others : { ...others, [name]: on }, project)
+    return { ok: true }
+  }
   await settings.set(INSTALLED_SKILLS, installed.map(one => (one.name === name ? { ...one, on } : one)))
   return { ok: true }
 }
