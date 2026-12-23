@@ -6,16 +6,16 @@
 //   for tests and is not installed with the package; any of `@openagt/dashboard`'s, the distribution, which
 //   lists every package OpenAgent ships; and one on a `util-*` package (#3003), a library that does one
 //   thing and knows nothing of OpenAgent, so a plugin that uses it depends on no other plugin.
-// - `architecture lint-state`, every commit's (#3018): red while a `util-*` package is a module (a `./module`
-//   or a `./dashboard` entry), or depends on an `@openagt/*` package other than another `util-*`,
-//   `@openagt/hooks` included.
+// - `architecture lint-commit`, every commit's (#3018): red while a `util-*` package is a module (a
+//   `./module` or a `./dashboard` entry), or depends on an `@openagt/*` package other than another
+//   `util-*`, `@openagt/hooks` included.
 //   That is no reviewer's to allow, so no validation turns it green; and it is the commit's state, not a
 //   change, that is checked: however such a package came in, every commit after it shows it.
 // `.github/workflows/architecture.yml` runs them:
 //
 //   node scripts/architecture-check.mjs check      `architecture lint-change`: red while such a change waits
 //   node scripts/architecture-check.mjs validate   answers the reviewer's `/validate`, and repeats the check
-//   node scripts/architecture-check.mjs state      `architecture lint-state`: red while a `util-*` package breaks its rule
+//   node scripts/architecture-check.mjs state      `architecture lint-commit`: red while a `util-*` package breaks its rule
 //
 // To see what the checks find, in any checkout: between two commits, and in one.
 //
