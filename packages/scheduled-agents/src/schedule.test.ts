@@ -361,3 +361,11 @@ test('a row may let its check run more often than the minute\'s tick, in seconds
   assert.deepEqual(row?.checkEvery, { ms: 15_000, text: '15s' })
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.checkEvery, undefined, 'a row that says nothing is checked once a minute')
 })
+
+test('a row checked between ticks may name a command whose every print has it checked at once', () => {
+  const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n  signal: npx replies signal\n')).commands
+  assert.equal(row?.signal, 'npx replies signal')
+  const refused = (frontMatter: string): string | undefined => read('a', skill('a', frontMatter)).unreadable[0]?.reason
+  assert.equal(refused('schedule:\n  when: npx queue\n  signal: npx queue signal\n'), 'signal has the check run at once, and needs check-every, how often it runs without one')
+  assert.equal(refused('schedule:\n  when: npx queue\n  check-every: 15s\n  signal: true\n'), 'signal is a shell command line')
+})
