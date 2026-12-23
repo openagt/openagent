@@ -27,11 +27,17 @@ import { WorkRowPlace } from './WorkRow.js'
 /** The rows of the card with a step waiting: a row whose next step is offered (`HandoffOffers`' press), and whose work the person did not discard. */
 const waiting = (card: HTMLElement) => [...card.querySelectorAll<HTMLElement>('[data-work-row]:not([data-set-aside])')].filter(row => row.querySelector('[data-next-step]') !== null)
 
-/** The pull request a label within `place` is of, by its address (the git host's labels have it, as `WorkRow` does). */
-const prUrlOf = (target: EventTarget | null, place: HTMLElement | null): string | null => {
+/** The pull request's label within `place` that `target` is in. */
+const prLabelOf = (target: EventTarget | null, place: HTMLElement | null): Element | null => {
   const found = target instanceof Element ? target.closest('[data-pr-url]') : null
-  return found && place?.contains(found) ? found.getAttribute('data-pr-url') : null
+  return found && place?.contains(found) ? found : null
 }
+
+/** The pull request a label is of, by its address (the git host's labels have it, as `WorkRow` does). */
+const prUrlOf = (label: Element | null): string | null => label?.getAttribute('data-pr-url') ?? null
+
+/** Whether `label` stands on a line above `other`'s: between it and the card. */
+const isAbove = (label: Element, other: Element): boolean => label.getBoundingClientRect().top < other.getBoundingClientRect().top
 
 /** Whether `target` is a pull request's checks mark (`pr.checks`, `data-checks-mark`): a link with a card of its own, which the next step's card does not open over. */
 const onChecks = (target: EventTarget | null): boolean => target instanceof Element && target.closest('[data-checks-mark]') !== null
@@ -96,6 +102,9 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
   const labelEl = useRef<HTMLSpanElement>(null)
   const cardEl = useRef<HTMLDivElement>(null)
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const aiming = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // The label the card was last aimed from.
+  const aimedFrom = useRef<Element | null>(null)
   const touched = useRef(false)
   // The tap is on the label whose card is open: it is the label's own.
   const tappedOpen = useRef(false)
@@ -105,6 +114,7 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
   }, [])
   const leave = useCallback(() => {
     clearTimeout(leaving.current)
+    clearTimeout(aiming.current)
     const close = () => {
       // Kept while a menu its press opened is open, and while the keyboard is in it.
       const active = document.activeElement
@@ -114,7 +124,13 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     }
     leaving.current = setTimeout(close, LEAVE_MS)
   }, [])
-  useEffect(() => () => clearTimeout(leaving.current), [])
+  useEffect(
+    () => () => {
+      clearTimeout(leaving.current)
+      clearTimeout(aiming.current)
+    },
+    [],
+  )
   // A tap or a press anywhere else closes it: a touch screen has no pointer to leave with.
   useEffect(() => {
     if (!shown) return
@@ -127,8 +143,17 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     return () => document.removeEventListener('pointerdown', outside, true)
   }, [shown])
   const aimAt = (event: { target: EventTarget | null }) => {
-    const url = prUrlOf(event.target, labelEl.current)
-    if (url !== null) setAim(url)
+    const label = prLabelOf(event.target, labelEl.current)
+    if (!label) return
+    aimedFrom.current = label
+    setAim(prUrlOf(label))
+  }
+  // Labels on several lines: the pointer on its way up to the card crosses those above, and one of them takes the card only if the pointer stays on it.
+  const pointAt = (target: EventTarget | null) => {
+    clearTimeout(aiming.current)
+    const label = prLabelOf(target, labelEl.current)
+    if (shown && label && aimedFrom.current && isAbove(label, aimedFrom.current)) aiming.current = setTimeout(() => aimAt({ target }), LEAVE_MS)
+    else aimAt({ target })
   }
   const over = {
     onPointerEnter: (event: PointerEvent) => void (event.pointerType !== 'touch' && stay()),
@@ -149,7 +174,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
     <span
       ref={labelEl}
       data-next-step-label=""
-      className="flex shrink-0 items-center gap-1.5"
+      // No box of its own: each label is an item of the row, which goes on in its next lines.
+      className="contents"
       {...over}
       // Its pointer over says where the pointer is, which entering it does not (React's enter is the label's own): a request's
       // checks have their own card, and the pointer or the keyboard on them shuts this one. Between two labels the card stays the last one's.
@@ -157,7 +183,7 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       onPointerOver={event => {
         if (event.pointerType === 'touch') return aimAt(event)
         if (onChecks(event.target)) return leave()
-        aimAt(event)
+        pointAt(event.target)
         stay()
       }}
       onFocus={event => {
@@ -167,9 +193,8 @@ export function useNextStep({ work, labels }: { work: UiWorkProps; labels: UiCha
       }}
       onPointerDownCapture={event => {
         touched.current = event.pointerType === 'touch'
-        const url = prUrlOf(event.target, labelEl.current)
-        tappedOpen.current = shown && url === aim
-        if (url !== null) setAim(url)
+        tappedOpen.current = shown && prUrlOf(prLabelOf(event.target, labelEl.current)) === aim
+        aimAt(event)
       }}
       // On a touch screen a label's first tap opens its card, where its link is again; the next one is the label's own. The step's words of one repo press at once.
       onClickCapture={event => {

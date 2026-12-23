@@ -77,9 +77,20 @@ export interface Links {
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
-  const origin = started === undefined ? undefined : 'automation' in started ? 'Agent session' : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
-  const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
+  const said = links.session !== undefined ? sessionLink(started, links.session) : sessionOf(started)
   return [agentOf(writer), ...(said !== undefined ? [said] : [])].join(' · ')
+}
+
+/** Whose session it is, as a first line says it; nothing when who started it is not known. */
+function sessionOf(started: StartedBy | undefined): string | undefined {
+  if (started === undefined) return undefined
+  if ('automation' in started) return 'Agent session'
+  return started.login !== undefined ? `@${started.login}'s session` : "a person's session"
+}
+
+/** The link to the session at `url`, by who started it. */
+export function sessionLink(started: StartedBy | undefined, url: string): string {
+  return `[${sessionOf(started) ?? 'session'}](${url})`
 }
 
 /** The coding agent's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no coding agent with a logo. */

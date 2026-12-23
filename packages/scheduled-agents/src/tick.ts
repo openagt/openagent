@@ -196,6 +196,8 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
   const on = lastRunValue(switchedOn ?? neverStartedSince(now))
   const checked = await deps.check(command.when, since, on).catch((err): CheckResult => ({ ok: false, stdout: '', stderr: String(err) }))
   if (!checked.ok) return { outcome: `check failed: ${checkFailure(checked.stderr)}` }
+  // What a check that went well says on stderr is for the log: a comment it hands no run, and why (#3037).
+  for (const line of checked.stderr.split('\n')) if (line.trim() !== '') deps.log?.(`[scheduler] ${command.name}: ${line.trim()}`)
   if (!isDue(checked.stdout)) return { outcome: 'not due' }
   return { now, found: { stdout: checked.stdout, lastRun: since } }
 }
