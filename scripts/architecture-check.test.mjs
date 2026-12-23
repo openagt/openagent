@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { architectureChange, asksToValidate, changeText, packagesAt, stateText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
+import { architectureChange, asksToValidate, changeText, packagesAt, forbiddenText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
 
 const NOTHING = { api: [], dependencies: [] }
 
@@ -160,10 +160,10 @@ test("a commit's util-* package that is a module, or depends on an @openagt pack
     // A later commit that leaves it as it is still shows it: the state is checked, not what changed
     const later = commit({ 'README.md': 'An unrelated push\n' })
     assert.deepEqual(forbidden(later), forbidden(imports))
-    assert.match(stateText(forbidden(later)), /^Forbidden: .*\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n {4}@openagt\/util-chrome -> @openagt\/logs\n\nNo `\/validate` allows it/)
+    assert.match(forbiddenText(forbidden(later)), /^Forbidden: .*\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n {4}@openagt\/util-chrome -> @openagt\/logs\n\nNo `\/validate` allows it/)
     const fixed = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { paths: 'workspace:@openagt/util-paths@*' } }) })
     assert.deepEqual(forbidden(fixed), [])
-    assert.match(stateText([]), /^Every `util-\*` package is no module/)
+    assert.match(forbiddenText([]), /^Every `util-\*` package is no module/)
   })
 })
 

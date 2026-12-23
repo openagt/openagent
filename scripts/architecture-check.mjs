@@ -13,16 +13,16 @@
 //   change, that is checked: however such a package came in, every commit after it shows it.
 // `.github/workflows/architecture.yml` runs them:
 //
-//   node scripts/architecture-check.mjs check      `architecture lint-change`: red while such a change waits
-//   node scripts/architecture-check.mjs validate   answers the reviewer's `/validate`, and repeats the check
-//   node scripts/architecture-check.mjs state      `architecture lint-commit`: red while a `util-*` package breaks its rule
+//   node scripts/architecture-check.mjs lint-change   `architecture lint-change`: red while such a change waits
+//   node scripts/architecture-check.mjs validate      answers the reviewer's `/validate`, and repeats the check
+//   node scripts/architecture-check.mjs lint-commit   `architecture lint-commit`: red while a `util-*` package breaks its rule
 //
 // To see what the checks find, in any checkout: between two commits, and in one.
 //
-//   node scripts/architecture-check.mjs changes origin/main HEAD
-//   node scripts/architecture-check.mjs state HEAD
+//   node scripts/architecture-check.mjs lint-change origin/main HEAD
+//   node scripts/architecture-check.mjs lint-commit HEAD
 //
-// `check` reads pull requests of anyone, so nothing of the pull request is ever run: its files are read
+// `lint-change` reads pull requests of anyone, so nothing of the pull request is ever run: its files are read
 // out of git, and compiled by this checkout's compiler and settings.
 //
 // What is validated is the pull request's own change, not the state it leads to: main changes the Hooks
@@ -192,7 +192,7 @@ export function unvalidated(change, validated) {
 const isNothing = change => change.api.length === 0 && change.dependencies.length === 0
 
 /** What a commit's `util-*` packages are or have that they must not ({@link packagesAt}'s `forbidden`), in words, for the run's page. */
-export function stateText(forbidden) {
+export function forbiddenText(forbidden) {
   if (forbidden.length === 0) return 'Every `util-*` package is no module and depends on no `@openagt/*` package but another `util-*`.'
   return [
     'Forbidden: a `util-*` package is no module (no `./module`, no `./dashboard` entry) and depends on no `@openagt/*` package but another `util-*` (#3003):',
@@ -237,8 +237,8 @@ function say(text) {
 
 const gh = (...args) => execFileSync('gh', ['api', ...args], { encoding: 'utf8', maxBuffer: MAX_BUFFER, stdio: ['ignore', 'pipe', 'inherit'] })
 
-/** The pull request's check: whether it passes. Red, it asks the agent of the pull request to explain the change to the reviewer (#3008). */
-function check({ repository, number, baseRef, head, reviewer }) {
+/** `architecture lint-change`, a pull request's: whether it passes. Red, it asks the agent of the pull request to explain the change to the reviewer (#3008). */
+function lintChange({ repository, number, baseRef, head, reviewer }) {
   const git = gitIn(ROOT)
   const base = 'refs/architecture/base'
   git('fetch', '--quiet', 'origin', `+refs/heads/${baseRef}:${base}`, head)
@@ -274,10 +274,10 @@ function check({ repository, number, baseRef, head, reviewer }) {
   return false
 }
 
-/** Every commit's check: whether no `util-*` package of the commit `head` breaks its rule. */
-function state({ head }) {
+/** `architecture lint-commit`, every commit's: whether no `util-*` package of the commit `head` breaks its rule. */
+function lintCommit({ head }) {
   const { forbidden } = packagesAt(ROOT, head)
-  say(stateText(forbidden))
+  say(forbiddenText(forbidden))
   return forbidden.length === 0
 }
 
@@ -313,16 +313,17 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   const { env } = process
   const [command, ...args] = process.argv.slice(2)
   const pullRequest = { repository: env.GITHUB_REPOSITORY, number: env.PR_NUMBER }
-  if (command === 'check') {
-    if (!check({ ...pullRequest, baseRef: env.BASE_REF, head: env.HEAD_SHA, reviewer: env.REVIEWER })) process.exitCode = 1
-  } else if (command === 'state' && args.length <= 1) {
-    // The commit a push or a pull request brings, read out of git as `check` reads it; a commit of this checkout's when named
+  if (command === 'lint-change' && args.length === 0) {
+    if (!lintChange({ ...pullRequest, baseRef: env.BASE_REF, head: env.HEAD_SHA, reviewer: env.REVIEWER })) process.exitCode = 1
+  } else if (command === 'lint-change' && args.length === 2) {
+    // In any checkout, the change between two commits: no pull request, so no `/validate` is looked at
+    console.log(changeText(architectureChange(process.cwd(), ...args)) || 'No change to the architecture.')
+  } else if (command === 'lint-commit' && args.length <= 1) {
+    // The commit a push or a pull request brings, read out of git as `lint-change` reads it; a commit of this checkout's when named
     const head = args[0] ?? env.HEAD_SHA ?? 'HEAD'
     if (args.length === 0 && env.HEAD_SHA) gitIn(ROOT)('fetch', '--quiet', 'origin', head)
-    if (!state({ head })) process.exitCode = 1
+    if (!lintCommit({ head })) process.exitCode = 1
   } else if (command === 'validate') {
     await validate({ ...pullRequest, comment: env.COMMENT })
-  } else if (command === 'changes' && args.length === 2) {
-    console.log(changeText(architectureChange(process.cwd(), ...args)) || 'No change to the architecture.')
-  } else throw new Error('Usage: node scripts/architecture-check.mjs check | validate | state [<commit>] | changes <base> <head>')
+  } else throw new Error('Usage: node scripts/architecture-check.mjs lint-change [<base> <head>] | lint-commit [<commit>] | validate')
 }

@@ -6,8 +6,6 @@ name: Architecture
 # - `architecture lint-commit`, every commit's, a push's and a pull request's: red while a util-* package is a
 #   module or depends on an OpenAgent package (#3018). No `/validate` turns it green.
 # Both are in the required checks of main's branch protection: without that, a red one stops no merge.
-# The script's commands keep their names (`check`, `state`): a pull request runs its own copy of this file
-# with main's script, so a command renamed there would break the check of every pull request open before.
 #
 # On pull_request: GitHub blocks pull_request_target on public repositories, unless an admin allows it by
 # an Actions policy. So the copy of this file that runs is the pull request's own: one that edits this file
@@ -51,7 +49,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --filter @openagt/hooks
-      - run: node scripts/architecture-check.mjs check
+      - run: node scripts/architecture-check.mjs lint-change
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -75,7 +73,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/architecture-check.mjs state
+      - run: node scripts/architecture-check.mjs lint-commit
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
