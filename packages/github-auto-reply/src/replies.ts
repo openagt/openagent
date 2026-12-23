@@ -180,17 +180,19 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * asks for few more open threads than the read before found ({@link OPEN_SLACK}). A look can be
  * every few seconds (a row's `check-every`), so it first asks GitHub, in REST's cheap questions,
  * whether any issue, pull request or comment of the repository changed, or a workflow run failed,
- * by the answer it last had (its ETag): "not modified" is free, and then nothing is read. Conflicts,
- * discussions and a red check of no workflow have no such question (GitHub's list of a repository's
- * discussions ignores the order asked of it), so the whole read is made every
- * {@link WHOLE_READ_EVERY_MS} anyway. What the questions last answered, when the last whole read was
+ * by the answer it last had (its ETag): "not modified" is free, and then nothing is read.
+ * Discussions have no such question (REST's list of a repository's discussions has the oldest first,
+ * whatever order it is asked for): where the repository has them on, GraphQL is asked which one
+ * changed last, for a point (#3021: a comment on a discussion waited 210 seconds for its 👀, and its
+ * writer took it as missed). Conflicts and a red check of no workflow have none either, so the whole
+ * read is made every {@link WHOLE_READ_EVERY_MS} anyway. What the questions last answered, when the last whole read was
  * and how many open threads it found, what was handed and what each run was given, and what counts
  * of each discussion, are a cache in the clone's own `.git` folder.
  */
 
 /**
- * How long a whole read holds when no cheap question says something changed: conflicts, discussions,
- * a red check of no workflow, and whatever else no question tells, are seen at least this often.
+ * How long a whole read holds when no cheap question says something changed: conflicts, a red check
+ * of no workflow, and whatever else no question tells, are seen at least this often.
  * Not more often: the whole read costs GitHub's GraphQL points, which an account has 5000 of an hour
  * for everything it does, and every project's row reads as that account (seven projects' rows, each
  * reading once a minute at 21 points, spent about 8800 an hour, and a session could not open its
@@ -217,6 +219,8 @@ interface Looked {
   handed?: Handed[]
   given?: Given[]
   discussions?: KeptDiscussion[]
+  /** The repository has Discussions on, as the last whole read found it: else no look asks which changed last. */
+  discussionsOn?: true
   /** The 👀 someone else put on a call before a run of this machine was started for it ({@link takenElsewhere}), as `<id> <login>`: a call the account its run would work as took is never asked again. */
   elsewhere?: string[]
   /** The open issues a run of this machine works on, as the last whole read found them ({@link workingOn}). */
@@ -385,6 +389,7 @@ const PULL_REQUEST = `number title state ${WORDS} headRefName isCrossRepository 
 const QUERY = `query($owner: String!, $name: String!, $issues: Int!, $prs: Int!) {
   repository(owner: $owner, name: $name) {
     url
+    hasDiscussionsEnabled
     discussions(first: ${DISCUSSIONS_LIMIT}, orderBy: { field: UPDATED_AT, direction: DESC }) {
       nodes { number updatedAt }
     }
@@ -434,6 +439,12 @@ function openCount(output: unknown): OpenCount | undefined {
   const total = (key: string) => (repository?.[key] as Node | null | undefined)?.['totalCount']
   const [issues, prs] = [total('issues'), total('pullRequests')]
   return typeof issues === 'number' && typeof prs === 'number' ? { issues, prs } : undefined
+}
+
+/** The gh command line that asks which discussion changed last, and when, of the repository the working directory is in: one point of GitHub's. */
+export function lastDiscussionArgs(): string[] {
+  const query = 'query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { discussions(first: 1, orderBy: { field: UPDATED_AT, direction: DESC }) { nodes { number updatedAt } } } }'
+  return ['api', 'graphql', '-F', 'owner={owner}', '-F', 'name={repo}', '-f', `query=${query}`]
 }
 
 /** A page of a discussion's whole read: its words, and its comments from `$after` on, each with its replies, GitHub's one level of them. */
@@ -1302,6 +1313,7 @@ async function readLooked(path: string | undefined): Promise<Looked> {
     ...(handed.length > 0 ? { handed } : {}),
     ...(given.length > 0 ? { given } : {}),
     ...(discussions.length > 0 ? { discussions } : {}),
+    ...(read.discussionsOn === true ? { discussionsOn: true } : {}),
     ...(elsewhere.length > 0 ? { elsewhere } : {}),
     ...(working.length > 0 ? { working } : {}),
     ...(eyed.length > 0 ? { eyed } : {}),
@@ -1313,10 +1325,30 @@ function isKept(value: unknown): value is KeptDiscussion {
   return typeof d === 'object' && d !== null && typeof d.number === 'number' && typeof d.updatedAt === 'string' && typeof d.node === 'object' && d.node !== null
 }
 
-/** The discussions the read listed, by number and last change, newest change first. */
+/** Whether the read says the repository has Discussions on. */
+function discussionsEnabled(output: unknown): boolean {
+  const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
+  return repository?.['hasDiscussionsEnabled'] === true
+}
+
+/** The discussions a read listed, by number and last change, newest change first. */
 function listedDiscussions(output: unknown): { number: number; updatedAt: string }[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   return nodes(repository?.['discussions']).flatMap(node => (typeof node['number'] === 'number' && typeof node['updatedAt'] === 'string' ? [{ number: node['number'], updatedAt: node['updatedAt'] }] : []))
+}
+
+/**
+ * Whether the discussion changed last is another than `had`, the first one the last whole read listed,
+ * or changed since. Not when GitHub cannot answer: the look goes on without it, and the next whole
+ * read says what is wrong.
+ */
+async function discussionChanged(gh: GhRunner, repo: string, had: KeptDiscussion | undefined): Promise<boolean> {
+  try {
+    const last = listedDiscussions(JSON.parse(await gh(lastDiscussionArgs(), repo)) as unknown)[0]
+    return last?.number !== had?.number || last?.updatedAt !== had?.updatedAt
+  } catch {
+    return false
+  }
 }
 
 /** What `gh` fails with for a discussion GitHub has no more: deleted, or moved to another repository. */
@@ -1667,7 +1699,7 @@ export async function listReplies(
     if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, handed.keys)
     await oweTo(handed.run, [], handed.at, handed.wake)
   }
-  const kept = { ...(looked.open !== undefined ? { open: looked.open } : {}), ...(given.length > 0 ? { given } : {}), ...(looked.discussions !== undefined ? { discussions: looked.discussions } : {}), ...(looked.elsewhere !== undefined ? { elsewhere: looked.elsewhere } : {}), ...(looked.working !== undefined ? { working: looked.working } : {}), ...(looked.eyed !== undefined ? { eyed: looked.eyed } : {}) }
+  const kept = { ...(looked.open !== undefined ? { open: looked.open } : {}), ...(given.length > 0 ? { given } : {}), ...(looked.discussions !== undefined ? { discussions: looked.discussions } : {}), ...(looked.discussionsOn ? { discussionsOn: looked.discussionsOn } : {}), ...(looked.elsewhere !== undefined ? { elsewhere: looked.elsewhere } : {}), ...(looked.working !== undefined ? { working: looked.working } : {}), ...(looked.eyed !== undefined ? { eyed: looked.eyed } : {}) }
   // Nothing to resume or hand to, no thread to start for and nothing waiting asks GitHub nothing.
   const mine = cards.filter(card => card.caller?.['host'] === host && (card.endedAt !== undefined || card.status === 'running'))
   if (deps.since === undefined && waiting.length === 0 && mine.length === 0) {
@@ -1681,13 +1713,14 @@ export async function listReplies(
     if (asked.etag !== undefined) etags[what] = asked.etag
     changed ||= asked.changed
   }
-  // Nothing changed: what was handed and not taken yet (its row's cap is held, the quota is out) is told again as it was, read from no GitHub.
-  if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS) {
+  // Nothing changed, the discussions included: what was handed and not taken yet (its row's cap is held, the quota is out) is told again as it was.
+  if (!changed && looked.wholeAt !== undefined && now - looked.wholeAt < WHOLE_READ_EVERY_MS && !(looked.discussionsOn && (await discussionChanged(gh, repo, looked.discussions?.[0])))) {
     if (looked.handed !== undefined || looked.given !== undefined) await writeLooked(cache, { etags, wholeAt: looked.wholeAt, ...(waiting.length > 0 ? { handed: waiting } : {}), ...kept })
     return waiting.map(handed => handed.told)
   }
   const read = JSON.parse(await gh(repliesArgs(looked.open), repo)) as unknown
   const openNow = openCount(read)
+  const discussionsOn = discussionsEnabled(read)
   // A discussion that changed since the last read is read whole: a call may be a reply under its oldest comment.
   const discussions = await wholeDiscussions(read, looked.discussions ?? [], gh, repo)
   const fork = await pushFork(repo, deps.git)
@@ -1806,7 +1839,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(eyed.length > 0 ? { eyed } : {}) })
+  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(eyed.length > 0 ? { eyed } : {}) })
   return told
 }
 
