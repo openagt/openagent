@@ -2,7 +2,7 @@ import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, RunOrder, s
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
+import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
 import { ANSWER_ISSUE, REPLY, forgetLooks, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
@@ -98,6 +98,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
     calledAs: (writer, named) => calledAs(writer, { named }),
     runs: () => everyRun(app),
+    diary: run => wholeDiary(run.home, run.card.id),
     runsAs: () => runsAccountDir()?.login,
     host: hostname(),
     notReady: async account => {

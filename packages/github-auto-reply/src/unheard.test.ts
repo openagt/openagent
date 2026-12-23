@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunCard } from '@openagt/agent-driver'
+import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU } from './replies.js'
 import { readOwed } from './owed.js'
@@ -81,6 +81,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     ghAs,
     calledAs: async (_writer, named) => named,
     runs: async () => [],
+    diary: async () => [],
     host: 'this-box',
     notReady: async () => undefined,
     start: async start => void started.push(start),
@@ -384,6 +385,38 @@ test("#2770: on a pull request a session of a project opened in a repository no 
   } finally {
     await f.done()
   }
+})
+
+test("#3033: a pull request its session opened with gh, on no record and linked by no comment, is the session's whose log named it first as it was opened: words there reach it", async () => {
+  const opened = Date.parse('2026-12-12T09:00:00Z')
+  const at = (seconds: number) => new Date(opened + seconds * 1000).toISOString()
+  const run = (id: string, over: Partial<RunCard> = {}) => session('done', { id, startedAt: at(-3600), endedAt: at(1800), caller: { host: 'this-box', gitAccount: 'brillout-agent' }, ...over }, VIKE_APP)
+  const output = (seconds: number, text: string) => ({ kind: 'output', id: 't1', text, at: at(seconds) })
+  const logs: Record<string, AnyDiaryLine[]> = {
+    // As #3033's: the address gh printed cut off, then read off GitHub's list.
+    opener: [{ kind: 'action', label: 'Bash', detail: 'gh pr create -R brillout/release-me', at: at(-2) }, output(3, `{"number":59,"url":"${PR}"}`)],
+    // Named it later; told it by a person; named another, `/pull/590`; and ended before it was opened.
+    later: [output(60, PR)],
+    told: [{ kind: 'steered', id: 'm1', text: `Look at ${PR}`, at: at(1) }],
+    another: [output(1, `${PR}0`)],
+    ended: [output(1, PR)],
+  }
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const heard = async (names: string[], thread = PULL.thread) => {
+    const f = await fixture({ ...PULL, thread, lines: [line] }, { runs: async () => names.map(id => run(id, id === 'ended' ? { endedAt: at(-1800) } : {})), diary: async ({ card }) => logs[card.id]! })
+    try {
+      await f.looks()
+      assert.deepEqual(f.started, [])
+      return { resumed: f.resumed.map(({ run, home }) => ({ run, home })), eyed: f.eyed() }
+    } finally {
+      await f.done()
+    }
+  }
+  assert.deepEqual(await heard(Object.keys(logs)), { resumed: [{ run: 'opener', home: VIKE_APP }], eyed: [{ as: 'brillout-agent', ids: ['PRRC_1'] }] })
+  assert.deepEqual(await heard(['told', 'another', 'ended']), { resumed: [], eyed: [] }, 'none of them opened it')
+  assert.deepEqual(await heard(['opener'], { ...PULL.thread, user: { login: 'nitedani' } }), { resumed: [], eyed: [] }, "someone else's pull request is no session's for being named")
+  logs['opener'] = [output(3600, PR)]
+  assert.deepEqual(await heard(['opener']), { resumed: [], eyed: [] }, 'named long after it was opened: read, not opened')
 })
 
 test("a session that commented on a thread, its comment linking it, is the thread's: words there reach it; a run naming no account worked as the account runs use", async () => {

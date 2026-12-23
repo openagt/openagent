@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
-import type { RunCard } from '@openagt/agent-driver'
+import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import type { InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
@@ -36,7 +36,9 @@ import { owe, updateOwed } from './owed.js'
  *
  * A thread's session is a run of this machine, in any project or none, that works as the account:
  * the newest one started for the thread, or whose pull request it is (its record's, its copies'),
- * or whose link a comment of the account's there carries (the run that commented). Every word of
+ * or whose link a comment of the account's there carries (the run that commented), or, for a pull
+ * request the account opened that none of these names, the one whose log names it first as it was
+ * opened (#3033: `gh pr create` from a clone in `/tmp` is on no record). Every word of
  * OpenAgent's people there reaches it, as `replies.ts` hands a project's run its callers' next words:
  * at once while it works, a resume once it ended, in its own project, going on with this plugin
  * wherever that is switched off. Each gets the account's 👀 once the session has it, and is owed:
@@ -57,6 +59,9 @@ export const LOOK_EVERY_MS = 60_000
 
 /** How far before the look before the next look reads: GitHub's clock and this one's may differ. */
 const SLACK_MS = 2 * 60_000
+
+/** How long after a pull request was opened the log of the run that opened it names it at the latest: its agent reads the address back at once. */
+const NAMED_WITHIN_MS = 10 * 60_000
 
 /** The most ids of heard words kept per account: the newest. */
 const HEARD_KEPT = 1000
@@ -91,6 +96,8 @@ interface Heard {
 interface Read {
   on: Heard
   words: [Node, Partial<Word>][]
+  /** When the account opened it, for a pull request of its own. */
+  openedAt?: string
   /** The bodies of the account's comments there: asked only for a thread with new words. */
   own: () => Promise<string[]>
 }
@@ -141,6 +148,8 @@ export interface UnheardDeps {
   runs: () => Promise<PlacedRun[]>
   /** The account runs use, which a run whose record names none worked as. */
   runsAs?: () => string | undefined
+  /** A run's log as it stands, every line. */
+  diary: (run: PlacedRun) => Promise<readonly AnyDiaryLine[]>
   /** This machine's name, as a run's record names where it ran. */
   host: string
   /** Why a session as `account` cannot start now, in words; nothing when it can. */
@@ -237,6 +246,7 @@ async function readIssue(gh: GhRunner, account: string, { repo, number }: Subjec
     return Array.isArray(got) ? (got as Node[]) : []
   }
   const pull = thread['pull_request'] !== undefined
+  const openedAt = pull && sameLogin(loginOf(thread), account) ? text(thread['created_at']) : undefined
   const [comments, lines, reviews] = await Promise.all([
     read(`repos/${repo}/issues/${number}/comments?per_page=100&since=${since}`),
     pull ? read(`repos/${repo}/pulls/${number}/comments?per_page=100&since=${since}`) : [],
@@ -244,6 +254,7 @@ async function readIssue(gh: GhRunner, account: string, { repo, number }: Subjec
   ])
   return {
     on: { repo, number, url: text(thread['html_url']) ?? `https://github.com/${repo}/issues/${number}`, kind: pull ? 'pull request' : 'issue' },
+    ...(openedAt !== undefined ? { openedAt } : {}),
     words: [
       [thread, { opened: true }],
       ...comments.map((node): [Node, Partial<Word>] => [node, {}]),
@@ -359,9 +370,7 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
       return [{ id, by, body, at, url, call: named(prose(body), [account]).length > 0, ...kind }]
     })
     if (words.length === 0) continue
-    // The runs the account's comments there name as theirs: a session that commented on the thread is on it.
-    const linked = async (): Promise<string[]> => (await read.own()).flatMap(sessionsLinked)
-    const { left, kept } = await hear(account, gh, on, words, context[on.url] ?? [], sessionOf(on, account, cards, deps, linked), deps, log)
+    const { left, kept } = await hear(account, gh, on, words, context[on.url] ?? [], sessionOf(read, account, cards, deps), deps, log)
     if (kept.length > 0) context[on.url] = kept
     else delete context[on.url]
     for (const word of words) if (!left.includes(word)) heard.add(word.id)
@@ -438,15 +447,40 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
 /**
  * The thread's session as `account`, a run of this machine in any project or none: the newest one
  * started for the thread, or whose pull request it is, else the newest one a comment of the
- * account's there names as its writer (read only then). None for a thread no session is on.
+ * account's there names as its writer (read only then), else the one that opened it by its log
+ * ({@link openerOf}). None for a thread no session is on.
  */
-async function sessionOf(on: Heard, account: string, cards: readonly PlacedRun[], deps: UnheardDeps, linked: () => Promise<string[]>): Promise<PlacedRun | undefined> {
+async function sessionOf({ on, own, openedAt }: Read, account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<PlacedRun | undefined> {
   const runsAs = deps.runsAs?.()
   const mine = cards.filter(({ card }) => card.caller?.['host'] === deps.host && sameLogin(card.caller?.['gitAccount'] ?? runsAs, account))
   const newest = (of: PlacedRun[]): PlacedRun | undefined => [...of].sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
   const url = on.url.toLowerCase()
   const its = newest(mine.filter(({ card }) => (typeof card.caller?.['for'] === 'string' && card.caller['for'].toLowerCase() === url) || prsOf(card).includes(url)))
   if (its !== undefined) return its
-  const named = new Set(await linked().catch((): string[] => []))
-  return named.size > 0 ? newest(mine.filter(({ card }) => named.has(card.id))) : undefined
+  const linked = new Set(await own().then(bodies => bodies.flatMap(sessionsLinked), (): string[] => []))
+  return newest(mine.filter(({ card }) => linked.has(card.id))) ?? (openedAt !== undefined ? openerOf(on.url, openedAt, mine, deps) : undefined)
+}
+
+/**
+ * The run of `runs` that opened the pull request at `url` with another tool than `github open`,
+ * which would have put it on its record: of those at work when it was opened, the one whose agent
+ * named its address first, right after. What a run was told does not count: a person may give any
+ * session the address.
+ */
+async function openerOf(url: string, openedAt: string, runs: readonly PlacedRun[], deps: UnheardDeps): Promise<PlacedRun | undefined> {
+  const opened = Date.parse(openedAt)
+  const atWork = runs.filter(({ card }) => Date.parse(card.startedAt) <= opened + SLACK_MS && (card.status === 'running' || card.endedAt === undefined || Date.parse(card.endedAt) >= opened - SLACK_MS))
+  const named = await Promise.all(atWork.map(async run => ({ run, at: namedAt(await deps.diary(run).catch(() => []), url) })))
+  return named.filter(({ at }) => at <= opened + NAMED_WITHIN_MS).sort((a, b) => a.at - b.at)[0]?.run
+}
+
+/** The lines of a run's log that are its agent's: what it wrote, what it called, and what the call gave back. */
+const AGENTS_LINES = new Set(['said', 'action', 'output'])
+
+/** When a run's agent first named the pull request at `url`, by its log; never: infinity. */
+function namedAt(diary: readonly AnyDiaryLine[], url: string): number {
+  // Not `/pull/2` in `/pull/20`.
+  const address = new RegExp(`${url.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\d)`, 'i')
+  const line = diary.find(line => AGENTS_LINES.has(line.kind) && typeof line['at'] === 'string' && address.test(JSON.stringify(line)))
+  return line !== undefined ? Date.parse(line['at'] as string) : Infinity
 }
