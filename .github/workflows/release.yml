@@ -67,7 +67,7 @@ jobs:
         run: pnpm install
       - if: steps.pick.outputs.sha != ''
         run: pnpm build
-      # The name is all that `pnpm release:init`'s screen (`gh run watch`) shows of the wait (#3029).
+      # The name is all that the run's page, and `gh run watch`, show of the wait (#3029).
       - if: steps.pick.outputs.sha != ''
         name: Publish to npm (usually 10 to 20 minutes, mostly waiting for npm)
         id: release
