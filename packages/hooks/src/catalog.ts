@@ -1,5 +1,5 @@
 import { MODULE_NAME } from './module.js'
-import { contextPickOf, installedPicksOf, type AgentDriverOptions, type RunOptions, type WorksIn } from './run.js'
+import { contextPickOf, installedPicksOf, type AgentDriverOptions, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
@@ -303,7 +303,7 @@ export function isBranchName(value: unknown): value is string {
  */
 export type StartFrom = { kind: 'local' } | { kind: 'published'; branch: string } | { kind: 'branch'; branch: string }
 
-/** The cap on the projects {@link START_FROM} and {@link WORKS_IN} keep, so a hand-edited file cannot bloat. */
+/** The cap on the projects {@link START_FROM} keeps, so a hand-edited file cannot bloat. */
 const START_FROM_LIMIT = 200
 
 /**
@@ -325,24 +325,6 @@ export const START_FROM = defineSetting<Record<string, StartFrom>>({
       if ((pick['kind'] === 'published' || pick['kind'] === 'branch') && isBranchName(pick['branch'])) return [[id, { kind: pick['kind'], branch: pick['branch'] }]]
       return []
     })
-    return Object.fromEntries(picks.slice(0, START_FROM_LIMIT))
-  },
-})
-
-/**
- * git-branches': where the next sessions of a project started from the dashboard on this computer
- * work, as picked in the message box's menu, by the project's id: in the project's own folder, or on
- * a branch of their own. A project with none is worked on in its folder, unless what its sessions do
- * when they finish takes a branch.
- */
-export const WORKS_IN = defineSetting<Record<string, WorksIn>>({
-  key: 'git-branches.worksIn',
-  scope: 'computer',
-  perPerson: true,
-  default: {},
-  parse: value => {
-    if (!isMap(value)) return undefined
-    const picks = Object.entries(value).flatMap(([id, pick]): [string, WorksIn][] => (id !== '' && (pick === 'folder' || pick === 'branch') ? [[id, pick]] : []))
     return Object.fromEntries(picks.slice(0, START_FROM_LIMIT))
   },
 })

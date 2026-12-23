@@ -63,7 +63,7 @@ export function StartControl(props: UiComposerControlProps) {
   if (props.in === 'session') return props.projectId !== undefined ? <StartedFrom projectId={props.projectId} agentId={props.agentId} /> : null
   const repos = props.options['git-branches']?.repos ?? []
   // In the project's own folder a session is on the branch the folder has out: it starts from none.
-  const inFolder = props.worksIn?.place === 'folder'
+  const inFolder = props.worksIn === 'folder'
   if (repos.length > 0) return <BranchesMenu projectId={props.projectId} inFolder={inFolder} options={props.options} onChange={props.onChange} busy={props.busy} />
   return props.projectId !== undefined && !inFolder ? <StartFromMenu projectId={props.projectId} busy={props.busy} /> : null
 }

@@ -15,8 +15,13 @@ import type { Publish, WorksIn } from '@openagt/hooks'
 /** A level: commit the work, and from there push the branch, open its pull request, or open it set to merge once its checks pass. */
 export type PublishLevel = Publish
 
-/** What the Auto menu can pick, in its order: nothing, then each level, each going further than the one before. Spelled here, not imported: the dashboard's bundle takes no value from the hooks' Node entry. */
-export const PUBLISH_PICKS = ['nothing', 'commit', 'branch', 'pr', 'merge'] as const satisfies readonly ('nothing' | Publish)[]
+/**
+ * What the Auto menu can pick, in its order: the project's folder, nothing, then each level, each going further than the
+ * one before. `folder` works in the project's own folder and hands the run no level, where that is offered (a project's
+ * session started from the dashboard on this computer); `nothing` is the same no level, on a branch of its own, where it
+ * is not. Spelled here, not imported: the dashboard's bundle takes no value from the hooks' Node entry.
+ */
+export const PUBLISH_PICKS = ['folder', 'nothing', 'commit', 'branch', 'pr', 'merge'] as const satisfies readonly ('folder' | 'nothing' | Publish)[]
 
 /** A pick of the Auto menu. */
 export type PublishPick = (typeof PUBLISH_PICKS)[number]
@@ -30,14 +35,19 @@ export function publishes(pick: PublishPick | undefined): boolean {
   return pick === 'branch' || pick === 'pr' || pick === 'merge'
 }
 
+/** Whether a pick takes a branch of its own: every level does, from Commit on; the project's folder and Off take none. */
+export function takesBranch(pick: PublishPick | undefined): boolean {
+  return pick !== undefined && pick !== 'folder' && pick !== 'nothing'
+}
+
 /**
- * The pick a run starts at where it works. On a branch of its own: the one saved, Commit until a
- * person saves one, which pushes nothing. In the project's own folder: Off, unless Commit was
- * picked, since what publishes takes a branch.
+ * The pick a run starts at where it works. In the project's own folder: the folder. On a branch of
+ * its own: the one saved, Commit until a person saves one, which pushes nothing; Off for the folder
+ * saved where the folder is not offered.
  */
 export function pickWhere(saved: PublishPick | undefined, place: WorksIn): PublishPick {
-  if (place === 'folder') return saved === 'commit' ? 'commit' : 'nothing'
-  return saved ?? 'commit'
+  if (place === 'folder') return 'folder'
+  return saved === 'folder' ? 'nothing' : (saved ?? 'commit')
 }
 
 /**
@@ -51,13 +61,14 @@ export function pickIn(saved: PublishPick | undefined, offered: readonly Publish
   return [...offered].reverse().find(pick => PUBLISH_PICKS.indexOf(pick) <= reach) ?? 'nothing'
 }
 
-/** The level a pick hands the run; none for Off. */
+/** The level a pick hands the run; none for the project's folder and Off. */
 export function publishLevelOf(pick: PublishPick): PublishLevel | undefined {
-  return pick === 'nothing' ? undefined : pick
+  return pick === 'folder' || pick === 'nothing' ? undefined : pick
 }
 
 /** Each pick by the name the session box's "When it finishes" gives it: what a session's log says it was set to. */
 export const PUBLISH_PICK_LABELS: Readonly<Record<PublishPick, string>> = {
+  folder: 'Project’s folder',
   nothing: 'Off',
   commit: 'Commit',
   branch: 'Publish branch',

@@ -117,15 +117,6 @@ export interface GithubOptions {
 /** Where a run of a project works: the project's own folder, or a checkout and a branch of its own. */
 export type WorksIn = 'folder' | 'branch'
 
-/** Where the run a launcher's picks start would work. */
-export interface WorkPlace {
-  place: WorksIn
-  /** Why the run gets a branch of its own whatever is picked, in words for the person: there is no choice then. */
-  why?: string
-  /** How many other sessions are at work in the project's folder now; absent for none. */
-  others?: number
-}
-
 /** Whether a run on these options works in the project's own folder ({@link GitBranchesOptions.worksIn}): it has no branch, and publishes nothing. */
 export function worksInFolder(options: RunOptions | undefined): boolean {
   return options?.['git-branches']?.worksIn === 'folder'

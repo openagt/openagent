@@ -72,7 +72,7 @@ describe("the launcher's start", () => {
   })
 
   test('a session in the project’s folder starts from no branch: no chip, and nothing asked', async () => {
-    const { container } = renderWithHost(<StartControl in="launcher" projectId="p1" options={{}} onChange={() => {}} busy={false} say={() => {}} worksIn={{ place: 'folder' }} />, host)
+    const { container } = renderWithHost(<StartControl in="launcher" projectId="p1" options={{}} onChange={() => {}} busy={false} say={() => {}} worksIn="folder" />, host)
     await new Promise(resolve => setTimeout(resolve, 30))
     expect(container.textContent).toBe('')
     expect(call).not.toHaveBeenCalled()

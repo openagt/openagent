@@ -193,8 +193,8 @@ test("a letter typed on the launcher's branch picker starts its search and picks
     const answer = (output: unknown) => ({ contentType: 'application/json', body: JSON.stringify({ ret: { ok: true, output } }) })
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
-    // Only a session on a branch of its own starts from one.
-    await demo().call('sendWorksIn', demo().project.id, 'branch')
+    // Only a session on a branch of its own starts from one: Commit takes one.
+    await demo().call('patchPreferences', { publish: 'commit' })
     await page.reload()
     await openBoxMenu(page)
     await page.getByLabel('The agent starts from', { exact: true }).waitFor()

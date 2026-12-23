@@ -5,7 +5,7 @@
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorkPlace, WorksIn } from './run.js'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from './run.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -330,10 +330,8 @@ export interface UiComposerControlProps {
   options: RunOptions
   /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
   recorded?: RunOptions
-  /** In the launcher: where the run these picks start would work, once read; none where there is nothing to say of it (no project, another host). */
-  worksIn?: WorkPlace
-  /** In the launcher: where every next session of the project works. */
-  pickWorksIn?(place: WorksIn): void
+  /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project, another host). */
+  worksIn?: WorksIn
   /** Change the options picked, whole: the next run's, the next message's in a session's box, the profile's in its editor. */
   onChange(options: RunOptions): void
   /** A start or a send is under way: the control takes no pick. */

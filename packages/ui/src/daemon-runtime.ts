@@ -92,7 +92,7 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     if (!projectCwd) return { ok: false, error: `unknown project: ${targetProjectId}` }
     // A session on this computer works in the project's own folder, or on a branch of its own (`works-in.ts`); on another host, on a branch.
     const here = options.host === undefined || options.host === host.id
-    const place = (!noProject && here ? (await worksInOf(targetProjectId ?? homeId, options.options ?? {}, options.publish, await distributionSettings(env)))?.place : undefined) ?? 'branch'
+    const place = (!noProject && here ? (await worksInOf(options.options ?? {}, options.publish, await distributionSettings(env)))?.place : undefined) ?? 'branch'
     // With none saved, a run on a branch of its own commits its work and pushes nothing, and one in
     // the project's folder leaves its changes there; how far the project lets a pick go is its host's to say. With no project the level is for the session's copies of
     // repos: the pick as sent, none when there is none.

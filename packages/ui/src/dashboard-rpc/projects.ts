@@ -1,9 +1,9 @@
 import { contextHost, contextOtherHosts, contextProjectState, contextProjects, contextRuns, contextStartedIn, resolveProjectPath } from './context.js'
 import { distributionSettings, projectRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
-import { repositoryAddress, worksInFolder, WORKS_IN, type RunOptions, type WorkPlace, type WorksIn } from '@openagt/hooks'
+import { repositoryAddress, worksInFolder, type RunOptions } from '@openagt/hooks'
 import { isPublishPick, type PublishPick } from '../publish-levels.js'
-import { worksInOf } from '../works-in.js'
+import { worksInOf, type WorkPlace } from '../works-in.js'
 import type { StartReadiness } from '../start-readiness.js'
 import { isRunOptions } from '../daemon-runtime.js'
 import { SESSIONS_ID } from '../project-address.js'
@@ -71,19 +71,11 @@ export async function onWorksIn(projectId: string, options?: RunOptions, publish
   const path = projectId === SESSIONS_ID ? undefined : await resolveProjectPath(projectId)
   if (!path) return null
   const [worksIn, runs] = await Promise.all([
-    worksInOf(projectId, isRunOptions(options) ? options : {}, isPublishPick(publish) ? publish : undefined, await distributionSettings()),
+    worksInOf(isRunOptions(options) ? options : {}, isPublishPick(publish) ? publish : undefined, await distributionSettings()),
     contextRuns({ id: projectId, name: projectId, path }).catch(() => []),
   ])
   const others = runs.filter(run => run.status === 'running' && worksInFolder(run.options)).length
   return worksIn ? { ...worksIn, ...(others > 0 ? { others } : {}) } : null
-}
-
-/** Pick where the next sessions of the project started on this computer work. */
-export async function sendWorksIn(projectId: string, place: WorksIn): Promise<{ ok: boolean }> {
-  if (projectId === SESSIONS_ID || !(await resolveProjectPath(projectId)) || (place !== 'folder' && place !== 'branch')) return { ok: false }
-  const settings = await distributionSettings()
-  await settings.set(WORKS_IN, { ...(await settings.get(WORKS_IN)), [projectId]: place })
-  return { ok: true }
 }
 
 /** A host a run may be picked to run on beside this computer's (`run.host`, #2394): its id, and its name in the "Run on" menu. */

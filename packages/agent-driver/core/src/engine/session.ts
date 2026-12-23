@@ -66,8 +66,9 @@ const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
 /**
  * Commit, in the project's own folder (`RunMark.inFolder`), where the person's uncommitted changes are
- * too: only the run's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). No other
- * level reaches such a run: what publishes takes a branch of its own.
+ * too: only the run's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). The
+ * dashboard hands such a run no level, every one taking a branch of its own there; one that is
+ * handed Commit all the same never commits the person's changes.
  */
 export const IN_FOLDER_COMMIT_LINE = `${COMMIT_OPENING}, on the branch the folder is on: the changes you made, and none of the person's.`
 

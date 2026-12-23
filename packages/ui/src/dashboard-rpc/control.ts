@@ -14,7 +14,7 @@ import type {
   StartAgentResult,
 } from '../dashboard/types.js'
 import type { Preferences } from '../registry.js'
-import { isPublishPick, pickedAct, publishes, type PublishPick } from '../publish-levels.js'
+import { isPublishPick, pickedAct, takesBranch, type PublishPick } from '../publish-levels.js'
 import { callerPerson } from '../team/caller.js'
 import { byField, worksInFolder } from '@openagt/hooks'
 
@@ -63,7 +63,8 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   const files = sent?.files ?? []
   // A call that names how it is sent and no level passes the level as nothing.
   const level = publish ?? undefined
-  if (level !== undefined && !isPublishPick(level)) return { ok: false, error: 'unknown publish level' }
+  // Where a session works is its Start's: none moves into the project's folder, nor out of it.
+  if (level !== undefined && (!isPublishPick(level) || level === 'folder')) return { ok: false, error: 'unknown publish level' }
   const options = sent?.options
   // The session's options whole, as its box holds them: a level a session was started with (`publish`) goes too.
   if (options !== undefined && !isRunOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
@@ -73,8 +74,8 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   if (!cwd || !agentId || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
   const elsewhere = await startedElsewhere(projectId, agentId)
   if (elsewhere) return elsewhere
-  // Publishing pushes the run's own branch: one that works in the project's folder has only the person's.
-  if (publishes(level) && worksInFolder((await contextRun(projectId, agentId))?.options)) return { ok: false, error: 'This session works in the project’s folder: publishing takes a session on a branch of its own.' }
+  // Every level, Commit on, is for a run's own branch: one that works in the project's folder has only the person's.
+  if (takesBranch(level) && worksInFolder((await contextRun(projectId, agentId))?.options)) return { ok: false, error: 'This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.' }
   // Who sent it goes with it, and who changed the session's "When it finishes" with it goes in its log.
   const by = callerPerson()
   if (level !== undefined) await noteOnRun(projectId, cwd, agentId, { act: pickedAct(level), ...byField(by) })

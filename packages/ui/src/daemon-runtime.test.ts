@@ -133,8 +133,11 @@ test("a Start hands its host the Auto level picked, which goes as far as the pro
     // A level that publishes is never handed to a run in the project's folder: it would push the person's branch.
     await runtime.onStart('Fix it', { publish: 'pr', options: { 'git-branches': { worksIn: 'folder' } } })
     assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } })
+    // Commit takes a branch of its own; the project's folder saved is the folder, with no level.
     await runtime.onStart('Fix it', { publish: 'commit' })
-    assert.deepEqual(lastStart(host).options, { publish: 'commit', 'git-branches': { worksIn: 'folder' } })
+    assert.deepEqual(lastStart(host).options, { publish: 'commit' })
+    await runtime.onStart('Fix it', { publish: 'folder' })
+    assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } })
     // Off is a pick: the run is given no level.
     await runtime.onStart('Fix it', { publish: 'nothing' })
     assert.equal(level(), undefined, 'Off saved: no level')

@@ -45,8 +45,8 @@ test('a changed SVG with no size of its own and a changed PNG each show their Be
   git(demo().project.cwd, 'add', '-A')
   git(demo().project.cwd, 'commit', '-qm', 'favicon and banner')
   await flow('changed-images', async page => {
-    // On a branch of its own: what this looks at is its checkout.
-    await demo().call('sendWorksIn', demo().project.id, 'branch')
+    // On a branch of its own, Commit picked: what this looks at is its checkout.
+    await demo().call('patchPreferences', { publish: 'commit' })
     await page.reload()
     await start(page, 'commit the new colours')
     const run = await runIn('commit the new colours', ['done'])

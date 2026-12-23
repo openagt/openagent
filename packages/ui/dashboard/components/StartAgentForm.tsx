@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
-import type { Attention, RunOptions, WorksIn } from '@openagt/hooks'
+import type { Attention, RunOptions } from '@openagt/hooks'
 import type { ProjectSummary, PublishPick } from '../../src/index.js'
 import { onStartCheck } from '../rpc/projects.js'
-import { publishes } from '../../src/client.js'
 import { useWorksIn } from '../lib/use-works-in.js'
 import { usePreferences, updatePreferences } from '../lib/preferences.js'
 import { hostTarget, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
@@ -16,7 +15,7 @@ import { useLoaded } from '../lib/use-async.js'
 import { promptWithContext } from '../lib/use-context-set.js'
 import { keepDraft, keepDraftAttachments, stashPendingDraft } from '../lib/draft-handoff.js'
 import { splitAttachments } from '../lib/attachments.js'
-import { AutoMenu, autoCovers, autoPickIn, autoSaid, useAutoLevels } from './AutoMenu.js'
+import { AutoMenu, autoPickIn, autoSaid, levelsWithFolder, useAutoLevels } from './AutoMenu.js'
 import { Button } from './ui/button.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -46,12 +45,12 @@ import { RunSetupSteps, attentionKey } from './Attention.js'
 // module's list), the coding agent, its model and effort, and the session's setup, every pick the
 // modules' (`composer.control`), which go with the Start in its run options, and "Runs on", where
 // the Start goes. The form adds its own row to the setup, "When it finishes": what the agent does
-// by itself then (the Auto level): Off, then the levels the modules offer (`composer.auto`), then
-// Open PR and Merge on green where the project has a git host. The level goes with the Start; Off
-// sends none. Until the person picks, the row shows the pick the daemon will start the run at:
-// Off in the project's folder, Commit on a branch of its own, which pushes nothing. Saved, so the
-// pick holds for every next run. Where the session works ("Works in", git-branches' row) goes with
-// it: a level that publishes takes a branch of its own, and the last of the two picked wins.
+// by itself then (the Auto level): Off, or the project's own folder in its place where the session
+// can work there (#2963), then the levels the modules offer (`composer.auto`), then Open PR and
+// Merge on green where the project has a git host. The level goes with the Start; Off and the folder
+// send none. Until the person picks, the row shows the pick the daemon will start the run at: the
+// project's folder where it is offered, else Commit on a branch of its own, which pushes nothing.
+// Saved, so the pick holds for every next run. Every level from Commit on takes a branch of its own.
 // With no project (`SESSIONS_ID`), the run starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
 // it has no files of a project's to point at.
@@ -122,13 +121,11 @@ export function StartAgentForm({
   const [fixed, setFixed] = useState(0)
   // Where the run would work, as the daemon will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
   // is asked about the run: what stops one on a branch of its own (no account to publish as) may not stop this one.
-  const { worksIn, pickWorksIn } = useWorksIn(noProject || host ? null : projectId, options, preferences.publish)
+  const worksIn = useWorksIn(noProject || host ? null : projectId, options, preferences.publish)
   const place = worksIn?.place
-  // Picked for the project's next sessions, this one too, whatever was picked for this one alone.
-  const pickPlace = (next: WorksIn) => {
-    setOptions(({ 'git-branches': { worksIn: _alone, ...branches } = {}, ...others }) => (Object.keys(branches).length > 0 ? { ...others, 'git-branches': branches } : others))
-    pickWorksIn(next)
-  }
+  // The project's own folder is the first pick of "When it finishes" where the session can have it: a project's, on this
+  // computer, with nothing picked that takes a branch of its own (`why`). While that is read, as it is most often.
+  const folderOffered = !noProject && !host && worksIn !== null && worksIn?.why === undefined
   const asked: RunOptions = place === 'folder' ? { ...options, 'git-branches': { ...options['git-branches'], worksIn: place } } : options
   const placed = worksIn !== undefined
   const attention = useAttention(projectId, host || !placed ? undefined : asked, fixed)
@@ -138,13 +135,11 @@ export function StartAgentForm({
   // module tells its levels by. With no project the level is for the session's copies of repos,
   // whatever host each is on: every level is offered.
   const autoProject = !noProject && launcher ? { id: projectId, name: projectName ?? projectId, ...(remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
-  const levels = useAutoLevels(projectId, autoProject)
+  const moduleLevels = useAutoLevels(projectId, autoProject)
+  const levels = folderOffered ? levelsWithFolder(moduleLevels) : moduleLevels
   const publishPick = autoPickIn(preferences.publish, levels, place)
-  const pickPublish = (pick: PublishPick) => {
-    updatePreferences({ publish: pick })
-    // One that publishes takes a branch; any other leaves the session where it works.
-    if (place !== undefined && (place === 'branch' || publishes(pick))) pickPlace('branch')
-  }
+  // Saved for every next session: a level from Commit on takes a branch of its own, the folder none (`works-in.ts`).
+  const pickPublish = (pick: PublishPick) => updatePreferences({ publish: pick })
 
   // Asked again at each change of the picks, and once what the modules said would stop the run is
   // fixed: the host's own check says what is still in the way. Not as the modules' word first comes
@@ -218,13 +213,13 @@ export function StartAgentForm({
         files={files}
         addContext={addContext}
         removeContext={removeContext}
-        controlBox={{ in: 'launcher', projectId, options, onChange: setOptions, worksIn: worksIn ?? undefined, pickWorksIn: pickPlace, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
+        controlBox={{ in: 'launcher', projectId, options, onChange: setOptions, worksIn: place, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
         // The form's row of the menu's "This session", after the modules': what becomes of the work.
         setup={{
           said: setupSaid,
           lines: (
             <>
-              <AutoMenu publish={publishPick} levels={levels} onPublish={pickPublish} covers={autoCovers(noProject)} />
+              <AutoMenu publish={publishPick} levels={levels} onPublish={pickPublish} note={worksIn?.why} />
             </>
           ),
         }}
@@ -266,8 +261,8 @@ export function StartAgentForm({
                   <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
                   {worksIn.others === 1 ? 'Another session is working in the project’s folder.' : `${worksIn.others} other sessions are working in the project’s folder.`}
                 </span>
-                <Button type="button" size="sm" variant="outline" className="max-md:h-11" disabled={busy} onClick={() => setOptions(had => ({ ...had, 'git-branches': { ...had['git-branches'], worksIn: 'branch' } }))}>
-                  Use its own branch
+                <Button type="button" size="sm" variant="outline" className="max-md:h-11" disabled={busy} onClick={() => pickPublish('commit')}>
+                  Commit on its own branch
                 </Button>
               </div>
             )}

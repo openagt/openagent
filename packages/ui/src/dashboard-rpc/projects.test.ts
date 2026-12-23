@@ -10,7 +10,7 @@ import type { RunHost, RunSummary } from '@openagt/hooks'
 import { fakeHost } from '@openagt/hooks/testing'
 import type { ProjectState } from '../project-state.js'
 import { provideTestContext } from './test-context.js'
-import { onCommands, onProjects, onRunHosts, onStartCheck, onWorksIn, sendWorksIn } from './projects.js'
+import { onCommands, onProjects, onRunHosts, onStartCheck, onWorksIn } from './projects.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 // Against the real registry, pointed at a temp $XDG_CONFIG_HOME so the user's own is never touched.
@@ -123,7 +123,7 @@ test('"Run on" offers the hosts beside this computer of the modules on in a proj
   }
 })
 
-test("where the project's next session works is read as the Start decides it, with how many sessions are at work in the project's folder, and picked for the project's next ones (#2963)", async () => {
+test("where the project's next session works is read as the Start decides it, with how many sessions are at work in the project's folder (#2963)", async () => {
   const { restore } = await registered()
   try {
     const at = '2026-12-20T10:00:00.000Z'
@@ -136,10 +136,8 @@ test("where the project's next session works is read as the Start decides it, wi
     runs = [run('2026-12-20T10-00-00-000Z', 'running'), run('2026-12-20T10-01-00-000Z', 'done', 'folder'), run('2026-12-20T10-02-00-000Z', 'running', 'folder')]
     assert.deepEqual(await onWorksIn(id), { place: 'folder', others: 1 })
     assert.deepEqual(await onWorksIn(id, {}, 'pr'), { place: 'branch', others: 1 })
-    assert.deepEqual(await sendWorksIn(id, 'branch'), { ok: true })
-    assert.equal((await onWorksIn(id))?.place, 'branch')
-    assert.deepEqual(await sendWorksIn(id, 'elsewhere' as never), { ok: false })
-    assert.deepEqual(await sendWorksIn('nowhere-1', 'branch'), { ok: false })
+    assert.deepEqual(await onWorksIn(id, {}, 'commit'), { place: 'branch', others: 1 })
+    assert.equal(await onWorksIn('nowhere-1'), null)
     assert.equal(await onWorksIn(SESSIONS_ID), null, 'a session with no project has a folder of its own')
   } finally {
     await restore()

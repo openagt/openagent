@@ -5,17 +5,17 @@ import { needsChrome, smoke } from './smoke.js'
 
 // Where a session works (#2963), in a real browser (smoke.ts): a session started as the launcher
 // stands edits the project's own folder, and its page says what is uncommitted there until it is
-// committed; one on a branch of its own is a press away.
+// committed; one on a branch of its own is a press away: "When it finishes" at Commit.
 
 const { demo, flow, start, runIn } = smoke()
 
-test("a session started with nothing picked works in the project's folder, says what it left there, and nothing once it is committed; a second one is told of the first and gets its own branch at a press", needsChrome, async () => {
+test("a session started with nothing picked works in the project's folder, says what it left there, and nothing once it is committed; a second one is told of the first and gets its own branch at a press, Commit", needsChrome, async () => {
   const cwd = demo().project.cwd
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' })
   await flow('works-in', async page => {
     await page.getByRole('button', { name: /^Session setup/ }).click()
-    const place = page.getByRole('radiogroup', { name: 'Works in' })
-    assert.equal(await place.getByRole('radio', { name: 'Project’s folder' }).getAttribute('aria-checked'), 'true')
+    const finishes = page.getByRole('radiogroup', { name: 'When it finishes' })
+    assert.equal(await finishes.getByRole('radio', { name: 'Project’s folder' }).getAttribute('aria-checked'), 'true')
     await page.keyboard.press('Escape')
     await start(page, 'edit the readme')
     await runIn('edit the readme', ['done'])
@@ -36,7 +36,7 @@ test("a session started with nothing picked works in the project's folder, says 
     await runIn('hold in the folder', ['running'])
     await page.goto(`${demo().url}/${demo().project.id}/new`)
     await page.getByText('Another session is working in the project’s folder.').waitFor()
-    await page.getByRole('button', { name: 'Use its own branch' }).click()
+    await page.getByRole('button', { name: 'Commit on its own branch' }).click()
     await page.getByText('Another session is working in the project’s folder.').waitFor({ state: 'detached' })
     await start(page, 'commit on a branch')
     const own = await runIn('commit on a branch', ['done'])
