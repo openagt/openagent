@@ -1,7 +1,6 @@
 import { nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
 import { PICKED_PROFILE, PROFILES, isSkillName, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import type { UiCommand } from '@openagt/hooks/ui'
 import { parseSkillAddress } from './fetch-skill.js'
 import { INSTALLED_SKILLS, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type Updated } from './installed.js'
 import { projectSkillNames } from './left-out.js'
@@ -168,12 +167,19 @@ export const switchSkill = act(async (host: RpcHost, { name, on }: { name?: unkn
   return switchOn(name, on, host.settings)
 })
 
+/** A project's command skill: what is typed after the slash, what it does, and the branch it has yet to reach when a run started now would not have it. */
+export interface ProjectCommand {
+  name: string
+  description?: string
+  waiting?: string
+}
+
 /** The command skills available to a new session, read from origin's main when there is one. */
-export const commands = read(async (host: RpcHost, _input: object): Promise<UiCommand[]> => {
+export const commands = read(async (host: RpcHost, _input: object): Promise<ProjectCommand[]> => {
   if (!(await host.project())) return []
   const ref = await launcherMain(host)
   const skills = await readProjectSkills(host.root, ref)
-  const listed = skills.filter(skill => skill.command).map(({ name, description }): UiCommand => ({ name, ...(description !== undefined ? { description } : {}) }))
+  const listed = skills.filter(skill => skill.command).map(({ name, description }): ProjectCommand => ({ name, ...(description !== undefined ? { description } : {}) }))
   if (ref !== undefined || listed.length === 0) return listed
   const start = await startBranch(host.root)
   if (!start) return listed

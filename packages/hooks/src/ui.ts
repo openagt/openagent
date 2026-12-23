@@ -249,16 +249,23 @@ export interface UiMessageProps extends UiRunProps {
   at?: string
 }
 
-/** A prompt a person saved, as the message box offers it: its menus list it, and a pick loads its text into the box. */
-export interface UiPrompt {
-  /** Which prompt this is among the module's own: what deleting it names. */
+/** An entry of the message box's `/` menu and its Commands menu: a pick puts its text in the box. */
+export interface UiMenuEntry {
+  /** Which entry this is among the module's own: what deleting it names. */
   id: string
-  /** Its name, as the menus list it. */
+  /** Its name, as the menus list it and as it is typed to find it: a command's with its slash ("/deploy"). */
   label: string
-  /** What it loads into the box, word for word. */
+  /** What a pick puts in the box, word for word: a command's ends in a space, for what is typed after it. */
   text: string
-  /** Whose it is, as the menus group it: "Your saved prompts". */
-  group: string
+  /** What the Commands menu lists it under: "Your saved prompts"; its commands when unsaid. */
+  group?: string
+  /** What it does, in a sentence: said in its hover. */
+  description?: string
+  /**
+   * The branch it has yet to reach, by name, when a run started now would not have it: the `/`
+   * menu leaves it out, and the Commands menu says it waits.
+   */
+  waiting?: string
 }
 
 /** What the panel that saves a prompt is given: the box's project, what the box holds, and how it says it is done. */
@@ -561,22 +568,6 @@ export interface ViewPlaces {
    * (`SetupRows`).
    */
   'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
-  /**
-   * Prompts a person saved, which the message box offers in its `/` menu and its Commands menu,
-   * each loading its text into the box. The view is the panel that saves what the box holds as
-   * one: the first module's, which the menus' "Save prompt…" opens.
-   */
-  'composer.prompts': {
-    entry: {
-      /** Which entry this is among the module's own, for the shell's key. */
-      id: string
-      /** The prompts the box offers in the project `projectId`, in the order the menus list them. */
-      list(host: UiHost, projectId: string): Promise<UiPrompt[]>
-      /** Delete one of them, by its id. */
-      remove(host: UiHost, projectId: string, id: string): Promise<UiActionResult>
-    }
-    props: UiPromptSaveProps
-  }
   /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
@@ -788,12 +779,16 @@ export interface OptionPlaces {
     src(name: string): string
   }
   /**
-   * The commands the message box offers in its `/` menu and its Commands menu: a module's, in the
-   * project the box is in, none for a session with no project. A pick puts `/<name> ` in the box.
+   * Entries of the message box's `/` menu and its Commands menu, each putting its text in the box:
+   * a project's commands (skills'), the prompts a person saved (saved-prompts').
    */
-  'composer.commands': {
-    /** The commands it offers in the project `projectId` now, in the order the menus list them. */
-    list(host: UiHost, projectId: string): Promise<UiCommand[]>
+  'composer.menu': {
+    /** The entries it offers now in the project `projectId`, or in a session with no project where the module is on there, in the order the menus list them. */
+    list(host: UiHost, projectId: string): Promise<UiMenuEntry[]>
+    /** Delete one of them, by its id: each of the module's entries then has the press. */
+    remove?(host: UiHost, projectId: string, id: string): Promise<UiActionResult>
+    /** The panel that saves what the box holds as an entry: the first module's that has one, which the menus' "Save prompt…" opens. */
+    Save?: ComponentType<UiPromptSaveProps>
   }
   /**
    * Where a reference in a session's chat leads: `#12`, the issue or pull request of that number at
@@ -843,19 +838,6 @@ export interface UiAddProjectProps {
   /** It is a project now: its folder on this computer. */
   onAdded: (path: string) => void
   onClose: () => void
-}
-
-/** A command the message box offers: typed after the slash, and what it asks the agent is the command's own. */
-export interface UiCommand {
-  /** What is typed after the slash. */
-  name: string
-  /** What it does, in a sentence: said beside its name. */
-  description?: string
-  /**
-   * The branch it has yet to reach, by name, when a run started now would not have it: the `/`
-   * menu leaves it out, and the Commands menu says it waits.
-   */
-  waiting?: string
 }
 
 /** A repository the project picker offers to add as a project: a folder on this computer, or an address it is cloned from. */

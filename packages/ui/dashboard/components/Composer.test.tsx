@@ -4,10 +4,10 @@ import { createRef } from 'react'
 import type { Preferences } from '../../src/index.js'
 import { resetRunHostsForTest } from '../lib/run-hosts.js'
 import { gear, hoverTooltip, fileStore, imageStore, linePress, openMenu } from '../test-utils.js'
-import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
+import { ModulesContext, mountedOf, type MountedOption, type MountedView } from '../lib/use-modules.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import { Unreachable } from '../lib/rpc.js'
-import type { UiPrompt, UiPromptSaveProps } from '../module/index.js'
+import type { UiMenuEntry, UiPromptSaveProps } from '../module/index.js'
 
 // Preferences are the shared daemon store; stub them so the composer reads a fixed value.
 const updatePreferences = vi.hoisted(() => vi.fn())
@@ -68,7 +68,7 @@ vi.mock('./PromptEditor.js', async () => {
     }, [ready, props.initialText])
     return (
       <div>
-        <input aria-label="prompt" value={held} onChange={e => put(e.target.value)} disabled={props.disabled} data-seed-focus={String(props.initialFocus ?? true)} data-replaced={props.replacedText} data-label={props.label} data-commands={(props.commands ?? []).map((c: { name: string }) => c.name).join(' ')} />
+        <input aria-label="prompt" value={held} onChange={e => put(e.target.value)} disabled={props.disabled} data-seed-focus={String(props.initialFocus ?? true)} data-replaced={props.replacedText} data-label={props.label} data-commands={(props.entries ?? []).map((entry: { label: string }) => entry.label).join(' ')} />
         <button type="button" onClick={() => props.onSubmit()}>
           editor-submit
         </button>
@@ -81,7 +81,7 @@ vi.mock('./PromptEditor.js', async () => {
   return { PromptEditor }
 })
 
-/** The commands the `/` menu offers, as the editor was handed them. */
+/** What the `/` menu offers, as the editor was handed them. */
 const editorCommands = (): string[] => ((screen.getByLabelText('prompt') as HTMLInputElement).dataset.commands ?? '').split(' ').filter(Boolean)
 
 /** What the editor is actually holding, as opposed to what Start would submit. */
@@ -351,11 +351,11 @@ describe('Composer (#721)', () => {
     expect(onPromptChange).toHaveBeenLastCalledWith('hi')
   })
 
-  /** A module offering the project's commands (`composer.commands`): one ready, one waiting to reach the branch runs start from. */
+  /** A module offering the project's commands (`composer.menu`): one ready, one waiting to reach the branch runs start from. */
   function commandsModule() {
-    const list = vi.fn(async () => [{ name: 'work-queue', description: 'Work the agent queue' }, { name: 'ship', waiting: 'main' }])
-    const entry = { place: 'composer.commands' as const, id: 'commands', list, package: '@acme/skills', module: 'skills', projects: ['p1'] }
-    return { list, modules: mountedOf({ options: { 'composer.commands': [entry] } }) }
+    const list = vi.fn(async () => [{ id: 'work-queue', label: '/work-queue', text: '/work-queue ', description: 'Work the agent queue' }, { id: 'ship', label: '/ship', text: '/ship ', waiting: 'main' }])
+    const entry = { place: 'composer.menu' as const, id: 'commands', list, package: '@acme/skills', module: 'skills', projects: ['p1'] }
+    return { list, modules: mountedOf({ options: { 'composer.menu': [entry] } }) }
   }
 
   test("a command a module offers, picked from the menu, loads as its slash line, and what is sent is that line plus the argument typed after it; one still waiting is said so, and the `/` menu leaves it out", async () => {
@@ -369,7 +369,7 @@ describe('Composer (#721)', () => {
       </ModulesContext.Provider>,
     )
     await waitFor(() => expect(list).toHaveBeenCalledWith(expect.objectContaining({ package: '@acme/skills' }), 'p1'))
-    await waitFor(() => expect(editorCommands()).toEqual(['work-queue']))
+    await waitFor(() => expect(editorCommands()).toEqual(['/work-queue']))
     fireEvent.click(screen.getByRole('button', { name: 'Commands' }))
     expect(await screen.findByText('waiting to reach main')).toBeTruthy()
     fireEvent.click(await screen.findByText('/work-queue'))
@@ -381,7 +381,7 @@ describe('Composer (#721)', () => {
   })
 
   /** A module offering saved prompts, as `offered` holds them: deleting one takes it out; its panel saves at a press. */
-  function promptsModule(offered: UiPrompt[], of: Partial<MountedView<'composer.prompts'>> = {}) {
+  function promptsModule(offered: UiMenuEntry[], of: Partial<MountedOption<'composer.menu'>> = {}) {
     const list = vi.fn(async () => offered)
     const remove = vi.fn(async (_host: unknown, _projectId: string, id: string) => {
       offered = offered.filter(prompt => prompt.id !== id)
@@ -396,7 +396,7 @@ describe('Composer (#721)', () => {
         </button>
       )
     }
-    const entry: MountedView<'composer.prompts'> = { place: 'composer.prompts', id: 'saved-prompts', list, remove, View: SavePanel, package: '@openagt/saved-prompts', projects: ['p1'], ...of }
+    const entry: MountedOption<'composer.menu'> = { place: 'composer.menu', id: 'saved-prompts', list, remove, Save: SavePanel, package: '@openagt/saved-prompts', projects: ['p1'], ...of }
     return { entry, list, remove, panels }
   }
 
@@ -408,7 +408,7 @@ describe('Composer (#721)', () => {
     ])
     const onLoaded = vi.fn()
     render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'composer.prompts': [entry] } })}>
+      <ModulesContext.Provider value={mountedOf({ options: { 'composer.menu': [entry] } })}>
         <Composer files={[]} onSubmit={vi.fn()} onLoaded={onLoaded} busy={false} submitLabel="Send" submitBusyLabel="Sending…" />
       </ModulesContext.Provider>,
     )

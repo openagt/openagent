@@ -15,8 +15,11 @@ test("the message box's commands are the project's command skills, as its server
   const [option] = skills.hooks['ui.option'] ?? []
   const listed = [{ name: 'plan', description: 'Plan a ticket' }, { name: 'ship', waiting: 'main' }]
   const call = vi.fn(async (): Promise<ModuleCallResult> => ({ ok: true, output: listed }))
-  expect(option?.place).toBe('composer.commands')
-  if (option?.place !== 'composer.commands') return
-  expect(await option.list(fakeHost('@openagt/skills', { call }), 'p1')).toEqual(listed)
+  expect(option?.place).toBe('composer.menu')
+  if (option?.place !== 'composer.menu') return
+  expect(await option.list(fakeHost('@openagt/skills', { call }), 'p1')).toEqual([
+    { id: 'plan', label: '/plan', text: '/plan ', description: 'Plan a ticket' },
+    { id: 'ship', label: '/ship', text: '/ship ', waiting: 'main' },
+  ])
   expect(call).toHaveBeenCalledWith('p1', 'commands', {})
 })
