@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, DISCUSSION_ASKED_EVERY_MS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -1124,7 +1124,7 @@ test('when nothing changed, a look reads nothing more, but for the whole read ev
     assert.ok(calls.every(c => c[1] !== 'graphql'), 'nearly five minutes on: nothing read yet')
     now += 1
     await look()
-    assert.equal(calls.at(-1)?.[1], 'graphql', 'five minutes on: the whole read, for conflicts, discussions and checks of no workflow')
+    assert.equal(calls.at(-1)?.[1], 'graphql', 'five minutes on: the whole read, for conflicts and checks of no workflow')
     assert.equal(WHOLE_READ_EVERY_MS, 5 * 60_000)
     changed = path => path.includes('/comments?')
     now += 5_000
@@ -1940,6 +1940,65 @@ test("a look lists the discussions changed last, and reads one whole only when i
     updatedAt = '2026-10-19T11:30:00Z'
     await look()
     assert.equal(calls.filter(c => c.includes('number=3869')).length, 2)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("a comment on a discussion is read within half a minute, though nothing else changed on GitHub: a look asks which discussion changed last, every 30 seconds at most, only where the repository has Discussions on; one GitHub cannot answer leaves the look as it was (#3021)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-discussion-asked-'))
+  try {
+    let on = true
+    let updatedAt = BEFORE
+    let replies: Record<string, unknown>[] = []
+    let fails = false
+    let calls: string[][] = []
+    const asks = (args: string[]) => args.at(-1) === lastDiscussionArgs().at(-1)
+    const gh: GhRunner = async args => {
+      calls.push(args)
+      if (args[1] !== 'graphql') {
+        // Nothing the free questions ask about ever changes.
+        if (args.includes('If-None-Match: W/"e1"')) throw new Error('gh: HTTP 304')
+        return 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+      }
+      if (args.at(-1)!.startsWith('query=mutation')) return '{}'
+      if (asks(args) && fails) throw new Error('gh: API rate limit exceeded')
+      if (args.includes('number=3869')) return JSON.stringify({ data: { repository: { discussion: discussion([discussionComment('dani', 'First answer.', BEFORE, 'NONE', 1, replies)], { updatedAt }) } } })
+      const read = answer([], [], {}, on ? [{ number: 3869, updatedAt }] : []) as { data: { repository: Record<string, unknown> } }
+      read.data.repository['hasDiscussionsEnabled'] = on
+      return JSON.stringify(read)
+    }
+    let now = 1_000_000
+    let cache = join(dir, 'replies.json')
+    const look = async (after: number) => {
+      now += after
+      calls = []
+      return who(await listReplies(dir, { gh, host: 'this-box', runs: async () => [], cache, since: SINCE, now: () => now, agents: () => ['brillout-agent'], calledAs: async () => undefined, owedFor: thread => join(dir, 'owed', encodeURIComponent(thread)) }))
+    }
+    const graphql = () => calls.filter(args => args[1] === 'graphql')
+    assert.deepEqual(await look(0), [])
+
+    await look(DISCUSSION_ASKED_EVERY_MS - 1)
+    assert.deepEqual(graphql(), [], 'the whole read listed them less than 30 seconds ago')
+    assert.deepEqual(await look(1), [])
+    assert.deepEqual(graphql(), [lastDiscussionArgs()], 'asked, and none changed: nothing else read')
+    await look(DISCUSSION_ASKED_EVERY_MS - 1)
+    assert.deepEqual(graphql(), [], 'asked less than 30 seconds ago')
+
+    // The comment of #3021: nothing changed on GitHub but the discussion.
+    updatedAt = AFTER
+    replies = [discussionComment('brillout', '@brillout-agent answer', AFTER, 'MEMBER', 3)]
+    fails = true
+    assert.deepEqual(await look(1), [], 'GitHub cannot say: the look goes on without it')
+    fails = false
+    assert.deepEqual(await look(DISCUSSION_ASKED_EVERY_MS), ['new: https://github.com/o/r/discussions/3869'])
+    assert.deepEqual(calls.at(-1), seenArgs(['DC_3']), 'its 👀, at once')
+
+    on = false
+    cache = join(dir, 'off.json')
+    await look(0)
+    await look(DISCUSSION_ASKED_EVERY_MS)
+    assert.deepEqual(graphql(), [], 'Discussions are off: never asked')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
