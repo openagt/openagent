@@ -59,6 +59,16 @@ github comment <discussion number> --reply-to <the comment's url, …#discussion
 
 When your work answers a question or a request someone wrote on GitHub (you were started from a link to an issue, a pull request, a comment or a line comment, or your task names one), post the answer there, not only in your final message: whoever asked reads GitHub, not your chat. Say what you found and what you did or did not change, also when the answer is that nothing changes. A line comment's question is answered in its own thread (`--reply-to`), a discussion comment's in its thread too (`--reply-to`), anything else with a comment on its issue, pull request or discussion.
 
+## Anything else you post
+
+`github open` and `github comment` open what they post with your header: what you run on, and a link to your session. Put the same header on the first line of what you post any other way, such as an issue. `github header` prints it (`header`):
+
+```
+{ github header | jq -r .header; echo; cat <text file>; } | gh issue create --title "<title>" --body-file -
+```
+
+Print it anew for each text, never copy it from an older one: it changes when your session changes model.
+
 ## Reading pull requests and issues
 
 ```
