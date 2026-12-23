@@ -73,7 +73,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
       if (world.discussion === undefined) throw new Error('gh: Could not resolve to a Discussion with the number of 1.')
       return JSON.stringify({ data: { repository: { discussion: world.discussion } } })
     }
-    // The 👀 on words, as the second check asks.
+    // The 👀 on words, as the readers ask.
     if (query?.includes('on Reactable { reactionGroups')) return JSON.stringify({ data: { nodes: [...query.matchAll(/"([^"]+)"/g)].map(([, id]) => ({ id, reactionGroups: [{ content: 'EYES', createdAt: put.has(id!) ? '2026-12-12T10:00:40Z' : null }] })) } })
     if (query?.includes('reactions(content: EYES')) {
       return JSON.stringify({ data: { nodes: (world.eyes ?? []).map(eye => ({ id: eye.id, author: { login: 'brillout' }, createdAt: '2026-12-12T10:00:30Z', reactions: { nodes: [{ user: { login: eye.login }, createdAt: '2026-12-12T10:00:40Z' }] } })) } })
