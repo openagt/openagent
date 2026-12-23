@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -867,6 +867,63 @@ test("on an issue, a maintainer's word that calls no run reaches the run that wo
   assert.deepEqual(answersFor(read([said('passer-by', 'The second one.', 20, 'IC_p', 'NONE')], { claimed: ['w'] }), [session('w')], 'this-box'), [])
   // What it had before its last turn began, it has.
   assert.deepEqual(answersFor(read([said('rom', 'Old words.', 0, 'IC_old')], { claimed: ['w'] }), [session('w')], 'this-box'), [])
+})
+
+test("the text of an issue as a person edited it reaches the session that works on it, while it works and once it ended, once an edit; not an agent's edit, a bot's, an outsider's text, nor an old one (#3049)", () => {
+  const url = 'https://github.com/o/r/issues/3048'
+  const at = (minute: number, second = 0) => `2026-12-23T20:${String(minute).padStart(2, '0')}:${String(second).padStart(2, '0')}Z`
+  // #3048: opened at 20:03:32, read by its run at 20:04:14, a line added at 20:05:45, answered at 20:06:20 without it.
+  const text = '- List of agent errors shown in the sidebar\n- Errors are also shown to the user via notifications'
+  const editor = (login: string, type = 'User') => ({ __typename: type, login })
+  const edited = { createdAt: at(3, 32), lastEditedAt: at(5, 45), editor: editor('rom'), body: text }
+  const read = (over: Record<string, unknown> = {}) => parseThreads(answer([], [issue(3048, { ...edited, ...over })]), { agents: ['octo-agent'] })
+  const ended = (over: Partial<RunCard> = {}): RunCard => ({ id: 'r', startedAt: at(4), turnStartedAt: at(4), endedAt: at(6, 31), status: 'done', intent: '/answer-issue', branch: 'agent-r', caller: { host: 'this-box', for: url, runner: { host: 'this-box', for: url } }, ...over })
+  const working = ended({ status: 'running' })
+  delete working.endedAt
+  const [handed, ...more] = answersFor(read(), [working], 'this-box')
+  assert.deepEqual(more, [])
+  assert.deepEqual(told([handed!]), [{ run: 'r', text: `New on issue #3048 (${url}):\n- @rom edited its text (${url}), which now reads:\n${text}\n\n${EDITED_TEXT}`, seen: ['I_3048'], by: 'rom', hand: true }])
+  assert.deepEqual(handed!.owed, [{ url, said: `@rom edited the text of #3048: ${text}`, id: 'I_3048' }])
+  assert.deepEqual(answersFor(read(), [ended()], 'this-box').map(a => [who([a])[0], a.text.split('\n')[0]]), [['r', `On issue #3048 (${url}), since your last turn began:`]], 'an ended session is woken')
+  // Each edit once: the next one is new.
+  const given: Given[] = [{ run: 'r', since: handed!.since!, keys: handed!.keys! }]
+  assert.deepEqual(answersFor(read(), [ended()], 'this-box', undefined, given), [])
+  assert.deepEqual(who(answersFor(read({ lastEditedAt: at(9) }), [ended()], 'this-box', undefined, given)), ['r'])
+  // Made a moment before the session went on for something else, whose prompt did not have it.
+  const wentOn = ended({ turnStartedAt: at(7), endedAt: at(8) })
+  assert.deepEqual(who(answersFor(read({ reactionGroups: [{ content: 'EYES', createdAt: at(4) }] }), [wentOn], 'this-box')), ['r'])
+  assert.deepEqual(answersFor(read(), [wentOn], 'this-box', undefined, given), [], 'it had it')
+  // Never edited, or edited before it started: the session read it so.
+  assert.deepEqual(answersFor(read({ lastEditedAt: null, editor: null }), [ended()], 'this-box'), [])
+  assert.deepEqual(answersFor(read({ lastEditedAt: at(3, 50) }), [ended()], 'this-box'), [])
+  for (const by of [editor('Octo-Agent'), editor('github-actions', 'Bot'), null]) assert.deepEqual(answersFor(read({ editor: by }), [ended()], 'this-box'), [], `edited by ${by?.login}`)
+  assert.deepEqual(answersFor(read({ authorAssociation: 'NONE' }), [ended()], 'this-box'), [], "someone's who cannot write to the project")
+  assert.deepEqual(answersFor(read(), [ended()], 'this-box', SINCE, [], {}, at(5, 46)), [], 'too old to wake a session')
+  // A text with an agent's mark is an agent's, whoever's account edits it: no words of a person's, nor a reply of its session's, which works on no issue it only opened.
+  const marked = read({ author: { login: 'octo-agent' }, body: `[@rom's session](https://box.ts.net/openagent/r)\n\n${text}\n\n🤖` })
+  assert.deepEqual(marked.map(thread => [thread.calls, thread.talk, thread.replies]), [[[], [], []]])
+  // Unlike a comment, a text that begins with @ and a person is no less its session's.
+  assert.deepEqual(answersFor(read({ body: `@dani ${text}` }), [ended()], 'this-box').map(a => [who([a])[0], a.eyesOnly, a.owed?.length]), [['r', undefined, 1]])
+  // Its caller's, while the session of their call is not started: with the call, once.
+  const next = answersFor(read({ comments: { nodes: [{ ...comment('rom', '/agent go on', at(5), 'OWNER', 'IC_2'), url: `${url}#IC_2` }] } }), [], 'this-box', at(1))
+  assert.deepEqual(next.map(a => [who([a])[0], a.owed?.map(line => line.id), a.text.includes(EDITED_TEXT), a.text.includes(MAYBE_NOT_FOR_YOU)]), [[`new: ${url}`, ['IC_2', 'I_3048'], true, false]])
+  // One that calls the agent is a call, as before, and nothing more.
+  assert.deepEqual(read({ body: '/agent do it' }).map(thread => [thread.calls.length, thread.talk.length]), [[1, 0]])
+  // A comment beside it may be people talking; the edit is said apart.
+  const both = answersFor(read({ comments: { nodes: [{ ...comment('rom', 'And Discord.', at(7), 'OWNER', 'IC_1'), url: `${url}#IC_1` }] } }), [ended({ intent: '/reply' })], 'this-box')
+  assert.deepEqual(both.map(a => [reached(a), a.text.endsWith(`\n\n${EDITED_TEXT}\n\n${MAYBE_NOT_FOR_YOU}`)]), [[['I_3048', 'IC_1'], true]])
+})
+
+test("the text of a discussion or of an issue the agent opened, as a person edited it, reaches the session that opened it, or starts one that takes it over (#3049)", () => {
+  const edit = { ...OPENED, lastEditedAt: AFTER, editor: { __typename: 'User', login: 'rom' }, body: 'Do the second one.' }
+  const read = (output: unknown) => parseThreads(output, { agents: ['octo-agent'] })
+  const opener = card('o', undefined, { branch: 'agent-o' })
+  for (const output of [answer([], [issue(7, edit)]), answer([], [], {}, [discussion([], edit)])]) {
+    const threads = read(output)
+    assert.deepEqual(answersFor(threads.map(thread => ({ ...thread, opener: 'o' })), [opener], 'this-box').map(a => [who([a])[0], a.text.endsWith(EDITED_TEXT)]), [['o', true]])
+    const started = answersFor(threads.map(thread => ({ ...thread, lost: { account: 'octo-agent' } })), [], 'this-box', SINCE)
+    assert.deepEqual(started.map(a => [who([a])[0], a.by, a.text.includes(EDITED_TEXT), a.text.includes(MAYBE_NOT_FOR_YOU)]), [[`new: ${threads[0]!.url}`, 'rom', true, false]])
+  }
 })
 
 /** A thread octo-agent opened, an issue unless said, with `comments`. */
@@ -1733,6 +1790,9 @@ test("a comment a run owes is cleared only by its account's exact answer: a link
   assert.notEqual(answeredBy({ url: owedUrl }, comment, [reply(`See ${owedUrl}`, { by: 'another-agent' })], undefined), undefined, "a run working as the account runs use: any agent's")
   assert.equal(answeredBy({ url: owedUrl }, undefined, [reply(`See ${owedUrl}`)], 'brillout-agent') !== undefined, true, 'a comment gone from the read is cleared by its link alone')
   assert.equal(answeredBy({ url: owedUrl }, undefined, [reply('Removed.', { thread: owedUrl })], 'brillout-agent'), undefined)
+  // A thread's own text: every comment that names the thread, or links to one of its comments, has its address (#3049).
+  const own = 'https://github.com/o/r/issues/5'
+  assert.equal(answeredBy({ url: own }, undefined, [reply(`Like ${own}, and ${own}#issuecomment-9.`)], 'brillout-agent'), undefined)
 })
 
 test("what agents wrote is read apart, with OpenAgent's mark or the agent's line, a line comment's reply with its thread: a person's words never answer for the run", () => {
