@@ -162,7 +162,7 @@ export async function lookMissed(look: MissedLook): Promise<MissedFound> {
     if (!left.has(word.seen!)) log(`[github-auto-reply] ${word.url} by @${word.by} reaches no agent: ${why}`)
     left.add(word.seen!)
   }
-  for (const one of spoken) {
+  const check = async (one: Spoken): Promise<void> => {
     // As when last edited, as the first check keys what it gives a run.
     const missing = one.came.filter(word => eyeless.has(word.seen!)).map(word => ({ ...word, at: eyeless.get(word.seen!)! }))
     const news = missing.filter(word => {
@@ -170,9 +170,9 @@ export async function lookMissed(look: MissedLook): Promise<MissedFound> {
       if (has !== undefined) seeAs(word, has.as)
       return has === undefined
     })
-    if (news.length === 0 || Date.now() - started > BUDGET_MS) continue
+    if (news.length === 0 || Date.now() - started > BUDGET_MS) return
     const read = one.thread ?? (await readThread(gh, repo, one.kind as 'issue' | 'pull request', one.number, parsing))
-    if (read === undefined) continue
+    if (read === undefined) return
     const thread = await look.place(read)
     const its = runsOn(thread, [...look.threads.filter(other => other.url !== thread.url), thread], runs)
     const isCall = (word: Came): boolean => thread.calls.some(call => call.seen === word.seen)
@@ -215,5 +215,7 @@ export async function lookMissed(look: MissedLook): Promise<MissedFound> {
       for (const word of came) log(`[github-auto-reply] ${word.url} by @${word.by} was missed: it starts a session${word.named !== undefined ? ` as @${word.named}` : ''}`)
     }
   }
+  // One thread that cannot be read leaves the others to be.
+  for (const one of spoken) await check(one).catch((err: unknown) => log(`[github-auto-reply] the comments with no 👀 on ${one.kind} #${one.number} could not be looked for: ${err instanceof Error ? err.message : String(err)}`))
   return { answers, eyes, left: [...left] }
 }

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU } from './replies.js'
-import { readOwed } from './owed.js'
+import { readOwed, updateOwed } from './owed.js'
 import { sessionsLinked } from './opener.js'
 import { lookUnheard, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
@@ -715,5 +715,39 @@ test("the second check puts again a 👀 GitHub refused, with nothing handed twi
   } finally {
     await refused.done()
     await nobody.done()
+  }
+})
+
+test("the second check goes on past a thread GitHub does not answer, and a word said between a call and its session's start is the session's", async () => {
+  const lines: string[] = []
+  const [call, more] = [words('C1', 'brillout', '@brillout-agent make a PR', '2026-12-12T10:00:10Z'), words('C2', 'brillout', 'With tests', '2026-12-12T10:00:30Z')]
+  const world: World = { ...PING, notifications: [], comments: [call, more], keeps: true }
+  const f = await fixture(world, { runs: async () => [session('done', { startedAt: '2026-12-12T10:00:40Z' })], log: line => void lines.push(line) })
+  const { ghAs } = f.deps
+  f.deps.ghAs = async login => {
+    const gh = await ghAs(login)
+    return async (args, cwd) => {
+      if (args[1]?.startsWith('repos/gone/')) throw new Error('gh: Not Found (HTTP 404)')
+      return gh(args, cwd)
+    }
+  }
+  try {
+    await f.looks()
+    const kept = JSON.parse(await readFile(f.deps.keptAt, 'utf8'))
+    kept.accounts['brillout-agent'].since = '2026-12-12T10:04:00.000Z'
+    await writeFile(f.deps.keptAt, JSON.stringify(kept))
+    await updateOwed(f.owedOf('s1'), () => [{ url: `${THREAD}#issuecomment-C1`, said: 'the call', handed: LATER }])
+    // The first look reads nothing: only the second check's list, from its own first look on, has them.
+    f.deps.ghAs = (inner => async login => {
+      const gh = await inner(login)
+      return async (args: string[], cwd: string) => (args[1]?.startsWith('notifications') ? JSON.stringify(args[1].includes('since=2026-12-12T10:00:00') ? [notification('gone/gone', 1), notification('nitedani/slopzero', 2)] : []) : gh(args, cwd))
+    })(f.deps.ghAs)
+    f.at('2026-12-12T10:06:30Z')
+    await f.again()
+    assert.deepEqual(f.resumed.map(one => /With tests/.test(one.text) && !/make a PR/.test(one.text)), [true])
+    assert.deepEqual(f.eyed().flatMap(one => one.ids).sort(), ['C1', 'C2'])
+    assert.deepEqual(lines, ['[github-auto-reply] the comments with no 👀 on gone/gone#1 could not be looked for as @brillout-agent: gh: Not Found (HTTP 404)', `[github-auto-reply] ${THREAD}#issuecomment-C2 by @brillout was missed: it goes to session s1`])
+  } finally {
+    await f.done()
   }
 })

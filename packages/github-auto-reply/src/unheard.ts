@@ -459,19 +459,20 @@ async function checkAs(account: string, was: KeptAccount, { deps, now, people, c
   const left = new Set(was.check.left)
   const heard = new Set(was.heard)
   const context = { ...was.context }
+  const { settled: settledBefore } = was.check
   const settled: Record<string, string> = {}
   try {
     const gh = await deps.ghAs(account)
     const threads = await threadsSince(gh, from, covered)
     let cards: PlacedRun[] | undefined
-    for (const [key, subject] of threads) {
+    const check = async (key: string, subject: Subject & { updatedAt?: string }): Promise<void> => {
       const { updatedAt } = subject
-      if (updatedAt !== undefined && was.check.settled[key] === updatedAt) {
+      if (updatedAt !== undefined && settledBefore[key] === updatedAt) {
         settled[key] = updatedAt
-        continue
+        return
       }
       const read = await readAs(gh, account, subject, from)
-      if (read === undefined) continue
+      if (read === undefined) return
       const { on } = read
       const words = wordsOf(read, account, people, from)
       const old = words.filter(word => Date.parse(word.at) <= now - MISSED_AFTER_MS && !left.has(word.id))
@@ -480,7 +481,7 @@ async function checkAs(account: string, was: KeptAccount, { deps, now, people, c
       const missing = old.filter(word => eyeless.has(word.id) && (heard.has(word.id) || Date.parse(word.at) <= Date.parse(was.since)))
       if (missing.length === 0) {
         if (updatedAt !== undefined && eyeless.size === 0 && words.every(word => Date.parse(word.at) <= now - MISSED_AFTER_MS)) settled[key] = updatedAt
-        continue
+        return
       }
       cards ??= await deps.runs()
       const found = await sessionOf(read, account, cards, deps)
@@ -488,7 +489,7 @@ async function checkAs(account: string, was: KeptAccount, { deps, now, people, c
       // One written before the account took part is right as it is: no agent was there.
       const own = await read.own()
       const its = found.session !== undefined && isFor(found.session.card, on.url) ? [found.session.card.startedAt] : []
-      const partFrom = read.opened !== undefined ? -Infinity : Math.min(...[...own.map(one => one.at), ...its].map(at => Date.parse(at)))
+      const partFrom = read.opened !== undefined ? -Infinity : Math.min(...[...own.map(one => one.at), ...its, ...words.filter(word => word.call).map(word => word.at)].map(at => Date.parse(at)))
       const has = (word: Word): boolean => owed.some(line => line.url === word.url) || (context[on.url] ?? []).some(one => one.id === word.id)
       const aside = (word: Word): boolean => !word.call && Date.parse(word.at) >= partFrom && toSomeoneElse(word.body, account) && (found.session !== undefined || found.lost !== undefined)
       const again = missing.filter(word => has(word) || aside(word))
@@ -500,7 +501,7 @@ async function checkAs(account: string, was: KeptAccount, { deps, now, people, c
       const before = missing.filter(word => !again.includes(word) && !word.call && Date.parse(word.at) < partFrom)
       for (const word of before) leave(word, found.why ?? `@${account} took no part there when it was written`)
       const news = missing.filter(word => !again.includes(word) && !before.includes(word))
-      if (news.length === 0) continue
+      if (news.length === 0) return
       const { left: waiting, kept, dropped } = await hear(account, gh, on, news, context[on.url] ?? [], found, deps, log)
       if (kept.length > 0) context[on.url] = kept
       else delete context[on.url]
@@ -512,6 +513,8 @@ async function checkAs(account: string, was: KeptAccount, { deps, now, people, c
         }
       }
     }
+    // One thread that cannot be read, deleted or out of reach, leaves the others to be.
+    for (const [key, subject] of threads) await check(key, subject).catch((err: unknown) => log(`[github-auto-reply] the comments with no 👀 on ${key} could not be looked for as @${account}: ${err instanceof Error ? err.message : String(err)}`))
   } catch (err) {
     log(`[github-auto-reply] the comments with no 👀 could not be looked for as @${account}: ${err instanceof Error ? err.message : String(err)}`)
   }
