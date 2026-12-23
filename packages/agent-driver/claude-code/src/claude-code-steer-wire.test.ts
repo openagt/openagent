@@ -153,6 +153,40 @@ test('the installed claude reads a message sent mid-turn at its next step, and s
   }
 })
 
+test('the installed claude reads a message sent now at once, mid-command: the command goes on in the background, and a message that comes while the agent idles on it is read at once too', { skip, timeout: 120_000 }, async () => {
+  // Its own length, so the processes it leaves running, if any, are this test's alone.
+  const command = `sleep ${600 + Math.floor(Math.random() * 1000)}`
+  const wire = await wired(command)
+  try {
+    const turn = wire.session.prompt('Go.', { inbox: wire.inbox })
+    await within(wire.acted, 'run the command')
+    await appendInbox(wire.inbox, { kind: 'message', text: 'Also the README.', id: 'm1' })
+    await appendInbox(wire.inbox, { kind: 'now' })
+    await idleOnItsCommand(wire.events)
+    assert.ok(wire.events.some(e => e.type === 'steered' && e.id === 'm1'), JSON.stringify(wire.events.map(e => e.type)))
+    assert.ok(JSON.stringify(wire.asked[1]).includes('Also the README.'), JSON.stringify(wire.asked[1]))
+    assert.equal(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command still runs')
+    await appendInbox(wire.inbox, { kind: 'message', text: 'And the docs.', id: 'm2' })
+    await appendInbox(wire.inbox, { kind: 'now' })
+    await within(
+      new Promise<void>(resolve => {
+        const timer = setInterval(() => {
+          if (!wire.events.some(e => e.type === 'steered' && e.id === 'm2')) return
+          clearInterval(timer)
+          resolve()
+        }, 100)
+      }),
+      'read a message while idle on its command',
+    )
+    wire.stop.abort()
+    await within(turn, 'end the stopped turn')
+    assert.ok(!wire.events.some(e => e.type === 'error'), JSON.stringify(wire.events.filter(e => e.type === 'error')))
+  } finally {
+    wire.done()
+    spawnSync('pkill', ['-f', `^${command}$`])
+  }
+})
+
 test('the installed claude stopped mid-command ends its turn at once, stopped and not failed', { skip, timeout: 120_000 }, async () => {
   const wire = await wired('sleep 30')
   try {

@@ -20,6 +20,8 @@ const shownText = (el: Element): string | null => {
 const live = (): string | null => shownText(screen.getByRole('status'))
 
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
+const onSkillFile = vi.hoisted(() => vi.fn())
+vi.mock('../rpc/reads.js', async original => ({ ...(await original<object>()), onSkillFile }))
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
 const { EventList } = await import('./EventList.js')
@@ -807,6 +809,46 @@ describe('EventList, the session being set up', () => {
     fireEvent.click(within(popup).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(listed('Files')).toEqual(FILES)
+  })
+
+  test("a skill opens to its SKILL.md too, folded under its description, in the popup as well: read as it is opened, and one this computer does not have, or that could not be read, says so (#3053)", async () => {
+    const skills = [{ name: 'branches', description: 'Where your work goes.', file: 'a.md' }, { name: 'init' }, { name: 'plan', file: 'b.md' }, { name: 'queue', file: 'c.md' }]
+    const withFiles = { kind: 'driver', event: { type: 'loaded', files: [], servers: [], skills } } as RunEvent
+    onSkillFile.mockImplementation(async (_project: string, _agent: string, file: string) => {
+      if (file === 'c.md') throw new Error('offline')
+      return file === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
+    })
+    render(
+      <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <EventList events={[prompt, withFiles, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
+      </CallRun.Provider>,
+    )
+    openSent()
+    const panel = screen.getByRole('region', { name: 'Skills' })
+    const press = (name: string | RegExp, root = panel) => fireEvent.click(within(root).getByRole('button', { name }))
+    const FOLDED = 'SKILL.md (agent reads it only when it uses the skill)'
+    const named = /^SKILL\.md/
+    press('branches')
+    const file = within(panel).getByRole('button', { name: named })
+    expect(file.getAttribute('aria-expanded')).toBe('false')
+    expect(file.closest('ul')!.previousElementSibling!.textContent).toBe('Where your work goes.')
+    expect(onSkillFile).not.toHaveBeenCalled()
+    fireEvent.click(file)
+    await waitFor(() => expect(panel.querySelector('pre')?.textContent).toBe('---\nname: branches\n---\n\n# Branches'))
+    expect(onSkillFile.mock.calls).toEqual([['p1', 'run-1', 'a.md']])
+    press('branches')
+    for (const [skill, words] of [['plan', 'Not on this computer.'], ['queue', 'Could not load it.']] as const) {
+      press(skill)
+      press(named)
+      expect(await within(panel).findByText(words)).toBeTruthy()
+      press(skill)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'See entire context' }))
+    const popup = await screen.findByRole('dialog', { name: 'Entire context' })
+    expect(within(popup).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent).sort()).toEqual(['Close', FOLDED, FOLDED, FOLDED])
+    expect(popup.textContent).not.toContain('# Branches')
+    fireEvent.click(within(popup).getAllByRole('button', { name: named })[0]!)
+    expect(await within(popup).findByText(/# Branches/)).toBeTruthy()
   })
 
   test('"Sent prompt", the time and the copy are one line, shown under the pointer, and for as long as its panel is open (#2925)', () => {

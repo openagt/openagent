@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -44,6 +44,12 @@ const answer = (prs: Record<string, unknown>[], issues: Record<string, unknown>[
 const comment = (login: string, body: string, createdAt: string, association = 'OWNER', id = `C-${login}`) => ({ id, author: { login }, authorAssociation: association, body, createdAt, url: `https://github.com/o/r/pull/1#c-${login}` })
 
 const RED_CHECK = { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: AFTER, detailsUrl: 'u-test' }] } } } }] } }
+
+/** A look at a GitHub whose lists of what changed since the last one have nothing the read has not (`inbox.test.ts` has those that do). */
+const listReplies: typeof listRepliesOf = (repo, deps) => {
+  const gh = deps?.gh
+  return listRepliesOf(repo, { ...deps, ...(gh !== undefined ? { gh: async (args, cwd, env) => (args[1]?.includes('&since=') || args[1]?.includes('?sort=updated&direction=asc') ? '[]' : gh(args, cwd, env)) } : {}) })
+}
 
 /** The run each answer continues, or what a new run is for. */
 const who = (answers: { run?: string; for?: string }[]): string[] => answers.map(a => a.run ?? `new: ${a.for}`)
@@ -956,7 +962,7 @@ test("what a maintainer says on a thread the agent opened whose session is not f
   assert.deepEqual(more, [])
   assert.deepEqual(told([started!]), [{ for: url, text: `New on your issue #7 (${url}), "Issue 7". You opened it in a session that is not found, so you take it over:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom', named: 'octo-agent' }])
   assert.deepEqual(started!.owed?.map(line => line.id), ['IC_rom'])
-  assert.deepEqual(answersFor(lost([ASIDE]), [], 'this-box', SINCE), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
+  assert.deepEqual(told(answersFor(lost([ASIDE]), [], 'this-box', SINCE)), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box'), [])
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box', SINCE, [], {}, '2026-10-19T11:30:00Z'), [], 'said before the time a lost thread is heard from')
   // The session that took it over hears what comes next, once the thread is closed too.
@@ -1399,7 +1405,7 @@ const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<R
 test("words that begin with @ and a person are for that person, on an issue as on the run's own pull request: they wake no ended run, and a working one has them as context, owed nothing; they get their 👀 all the same (#2597, #2803, #2932)", () => {
   const body = '@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.'
   for (const kind of ['issue', 'pull request'] as const) {
-    assert.deepEqual(onIts(kind, [body]), [{ run: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
+    assert.deepEqual(told(onIts(kind, [body])), [{ run: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
     const [handed, ...more] = onIts(kind, [body], { status: 'running', startedAt: BEFORE })
     assert.deepEqual(more, [])
     assert.ok(handed!.text.endsWith(`${body}\n\n${ADDRESSED_TO_OTHERS}`), `${kind}: told as context, and nothing else`)
@@ -1507,9 +1513,9 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     }
     const reacted: { as: string | undefined; ids: string[] }[] = []
     const actAs = async (as: string | undefined): Promise<GhRunner> => async args => (reacted.push({ as, ids: [...args[3]!.matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]!) }), '{}')
-    const queued: { run: string; message: { text: string; id: string; later?: true } }[] = []
+    const queued: { run: string; message: { text: string; id: string; later?: true }; now: boolean }[] = []
     let takes = true
-    const hand = async (run: RunCard, message: { text: string; id: string; later?: true }) => (takes && queued.push({ run: run.id, message }), takes)
+    const hand = async (run: RunCard, message: { text: string; id: string; later?: true }, now: boolean) => (takes && queued.push({ run: run.id, message, now }), takes)
     const caller = { host: 'this-box', gitAccount: 'brillout-agent', runner: { host: 'this-box' } }
     // Its turn began at 15:12 and works on.
     const working = (turnStartedAt: string): RunCard => ({ id: 'r1', startedAt: '2026-12-06T14:00:00.000Z', turnStartedAt, status: 'running', branch: 'b3841', caller })
@@ -1531,6 +1537,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     assert.deepEqual(texts(), [[PR, '- The check "test" failed (u-test).', `- @brillout on src/a.ts line 3 (${url('r1')}):\nWhy? Let's remove?`].join('\n')])
     assert.equal(queued[0]!.run, 'r1')
     assert.equal(queued[0]!.message.later, undefined, 'a message for the turn under way, not one for after it')
+    assert.equal(queued[0]!.now, true, 'read now, whatever command the agent waits on: its writer waits for the 🚀 (#3056)')
     assert.match(queued[0]!.message.id, /^github-/)
     assert.deepEqual((queued[0]!.message as { by?: unknown }).by, { openagent: 'scheduler', row: 'reply' }, "the reply row's (a red check with the comment: nobody's alone): the page names its command")
     assert.deepEqual(reacted, [{ as: 'brillout-agent', ids: ['r1'] }], "its 👀, as the run's account")
@@ -1545,6 +1552,12 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     await look()
     assert.deepEqual(texts().slice(1), [[PR, `- @brillout on src/a.ts line 3 (${url('r2')}):\nAnd rename it.`].join('\n')])
     assert.deepEqual(await owed(), ['r1', 'r2'])
+
+    // A check that turned red, alone: nobody waits for its answer, so it is read once the command the agent waits on ended.
+    red = '2026-12-06T15:19:20Z'
+    clock = Date.parse('2026-12-06T15:19:25Z')
+    await look()
+    assert.deepEqual(queued.slice(2).map(({ message, now }) => [message.text, now]), [[[PR, '- The check "test" failed (u-test).'].join('\n'), false]])
 
     // The agent answered both in their threads, as its account: both are cleared. Its turn ended at 15:20 with all of it
     // given and answered: nothing is handed, the red check it may have chosen to leave neither.
@@ -1565,7 +1578,7 @@ test("what lands on a working run's thread is handed to it at once, in its turn 
     runs = [working('2026-12-06T15:25:40.000Z')]
     clock = Date.parse('2026-12-06T15:25:50Z')
     assert.deepEqual(await look(), [])
-    assert.deepEqual(texts().slice(2), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`].join('\n')], 'the handed word is not handed again')
+    assert.deepEqual(texts().slice(3), [[PR, `- @brillout on src/a.ts line 3 (${url('r4')}):\nOne more.`].join('\n')], 'the handed word is not handed again')
     assert.deepEqual(await owed(), ['r1 done', 'r2 done', 'r3', 'r4'])
 
     // A run that ended as its words came does not have them: they are handed at the next look, once it ended. It ended
