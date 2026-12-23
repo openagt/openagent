@@ -39,7 +39,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * accounts' notifications instead (`unheard.ts`, #2758, #2770).
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
- * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. The run is told, as
+ * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. A comment
+ * it owes is read at once too, as a person's Send now is: a command the agent waits on goes on in the
+ * background (#3056: two comments had 👀 and no 🚀 for up to 9 minutes, their agent in a `sleep 580`).
+ * What nobody waits on, a red check say, is read once that command ended. The run is told, as
  * it starts, that OpenAgent brings it these, so it never reads GitHub for them too and answers
  * twice. Each comment it is handed goes on its owed list (`owed.ts`), which its page shows: a
  * reply of its account clears one, or the agent does; a run that ends with one open is woken for
@@ -1929,8 +1932,8 @@ export async function listReplies(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own, and naming it calls nobody. */
     people?: () => Promise<readonly string[]>
-    /** Hand a message to a run while it works: whether it has it. */
-    hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
+    /** Hand a message to a run while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
+    hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
     /** Where a run keeps what it owes, by its id. */
     owed?: (run: string) => string
     /** Whether the agent of an ended run did anything (a tool call) since `since`, ISO 8601: undefined when that cannot be read. */
@@ -1968,7 +1971,7 @@ export async function listReplies(
       return { ...card, worked: await (deps.worked ?? workedOn)(card, typeof folder === 'string' ? folder : undefined).catch(() => []) }
     }),
   )
-  const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
+  const hand = deps.hand ?? ((run, message, now) => handWhileWorking(dirOf(run.id), run.id, message, { now }))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
   const acted = deps.acted ?? ((run: RunCard, since: string) => actedSince(dirOf(run.id), run.id, since))
   const owedForOf = deps.owedFor ?? ((thread, account) => owedForPath(repo, thread, account))
@@ -2129,7 +2132,8 @@ export async function listReplies(
     const card = cards.find(one => one.id === answer.run)
     // OpenAgent's scheduler hands them, by the reply row whose check this is, for whoever wrote them: the run's log says so.
     const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
-    if (card === undefined || !(await hand(card, message).catch(() => false))) {
+    // Whoever wrote a comment waits for its 🚀, which its agent puts once it read it: no command it waits on holds that (#3056).
+    if (card === undefined || !(await hand(card, message, answer.owed !== undefined).catch(() => false))) {
       for (const key of answer.keys ?? []) inbox.hold(key, `Session ${answer.run} could not be handed it`)
       continue
     }

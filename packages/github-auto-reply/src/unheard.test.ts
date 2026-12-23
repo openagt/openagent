@@ -55,7 +55,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
   const asked: { as: string; args: string[] }[] = []
   const put = new Set<string>()
   const started: UnheardStart[] = []
-  const handed: { run: string; home: string; text: string }[] = []
+  const handed: { run: string; home: string; text: string; now: boolean }[] = []
   const resumed: { run: string; home: string; text: string; by?: string }[] = []
   let now = Date.parse(START)
   const ghAs = async (login: string): Promise<GhRunner> => async args => {
@@ -95,7 +95,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     host: 'this-box',
     notReady: async () => undefined,
     start: async start => void started.push(start),
-    hand: async (run, message) => (handed.push({ run: run.card.id, home: run.home, text: message.text }), true),
+    hand: async (run, message, now) => (handed.push({ run: run.card.id, home: run.home, text: message.text, now }), true),
     resume: async (run, text, by) => (resumed.push({ run: run.card.id, home: run.home, text, ...(by !== undefined ? { by } : {}) }), true),
     owed: run => owedOf(run.card.id, run.home),
     owedFor: (thread, account) => join(dir, `for ${encodeURIComponent(thread)} ${account}.github-owed.json`),
@@ -278,7 +278,7 @@ test("the caller's next words reach the thread's session: handed while it works,
   try {
     await f.looks()
     assert.deepEqual(f.started, [])
-    assert.equal(f.handed.length, 1)
+    assert.deepEqual(f.handed.map(one => one.now), [true], 'read now, whatever command the agent waits on (#3056)')
     assert.equal(
       f.handed[0]!.text,
       [`On nitedani/slopzero#2 (${THREAD}):`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\nWithout tests`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', MAYBE_NOT_FOR_YOU].join('\n'),
@@ -298,7 +298,7 @@ test('words written to a person, beginning with @ and them, get their 👀 at on
   const ended = await fixture(world, { runs: async () => [session('done')] })
   try {
     await working.looks()
-    assert.deepEqual(working.handed.map(one => one.text), [[`On nitedani/slopzero#2 (${THREAD}):`, line, '', ADDRESSED_TO_OTHERS].join('\n')])
+    assert.deepEqual(working.handed.map(({ text, now }) => ({ text, now })), [{ text: [`On nitedani/slopzero#2 (${THREAD}):`, line, '', ADDRESSED_TO_OTHERS].join('\n'), now: false }], 'nobody waits for its answer: a command the agent waits on goes on')
     assert.deepEqual([working.eyed(), await readOwed(working.owedOf('s1'))], [[{ as: 'brillout-agent', ids: ['C2'] }], []])
     await ended.looks()
     assert.deepEqual([ended.resumed, ended.eyed()], [[], [{ as: 'brillout-agent', ids: ['C2'] }]])
@@ -607,7 +607,7 @@ test("the next words in a discussion reach its session: the one started for it, 
     try {
       await f.looks()
       assert.deepEqual(f.started, [])
-      assert.deepEqual(f.handed, [{ run: id, home: HOME, text: [`On dani-rom/agent-tools#1 (${TALK}):`, `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_3):\nShorter please`, '', MAYBE_NOT_FOR_YOU].join('\n') }])
+      assert.deepEqual(f.handed, [{ run: id, home: HOME, text: [`On dani-rom/agent-tools#1 (${TALK}):`, `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_3):\nShorter please`, '', MAYBE_NOT_FOR_YOU].join('\n'), now: true }])
       assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['DC_3'] }])
     } finally {
       await f.done()
