@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { GivenItem, RunEvent } from '@openagt/hooks'
 import type { UiCallProps } from '@openagt/hooks/ui'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -20,8 +20,8 @@ const shownText = (el: Element): string | null => {
 const live = (): string | null => shownText(screen.getByRole('status'))
 
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
-const onSkillFile = vi.hoisted(() => vi.fn())
-vi.mock('../rpc/reads.js', async original => ({ ...(await original<object>()), onSkillFile }))
+const onKept = vi.hoisted(() => vi.fn())
+vi.mock('../rpc/reads.js', async original => ({ ...(await original<object>()), onKept }))
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
 const { EventList } = await import('./EventList.js')
@@ -757,7 +757,19 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md', text: '# Shop\n\nBe brief.\n' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'], text: 'No frames.' }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+  const loadedOf = ({ files = [], servers = [], skills = [], system }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[]; system?: string }): RunEvent => ({
+    kind: 'driver',
+    event: {
+      type: 'loaded',
+      given: [{ label: 'Files', items: files }, { label: 'MCP servers', note: 'agent always reads the following MCP descriptions', items: servers }, { label: 'Skills', note: 'agent always reads the following skill descriptions', items: skills }],
+      ...(system !== undefined ? { system } : {}),
+    },
+  })
+  const ALWAYS = 'agent always reads it'
+  const files = [{ name: 'AGENTS.md', note: ALWAYS, text: '# Shop\n\nBe brief.\n' }, { name: '~/.claude/CLAUDE.md', note: ALWAYS }, { name: 'web/CLAUDE.md', note: 'agent reads it only if working inside `web/`', text: 'No frames.' }, { name: '.claude/rules/sql.md', note: 'agent reads it only if working on `db/**` or `*.sql`' }]
+  const LOGIN = 'not connected: it needs a login'
+  const db = { name: 'db', note: 'it failed to connect' }
+  const loaded = loadedOf({ files, servers: [{ name: 'chrome-devtools' }, { name: 'docs', text: 'Search first.' }, { name: 'linear', note: LOGIN }, db], skills: [{ name: 'branches', text: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' })
   const FILES = [
     'AGENTS.md (agent always reads it)',
     '~/.claude/CLAUDE.md (agent always reads it)',
@@ -812,11 +824,11 @@ describe('EventList, the session being set up', () => {
   })
 
   test("a skill opens to its SKILL.md too, folded under its description, in the popup as well: read as it is opened, and one this computer does not have, or that could not be read, says so (#3053)", async () => {
-    const skills = [{ name: 'branches', description: 'Where your work goes.', file: 'a.md' }, { name: 'init' }, { name: 'plan', file: 'b.md' }, { name: 'queue', file: 'c.md' }]
-    const withFiles = { kind: 'driver', event: { type: 'loaded', files: [], servers: [], skills } } as RunEvent
-    onSkillFile.mockImplementation(async (_project: string, _agent: string, file: string) => {
-      if (file === 'c.md') throw new Error('offline')
-      return file === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
+    const items = (kept: string) => [{ name: 'SKILL.md', note: 'agent reads it only when it uses the skill', kept }]
+    const withFiles = loadedOf({ skills: [{ name: 'branches', text: 'Where your work goes.', items: items('a.md') }, { name: 'init' }, { name: 'plan', items: items('b.md') }, { name: 'queue', items: items('c.md') }] })
+    onKept.mockImplementation(async (_project: string, _agent: string, kept: string) => {
+      if (kept === 'c.md') throw new Error('offline')
+      return kept === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
     })
     render(
       <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
@@ -832,10 +844,10 @@ describe('EventList, the session being set up', () => {
     const file = within(panel).getByRole('button', { name: named })
     expect(file.getAttribute('aria-expanded')).toBe('false')
     expect(file.closest('ul')!.previousElementSibling!.textContent).toBe('Where your work goes.')
-    expect(onSkillFile).not.toHaveBeenCalled()
+    expect(onKept).not.toHaveBeenCalled()
     fireEvent.click(file)
     await waitFor(() => expect(panel.querySelector('pre')?.textContent).toBe('---\nname: branches\n---\n\n# Branches'))
-    expect(onSkillFile.mock.calls).toEqual([['p1', 'run-1', 'a.md']])
+    expect(onKept.mock.calls).toEqual([['p1', 'run-1', 'a.md']])
     press('branches')
     for (const [skill, words] of [['plan', 'Not on this computer.'], ['queue', 'Could not load it.']] as const) {
       press(skill)
@@ -878,7 +890,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test('under an answer, too: a context that changed, and all of it when a fresh conversation starts with the answer', () => {
-    const has = (...skills: string[]): RunEvent => ({ kind: 'driver', event: { type: 'loaded', files: [], servers: [], skills: skills.map(name => ({ name })) } })
+    const has = (...skills: string[]): RunEvent => loadedOf({ skills: skills.map(name => ({ name })) })
     const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as RunEvent
     const row = () => screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]') as HTMLElement
     const lines = () => within(row()).getAllByRole('button').map(button => button.textContent)
@@ -906,8 +918,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test('"Context changed" is on the message whose turn it changed for, and lists only what was added, changed or gone', () => {
-    const was = loaded.kind === 'driver' && loaded.event.type === 'loaded' ? loaded.event : undefined
-    const now: RunEvent = { kind: 'driver', event: { ...was!, files: [...was!.files.slice(0, 3), { path: 'api/CLAUDE.md', only: ['api/'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where the work goes.' }, { name: 'init' }, { name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' } }
+    const now = loadedOf({ files: [...files.slice(0, 3), { name: 'api/CLAUDE.md', note: 'agent reads it only if working inside `api/`' }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', note: LOGIN }, db], skills: [{ name: 'branches', text: 'Where the work goes.' }, { name: 'init' }, { name: 'deploy', text: 'Deploy the shop.' }], system: 'Be brief.' })
     render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }, now, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     const message = screen.getByText('And this one').closest('[data-message-id]') as HTMLElement
     expect(within(message).queryByRole('button', { name: 'Sent prompt' })).toBeNull()
