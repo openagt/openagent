@@ -3,7 +3,7 @@ name: Architecture
 # - `architecture lint-change`, a pull request's: red on one that changes the architecture, until its reviewer comments
 #   `/validate` on it (#2841): one that changes the Hooks API (the public types of @openagt/hooks), or gives
 #   a package a new @openagt/* dependency.
-# - `architecture lint-commit`, every commit's, a push's and a pull request's: red while a util-* package is a
+# - `architecture lint-commit`, every commit's, once each: a pull request's, and main's: red while a util-* package is a
 #   module or depends on an OpenAgent package (#3018). No `/validate` turns it green.
 # Both are in the required checks of main's branch protection: without that, a red one stops no merge.
 #
@@ -15,8 +15,11 @@ on:
   pull_request:
     # `edited` too: a pull request moved to another base branch changes other things than before
     types: [ opened, synchronize, reopened, edited ]
-  # Every commit pushed, to any branch: `architecture lint-commit`
+  # Each commit pushed to main: `architecture lint-commit`. Only main's: a branch's commits are a pull request's,
+  # checked there once. Pushed to any branch, each would run twice, and every job above and below that runs
+  # on no push would report a skipped check beside its real one, which GitHub takes for a passed one.
   push:
+    branches: [ main ]
   issue_comment:
     types: [ created ]
 
