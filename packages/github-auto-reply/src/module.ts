@@ -1,8 +1,9 @@
 import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
+import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
-import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
+import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
 import { ANSWER_ISSUE, REPLY, forgetLooks, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
@@ -10,7 +11,7 @@ import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type Unhe
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, its callers' and their teammates' next words where it was called, and maintainers' words on an open issue it works on, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
-  'OpenAgent brings you new comments on your pull requests, what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, and what a maintainer writes on an open issue you work on (you claimed its ticket, commented on it, or opened a pull request that closes it), as messages, as they come: do not look for new ones on GitHub yourself. Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+  'OpenAgent brings you new comments on your pull requests, what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, and what a maintainer writes on an open issue you work on (you claimed its ticket, commented on it, or opened a pull request that closes it), or on an issue or a discussion you opened, as messages, as they come: do not look for new ones on GitHub yourself. Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
 
 /**
  * The run's agent is handed where its owed list is, for the command that clears a line of it, and
@@ -98,6 +99,8 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
     calledAs: (writer, named) => calledAs(writer, { named }),
     runs: () => everyRun(app),
+    diary: run => wholeDiary(run.home, run.card.id),
+    dashboard: () => dashboardUrl(process.env),
     runsAs: () => runsAccountDir()?.login,
     host: hostname(),
     notReady: async account => {
@@ -156,7 +159,8 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 put as the check sees it, its 🚀 as its run starts, on its opener's comments in it too. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
- * people on any other repository starts a session with no project for it (`unheard.ts`, #2758).
+ * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
+ * what they write there on a thread the account opened whose session is not found (#3035).
  */
 export default defineModule({
   name: PLUGIN,

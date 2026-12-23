@@ -2,10 +2,12 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, projectOf, workingCard, type RunCard } from '@openagt/agent-driver'
+import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, projectOf, wholeDiary, workingCard, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine, type IssueWorkers } from '@openagt/hooks'
+import { dashboardUrl } from '@openagt/hooks/secure-address'
+import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
 import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
 
@@ -151,6 +153,13 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   ended, told it may leave one not for it; a call naming no account goes to it too, rather than to
  *   a new run. The look keeps which run works on each open issue ({@link workingOn}): update-tickets
  *   leaves such an issue to its run (`issues.ts`), and handles one no run works on.
+ * - on a thread one of OpenAgent's accounts opened itself, an issue, a pull request or a discussion,
+ *   open or closed, every maintainer's word that goes to no other run (#3035: "If agent A opens
+ *   ticket T, shouldn't A listen to all T comments?"): it goes to the run that opened it, which its
+ *   log tells (`opener.ts`), and with none found to a new run, which takes the thread over; not when
+ *   a session of another machine is linked there, which hears it, nor for words over a day old
+ *   ({@link LOST_MS}). A run that only opened an issue does not work on it: update-tickets still
+ *   makes its ticket.
  * Words that begin with `@` and a person, and call no agent, are for that person, wherever they are
  * written ({@link toSomeoneElse}, #2597): a run that would be handed them has them as context only,
  * told to do nothing about them. They are owed nothing and wake no ended run: they come with what
@@ -210,6 +219,15 @@ const CHANGED = {
   failed: 'repos/{owner}/{repo}/actions/runs?status=failure&per_page=1',
 } as const
 
+/**
+ * How old words on a thread an account of OpenAgent's opened may be to start a run when its own is not found: older ones,
+ * from before a machine was away or this rule was there, start none.
+ */
+const LOST_MS = 24 * 60 * 60_000
+
+/** How old a thread is once no log can still come to name it as its run opened it (`opener.ts`), clocks that differ included. */
+const SETTLED_MS = 5 * 60_000
+
 /** What the cheap questions last answered, by their ETags, when the last whole read was and how many it found open, what it handed, what each run was given, what counts of the discussions listed last, and the calls an agent elsewhere took. */
 interface Looked {
   etags: Partial<Record<keyof typeof CHANGED, string>>
@@ -226,6 +244,8 @@ interface Looked {
   working?: Working[]
   /** The words written to a person that wait for an ended run's next wake, by GitHub's ids, that got their 👀 already: each is put once. */
   eyed?: string[]
+  /** The run that opened each thread an account of OpenAgent's opened, by its log ({@link openersOf}), by the thread's address: none, `''`. */
+  openers?: Record<string, string>
 }
 
 /** A discussion as its last whole read found it, by its number and its last change: what counts of it ({@link keptOf}), as GitHub answers it. */
@@ -554,6 +574,12 @@ export interface Thread {
   closes?: string[]
   /** Who works on an issue, as the project's plugins say (`issue.workers`): a run's id or a branch, the one working on it now first. Its runs work on the issue. */
   workers?: readonly string[]
+  /** A thread one of OpenAgent's accounts opened itself: which, when, its addresses, and its text. */
+  own?: { account: string; at: string; addresses: string[]; text: string }
+  /** The run that opened it, by its id, when its log says so. */
+  opener?: string
+  /** One of OpenAgent's accounts opened it, and no run on it is found, here or on another machine: what is said there starts one. */
+  lost?: true
 }
 
 type Node = Record<string, unknown>
@@ -676,7 +702,15 @@ function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
 
 function issueOf(issue: Node, agents: readonly string[]): Thread | undefined {
   if (!known(issue)) return undefined
-  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...threadWords(issue, agents), broken: [], pushed: [], reporter: reporterWords(issue, agents) }
+  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...ownOf(issue, agents, [issue.url]), ...threadWords(issue, agents), broken: [], pushed: [], reporter: reporterWords(issue, agents) }
+}
+
+/** What a thread is when one of OpenAgent's accounts, `agents`, opened it itself, at `addresses`. */
+function ownOf(thread: Node, agents: readonly string[], addresses: string[]): Pick<Thread, 'own'> {
+  const at = text(thread['createdAt'])
+  const body = text(thread['body']) ?? ''
+  const account = agents.find(agent => openedBy(agent, author(thread), body))
+  return at !== undefined && account !== undefined ? { own: { account, at, addresses, text: body } } : {}
 }
 
 /** The comments of an issue by whoever it is of ({@link issueOpener}), whoever they are, none an agent's: their answers to what the run that answered the issue asked. */
@@ -712,7 +746,7 @@ function discussionOf(discussion: Node, agents: readonly string[], repository: s
     for (const words of [comment, ...nodes(comment['replies'])]) hear(said, agents, words, writtenAt(words, 'createdAt'), `@${login(words)} commented (${words['url']})`, `@${login(words)} on #${number}`, thread)
   }
   const closed = discussion['closed'] === true ? 'closed' : discussion['isAnswered'] === true ? 'answered' : undefined
-  return { kind: 'discussion', number, url, title: text(discussion['title']) ?? '', ...(closed !== undefined ? { closed } : {}), ...said, broken: [], pushed: [], reporter: [] }
+  return { kind: 'discussion', number, url, title: text(discussion['title']) ?? '', ...(closed !== undefined ? { closed } : {}), ...ownOf(discussion, agents, [url, discussion.url]), ...said, broken: [], pushed: [], reporter: [] }
 }
 
 /**
@@ -753,7 +787,7 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const opener = author(pr)?.toLowerCase()
   const outsider = !MAINTAINERS.has(String(pr['authorAssociation'])) && !agents.some(agent => agent.toLowerCase() === opener)
   const closes = nodes(pr['closingIssuesReferences']).flatMap(issue => (text(issue['url']) !== undefined ? [text(issue['url'])!] : []))
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [], ...(closes.length > 0 ? { closes } : {}) }
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...ownOf(pr, called, [pr.url]), ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [], ...(closes.length > 0 ? { closes } : {}) }
 }
 
 /**
@@ -993,12 +1027,18 @@ function onBranchOf(thread: Thread, run: Ran, branch: string): boolean {
 /** Whether a pull request is the run's own, not one it was started for: it opened it, or it is on its branch. */
 const madeBy = (pr: Thread, run: Ran): boolean => run.prs.includes(pr.url) || (pr.branch !== undefined && onBranchOf(pr, run, pr.branch)) || pushedFrom(pr, run)
 
+/** The runs of `runs` that are a thread's: those that work on it ({@link workersOn}), and the one that opened it. */
+const runsOn = (thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] => {
+  const workers = workersOn(thread, threads, runs)
+  return runs.filter(r => r.id === thread.opener || workers.includes(r))
+}
+
 /**
- * The runs of `runs` that are a thread's: one started for it, and one whose pull request it is. On an issue, also
+ * The runs of `runs` that work on a thread: one started for it, and one whose pull request it is. On an issue, also
  * those that work on it, whatever started them (a ticket's Start work, the work queue): one the project's plugins name
  * ({@link Thread.workers}), one that commented on it, and one whose pull request among `threads` closes it.
  */
-function runsOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] {
+function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] {
   const url = thread.url.toLowerCase()
   const closing = thread.kind === 'issue' ? threads.filter(pr => pr.closes?.some(issue => issue.toLowerCase() === url)) : []
   return runs.filter(
@@ -1018,9 +1058,41 @@ export function workingOn(threads: readonly Thread[], cards: readonly ReadRun[],
   const runs = cards.map(ran)
   return threads.flatMap(thread => {
     if (thread.kind !== 'issue' || thread.closed !== undefined) return []
-    const run = latestOf(runsOn(thread, threads, runs))
+    const run = latestOf(workersOn(thread, threads, runs))
     return run !== undefined && run.host === host ? [{ for: thread.url, run: run.id }] : []
   })
+}
+
+/**
+ * The threads one of OpenAgent's accounts opened itself, with words of a maintainer's, each with the run of `cards` that
+ * opened it, by its log, else whether it is `lost`; a pull request a run made is that run's. The rest of `threads` as they
+ * are. `known` is what the looks before found, by the thread's address: once a thread is {@link SETTLED_MS} old, a log says
+ * for good whether its run opened it, so it is read once. And what is known now.
+ */
+async function openersOf(
+  threads: readonly Thread[],
+  cards: readonly ReadRun[],
+  known: Readonly<Record<string, string>>,
+  { now, runsAs, diary, dashboard }: { now: number; runsAs: string | undefined; diary: (card: RunCard) => Promise<readonly AnyDiaryLine[]>; dashboard: () => Promise<string> },
+): Promise<{ threads: Thread[]; openers: Record<string, string> }> {
+  const runs = cards.map(ran)
+  const openers: Record<string, string> = {}
+  const told = await Promise.all(
+    threads.map(async (thread): Promise<Thread> => {
+      const { own } = thread
+      if (own === undefined || thread.calls.length + thread.talk.length === 0) return thread
+      const workers = workersOn(thread, threads, runs)
+      if (thread.kind === 'pull request' && workers.length > 0) return thread
+      const its = cards.filter(card => sameAccount(card.caller?.['gitAccount'] ?? runsAs, own.account)).map(card => ({ card }))
+      const opener = known[thread.url] ?? (await openerOf(own.addresses, own.at, its, ({ card }) => diary(card)))?.card.id ?? ''
+      if (opener !== '' || now - Date.parse(own.at) > SETTLED_MS) openers[thread.url] = opener
+      if (opener !== '') return { ...thread, opener }
+      if (workers.length > 0) return thread
+      const links = [own.text, ...thread.replies.map(reply => reply.body)].flatMap(sessionsLinked)
+      return allHere(links, await dashboard()) ? { ...thread, lost: true } : thread
+    }),
+  )
+  return { threads: told, openers }
 }
 
 /** An open issue a run of this machine works on, as the reply look's last whole read found it: the issue's address, and the run's id. */
@@ -1127,9 +1199,10 @@ function notesOf(replies: readonly Reply[], as: string | undefined, since: strin
  * that names none (`/agent`) goes to the thread's last run, whoever's. A run another machine works on is left to it, and the calls for it. New, for a run,
  * is what came since its window began and it was not given (`given`); with nothing given, since its
  * last turn began, as its record says, for one recorded before the runner kept that time since its
- * start while it works and since its end once it ended.
+ * start while it works and since its end once it ended. On a thread the agent opened whose run is not found
+ * (`lost`), what a maintainer said since `lostSince` starts a run too, a call or not.
  */
-export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: string, since?: string, given: readonly Given[] = [], accounts: Accounts = {}): Answer[] {
+export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: string, since?: string, given: readonly Given[] = [], accounts: Accounts = {}, lostSince = since): Answer[] {
   const runs = cards.map(ran)
   const resolve = accounts.resolve ?? ((_writer: string, named: string) => named)
   const same = (a: string | undefined, b: string | undefined) => a !== undefined && b !== undefined && a.toLowerCase() === b.toLowerCase()
@@ -1141,7 +1214,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     const its = runsOn(thread, threads, runs)
     const last = latestOf(its)
     // On an open issue, its last run works on it, whatever started it: a maintainer's words there that go to no caller's run go to it.
-    const working = thread.kind === 'issue' && thread.closed === undefined ? last : undefined
+    const working = thread.kind === 'issue' && thread.closed === undefined ? latestOf(workersOn(thread, threads, runs)) : undefined
     /** The account a call names, as it works: none for `/agent`. */
     const accountOf = (call: Came): string | undefined => (call.named !== undefined ? resolve(call.by ?? 'ghost', call.named) : undefined)
     /** The run a call goes to: the thread's last run of the account it names, else its last run; none, a new run. */
@@ -1169,6 +1242,9 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     // Every word of a maintainer's wakes it there, as a person answers every review of their own pull request; elsewhere only a call.
     const owner = thread.kind === 'pull request' ? latestOf(its.filter(r => r.for !== thread.url)) : undefined
     const own = owner !== undefined && !its.some(r => r.for === thread.url && worksAs(r, accountOfRun(owner)))
+    // The run that hears the words that go to no caller's: on a thread the agent opened, open or closed, with no run working
+    // on it, the one that opened it, else the one that took it over (#3035). A pull request's own run hears them as its own.
+    const hears = working ?? (thread.own === undefined || owner !== undefined ? undefined : (its.find(r => r.id === thread.opener) ?? last))
     // A closed thread, or an answered discussion, is said so: the agent is called there, and has nothing to land on it.
     const name = `${thread.kind} #${thread.number} (${thread.url})${thread.closed !== undefined ? `, ${thread.closed}` : ''}`
     for (const run of its) {
@@ -1187,7 +1263,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
         ? []
         : thread.talk.filter(c => {
             const to = talkingTo(c)
-            return to.length > 0 ? to.includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at) : run === working
+            return to.length > 0 ? to.includes(run) && Date.parse(c.at) > Date.parse(byTime[0]!.at) : run === hears
           })
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
       // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
@@ -1214,7 +1290,8 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // themselves (#2588: whoever opened the issue, a note to self): they get their 👀 and are owed all the same, and the
       // run is told it may leave one not for it, clearing it (#2770).
       const maybe = (c: Came) => !mine && !called(c)
-      const head = run.running ? `New on ${mine ? `your ${name}` : name}:` : `On ${mine ? `your ${name}` : name}, since your last turn began:`
+      const where = mine || run.id === thread.opener ? `your ${name}` : name
+      const head = run.running ? `New on ${where}:` : `On ${where}, since your last turn began:`
       const words = { ...told(head, came), ...owedOf(forIt) }
       // Woken, it hears what the other agents wrote there since its last turn began, which wakes nobody (#2725).
       const notes = run.running ? [] : notesOf(thread.replies, accountOfRun(run), run.turnStartedAt ?? from)
@@ -1225,7 +1302,12 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
     }
     // A new run for each account called with no run of its own on the thread; on a thread with no run at all, a call that names
     // none goes with the last that names one, as one run.
-    const fresh = since !== undefined ? cameAfter(thread.calls.filter(call => routeOf(call) === undefined), since) : []
+    const calls = since !== undefined ? cameAfter(thread.calls.filter(call => routeOf(call) === undefined), since) : []
+    // On a thread the agent opened whose run is not found, every word but those written to a person starts one, as a call of
+    // the account that opened it does: none is dropped for want of its run (#3035).
+    const { own: { account: opened } = {} } = thread
+    const orphans: Came[] = thread.lost && opened !== undefined && lostSince !== undefined ? cameAfter(thread.talk.filter(c => c.body !== undefined && !toSomeoneElse(c.body, opened, accounts.people)), lostSince).map(c => ({ ...c, named: opened })) : []
+    const fresh = oldestFirst([...calls, ...orphans])
     const lead = [...fresh].reverse().find(call => accountOf(call) !== undefined)
     const groups = new Map<string, Came[]>()
     for (const call of fresh) {
@@ -1246,8 +1328,10 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       // Whoever called first is whose run it is, as the account the last call naming one names: the run works as that account.
       const { by } = came[0]!
       const naming = [...came].reverse().find(call => call.named !== undefined)
-      const words = toldOwing(`You are called on ${name}, "${thread.title}"${on}:`, came)
+      const takesOver = came.some(c => orphans.includes(c))
+      const words = toldOwing(takesOver ? `New on your ${name}, "${thread.title}"${on}. You opened it in a session that is not found, so you take it over:` : `You are called on ${name}, "${thread.title}"${on}:`, came)
       const after = [
+        ...(takesOver ? [MAYBE_NOT_FOR_YOU] : []),
         ...(thread.kind === 'discussion' ? [discussionLine(thread.number)] : []),
         ...(editableHead !== undefined ? [editableForkLine(thread.number, editableHead)] : []),
         ...(thread.outsider ? [outsiderLine(thread.opened?.by, by)] : []),
@@ -1316,6 +1400,7 @@ async function readLooked(path: string | undefined): Promise<Looked> {
     ...(elsewhere.length > 0 ? { elsewhere } : {}),
     ...(working.length > 0 ? { working } : {}),
     ...(eyed.length > 0 ? { eyed } : {}),
+    ...(typeof read.openers === 'object' && read.openers !== null ? { openers: Object.fromEntries(Object.entries(read.openers).filter(([, run]) => typeof run === 'string')) } : {}),
   }
 }
 
@@ -1658,6 +1743,10 @@ export async function listReplies(
     worked?: (card: RunCard, folder: string | undefined) => Promise<string[]>
     /** Who works on each issue, as the project's plugins say: their runs work on it. */
     workers?: () => Promise<IssueWorkers[]>
+    /** A run's log as it stands, every line. */
+    diary?: (run: RunCard) => Promise<readonly AnyDiaryLine[]>
+    /** Where this machine's dashboard is, as a link to one of its sessions opens. */
+    dashboard?: () => Promise<string>
   } = {},
 ): Promise<Told[]> {
   // The project's runs, and the runs of elsewhere that worked on a copy of it: a session with no project, whose folder is in the
@@ -1707,7 +1796,7 @@ export async function listReplies(
     if (handed.keys !== undefined && handed.since !== undefined) given = give(given, handed.run, handed.since, handed.keys)
     await oweTo(handed.run, [], handed.at, handed.wake)
   }
-  const kept = { ...(looked.open !== undefined ? { open: looked.open } : {}), ...(given.length > 0 ? { given } : {}), ...(looked.discussions !== undefined ? { discussions: looked.discussions } : {}), ...(looked.discussionsOn ? { discussionsOn: looked.discussionsOn } : {}), ...(looked.elsewhere !== undefined ? { elsewhere: looked.elsewhere } : {}), ...(looked.working !== undefined ? { working: looked.working } : {}), ...(looked.eyed !== undefined ? { eyed: looked.eyed } : {}) }
+  const kept = { ...(looked.open !== undefined ? { open: looked.open } : {}), ...(given.length > 0 ? { given } : {}), ...(looked.discussions !== undefined ? { discussions: looked.discussions } : {}), ...(looked.discussionsOn ? { discussionsOn: looked.discussionsOn } : {}), ...(looked.elsewhere !== undefined ? { elsewhere: looked.elsewhere } : {}), ...(looked.working !== undefined ? { working: looked.working } : {}), ...(looked.eyed !== undefined ? { eyed: looked.eyed } : {}), ...(looked.openers !== undefined ? { openers: looked.openers } : {}) }
   // Nothing to resume or hand to, no thread to start for and nothing waiting asks GitHub nothing.
   const mine = cards.filter(card => card.caller?.['host'] === host && (card.endedAt !== undefined || card.status === 'running'))
   if (deps.since === undefined && waiting.length === 0 && mine.length === 0) {
@@ -1735,10 +1824,13 @@ export async function listReplies(
   const people = await (deps.people ?? (() => peopleLogins()))()
   // Who works on an issue, as the project's plugins say (Tickets: who claimed its ticket): a session from Start work or the work queue hears its maintainers' words.
   const workers = await (deps.workers ?? (() => issueWorkersOf(repo, deps.git ?? nodeGitRunner())))().catch((): IssueWorkers[] => [])
-  const threads = parseThreads(withDiscussions(read, discussions), { ...(fork !== undefined ? { fork } : {}), agents: (deps.agents ?? (() => accountLogins(accountsRoot())))(), people }).map(thread => {
+  const parsed = parseThreads(withDiscussions(read, discussions), { ...(fork !== undefined ? { fork } : {}), agents: (deps.agents ?? (() => accountLogins(accountsRoot())))(), people }).map(thread => {
     const working = thread.kind === 'issue' ? workers.find(one => one.issue.toLowerCase() === thread.url.toLowerCase())?.workers : undefined
     return working !== undefined ? { ...thread, workers: working } : thread
   })
+  // The account runs use: a run whose record names none worked as it.
+  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
+  const { threads, openers } = await openersOf(parsed, cards, looked.openers ?? {}, { now, runsAs, diary: deps.diary ?? (card => wholeDiary(dirOf(card.id), card.id)), dashboard: deps.dashboard ?? (() => dashboardUrl(process.env)) })
   const working = workingOn(threads, cards, host)
   // Whose each call naming an account is, as it works: asked once per writer and account, for the runs it goes to and those it starts.
   const asked = new Map<string, Promise<string | undefined>>()
@@ -1748,13 +1840,13 @@ export async function listReplies(
     return asked.get(key)!
   }
   // A call naming an account the caller cannot work as goes to the project's agent: its run there, or a new one as it.
-  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
+  // What is said on a thread whose run is not found goes as a call of the account that opened it.
   const resolved = new Map<string, string | undefined>()
-  for (const call of threads.flatMap(thread => thread.calls)) {
+  for (const call of threads.flatMap(thread => [...thread.calls, ...(thread.lost && thread.own ? thread.talk.map(word => ({ ...word, named: thread.own!.account })) : [])])) {
     if (call.named === undefined) continue
     resolved.set(`${(call.by ?? 'ghost').toLowerCase()} ${call.named.toLowerCase()}`, (await askCalledAs(call.by ?? 'ghost', call.named)) ?? runsAs)
   }
-  const all = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people })
+  const all = answersFor(threads, cards, host, deps.since, given, { resolve: (writer, named) => resolved.get(`${writer.toLowerCase()} ${named.toLowerCase()}`), ...(runsAs !== undefined ? { runsAs } : {}), people }, deps.since !== undefined ? new Date(Math.max(Date.parse(deps.since), now - LOST_MS)).toISOString() : undefined)
   // Words written to a person that wait for an ended run's next wake get their 👀 now, each once, as the run's account: OpenAgent saw them (#2932).
   const eyesOnly = all.filter(answer => answer.eyesOnly)
   for (const answer of eyesOnly) await markSeen(repo, answer.seen.filter(id => !looked.eyed?.includes(id)), answer.as, actAs)
@@ -1847,7 +1939,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(eyed.length > 0 ? { eyed } : {}) })
+  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(eyed.length > 0 ? { eyed } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}) })
   return told
 }
 

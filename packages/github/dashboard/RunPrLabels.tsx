@@ -28,11 +28,12 @@ export function RunPrs({ projectId, agentId, working, prs }: UiChatLabelsProps) 
  * branch opened a request for each, and all of them are its work. A state not read yet is a plain mark.
  * Its address (`data-pr-url`) is the one its row of the session's work has: the card the label opens
  * on the message box shows that row, its own.
+ * Each label is an item of the row itself (`contents`), so many of them go on in its next lines.
  */
 export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; run?: UiRunProps }) {
   if (prs.length === 0) return null
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="contents">
       {prs.map(pr => {
         const state = pr.state === undefined ? undefined : prStateOf(pr.state)
         const mark = state ? PR_MARKS[state] : undefined
