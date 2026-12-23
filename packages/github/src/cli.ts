@@ -234,6 +234,12 @@ async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd
   }
 }
 
+/** `body` opened with the first line of the run whose log is `env`'s, as `open` writes it: for a request opened without it (`signed.ts`). */
+export async function signedBody(body: string, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner = nodeGitRunner()): Promise<string> {
+  const first = await firstLine(undefined, env, cwd, git, namedInBody(body))
+  return [first.line, linkClosedTickets(body, first.linked)].filter(Boolean).join('\n\n')
+}
+
 /**
  * The folder of the project the run that writes is in: the one its writer names, else the one
  * whose checkout keeps the agent's log (`AGENT_DIARY`), else the one `cwd` is in. Not `cwd`'s

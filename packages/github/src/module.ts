@@ -9,17 +9,19 @@ import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, o
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
 import { loginsFor, ownLoginsFor, teamLogin } from './team.js'
-import { nodeGhRunner } from './gh.js'
+import { nodeGhRunner, type GhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
 import { keptForksIn, needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
-import type { GithubAccounts } from './cli.js'
+import { signedBody, type GithubAccounts } from './cli.js'
+import { DIARY_ENV } from './comment.js'
+import { signRequests } from './signed.js'
 import { listRequests } from './requests.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
-import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
+import { diaryIn, isRequestOf, openedNoteIn, readOpened } from './opened.js'
 import { pushAsAccount } from './publish.js'
 import { nameHumans } from './co-authors.js'
 import { NO_ACCOUNT, accountNamed, tokenOf } from './working-account.js'
@@ -82,6 +84,8 @@ export interface GithubDeps {
   merges?: (listener: (dir: string, request: GitHostRequest) => void) => () => void
   /** Close the tickets of the project at `dir` that its merged request `number` closes. */
   closeTickets?: (dir: string, number: number) => Promise<unknown>
+  /** What asks GitHub about the requests the agent opened with `gh pr create`, and signs them. */
+  gh?: GhRunner
   now?: () => number
 }
 
@@ -203,6 +207,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         { order: RunOrder.WORKSPACE + 50, name: "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos", run: ctx => pushToFork(ctx, onGithub, forkFor) },
         { order: RunOrder.CONTEXT, name: 'tell the agent to name the humans in its commits', run: nameHumans },
         { order: RunOrder.RUN - 1, name: 'note when the agent starts', run: ctx => void started.set(ctx, new Date().toISOString()) },
+        { order: RunOrder.RECORD - 11, name: 'sign the pull requests opened with gh', run: ctx => signOpened(ctx, deps.gh ?? nodeGhRunner()) },
         { order: RunOrder.RECORD - 10, name: 'read the pull request back', run: ctx => readRequest(ctx, requestOfBranch, requestNumbered, left(ctx), openedInCopy(ctx)) },
       ],
     },
@@ -623,6 +628,16 @@ async function readNotedRequests(ctx: RunContext): Promise<void> {
     ...(own.length > 0 ? { earlierPrs: [...(before.earlierPrs ?? []), ...own] } : {}),
     ...(others.length > 0 ? { copyPrs: keptByCopy(before.copyPrs ?? [], others) } : {}),
   }
+}
+
+/** The requests the run's agent opened with `gh pr create`, as the run's account, get the first line `github open` writes, and its note: see `signed.ts`. */
+async function signOpened(ctx: RunContext, gh: GhRunner): Promise<void> {
+  const account = ctx.facts.github?.account
+  const { workspace } = ctx
+  if (workspace === undefined || account === undefined) return
+  const diary = diaryIn(workspace, ctx.id)
+  const env = { ...process.env, ...ctx.env, [DIARY_ENV]: diary }
+  await signRequests(diary, account, workspace, (args, cwd) => gh(args, cwd, ctx.env), body => signedBody(body, env, workspace))
 }
 
 /** A request of one of the run's copies, as it is read back: the branch it is from where that is known. */

@@ -113,6 +113,12 @@ export function bylineOf(writer: Writer | undefined, links: Links = {}): string 
   return [agentOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
 }
 
+/** Whether `body` opens with a line {@link bylineOf} made. */
+export function opensWithByline(body: string): boolean {
+  const first = body.split('\n')[0]!
+  return first.startsWith(AUTOMATED) || first.includes(ASSETS_URL)
+}
+
 /** The coding agent's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no coding agent with a logo. */
 function agentOf(writer: Writer | undefined): string {
   const logo = writer?.driver !== undefined ? LOGOS[writer.driver] : undefined
