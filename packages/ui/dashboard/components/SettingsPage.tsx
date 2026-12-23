@@ -3,7 +3,7 @@ import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, U
 import { AccountsSettings } from './Accounts.js'
 import { ArrowLeft, ArrowUpCircle, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
-import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
+import { DEFAULT_ORDER, useMountedModules, type MountedSettingsEntry } from '../lib/use-modules.js'
 
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
@@ -91,10 +91,12 @@ export interface SettingsProps {
  * the jump lists them.
  */
 export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: ProjectSummary) => Entry[] } {
-  const mounted = useMountedModules().views['settings.section']
+  const sections = useMountedModules().views['settings.section']
   const label = useProjectLabel()
   return useMemo(() => {
-    const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
+    // A part of one of the dashboard's own entries is drawn in it.
+    const mounted = sections.filter((section): section is MountedSettingsEntry => section.in === undefined)
+    const moduleEntry = (section: MountedSettingsEntry, project: ProjectSummary | null): Entry => {
       const Body = section.View
       return {
         id: section.id,
@@ -120,7 +122,7 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
           ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
         ].sort(byOrder),
     }
-  }, [mounted, label])
+  }, [sections, label])
 }
 
 /** What both of Settings' parts read: its entries, the project shown and its tabs, the entry shown. */

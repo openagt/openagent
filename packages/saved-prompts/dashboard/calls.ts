@@ -1,4 +1,4 @@
-import { rpcClient, type UiHost, type UiPrompt } from '@openagt/ui/module'
+import { rpcClient, type UiHost, type UiMenuEntry } from '@openagt/ui/module'
 import type { SavedPrompt, Whose } from '../src/saved.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project the
@@ -10,9 +10,9 @@ const server = (host: Pick<UiHost, 'call'>) => rpcClient<typeof import('../src/s
 const GROUPS: Record<Whose, string> = { person: 'Your saved prompts', project: 'Project saved prompts' }
 
 /** The prompts the box offers in `projectId`: the person's, then the project's, each with whose it is in its id. */
-export async function offered(host: Pick<UiHost, 'call'>, projectId: string): Promise<UiPrompt[]> {
+export async function offered(host: Pick<UiHost, 'call'>, projectId: string): Promise<UiMenuEntry[]> {
   const { person, project = [] } = await server(host).prompts(projectId, {})
-  const of = (whose: Whose, prompts: readonly SavedPrompt[]): UiPrompt[] => prompts.map(prompt => ({ id: `${whose}:${prompt.id}`, label: prompt.label, text: prompt.text, group: GROUPS[whose] }))
+  const of = (whose: Whose, prompts: readonly SavedPrompt[]): UiMenuEntry[] => prompts.map(prompt => ({ id: `${whose}:${prompt.id}`, label: prompt.label, text: prompt.text, group: GROUPS[whose] }))
   return [...of('person', person), ...of('project', project)]
 }
 

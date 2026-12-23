@@ -11,7 +11,7 @@ import { AgentComposer } from './AgentComposer.js'
 import { QueuedBar } from './QueuedBar.js'
 import { onRunCheckout } from '../rpc/reads.js'
 import { backgroundFinished, backgroundSince, backgroundWait, quotaNow } from '../lib/session-log.js'
-import { useOptionsAt } from './Places.js'
+import { ChatParts, useOptionsAt } from './Places.js'
 import { useMessagesOnTheirWay } from '../lib/use-messages-on-their-way.js'
 import { AgentFeed } from './AgentFeed.js'
 import { ImageFiles, IssueLinks } from '../lib/markdown-links.js'
@@ -20,7 +20,6 @@ import { useProjects } from '../lib/shell-projects.js'
 import { CallRun, Checkout, OpenChange, OpenFile, RunCalls } from './ToolCalls.js'
 import { ChatNote, ChatPane } from './ChatPane.js'
 import { LostStreamNotice } from './LostStreamNotice.js'
-import { ModuleSlot } from './ModulePageView.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { AgentDetails, type AgentDetailsCard } from './AgentDetails.js'
 import { usePaneOpeners } from '../lib/reveal.js'
@@ -37,7 +36,7 @@ import { RowSaid } from './ui/row-item.js'
 import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
-import { currentPr, runPrs } from '../lib/pr-marks.js'
+import { currentPr } from '../lib/pr-marks.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, isPrompt, type LogWindow } from '../../src/client.js'
@@ -170,8 +169,6 @@ export function AgentView({
   const hosts = useRunHosts(host !== undefined ? projectId : null)
   const runsOn = startedOn ?? (host !== undefined ? (hosts.find(one => one.id === host)?.label ?? 'Another host') : card?.otherHost && card.host ? card.host : THIS_COMPUTER)
   const [open, setOpen] = useState(false)
-  // What the installed modules add to this run's page: a strip above the chat: a host's word on a run it runs, say where the run is.
-  const notices = useMountedModules().views['chat.notice'].filter(notice => notice.projects.includes(projectId))
   // What a row of the chat opens in a pane beside it: a changed file, a file a step names
   // ("Read index.html"), a live screen, a subagent.
   const { onOpenChange, onOpenFile, onOpenScreen, onOpenSubagent } = usePaneOpeners(projectId, agentId)
@@ -265,16 +262,16 @@ export function AgentView({
   // working, nor waiting on the person. A message on its way wakes it.
   const idleSince = useMemo(() => (feedLive ? (backgroundSince(shown) ?? (backgroundWait(shown) !== undefined ? card?.backgroundSince : undefined)) : undefined), [feedLive, shown, card?.backgroundSince])
   const status = standing === 'running' && shownSending === undefined && idleSince !== undefined ? 'background' : standing
-  // What the rows of the session's work are told: whether the run works, as its feed shows it (a
+  // What the modules' parts of the page are told: whether the run works, as its feed shows it (a
   // message just sent included: a turn that ends is ended at once, before the list of runs says
   // so), or has ended, and what the shell knows of it beside its work.
-  const work = useMemo(
+  const run = useMemo(
     () => {
       // The ones it opened before the one its record names now, each once and each a row of its own, oldest first.
       const earlierPrs = (card?.earlierPrs ?? []).filter(earlier => earlier.url !== pr?.url)
-      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
+      return { projectId, agentId, working: going, ended: live === false && !going, saving: card?.saving === true, ...(host !== undefined ? { host } : {}), ...(projectName ? { projectName } : {}), ...(pr ? { pr } : {}), ...(earlierPrs.length > 0 ? { earlierPrs } : {}), ...(card?.copyPrs?.length ? { copyPrs: card.copyPrs } : {}) }
     },
-    [projectId, agentId, live, going, card?.saving, projectName, pr, card?.earlierPrs, card?.copyPrs],
+    [projectId, agentId, live, going, card?.saving, host, projectName, pr, card?.earlierPrs, card?.copyPrs],
   )
   // The session's Activity panel: where it runs and with what, its context, what it does in the
   // background, and its changes, a row per repo with its next step.
@@ -324,17 +321,13 @@ export function AgentView({
       finished={finished}
       subagents={subagents}
       onOpenSubagent={onOpenSubagent}
-      work={work}
+      run={run}
     />
     </OpenChanges.Provider>
   )
   const { column } = useActivityPlace()
-  // Its pull requests, as its row in the sidebar marks them: the labels under the box turn with it.
-  // Read again as those fields change, not at each poll's new card.
-  const prs = useMemo(() => runPrs(card ?? {}), [card?.pr, card?.prState, card?.prChecks, card?.prConflictsWith, card?.earlierPrs, card?.copyPrs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const labels = useMemo(() => ({ projectId, agentId, working, prs }), [projectId, agentId, working, prs])
   // The step that waits, at the box: its label under the box, its card on it (NextStep).
-  const step = useNextStep({ work, labels })
+  const step = useNextStep(run)
   // Where the session runs is the Activity panel's to say (its Environment). Under the box it is said
   // only when that is not this computer, which a person typing a message here should know.
   const runsElsewhere = (elsewhere || card?.otherHost === true) && (
@@ -369,11 +362,8 @@ export function AgentView({
           {/* The always-available session-details strip: agent + spend (#322). What the run changed is
               in the Changes pane, not here. */}
           {open && <AgentDetails events={linesRead} card={card} {...(pr ? { pr } : {})} />}
-          {notices.map(({ View: Notice, id, package: pkg }) => (
-            <ModuleSlot key={`${pkg}/${id}`} package={pkg} label="run notice">
-              <Notice projectId={projectId} agentId={agentId} working={working} {...(host !== undefined ? { host } : {})} />
-            </ModuleSlot>
-          ))}
+          {/* A module's word on the run: a host's on one it runs, say where the run is. */}
+          <ChatParts at="notice" run={run} />
           {lost && <LostStreamNotice />}
         </>
       }

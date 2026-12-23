@@ -231,6 +231,9 @@ describe('the Settings list', () => {
     { place: 'settings.section', id: 'skills', title: 'Skills', icon: GraduationCap, order: 10, View: Ticks, package: '@openagt/skills', projects: ['p1', 'p2', 'p3'] },
     { place: 'settings.section', id: 'list', title: 'List', icon: Puzzle, order: 60, View: Given, package: '@openagt/list', projects: ['p1', 'p2'] },
     { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },
+    // Parts of the dashboard's own entries: drawn in them, and no entry of the list nor tab of a project.
+    { place: 'settings.section', in: 'accounts', id: 'git-accounts', title: 'Git host accounts', View: Given, package: '@openagt/github', projects: ['p1'] },
+    { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: async () => true, View: Given, package: '@openagt/agent-driver', projects: [], computer: true },
   ])
   const show = (entry: string, scope: string | null = null, item?: string, modules = MODULES) =>
     render(

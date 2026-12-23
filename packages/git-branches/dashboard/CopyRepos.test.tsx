@@ -4,7 +4,7 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { CopyRepos } from './CopyRepos.js'
 
-// The session's copies of repos in its Activity panel's Environment (`chat.environment`).
+// The session's copies of repos in its Activity panel's Environment (`chat.part` at `environment`).
 
 const call = vi.fn(async (_projectId: string, name: string): Promise<ModuleCallResult> =>
   name === 'repos' ? { ok: true, output: [{ name: 'oa-newuser', address: 'github.com/suleimansh/oa-newuser' }, { name: 'notes' }] } : { ok: false, error: `no ${name} here` },

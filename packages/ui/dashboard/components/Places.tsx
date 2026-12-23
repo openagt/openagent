@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import type { RunOptions } from '@openagt/hooks'
-import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type UiRunProps, type ViewPlace, type ViewPlaces } from '../module/index.js'
+import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiChatPartAt, type UiChatPartProps, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type UiPrChecksProps, type UiRunProps, type ViewPlace, type ViewPlaces } from '../module/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedAction, type MountedOption, type MountedView } from '../lib/use-modules.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
@@ -16,7 +16,7 @@ import { cn } from '../lib/utils.js'
 import { prStateOf } from '../lib/pr-marks.js'
 
 // How the shell draws the places modules fill that are not pages of their own (#2394): the
-// controls of the message box, the labels of a session's row, and the actions of the hand-off bar
+// controls of the message box, the parts of a run's page, and the actions of the hand-off bar
 // and of the menus. Each piece is drawn in its module's slot, with its module's host; a place
 // names no module.
 
@@ -40,9 +40,8 @@ export function useOptionsAt<P extends OptionPlace>(place: P, projectId: string 
   return useMemo(() => options.filter(option => onIn(option, projectId)).map(option => ({ option, host: moduleHost({ ...services, package: option.package }) })), [options, projectId, services])
 }
 
-/** Each view at `place` on where it is drawn, in its module's slot, given `props`. */
-export function ViewsAt<P extends ViewPlace>({ place, projectId, props, label }: { place: P; projectId: string | undefined; props: ViewPlaces[P]['props']; /** Names a piece that failed: "pull request labels". */ label: string }) {
-  const views = useViewsAt(place, projectId)
+/** Each of `views`, in its module's slot, given `props`. */
+function Views<P extends ViewPlace>({ views, props, label }: { views: readonly MountedView<P>[]; props: ViewPlaces[P]['props']; /** Names a piece that failed: "pull request labels". */ label: string }) {
   return (
     <>
       {views.map(view => {
@@ -57,10 +56,31 @@ export function ViewsAt<P extends ViewPlace>({ place, projectId, props, label }:
   )
 }
 
+/** What a part of a run's page that failed is called. */
+const PART_NAMES: Record<UiChatPartAt, string> = {
+  notice: 'run notice',
+  work: "session's work",
+  summary: 'run summary',
+  labels: 'session labels',
+  environment: "session's repos",
+  activity: "session's activity",
+}
+
+/** The modules' parts of the run's page at `at`, in their order: the ones on in the run's project. */
+export function ChatParts({ at, run }: { at: UiChatPartAt; run: UiChatPartProps }) {
+  const views = useViewsAt('chat.part', run.projectId).filter(view => view.at === at)
+  return <Views views={views} props={run} label={PART_NAMES[at]} />
+}
+
+/** The marks of a pull request's checks (`pr.checks`), of the modules on in the run's project. */
+function ChecksMarks(props: UiPrChecksProps) {
+  return <Views views={useViewsAt('pr.checks', props.projectId)} props={props} label="pull request checks" />
+}
+
 /** The run whose Changes rows are drawn inside: each row draws its pull request's checks (`pr.checks`) as the run's, after its number. */
 export function RowsOfRun({ run, children }: { run: UiRunProps; children: ReactNode }) {
   const { projectId, agentId, working } = run
-  const checksOf = useCallback((pr: WorkRowPr) => <ViewsAt place="pr.checks" projectId={projectId} props={{ projectId, agentId, working, pr: { ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) } }} label="pull request checks" />, [projectId, agentId, working])
+  const checksOf = useCallback((pr: WorkRowPr) => <ChecksMarks projectId={projectId} agentId={agentId} working={working} pr={{ ...pr, state: pr.state === undefined ? undefined : prStateOf(pr.state) }} />, [projectId, agentId, working])
   return <PrChecksAt.Provider value={checksOf}>{children}</PrChecksAt.Provider>
 }
 

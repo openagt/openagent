@@ -5,5 +5,5 @@ test("the module adds the Overview's card of what needs the person, before the o
   const views = waiting.hooks['ui.view'] ?? []
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['overview.card waiting'])
   const card = views[0]
-  expect(card?.place === 'overview.card' && [card.label, card.order, card.width, card.minWidth, card.needsYou]).toEqual(['Waiting on human', 5, '2/3', '1/2', true])
+  expect(card).toMatchObject({ label: 'Waiting on human', order: 5, width: '2/3', minWidth: '1/2', needsYou: true })
 })

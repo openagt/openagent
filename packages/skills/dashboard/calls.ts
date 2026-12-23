@@ -1,4 +1,4 @@
-import { NO_PROJECT, rpcClient, type ModuleHost } from '@openagt/ui/module'
+import { NO_PROJECT, rpcClient, type ModuleHost, type UiMenuEntry } from '@openagt/ui/module'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project each
 // is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's,
@@ -23,7 +23,8 @@ export const readProjectSkills = (host: ModuleHost, projectId: string) => server
 export const readSkillChoices = (host: ModuleHost, projectId: string | undefined, input: { profile?: string; every?: boolean }) => server(host).skillChoices(projectId ?? NO_PROJECT, input)
 
 /** The commands the message box offers in the project. */
-export const readCommands = (host: Pick<ModuleHost, 'call'>, projectId: string) => server(host).commands(projectId, {})
+export const menuCommands = async (host: Pick<ModuleHost, 'call'>, projectId: string): Promise<UiMenuEntry[]> =>
+  (await server(host).commands(projectId, {})).map(({ name, ...said }) => ({ id: name, label: `/${name}`, text: `/${name} `, ...said }))
 
 /** The skills installed on the computer, as every project has them, each with the projects that differ. */
 export const readInstalled = (host: ModuleHost) => server(host).installedSkills(NO_PROJECT, {})
