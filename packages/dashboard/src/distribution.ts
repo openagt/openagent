@@ -83,6 +83,10 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/scheduled-agents' },
   { package: '@openagt/discord' },
   { package: '@openagt/github-auto-reply' },
+  // uncertainty: an agent rates how uncertain its work is in its pull request's body, and the pull
+  // request merges on its own once its checks pass at 1 or less (#3003). Off, it merges only what
+  // the run was told to.
+  { package: '@openagt/uncertainty' },
   // host-github-actions: "Run on" offers GitHub Actions beside this computer, in a project on
   // GitHub whose repository has the workflow it brings.
   { package: '@openagt/host-github-actions' },

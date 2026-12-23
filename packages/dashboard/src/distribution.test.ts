@@ -8,7 +8,7 @@ import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHande
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, host-claude-web, usage-limit, designs and host-github-actions among those off", async () => {
+test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, host-claude-web, usage-limit, designs, uncertainty and host-github-actions among those off", async () => {
   const modules = await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION })
   assert.deepEqual(modules?.map(entry => entry.module.name), [
     'store-filesystem',
@@ -36,6 +36,7 @@ test("the distribution's modules load from its own install, the store's and the 
     'scheduled-agents',
     'discord',
     'github-auto-reply',
+    'uncertainty',
     'host-github-actions',
   ])
   // #2394: ask, the browser's notifications and the tips start on, every other plugin off.
@@ -50,6 +51,7 @@ test("the distribution's modules load from its own install, the store's and the 
   assert.equal(modules!.find(entry => entry.module.name === 'usage-limit')?.module.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
   assert.equal(modules!.find(entry => entry.module.name === 'designs')?.module.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
   assert.equal(modules!.find(entry => entry.module.name === 'host-github-actions')?.module.plugin?.scope, 'project', 'host-github-actions is kept per project')
+  assert.equal(modules!.find(entry => entry.module.name === 'uncertainty')?.module.plugin?.scope, 'project', 'uncertainty is kept per project: off, its pull requests all wait for a review')
   assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
 })
 

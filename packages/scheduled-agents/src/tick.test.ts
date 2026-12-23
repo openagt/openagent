@@ -183,7 +183,7 @@ test('a due command under its cap with quota to spare is marked on the branch, t
   assert.equal(marker.intent, '/work-queue')
   // On Claude Code, on the person's own pick (Opus here): neither its skill nor a pick made here names another.
   assert.deepEqual([marker.driver, marker.model], ['claude-code', 'opus'])
-  // Nobody picked on this machine: the run opens its pull request for review.
+  // Nobody picked on this machine: the run opens its pull request.
   assert.deepEqual(marker.caller, { runner: { host: 'this-box', publish: 'pr', scheduled: 'work-queue' }, host: 'this-box', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' }, publish: 'pr' }, publish: 'pr' })
   // The run is handed what its check printed; its prompt stays the command alone, as the marker's does.
   assert.deepEqual(seen.spawned, [{ id: marker.id, prompt: '/work-queue', startedAt: NOW.toISOString(), driver: 'claude-code', model: 'opus', publish: 'pr', attached: `${FOUND_OPENING}\n["one entry"]`, row: 'work-queue', scheduled: 'work-queue' }])
@@ -334,7 +334,7 @@ test('a run is handed what its check printed, and only a run a check started: a 
   ])
 })
 
-test("this machine's publish pick goes on the marker and to the spawned run: a pull request for review where nobody picked, no level for a row that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
+test("this machine's publish pick goes on the marker and to the spawned run: a pull request where nobody picked, no level for a row that says how its runs finish; the recorded schedule says what the skills say, with what each skill says it does", async () => {
   const TICKETS = 'Only updates tickets. It never opens a pull request.'
   const commands = [command('work-queue', { when: 'npx queue', waitsFor: 'when the queue holds a task', description: 'Work one queued task.', finishes: TICKETS }), command('triage quick', { every: every('6h') }), command('plan-tickets', { every: every('6h') })]
   const { deps: d, seen } = deps({ commands, stateOver: { switches: { 'work-queue': ON, 'triage quick': ON, 'plan-tickets': ON }, publishes: { 'work-queue': 'merge', 'triage quick': 'merge' } } })

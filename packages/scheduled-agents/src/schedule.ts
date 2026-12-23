@@ -52,8 +52,7 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * its check must be cheap to run so often. `finishes` says, in one line, how its runs end, for a
  * row whose runs publish nothing a person could pick (`Only updates tickets. It never opens a pull
  * request.`): its runs are told no publish level, and the row offers no choice. Every other row's
- * runs open a pull request for review, unless the person picks that they merge PRs with low
- * uncertainty.
+ * runs open a pull request, unless the person picks that they merge every PR once its checks pass.
  *
  * A row with `each: true` has its check print a list, one item per run, each with its words. An
  * item that names a run, `{ "run": "<id>", "text": "…" }`, continues that ended run with the
