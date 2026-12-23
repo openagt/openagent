@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { resolveChromePath } from '@openagt/browser'
+import { resolveChromePath } from '@openagt/util-chrome'
 import type { Board } from './design.js'
 
 /** How long Chrome may take to draw one page. */
