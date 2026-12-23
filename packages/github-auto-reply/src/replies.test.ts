@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -44,6 +44,12 @@ const answer = (prs: Record<string, unknown>[], issues: Record<string, unknown>[
 const comment = (login: string, body: string, createdAt: string, association = 'OWNER', id = `C-${login}`) => ({ id, author: { login }, authorAssociation: association, body, createdAt, url: `https://github.com/o/r/pull/1#c-${login}` })
 
 const RED_CHECK = { commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{ __typename: 'CheckRun', name: 'test', conclusion: 'FAILURE', completedAt: AFTER, detailsUrl: 'u-test' }] } } } }] } }
+
+/** A look at a GitHub whose lists of what changed since the last one have nothing the read has not (`inbox.test.ts` has those that do). */
+const listReplies: typeof listRepliesOf = (repo, deps) => {
+  const gh = deps?.gh
+  return listRepliesOf(repo, { ...deps, ...(gh !== undefined ? { gh: async (args, cwd, env) => (args[1]?.includes('&since=') || args[1]?.includes('?sort=updated&direction=asc') ? '[]' : gh(args, cwd, env)) } : {}) })
+}
 
 /** The run each answer continues, or what a new run is for. */
 const who = (answers: { run?: string; for?: string }[]): string[] => answers.map(a => a.run ?? `new: ${a.for}`)
@@ -956,7 +962,7 @@ test("what a maintainer says on a thread the agent opened whose session is not f
   assert.deepEqual(more, [])
   assert.deepEqual(told([started!]), [{ for: url, text: `New on your issue #7 (${url}), "Issue 7". You opened it in a session that is not found, so you take it over:\n- @rom commented (${ROM.url}):\nDo the second one.\n\n${MAYBE_NOT_FOR_YOU}`, seen: ['IC_rom'], by: 'rom', named: 'octo-agent' }])
   assert.deepEqual(started!.owed?.map(line => line.id), ['IC_rom'])
-  assert.deepEqual(answersFor(lost([ASIDE]), [], 'this-box', SINCE), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
+  assert.deepEqual(told(answersFor(lost([ASIDE]), [], 'this-box', SINCE)), [{ for: url, text: '', seen: ['IC_aside'], as: 'octo-agent', eyesOnly: true }], 'their 👀 alone')
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box'), [])
   assert.deepEqual(answersFor(lost([ROM]), [], 'this-box', SINCE, [], {}, '2026-10-19T11:30:00Z'), [], 'said before the time a lost thread is heard from')
   // The session that took it over hears what comes next, once the thread is closed too.
@@ -1399,7 +1405,7 @@ const onIts = (kind: 'pull request' | 'issue', bodies: string[], over: Partial<R
 test("words that begin with @ and a person are for that person, on an issue as on the run's own pull request: they wake no ended run, and a working one has them as context, owed nothing; they get their 👀 all the same (#2597, #2803, #2932)", () => {
   const body = '@suleimansh Is there a version of this lingering around? We can merge a non-perfect solution for now.'
   for (const kind of ['issue', 'pull request'] as const) {
-    assert.deepEqual(onIts(kind, [body]), [{ run: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
+    assert.deepEqual(told(onIts(kind, [body])), [{ run: 'r1', text: '', seen: ['IC_1'], as: 'suleimansh-agent', eyesOnly: true }], `${kind}: no run is woken, the words get their 👀`)
     const [handed, ...more] = onIts(kind, [body], { status: 'running', startedAt: BEFORE })
     assert.deepEqual(more, [])
     assert.ok(handed!.text.endsWith(`${body}\n\n${ADDRESSED_TO_OTHERS}`), `${kind}: told as context, and nothing else`)
