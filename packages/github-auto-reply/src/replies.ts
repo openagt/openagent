@@ -1456,7 +1456,7 @@ export async function changedSince(gh: GhRunner, repo: string, path: string, eta
 }
 
 /** The caches of the looks, by the command that looks: in the clone's own `.git` folder. */
-const LOOKS = { replies: 'replies.json', issues: 'issues.json' } as const
+const LOOKS = { replies: 'replies.json', issues: 'issues.json', failing: 'failing.json' } as const
 
 /** Where the cache of command `of`'s looks is: the clone's own `.git` folder; none for a checkout whose `.git` is no folder. */
 export async function lookedPath(repo: string, of: keyof typeof LOOKS = 'replies'): Promise<string | undefined> {
@@ -1794,6 +1794,31 @@ export async function lastLook(repo: string, cards: readonly RunCard[], cache?: 
   const looked = await readLooked(cache ?? (await lookedPath(repo)))
   const handedTo = (looked.handed ?? []).flatMap(handed => (handed.run !== undefined && !taken(handed, cards) ? [handed.run] : []))
   return { ...(looked.wholeAt !== undefined ? { at: looked.wholeAt } : {}), handedTo, working: looked.working ?? [] }
+}
+
+/** The reply check's failures in a row: since when, when it last failed, and why. */
+export interface Failing {
+  since: string
+  at: string
+  why: string
+}
+
+/** Keep that the reply check of the repository at `repo` failed for `why`, or, with none, that it went well. */
+export async function noteCheck(repo: string, why: string | undefined, now = Date.now()): Promise<void> {
+  const path = await lookedPath(repo, 'failing')
+  if (path === undefined) return
+  if (why === undefined) return rm(path, { force: true })
+  const at = new Date(now).toISOString()
+  const had = await failingCheck(repo)
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, JSON.stringify({ since: had?.since ?? at, at, why } satisfies Failing))
+}
+
+/** The reply check's failures in a row, as {@link noteCheck} keeps them: none once it went well. */
+export async function failingCheck(repo: string): Promise<Failing | undefined> {
+  const path = await lookedPath(repo, 'failing')
+  const read = path === undefined ? undefined : await readFile(path, 'utf8').then(text => JSON.parse(text) as Partial<Failing>, () => undefined)
+  return typeof read?.since === 'string' && typeof read.at === 'string' && typeof read.why === 'string' ? (read as Failing) : undefined
 }
 
 /** The comments the last second check of the repository at `repo` found missed ({@link lookMissed}), those of the last day. */

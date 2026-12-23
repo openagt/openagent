@@ -1,7 +1,7 @@
 import type { GhRunner } from '@openagt/github'
 import type { AttentionItem } from '@openagt/hooks'
 import { allHere } from './opener.js'
-import { LOST_MS, MISSED_AFTER_MS, callable, hear, isOver, lastBy, latestOf, linkedOn, nodes, parseThreads, ran, readDiscussion, readThread, runsOn, withoutEyes, type Came, type ReadRun, type Said, type Thread } from './replies.js'
+import { LOST_MS, MISSED_AFTER_MS, callable, hear, isOver, lastBy, latestOf, linkedOn, nodes, parseThreads, ran, readDiscussion, readThread, runsOn, withoutEyes, type Came, type Failing, type ReadRun, type Said, type Thread } from './replies.js'
 
 /**
  * The second check of a project's repository (#3037): every maintainer's comment, review and line comment, and every
@@ -34,6 +34,16 @@ export interface MissedWord {
 /** What the person is told of the comments missed: one item each, until it has a 👀. `scope`: the project whose they are, or this computer. */
 export const missedItems = (missed: readonly MissedWord[], scope: 'project' | 'computer'): AttentionItem[] =>
   missed.map(word => ({ kind: 'waiting', scope, id: word.url, words: 'Comment missed', title: `@${word.by}'s comment on ${word.on}`, detail: word.why, since: word.at, fix: { label: 'Open comment', href: word.url } }))
+
+/** How long the reply check fails in a row before the person is told, and how long after its last failure they still are: the scheduler may be off since. */
+const FAILING_MS = 5 * 60_000
+const FAILED_LATELY_MS = 15 * 60_000
+
+/** What the person is told of a reply check that keeps failing: no comment on the project reaches an agent meanwhile (#3040: telefunc's failed over 1700 times, and nobody knew). */
+export const failingItems = (failing: Failing | undefined, now = Date.now()): AttentionItem[] =>
+  failing === undefined || Date.parse(failing.at) - Date.parse(failing.since) < FAILING_MS || now - Date.parse(failing.at) > FAILED_LATELY_MS
+    ? []
+    : [{ kind: 'waiting', scope: 'project', id: 'reply-check-failing', words: 'Comments not read', title: 'No GitHub comment reaches an agent', detail: failing.why, since: failing.since }]
 
 /** A thread's words as GitHub lists the repository's latest: where they were written, and they, as {@link hear} reads them. */
 interface Spoken {

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
-import { MAYBE_NOT_FOR_YOU, EYES_TRIES, listReplies, missedWords, type Told } from './replies.js'
-import { lookMissed, missedItems, type MissedWord } from './missed.js'
+import { MAYBE_NOT_FOR_YOU, EYES_TRIES, failingCheck, listReplies, noteCheck, missedWords, type Told } from './replies.js'
+import { failingItems, lookMissed, missedItems, type MissedWord } from './missed.js'
 import { readOwed } from './owed.js'
 
 // The second check of a project's repository (#3037), and that both checks answer every kind of comment the same: a fake
@@ -367,5 +367,23 @@ test("on a pull request, a session that only wrote there hears it when no sessio
     assert.deepEqual((await f.look('2026-12-20T10:01:30Z')).map(told => ('run' in told ? told.run : '')), ['maker'])
   } finally {
     await f.done()
+  }
+})
+
+test("a reply check that fails for five minutes in a row waits on the person, with why, until it goes well: no comment reaches an agent meanwhile (#3040)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'failing-'))
+  await mkdir(join(dir, '.git'))
+  const at = (time: string) => Date.parse(`2026-12-20T${time}Z`)
+  const said = async (time: string) => failingItems(await failingCheck(dir), at(time)).map(item => [item.words, item.detail, item.since])
+  try {
+    await noteCheck(dir, 'stdout maxBuffer length exceeded', at('10:00:00'))
+    assert.deepEqual(await said('10:00:10'), [], 'one failure is a hiccup')
+    await noteCheck(dir, 'stdout maxBuffer length exceeded', at('10:05:00'))
+    assert.deepEqual(await said('10:05:10'), [['Comments not read', 'stdout maxBuffer length exceeded', '2026-12-20T10:00:00.000Z']])
+    assert.deepEqual(await said('10:30:00'), [], 'the scheduler has been off since')
+    await noteCheck(dir, undefined)
+    assert.deepEqual(await said('10:05:10'), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })

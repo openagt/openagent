@@ -2,7 +2,7 @@ import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLi
 import { errorMessage } from '@openagt/git-branches'
 import { ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
 import { lookMissed } from './missed.js'
-import { listReplies, workingArgs } from './replies.js'
+import { listReplies, noteCheck, workingArgs } from './replies.js'
 import { listAnswered, listAnswering, listNewIssues } from './issues.js'
 import { clear, open, OWED_ENV, readOwed, updateOwed } from './owed.js'
 
@@ -58,9 +58,13 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (values.since !== undefined && Number.isNaN(Date.parse(values.since))) throw new UsageError(`--since is a time, like 2026-10-09T10:00:00Z, not "${values.since}"`)
     const working = await workingGh({ gh, cwd, env })
     try {
-      return await listReplies(cwd, { gh: working, actAs: accountGh(working, { cwd, gh, env }), missed: lookMissed, log, ...(values.since !== undefined ? { since: values.since } : {}) })
+      const told = await listReplies(cwd, { gh: working, actAs: accountGh(working, { cwd, gh, env }), missed: lookMissed, log, ...(values.since !== undefined ? { since: values.since } : {}) })
+      await noteCheck(cwd, undefined)
+      return told
     } catch (err) {
       const detail = errorMessage(err)
+      // Kept failing, no comment here reaches an agent, and the second check, which is part of it, says nothing: the person is told.
+      await noteCheck(cwd, detail).catch(() => undefined)
       throw new Refused({ ok: false, reason: 'git-host-failed', detail }, `the pull requests could not be read: ${detail}`)
     }
   },

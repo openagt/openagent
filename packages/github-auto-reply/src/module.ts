@@ -5,8 +5,8 @@ import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
-import { missedItems } from './missed.js'
-import { ANSWER_ISSUE, REPLY, forgetLooks, missedWords, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
+import { failingItems, missedItems } from './missed.js'
+import { ANSWER_ISSUE, REPLY, failingCheck, forgetLooks, missedWords, issueCommentsArgs, issueReactionArgs, openerComments, seenWorkingArgs } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 import { LOOK_EVERY_MS, lookUnheard, missedOff, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
@@ -183,7 +183,7 @@ export default defineModule({
       { order: RunOrder.CONTEXT, name: "put 🚀 on the issue an answer-issue run answers, and on its opener's comments", run: ctx => workOnIssue(ctx) },
     ],
     // A comment that reached no agent is a bug, said where the person looks, with a notification: never handed late (#3040).
-    'app.attention': async ({ project, options }) => (options !== undefined ? [] : project === undefined ? missedItems(await missedOff(heardAt()), 'computer') : missedItems(await missedWords(project.dir), 'project')),
+    'app.attention': async ({ project, options }) => (options !== undefined ? [] : project === undefined ? missedItems(await missedOff(heardAt()), 'computer') : [...failingItems(await failingCheck(project.dir)), ...missedItems(await missedWords(project.dir), 'project')]),
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
   },
 })
