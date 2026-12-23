@@ -43,7 +43,8 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/hooks": "workspace:*"
+    "@openagt/hooks": "workspace:*",
+    "@openagt/util-chrome": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

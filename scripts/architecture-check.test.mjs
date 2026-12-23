@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { architectureChange, asksToValidate, changeText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
+import { architectureChange, asksToValidate, changeText, packagesAt, forbiddenText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
 
 const NOTHING = { api: [], dependencies: [] }
 
@@ -52,7 +52,7 @@ function inProject(body) {
       'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { react: '^19.0.0' } }),
     })
     git('switch', '-q', '-c', 'work')
-    body({ git, commit, change: ref => architectureChange(root, 'main', ref) })
+    body({ git, commit, change: ref => architectureChange(root, 'main', ref), forbidden: ref => packagesAt(root, ref).forbidden })
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -133,6 +133,37 @@ test('a dependency of @openagt/dashboard is no change; one on it is', () => {
     assert.deepEqual(change(shipped), NOTHING)
     const on = commit({ 'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/dashboard': 'workspace:*' } }) })
     assert.deepEqual(change(on), { api: [], dependencies: ['@openagt/logs -> @openagt/dashboard'] })
+  })
+})
+
+test('a dependency on a util-* package is no change, under another name too', () => {
+  inProject(({ commit, change }) => {
+    const util = commit({
+      'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { exports: { '.': './dist/index.js' } }),
+      'packages/logs/package.json': manifest('@openagt/logs', { dependencies: { '@openagt/util-chrome': 'workspace:*' } }),
+      'packages/queue/package.json': manifest('@openagt/queue', { dependencies: { chrome: 'workspace:@openagt/util-chrome@*' } }),
+    })
+    assert.deepEqual(change(util), NOTHING)
+  })
+})
+
+test("a commit's util-* package that is a module, or depends on an @openagt package but another util-*, @openagt/hooks too, breaks the state of every commit until it is fixed; it is no change to validate", () => {
+  inProject(({ commit, change, forbidden }) => {
+    const module = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { exports: { '.': './dist/index.js', './module': './dist/module.js', './dashboard': './dist/dashboard.js' } }) })
+    assert.deepEqual(forbidden(module), ['@openagt/util-chrome is a module: it has a ./dashboard entry', '@openagt/util-chrome is a module: it has a ./module entry'])
+    const imports = commit({
+      'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { '@openagt/hooks': 'workspace:*', '@openagt/logs': 'workspace:*', paths: 'workspace:@openagt/util-paths@*' }, devDependencies: { '@openagt/queue': 'workspace:*' } }),
+      'packages/util-paths/package.json': manifest('@openagt/util-paths'),
+    })
+    assert.deepEqual(forbidden(imports), ['@openagt/util-chrome -> @openagt/hooks', '@openagt/util-chrome -> @openagt/logs'])
+    assert.deepEqual(change(imports), NOTHING)
+    // A later commit that leaves it as it is still shows it: the state is checked, not what changed
+    const later = commit({ 'README.md': 'An unrelated push\n' })
+    assert.deepEqual(forbidden(later), forbidden(imports))
+    assert.match(forbiddenText(forbidden(later)), /^Forbidden: .*\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n {4}@openagt\/util-chrome -> @openagt\/logs\n\nNo `\/validate` allows it/)
+    const fixed = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { paths: 'workspace:@openagt/util-paths@*' } }) })
+    assert.deepEqual(forbidden(fixed), [])
+    assert.match(forbiddenText([]), /^Every `util-\*` package is no module/)
   })
 })
 
