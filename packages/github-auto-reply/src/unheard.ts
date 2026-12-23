@@ -449,7 +449,7 @@ async function lookAs(account: string, was: KeptAccount, { deps, now, people, co
     if (read === undefined) continue
     const { on } = read
     for (const word of all) inbox.add(word.id, { id: word.id, at: word.at, url: word.url, by: word.by, on: on.url }, now)
-    const words = all.filter(word => inbox.waiting(word.id))
+    const words = all.filter(word => inbox.unsettled().some(row => row.key === word.id && row.run === undefined))
     if (words.length === 0) continue
     const heard = await sessionOf(read, account, cards, deps).then(
       found => hear(account, gh, on, words, context[on.url] ?? [], found, deps, log, eyes),

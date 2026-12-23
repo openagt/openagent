@@ -64,6 +64,8 @@ export interface Row extends Word {
   why?: string
   /** It waits for what is not the check's to do: a session the scheduler starts, or the next wake of one. */
   waits?: true
+  /** The session it waits for: it stays that one's, whatever is read of the thread meanwhile, or two would get it. */
+  to?: string
   /** It was missed, and the log says so. */
   late?: true
 }
@@ -98,19 +100,16 @@ export class Inbox {
     this.rows.set(key, { key, id: word.id, at: word.at, ...(word.url !== undefined ? { url: word.url } : {}), ...(word.by !== undefined ? { by: word.by } : {}), on: word.on, came: now })
   }
 
-  has(key: string): boolean {
-    return this.rows.has(key)
-  }
-
-  /** Whether a comment is here and no session has it: one left to no agent is, as an agent may take part there later. */
-  open(key: string): boolean {
+  /**
+   * What a comment is to who may get it: `due`, some session was to have it and has not, so whichever hears the thread now is to;
+   * `open`, no session has it, one left to no agent too, as an agent may take part there later; `settled`, nothing is to be done.
+   * None for one that is not here.
+   */
+  state(key: string): 'due' | 'open' | 'settled' | undefined {
     const row = this.rows.get(key)
-    return row !== undefined && row.run === undefined && !row.past
-  }
-
-  /** Whether a comment is here, no session has it, and it is not left to no agent. */
-  waiting(key: string): boolean {
-    return this.open(key) && this.rows.get(key)!.none === undefined
+    if (row === undefined) return undefined
+    if (row.past || row.run !== undefined) return 'settled'
+    return row.none === undefined && row.why !== undefined ? 'due' : 'open'
   }
 
   /** The rows still to be settled. */
@@ -127,6 +126,7 @@ export class Inbox {
       delete row.none
       delete row.why
       delete row.waits
+      delete row.to
       return false
     })
   }
@@ -139,17 +139,32 @@ export class Inbox {
     row.none = why
     delete row.why
     delete row.waits
+    delete row.to
     delete row.late
   }
 
-  /** A comment is still here, and why; `waits`: for what is not the check's to do. */
-  hold(key: string, why: string, waits = false): void {
+  /** A comment is still here, and why. */
+  hold(key: string, why: string): void {
     const row = this.rows.get(key)
     if (row === undefined) return
     row.why = why
     delete row.none
-    if (waits) row.waits = true
-    else delete row.waits
+    delete row.waits
+    delete row.to
+  }
+
+  /** A comment waits for what is not the check's to do, and why: for the session `to`, when it is one there is. */
+  wait(key: string, why: string, to?: string): void {
+    this.hold(key, why)
+    const row = this.rows.get(key)
+    if (row === undefined) return
+    row.waits = true
+    if (to !== undefined) row.to = to
+  }
+
+  /** The session a comment waits for. */
+  waitsFor(key: string): string | undefined {
+    return this.rows.get(key)?.to
   }
 
   /** A comment of the last day the first look found and gave nobody: one GitHub shows after it, though written before, is new. */

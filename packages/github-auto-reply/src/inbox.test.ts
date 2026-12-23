@@ -407,6 +407,22 @@ test('what is for no agent is said in the log once, with why: from before the ag
   }
 })
 
+test('the first look takes as past what its read left out too: a merged thread that changes later tells none of it again', async () => {
+  const world: World = { kind: 'pull request', agentOpened: true, closed: true, hidden: true, words: [{ id: 'W', body: TALK, at: '2026-12-20T08:50:00Z' }] }
+  const f = await fixture(world, { turnStartedAt: '2026-12-20T08:55:00.000Z' })
+  try {
+    f.fail(true)
+    await assert.rejects(f.look('2026-12-20T09:59:00Z'), /HTTP 502/, 'a first look that cannot know them is none')
+    f.fail(false)
+    assert.deepEqual(await f.look(FIRST_LOOK), [])
+    world.words.push({ id: 'N', body: 'And now this.', at: '2026-12-20T10:05:00Z' })
+    const told = await f.look('2026-12-20T10:05:15Z')
+    assert.deepEqual(told.map(one => [one.text.includes('And now this.'), one.text.includes(TALK)]), [[true, false]])
+  } finally {
+    await f.done()
+  }
+})
+
 test("a call that waits for the session the scheduler starts is not missed, however long; a call that names two agents is each one's", async () => {
   const f = await fixture({ kind: 'issue', words: [{ id: 'C', body: '@octo-agent and @other-agent, look' }] })
   try {
@@ -418,6 +434,49 @@ test("a call that waits for the session the scheduler starts is not missed, howe
     const told = await f.look('2026-12-20T12:02:00Z')
     assert.deepEqual(told.map(one => ('for' in one ? one.gitAccount : one.run)), ['other-agent'])
     assert.deepEqual((await f.rows()).map(row => [row.id, row.run]), [['C', 'one'], ['C', undefined]])
+  } finally {
+    await f.done()
+  }
+})
+
+test("comments that wait for an ended session reach one all the same when their writer calls an agent there meanwhile (#2901), and when another session takes the thread over", async () => {
+  // brillout's three comments on #2901 waited for the session that opened it; then someone called an agent there, and they went to nobody.
+  const world: World = { kind: 'issue', agentOpened: true, words: [{ id: 'W', body: TALK }] }
+  const f = await fixture(world, {})
+  try {
+    await f.look(FIRST_LOOK)
+    assert.equal((await f.look('2026-12-20T10:01:15Z')).length, 1)
+    world.words.push({ id: 'C', body: '@other-agent please do item 1', at: '2026-12-20T10:05:00Z' })
+    const told = await f.look('2026-12-20T10:05:15Z')
+    assert.deepEqual(told.map(one => [('run' in one ? one.run : 'new'), one.text.includes(TALK)]), [[RUN, true], ['new', false]])
+    // Another session works there now, and began after the comment: it stays the first's, and only one of them gets it.
+    const [first] = f.runs()
+    f.setRuns([first!, { id: 'later', startedAt: '2026-12-20T10:06:00.000Z', turnStartedAt: '2026-12-20T10:06:00.000Z', status: 'running', caller: { host: 'this-box', for: f.url, gitAccount: 'other-agent' } }])
+    assert.deepEqual((await f.look('2026-12-20T10:06:15Z')).map(one => 'run' in one && one.run), [RUN])
+    assert.doesNotMatch(f.handed.join('\n'), /Do the second one\./)
+    // The first is deleted: whichever hears the thread is handed what it never got.
+    f.setRuns([f.runs()[1]!])
+    await f.look('2026-12-20T10:07:30Z')
+    assert.match(f.handed.join('\n'), /Do the second one\./)
+    assert.deepEqual(await f.stuck(), [])
+  } finally {
+    await f.done()
+  }
+})
+
+test('a comment edited while it waits for its session is that one comment, as it reads now, with its 👀', async () => {
+  const world: World = { kind: 'issue', agentWrote: HERE, words: [{ id: 'W', body: TALK }] }
+  const f = await fixture(world, {})
+  try {
+    await f.look(FIRST_LOOK)
+    await f.look('2026-12-20T10:01:15Z')
+    world.words[0]!.edited = '2026-12-20T10:01:20Z'
+    world.words[0]!.body = 'Do the third one.'
+    const told = await f.look('2026-12-20T10:01:30Z')
+    assert.deepEqual(told.map(one => [one.text.includes('third'), one.text.includes('second')]), [[true, false]])
+    f.setRuns([{ ...f.runs()[0]!, status: 'done', turnStartedAt: '2026-12-20T10:01:35.000Z', endedAt: '2026-12-20T10:01:50.000Z' }])
+    await f.look('2026-12-20T10:03:00Z')
+    assert.deepEqual([await f.stuck(), f.lines], [[], []])
   } finally {
     await f.done()
   }
