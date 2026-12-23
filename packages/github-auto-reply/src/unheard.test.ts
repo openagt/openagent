@@ -7,7 +7,8 @@ import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU } from './replies.js'
 import { readOwed } from './owed.js'
-import { lookUnheard, sessionsLinked, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { sessionsLinked } from './opener.js'
+import { lookUnheard, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 // What people write to an agent account on a repository no project here reads (#2758, #2770): heard by
 // the account's notifications, a session with no project started for a ping, every word on a thread a
@@ -483,6 +484,29 @@ test("words written to a person alone start no session on a pull request of the 
   } finally {
     await f.done()
   }
+})
+
+test("#3035: an issue or a discussion the account opened itself is heard as its pull request is: its session by its log, else a new one; a report it posted for a person is that person's", async () => {
+  const at = '2026-12-12T09:00:03Z'
+  const heard = async (world: World, log: string) => {
+    const run = session('done', { id: 'opener', startedAt: '2026-12-12T08:00:00Z', endedAt: '2026-12-12T09:30:00Z', caller: { host: 'this-box', gitAccount: 'brillout-agent' } }, VIKE_APP)
+    const f = await fixture(world, { runs: async () => [run], diary: async () => [{ kind: 'output', id: 't1', text: log, at }] })
+    try {
+      await f.looks()
+      return [...f.resumed.map(({ run }) => run), ...f.started.map(start => start.prompt.split('. ')[0])]
+    } finally {
+      await f.done()
+    }
+  }
+  const opened = (body: string): World => ({ ...PING, thread: words('I_2', 'brillout-agent', body, '2026-12-12T09:00:00Z', THREAD), comments: [words('C1', 'brillout', 'Do the second one')] })
+  assert.deepEqual(await heard(opened('Left over.'), THREAD), ['opener'])
+  assert.deepEqual(await heard(opened('Left over.'), 'nothing'), [`@brillout wrote on GitHub, on your issue nitedani/slopzero#2 (${THREAD}), on a repository that is no project here`])
+  assert.deepEqual(await heard(opened("_Reported by Rom (@brillout), from OpenAgent's dashboard._"), THREAD), [])
+  // An organization's discussion has two addresses: GitHub answers whoever opens it with the organization's.
+  const org = 'https://github.com/orgs/dani-rom/discussions/1'
+  const discussion = talk(said('D_1', 'brillout-agent', 'A quota bar.', '2026-12-12T09:00:00Z', org), [{ ...said('DC_1', 'brillout', 'Shorter please'), replies: { nodes: [] } }])
+  assert.deepEqual(await heard(discussion, org), ['opener'])
+  assert.deepEqual(await heard(discussion, 'nothing'), [`@brillout wrote on GitHub, on your discussion dani-rom/agent-tools#1 (${TALK}), on a repository that is no project here`])
 })
 
 test("a thread whose session could not be looked for is not taken as having none: its words are read again at the next look", async () => {
