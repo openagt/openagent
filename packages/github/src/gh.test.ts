@@ -2,9 +2,10 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { installCommand } from './gh.js'
+import { installCommand, nodeGhRunner } from './gh.js'
 
 test('installCommand: Homebrew where it is, else GitHub’s build for this computer into ~/.local/bin; none where GitHub makes none', () => {
   assert.equal(installCommand(true), 'brew install gh')
@@ -23,5 +24,15 @@ test('the install, run for real in a home of its own, puts a working gh in its ~
     assert.match(execFileSync(join(home, '.local', 'bin', 'gh'), ['--version'], { encoding: 'utf8' }), /^gh version/)
   } finally {
     rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("an answer of gh's over Node's own limit of 1 MB is read whole: telefunc's reply check failed on one for days (#3040)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'gh-long-'))
+  try {
+    await writeFile(join(dir, 'gh'), '#!/bin/sh\nhead -c 3000000 /dev/zero | tr "\\0" x\n', { mode: 0o755 })
+    assert.equal((await nodeGhRunner()(['api'], dir, { PATH: `${dir}:${process.env['PATH']}` })).length, 3_000_000)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
   }
 })
