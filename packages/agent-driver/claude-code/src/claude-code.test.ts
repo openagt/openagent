@@ -1015,13 +1015,21 @@ test('a session with a log says what claude loaded for it: the instruction files
     }
     const refused = { subtype: 'error', error: 'Unsupported control request subtype' }
     const servers = { subtype: 'success', response: { mcpServers: [{ name: 'docs', status: 'connected' }, { name: 'slow', status: 'pending' }, { name: 'linear', status: 'needs-auth' }, { name: 'db', status: 'failed', error: 'ENOENT' }, { name: 'off', status: 'disabled' }] } }
-    const loaded = { type: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.', file: `${createHash('sha256').update(text).digest('hex')}.md` }, { name: 'init' }], system: 'Give every wait a time limit.' }
+    const loaded = (servers: object = { items: [] }) => ({
+      type: 'loaded',
+      given: [
+        { label: 'Files', items: [{ name: 'AGENTS.md', note: 'agent always reads it' }] },
+        { label: 'MCP servers', ...servers },
+        { label: 'Skills', note: 'agent always reads the following skill descriptions', items: [{ name: 'deploy', text: 'Deploy the shop.', items: [{ name: 'SKILL.md', note: 'agent reads it only when it uses the skill', kept: `${createHash('sha256').update(text).digest('hex')}.md` }] }, { name: 'init' }] },
+      ],
+      system: 'Give every wait a time limit.',
+    })
     const conversations = join(home, '.claude', 'projects', '-ws')
     mkdirSync(conversations, { recursive: true })
     writeFileSync(join(conversations, 'n1.jsonl'), JSON.stringify({ type: 'attachment', attachment: { type: 'mcp_instructions_delta', addedNames: ['docs'], addedBlocks: ['## docs\nSearch first.'], removedNames: [] } }) + '\n')
-    assert.deepEqual(await loadedWith({ context, servers }, true), { events: [{ ...loaded, servers: [{ name: 'db', without: 'connection' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'slow' }] }], asked: true })
-    assert.deepEqual(await loadedWith({ context, servers: refused }, true), { events: [loaded], asked: true }, 'its servers not said: the rest is')
-    assert.deepEqual(await loadedWith({ context }, true), { events: [loaded], asked: true }, 'a turn over before they were')
+    assert.deepEqual(await loadedWith({ context, servers }, true), { events: [loaded({ note: 'agent always reads the following MCP descriptions', items: [{ name: 'db', note: 'it failed to connect' }, { name: 'docs', text: 'Search first.' }, { name: 'linear', note: 'not connected: it needs a login' }, { name: 'slow' }] })], asked: true })
+    assert.deepEqual(await loadedWith({ context, servers: refused }, true), { events: [loaded()], asked: true }, 'its servers not said: the rest is')
+    assert.deepEqual(await loadedWith({ context }, true), { events: [loaded()], asked: true }, 'a turn over before they were')
     assert.deepEqual(await loadedWith({ context: refused }, true), { events: [], asked: true }, 'one too old to say it: nothing said, and the turn goes on')
     assert.deepEqual(await loadedWith(undefined, false), { events: [], asked: false }, 'no log to keep it in: not asked')
   } finally {
