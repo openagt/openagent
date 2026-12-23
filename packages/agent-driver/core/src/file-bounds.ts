@@ -1,6 +1,6 @@
 // The files a person's messages go with, as the message box and this computer's store both speak of
 // them: browser-safe, no `node:*` (the files themselves are `files.ts`'). What the box offers
-// (`composer.files`), the store keeps and the route takes are these bounds.
+// (`composer.attachments`), the store keeps and the route takes are these bounds.
 
 /** The most bytes a file is kept at. */
 export const FILE_MAX_BYTES = 100 * 1024 * 1024

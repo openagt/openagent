@@ -716,6 +716,16 @@ export interface UiActionAt<P extends ActionPlace> {
 /** Something to do at a place. */
 export type UiAction = { [P in ActionPlace]: UiActionAt<P> }[ActionPlace]
 
+/** What images a module keeps for a message (`composer.attachments`). A box draws an image past these bounds, or past `maxBytes`, smaller, as a PNG or else a JPEG: keep both. */
+export interface UiImageBounds {
+  /** The kinds it keeps, by media type. */
+  types: readonly string[]
+  /** Those kinds in words, for a file of another kind: "PNG, JPEG, GIF or WebP". */
+  kinds: string
+  /** The longest edge an image is kept at, in pixels. */
+  maxEdge: number
+}
+
 /** The option places, by name: what an option there is. */
 export interface OptionPlaces {
   /**
@@ -759,42 +769,22 @@ export interface OptionPlaces {
     Panel: ComponentType<UiAddProjectProps>
   }
   /**
-   * Where the images a message goes with are kept: what the message box's attach button, a drop and
-   * a paste take, the box's tiles and the chat's show, and a run is handed by the names they are kept
-   * under (`RunInput.images`). The first module's; with none, a box takes no image.
+   * Where the images, or the files of any other kind (a PDF, a Zip), a message goes with are kept:
+   * what the message box's attach button, a drop and a paste take, a tile each in the box and in the
+   * chat, and a run is handed by the names they are kept under (`RunInput.images`, `RunInput.files`:
+   * a file's is `<sha256>/<file name>`). The first module's that keeps images (`images`), and the
+   * first's that keeps files; with none of a kind, a box takes none of it.
    */
-  'composer.images': {
-    /** The kinds it keeps, by media type. A box draws an image past the bounds below smaller, as a PNG or else a JPEG: keep both. */
-    types: readonly string[]
-    /** Those kinds in words, for a file of another kind: "PNG, JPEG, GIF or WebP". */
-    kinds: string
-    /** The most bytes an image is kept at. */
+  'composer.attachments': {
+    /** It keeps images, and these alone; unsaid, files of any kind. */
+    images?: UiImageBounds
+    /** The most bytes one is kept at. */
     maxBytes: number
-    /** The longest edge an image is kept at, in pixels. */
-    maxEdge: number
-    /** The most images one message goes with. */
+    /** The most of them one message goes with. */
     perMessage: number
-    /** Keep an image of the media type `type`, its bytes in base64: the name a message names it by, or why it was not kept, in words. */
-    keep(host: UiHost, image: { type: string; data: string }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
-    /** Where the page loads the image kept under `name`. */
-    src(name: string): string
-  }
-  /**
-   * Where the files a message goes with are kept, of any kind but the images {@link 'composer.images'}
-   * keeps (a PDF, a Zip): what the message box's attach button, a drop and a paste take, a tile each in
-   * the box and a chip each in the chat, and a run is handed by the names they are kept under
-   * (`RunInput.files`), `<sha256>/<file name>`. The first module's; with none, a box takes images only.
-   */
-  'composer.files': {
-    /** The most bytes a file is kept at. */
-    maxBytes: number
-    /** That most in words, for a file past it: "100 MB". */
-    maxSize: string
-    /** The most files one message goes with. */
-    perMessage: number
-    /** Keep `file`, its bytes as they are, under its name: the name a message names it by, or why it was not kept, in words. */
+    /** Keep `file`, its bytes and its media type as `data` has them: the name a message names it by, or why it was not kept, in words. */
     keep(host: UiHost, file: { name: string; data: Blob }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
-    /** Where the page downloads the file kept under `name`. */
+    /** Where the page loads the one kept under `name`. */
     src(name: string): string
   }
   /**

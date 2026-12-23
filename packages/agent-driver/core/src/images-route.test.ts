@@ -11,7 +11,7 @@ import { imagesRoute } from './images-route.js'
 import { keepAnyImage } from './images.js'
 import { keepImage } from './server.js'
 
-// What the message box's keep and its tiles reach (`composer.images`): the server part keeps an
+// What the message box's keep and its tiles reach (`composer.attachments`): the server part keeps an
 // image sent as base64, and the route serves a kept one by its name, to this computer's pages.
 
 /** The smallest PNG there is: one pixel. */

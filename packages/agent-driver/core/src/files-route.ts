@@ -6,7 +6,7 @@ import { FILE_MAX_BYTES, FILE_MAX_SIZE, FILE_NAME_HEADER, FILES_ROUTE } from './
 import { fileNameOf, isFileName, keepFile, keptFilePath } from './files.js'
 
 /**
- * The files a message goes with (`composer.files`): `POST /_files` keeps the file its body is, its
+ * The files a message goes with (`composer.attachments`): `POST /_files` keeps the file its body is, its
  * own name in the {@link FILE_NAME_HEADER} header, streamed to the store rather than sent whole in a
  * call, and answers the name it is kept under; `GET /_files/<name>` downloads one, for a chip in the
  * chat. Only the dashboard's own page sends a file: one of another site cannot send the header

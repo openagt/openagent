@@ -750,11 +750,11 @@ describe('images', () => {
   const tiles = () => screen.queryAllByRole('button', { name: /^Open image / })
   // The module that keeps the images: its keep stands in for its server part.
   const sendImage = vi.fn()
-  const store = imageStore((_host, image) => sendImage(image.type, image.data))
+  const store = imageStore(async (_host, { data }) => sendImage(data.type, new Uint8Array(await data.arrayBuffer())))
   const renderComposer = (over: Partial<Parameters<typeof Composer>[0]> = {}) => {
     const onSubmit = vi.fn()
     render(
-      <ModulesContext.Provider value={mountedOf({ options: { 'composer.images': [store] } })}>
+      <ModulesContext.Provider value={mountedOf({ options: { 'composer.attachments': [store] } })}>
         <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />
       </ModulesContext.Provider>,
     )
@@ -780,7 +780,7 @@ describe('images', () => {
     expect(row.querySelector('li')!.className).toContain('size-[120px]')
     expect(row.querySelector('li')!.className).toContain('rounded-[10px]')
     expect(row.querySelector('img')!.className).toContain('object-contain')
-    await waitFor(() => expect(sendImage).toHaveBeenCalledWith('image/png', btoa(String.fromCharCode(...PNG))))
+    await waitFor(() => expect(sendImage).toHaveBeenCalledWith('image/png', PNG))
     fireEvent.change(screen.getByLabelText('prompt'), { target: { value: 'What word is in it?' } })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -883,7 +883,7 @@ describe('files', () => {
   const renderComposer = (over: Partial<Parameters<typeof Composer>[0]> = {}, maxBytes?: number) => {
     const onSubmit = vi.fn()
     render(
-      <ModulesContext.Provider value={mountedOf({ options: { 'composer.images': [imageStore((_host, image) => sendImage(image.type))], 'composer.files': [fileStore((_host, file) => sendFile(file.name, file.data), maxBytes)] } })}>
+      <ModulesContext.Provider value={mountedOf({ options: { 'composer.attachments': [imageStore((_host, { data }) => sendImage(data.type)), fileStore((_host, file) => sendFile(file.name, file.data), maxBytes)] } })}>
         <Composer files={[]} onSubmit={onSubmit} busy={false} submitLabel="Send" submitBusyLabel="Sending…" {...over} />
       </ModulesContext.Provider>,
     )
