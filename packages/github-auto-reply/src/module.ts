@@ -1,4 +1,5 @@
 import { callerEnv, defineModule, OPENAGENT_DIR, PROJECTS, readTeam, RunOrder, sessionsHome, teammateOf, teamPath, type AppContext, type AppLifecycle, type RunContext, type TeamCaller } from '@openagt/hooks'
+import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -99,6 +100,7 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     calledAs: (writer, named) => calledAs(writer, { named }),
     runs: () => everyRun(app),
     diary: run => wholeDiary(run.home, run.card.id),
+    dashboard: () => dashboardUrl(process.env),
     runsAs: () => runsAccountDir()?.login,
     host: hostname(),
     notReady: async account => {
@@ -157,7 +159,8 @@ export function unheardLifecycle(look: (app: AppContext) => Promise<void> = app 
  * own, checked by `github-auto-reply issues`: an agent answers each new issue (#2588), its 👀 put as the check sees it, its 🚀 as its run starts, on its opener's comments in it too. What the check keeps in a project's clone goes
  * when the project is removed. A session's page shows what its run owes on GitHub (`./dashboard`).
  * While it is on in some project, a ping of one of its agent accounts by one of this OpenAgent's
- * people on any other repository starts a session with no project for it (`unheard.ts`, #2758).
+ * people on any other repository starts a session with no project for it (`unheard.ts`, #2758), as does
+ * what they write there on a pull request of the account's whose session is not found (#3035).
  */
 export default defineModule({
   name: PLUGIN,

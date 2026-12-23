@@ -82,6 +82,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     calledAs: async (_writer, named) => named,
     runs: async () => [],
     diary: async () => [],
+    dashboard: async () => 'https://box.example',
     host: 'this-box',
     notReady: async () => undefined,
     start: async start => void started.push(start),
@@ -129,7 +130,11 @@ test('the session is told where the repository is, to clone it, push to its fork
   assert.match(prompt, /gh repo clone nitedani\/slopzero/)
   assert.match(prompt, /`github fork`, then push again/)
   assert.match(prompt, /`github comment 2 --body "<text>"`, run inside your clone, never with `gh`/)
-  assert.match(unheardPrompt({ repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' }, 'a', 'b'), /gh pr checkout 5/)
+  const pull = { repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' as const }
+  assert.match(unheardPrompt(pull, 'a', 'b'), /gh pr checkout 5/)
+  const lost = unheardPrompt(pull, 'a', 'b', true)
+  assert.match(lost, /^@a wrote on GitHub, on your pull request o\/r#5 [^]*you take over its work/)
+  assert.doesNotMatch(lost, /called you|the call|Closes/)
 })
 
 test("a ping in the thread's own text counts as one in a comment", async () => {
@@ -215,7 +220,7 @@ test('a session that cannot start now puts no 👀, and the call is heard again 
     await f.looks()
     assert.deepEqual(f.started, [])
     assert.deepEqual(f.eyed(), [])
-    assert.match(lines.join('\n'), /no session for @brillout's call on .* as @brillout-agent: Claude Code is logged out\./)
+    assert.match(lines.join('\n'), /no session for @brillout's words on .* as @brillout-agent: Claude Code is logged out\./)
     // Half an hour on, GitHub is still asked for what changed since before that call.
     f.at('2026-12-12T10:30:00Z')
     await f.again()
@@ -244,7 +249,7 @@ test("a call whose run did not take it is no call heard: its 👀 is taken back,
     const unseen = f.asked.filter(one => one.args.some(arg => arg.includes('removeReaction')))
     assert.deepEqual(unseen.map(one => ({ as: one.as, ids: [...one.args.join(' ').matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]) })), [{ as: 'brillout-agent', ids: ['C1'] }])
     assert.deepEqual(await readOwed(f.deps.owedFor(THREAD, 'brillout-agent')), [])
-    assert.match(lines.join('\n'), /no session for @brillout's call on .* as @brillout-agent: the run's process ended before it took the run/)
+    assert.match(lines.join('\n'), /no session for @brillout's words on .* as @brillout-agent: the run's process ended before it took the run/)
     refuses = false
     await f.again()
     assert.equal(f.started.length, 1)
@@ -406,17 +411,100 @@ test("#3033: a pull request its session opened with gh, on no record and linked 
     const f = await fixture({ ...PULL, thread, lines: [line] }, { runs: async () => names.map(id => run(id, id === 'ended' ? { endedAt: at(-1800) } : {})), diary: async ({ card }) => logs[card.id]! })
     try {
       await f.looks()
-      assert.deepEqual(f.started, [])
-      return { resumed: f.resumed.map(({ run, home }) => ({ run, home })), eyed: f.eyed() }
+      return { resumed: f.resumed.map(({ run, home }) => ({ run, home })), started: f.started.length }
     } finally {
       await f.done()
     }
   }
-  assert.deepEqual(await heard(Object.keys(logs)), { resumed: [{ run: 'opener', home: VIKE_APP }], eyed: [{ as: 'brillout-agent', ids: ['PRRC_1'] }] })
-  assert.deepEqual(await heard(['told', 'another', 'ended']), { resumed: [], eyed: [] }, 'none of them opened it')
-  assert.deepEqual(await heard(['opener'], { ...PULL.thread, user: { login: 'nitedani' } }), { resumed: [], eyed: [] }, "someone else's pull request is no session's for being named")
-  logs['opener'] = [output(3600, PR)]
-  assert.deepEqual(await heard(['opener']), { resumed: [], eyed: [] }, 'named long after it was opened: read, not opened')
+  assert.deepEqual(await heard(Object.keys(logs)), { resumed: [{ run: 'opener', home: VIKE_APP }], started: 0 })
+  assert.deepEqual(await heard(['told', 'another', 'ended']), { resumed: [], started: 1 }, 'none of them opened it: a new one')
+  assert.deepEqual(await heard(['opener'], { ...PULL.thread, user: { login: 'nitedani' } }), { resumed: [], started: 0 }, "someone else's pull request is no session's for being named, and words there that call nobody are talk")
+  logs['opener'] = [output(90, PR)]
+  assert.deepEqual(await heard(['opener']), { resumed: [], started: 1 }, 'named over a minute after it was opened: read, not opened')
+})
+
+test("#3035: words on a pull request of the account's whose session is not found start a session that takes it over, a call or not: each 👀'd and owed, tried again when it cannot start", async () => {
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const aside = words('C1', 'brillout', "@suleimansh I'll let you merge this", '2026-12-12T10:00:20Z', `${PR}#issuecomment-1`)
+  let refuses = true
+  const f = await fixture({ ...PULL, comments: [aside], lines: [line] })
+  const start = f.deps.start
+  f.deps.start = async one => {
+    if (refuses) throw new Error("the run's process ended before it took the run")
+    await start(one)
+  }
+  try {
+    await f.looks()
+    assert.deepEqual(f.started, [])
+    assert.deepEqual(await readOwed(f.deps.owedFor(PR, 'brillout-agent')), [])
+    refuses = false
+    f.asked.length = 0
+    await f.again()
+    const attached = [`- @brillout commented on brillout/release-me#59 (${PR}#issuecomment-1):\n@suleimansh I'll let you merge this`, `- @brillout commented on src/index.ts line 3 of brillout/release-me#59 (${PR}#discussion_r1):\nWrong place`, '', MAYBE_NOT_FOR_YOU, '', ADDRESSED_TO_OTHERS].join('\n')
+    assert.deepEqual(f.started, [{ for: PR, account: 'brillout-agent', by: 'brillout', prompt: unheardPrompt({ repo: 'brillout/release-me', number: 59, url: PR, kind: 'pull request' }, 'brillout', 'brillout-agent', true), attached }])
+    assert.deepEqual([...new Set(f.eyed().flatMap(one => one.ids))].sort(), ['C1', 'PRRC_1'])
+    assert.deepEqual((await readOwed(f.deps.owedFor(PR, 'brillout-agent'))).map(owed => owed.id), ['PRRC_1'], 'what is written to a person is owed nothing')
+    await f.again()
+    assert.equal(f.started.length, 1, 'heard once')
+  } finally {
+    await f.done()
+  }
+})
+
+test("#3035: a pull request of the account's its text links to a session: words reach that session while its record does not name it yet, are left to another machine's, and start one when it is gone from this one", async () => {
+  const id = '2026-12-12T08-00-00-000Z'
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const heard = async (dashboard: string, runs: PlacedRun[]) => {
+    const f = await fixture({ ...PULL, thread: { ...PULL.thread, body: `<img alt="Claude Code"> · [@brillout's session](${dashboard}/vike-app/${id})\n\nA change.` }, lines: [line] }, { runs: async () => runs })
+    try {
+      await f.looks()
+      return { handed: f.handed.map(({ run }) => run), started: f.started.length, eyed: f.eyed().length }
+    } finally {
+      await f.done()
+    }
+  }
+  const working = session('running', { id, caller: { host: 'this-box', gitAccount: 'brillout-agent' } }, VIKE_APP)
+  assert.deepEqual(await heard('https://box.example', [working]), { handed: [id], started: 0, eyed: 1 })
+  assert.deepEqual(await heard('https://other.example', []), { handed: [], started: 0, eyed: 0 })
+  assert.deepEqual((await heard('https://box.example', [])).started, 1)
+})
+
+test("words written to a person alone start no session on a pull request of the account's whose session is not found: they get their 👀 and wait for what does", async () => {
+  const world: World = { ...PULL, comments: [words('C1', 'brillout', "@suleimansh I'll let you merge this", '2026-12-12T10:00:20Z', `${PR}#issuecomment-1`)] }
+  const f = await fixture(world)
+  try {
+    await f.looks()
+    assert.equal(f.started.length, 0)
+    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C1'] }])
+    world.comments = [words('C2', 'brillout', 'Shorter please', '2026-12-12T10:01:30Z', `${PR}#issuecomment-2`)]
+    f.at('2026-12-12T10:02:00.000Z')
+    await f.again()
+    assert.match(f.started[0]!.attached, /I'll let you merge this[^]*Shorter please/)
+  } finally {
+    await f.done()
+  }
+})
+
+test("a thread whose session could not be looked for is not taken as having none: its words are read again at the next look", async () => {
+  const f = await fixture(PING)
+  const ghAs = f.deps.ghAs
+  let down = true
+  f.deps.ghAs = async login => {
+    const gh = await ghAs(login)
+    return async (args, cwd) => {
+      if (down && /\/comments\?per_page=100$/.test(args[1] ?? '')) throw new Error('gh: HTTP 502')
+      return gh(args, cwd)
+    }
+  }
+  try {
+    await f.looks()
+    assert.deepEqual([f.started, f.eyed()], [[], []])
+    down = false
+    await f.again()
+    assert.equal(f.started.length, 1)
+  } finally {
+    await f.done()
+  }
 })
 
 test("a session that commented on a thread, its comment linking it, is the thread's: words there reach it; a run naming no account worked as the account runs use", async () => {
@@ -433,10 +521,11 @@ test("a session that commented on a thread, its comment linking it, is the threa
   }
 })
 
-test("the runs a comment of OpenAgent's names as its writer: its first line's session link, none for a comment of a person's", () => {
-  assert.deepEqual(sessionsLinked("x · [Ticket](https://b/openagent/tickets/2026-12-13_a.md) · [@rom's session](https://b/openagent/2026-12-13T13-28-55-673Z)\n\nHi\n\n<!-- openagent -->"), ['2026-12-13T13-28-55-673Z'])
-  assert.deepEqual(sessionsLinked('x · [session](https://b/session/2026-12-13T13-28-55-673Z)\n\n<!-- openagent -->'), ['2026-12-13T13-28-55-673Z'])
-  assert.deepEqual(sessionsLinked('See https://b/openagent/2026-12-13T13-28-55-673Z'), [])
+test("the runs a comment or a pull request of OpenAgent's names as its writer: its first line's session link, no other", () => {
+  const run = '2026-12-13T13-28-55-673Z'
+  assert.deepEqual(sessionsLinked(`x · [Ticket](https://b/openagent/tickets/2026-12-13_a.md) · [@rom's session](https://b/openagent/${run})\n\nHi\n\n<!-- openagent -->`), [{ run, url: `https://b/openagent/${run}` }])
+  assert.deepEqual(sessionsLinked(`x · [session](https://b/session/${run})\n\nA pull request.`), [{ run, url: `https://b/session/${run}` }])
+  assert.deepEqual(sessionsLinked(`See https://b/openagent/${run}\n\n[session](https://b/openagent/${run})`), [])
 })
 
 const TALK = 'https://github.com/dani-rom/agent-tools/discussions/1'
