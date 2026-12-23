@@ -460,6 +460,9 @@ describe('the Settings list', () => {
           <button type="button" onClick={() => setShown(true)}>
             the gear
           </button>
+          <button type="button" onClick={() => setShown(false)}>
+            the way out
+          </button>
           {shown && <SettingsPage entry="appearance" onEntry={() => {}} onClose={() => setShown(false)} scope={null} projects={[]} />}
         </>
       )
@@ -469,24 +472,14 @@ describe('the Settings list', () => {
     gear.focus()
     fireEvent.click(gear)
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: 'the way out' }))
     expect(document.activeElement).toBe(gear)
   })
 
-  test('Esc leaves it, but not while a popup over it takes the key, nor while a field is typed in', () => {
-    show('')
-    fireEvent.keyDown(window, { key: 'Escape' })
-    expect(onClose).toHaveBeenCalledTimes(1)
-    const field = document.createElement('input')
-    document.body.append(field)
-    fireEvent.keyDown(field, { key: 'Escape' })
-    const popup = document.createElement('div')
-    popup.setAttribute('data-overlay', 'dialog')
-    document.body.append(popup)
-    fireEvent.keyDown(window, { key: 'Escape' })
-    expect(onClose).toHaveBeenCalledTimes(1)
-    field.remove()
-    popup.remove()
+  test('Esc does not leave it: it is a page, not a dialog (#3067)', () => {
+    open()
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('on a phone the list is the page until an entry is picked, an entry has a way back to it, and the list\u2019s arrow leaves Settings', () => {
