@@ -1,6 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf, worktreePath } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, type GitRunner, type MergedRequest, type RequestMergedArgs } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
-import { closeMergedTickets, linkClosedTickets, namedInBody, ticketRatings, type MergedPullRequest, type RatedTicket } from '@openagt/tickets'
+import { linkClosedTickets, namedInBody, ticketRatings, type RatedTicket } from '@openagt/tickets'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
 /**
@@ -52,8 +52,8 @@ ${helpRows([
   ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is, the uncertainty after the work read from its body on GitHub (above 1, with a comment on it saying why it waits)`],
   ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
-  ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, closing the tickets it closes as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
-  ['close-tickets <number>', `close the project's tickets merged pull request <number> closes (each whose PR: line links it, or that its body names with a line \`Closes tickets/<file>\`), as merge closes them: { closedTickets }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
+  ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, telling the plugins it merged as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
+  ['merged <number>', `tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes (Tickets: the tickets it closes): { closed }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
   ['home', `the project's page on GitHub, from its origin remote`],
   ['profile <login>', `a GitHub user's public profile, read with no login: { login, name, avatar } (a picture's https address); what a person copies into OpenAgent as their own name and picture`],
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
@@ -105,6 +105,8 @@ interface Services {
   stopLogin: (root: string) => void
   /** What reads a public profile from GitHub; the default is `fetch`. */
   fetch: ProfileFetch
+  /** Tell the plugins on in the project that a pull request merged, answering what they closed; the default tells them through the distribution handed down to this process. */
+  merged: (args: RequestMergedArgs) => Promise<string[]>
 }
 
 /** What a run of the CLI may be given instead of the real services: for tests. */
@@ -124,6 +126,10 @@ function realServices(): Services {
     underWay: loginUnderWay,
     stopLogin,
     fetch,
+    merged: async args => {
+      const modules = await loadHandedDown()
+      return modules !== undefined ? createHooks(modules).requestMerged(args) : []
+    },
   }
 }
 
@@ -290,26 +296,30 @@ function accountGh(user: string | undefined, ctx: Context): Promise<GhRunner> {
 }
 
 /**
- * A request merged: the project's folder comes up to it, and the project's tickets it closes are
- * closed (the ones whose `PR:` line links it, or its body names `Closes tickets/<file>`) right
- * then, not at the next update from the tracker. Neither stops the merge's answer. Answers the
- * tickets closed.
+ * A request merged: the project's folder comes up to it, and the plugins on in the project are
+ * told (`request.merged`), so they close what it closes right then (Tickets: its tickets), not at
+ * the next update from the tracker. Neither stops the merge's answer. Answers what they closed.
  */
-async function landed(cwd: string, number: number, gh: GhRunner, git: GitRunner): Promise<string[]> {
+async function landed(cwd: string, number: number, { gh, git, merged }: Pick<Services, 'gh' | 'git' | 'merged'>): Promise<string[]> {
   await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
   const view = await requestView(cwd, number, gh).catch(() => undefined)
   if (view === undefined) return []
-  return closeTicketsOf(cwd, view.request, git).catch(() => [])
+  return tellMerged(cwd, view.request, { git, merged }).catch(() => [])
 }
 
-/** Close the tickets `request`, merged, closes: one held by the session that opened it too, which its note says while it works (`opened.ts`). */
-async function closeTicketsOf(cwd: string, request: MergedPullRequest, git: GitRunner): Promise<string[]> {
+/**
+ * Tell the plugins on in the project of `cwd` that `request` merged, as `merged` tells them. Whether
+ * a run opened it is what the run noted while it works (`opened.ts`), its record saying it only later.
+ */
+async function tellMerged(cwd: string, request: MergedRequest, { git, merged }: Pick<Services, 'git' | 'merged'>): Promise<string[]> {
   const root = await projectRoot(cwd, git)
-  return closeMergedTickets(cwd, request, git, async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === request.url))
+  const remote = await repositoryAddress(root, git)
+  const project = { id: projectId(root), name: await projectNameOf(root, git), dir: root, ...(remote !== undefined ? { remote } : {}) }
+  return merged({ project, request, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === request.url) })
 }
 
 /** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which name the tickets it closes. Throws when GitHub cannot say. */
-async function requestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; request: MergedPullRequest }> {
+async function requestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; request: MergedRequest }> {
   const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,url,body'], cwd)) as { state?: unknown; url?: unknown; body?: unknown }
   if (typeof view.url !== 'string') throw new Error(`GitHub named no pull request ${number}`)
   return { state: typeof view.state === 'string' ? view.state : '', request: { number, url: view.url, ...(typeof view.body === 'string' ? { body: view.body } : {}) } }
@@ -447,7 +457,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { ok: true, ...comment }
   }),
 
-  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer, stderr }) => {
+  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer, stderr, merged }) => {
     const { values } = parseCommandArgs(args, { branch: { type: 'string' }, fork: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, merge: { type: 'boolean' }, draft: { type: 'boolean' } }, 0)
     if (values.fork !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.fork)) throw new UsageError('--fork names a repository as owner/repo')
     if (!values.title?.trim()) throw new UsageError('--title is required: one line naming what the change does')
@@ -482,10 +492,10 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       if (outcome.existing) await gitHostAnswer(`pull request ${outcome.request.number} could not say why it waits`, () => writeComment(cwd, outcome.request.number, waitsLine(held), first.line, gh))
       throw new Refused({ ok: false, reason: 'merge-unsure', branch: outcome.branch, request: outcome.request, ...held }, `pull request ${outcome.request.number} is open, and does not merge by itself: ${unsureLine(held)}`)
     }
-    // Merged at once, its checks green already: the project's folder comes up to it, and its tickets close, as for `merge`.
+    // Merged at once, its checks green already: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
     if (outcome.merge?.outcome === 'merged') {
-      const closed = await landed(cwd, outcome.request.number, gh, git)
-      if (closed.length > 0) return { ...outcome, closedTickets: closed }
+      const closed = await landed(cwd, outcome.request.number, { gh, git, merged })
+      if (closed.length > 0) return { ...outcome, closed }
     }
     return outcome
   }),
@@ -507,9 +517,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (outcome.outcome === 'refused') throw new Refused({ ok: false, reason: 'merge-refused', number, issues: outcome.issues }, `pull request ${number} does not merge by itself: ${outsidersLine(outcome.issues)}`)
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
-    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the tickets it closes close.
-    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, gh, git) : []
-    return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closedTickets: closed } : {}) }
+    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the plugins close what it closes.
+    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, { gh, git, merged: ctx.merged }) : []
+    return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closed } : {}) }
   },
 
   async 'may-merge'(args, ctx) {
@@ -530,7 +540,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { ok: true, number, outcome: outcome.outcome }
   }),
 
-  watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env, writer }) => {
+  watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env, writer, merged }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
     if (!byPerson(env)) {
       await holdUnsure(writer, env, cwd, number, gh, git)
@@ -538,16 +548,16 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       if (issues.length > 0) throw new Refused({ ok: false, reason: 'merge-refused', number, issues }, `pull request ${number} does not merge by itself: ${outsidersLine(issues)}`)
     }
     const outcome = await watchAndMerge(cwd, number, { gh, log: stderr })
-    // Merged on green: the project's folder comes up to it, and its tickets close, as for `merge`.
-    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, gh, git) : []
-    return { ok: outcome.outcome === 'merged', number, ...outcome, ...(closed.length > 0 ? { closedTickets: closed } : {}) }
+    // Merged on green: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
+    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, { gh, git, merged }) : []
+    return { ok: outcome.outcome === 'merged', number, ...outcome, ...(closed.length > 0 ? { closed } : {}) }
   }),
 
-  'close-tickets': asOpenAgent(async (args, { cwd, gh, git }) => {
+  merged: asOpenAgent(async (args, { cwd, gh, git, merged }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
     const view = await gitHostAnswer(`pull request ${number} could not be read`, () => requestView(cwd, number, gh))
     if (view.state !== 'MERGED') throw new Refused({ ok: false, reason: 'not-merged', number, state: view.state }, `pull request ${number} is ${view.state.toLowerCase()}, not merged`)
-    return { ok: true, number, closedTickets: await closeTicketsOf(cwd, view.request, git) }
+    return { ok: true, number, closed: await tellMerged(cwd, view.request, { git, merged }) }
   }),
 
   create: asOpenAgent(async (args, { cwd, gh, git }) => {

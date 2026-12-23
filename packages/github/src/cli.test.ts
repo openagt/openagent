@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { excludeFromGit, nodeGitRunner, worktreePath } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner, RequestMergedArgs } from '@openagt/hooks'
+import { projectId } from '@openagt/projects'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
 import { ASSETS_URL, bylineOf, commentArgs, commentText, startedIn, writerOf, type Writer } from './comment.js'
@@ -404,7 +405,7 @@ test("merge and watch, in an agent's run: a request for an issue opened by someo
   assert.deepEqual(pressed.out, { ok: true, number: 5, outcome: 'auto-armed' })
 })
 
-test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and closes the tickets it closes", async () => {
+test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and tells the plugins on in the project it merged", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-merge-folder-')))
   const git = nodeGitRunner()
   try {
@@ -426,11 +427,7 @@ test("merge: a request merged at once brings the project's folder, clean and on 
     const checkout = join(folder, '.branches', 'agent-x')
     await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout], folder)
     await excludeFromGit(folder, '/.branches', undefined, git)
-    // The ticket the request is for, in review: the agent that opened it wrote its PR: line (ticket-platform's PR #11, 2026-12-03).
-    const tickets = join(await projectDataDir(folder), 'tickets')
     const url = 'https://github.com/o/r/pull/5'
-    await writeFileWhole(join(tickets, '2026-12-03_clean-event-urls.md'), `PR: [#5](${url})\n\n# Clean event URLs\n`)
-    await writeFileWhole(join(tickets, '2026-12-03_other.md'), '# Other\n')
     // GitHub merges the request: main has its squashed commit.
     const gh: GhRunner = async args => {
       if (args[1] === 'view') return JSON.stringify({ state: 'OPEN', isDraft: false, url, body: 'The fix.' })
@@ -443,27 +440,26 @@ test("merge: a request merged at once brings the project's folder, clean and on 
       }
       return ''
     }
-    const landed = await run(checkout, ['merge', '5'], { gh })
-    assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closedTickets: ['2026-12-03_clean-event-urls.md'] })
+    // The plugins on in the project are told, Tickets closing the ticket the request is for (ticket-platform's PR #11, 2026-12-03).
+    const told: RequestMergedArgs[] = []
+    const merged = async (args: RequestMergedArgs) => (told.push(args), ['2026-12-03_clean-event-urls.md'])
+    const landed = await run(checkout, ['merge', '5'], { gh, merged })
+    assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closed: ['2026-12-03_clean-event-urls.md'] })
     assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
-    // Closed by the merge, not at the next update from the tracker: the Tickets page lists it no more, and its own page still opens, as closed.
-    assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-03_other.md', 'closed'])
-    assert.deepEqual(await readdir(join(tickets, 'closed')), ['2026-12-03_clean-event-urls.md'])
+    assert.deepEqual(told.map(({ project, request }) => [project.id, project.dir, request]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the checkout')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })
 
-test("close-tickets: a request merged otherwise than by merge (GitHub's auto-merge) closes the tickets it closes, as merge does; one not merged is refused; watch's merge on green closes them too (#2810)", async () => {
-  const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-close-tickets-')))
+test("merged: a request merged otherwise than by merge (GitHub's auto-merge) is told to the plugins, as merge tells them; one not merged is refused; watch's merge on green tells them too (#2810)", async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-merged-')))
   const git = nodeGitRunner()
   try {
     await git(['init', '-q', '-b', 'main', folder], folder)
-    const tickets = join(await projectDataDir(folder), 'tickets')
     // The answer-issue run of #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
-    await writeFileWhole(join(tickets, '2026-12-14_updates-page-reloads.md'), '# Settings › Updates loads the new build at once\n')
-    await writeFileWhole(join(tickets, '2026-12-14_watched.md'), '# Watched\n')
-    await writeFileWhole(join(tickets, '2026-12-14_other.md'), '# Other\n')
+    const told: string[] = []
+    const merged = async ({ request }: RequestMergedArgs) => (told.push(`#${request.number} ${request.body}`), request.number === 2811 && told.length === 1 ? ['2026-12-14_updates-page-reloads.md'] : [])
     let state = 'OPEN'
     const views: Record<string, string> = { '2811': 'Closes tickets/2026-12-14_updates-page-reloads.md', '12': 'The fix.\n\nCloses tickets/2026-12-14_watched.md' }
     const gh: GhRunner = async args => {
@@ -472,37 +468,35 @@ test("close-tickets: a request merged otherwise than by merge (GitHub's auto-mer
       if (args[1] === 'merge') return ''
       throw new Error(`unexpected gh ${args.join(' ')}`)
     }
-    const open = await run(folder, ['close-tickets', '2811'], { gh })
+    const open = await run(folder, ['merged', '2811'], { gh, merged })
     assert.equal(open.code, 1)
     assert.deepEqual(open.out, { ok: false, reason: 'not-merged', number: 2811, state: 'OPEN' })
     assert.equal(open.err, 'pull request 2811 is open, not merged')
+    assert.deepEqual(told, [], 'a request not merged is told to nobody')
     state = 'MERGED'
-    assert.deepEqual((await run(folder, ['close-tickets', '2811'], { gh })).out, { ok: true, number: 2811, closedTickets: ['2026-12-14_updates-page-reloads.md'] })
-    assert.deepEqual((await run(folder, ['close-tickets', '2811'], { gh })).out, { ok: true, number: 2811, closedTickets: [] }, 'closed already: nothing to do')
-    // The merge-on-green watcher, where the repository allows no auto-merge, is OpenAgent's own merge: it closes them as merge does.
-    const watched = await run(folder, ['watch', '12'], { gh, env: {} })
-    assert.deepEqual(watched.out, { ok: true, number: 12, outcome: 'merged', closedTickets: ['2026-12-14_watched.md'] })
-    assert.deepEqual((await readdir(tickets)).sort(), ['2026-12-14_other.md', 'closed'])
+    assert.deepEqual((await run(folder, ['merged', '2811'], { gh, merged })).out, { ok: true, number: 2811, closed: ['2026-12-14_updates-page-reloads.md'] })
+    assert.deepEqual((await run(folder, ['merged', '2811'], { gh, merged })).out, { ok: true, number: 2811, closed: [] }, 'closed already: nothing to do')
+    // The merge-on-green watcher, where the repository allows no auto-merge, is OpenAgent's own merge: it tells them as merge does.
+    const watched = await run(folder, ['watch', '12'], { gh, env: {}, merged })
+    assert.deepEqual(watched.out, { ok: true, number: 12, outcome: 'merged' })
+    assert.deepEqual(told, ['#2811 Closes tickets/2026-12-14_updates-page-reloads.md', '#2811 Closes tickets/2026-12-14_updates-page-reloads.md', '#12 The fix.\n\nCloses tickets/2026-12-14_watched.md'])
   } finally {
     await rm(folder, { recursive: true, force: true, maxRetries: 10 })
   }
 })
 
-test("close-tickets closes a ticket the session that opened the request holds while it works: `github open` noted it in the session's checkout", async () => {
-  const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-close-held-')))
+test("merged tells the plugins whether a session at work opened the request: `github open` noted it in the session's checkout, so Tickets closes the ticket that session holds", async () => {
+  const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-merged-held-')))
   const id = '2026-12-18T14-18-07-017Z'
   try {
     await nodeGitRunner()(['init', '-q', '-b', 'main', folder], folder)
-    const data = await projectDataDir(folder)
-    await writeFileWhole(join(data, 'tickets', 'a.md'), '# A\n')
-    await writeFileWhole(join(data, 'tickets', 'a.lock.md'), `CLAIMED: ${id}\n`)
-    await writeFileWhole(join(data, 'agents', 's@s', `${id}.json`), JSON.stringify({ id, status: 'running' }))
+    const merged = async ({ openedBy }: RequestMergedArgs) => ((await openedBy(id)) ? ['a.md'] : [])
     const note = openedNoteIn(worktreePath(folder, id), id)
     await mkdir(dirname(note), { recursive: true })
     await noteOpened(note, { number: 7, url: 'https://github.com/o/r/pull/7' }, 'agent-seat-map')
     const gh: GhRunner = async args => JSON.stringify({ state: 'MERGED', url: `https://github.com/o/r/pull/${args[2]}`, body: 'Closes tickets/a.md' })
-    assert.deepEqual((await run(folder, ['close-tickets', '8'], { gh })).out, { ok: true, number: 8, closedTickets: [] }, "another session's request leaves it open")
-    assert.deepEqual((await run(folder, ['close-tickets', '7'], { gh })).out, { ok: true, number: 7, closedTickets: ['a.md'] })
+    assert.deepEqual((await run(folder, ['merged', '8'], { gh, merged })).out, { ok: true, number: 8, closed: [] }, "another session's request")
+    assert.deepEqual((await run(folder, ['merged', '7'], { gh, merged })).out, { ok: true, number: 7, closed: ['a.md'] })
   } finally {
     await rm(folder, { recursive: true, force: true, maxRetries: 10 })
   }

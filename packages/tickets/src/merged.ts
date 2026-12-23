@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { commandWrite, nodeDataFiles } from '@openagt/store-filesystem'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner, MergedRequest } from '@openagt/hooks'
 import { TICKETS_DIR } from './names.js'
 import { nodeTicketsFs, readTickets, type Ticket } from './tickets.js'
 import { lockOn, noteMerged } from './locks.js'
@@ -11,15 +11,8 @@ import { closeTicket } from './close.js'
 // pull request merged waited for the next update from the issue tracker (`update-tickets`), up to
 // its schedule's quarter of an hour, or a press on Update tickets, and said In review meanwhile:
 // ticket clean-event-urls-without-random-suffix of suleimansh/ticket-platform did after PR #11 was
-// merged from the session's page. The merge itself now closes them, as it brings the project's
-// folder up to main: the dashboard's Merge PR, an agent's `github merge`, a request opened merged.
-
-/** A pull request that merged: its number, its address, and its body, where the merge read it. */
-export interface MergedPullRequest {
-  number: number
-  url: string
-  body?: string
-}
+// merged from the session's page. The merge itself now closes them: its git host tells the
+// plugins a pull request merged (`request.merged`), and Tickets closes the tickets it closes.
 
 /** An address as it compares: no trailing slash, no fragment or query, in lower case. */
 function sameAddress(url: string): string {
@@ -48,7 +41,7 @@ export function linkClosedTickets(body: string, pages: ReadonlyMap<string, strin
  * The tickets `pr` closes: each whose `PR:` line links it (by its address, or a bare `#<number>`),
  * and each its body names with a line `Closes tickets/<file>`.
  */
-export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedPullRequest): string[] {
+export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedRequest): string[] {
   const named = namedInBody(pr.body)
   const url = sameAddress(pr.url)
   return tickets
@@ -63,7 +56,7 @@ export function ticketsClosedBy(tickets: readonly Ticket[], pr: MergedPullReques
  * released ({@link noteMerged}). `openedBy` says whether a run opened `pr`, where its card does not
  * say it yet. Answers the files closed. Throws where the project's data cannot be written.
  */
-export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git: GitRunner, openedBy: (run: string) => Promise<boolean> = async () => false): Promise<string[]> {
+export async function closeMergedTickets(cwd: string, pr: MergedRequest, git: GitRunner, openedBy: (run: string) => Promise<boolean> = async () => false): Promise<string[]> {
   return commandWrite(cwd, async dir => {
     const fs = nodeDataFiles()
     const closed: string[] = []
@@ -81,7 +74,7 @@ export async function closeMergedTickets(cwd: string, pr: MergedPullRequest, git
 }
 
 /** Whether `holder` has no more work on a ticket `pr` closes: a session that ended, or that opened `pr`. */
-async function doneWith(dir: string, holder: string | undefined, pr: MergedPullRequest, openedBy: (run: string) => Promise<boolean>): Promise<boolean> {
+async function doneWith(dir: string, holder: string | undefined, pr: MergedRequest, openedBy: (run: string) => Promise<boolean>): Promise<boolean> {
   const run = holder === undefined ? undefined : await holdingRun(dir, holder)
   if (!run) return false
   return run.ended || (run.pr !== undefined && sameAddress(run.pr) === sameAddress(pr.url)) || openedBy(holder!)

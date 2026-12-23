@@ -10,6 +10,7 @@ import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.j
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
+import type { RequestMergedArgs } from './request.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 import { chainStore, scopeKey, type Store } from './store.js'
@@ -94,6 +95,12 @@ export interface Hooks {
    * why, else the first account one names; with none, wherever runs go. One that throws holds it back.
    */
   automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom>
+  /**
+   * A pull request of the project merged: every module on there that closes something then
+   * (`request.merged`) is told, in the distribution's order. Answers what they closed, in that order.
+   * One that throws closed nothing, and the others are still told.
+   */
+  requestMerged(args: RequestMergedArgs): Promise<string[]>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
@@ -383,6 +390,17 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         }
       }
       return account !== undefined ? { account } : {}
+    },
+    async requestMerged(args) {
+      const closed: string[] = []
+      for (const module of await onModules(args.project, undefined, 'request.merged')) {
+        try {
+          closed.push(...(await module.hooks['request.merged']!(args)))
+        } catch (error) {
+          report(module.name, 'request.merged', error)
+        }
+      }
+      return closed
     },
     gitAccess,
     gitAccounts: {

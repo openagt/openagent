@@ -711,7 +711,7 @@ test("the requests the agent noted as it opened them from a clone outside its se
   }
 })
 
-test("a request seen merged since the app started has its tickets closed at once, GitHub's auto-merge's too, as Merge PR closes them; one merged before is update-tickets' (#2810)", async () => {
+test("a request seen merged since the app started is told to the plugins at once, GitHub's auto-merge's too, as Merge PR tells them; one merged before is update-tickets' (#2810)", async () => {
   let listener: ((dir: string, request: GitHostRequest) => void) | undefined
   const closed: [string, number][] = []
   const lifecycle = githubModule({
@@ -719,7 +719,7 @@ test("a request seen merged since the app started has its tickets closed at once
       listener = told
       return () => void (listener = undefined)
     },
-    closeTickets: async (dir, number) => void closed.push([dir, number]),
+    tellMerged: async (dir, number) => void closed.push([dir, number]),
     now: () => Date.parse('2026-12-14T17:40:00Z'),
   }).hooks['app.lifecycle']!
   const merged = (number: number, mergedAt?: string): GitHostRequest => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'merged', title: 'T', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-14T17:00:00Z', ...(mergedAt !== undefined ? { mergedAt } : {}) })

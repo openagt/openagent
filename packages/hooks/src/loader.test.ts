@@ -321,6 +321,41 @@ test('git reaches a remote as the first module with an account for it says; one 
   assert.deepEqual(messages(errors), ['broken account.access: the keychain is locked', 'broken account.access: the keychain is locked'])
 })
 
+test('a pull request merged is told to every module on in its project that closes something then, in order; one that throws closed nothing and is told (#3003)', async () => {
+  const errors: HandlerError[] = []
+  const told: string[] = []
+  const hooks = hooksOf(
+    [
+      {
+        module: defineModule({
+          name: 'tickets',
+          plugin: { scope: 'project' },
+          hooks: { 'request.merged': async ({ project, request, openedBy }) => (told.push(`tickets ${project.id} #${request.number}`), (await openedBy('run-1')) ? ['a.md'] : []) },
+        }),
+      },
+      {
+        module: defineModule({
+          name: 'broken',
+          hooks: {
+            'request.merged': async () => {
+              throw new Error('the disk is full')
+            },
+          },
+        }),
+      },
+      { module: defineModule({ name: 'board', hooks: { 'request.merged': async ({ request }) => (told.push(`board ${request.url}`), ['card 7']) } }) },
+    ],
+    errors,
+  )
+  const request = { number: 7, url: 'https://github.com/o/r/pull/7' }
+  const openedBy = async (run: string) => run === 'run-1'
+  assert.deepEqual(await hooks.requestMerged({ project: P1, request, openedBy }), ['card 7'], 'tickets is off in the project')
+  await hooks.setEnabled('tickets', true, P1)
+  assert.deepEqual(await hooks.requestMerged({ project: P1, request, openedBy }), ['a.md', 'card 7'])
+  assert.deepEqual(told, ['board https://github.com/o/r/pull/7', 'tickets p1 #7', 'board https://github.com/o/r/pull/7'])
+  assert.deepEqual(messages(errors), ['broken request.merged: the disk is full', 'broken request.merged: the disk is full'])
+})
+
 test("a run's account is the first module answering for its repository's; a session with no project takes the first given, else the first refusal", async () => {
   const errors: HandlerError[] = []
   const refuses = (error: string) => async () => ({ ok: false as const, error })
