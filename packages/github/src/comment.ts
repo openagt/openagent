@@ -104,19 +104,24 @@ export interface Links {
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
-  const origin = started === undefined ? undefined : 'automation' in started ? 'Agent session' : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
   const linked = (links.tickets ?? []).map(ticket => {
     const rated = [ticket.effort !== undefined ? `effort=${ticket.effort}` : undefined, ticket.uncertainty !== undefined ? `uncertainty=${ticket.uncertainty}` : undefined].filter(part => part !== undefined)
     return rated.length > 0 ? `[Ticket](${ticket.url}) (${rated.join(', ')})` : `[Ticket](${ticket.url})`
   })
-  const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
+  const said = links.session !== undefined ? sessionLink(started, links.session) : sessionOf(started)
   return [agentOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
 }
 
-/** Whether `body` opens with a line {@link bylineOf} made. */
-export function opensWithByline(body: string): boolean {
-  const first = body.split('\n')[0]!
-  return first.startsWith(AUTOMATED) || first.includes(ASSETS_URL)
+/** Whose session it is, as a first line says it; nothing when who started it is not known. */
+function sessionOf(started: StartedBy | undefined): string | undefined {
+  if (started === undefined) return undefined
+  if ('automation' in started) return 'Agent session'
+  return started.login !== undefined ? `@${started.login}'s session` : "a person's session"
+}
+
+/** The link to the session at `url`, by who started it. */
+export function sessionLink(started: StartedBy | undefined, url: string): string {
+  return `[${sessionOf(started) ?? 'session'}](${url})`
 }
 
 /** The coding agent's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no coding agent with a logo. */

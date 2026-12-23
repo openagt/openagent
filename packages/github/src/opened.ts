@@ -19,11 +19,6 @@ export function openedNoteBeside(diary: string): string | undefined {
   return diary.endsWith('.jsonl') ? `${diary.slice(0, -'.jsonl'.length)}${NOTE_ENDING}` : undefined
 }
 
-/** The live log of run `id` whose checkout is `checkout`. */
-export function diaryIn(checkout: string, id: string): string {
-  return join(checkout, OPENAGENT_DIR, `${id}.jsonl`)
-}
-
 /** The note of run `id` whose checkout is `checkout`: beside its live log, in the checkout's `.openagent`. */
 export function openedNoteIn(checkout: string, id: string): string {
   return join(checkout, OPENAGENT_DIR, `${id}${NOTE_ENDING}`)

@@ -1,5 +1,4 @@
 import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
-import { AGENTS_LINES, NAMED_WITHIN_MS } from '@openagt/github'
 import { sameLogin } from '@openagt/hooks'
 import { reportedBy } from './reported-by.js'
 
@@ -9,6 +8,9 @@ import { reportedBy } from './reported-by.js'
 
 /** How far GitHub's clock and this machine's may differ. */
 const CLOCKS_MS = 2 * 60_000
+
+/** How long after a thread was opened the log of the run that opened it names it at the latest: its agent reads the address back at once, within 8 seconds in every log measured (#3035). */
+const NAMED_WITHIN_MS = 60_000
 
 /** Whether `account` opened a thread itself, by its opener's login and its text: not a report the dashboard posted as it for a person, which is that person's. */
 export const openedBy = (account: string, opener: string | undefined, text: string): boolean => opener !== undefined && sameLogin(opener, account) && reportedBy(text) === undefined
@@ -36,6 +38,9 @@ export async function openerOf<R extends { card: RunCard }>(addresses: readonly 
   const named = await Promise.all(atWork.map(async run => ({ run, at: namedAt(await diary(run).catch(() => []), addresses) })))
   return named.filter(({ at }) => at <= opened + NAMED_WITHIN_MS).sort((a, b) => a.at - b.at)[0]?.run
 }
+
+/** The lines of a run's log that are its agent's: what it wrote, what it called, and what the call gave back. */
+const AGENTS_LINES = new Set(['said', 'action', 'output'])
 
 /** When a run's agent first named one of `addresses`, by its log; never: infinity. */
 function namedAt(diary: readonly AnyDiaryLine[], addresses: readonly string[]): number {

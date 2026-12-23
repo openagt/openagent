@@ -47,8 +47,8 @@ test("it works as the run's account first of all, and reads the pull request bac
       [RunOrder.ACCOUNTS, "work as the run's account"],
       [RunOrder.WORKSPACE + 50, "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos"],
       [RunOrder.CONTEXT, 'tell the agent to name the humans in its commits'],
+      [RunOrder.CONTEXT, "tell the agent its session's link, for what it posts"],
       [RunOrder.RUN - 1, 'note when the agent starts'],
-      [RunOrder.RECORD - 11, 'sign the pull requests opened with gh'],
       [RunOrder.RECORD - 10, 'read the pull request back'],
     ],
   )
