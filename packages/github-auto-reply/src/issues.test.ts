@@ -243,7 +243,7 @@ test("whoever opened an issue adding to it in comments gets 👀 on each, with t
     put.length = 0
     open = [rom(said('c1'), said('c2'), said('c3', 'eve', 'NONE'))]
     const told = await look()
-    assert.deepEqual(told, [{ for: 'https://github.com/o/r/issues/1', text: told[0]!.text, by: 'brillout', gitAccount: 'brillout-agent' }], 'told as before: what it is for, not its comments')
+    assert.deepEqual(told, [{ for: 'https://github.com/o/r/issues/1', text: told[0]!.text, by: 'brillout', gitAccount: 'brillout-agent' }])
     assert.deepEqual(put, ['brillout-agent c1 EYES, c2 EYES'], "only the opener's, in one call, as the issue's account; the issue has its 👀")
     put.length = 0
     await look()
@@ -267,7 +267,9 @@ test("a new issue's run owes it, as a call, and the comments its opener wrote in
     const owedFor = (thread: string, account?: string) => join(dir, `${thread.split('/').at(-1)}-${account ?? 'runs'}.json`)
     const look = () => listNewIssues(dir, { since: SINCE, gh, actAs: async () => async () => '{}', runs: async () => [], agents: () => ['brillout-agent'], people: async () => ['brillout', 'suleimansh'], runsAs: () => 'octo-agent', calledAs: async () => 'brillout-agent', cache: join(dir, 'issues.json'), owedFor, now: () => Date.parse(LATER) })
     const owed = async () => (await readOwed(owedFor(url, 'brillout-agent'))).map(({ url, said, id }) => ({ url, said, id }))
-    await look()
+    // Its run is told each it owes by its address, as a call's is: #3080's, told the issue alone, put no 🚀 on its two comments (#3084).
+    const head = `A new issue: #1, "Dark mode" (${url}), opened by @brillout, who can write to the project.`
+    assert.equal((await look())[0]!.text, `${head}\n- @brillout commented (${url}#c1):\nIt is\non Linux.`)
     assert.deepEqual(await owed(), [
       { url, said: '@brillout opened #1: Dark mode', id: 'I_1' },
       { url: `${url}#c1`, said: '@brillout on #1: It is on Linux.', id: 'c1' },
@@ -275,7 +277,7 @@ test("a new issue's run owes it, as a call, and the comments its opener wrote in
     // Once each: a comment written since is owed at the first look after it; one written to a person is not.
     open = [{ ...open[0]!, comments: { nodes: [said('c1'), said('c2'), said('c3', '@suleimansh What do you think?')] } }]
     await look()
-    await look()
+    assert.equal((await look())[0]!.text, `${head}\n- @brillout commented (${url}#c1):\nWords c1.\n- @brillout commented (${url}#c2):\nWords c2.`, 'as it is told again: every one it owes, not the one written to a person')
     assert.deepEqual((await owed()).map(line => line.id), ['I_1', 'c1', 'c2'])
   } finally {
     await rm(dir, { recursive: true, force: true })
