@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { READ_MOST_MS, isUnreachable, knowModuleReads, openEvents, rpc } from './rpc.js'
+import { CHANGE_BACK_MS, READ_MOST_MS, isUnreachable, knowModuleReads, openEvents, rpc } from './rpc.js'
 
 // What reaches the daemon for an optional argument left out. JSON writes a trailing `undefined` as
 // `null`, and the launcher's check, asked with no coding agent picked, ran `--driver null`.
@@ -49,7 +49,7 @@ test("a request that never reached OpenAgent (it restarts, say) is told apart fr
   vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
   const failed = await check('p1').catch((err: unknown) => err)
   expect(isUnreachable(failed)).toBe(true)
-  expect((failed as Error).message).toBe('OpenAgent did not answer')
+  expect((failed as Error).message).toBe('Can’t reach OpenAgent: it may be restarting. Try again in a moment.')
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'no such project' }), { status: 404 })))
   expect(isUnreachable(await check('p1').catch((err: unknown) => err))).toBe(false)
   const ask = new AbortController()
@@ -81,6 +81,37 @@ test('a read sent on a connection that went away without a word is given up afte
     expect(init.signal ?? null).toBeNull()
     void change.catch(() => {})
   } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a change that meets OpenAgent restarting is made again until OpenAgent is back, and is given up after CHANGE_BACK_MS, at once on a device that is offline (#3097)', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+  try {
+    const change = rpc<() => Promise<string>>('sendStart')
+    // Back after two asks: the third is answered, and the press never fails.
+    let asks = 0
+    vi.stubGlobal('fetch', vi.fn(async () => (++asks < 3 ? Promise.reject(new TypeError('Failed to fetch')) : new Response(JSON.stringify({ ret: 'done' })))))
+    const done = change()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(await done).toBe('done')
+    expect(asks).toBe(3)
+    // Never back: said after CHANGE_BACK_MS, not before.
+    const gone = vi.fn(async () => Promise.reject(new TypeError('Failed to fetch')))
+    vi.stubGlobal('fetch', gone)
+    let failed: unknown
+    void change().catch((err: unknown) => (failed = err))
+    await vi.advanceTimersByTimeAsync(CHANGE_BACK_MS - 4_000)
+    expect(failed).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(isUnreachable(failed)).toBe(true)
+    // Offline: nothing says when the device is back, so the press says it at once.
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    gone.mockClear()
+    expect(isUnreachable(await change().catch((err: unknown) => err))).toBe(true)
+    expect(gone).toHaveBeenCalledTimes(1)
+  } finally {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   }
 })

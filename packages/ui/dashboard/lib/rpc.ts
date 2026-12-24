@@ -27,10 +27,13 @@ type RpcResponse = { ret?: unknown; error?: string }
  * and asks again, and the shell says so once it lasts (`use-daemon-health.ts`): a card does not
  * say it as its own error.
  */
+/** {@link Unreachable} in words, where a press says it: what happened, the likely reason, and what to do, as the shell's banner words it. */
+export const UNREACHABLE_SAID = 'Can’t reach OpenAgent: it may be restarting. Try again in a moment.'
+
 export class Unreachable extends Error {
   /** `byGateway`: a gateway in front of OpenAgent answered in its place ({@link gatewayOnly}), so the network is up and OpenAgent is not. */
   constructor(readonly byGateway = false) {
-    super('OpenAgent did not answer')
+    super(UNREACHABLE_SAID)
     this.name = 'Unreachable'
   }
 }
@@ -45,13 +48,14 @@ export function isUnreachable(err: unknown): boolean {
  * network is down a moment) is made again every `everyMs`, for up to `forMs`; then, or on any other
  * failure, it fails as it did. For what must go out once the person sent it, a message.
  */
-export async function untilReached<T>(call: () => Promise<T>, { everyMs = 2_000, forMs = 120_000 }: { everyMs?: number; forMs?: number } = {}): Promise<T> {
+export async function untilReached<T>(call: () => Promise<T>, { everyMs = 2_000, forMs = 120_000, offline = true }: { everyMs?: number; forMs?: number; offline?: boolean } = {}): Promise<T> {
   const deadline = Date.now() + forMs
   for (;;) {
     try {
       return await call()
     } catch (err) {
-      if (!isUnreachable(err) || Date.now() + everyMs > deadline) throw err
+      // `offline` false: a device that is offline is not waited for, as nothing says when it is back.
+      if (!isUnreachable(err) || Date.now() + everyMs > deadline || (!offline && navigator.onLine === false)) throw err
       await new Promise(resolve => setTimeout(resolve, everyMs))
     }
   }
@@ -141,6 +145,15 @@ let changes = 0
  */
 const KEEPALIVE_MOST = 32 * 1024
 
+/**
+ * How long a call that changes something is made again for while OpenAgent cannot be reached
+ * (#3097): a press that meets OpenAgent restarting for an update, some ten to twenty-five seconds,
+ * is done once it is back, its button busy until then, in place of an error the person answers by
+ * pressing again. No longer than a person waits on a button: then it says {@link UNREACHABLE_SAID}.
+ * A call that reached OpenAgent as it went away may be done twice, as it is when pressed again.
+ */
+export const CHANGE_BACK_MS = 30_000
+
 /** How many calls that change something this page made so far: a count taken twice says whether it made one in between. */
 export function changesSoFar(): number {
   return changes
@@ -165,13 +178,14 @@ function onlyReads(name: string): boolean {
  * Ask OpenAgent `name` with `body`. A read already on its way with the same arguments is not
  * asked again: its answer is this one's too. One with a `signal` is asked on its own, since giving
  * it up gives up its request; and a call that changes something is asked anew, and every read
- * asked after it starts is asked anew as well, so none is answered from before the change.
+ * asked after it starts is asked anew as well, so none is answered from before the change. A change
+ * that does not reach OpenAgent is made again for {@link CHANGE_BACK_MS}.
  */
 function asked(name: string, body: string, signal: AbortSignal | undefined): Promise<Answered> {
   if (!onlyReads(name)) {
     reading.clear()
     changes++
-    return send(name, body, signal, true)
+    return untilReached(() => send(name, body, signal, true), { forMs: CHANGE_BACK_MS, offline: false })
   }
   if (signal !== undefined) return send(name, body, signal)
   const key = `${name}\n${body}`
