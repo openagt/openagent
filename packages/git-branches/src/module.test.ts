@@ -5,12 +5,12 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { RunOrder, type GitBranchesFacts, type ProjectRef, type RunContext, type RunStep, type RunSummary } from '@openagt/hooks'
+import { PROJECTS, RunOrder, type GitBranchesFacts, type ProjectRef, type RunContext, type RunStep, type RunSummary } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
 import { dropLeftScratches } from './scratch.js'
 import { addSessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
-import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
+import { addProject, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV } from './add.js'
 import { worktreePath } from './worktree.js'
 
 // git-branches as a module: its steps, run alone on a real repository, each reading and writing
@@ -387,7 +387,7 @@ test("a fresh session with no project is told the names of the projects it may b
   await rm(folder, { recursive: true, force: true })
   assert.equal(
     projectsLine(['shop', 'blog']),
-    "Projects you can bring in: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `branches add <name>`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.",
+    "Projects you can bring in: shop, blog. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run `branches add \"<name>\"`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.",
   )
   const resumed: RunContext = fakeRun({ id: 'run11', options: given, resume: { text: 'go on' } })
   await projects.run(resumed)
@@ -395,4 +395,33 @@ test("a fresh session with no project is told the names of the projects it may b
   const inProject: RunContext = fakeRun({ id: 'run12', project: { id: 'p', name: 'p', dir: '/w/p' }, options: given })
   await projects.run(inProject)
   assert.deepEqual(inProject.context, [])
+})
+
+test('with "Any projects", two projects of one name are offered as the dashboard names them, by their owner, each name leading to its own folder; the bare name leads to neither (#3080)', async () => {
+  const { projects } = steps()
+  const git = nodeGitRunner()
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-same-name-')))
+  try {
+    const listed = []
+    for (const [folder, owner] of [['skills', 'brillout'], ['openagt-skills', 'openagt']] as const) {
+      const path = join(dir, folder)
+      await mkdir(path)
+      for (const args of [['init', '-q', '-b', 'main'], ['config', 'user.name', 'Test'], ['config', 'user.email', 'test@example.com'], ['commit', '-q', '--allow-empty', '-m', owner]]) await git(args, path)
+      // Read by its address alone: nothing is fetched from there.
+      await git(['remote', 'add', 'origin', `https://github.com/${owner}/skills.git`], path)
+      listed.push({ id: folder, path, addedAt: '2026-01-01T00:00:00.000Z' })
+    }
+    // One the person named, and one whose folder is gone, which is not offered.
+    await mkdir(join(dir, 'shop'))
+    const ctx = fakeRun({ id: 'run13' })
+    await ctx.settings.set(PROJECTS, [...listed, { id: 'shop', path: join(dir, 'shop'), addedAt: '2026-01-01T00:00:00.000Z', label: 'The shop' }, { id: 'gone', path: join(dir, 'gone'), addedAt: '2026-01-01T00:00:00.000Z' }])
+    await projects.run(ctx)
+    assert.deepEqual(ctx.context, [{ text: projectsLine(['brillout/skills', 'openagt/skills', 'The shop']) }])
+
+    const handed = projectsOf(ctx.env)
+    assert.deepEqual(await addProject(join(dir, 'home'), 'run13', handed, 'skills'), { ok: false, reason: 'unknown-project', project: 'skills', projects: ['brillout/skills', 'openagt/skills', 'The shop'] })
+    assert.equal(handed.find(project => project.name === 'openagt/skills')?.dir, join(dir, 'openagt-skills'))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

@@ -128,5 +128,5 @@ export function addRefusalLine(outcome: Extract<AddOutcome, { ok: false }>): str
 
 /** What a session that may bring in the person's projects is told of them with its first prompt (Auto): the ones `add` brings in, never a limit on the repositories it works on (#2673). */
 export function projectsLine(names: readonly string[]): string {
-  return `Projects you can bring in: ${names.join(', ')}. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run \`branches add <name>\`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.`
+  return `Projects you can bring in: ${names.join(', ')}. If the work needs one of them and you cannot tell which, ask the person, with the projects as the choices. To work on one, run \`branches add "<name>"\`: it copies the project into this session's folder and prints where. They are not the only repositories you may work on: one that is none of them, clone into this session's folder and work there.`
 }
