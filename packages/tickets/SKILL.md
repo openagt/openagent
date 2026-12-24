@@ -64,6 +64,18 @@ tickets release <file>       lift your own claim when the plan or the work is do
 
 `put` ignores claims. You claim as `AGENT_ID` when it is set and not blank, else as your current branch: release from the branch you claimed on, or the claim stays until a person lifts it.
 
+## An issue's ticket
+
+An issue's ticket is the open ticket whose `Issue:` line links the issue (`tickets list`, its `issue`). Before you answer on an issue, or work on it, read its ticket with its plan: what you are asked may be answered there.
+
+When you are asked to work on the issue, such as its fix or a pull request:
+- its ticket is held by someone else, or in review (its `PR:` line) with a pull request not yours: it is being worked; say so where you were asked, with what that work is, and do none of it;
+- else claim it before you start, read what those who claimed it before you did, and do the work its plan says. Where whoever asked, or the discussion after the plan, asks for something else, they win: say in the pull request's body where you left the plan and why. A ticket with no plan: claim it all the same and do the work without one; write no plan. Open its pull request and finish the ticket as below (the `Closes` lines of the body, the queue entry, the `PR:` line), also when it does only part of what the issue asks. If the work fails, release your claim.
+
+A new issue you answer gets a ticket from you before you answer, when it has none: its `Issue:` line linking the issue, with no plan. Any other issue with no ticket: write none for it.
+
+When someone with write access settles a choice a ticket's plan names, agreeing to its recommended option included, or asks to merge the ticket's pull request as it is, which settles every choice it made: claim the ticket, write into the plan who settled what and where, rate it again, and release your claim.
+
 ## Queue a ticket
 
 When the repository has the `queue` skill, a ticket goes on the agent queue as a link, its title as the label, at the ticket's own `Priority:` (5 when it has none):
@@ -74,7 +86,7 @@ queue add '[<title>](tickets/<file>)' --priority <N>
 
 A plan is asked for on the queue as the sentence `Create tickets/<name>.plan.md`. Once you wrote a ticket's plan, however you were asked to: `queue done` that entry when the queue holds it, and release your claim.
 
-Once the work is committed and its pull request is open: `queue done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, through the update from the issue tracker, which reads the line `Closes [tickets/<file>](<url>)` in the pull request's body; add `Closes #<number>` when the ticket has an issue.
+Once the work is committed and its pull request is open: `queue done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, Tickets being told, as the line `Closes [tickets/<file>](<url>)` in the pull request's body or the ticket's `PR:` line names it; add `Closes #<number>` when the ticket has an issue.
 
 A pull request that does only part of the ticket closes neither: its body has no `Closes tickets/<file>` nor `Closes #<number>`, and the ticket no `PR:` line, since each of them closes it. `queue done` the entry, write into the ticket what the pull request does, its address, and what is left, and release your claim: the ticket stays open for the rest.
 
