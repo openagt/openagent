@@ -77,15 +77,17 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
 }
 
 /**
- * "Edit default choices", under the picks of the launcher's menu (`composer.control` at `foot`, #3072): what
- * is picked in the menu is for one session, and this is the way to what every session starts with,
- * Default in Settings › Agent profiles, at its heading there. In a tab of its own, so the message
- * being written and the picks made for its session stay as they are. Its words start where the
- * picks' names do.
+ * "Edit default choices", the last of the picks of the launcher's menu (#3072), with no line
+ * between (Rom, #3108): what is picked in the menu is for one session, and this is the way to what
+ * every session starts with, Default in Settings › Agent profiles, at its heading there. In a tab
+ * of its own, so the message being written and the picks made for its session stay as they are.
+ * Its words start where the picks' names do. The launcher's alone: a session's menu and a
+ * profile's editor have none.
  */
-export function EditDefaults() {
+export function EditDefaults({ in: where }: UiComposerControlProps) {
   const host = useModuleHost()
   const menu = useBoxMenu()
+  if (where !== 'launcher') return null
   return (
     <a
       href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`}

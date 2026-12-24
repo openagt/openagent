@@ -92,8 +92,13 @@ test("among a profile's rows it draws nothing: a profile is on no profile", asyn
   expect(callComputer).not.toHaveBeenCalled()
 })
 
-test('"Edit default choices" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072)', () => {
-  renderWithHost(<EditDefaults />, host)
+test('"Edit default choices" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072); the launcher\'s alone', () => {
+  for (const where of ['session', 'profile'] as const) {
+    const { container } = renderWithHost(<EditDefaults in={where} options={{}} onChange={() => {}} busy={false} say={say} />, host)
+    expect(container.textContent).toBe('')
+    cleanup()
+  }
+  renderWithHost(<EditDefaults in="launcher" options={{}} onChange={() => {}} busy={false} say={say} />, host)
   const link = screen.getByRole('link', { name: 'Edit default choices (opens in a new tab)' })
   expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/profiles#default', '_blank'])
   fireEvent.click(link)

@@ -569,12 +569,11 @@ export interface ViewPlaces {
    * under the box opens: its left column (`project`: where the session works, the launcher's
    * only), or a part of its right column: "Agent" (`agent`: the coding agent, its model and effort),
    * then "This session", the session's setup (`setup`) and, after the shell's own lines there, what
-   * the run works with and starts from (`context`: its repos, its branch); or that column's
-   * foot (`foot`: where what every session starts with is edited, the launcher's only). Drawn in
-   * the launcher, in a session's box, and in a profile's editor (all but `project` and `foot`), each
-   * as a row of a form (`SetupRows`).
+   * the run works with and starts from (`context`: its repos, its branch). Drawn in the launcher,
+   * in a session's box, and in a profile's editor (all but `project`), each as a row of a form
+   * (`SetupRows`).
    */
-  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context' | 'foot'; order?: number }; props: UiComposerControlProps }
+  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */

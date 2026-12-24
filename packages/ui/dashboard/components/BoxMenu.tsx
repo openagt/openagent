@@ -28,9 +28,6 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // click, no submenus: "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
 // caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
-// The right column ends with where what every session starts with is edited (`foot`, #3072): after
-// the picks it is about and scrolled with them, no line between (Rom, #3108), not under the
-// projects (Rom, #3075).
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
 // button and its hover.
@@ -193,7 +190,6 @@ export function BoxMenu({
         {runOn}
         <ComposerControls at="context" box={controls} onSaid={onSaid} />
       </MenuPart>
-      {launcher && <ComposerControls at="foot" box={controls} />}
     </>
   )
   const leftColumn = left ? <ComposerControls at="project" box={controls} onSaid={onSaid} /> : null
