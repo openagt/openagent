@@ -13,7 +13,7 @@ import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, 
 export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | undefined {
   const id = env[PROFILE_ENV]?.trim()
   if (!id) return undefined
-  if (!isProfileId(id)) throw new Error(`${PROFILE_ENV} is no profile id: ${id}`)
+  if (!isProfileId(id)) throw new Error(`${PROFILE_ENV} is no agent profile id: ${id}`)
   return id === DEFAULT_PROFILE ? undefined : id
 }
 
@@ -26,7 +26,7 @@ export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | und
 export async function runProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {
   const saved = await settings.get(PROFILES).catch((): Profile[] => [])
   const profile = profileOf(saved, id)
-  if (id !== undefined && profile.id !== id) log(`[agent-runner] no profile ${id} on this computer: the run is on Default`)
+  if (id !== undefined && profile.id !== id) log(`[agent-runner] no agent profile ${id} on this computer: the run is on Default`)
   const { github: _github, ...options } = profileOptions(saved, profile.id)
   const account = profile.id === DEFAULT_PROFILE ? undefined : profile.options.github?.account
   return { ...profile, options: { ...options, ...(account !== undefined ? { github: { account } } : {}) } }

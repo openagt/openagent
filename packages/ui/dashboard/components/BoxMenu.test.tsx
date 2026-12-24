@@ -229,34 +229,13 @@ describe('the one button under the box', () => {
     expect(button().textContent).toContain('shop')
   })
 
-  test('at the foot of the launcher\'s picks, what a module puts there: in their column, not under the projects (#3075), and after them on a phone\'s sheet too; a session\'s menu has none (#3072)', async () => {
-    const Foot = () => <a href="/settings/profiles#default">Edit default choice</a>
-    const modules = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl), view('defaults', 'foot', Foot)] } })
-    const last = () => {
-      const link = screen.getByRole('link', { name: 'Edit default choice' })
-      expect(popup().contains(link)).toBe(true)
-      return !(link.compareDocumentPosition(screen.getByText('the lines')) & Node.DOCUMENT_POSITION_FOLLOWING)
-    }
-    renderMenu({ modules, lines: <span>the lines</span> })
-    fireEvent.click(button())
-    expect(last()).toBe(true)
-    // What holds the picks and the link alone holds no project.
-    let column = screen.getByRole('link', { name: 'Edit default choice' }).parentElement!
-    while (!column.contains(screen.getByText('the lines'))) column = column.parentElement!
-    expect(column.contains(screen.getByRole('button', { name: 'pick shop' }))).toBe(false)
-    cleanup()
-    renderMenu({ modules, lines: <span>the lines</span>, box: { in: 'session', agentId: 'a1' } })
-    fireEvent.click(button())
-    expect(screen.queryByRole('link', { name: 'Edit default choice' })).toBeNull()
-    cleanup()
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
-    try {
-      renderMenu({ modules, lines: <span>the lines</span> })
-      fireEvent.click(button())
-      await waitFor(() => expect(last()).toBe(true))
-    } finally {
-      vi.unstubAllGlobals()
-    }
+  test('over "Agent", on a band, what a module puts at the menu\'s head; no band where no module does', async () => {
+    const Head = () => <SetupSaid icon={<Bot aria-hidden />} label="Agent profile" value="Default" tip="Here" />
+    renderMenu({ modules: mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('profile', 'head', Head)] } }) })
+    await openMenu(button())
+    const line = await setupLine('Agent profile')
+    expect(line.compareDocumentPosition(screen.getByRole('region', { name: 'Agent' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Agent' }).contains(line)).toBe(false)
   })
 
   test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {
@@ -265,17 +244,20 @@ describe('the one button under the box', () => {
     const agent = screen.getByRole('region', { name: 'Agent' })
     const session = screen.getByRole('region', { name: 'This session' })
     expect(within(agent).getByText('Model')).toBeTruthy()
+    // The two parts are named for a screen reader alone: no title is in sight over either (#3111).
+    expect(screen.queryByText('Agent')).toBeNull()
+    expect(screen.queryByText('This session')).toBeNull()
     expect([...session.querySelectorAll('[data-setup-line]')].map(row => row.getAttribute('data-setup-line'))).toEqual(['When it finishes', 'Runs on'])
   })
 })
 
 describe('a row of the menu', () => {
   test('one that opens a list reads "Label: value", and its list opens from its pick', async () => {
-    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="Profile" value="Default"><DropdownMenuItem>Reviewer</DropdownMenuItem></SetupLine> })
-    const line = await setupLine('Profile')
-    expect(line.textContent).toBe('Profile: Default')
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="Agent profile" value="Default"><DropdownMenuItem>Reviewer</DropdownMenuItem></SetupLine> })
+    const line = await setupLine('Agent profile')
+    expect(line.textContent).toBe('Agent profile: Default')
     expect(screen.queryByText('Reviewer')).toBeNull()
-    await openMenu(await linePress('Profile'))
+    await openMenu(await linePress('Agent profile'))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Reviewer' }))
     // The row's own list shuts; the box's menu stays open.
     await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
@@ -283,11 +265,11 @@ describe('a row of the menu', () => {
   })
 
   test('one a session keeps from its start is said, not offered, and says why it stays', async () => {
-    renderMenu({ lines: <SetupSaid icon={<Bot aria-hidden />} label="Profile" value="Reviewer" tip="This session is on the profile Reviewer" /> })
-    const line = await setupLine('Profile')
-    expect(line.textContent).toBe('Profile: Reviewer. This session is on the profile Reviewer')
+    renderMenu({ lines: <SetupSaid icon={<Bot aria-hidden />} label="Agent profile" value="Reviewer" tip="This session is on the agent profile Reviewer" /> })
+    const line = await setupLine('Agent profile')
+    expect(line.textContent).toBe('Agent profile: Reviewer. This session is on the agent profile Reviewer')
     expect(line.querySelector('button')).toBeNull()
-    expect((await hoverTooltip(screen.getByText('Reviewer'))).textContent).toBe('This session is on the profile Reviewer')
+    expect((await hoverTooltip(screen.getByText('Reviewer'))).textContent).toBe('This session is on the agent profile Reviewer')
   })
 
   test("one that is a press runs it, its value in the warning's colour", async () => {

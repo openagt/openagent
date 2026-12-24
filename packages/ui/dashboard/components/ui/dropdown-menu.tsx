@@ -2,7 +2,7 @@ import { Menu } from '@base-ui/react/menu'
 import { ChevronRight, Check } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/utils.js'
-import { inPlace } from '../../lib/in-place.js'
+import { inPlace, isPlainClick } from '../../lib/in-place.js'
 import { ScrollArea } from './scroll-area.js'
 import { POPUP_MOTION_CLASS, usePopupPosition } from './popup-placement.js'
 
@@ -124,10 +124,22 @@ export function DropdownMenuItem({ className, ...props }: ComponentProps<typeof 
 
 /**
  * An item that goes to a page: a link to its address, so the pointer shows it and a Ctrl+click (⌘ on a Mac) or a
- * middle click opens it in a new tab; a plain click, or Enter, goes there in place (`onGo`) and closes the menu.
+ * middle click opens it in a new tab, the menu left open; a plain click, or Enter, goes there in place (`onGo`)
+ * and closes the menu.
  */
 export function DropdownMenuLinkItem({ className, closeOnClick = true, onGo, ...props }: Omit<ComponentProps<typeof Menu.LinkItem>, 'onClick'> & { href: string; onGo: () => void }) {
-  return <Menu.LinkItem className={cn(MENU_ITEM_CLASS, className)} closeOnClick={closeOnClick} onClick={inPlace(onGo)} {...props} />
+  return (
+    <Menu.LinkItem
+      className={cn(MENU_ITEM_CLASS, className)}
+      closeOnClick={closeOnClick}
+      onClick={event => {
+        // The page stays as it is, its menu too (#3112).
+        if (!isPlainClick(event)) return event.preventBaseUIHandler()
+        inPlace(onGo)(event)
+      }}
+      {...props}
+    />
+  )
 }
 
 export const DropdownMenuRadioGroup = Menu.RadioGroup

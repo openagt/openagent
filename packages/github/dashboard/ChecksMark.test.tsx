@@ -90,21 +90,21 @@ describe('the mark', () => {
 
 describe('the hover', () => {
   /** A host whose server part says who fixes the failed check, and takes the press. */
-  const hostSaying = (help: { reply: boolean; asked: boolean }, pressed: { ok: boolean; error?: string } = { ok: true }) => {
+  const hostSaying = (help: { asked: boolean }, pressed: { ok: boolean; error?: string } = { ok: true }) => {
     const call = vi.fn(async (_projectId: string, name: string) => ({ ok: true as const, output: name === 'checksHelp' ? help : pressed }))
     return { host: fakeHost('@openagt/github', { call }), call }
   }
   const sumOf = (checks: PullRequestCheck[]) => checksSum(checks)!
 
   test('running: each check with its state and time, and the way to them on GitHub', () => {
-    const { host } = hostSaying({ reply: false, asked: false })
+    const { host } = hostSaying({ asked: false })
     renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: RUNNING }} sum={sumOf(RUNNING)} />, host)
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['lintpassed', 'typespassed', 'buildskipped', 'testrunning', 'e2erunning', 'deploywaiting', 'docswaiting'])
     expect(screen.getByRole('link', { name: 'Open checks on GitHub' }).getAttribute('href')).toBe(`${URL}/checks`)
   })
 
-  test('one failed, /reply off or not the agent’s own: only the failed ones, how many passed, and the press that asks the session to fix it', async () => {
-    const { host, call } = hostSaying({ reply: false, asked: false })
+  test('one failed: only the failed ones, how many passed, and the press that asks the session to fix it', async () => {
+    const { host, call } = hostSaying({ asked: false })
     renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />, host)
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['testfailed'])
     expect(screen.getByText('6 passed')).toBeTruthy()
@@ -117,7 +117,7 @@ describe('the hover', () => {
   const conflictOf = (checks: PullRequestCheck[]) => prSum({ checks, conflictsWith: 'main' })!
 
   test("a conflict: why it can't merge, the conflict, then the checks: all passed in one row; or the failed ones and how many passed", async () => {
-    const { host, call } = hostSaying({ reply: false, asked: false })
+    const { host, call } = hostSaying({ asked: false })
     renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: PASSED, conflictsWith: 'main' }} sum={conflictOf(PASSED)} />, host)
     expect(screen.getByText("Can't merge: conflicts with main")).toBeTruthy()
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Conflicts with main', 'All 7 checks passed'])
@@ -125,40 +125,31 @@ describe('the hover', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('p', 'fixPr', { agentId: 'a1', url: URL }))
     cleanup()
-    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED, conflictsWith: 'main' }} sum={conflictOf(FAILED)} />, hostSaying({ reply: false, asked: false }).host)
+    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED, conflictsWith: 'main' }} sum={conflictOf(FAILED)} />, hostSaying({ asked: false }).host)
     expect(screen.getAllByRole('listitem').map(item => item.textContent)).toEqual(['Conflicts with main', 'testfailed'])
     expect(screen.getByText('6 passed')).toBeTruthy()
   })
 
-  test('a conflict, /reply on, on the agent’s own request: it says /reply hands it the conflict', async () => {
-    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: PASSED, conflictsWith: 'main' }} sum={conflictOf(PASSED)} />, hostSaying({ reply: true, asked: false }).host)
-    expect(await screen.findByText('The agent fixes it: /reply hands it the conflict.')).toBeTruthy()
-    expect(screen.queryByRole('button')).toBeNull()
-  })
-
-  test('/reply on, on the agent’s own request: no press, it says /reply hands it the check; once the session works, Fixing…', async () => {
-    const { host } = hostSaying({ reply: true, asked: false })
-    const { rerender } = renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />, host)
-    expect(await screen.findByText('The agent fixes it: /reply hands it the failed check.')).toBeTruthy()
-    expect(screen.queryByRole('button')).toBeNull()
-    rerender(<ChecksCard {...RUN} working pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />)
-    expect(await screen.findByText('Fixing…')).toBeTruthy()
+  test('a conflict, the session not working: the press is offered, whatever automation may hand it the conflict too (#3003)', async () => {
+    renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: PASSED, conflictsWith: 'main' }} sum={conflictOf(PASSED)} />, hostSaying({ asked: false }).host)
+    expect(await screen.findByRole('button', { name: 'Ask the agent to fix it' })).toBeTruthy()
+    expect(screen.queryByText(/\/reply/)).toBeNull()
   })
 
   test('the session working on something else: no press, and nothing said; asked here, Fixing…', async () => {
-    const { host } = hostSaying({ reply: false, asked: false })
+    const { host } = hostSaying({ asked: false })
     renderWithHost(<ChecksCard {...RUN} working pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />, host)
     await waitFor(() => expect(host.call).toHaveBeenCalled())
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByText('Fixing…')).toBeNull()
     cleanup()
-    const asked = hostSaying({ reply: false, asked: true })
+    const asked = hostSaying({ asked: true })
     renderWithHost(<ChecksCard {...RUN} working pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />, asked.host)
     expect(await screen.findByText('Fixing…')).toBeTruthy()
   })
 
   test('a press refused says why', async () => {
-    const { host } = hostSaying({ reply: false, asked: false }, { ok: false, error: 'The session is working: it fixes one thing at a time.' })
+    const { host } = hostSaying({ asked: false }, { ok: false, error: 'The session is working: it fixes one thing at a time.' })
     renderWithHost(<ChecksCard {...RUN} pr={{ number: 7, url: URL, checks: FAILED }} sum={sumOf(FAILED)} />, host)
     fireEvent.click(await screen.findByRole('button', { name: 'Ask the agent to fix it' }))
     expect((await screen.findByRole('alert')).textContent).toBe('The session is working: it fixes one thing at a time.')

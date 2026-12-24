@@ -230,8 +230,8 @@ export function InBoxMenu({ children }: { children: ReactNode }) {
 export const gear = (): HTMLElement => screen.getByRole('button', { name: /^Session setup/ })
 
 /**
- * Open the box's menu and hand back its row named `label` ("Profile", "When it finishes"): the
- * row's own words are its label, then its value ("Profile: Default").
+ * Open the box's menu and hand back its row named `label` ("Agent profile", "When it finishes"): the
+ * row's own words are its label, then its value ("Agent profile: Default").
  */
 export async function setupLine(label: string): Promise<HTMLElement> {
   await openMenu(gear())

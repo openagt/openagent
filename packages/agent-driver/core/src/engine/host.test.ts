@@ -229,7 +229,7 @@ test('a start that cannot make a run is refused before anything is spawned: a pi
     const { host: here, runs } = host({ ready: async (_dir, driver) => (driver === 'codex' ? { problems: ['Codex is not logged in.'], warnings: [] } : NOTHING_WRONG) })
     const project = projectAt(repo)
     await assert.rejects(here.start({ prompt: 'x', options: { 'git-branches': { base: 'main' } } }), /A session with no project has no git/)
-    await assert.rejects(here.start({ project, prompt: 'x', options: { profiles: { profile: '../me' } } }), /A profile is named by its id/)
+    await assert.rejects(here.start({ project, prompt: 'x', options: { profiles: { profile: '../me' } } }), /An agent profile is named by its id/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { project: ['a skill'] } } }), /Skills are named by their names/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { skills: { installed: { 'a skill': true } } } }), /Installed skills are named by their names, each on or off/)
     await assert.rejects(here.start({ project, prompt: 'x', options: { plugins: { without: ['A Plugin'] } } }), /Plugins are named by their names/)

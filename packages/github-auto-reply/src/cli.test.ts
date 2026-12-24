@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { GhRunner } from '@openagt/github'
 import { runCli, USAGE, type CliDeps } from './cli.js'
 import { OWED_ENV, owe, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
-import { listReplies, seenArgs, workingArgs } from './replies.js'
+import { leftArgs, listReplies, seenArgs, workingArgs } from './replies.js'
 import replies from './module.js'
 import type { RunContext } from '@openagt/hooks'
 
@@ -98,6 +98,47 @@ test("owed lists what the run owes, and owed done clears one by its address, say
     assert.equal((await run(dir, ['owed', 'finished', 'x'], { env })).code, 2)
     const outside = await run(dir, ['owed'])
     assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test("left puts ❤️, as the run's account, on a comment the run leaves with no answer, and clears it: its writer sees an agent read it (#3127); one handed with no id is cleared with no ❤️; a comment it does not owe is refused, and so is it outside a run", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'auto-reply-left-'))
+  try {
+    const path = join(dir, 'r1.github-owed.json')
+    const env = { [OWED_ENV]: path }
+    const ok = 'https://github.com/o/r/issues/1#issuecomment-2'
+    const old = 'https://github.com/o/r/issues/1#issuecomment-1'
+    await updateOwed(path, () => [
+      { url: old, said: '@rom on #1: thanks', handed: '2026-12-24T15:00:00.000Z' },
+      { url: ok, said: '@rom on #1: ok', id: 'IC_2', handed: '2026-12-24T15:06:00.000Z' },
+    ])
+    const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
+    const gh: GhRunner = async (args, _cwd, env) => (asked.push({ args, env }), '{}')
+    const left = await run(dir, ['left', ok], { gh, env })
+    assert.deepEqual([left.code, left.out], [0, { ok: true, open: 1 }])
+    assert.deepEqual(asked.map(one => one.args), [leftArgs('IC_2')])
+    assert.equal(leftArgs('IC_2').at(-1), 'query=mutation { addReaction(input: { subjectId: "IC_2", content: HEART }) { clientMutationId } }')
+    assert.equal(asked[0]!.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
+    assert.deepEqual((await readOwed(path)).map(line => line.done?.how), [undefined, 'left'])
+
+    asked.length = 0
+    const again = await run(dir, ['left', ok], { gh, env })
+    assert.deepEqual([again.code, again.out], [1, { ok: false, reason: 'not-owed', owed: [old] }])
+    const outside = await run(dir, ['left', old], { gh })
+    assert.deepEqual([outside.code, outside.out], [1, { ok: false, reason: 'not-in-a-run' }])
+    // GitHub refuses the ❤️: the comment stays owed, so the agent tries again.
+    const noId = { url: 'https://github.com/o/r/issues/1#issuecomment-3', said: '@rom on #1: 👍', id: 'IC_3', handed: '2026-12-24T15:07:00.000Z' }
+    await updateOwed(path, lines => [...lines, noId])
+    const failed = await run(dir, ['left', noId.url], { gh: async () => { throw new Error('gh: HTTP 403') }, env })
+    assert.deepEqual([failed.code, failed.out], [1, { ok: false, reason: 'git-host-failed', detail: 'gh: HTTP 403' }])
+    assert.equal((await readOwed(path)).find(line => line.url === noId.url)?.done, undefined)
+    assert.deepEqual(asked, [])
+    const bare = await run(dir, ['left', old], { gh, env })
+    assert.deepEqual([bare.code, bare.out], [0, { ok: true, open: 1 }])
+    assert.deepEqual(asked, [], 'no id on GitHub: nothing to put ❤️ on')
+    assert.equal((await run(dir, ['left'], { gh, env })).code, 2)
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

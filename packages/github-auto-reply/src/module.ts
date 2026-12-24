@@ -13,7 +13,7 @@ import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type Unhe
 
 /** What a run is told once in its conversation: OpenAgent brings it the comments on its pull requests, its callers' and their teammates' next words where it was called, and maintainers' words on every thread it opened, works on or wrote on, so it never looks for them itself, and how it clears one. */
 export const BRINGS_COMMENTS =
-  'OpenAgent brings you new comments on your pull requests, what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, and what a maintainer writes on an issue you work on (you are assigned to it, commented on it, or opened a pull request that closes it), open or closed, or on any issue, pull request or discussion you opened or wrote on, as messages, as they come: do not look for new ones on GitHub yourself. Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`.'
+  'OpenAgent brings you new comments on your pull requests, what whoever called you on an issue or a pull request, or a teammate of theirs, writes there next, and what a maintainer writes on an issue you work on (you are assigned to it, commented on it, or opened a pull request that closes it), open or closed, or on any issue, pull request or discussion you opened or wrote on, as messages, as they come: do not look for new ones on GitHub yourself. Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`. Once you have answered one, where it was written, or done what it asks, clear it: `github-auto-reply owed done <its address>`. One you leave with no answer, as it needs none or is not for you, gets ❤️ instead, so its writer sees an agent read it: `github-auto-reply left <its address>`, which clears it too.'
 
 /**
  * The run's agent is handed where its owed list is, for the command that clears a line of it, and
@@ -147,7 +147,7 @@ export default defineModule({
     'run.skills': () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
     'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
-    // A run started for an issue is assigned to it while it works: whoever keeps work by issue (Tickets) leaves it to that run.
+    // A run started for an issue is assigned to it while it works: a plugin that keeps work by issue leaves it to that run.
     'issue.assignedAgents': ({ project }) => listRunsOnIssues(project.dir).catch(() => []),
   },
 })

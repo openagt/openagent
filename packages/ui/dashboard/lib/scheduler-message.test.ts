@@ -1,5 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import type { UiPrompt } from '@openagt/hooks/ui'
+import { ListTodo } from 'lucide-react'
 import { expect, test } from 'vitest'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
 
@@ -19,18 +20,19 @@ function reader(given: UiPrompt[]): PromptCards {
       if (!['reply', 'triage'].includes(prompt.automation?.split(' ')[0] ?? '')) return undefined
       given.push(prompt)
       const lines = prompt.text.trim().split('\n')
-      return lines.every(line => line.startsWith('- ')) ? lines.map(line => ({ kind: 'comment', login: line.slice(2), did: 'commented', place: { label: 'issue #1' }, body: '' })) : undefined
+      if (lines[0] === 'owed') return { cards: [], did: 'reminded about a comment still owed' }
+      return lines.every(line => line.startsWith('- ')) ? { cards: lines.map(line => ({ heading: line.slice(2) })) } : undefined
     },
   }
 }
 
 test("the first module that shows the prompt as cards does, after the scheduler's opening; the automation's word goes with it, and a shortened prompt is given whole lines, said shortened", () => {
   const given: UiPrompt[] = []
-  // A module that shows no prompt as cards leaves it to the next.
-  const readers: PromptCards[] = [{ cards: () => undefined }, reader(given)]
-  expect(schedulerNews(driver({ type: 'start', prompt: '/reply', found: `${FOUND}\n- rom`, by: scheduler }), readers)).toEqual({ items: [{ kind: 'comment', login: 'rom', did: 'commented', place: { label: 'issue #1' }, body: '' }] })
-  expect(schedulerNews(driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\n- rom\n- dani`, by: scheduler }), readers)?.items.map(item => (item.kind === 'comment' ? item.login : ''))).toEqual(['rom', 'dani'])
-  expect(schedulerNews(driver({ type: 'steered', text: '- eve', by: { openagent: 'scheduler', row: 'reply' } }), readers)?.items).toHaveLength(1)
+  // A module that shows no prompt as cards, or this one as none, leaves it to the next.
+  const readers: PromptCards[] = [{ cards: () => undefined }, { cards: () => ({ cards: [] }) }, reader(given)]
+  expect(schedulerNews(driver({ type: 'start', prompt: '/reply', found: `${FOUND}\n- rom`, by: scheduler }), readers)).toEqual({ cards: [{ heading: 'rom' }] })
+  expect(schedulerNews(driver({ type: 'start', prompt: `/reply\n\n${RESUMED}\n- rom\n- dani`, by: scheduler }), readers)?.cards.map(card => card.heading)).toEqual(['rom', 'dani'])
+  expect(schedulerNews(driver({ type: 'steered', text: '- eve', by: { openagent: 'scheduler', row: 'reply' } }), readers)?.cards).toHaveLength(1)
   const cut = '- a\n- b\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)'
   schedulerNews(driver({ type: 'start', prompt: '/triage', found: `${FOUND}\n${cut}`, by: { openagent: 'scheduler', row: 'triage quick' } }), readers)
   expect(given).toEqual([
@@ -39,6 +41,8 @@ test("the first module that shows the prompt as cards does, after the scheduler'
     { text: '- eve', automation: 'reply' },
     { text: '\n- a\n- b', automation: 'triage quick', shortened: true },
   ])
+  // A prompt its module gives no card for, only what the scheduler did: the line under it says that.
+  expect(schedulerNews(driver({ type: 'steered', text: 'owed', by: { openagent: 'scheduler', row: 'reply' } }), readers)).toEqual({ cards: [], did: 'reminded about a comment still owed' })
 })
 
 test("what the module reads as none of its things, a row of no module's, or a person's message, is shown as sent: none of it is news", () => {
@@ -50,9 +54,9 @@ test("what the module reads as none of its things, a row of no module's, or a pe
 })
 
 test("a JSON list of texts that a check of no module's printed, a person's own automation's: a list, its entries; one cut short says so; anything else is no list", () => {
-  const of = (printed: string) => schedulerNews(driver({ type: 'start', prompt: '/mine', found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row: 'mine' } }), [])?.items
-  expect(of('["one", " "]')).toEqual([{ kind: 'listed', what: 'Listed by its check', entries: ['one'] }])
-  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ kind: 'listed', what: 'Listed by its check', entries: ['a', 'b'], shortened: true }])
+  const of = (printed: string) => schedulerNews(driver({ type: 'start', prompt: '/mine', found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row: 'mine' } }), [])?.cards
+  expect(of('["one", " "]')).toEqual([{ icon: ListTodo, heading: 'Listed by its check', entries: ['one'] }])
+  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ icon: ListTodo, heading: 'Listed by its check', entries: ['a', 'b'], note: 'More were listed' }])
   expect(of('[{"file":"a.md"}]')).toBeUndefined()
   expect(of('[]')).toBeUndefined()
   expect(of('Something new')).toBeUndefined()

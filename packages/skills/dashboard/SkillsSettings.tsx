@@ -81,7 +81,7 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
         {...(updatable.length > 1 ? { action: <Button size="sm" variant="outline" loading={updatingAll.busy} onClick={updateAll}>{updatingAll.busy ? 'Updating…' : 'Update all'}</Button> } : {})}
       >
         {updatedAll && <UpdatedAllSaid {...updatedAll} />}
-        {updatingAll.error && <p role="alert" className="mb-2 text-xs text-danger">{updatingAll.error}</p>}
+        {updatingAll.error && <p role="alert" className="mb-2 text-right text-xs text-danger">{updatingAll.error}</p>}
         <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
           {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
         </Slot>
@@ -100,7 +100,8 @@ interface UpdatedAll {
 function UpdatedAllSaid({ changed, same, failed }: UpdatedAll) {
   const said = [...(changed > 0 ? [`${changed} updated`] : []), ...(same > 0 ? [`${same} already up to date`] : [])].join(', ')
   return (
-    <div className="mb-2 space-y-1 text-xs">
+    // Under the button that was pressed (#3123), at the section's right.
+    <div className="mb-2 space-y-1 text-right text-xs">
       {said && <p role="status" className="text-muted-foreground">{said}</p>}
       {failed.map(({ name, error }) => (
         <p key={name} role="alert" className="text-danger">{`${name}: ${error}`}</p>
@@ -206,7 +207,7 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
           <ConfirmDialog
             trigger={<Button size="sm" variant="ghost">Remove</Button>}
             title={`Remove ${skill.name}?`}
-            body="No run gets it after this, whatever its profile or its session says. A run already going keeps it until it ends."
+            body="No run gets it after this, whatever its agent profile or its session says. A run already going keeps it until it ends."
             confirmLabel="Remove"
             confirmBusyLabel="Removing…"
             onConfirm={async () => {
@@ -337,7 +338,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
           <AlertDialog.Popup data-overlay="question" finalFocus={given ? undefined : how === 'address' ? addressField : textField} className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
             <AlertDialog.Title className="text-base font-semibold">Apply it to every agent by default?</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-              Yes: every run gets it, unless its project, its profile or its session turns it off. No: no run gets it until a project, a profile or a session turns it on. The switch on its row changes this later.
+              Yes: every run gets it, unless its project, its agent profile or its session turns it off. No: no run gets it until a project, an agent profile or a session turns it on. The switch on its row changes this later.
             </AlertDialog.Description>
             {installing.error && <p role="alert" className="mt-2 text-xs text-danger">{installing.error}</p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>

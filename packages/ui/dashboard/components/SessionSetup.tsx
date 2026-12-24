@@ -75,10 +75,10 @@ export function usePickClass(): string {
 }
 
 /**
- * A row whose pick opens its list: `children`, a menu's items, under the pick; `lead` before the pick;
- * `note` under it, as {@link SetupRow}'s.
+ * A row whose pick opens its list: `children`, a menu's items, under the pick; `lead` before the pick,
+ * `trail` after it; `note` under it, as {@link SetupRow}'s.
  */
-export function SetupLine({ icon, label, value, lead, note, className, disabled, children }: { icon: ReactNode; label: string; value: ReactNode; /** What the row holds before its pick: picks of one press each (a plugin's chip). */ lead?: ReactNode; note?: ReactNode; /** The list's own width. */ className?: string; /** Off while its list is not read yet. */ disabled?: boolean; children: ReactNode }) {
+export function SetupLine({ icon, label, value, lead, trail, note, className, disabled, children }: { icon: ReactNode; label: string; value: ReactNode; /** What the row holds before its pick: picks of one press each (a plugin's chip). */ lead?: ReactNode; /** What the row holds after its pick: a way to where what it picks from is edited. */ trail?: ReactNode; note?: ReactNode; /** The list's own width. */ className?: string; /** Off while its list is not read yet. */ disabled?: boolean; children: ReactNode }) {
   const pick = usePickClass()
   // Its list opens from the pick's own edge: the left in the menu, where the pick starts its cell; the right in a form, where it ends the row.
   const align = useContext(Look) === 'menu' ? 'start' : 'end'
@@ -94,6 +94,7 @@ export function SetupLine({ icon, label, value, lead, note, className, disabled,
           {children}
         </DropdownMenuContent>
       </DropdownMenu>
+      {trail}
     </SetupRow>
   )
 }

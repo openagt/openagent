@@ -180,9 +180,9 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
 
 /**
  * The issues of GitHub's answer `output` that a new run answers, oldest first, each with whoever opened it (`by`): opened after `since` by
- * someone who can write to the project, or a report one of OpenAgent's accounts posted for a person (`reported`, `by` that
- * person, whose write access is still to be asked), none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
- * accounts opened otherwise or an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
+ * someone who can write to the project, one of OpenAgent's accounts among them (an agent's own issue, such as a shortcoming it
+ * reports, #3093), or a report one of OpenAgent's accounts posted for a person (`reported`, `by` that person, whose write access
+ * is still to be asked), none a run of `cards` is for, nor one that calls the agent, that an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
  * `ours`, the 👀 this check put itself ({@link eyeOf}), which take nothing. Each with the comments its opener wrote in it.
  */
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
@@ -199,7 +199,7 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
     const calls = (words: string): boolean => callIn(words, callable(agents, people)) !== undefined
     const whose = byAgent(issue, agents) ? issueOpener(issue, agents) : undefined
     const reported = whose?.reported === true
-    if (byAgent(issue, agents) ? !reported : !maintainer(issue)) return []
+    if (!reported && !maintainer(issue)) return []
     const by = whose?.reported ? whose.login : author(issue)
     if (takenElsewhere(issue, url, ours, by) || calls(body)) return []
     const opener = (node: Node): boolean => by !== undefined && author(node)?.toLowerCase() === by.toLowerCase()
@@ -212,7 +212,11 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
       const body = text(comment['body'])
       return [{ id, body, ...(typeof url === 'string' ? { owed: { url, said: said(body), id } } : {}) }]
     })
-    const who = reported ? `reported from OpenAgent's dashboard by @${by}, who can write to the project, and posted as @${author(issue)}` : `opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project`
+    const who = reported
+      ? `reported from OpenAgent's dashboard by @${by}, who can write to the project, and posted as @${author(issue)}`
+      : byAgent(issue, agents)
+        ? `opened by @${by}, one of OpenAgent's accounts, which can write to the project`
+        : `opened by ${by !== undefined ? `@${by}` : 'someone'}, who can write to the project`
     const title = text(issue['title'])
     const call = typeof issue['id'] === 'string' ? { call: { url, said: `@${by ?? 'someone'} opened #${number}: ${title}`, id: issue['id'] } } : {}
     return [{ for: url, text: `A new issue: #${number}, "${title}" (${url}), ${who}.`, ...(by !== undefined ? { by } : {}), ...call, comments, ...(reported ? { reported: true as const } : {}) }]
@@ -234,7 +238,7 @@ const over = (card: RunCard): boolean => card.status === 'done' || card.status =
 /**
  * The agents github-auto-reply assigns to issues (`issue.assignedAgents`): each run of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
- * it writes the issue's ticket, so a module that keeps work by issue leaves it to that session (#2610).
+ * any other plugin names it, so a plugin that keeps work by issue leaves it to that session (#2610).
  */
 export function runsOnIssues(cards: readonly RunCard[]): AssignedAgents[] {
   const by = new Map<string, string[]>()
@@ -288,7 +292,8 @@ export async function listNewIssues(
   const cards = await (deps.runs ?? (() => projectRuns(repo)))()
   const answered = await gh(issuesArgs(), repo)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  const candidates = newIssues(JSON.parse(answered) as unknown, cards, deps.since, (deps.agents ?? (() => accountLogins(accountsRoot())))(), people, looked.seen)
+  const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
+  const candidates = newIssues(JSON.parse(answered) as unknown, cards, deps.since, agents, people, looked.seen)
   // A report posted for a person is theirs when they can write to the project, asked of GitHub once a look for each; else nothing starts.
   const writes = new Map<string, Promise<boolean>>()
   const mayWrite = (login: string): Promise<boolean> => {
@@ -299,17 +304,19 @@ export async function listNewIssues(
   const kept = await Promise.all(candidates.map(async issue => !issue.reported || (issue.by !== undefined && (await mayWrite(issue.by)))))
   const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
   const runsAs = await (deps.runsAs ?? runsHere)()
-  // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
-  // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
+  // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's;
+  // an agent's own, that account's. Whoever opened it is its run's: its guest when they are none of this OpenAgent's people, nor
+  // one of its accounts.
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledHere(opener))
   const told = await Promise.all(
     found.map(async ({ by, comments, call, ...issue }): Promise<{ issue: NewIssue; comments: OpenerComment[]; call: Owing | undefined }> => {
       if (by === undefined) return { issue, comments, call }
       const key = by.toLowerCase()
-      if (!asked.has(key)) asked.set(key, askCalledAs(by))
+      const agent = agents.find(one => one.toLowerCase() === key)
+      if (!asked.has(key)) asked.set(key, agent !== undefined ? Promise.resolve(agent) : askCalledAs(by))
       const login = await asked.get(key)!
-      const guest = !people.some(person => person.toLowerCase() === key)
+      const guest = agent === undefined && !people.some(person => person.toLowerCase() === key)
       // One written to a person is that person's (#2597): the run is not told it, and owes nothing for it.
       const itsOwn = comments.map(({ owed, ...comment }): OpenerComment => (owed !== undefined && !toSomeoneElse(comment.body, login ?? runsAs, people) ? { ...comment, owed } : comment))
       const text = [issue.text, ...itsOwn.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : []))].join('\n')

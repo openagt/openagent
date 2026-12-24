@@ -6,7 +6,7 @@ import { waitingPath } from '@openagt/agent-driver'
 /**
  * What a run owes on GitHub (#3841): each comment OpenAgent handed it, as a message while it worked
  * or in the prompt that woke it, the words that do not call it among them (#2770: whether to answer
- * is the agent's call, and one it leaves it clears), and whether each is answered. The check adds a line as it hands a
+ * is the agent's call, and one it leaves it clears with a ❤️, `github-auto-reply left <url>`), and whether each is answered. The check adds a line as it hands a
  * comment, and clears it once the run's account answered it there: a reply in a line comment's own
  * thread, or a comment that links to it or quotes it. The agent clears one itself when it did what
  * the comment asks and no reply says so (`github-auto-reply owed done <url>`). Before it starts on

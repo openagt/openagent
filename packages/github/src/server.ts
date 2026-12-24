@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { SCHEDULED_COMMANDS, START_FROM, sessionsHome, worksInFolder, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
+import { START_FROM, sessionsHome, worksInFolder, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
 import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
@@ -16,7 +16,6 @@ import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
 import { isAccessRefusal, mergerOf, noMergerWords } from './merger.js'
 import { fixText } from './checks.js'
-import { projectId } from '@openagt/projects'
 
 // github's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // OpenAgent's own GitHub accounts, for the Accounts page and every place that picks one: read,
@@ -166,15 +165,15 @@ export const pullRequest = read(async (host: RpcHost, { agentId, repo, pr }: { a
 
 /**
  * What the run's open request at `url` needs fixed, as its checks were last read: its conflict and
- * how many checks failed. None when it needs nothing, or when the agent has it already: `/reply`
- * hands it to it by itself, or a press here asked it (the checks' hover says so, as this does).
+ * how many checks failed. None when it needs nothing, or when the agent has it already: a press
+ * here asked it (the checks' hover says so, as this does).
  */
 async function fixOf(host: RpcHost, agentId: string, run: RunFound | undefined, url: string): Promise<PrHandoff['fix']> {
   const read = checksRead(url)
   const failed = (read?.checks ?? []).filter(check => check.state === 'failed').length
   const conflictsWith = read?.conflictsWith
   if (failed === 0 && conflictsWith === undefined) return undefined
-  if (fixAskedOf(agentId, run) === url || (await replyHands(host, run, url).catch(() => false))) return undefined
+  if (fixAskedOf(agentId, run) === url) return undefined
   return { failed, ...(conflictsWith !== undefined ? { conflictsWith } : {}) }
 }
 
@@ -468,18 +467,14 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   })
 })
 
-/** github-auto-reply, the module whose `/reply` row wakes a run on its own pull request's red checks, and that row's name. */
-const AUTO_REPLY = { module: 'github-auto-reply', row: 'reply' }
-
 /** The runs asked here to fix a request's failed checks, by id, with the request's address and when, until they are seen not working again: their hover says "Fixing…" meanwhile. */
 const fixAsked = new Map<string, { url: string; at: number }>()
 
 /** How long a run just asked is taken to be starting on it, not working yet: the message wakes it a moment later. */
 const FIX_STARTING_MS = 30_000
 
-/** What the hover of a request's failed checks offers: `/reply` hands them to the run by itself, or a press asks it; and whether a press here asked it, the run working on it since. */
+/** What the hover of a request's failed checks says: whether a press here asked the run to fix them, the run working on it since. */
 export interface ChecksHelp {
-  reply: boolean
   asked: boolean
 }
 
@@ -490,26 +485,11 @@ function isRunsRequest(record: RunFound['record'], url: string): boolean {
   return listed !== undefined && record?.branch !== undefined && listed.branch === record.branch
 }
 
-/**
- * Whether `/reply` hands the run the red checks of its request at `url` by itself: github-auto-reply
- * is on in the project and its `reply` row switched on on this computer, and the request is the
- * run's own on the project's repository, one it opened, not one it was started for (someone else's,
- * which `/reply` wakes only on a call). As `/reply` tells (replies.ts, `answersFor`).
- */
-async function replyHands(host: RpcHost, run: RunFound | undefined, url: string): Promise<boolean> {
-  const project = await host.project()
-  if (project === undefined || run?.record?.for === url) return false
-  const home = await homeUrlFor(host.root).catch(() => undefined)
-  if (home === undefined || !isRequestOf(url, home)) return false
-  const [modules, commands] = await Promise.all([host.modulesOn().catch(() => []), host.settings.get(SCHEDULED_COMMANDS)])
-  return modules.some(module => module.name === AUTO_REPLY.module && module.skills.includes(AUTO_REPLY.row)) && commands[projectId(project.dir)]?.[AUTO_REPLY.row]?.on !== undefined
-}
-
 /** What the hover of the run's request at `url` offers for its conflict and its failed checks ({@link ChecksHelp}). */
 export const checksHelp = read(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<ChecksHelp> => {
-  if (!isRunId(agentId) || typeof url !== 'string') return { reply: false, asked: false }
+  if (!isRunId(agentId) || typeof url !== 'string') return { asked: false }
   const run = await host.run(agentId)
-  return { reply: await replyHands(host, run, url).catch(() => false), asked: fixAskedOf(agentId, run) === url }
+  return { asked: fixAskedOf(agentId, run) === url }
 })
 
 /** The request a press here asked the run to fix, while it is taken to be on it: starting, or working since. */
@@ -521,8 +501,8 @@ function fixAskedOf(agentId: string, run: RunFound | undefined): string | undefi
 
 /**
  * Ask the run to fix its request: it goes on with its conflict with the branch it goes into and each
- * failed check, in the words `/reply` tells it them in, with the end of each check's log. Refused
- * while the run works: it is told one thing to fix at a time, and what `/reply` handed it may be what it is on.
+ * failed check, in the words an automation that hands them tells them in (`FIX_CHECK_ASK`), with the end of each check's log.
+ * Refused while the run works: it is told one thing to fix at a time, and what an automation handed it may be what it is on.
  */
 export const fixPr = act(async (host: RpcHost, { agentId, url }: { agentId: string; url: string }): Promise<Pressed> => {
   if (!isRunId(agentId) || typeof url !== 'string') return { ok: false, error: 'Unknown session.' }

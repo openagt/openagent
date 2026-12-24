@@ -699,7 +699,7 @@ describe('the box', () => {
 
 describe('the rows around the box', () => {
   test("under the box one button, on the box's left edge, its menu holding the modules' controls and the caller's lines: none of them in the row", async () => {
-    renderWithRowControl({ setup: { said: 'Profile Default · 3 skills', lines: <span>a-line</span> } })
+    renderWithRowControl({ setup: { said: 'Agent profile Default · 3 skills', lines: <span>a-line</span> } })
     const under = box().nextElementSibling!
     expect(under.contains(gear())).toBe(true)
     expect(under.querySelector('button')).toBe(gear())
@@ -708,7 +708,7 @@ describe('the rows around the box', () => {
     expect(gear().parentElement!.className.split(' ')).toContain('h-6')
     expect(under.contains(screen.getByText('a-line'))).toBe(false)
     expect(under.contains(rowControl())).toBe(false)
-    expect((await hoverTooltip(gear())).textContent).toBe('Profile Default · 3 skills')
+    expect((await hoverTooltip(gear())).textContent).toBe('Agent profile Default · 3 skills')
     await openMenu(gear())
     expect(screen.getByRole('region', { name: 'This session' }).textContent).toContain('a-line')
   })
@@ -806,13 +806,13 @@ describe('images', () => {
     expect(onSubmit).toHaveBeenCalledWith('Look', { later: false, attachments: [kept(2)] })
   })
 
-  test('a keep OpenAgent refused says why on its tile; only one that never reached it asks whether OpenAgent is running', async () => {
+  test('a keep OpenAgent refused says why on its tile; one that never reached it says OpenAgent cannot be reached', async () => {
     sendImage.mockRejectedValueOnce(new Error('the call input is too large')).mockRejectedValueOnce(new Unreachable())
     renderComposer({ inAgent: true })
     drop([image('big.png')])
     expect(await screen.findByRole('img', { name: 'Image 1: The image could not be kept: the call input is too large' })).toBeTruthy()
     drop([image('later.png')])
-    expect(await screen.findByRole('img', { name: 'Image 2: The image could not be kept: is OpenAgent running?' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Image 2: The image could not be kept. Can’t reach OpenAgent: it may be restarting. Try again in a moment.' })).toBeTruthy()
   })
 
   test('the X on a tile takes it out; a paste of words is the editor\'s, a kind the agent cannot read is refused on its tile, and a drop of no image says so', async () => {

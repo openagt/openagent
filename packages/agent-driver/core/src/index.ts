@@ -108,4 +108,5 @@ export { summaryOf, standing, workingCard, wholeDiary, runEvents, inFolder, work
 export { actedSince } from './engine/diary-end.js'
 export { fromDiaryLine, eventsOf } from './reads/run-events.js'
 export { defaultsFor } from './profile-agent.js'
+export { startsOn } from './in-force.js'
 export { handedDownSettings } from './engine/profile.js'

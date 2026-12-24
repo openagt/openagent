@@ -96,6 +96,8 @@ function deps(over: Partial<TickDeps> & { stateOver?: Partial<State>; commands?:
     },
     // The person's own pick: Opus on Claude Code, with no effort named, and nothing on Codex, unless a test says otherwise.
     picked: async agent => (agent === 'claude-code' ? { model: 'opus' } : {}),
+    // Nothing the coding agent runs by itself is added, unless a test says otherwise.
+    startsOn: async (_agent, named) => named,
     spawn: async run => {
       seen.spawned.push(run)
     },
@@ -683,6 +685,33 @@ test("the effort a run thinks at: the level picked here for the model it starts 
     ['/work-queue', 'sonnet', 'high'],
     ['/review', 'gpt-5.5', undefined],
   ])
+})
+
+test("where neither the command nor the person's Default profile names a model, a run starts on the one its coding agent runs where nothing is picked, at that model's own level, as the profile's page shows; a model and a level that are named stay", async () => {
+  const commands = [command('work-queue', { when: 'a' }), command('update-tickets', { when: 'b', model: 'haiku' }), command('plan-tickets', { when: 'c', model: 'haiku' })]
+  const asked: unknown[] = []
+  // What Claude Code runs by itself: Opus, each model at its own level.
+  const startsOn: TickDeps['startsOn'] = async (agent, named) => {
+    asked.push([agent, named])
+    const model = named.model ?? 'opus'
+    return { model, effort: named.effort ?? (model === 'opus' ? 'xhigh' : 'medium') }
+  }
+  const efforts = { 'plan-tickets': { agent: 'claude-code' as const, model: 'haiku', effort: 'low' } }
+  const { deps: d, seen } = deps({ commands, picked: async () => ({}), startsOn, stateOver: { switches: Object.fromEntries(commands.map(c => [c.name, ON])), efforts } })
+  await tick(d)
+  assert.deepEqual(seen.spawned.map(({ prompt, model, effort }) => [prompt, model, effort]), [
+    ['/work-queue', 'opus', 'xhigh'],
+    ['/update-tickets', 'haiku', 'medium'],
+    ['/plan-tickets', 'haiku', 'low'],
+  ])
+  assert.deepEqual(asked, [['claude-code', {}], ['claude-code', { model: 'haiku' }], ['claude-code', { model: 'haiku', effort: 'low' }]])
+  assert.deepEqual(seen.markers.map(m => m.model), ['opus', 'haiku', 'haiku'], 'the marker names the model too')
+})
+
+test('a coding agent that cannot say what it runs by itself stops no run: it starts on what is named', async () => {
+  const { deps: d, seen } = deps({ commands: [command('work-queue', { when: 'a' })], picked: async () => ({}), startsOn: async () => Promise.reject(new Error('not logged in')), stateOver: { switches: { 'work-queue': ON } } })
+  await tick(d)
+  assert.deepEqual(seen.spawned.map(({ model, effort }) => [model, effort]), [[undefined, undefined]])
 })
 
 test("an account picked for a command: the limit is asked of that account alone, the run starts on it, and one this computer no longer has starts nothing; a pick made for another agent is none", async () => {

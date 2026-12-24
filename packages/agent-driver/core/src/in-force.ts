@@ -1,9 +1,10 @@
 import type { DriverModel, PersonalSetup, RunAgent } from '@openagt/hooks'
+import { readPersonal } from './engine/config.js'
 
 // The model and the effort a run is on where none is picked (his ask, 2026-12-01: never "Default",
 // which names nothing): what the coding agent's own settings name, else the model it recommends and
-// that model's own level. The launcher shows them as picked, and a start passes them on, so what is
-// lit is what runs.
+// that model's own level. The launcher and a profile's editor show them as picked, and every start
+// passes them on, a scheduler's as the launcher's ({@link startsOn}), so what is lit is what runs.
 
 /** A model with the effort it runs at. */
 export interface InForce {
@@ -45,4 +46,24 @@ export function inForce(picked: InForce, defaults: AgentDefaults): InForce {
   const model = picked.model ?? defaults.model
   const effort = picked.effort ?? (model !== undefined ? defaults.efforts[model] : undefined)
   return { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
+}
+
+/** How long a start waits on what the agent runs where nothing is picked: its list of models is kept, so only a start before the first answer waits. */
+const DEFAULTS_MS = 8_000
+
+/**
+ * What a run on `agent` started in `dir` is on: `picked`, and for the part it leaves out, what the
+ * agent runs where nothing is picked ({@link agentDefaults}). An agent that cannot say within
+ * `waitMs` runs on whatever it takes by itself: `picked` as it is.
+ */
+export async function startsOn(agent: RunAgent, picked: InForce, dir: string, waitMs = DEFAULTS_MS): Promise<InForce> {
+  if (picked.model !== undefined && picked.effort !== undefined) return picked
+  let timer: NodeJS.Timeout | undefined
+  const late = new Promise<undefined>(resolve => {
+    timer = setTimeout(() => resolve(undefined), waitMs)
+    timer.unref()
+  })
+  const defaults = await Promise.race([readPersonal(dir, () => {}).then(personal => agentDefaults(agent, { cwd: dir, personal })), late]).catch(() => undefined)
+  clearTimeout(timer)
+  return defaults ? inForce(picked, defaults) : picked
 }

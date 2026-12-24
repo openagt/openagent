@@ -70,12 +70,10 @@ afterEach(() => {
 const section = (name: string) => screen.findByRole('region', { name })
 const nameOf = (part: HTMLElement) => within(part).getByLabelText('Name') as HTMLInputElement
 
-/** "New profile" pressed, once the profiles are read: before, it is there and takes no press. */
+/** "New agent profile" pressed: it stands under Default once the profiles are read. */
 async function newProfile(): Promise<HTMLElement> {
-  const press = await screen.findByRole('button', { name: 'New profile' })
-  await waitFor(() => expect((press as HTMLButtonElement).disabled).toBe(false))
-  fireEvent.click(press)
-  return section('New profile')
+  fireEvent.click(await screen.findByRole('button', { name: 'New agent profile' }))
+  return section('New agent profile')
 }
 
 describe('Settings › Agent profiles', () => {
@@ -92,7 +90,7 @@ describe('Settings › Agent profiles', () => {
   test('every profile stands open on the page, Default first, with no dialog and nothing to press to edit it (#3078); Default has no name to change, and is never removed', async () => {
     render()
     await section('Default')
-    expect(screen.getAllByRole('region').map(part => part.querySelector('h2, h3')?.textContent)).toEqual(['Default used unless you pick another', 'Reviewer'])
+    expect(screen.getAllByRole('region').map(part => part.querySelector('h2, h3')?.textContent)).toEqual(['Default', 'Reviewer'])
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull()
     const [first, reviewer] = [await section('Default'), await section('Reviewer')]
@@ -102,6 +100,24 @@ describe('Settings › Agent profiles', () => {
     expect(within(first).queryByRole('button', { name: 'Remove Default' })).toBeNull()
     expect(nameOf(reviewer).value).toBe('Reviewer')
     expect(within(reviewer).getByRole('button', { name: 'Remove Reviewer' })).toBeTruthy()
+  })
+
+  test('Default stands first wherever the list has it, then "New agent profile" and the profile being named, then the others (#3110)', async () => {
+    listed = [REVIEWER, DEFAULT]
+    render()
+    await newProfile()
+    const regions = screen.getAllByRole('region')
+    const press = screen.getByRole('button', { name: 'New agent profile' })
+    const marks = [...document.querySelectorAll('*')].flatMap(part => (regions.includes(part as HTMLElement) ? [part.querySelector('h2, h3')!.textContent] : part === press ? ['+'] : []))
+    expect(marks).toEqual(['Default', '+', 'New agent profile', 'Reviewer'])
+  })
+
+  test('what an agent profile is stands under "New agent profile", as the description of that button (#3131)', async () => {
+    render()
+    const button = await screen.findByRole('button', { name: 'New agent profile' })
+    const about = screen.getByText('You can create agent profiles: sets of agent settings that each agent session can choose from.')
+    expect(button.getAttribute('aria-describedby')).toBe(about.id)
+    expect(about.parentElement).toBe(button.parentElement)
   })
 
   test("a profile's heading is a link to it (#3078): a press names it in the address, with no step to go Back over", async () => {
@@ -175,12 +191,12 @@ describe('Settings › Agent profiles', () => {
   })
 
   test('a pick that could not be saved goes back to what is saved, and why is said under the rows', async () => {
-    saved = { ok: true, output: { ok: false, error: 'That profile is gone: make it again.' } }
+    saved = { ok: true, output: { ok: false, error: 'That agent profile is gone: make it again.' } }
     render()
     const reviewer = await section('Reviewer')
     fireEvent.click(within(reviewer).getByRole('button', { name: 'No account' }))
     expect(within(reviewer).getByRole('button', { name: 'octo' })).toBeTruthy()
-    expect((await within(reviewer).findByRole('alert')).textContent).toBe('That profile is gone: make it again.')
+    expect((await within(reviewer).findByRole('alert')).textContent).toBe('That agent profile is gone: make it again.')
     expect(await within(reviewer).findByRole('button', { name: 'No account' })).toBeTruthy()
   })
 
@@ -210,18 +226,18 @@ describe('Settings › Agent profiles', () => {
     expect(sent('saveProfile')).toEqual([{ name: 'Social' }])
     expect(within(social).getByRole('button', { name: 'Plugins' })).toBeTruthy()
     await waitFor(() => expect(document.activeElement).toBe(within(social).getByRole('link', { name: 'Social' })))
-    expect(screen.queryByRole('region', { name: 'New profile' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'New agent profile' })).toBeNull()
   })
 
-  test('a new profile canceled leaves nothing, and the focus goes back to "New profile"; pressed again while one is named, it goes to that name', async () => {
+  test('a new profile canceled leaves nothing, and the focus goes back to "New agent profile"; pressed again while one is named, it goes to that name', async () => {
     render()
     const made = await newProfile()
-    const press = screen.getByRole('button', { name: 'New profile' })
+    const press = screen.getByRole('button', { name: 'New agent profile' })
     press.focus()
     fireEvent.click(press)
     expect(document.activeElement).toBe(nameOf(made))
     fireEvent.click(within(made).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('region', { name: 'New profile' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'New agent profile' })).toBeNull()
     expect(document.activeElement).toBe(press)
     expect(sent('saveProfile')).toEqual([])
   })
@@ -238,22 +254,22 @@ describe('Settings › Agent profiles', () => {
     expect([name.disabled, name.readOnly, save.disabled, save.getAttribute('aria-disabled')]).toEqual([false, true, false, 'true'])
     fireEvent.click(save)
     expect(sent('saveProfile')).toHaveLength(1)
-    await act(async () => refuse({ ok: true, output: { ok: false, error: 'There is a profile Default already: pick another name.' } }))
+    await act(async () => refuse({ ok: true, output: { ok: false, error: 'There is an agent profile Default already: pick another name.' } }))
     await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'))
     expect(document.activeElement).toBe(name)
-    expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toBe('There is a profile Default already: pick another name.')
+    expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toBe('There is an agent profile Default already: pick another name.')
     fireEvent.change(name, { target: { value: 'Defaults' } })
     expect(name.getAttribute('aria-invalid')).toBe('false')
     expect(within(made).queryByRole('alert')).toBeNull()
   })
 
-  test('removing a profile asks first, then removes it and reads the list again; the focus its press leaves goes to "New profile"', async () => {
+  test('removing a profile asks first, then removes it and reads the list again; the focus its press leaves goes to "New agent profile"', async () => {
     render()
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Reviewer' }))
     listed = [DEFAULT]
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(sent('removeProfile')).toEqual([{ id: 'reviewer' }]))
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Reviewer' })).toBeNull())
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New profile' })))
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New agent profile' })))
   })
 })

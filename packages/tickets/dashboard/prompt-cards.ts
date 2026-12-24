@@ -1,7 +1,15 @@
 // The prompts of Tickets' automations as cards (`chat.promptCards`), from what their shell lines printed. update-tickets' says an issue that changed, a line each, or a pull request that merged and the
 // tickets it closes; plan-tickets' and triage's print the tickets their session queues work for, a JSON list of their
 // paths: the chat says what the list is, then each. An output read as no such thing is shown as text.
-import type { UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
+import type { UiPrompt, UiPromptCard, UiPromptCards } from '@openagt/hooks/ui'
+import { ListTodo } from 'lucide-react'
+import { GitHubMark } from './GitHubMark.js'
+
+/** `text` as Markdown shows it word for word: its marks are no Markdown. */
+const plain = (text: string): string => text.replace(/[\\`*_{}[\]<>#~|]/g, '\\$&').replace(/^(\s*)([-+>])/gm, '$1\\$2').replace(/^(\s*\d+)([.)])/gm, '$1\\$2')
+
+/** Someone's picture on GitHub, by their login. */
+const avatar = (login: string): string => `https://github.com/${login}.png?size=32`
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
 /** `An issue changed: #2637, "Title" (<url>).`, `A pull request merged: #2650, "Title" (<url>), merged by @x.`, then `- It closes the ticket "Title" (tickets/<file>).` for each ticket it closes. */
@@ -17,22 +25,31 @@ const LISTS: Record<string, string> = {
 }
 
 /** The prompt of one of Tickets' automations, as cards; none for another prompt, or one that reads as none. */
-export function ticketsCards(prompt: UiPrompt): UiPromptCard[] | undefined {
-  return prompt.automation === 'update-tickets' ? syncItems(prompt.text) : listedItems(prompt)
+export function ticketsCards(prompt: UiPrompt): UiPromptCards | undefined {
+  const cards = prompt.automation === 'update-tickets' ? syncItems(prompt.text) : listedItems(prompt)
+  return cards !== undefined ? { cards } : undefined
 }
 
 /** update-tickets' lines: each issue that changed, each pull request that merged with the tickets it closes. */
 function syncItems(printed: string): UiPromptCard[] | undefined {
   const items: UiPromptCard[] = []
+  // The last card is a merged pull request's: the tickets it closes go under it.
+  let mergedLast = false
   for (const line of printed.split('\n')) {
     const changed = CHANGED.exec(line)
     const merged = MERGED.exec(line)
     const closes = CLOSES.exec(line)
-    const last = items.at(-1)
-    if (changed) items.push({ kind: 'changed', place: { label: `issue #${changed[1]}`, url: changed[3]! }, title: changed[2]! })
-    else if (merged) items.push({ kind: 'merged', ...(merged[4] !== undefined ? { login: merged[4] } : {}), place: { label: `PR #${merged[1]}`, url: merged[3]! }, title: merged[2]!, tickets: [] })
-    else if (closes && last?.kind === 'merged') last.tickets.push(closes[1]!)
-    else if (line.trim() !== '') return undefined
+    if (changed) {
+      items.push({ icon: GitHubMark, heading: 'Changed on GitHub ·', place: { label: `issue #${changed[1]}`, url: changed[3]! }, body: plain(changed[2]!) })
+      mergedLast = false
+    } else if (merged) {
+      const [, number, title, url, login] = merged
+      items.push({ ...(login !== undefined ? { image: avatar(login), heading: `@${login} merged` } : { icon: GitHubMark, heading: 'Merged on GitHub ·' }), place: { label: `PR #${number}`, url: url! }, body: plain(title!) })
+      mergedLast = true
+    } else if (closes && mergedLast) {
+      const last = items.at(-1)!
+      last.note = [...(last.note !== undefined ? [last.note] : []), `Closes the ticket ${closes[1]}`].join('\n')
+    } else if (line.trim() !== '') return undefined
   }
   return items.length > 0 ? items : undefined
 }
@@ -54,5 +71,5 @@ function listOf(printed: string, cut: boolean): string[] | undefined {
 function listedItems({ automation, text, shortened }: UiPrompt): UiPromptCard[] | undefined {
   const what = automation !== undefined && Object.hasOwn(LISTS, automation) ? LISTS[automation] : undefined
   const entries = what !== undefined ? listOf(text, shortened === true) : undefined
-  return what !== undefined && entries !== undefined ? [{ kind: 'listed', what, entries, ...(shortened ? { shortened } : {}) }] : undefined
+  return what !== undefined && entries !== undefined ? [{ icon: ListTodo, heading: what, entries, ...(shortened ? { note: 'More were listed' } : {}) }] : undefined
 }

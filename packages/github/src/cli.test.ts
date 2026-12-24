@@ -850,3 +850,8 @@ test('every logo a comment shows is served, as an image', { skip: process.env['O
     assert.equal(answer.headers.get('content-type')?.split(';')[0], 'image/svg+xml', logo)
   }
 })
+
+test("github's help names no plugin: what a merge closes is each plugin's to say (#3003)", () => {
+  assert.doesNotMatch(USAGE, /ticket/i)
+  assert.ok(USAGE.replace(/\s+/g, ' ').includes('tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes: { closed }'))
+})

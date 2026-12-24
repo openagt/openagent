@@ -235,7 +235,7 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
   return (
     <SetupLine icon={<GraduationCap aria-hidden />} label="Skills" lead={chips} value={editor ? <span className="truncate">{profileWords(picks, choices.plugins)}</span> : more > 0 ? `+${more} more` : 'More'} disabled={busy} className="min-w-[16rem]">
       <DropdownMenuGroup>
-        <DropdownMenuLabel>{editor ? 'Plugins, this profile' : 'Plugins, this session'}</DropdownMenuLabel>
+        <DropdownMenuLabel>{editor ? 'Plugins, this agent profile' : 'Plugins, this session'}</DropdownMenuLabel>
         {choices.plugins.length === 0 ? (
           <DropdownMenuItem disabled>
             <span className="text-muted-foreground">None on</span>
