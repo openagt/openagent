@@ -259,7 +259,7 @@ export { Input } from '../components/ui/input.js'
 export { GaugeFace } from '../components/ui/gauge.js'
 export { cn } from '../lib/utils.js'
 export { PR_MARKS, partPrs, prStateOf, type PrState } from '../lib/pr-marks.js'
-export { inPlace } from '../lib/in-place.js'
+export { inPlace, isPlainClick } from '../lib/in-place.js'
 export { runWord, runSaid, runTone, runLineTone, runState } from '../lib/run-words.js'
 // What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
 export { waitingTone } from '../components/WaitingList.js'
