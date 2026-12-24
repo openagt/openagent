@@ -81,7 +81,7 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
         {...(updatable.length > 1 ? { action: <Button size="sm" variant="outline" loading={updatingAll.busy} onClick={updateAll}>{updatingAll.busy ? 'Updating…' : 'Update all'}</Button> } : {})}
       >
         {updatedAll && <UpdatedAllSaid {...updatedAll} />}
-        {updatingAll.error && <p role="alert" className="mb-2 text-xs text-danger">{updatingAll.error}</p>}
+        {updatingAll.error && <p role="alert" className="mb-2 text-right text-xs text-danger">{updatingAll.error}</p>}
         <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
           {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
         </Slot>
@@ -100,7 +100,8 @@ interface UpdatedAll {
 function UpdatedAllSaid({ changed, same, failed }: UpdatedAll) {
   const said = [...(changed > 0 ? [`${changed} updated`] : []), ...(same > 0 ? [`${same} already up to date`] : [])].join(', ')
   return (
-    <div className="mb-2 space-y-1 text-xs">
+    // Under the button that was pressed (#3123), at the section's right.
+    <div className="mb-2 space-y-1 text-right text-xs">
       {said && <p role="status" className="text-muted-foreground">{said}</p>}
       {failed.map(({ name, error }) => (
         <p key={name} role="alert" className="text-danger">{`${name}: ${error}`}</p>

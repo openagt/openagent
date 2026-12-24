@@ -7,6 +7,8 @@ import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume,
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
+import { EDITED_TEXT } from './replies.js'
+import { USAGE } from './cli.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -72,6 +74,9 @@ test("the reply skill knows nothing of tickets: how an agent uses an issue's tic
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.doesNotMatch(skill, /ticket/i)
   assert.doesNotMatch(BRINGS_COMMENTS, /ticket/i)
+  // Nor what else the package tells an agent: its command's help, and what an edit of a thread's text adds (#3003).
+  assert.doesNotMatch(USAGE, /ticket/i)
+  assert.doesNotMatch(EDITED_TEXT, /ticket/i)
   assert.match(skill, /^On an issue, when the call asks for work on it, such as its fix or a pull request: when someone else works on it already \(a pull request not yours that closes it is open, or one of your skills says someone else holds it\), say so on the issue/m)
 })
 
