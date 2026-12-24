@@ -230,7 +230,7 @@ describe('the one button under the box', () => {
   })
 
   test('at the foot of the launcher\'s menu, what a module puts there, after everything else, on a phone\'s sheet too; a session\'s menu has none (#3072)', async () => {
-    const Foot = () => <a href="/settings/profiles/default">Edit default choice</a>
+    const Foot = () => <a href="/settings/profiles#default">Edit default choice</a>
     const modules = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl), view('defaults', 'foot', Foot)] } })
     const last = () => {
       const link = screen.getByRole('link', { name: 'Edit default choice' })

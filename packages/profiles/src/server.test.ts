@@ -16,7 +16,7 @@ test('the list only reads; every other function changes something', () => {
   for (const fn of [saveProfile, removeProfile]) assert.equal(rpcKind(fn), 'act')
 })
 
-test('a profile saved, edited and removed, Default never; a name taken or that gives no id is refused, naming the field', async () => {
+test('a profile saved, edited and removed, Default never; a name taken or that gives no id is refused', async () => {
   const host = computer()
   assert.deepEqual(await profiles(host, {}), [{ id: 'default', name: 'Default', options: {} }])
 
@@ -24,7 +24,7 @@ test('a profile saved, edited and removed, Default never; a name taken or that g
   const options = { github: { account: 'octo-agent' }, 'agent-driver': { claude: ['Dani'] }, skills: { project: 'none' as const } }
   assert.deepEqual(await saveProfile(host, { name: ' Social Media ', options: { ...options, profiles: { profile: 'x' } } as typeof options }), { ok: true, id: 'social-media' })
   assert.deepEqual(await host.settings.get(PROFILES), [{ id: 'social-media', name: 'Social Media', options }])
-  assert.deepEqual(await saveProfile(host, { name: 'social media!', options: {} }), { ok: false, error: 'There is a profile Social Media already: pick another name.', field: 'name' })
+  assert.deepEqual(await saveProfile(host, { name: 'social media!', options: {} }), { ok: false, error: 'There is a profile Social Media already: pick another name.' })
   assert.deepEqual((await profiles(host, {})).map(profile => profile.id), ['default', 'social-media'])
 
   // Edited under its own id, renamed too; Default keeps its name.
@@ -32,10 +32,10 @@ test('a profile saved, edited and removed, Default never; a name taken or that g
   assert.deepEqual((await profiles(host, {}))[1], { id: 'social-media', name: 'Social', options: { plugins: { without: ['logs', 'ask'] } } })
   assert.deepEqual(await saveProfile(host, { id: 'default', name: 'Default', options: { github: { account: 'octo' } } }), { ok: true, id: 'default' })
   assert.deepEqual((await profiles(host, {}))[0], { id: 'default', name: 'Default', options: { github: { account: 'octo' } } })
-  assert.deepEqual(await saveProfile(host, { id: 'default', name: 'Boss', options: {} }), { ok: false, error: 'Default keeps its name.', field: 'name' })
-  assert.deepEqual(await saveProfile(host, { name: 'Default', options: {} }), { ok: false, error: 'There is a profile Default already: pick another name.', field: 'name' })
+  assert.deepEqual(await saveProfile(host, { id: 'default', name: 'Boss', options: {} }), { ok: false, error: 'Default keeps its name.' })
+  assert.deepEqual(await saveProfile(host, { name: 'Default', options: {} }), { ok: false, error: 'There is a profile Default already: pick another name.' })
   assert.match((await saveProfile(host, { id: 'gone', name: 'Gone', options: {} }) as { error: string }).error, /gone/)
-  assert.deepEqual(await saveProfile(host, { name: '!!!', options: {} }), { ok: false, error: 'A profile needs a name of a few words: letters and digits, at most 40 characters.', field: 'name' })
+  assert.deepEqual(await saveProfile(host, { name: '!!!', options: {} }), { ok: false, error: 'A profile needs a name of a few words: letters and digits, at most 40 characters.' })
 
   assert.deepEqual(await removeProfile(host, { id: 'social-media' }), { ok: true })
   assert.deepEqual((await profiles(host, {})).map(profile => profile.id), ['default'])
@@ -49,4 +49,17 @@ test('how far its sessions take their work is saved with a profile, "Off" too; a
   assert.deepEqual((await profiles(host, {}))[0]?.options, { publish: 'nothing' })
   await saveProfile(host, { id: 'default', name: 'Default', options: { publish: 'soon' as never, github: { account: 'octo' } } })
   assert.deepEqual((await profiles(host, {}))[0]?.options, { github: { account: 'octo' } })
+})
+
+test('a save of a profile there is changes only what it names: its name, or its options (#3078)', async () => {
+  const host = computer()
+  await saveProfile(host, { name: 'Reviewer', options: { publish: 'pr' } })
+  assert.deepEqual(await saveProfile(host, { id: 'reviewer', name: 'Careful reviewer' }), { ok: true, id: 'reviewer' })
+  assert.deepEqual((await profiles(host, {}))[1], { id: 'reviewer', name: 'Careful reviewer', options: { publish: 'pr' } })
+  assert.deepEqual(await saveProfile(host, { id: 'reviewer', options: { publish: 'commit' } }), { ok: true, id: 'reviewer' })
+  assert.deepEqual((await profiles(host, {}))[1], { id: 'reviewer', name: 'Careful reviewer', options: { publish: 'commit' } })
+  // A new one needs a name, and starts with no option of its own.
+  assert.equal((await saveProfile(host, { options: {} })).ok, false)
+  assert.deepEqual(await saveProfile(host, { name: 'Social' }), { ok: true, id: 'social' })
+  assert.deepEqual((await profiles(host, {})).find(profile => profile.id === 'social'), { id: 'social', name: 'Social', options: {} })
 })

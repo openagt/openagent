@@ -7,20 +7,20 @@ import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 // them, edits them, makes new ones and removes them; Default is edited like the others and never
 // removed or renamed: it is what every session starts with, unless another is picked for it under
 // the message box (#3072). What a profile's options hold is each module's own, written by its control
-// in the profile's editor and read back strictly by the setting.
+// among the profile's rows and read back strictly by the setting.
 
 export type { Profile, ProfileOptions } from '@openagt/hooks'
 
-/** What a page sends to save a profile: a new one has no id yet. */
+/** What a page sends to save a profile: a new one has a name and no id yet; of one there is, what is left out stays as it is. */
 export interface ProfileChange {
   id?: string
-  name: string
-  /** Its run options, a slice per module, as the modules' controls in its editor wrote them, and how far its sessions take their work. */
-  options: ProfileOptions
+  name?: string
+  /** Its run options, a slice per module, as the modules' controls among its rows wrote them, and how far its sessions take their work. */
+  options?: ProfileOptions
 }
 
-/** What saving a profile answered: done, with its id, or why not, with `field: 'name'` when it is the name's. */
-export type ProfileSaved = { ok: true; id: string } | { ok: false; error: string; field?: 'name' }
+/** What saving a profile answered: done, with its id, or why not. */
+export type ProfileSaved = { ok: true; id: string } | { ok: false; error: string }
 
 /** What another change of the profiles answered: done, or why not. */
 export type ProfileResult = { ok: true } | { ok: false; error: string }
@@ -29,23 +29,27 @@ export type ProfileResult = { ok: true } | { ok: false; error: string }
 export const profiles = read(async (host: RpcComputerHost, _input: object): Promise<Profile[]> => profilesIn(await host.settings.get(PROFILES)))
 
 /**
- * Save a profile: a new one under the id its name gives, an existing one under its own. The name
- * must give an id no other profile has; else nothing is written and the reason is said. Of the
- * options, each module's slice is kept, and how far the work goes, and never a profile of their own.
+ * Save a profile: a new one under the id its name gives, what changed of an existing one under its
+ * own. The name must give an id no other profile has; else nothing is written and the reason is
+ * said. Of the options, each module's slice is kept, and how far the work goes, and never a profile
+ * of their own.
  */
 export const saveProfile = act(async (host: RpcComputerHost, change: ProfileChange): Promise<ProfileSaved> => {
   if (typeof change !== 'object' || change === null) return { ok: false, error: 'That is no profile.' }
-  if (!isProfileName(change.name)) return { ok: false, error: 'A profile needs a name of a few words: letters and digits, at most 40 characters.', field: 'name' }
-  const name = change.name.trim()
-  const id = change.id === undefined ? profileIdOf(name) : change.id
-  if (!isProfileId(id)) return { ok: false, error: 'That is no profile id.' }
+  if (change.id !== undefined && !isProfileId(change.id)) return { ok: false, error: 'That is no profile id.' }
   const saved = await host.settings.get(PROFILES)
   const all = profilesIn(saved)
-  const taken = change.id === undefined ? all.find(profile => profile.id === id) : undefined
-  if (taken) return { ok: false, error: `There is a profile ${taken.name} already: pick another name.`, field: 'name' }
-  if (change.id !== undefined && !all.some(profile => profile.id === change.id)) return { ok: false, error: 'That profile is gone: make it again.' }
-  if (id === DEFAULT_PROFILE && name !== 'Default') return { ok: false, error: 'Default keeps its name.', field: 'name' }
-  await host.settings.set(PROFILES, [...saved.filter(profile => profile.id !== id), { id, name, options: optionsOf(change.options) }])
+  const was = change.id === undefined ? undefined : all.find(profile => profile.id === change.id)
+  if (change.id !== undefined && !was) return { ok: false, error: 'That profile is gone: make it again.' }
+  const asked = change.name ?? was?.name
+  if (!isProfileName(asked)) return { ok: false, error: 'A profile needs a name of a few words: letters and digits, at most 40 characters.' }
+  const name = asked.trim()
+  const id = was?.id ?? profileIdOf(name)
+  const taken = was ? undefined : all.find(profile => profile.id === id)
+  if (taken) return { ok: false, error: `There is a profile ${taken.name} already: pick another name.` }
+  if (id === DEFAULT_PROFILE && name !== 'Default') return { ok: false, error: 'Default keeps its name.' }
+  const options = change.options === undefined && was ? was.options : optionsOf(change.options)
+  await host.settings.set(PROFILES, [...saved.filter(profile => profile.id !== id), { id, name, options }])
   return { ok: true, id }
 })
 

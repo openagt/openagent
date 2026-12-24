@@ -320,14 +320,14 @@ export { OptionLabel } from '../components/ui/option-label.js'
 export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupLine, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass } from '../components/SessionSetup.js'
 export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
 // The "When it finishes" row, the shell's own among them: how far a session takes its work, for a profile's editor.
-export { AutoMenu, autoPickIn, autoSaid, useAutoLevels, type AutoLevel } from '../components/AutoMenu.js'
+export { AutoMenu, autoPickIn, useAutoLevels, type AutoLevel } from '../components/AutoMenu.js'
 export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // How much conversation a session holds: the caps a Context row offers, as a session's Context meter offers them.
 export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from '../components/ContextCaps.js'
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
 // The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
-export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useControlsSaid, useOptionsAt, type ControlBox, type ControlsSaid } from '../components/Places.js'
+export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
 export { ModuleSlot } from '../components/ModulePageView.js'
 // A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
 export { WorkRow } from '../components/WorkRow.js'
@@ -349,6 +349,7 @@ export { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu.j
 export { PaneTitle, PaneActions } from '../components/PaneHeader.js'
 export { Page, PageColumn, PagePresses } from '../components/Page.js'
 export { Section } from '../components/ui/section.js'
+export { HashLink } from '../components/ui/hash-link.js'
 export { List, Row } from '../components/ui/list.js'
 export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelMore, PanelNote, PanelRow, StepNumber, type Fact } from '../components/ui/panel.js'
 export { PriorityBadge, StateCell, StatePill, type WorkState } from '../components/ui/state.js'

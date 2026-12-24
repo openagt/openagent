@@ -9,7 +9,7 @@ import { PROFILES_SETTINGS, useProfiles } from './calls.js'
  * (`composer.control` at `setup`): which profile the session is on, by name. Its options are the
  * session's where the session picks none. In the launcher it picks the profile of the session about
  * to start, Default until then, and "Manage profiles…" opens Settings › Agent profiles; in a session
- * it says the profile the session's record names, and offers none; in a profile's editor it is not
+ * it says the profile the session's record names, and offers none; among a profile's rows it is not
  * drawn. Drawn once the profiles are read, so the name lands whole.
  */
 export function ProfileControl(props: UiComposerControlProps) {
@@ -79,7 +79,7 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
 /**
  * "Edit default choice", the foot of the launcher's menu (`composer.control` at `foot`, #3072): what
  * is picked in the menu is for one session, and this is the way to what every session starts with,
- * Default's editor in Settings › Agent profiles. In a tab of its own, so the message being written
+ * Default in Settings › Agent profiles. In a tab of its own, so the message being written
  * and the picks made for its session stay as they are.
  */
 export function EditDefaults() {
@@ -87,7 +87,7 @@ export function EditDefaults() {
   const menu = useBoxMenu()
   return (
     <a
-      href={host.settingsHref(PROFILES_SETTINGS, DEFAULT_PROFILE)}
+      href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`}
       target="_blank"
       rel="noreferrer"
       onClick={menu.close}
