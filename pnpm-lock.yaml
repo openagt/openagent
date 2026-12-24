@@ -552,9 +552,6 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
-      '@openagt/tickets':
-        specifier: workspace:*
-        version: link:../tickets
     devDependencies:
       '@openagt/store-filesystem':
         specifier: workspace:*
@@ -616,9 +613,6 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
-      '@openagt/tickets':
-        specifier: workspace:*
-        version: link:../tickets
     devDependencies:
       '@openagt/report':
         specifier: workspace:*
@@ -1485,6 +1479,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@openagt/store-filesystem':
         specifier: workspace:*
         version: link:../store-filesystem

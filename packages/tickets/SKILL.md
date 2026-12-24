@@ -17,12 +17,17 @@ Every command prints one JSON document; a refusal is `{"ok":false,"reason":…}`
 tickets list                 every open ticket, as one JSON array; a row: file, title, summary, date,
                                                     planned, and when set priority, topics, issue, pr (set: the ticket is in
                                                     review), waiting (what it waits on), effort, uncertainty, outdated (the
-                                                    plan says so), locked, lockedBy
-tickets show <file>          one ticket: its text, its plan, who holds it; a closed one too, its
-                                                    closed set ({"on": <yyyy-mm-dd>}): never work it
+                                                    plan says so), locked, lockedBy, url (its page on the
+                                                    dashboard), link (what names it on the git host)
+tickets show <file>          one ticket: its text, its plan, who holds it, its url and link; a closed
+                                                    one too, its closed set ({"on": <yyyy-mm-dd>}): never work it
 tickets meta                 when the tickets last caught up with the issue tracker:
                                                     {"lastImportedAt": <ISO 8601>}, or {} when no import was recorded
 ```
+
+## Naming a ticket on the git host
+
+Where a comment you write on the git host is about a ticket, write the ticket's `link` there, on a line of its own: `[Ticket](<url>)`, which opens its page. A pull request that closes a ticket has its line `Closes [tickets/<file>](<url>)`, its path linking the same page; write the ticket's `link` above it too. Take both from `tickets show <file>`: nothing else links a ticket for you.
 
 ## Change
 
@@ -69,7 +74,7 @@ queue add '[<title>](tickets/<file>)' --priority <N>
 
 A plan is asked for on the queue as the sentence `Create tickets/<name>.plan.md`. Once you wrote a ticket's plan, however you were asked to: `queue done` that entry when the queue holds it, and release your claim.
 
-Once the work is committed and its pull request is open: `queue done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, through the update from the issue tracker, which reads the line `Closes tickets/<file>` in the pull request's body; add `Closes #<number>` when the ticket has an issue.
+Once the work is committed and its pull request is open: `queue done` the entry, its exact text, write the pull request into the ticket as its `PR:` line (`put` the whole ticket, the line added above the title), and release your claim. The ticket is in review. Do not close it: it closes when the pull request merges, through the update from the issue tracker, which reads the line `Closes [tickets/<file>](<url>)` in the pull request's body; add `Closes #<number>` when the ticket has an issue.
 
 A pull request that does only part of the ticket closes neither: its body has no `Closes tickets/<file>` nor `Closes #<number>`, and the ticket no `PR:` line, since each of them closes it. `queue done` the entry, write into the ticket what the pull request does, its address, and what is left, and release your claim: the ticket stays open for the rest.
 

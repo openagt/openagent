@@ -29,14 +29,6 @@ export function namedInBody(body: string | undefined): Set<string> {
   return named
 }
 
-/** `body` with the path in each line `Closes tickets/<file>` a link to the ticket's page, for the tickets `pages` has one for, by file (#2933). */
-export function linkClosedTickets(body: string, pages: ReadonlyMap<string, string>): string {
-  return body.replace(CLOSES_LINE, (line, plain: string | undefined) => {
-    const page = plain === undefined ? undefined : pages.get(plain)
-    return page === undefined ? line : line.replace(`tickets/${plain}`, path => `[${path}](${page})`)
-  })
-}
-
 /**
  * The tickets `pr` closes: each whose `PR:` line links it (by its address, or a bare `#<number>`),
  * and each its body names with a line `Closes tickets/<file>`.

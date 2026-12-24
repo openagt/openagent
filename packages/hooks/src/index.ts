@@ -145,6 +145,7 @@ export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES,
 export type { GitAccess, AccountAccess, GitAccounts, HostAccounts, HostPerson, PushedAs, RunAccount } from './account.js'
 export { ROUTE_PATH, type AppContext, type AppLifecycle, type AppStopping, type ProjectsLifecycle, type ProjectRemoval, type ProjectCleanup, type CleanupReport, type GivenFolder, type AppRoute, type AppStart, type AttentionFix, type AttentionMark, type AttentionItem, type AttentionArgs, type WaitingRun, type AppAttention, type Attention, type AttentionRead } from './app.js'
 export type { AutomationLimit, AutomationLimitArgs, AutomationRoom } from './automation.js'
+export type { AssignedAgents, IssueAssignedAgents } from './issue.js'
 export type { MergedRequest, RequestMerged, RequestMergedArgs } from './request.js'
 export { COMMAND_NAME, type AppUninstall, type CliCommand } from './cli.js'
 export { HOOK_NAMES, MODULE_NAME, defineModule, type NodeHooks, type HookName, type PluginInfo, type ModuleDefinition } from './module.js'

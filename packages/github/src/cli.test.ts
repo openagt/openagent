@@ -145,21 +145,20 @@ test("open, pressed in the dashboard for a session: the body is signed with the 
     assert.equal(opened.code, 0)
     assert.equal(created[0]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort)\n\n${body}`)
 
-    // With the tickets it closes, each a link to its page on the dashboard, the project by its folder's name; and the automation that opened it,
-    // a link to its run. The dashboard is where people reach it: the name its secure address's certificate is for, here a Tailscale name.
+    // With the automation that opened it, a link to its run on the dashboard, the project by its folder's name. The dashboard is where people
+    // reach it: the name its secure address's certificate is for, here a Tailscale name. The tickets it closes are the body's, as the agent
+    // wrote them: the command links none (#3003).
     const config = await mkdtemp(join(tmpdir(), 'github-cli-config-'))
     makeCertificate(join(config, 'openagent-address'), 'experiment.tail928322.ts.net')
     const closing = 'Fixed.\n\nCloses tickets/2026-12-06_fix-it.md\nCloses #7'
-    // The line that closes the ticket links its page too (#2933).
-    const closingAt = (at: string): string => `Fixed.\n\nCloses [tickets/2026-12-06_fix-it.md](${at}/tickets/2026-12-06_fix-it.md)\nCloses #7`
     const automatic = await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo') }, writer: { driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high', run: 'r9', started: { automation: 'work-queue' } } })
     assert.equal(automatic.code, 0, automatic.err)
     const project = `https://experiment.tail928322.ts.net/${basename(dir).toLowerCase().replace(/[^a-z0-9-]/g, '-')}`
-    assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-06_fix-it.md) · [Agent session](${project}/r9)\n\n${closingAt(project)}`)
+    assert.equal(created[1]!.at(-1), `<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\n${closing}`)
     // A person's session, by their username on a machine shared by a team; with no secure address here, the reader's own dashboard.
     await run(dir, ['open', '--title=Fix it', `--body=${closing}`], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r10', started: { person: true, login: 'rom' } } })
     const installed = project.replace('https://experiment.tail928322.ts.net', 'http://localhost:4200')
-    assert.equal(created[2]!.at(-1), `🤖 *automated* · [Ticket](${installed}/tickets/2026-12-06_fix-it.md) · [@rom's session](${installed}/r10)\n\n${closingAt(installed)}`)
+    assert.equal(created[2]!.at(-1), `🤖 *automated* · [@rom's session](${installed}/r10)\n\n${closing}`)
     // A run whose log does not say who started it, such as one the dashboard's "Open PR" opened: still a link to its session.
     await run(dir, ['open', '--title=Fix it', '--body=Fixed.'], { gh, env: { XDG_CONFIG_HOME: join(config, 'nowhere'), GH_CONFIG_DIR: join(config, 'nowhere', 'openagent-github', 'octo') }, writer: { run: 'r11' } })
     assert.equal(created[3]!.at(-1), `🤖 *automated* · [session](${installed}/r11)\n\nFixed.`)
@@ -623,13 +622,11 @@ test("comment in a project: the first line links the session that wrote it on th
     assert.deepEqual(asked[1]!.slice(1, 4), ['repos/{owner}/{repo}/pulls/7/comments/123/replies', '-f', `body=${first}\n\nCloses tickets/2026-12-06_fix-it.md\n\n<!-- openagent -->`])
     // No run behind it: what wrote it alone.
     await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
-    // A ticket it names as made for an issue: a link to its page, as a pull request links the tickets it closes, with its plan's effort and uncertainty (#2642).
+    // A ticket the text names is the agent's to link, as the tickets skill says: the text is posted as it is (#3003).
     const tickets = join(await projectDataDir(dir), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-08_auto-reply.md'), '# Auto reply\n')
-    await writeFileWhole(join(tickets, '2026-12-08_auto-reply.plan.md'), 'Effort: 3\nUncertainty: 1\n\n# [Plan] Auto reply\n')
-    // Its line is left out of the text, which the link says once: whoever opened the issue cannot open its path.
-    await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\nThe work: one paragraph.'], { gh, env, writer })
-    assert.equal(asked[3]![3], `body=${first.replace(' · [Agent session]', ` · [Ticket](${project}/tickets/2026-12-08_auto-reply.md) (effort=3, uncertainty=1) · [Agent session]`)}\n\nTicket made.\n\nThe work: one paragraph.\n\n<!-- openagent -->`)
+    await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md'], { gh, env, writer })
+    assert.equal(asked[3]![3], `body=${first}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)
     assert.equal(asked[2]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code">\n\nDone\n\n<!-- openagent -->`)
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -637,7 +634,7 @@ test("comment in a project: the first line links the session that wrote it on th
   }
 })
 
-test("comment from a run's copy of a repo its project adds: the first line links the session and the tickets in the run's project, not in one named as the copy (#2657)", async () => {
+test("comment from a run's copy of a repo its project adds: the first line links the session in the run's project, not in one named as the copy (#2657)", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-')))
   try {
     const git = nodeGitRunner()
@@ -652,15 +649,12 @@ test("comment from a run's copy of a repo its project adds: the first line links
     mkdirSync(join(checkout, '.openagent'))
     writeFileSync(join(checkout, '.openagent', 'r9.json'), JSON.stringify({ id: 'r9', driver: 'claude-code', model: 'claude-opus-5-5', effort: 'high' }))
     writeFileSync(join(checkout, '.openagent', 'r9.jsonl'), `${JSON.stringify({ kind: 'start', by: { openagent: 'scheduler', row: 'reply' } })}\n`)
-    const tickets = join(await projectDataDir(vike), 'tickets')
-    await writeFileWhole(join(tickets, '2026-12-09_meta.md'), '# Meta\n')
-    await writeFileWhole(join(tickets, '2026-12-09_meta.plan.md'), 'Effort: 1\nUncertainty: 1\n\n# [Plan] Meta\n')
     const asked: string[][] = []
     const gh: GhRunner = onIssues(async args => (asked.push(args), JSON.stringify({ id: 99, url: 'https://github.com/o/r/issues/7#issuecomment-99' })))
     const env = { XDG_CONFIG_HOME: config, GH_CONFIG_DIR: join(config, 'openagent-github', 'octo'), AGENT_DIARY: join(checkout, '.openagent', 'r9.jsonl') }
-    assert.equal((await run(copy, ['comment', '7', '--body', 'Ticket: tickets/2026-12-09_meta.md'], { gh, env })).code, 0)
+    assert.equal((await run(copy, ['comment', '7', '--body', 'Done'], { gh, env })).code, 0)
     const project = 'https://experiment.tail928322.ts.net/vike'
-    assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Ticket](${project}/tickets/2026-12-09_meta.md) (effort=1, uncertainty=1) · [Agent session](${project}/r9)\n\nTicket: tickets/2026-12-09_meta.md\n\n<!-- openagent -->`)
+    assert.equal(asked[0]![3], `body=<img src="${ASSETS_URL}/claude.svg" width="16" height="16" align="top" alt="Claude Code"> (opus-5-5, high effort) · [Agent session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
     // The dashboard's Open PR names the project itself.
     await run(copy, ['comment', '7', '--body', 'Done'], { gh, env: { ...env, AGENT_DIARY: undefined }, writer: { run: 'r9', project: vike } })
     assert.equal(asked[1]![3], `body=🤖 *automated* · [session](${project}/r9)\n\nDone\n\n<!-- openagent -->`)
