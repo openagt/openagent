@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { copyHome, findCopiedRun, findRun, gitHostEnv, defaultsFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsFor, accountsPath, preferredFirst, readAccounts } from '@openagt/agent-driver'
+import { copyHome, findCopiedRun, findRun, codingAgents, gitHostEnv, defaultsFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, startsOn, sweep, withdrawMarker, writeMarker, accountsFor, accountsPath, preferredFirst, readAccounts } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { callerEnv, guestOf, originUrl, ownersOf, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, withRoleNow, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
@@ -101,6 +101,12 @@ async function defaultsOf(agent: AgentName, caller?: TeamCaller): Promise<{ mode
   return settings ? defaultsFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
 }
 
+/** What a run on `agent` in `repo` is on where `named` leaves its model or its effort out: what that coding agent runs where nothing is picked, as a session started from the launcher; `named` as it is outside OpenAgent, where no coding agent is handed down. */
+async function startsOnOf(repo: string, agent: AgentName, named: { model?: string; effort?: string }): Promise<{ model?: string; effort?: string }> {
+  const on = (await codingAgents()).find(one => one.id === agent)
+  return on ? startsOn(on, named, repo) : named
+}
+
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
 function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: number, wiring: Wiring): TickDeps {
   const git = wiring.git ?? nodeGitRunner()
@@ -129,6 +135,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
     picked: defaultsOf,
+    startsOn: (agent, named) => startsOnOf(repo, agent, named),
     callerOf: async (login, guest) => {
       const team = await readTeam(teamPath(process.env))
       return teammateOf(team, login) ?? (guest ? guestOf(login, team.on ? ownersOf(team).map(owner => owner.login) : []) : undefined)
