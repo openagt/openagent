@@ -22,7 +22,7 @@ function sameAddress(url: string): string {
 /** A line `Closes tickets/<file>`, or with the path linked (`Closes [tickets/<file>](<page>)`): `<file>` its first group, or its second when linked. */
 const CLOSES_LINE = /^\s*Closes\s+(?:tickets\/(\S+?\.md)|\[tickets\/(\S+?\.md)\]\(\S*\))\s*$/gim
 
-/** The files a body names with its lines `Closes tickets/<file>`, the path linked or not, as `update-tickets` reads them. */
+/** The files a body names with its lines `Closes tickets/<file>`, the path linked or not: the tickets a merge closes. */
 export function namedInBody(body: string | undefined): Set<string> {
   const named = new Set<string>()
   for (const [, plain, linked] of (body ?? '').matchAll(CLOSES_LINE)) named.add((plain ?? linked)!)

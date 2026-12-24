@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
 import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'
+import { listRunsOnIssues } from './issues.js'
 import { REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
@@ -146,5 +147,7 @@ export default defineModule({
     'run.skills': () => [{ name: REPLY, dir: new URL('../', import.meta.url), command: 'github-auto-reply' }],
     'run.step': [{ order: RunOrder.CONTEXT, name: 'bring the pull requests\' comments', run: bringsComments }],
     'app.lifecycle': { ...unheardLifecycle(), projectRemoved: project => forgetLooks(project.dir) },
+    // A run started for an issue is assigned to it while it works: whoever keeps work by issue (Tickets) leaves it to that run.
+    'issue.assignedAgents': ({ project }) => listRunsOnIssues(project.dir).catch(() => []),
   },
 })
