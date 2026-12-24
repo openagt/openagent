@@ -99,7 +99,13 @@ function withOwn({ intent: _intent, resumeCommand: _resume, options: _options, .
 }
 
 /** Stable initial for the cross-project recents poll, so it does not churn on every render. */
-const NO_RECENTS: RecentAgent[] = []
+const NO_RECENTS: Recents = { limit: 0, agents: [] }
+
+/** The pooled runs as read, and how many of the newest were asked for. */
+interface Recents {
+  limit: number
+  agents: RecentAgent[]
+}
 
 /**
  * Every project's runs, pooled for the sidebar when all projects show (#shared-shell): read only
@@ -108,13 +114,15 @@ const NO_RECENTS: RecentAgent[] = []
  * own list reads it: the name is the first thing a person waits on. Only for a run just started:
  * one that never shows in that list is not read for again each time the list is shown. The newest
  * `limit` are read, every one at work and the ones the person pinned (`pinned`, by id); what was read stays while more are.
+ * `reach`: how many of the newest are in; Infinity once every one is.
  */
-export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }, limit: number, pinned: readonly string[]): { recentAgents: RecentAgent[]; reload: () => Promise<void>; state: ReadState } {
+export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }, limit: number, pinned: readonly string[]): { recentAgents: RecentAgent[]; reach: number; reload: () => Promise<void>; state: ReadState } {
   const [pace, waitFor] = useStartPace(1000, useRunsPace(10_000))
-  const { value: recentAgents, reload, state } = usePolled<RecentAgent[]>(shown ? () => onRecentAgents(limit, [...pinned]) : null, NO_RECENTS, pace, [shown, limit, pinned.join()], { remember: 'recent-agents-v2', stored: true }, runsAgain(undefined))
+  const { value: read, reload, state } = usePolled<Recents>(shown ? () => onRecentAgents(limit, [...pinned]).then(agents => ({ limit, agents })) : null, NO_RECENTS, pace, [shown, limit, pinned.join()], { remember: 'recent-agents-v3', stored: true }, runsAgain(undefined))
+  const recentAgents = read.agents
   const naming = useNamesRuns()
   const row = started.id === null ? undefined : recentAgents.find(recent => recent.agent.id === started.id && recent.projectId === started.projectId)
   const waited = shown && started.id !== null && Date.now() - started.at < STARTING_AT_MOST_MS && (row === undefined || awaitingName(row.agent, naming))
   useEffect(() => waitFor(waited ? started.at : false), [waited, started.at, waitFor])
-  return { recentAgents, reload, state }
+  return { recentAgents, reach: recentAgents.length < read.limit ? Infinity : read.limit, reload, state }
 }
