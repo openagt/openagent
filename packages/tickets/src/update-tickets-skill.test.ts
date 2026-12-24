@@ -24,10 +24,11 @@ async function whenCheck(): Promise<string> {
 
 /**
  * Runs the check through `sh`, as the scheduler does, against a tracker where `gh` lists the issues `changed` since the
- * last import (each as GitHub's GraphQL answers it), and tickets with the given meta and list, and returns what it printed.
- * With no meta, `tickets` fails as a command the shell cannot find does.
+ * last import (each as GitHub's GraphQL answers it), and tickets with the given meta and list, the issues agents at work are
+ * `assigned` to as `tickets assigned` answers (`null`: it fails), and returns what it printed. With no meta, `tickets` fails
+ * as a command the shell cannot find does.
  */
-async function due(meta: object | undefined, tickets: object[], changed: object[] = []): Promise<string> {
+async function due(meta: object | undefined, tickets: object[], changed: object[] = [], assigned: object[] | null = []): Promise<string> {
   const bin = await mkdtemp(join(tmpdir(), 'update-tickets-when-'))
   try {
     // The search the check asks for decides what `gh` finds: none since a time that is no time.
@@ -35,7 +36,7 @@ async function due(meta: object | undefined, tickets: object[], changed: object[
     await writeFile(join(bin, 'gh'), `#!/bin/sh\ncase "$*" in\n  *'api graphql'*'since=20'*) cat '${join(bin, 'changed.json')}' ;;\n  *) echo '[]' ;;\nesac\n`)
     await chmod(join(bin, 'gh'), 0o755)
     const missing = '#!/bin/sh\necho "sh: 1: tickets: not found" >&2\nexit 127\n'
-    await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  close-merged) echo '{"ok":true,"closed":[]}' ;;\n  *) exit 2 ;;\nesac\n`)
+    await writeFile(join(bin, 'tickets'), meta === undefined ? missing : `#!/bin/sh\ncase "$1" in\n  meta) echo '${JSON.stringify(meta)}' ;;\n  list) echo '${JSON.stringify(tickets)}' ;;\n  assigned) ${assigned === null ? 'echo "tickets: no project" >&2; exit 1' : `echo '${JSON.stringify(assigned)}'`} ;;\n  close-merged) echo '{"ok":true,"closed":[]}' ;;\n  *) exit 2 ;;\nesac\n`)
     await chmod(join(bin, 'tickets'), 0o755)
     const { stdout } = await promisify(execFile)('sh', ['-c', await whenCheck()], { env: { ...process.env, PATH: [bin, process.env.PATH ?? ''].join(delimiter) } })
     return stdout
@@ -78,24 +79,29 @@ test("the first update over tickets written here matches the tracker to them ins
   assert.match(text, /4\. Record the time you noted as the new import time\./)
 })
 
-test('an issue whose ticket a session holds is no change while it does: the session works on it, and updates its ticket (#2804, #3071)', async () => {
+test('an issue an agent at work is assigned to is no change while it works: it works on it, and updates its ticket (#2804, #2610, #3071)', async () => {
   // Five updates started on #2804 while a run worked on it, one per comment, and each only moved the import time.
   const changed = [
     { number: 2804, title: 'One Esc closes a popup', url: 'https://github.com/o/r/issues/2804', state: 'OPEN' },
     { number: 2805, title: 'Another', url: 'https://github.com/o/r/issues/2805', state: 'OPEN' },
   ]
   const held = { file: '2026-12-14_one-esc.md', title: 'One Esc closes a popup', issue: { label: '#2804', url: 'https://github.com/O/r/issues/2804' }, locked: true, lockedBy: '2026-12-14T15-02-11-000Z' }
-  assert.equal(await due(IMPORTED, [held], changed.slice(0, 1)), '')
-  assert.equal(await due(IMPORTED, [held], changed), 'An issue changed: #2805, "Another" (https://github.com/o/r/issues/2805).\n')
-  // Released, its issue counts again.
-  const released = { ...held, locked: false, lockedBy: undefined }
-  assert.equal(await due(IMPORTED, [released], changed.slice(0, 1)), 'An issue changed: #2804, "One Esc closes a popup" (https://github.com/o/r/issues/2804).\n')
+  const working = [{ issue: 'https://github.com/O/r/issues/2804', agents: ['2026-12-14T15-02-11-000Z'] }]
+  assert.equal(await due(IMPORTED, [held], changed.slice(0, 1), working), '')
+  assert.equal(await due(IMPORTED, [held], changed, working), 'An issue changed: #2805, "Another" (https://github.com/o/r/issues/2805).\n')
+  // A session answering a new issue has no ticket to hold yet (#2610): it is assigned all the same.
+  assert.equal(await due(IMPORTED, [], changed.slice(0, 1), working), '')
+  // Once none works on it, held by a session that ended or by nobody, its issue counts again.
+  assert.equal(await due(IMPORTED, [held], changed.slice(0, 1)), 'An issue changed: #2804, "One Esc closes a popup" (https://github.com/o/r/issues/2804).\n')
+  // A check that cannot learn who works on what fails, never saying there is no work.
+  await assert.rejects(due(IMPORTED, [held], changed, null), (err: { code?: number }) => err.code === 1)
 })
 
-test('the check and the run ask no other plugin: no github-auto-reply, no github command, no merged pull request (#3071)', async () => {
+test('the check and the run ask no other plugin: no github-auto-reply, no github command, no merged pull request; who works on an issue, the plugins answer Tickets (#3071)', async () => {
   const text = await readFile(SKILL, 'utf8')
   assert.doesNotMatch(text, /github-auto-reply|github merged|pr list|merged pull request/)
-  assert.match(text, /an issue whose ticket someone holds has it updated, never closed by you, nor its work queued: whoever holds it works on it;/)
+  assert.match(text, /assigned=\$\(tickets assigned\) \|\| exit/)
+  assert.match(text, /an issue whose ticket someone holds, or that an agent at work is assigned to \(`tickets assigned` lists them\), has its ticket updated, or made as above, but never closed by you, nor its work queued: whoever works on it does;/)
 })
 
 test("an issue whose only change since the last import is comments of OpenAgent's agents is no change: a person's word, an edit, a closing, a new title count", async () => {

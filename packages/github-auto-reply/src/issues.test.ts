@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, newIssues, writesArgs } from './issues.js'
+import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listRunsOnIssues, newIssues, runsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
@@ -320,4 +320,24 @@ test("whoever opened an issue is its run's caller, and the run theirs: a teammat
   assert.deepEqual(asked, ['brillout', 'dani', 'eve'])
   // Off a team, every issue is the project's own agent's; whoever opened it is the run's guest unless they are this computer's person.
   assert.deepEqual((await look(async () => undefined, ['brillout'])).map(item => [item.by, item.guest]), [['brillout', undefined], ['dani', true], ['eve', true], ['brillout', undefined], [undefined, undefined]])
+})
+
+test('a run started for an issue is assigned to it while it works, a new issue it answers before any ticket names it (#2610): none for a run that ended, nor one started for a pull request, a discussion or nothing', async () => {
+  const cards: RunCard[] = [
+    forIssue(9),
+    { ...forIssue(9), id: 'r9b', status: 'waiting' },
+    { ...forIssue(10), status: 'done' },
+    { ...forIssue(11), status: 'stopped' },
+    { ...forIssue(12), status: 'failed' },
+    { ...forIssue(13), status: 'paused' },
+    { id: 'pr', startedAt: LATER, status: 'running', caller: { for: 'https://github.com/o/r/pull/14' } },
+    { id: 'discussion', startedAt: LATER, status: 'running', caller: { for: 'https://github.com/o/r/discussions/15' } },
+    { id: 'nothing', startedAt: LATER, status: 'running' },
+  ]
+  const assigned = [
+    { issue: 'https://github.com/o/r/issues/9', agents: ['r9', 'r9b'] },
+    { issue: 'https://github.com/o/r/issues/13', agents: ['r13'] },
+  ]
+  assert.deepEqual(runsOnIssues(cards), assigned)
+  assert.deepEqual(await listRunsOnIssues('/p', async () => cards), assigned, 'the runs of the project, as read')
 })

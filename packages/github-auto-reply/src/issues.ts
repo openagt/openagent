@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
+import type { AssignedAgents } from '@openagt/hooks'
 import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
 import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
@@ -215,6 +216,34 @@ export function newIssues(output: unknown, cards: readonly RunCard[], since: str
 
 /** The runs of the project at `repo`, and the runs of elsewhere that worked on a copy of it. */
 const projectRuns = async (repo: string): Promise<RunCard[]> => [...(await listRuns(repo)), ...(await listCopiedRuns(repo))]
+
+/** The issue a run was started for, by its address, as its record says: none for a run started for a pull request, a discussion or nothing. */
+const issueFor = (card: RunCard): string | undefined => {
+  const thread = card.caller?.['for']
+  return typeof thread === 'string' && /\/issues\/\d+$/.test(thread) ? thread : undefined
+}
+
+/** A run that is over: any other goes on, waiting on an answer or paused while OpenAgent restarts. */
+const over = (card: RunCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
+
+/**
+ * The agents github-auto-reply assigns to issues (`issue.assignedAgents`): each run of `cards` still at work that was started
+ * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
+ * it writes the issue's ticket, so a module that keeps work by issue leaves it to that session (#2610).
+ */
+export function runsOnIssues(cards: readonly RunCard[]): AssignedAgents[] {
+  const by = new Map<string, string[]>()
+  for (const card of cards) {
+    const issue = issueFor(card)
+    if (issue !== undefined && !over(card)) by.set(issue, [...(by.get(issue) ?? []), card.id])
+  }
+  return [...by].map(([issue, agents]) => ({ issue, agents }))
+}
+
+/** {@link runsOnIssues} of the runs of the project at `repo`. */
+export async function listRunsOnIssues(repo: string, runs: () => Promise<RunCard[]> = () => projectRuns(repo)): Promise<AssignedAgents[]> {
+  return runsOnIssues(await runs())
+}
 
 /**
  * The new issues of the repository at `repo` that a run answers, as the reply row's check reads them, each given its 👀 as it
