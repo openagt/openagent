@@ -2,9 +2,9 @@ import { continuationPrompt, type RunEvent } from '@openagt/hooks'
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render as renderOf, screen, within } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
-import { replyItems } from '../../../github-auto-reply/dashboard/scheduled.js'
-import { queueItems } from '../../../queue/dashboard/scheduled.js'
-import { ticketsItems } from '../../../tickets/dashboard/scheduled.js'
+import { replyCards } from '../../../github-auto-reply/dashboard/prompt-cards.js'
+import { queueCards } from '../../../queue/dashboard/prompt-cards.js'
+import { ticketsCards } from '../../../tickets/dashboard/prompt-cards.js'
 import { formatClock } from '../lib/format-date.js'
 
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [], onNamesRuns: async () => true }))
@@ -15,14 +15,14 @@ const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
 
 afterEach(cleanup)
 
-// The modules that read what their automations' checks printed (`chat.scheduled`), as the distribution mounts them: the
+// The modules that read what their automations' checks printed (`chat.promptCards`), as the distribution mounts them: the
 // chat draws what they read. How each reads its check is its own tests'; what the chat draws of it, these.
 const READERS = [
-  { place: 'chat.scheduled' as const, id: 'reply', commands: ['reply'], read: replyItems, package: 'github-auto-reply', projects: ['p1'] },
-  { place: 'chat.scheduled' as const, id: 'automations', commands: ['update-tickets', 'plan-tickets', 'triage'], read: ticketsItems, package: 'tickets', projects: ['p1'] },
-  { place: 'chat.scheduled' as const, id: 'work-queue', commands: ['work-queue'], read: queueItems, package: 'queue', projects: ['p1'] },
+  { place: 'chat.promptCards' as const, id: 'reply', cards: replyCards, package: 'github-auto-reply', projects: ['p1'] },
+  { place: 'chat.promptCards' as const, id: 'automations', cards: ticketsCards, package: 'tickets', projects: ['p1'] },
+  { place: 'chat.promptCards' as const, id: 'work-queue', cards: queueCards, package: 'queue', projects: ['p1'] },
 ]
-const READING = mountedOf({ options: { 'chat.scheduled': READERS } })
+const READING = mountedOf({ options: { 'chat.promptCards': READERS } })
 const Reading = ({ children }: { children: ReactNode }) => <ModulesContext.Provider value={READING}>{children}</ModulesContext.Provider>
 const render = (ui: ReactElement) => renderOf(ui, { wrapper: Reading })
 
@@ -260,7 +260,7 @@ test("a session the scheduler started for the queue: its entry by its ticket's t
   const by = { openagent: 'scheduler' as const, row: 'work-queue' }
   const started = (entries: string[]) => [driver({ type: 'start', prompt: '/work-queue', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
   const names = async () => ({ 'tickets/a.plan.md': { title: 'Plan: Login page', href: 'tickets/a.md' }, 'tickets/b.md': { title: 'Renamed since' } })
-  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.scheduled': READERS } })
+  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.promptCards': READERS } })
   const openPage = vi.fn()
   const chat = (entries: string[]) => (
     <HostServicesContext.Provider value={{ ...INERT_HOST_SERVICES, openPage }}>
@@ -291,7 +291,7 @@ test("a session the scheduler started with /plan-tickets: a line saying what the
   const entries = ['tickets/2026-12-20_safe-repo-list-emojis.md', 'tickets/gone.md']
   const events = [driver({ type: 'start', prompt: '/plan-tickets', found: `The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.\n${JSON.stringify(entries, null, 2)}`, by })]
   const names = async () => ({ 'tickets/2026-12-20_safe-repo-list-emojis.md': { title: 'Safe repo list emojis' } })
-  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.scheduled': READERS } })
+  const modules = mountedOf({ views: { 'app.page': [{ place: 'app.page', id: 'tickets', label: 'Tickets', View: () => null, package: 'a-tickets', projects: ['p1'], names }] }, options: { 'chat.promptCards': READERS } })
   render(
     <ModulesContext.Provider value={modules}>
       <EventList events={events} projectId="p1" stick={false} />

@@ -1,21 +1,21 @@
 import type { RunEvent } from '@openagt/hooks'
-import type { OptionPlaces, UiScheduledItem } from '@openagt/hooks/ui'
+import type { OptionPlaces, UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
 import { fromScheduler } from './who-acted.js'
 
 // What the scheduler's message says, read back from the text it sent the agent, so the chat shows each thing it brought on
-// its own: a comment, a red check, an issue that changed, the queue's entry a session works. The text is the scheduler's
-// opening sentence (`scheduled-agents`' `check.ts`), then what the row's check printed, which only the module whose command
-// it is reads (`chat.scheduled`): github-auto-reply's `reply`, Tickets' `update-tickets`, Queue's `work-queue`. A text no
-// module reads is shown as it was sent, but a JSON list of texts, which any automation's check may print (a person's own):
+// its own card: a comment, a red check, an issue that changed, the queue's entry a session works. The text is the scheduler's
+// opening sentence (`scheduled-agents`' `check.ts`), then what the automation's shell line printed, its output, which only the
+// module whose automation it is shows as cards (`chat.promptCards`): github-auto-reply's `reply`, Tickets'
+// `update-tickets`, Queue's `work-queue`. An output no module shows as cards is shown as it was sent, but a JSON list of texts, which any automation's check may print (a person's own):
 // the chat says it is a list, then each entry.
 
 /** What a message of the scheduler's brought, as its text says. */
 export interface SchedulerNews {
-  items: UiScheduledItem[]
+  items: UiPromptCard[]
 }
 
-/** A module that reads what its automations' checks printed (`chat.scheduled`). */
-export type ScheduledReader = OptionPlaces['chat.scheduled']
+/** A module that shows its automations' prompts as cards (`chat.promptCards`). */
+export type PromptCards = OptionPlaces['chat.promptCards']
 
 /** The scheduler's first sentence to the agent: it says what the text after it is. */
 const OPENING = /^The scheduler (?:starts|continues) this .*$/m
@@ -30,25 +30,34 @@ function printedIn(sent: string): string {
 }
 
 /**
- * What the scheduler's message `e` brought, as items, when it is the scheduler's and the module whose command its row's is
- * reads it, of `readers`: a new session's by what its check found, a session it went on with by its prompt, a working one by
- * the message it was handed.
+ * What the scheduler's message `e` brought, as cards, when it is the scheduler's and a module of `readers` shows it as cards:
+ * a new session's by what its check found, a session it went on with by its prompt, a working one by the message it was
+ * handed.
  */
-export function schedulerNews(e: RunEvent, readers: readonly ScheduledReader[]): SchedulerNews | undefined {
+export function schedulerNews(e: RunEvent, readers: readonly PromptCards[]): SchedulerNews | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   const row = schedulerRow(e)
   if (row === undefined) return undefined
-  const reader = readers.find(one => one.commands.includes(row.split(' ')[0]!))
   const event = e.event
   const sent = printedIn(event.type === 'steered' ? event.text : (event.found ?? event.prompt))
   const cut = CUT.test(sent)
   const printed = cut ? sent.replace(CUT, '') : sent
-  const items = reader !== undefined ? reader.read(printed, { row, ...(cut ? { cut } : {}) }) : listed(printed, cut)
+  const prompt: UiPrompt = { text: printed, automation: row, ...(cut ? { shortened: true as const } : {}) }
+  const items = cardsOf(prompt, readers) ?? listed(printed, cut)
   return items !== undefined && items.length > 0 ? { items } : undefined
 }
 
+/** The cards of the first module of `readers` that shows `prompt` as cards. */
+function cardsOf(prompt: UiPrompt, readers: readonly PromptCards[]): UiPromptCard[] | undefined {
+  for (const reader of readers) {
+    const cards = reader.cards(prompt)
+    if (cards !== undefined && cards.length > 0) return cards
+  }
+  return undefined
+}
+
 /** What a check of no module's printed, when it is a JSON list of texts: the list, and its entries; one cut after a whole line is closed where it was cut. */
-function listed(printed: string, cut: boolean): UiScheduledItem[] | undefined {
+function listed(printed: string, cut: boolean): UiPromptCard[] | undefined {
   let value: unknown
   try {
     value = JSON.parse(cut ? `${printed.trimEnd().replace(/,$/, '')}]` : printed)
@@ -57,7 +66,7 @@ function listed(printed: string, cut: boolean): UiScheduledItem[] | undefined {
   }
   if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) return undefined
   const entries = (value as string[]).map(entry => entry.trim()).filter(entry => entry !== '')
-  return entries.length > 0 ? [{ kind: 'listed', what: 'Listed by its check', entries, ...(cut ? { cut: true as const } : {}) }] : undefined
+  return entries.length > 0 ? [{ kind: 'listed', what: 'Listed by its check', entries, ...(cut ? { shortened: true as const } : {}) }] : undefined
 }
 
 /**

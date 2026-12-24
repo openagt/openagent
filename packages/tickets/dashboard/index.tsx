@@ -14,7 +14,7 @@ import { TicketsModulePage } from './TicketsModulePage.js'
 import { HotTicketsCard } from './HotTicketsCard.js'
 import { namesOf, unlistedOf, POPULATE_ACTION, populatedProject, UPDATE_TICKETS_PROMPT } from '../src/module.js'
 import { closedTickets, listTickets } from './lib/list.js'
-import { ticketsItems } from './scheduled.js'
+import { ticketsCards } from './prompt-cards.js'
 
 export default defineUiModule({
   name: 'tickets',
@@ -36,7 +36,7 @@ export default defineUiModule({
     ],
     'ui.option': [
       // A session update-tickets, plan-tickets or triage starts opens with what its check found: each issue that changed, the tickets it works on.
-      { place: 'chat.scheduled', id: 'automations', commands: ['update-tickets', 'plan-tickets', 'triage'], read: ticketsItems },
+      { place: 'chat.promptCards', id: 'automations', cards: ticketsCards },
       {
         // The jump finds a ticket by its title, and by its file's name: each opens its own page.
         place: 'jump.places',

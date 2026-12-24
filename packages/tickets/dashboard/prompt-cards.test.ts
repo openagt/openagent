@@ -1,10 +1,10 @@
 import type { RunEvent } from '@openagt/hooks'
-import type { UiScheduledCheck, UiScheduledItem } from '@openagt/ui/module'
+import type { UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
 import { expect, test } from 'vitest'
-import { ticketsItems } from './scheduled.js'
+import { ticketsCards } from './prompt-cards.js'
 
 // The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
-// before the module reads what the check printed (`chat.scheduled`), as `news` does here.
+// before the module shows the output as cards (`chat.promptCards`), as `news` does here.
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
 const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
 const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
@@ -12,7 +12,7 @@ const OPENING = /^The scheduler (?:starts|continues) this .*$/m
 const CUT = /\n\(cut: the check printed .*\)$/
 
 /** What the scheduler's message `e` brought, as the dashboard has the module read it. */
-function news(e: RunEvent): { items: UiScheduledItem[] } | undefined {
+function news(e: RunEvent): { items: UiPromptCard[] } | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
   const sent = e.event.type === 'steered' ? e.event.text : (e.event.found ?? e.event.prompt)
   const opening = OPENING.exec(sent)
@@ -20,8 +20,8 @@ function news(e: RunEvent): { items: UiScheduledItem[] } | undefined {
   const by = e.event.by
   const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
   const cut = CUT.test(printed)
-  const check: UiScheduledCheck = { row, ...(cut ? { cut: true as const } : {}) }
-  const items = ticketsItems(cut ? printed.replace(CUT, '') : printed, check)
+  const prompt: UiPrompt = { automation: row, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
+  const items = ticketsCards(prompt)
   return items !== undefined && items.length > 0 ? { items } : undefined
 }
 
@@ -46,8 +46,17 @@ test("another automation's check that prints a list of texts: what the list is, 
   expect(of('[\n  "tickets/2026-12-20_safe-repo-list-emojis.md"\n]', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/2026-12-20_safe-repo-list-emojis.md'] }])
   expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ kind: 'listed', what: 'Quick wins and settled work to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
   expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ kind: 'listed', what: 'Consensual work to queue', entries: ['tickets/a.md'] }])
-  expect(of('[\n  "tickets/a.md",\n  "tickets/b.md",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/a.md', 'tickets/b.md'], cut: true }])
+  expect(of('[\n  "tickets/a.md",\n  "tickets/b.md",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/a.md', 'tickets/b.md'], shortened: true }])
   // No list of texts reads as the news it says, else as it was sent.
   expect(of('[{"file":"a.md"}]', 'plan-tickets')).toBeUndefined()
   expect(of('[]', 'plan-tickets')).toBeUndefined()
+})
+
+test("a prompt of another automation, or of none, is not Tickets': no card", () => {
+  const changed = 'An issue changed: #7, "Seven" (https://github.com/o/r/issues/7).'
+  expect(ticketsCards({ text: changed, automation: 'update-tickets' })).toHaveLength(1)
+  expect(ticketsCards({ text: changed, automation: 'reply' })).toBeUndefined()
+  expect(ticketsCards({ text: '["tickets/a.md"]', automation: 'work-queue' })).toBeUndefined()
+  expect(ticketsCards({ text: '["tickets/a.md"]', automation: 'constructor' })).toBeUndefined()
+  expect(ticketsCards({ text: '["tickets/a.md"]' })).toBeUndefined()
 })

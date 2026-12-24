@@ -7,7 +7,7 @@ import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import { formatClock } from '../lib/format-date.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import type { UiScheduledItem as NewsItem } from '@openagt/hooks/ui'
+import type { UiPromptCard as NewsItem } from '@openagt/hooks/ui'
 import type { SchedulerNews } from '../lib/scheduler-message.js'
 import { pathsIn, useFileNames } from '../lib/use-file-names.js'
 import { inPlace } from '../lib/in-place.js'
@@ -675,7 +675,7 @@ function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queu
       {item.place.label}
     </span>
   )
-  const body = item.kind === 'words' ? item.body : item.kind === 'pushed' ? `[${item.sha}](${item.url}) ${item.headline}` : undefined
+  const body = item.kind === 'comment' ? item.body : item.kind === 'pushed' ? `[${item.sha}](${item.url}) ${item.headline}` : undefined
   return (
     <div className="py-3">
       <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
@@ -768,9 +768,9 @@ function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: '
         From the queue
       </div>
       <EntryTitles entries={[item.entry]} projectId={projectId} remember="chat:queued" />
-      {(item.more > 0 || item.cut) && (
+      {(item.more > 0 || item.shortened) && (
         <div className="mt-0.5 text-xs text-muted-foreground">
-          {item.cut ? 'More wait' : item.more === 1 ? '1 more waits' : `${item.more} more wait`} in the queue
+          {item.shortened ? 'More wait' : item.more === 1 ? '1 more waits' : `${item.more} more wait`} in the queue
         </div>
       )}
     </div>
@@ -788,7 +788,7 @@ function ListedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: '
       <div className="flex flex-col gap-0.5">
         <EntryTitles entries={item.entries} projectId={projectId} remember="chat:listed" />
       </div>
-      {item.cut && <div className="mt-0.5 text-xs text-muted-foreground">More were listed</div>}
+      {item.shortened && <div className="mt-0.5 text-xs text-muted-foreground">More were listed</div>}
     </div>
   )
 }

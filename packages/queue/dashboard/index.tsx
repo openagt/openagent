@@ -6,7 +6,7 @@
 // command in each project, writing exactly the line an agent writes with `npx @openagt/queue@0.1 add`.
 import { ListTodo } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
-import { queueItems } from './scheduled.js'
+import { queueCards } from './prompt-cards.js'
 import { QueuePage } from './QueuePage.js'
 import { QueueCard } from './QueueCard.js'
 import { ADD_TO_QUEUE } from './add-to-queue.js'
@@ -20,6 +20,6 @@ export default defineUiModule({
     ],
     'ui.action': [ADD_TO_QUEUE],
     // A session work-queue starts opens with the entry it works, as the Queue page names it.
-    'ui.option': [{ place: 'chat.scheduled', id: 'work-queue', commands: ['work-queue'], read: queueItems }],
+    'ui.option': [{ place: 'chat.promptCards', id: 'work-queue', cards: queueCards }],
   },
 })
