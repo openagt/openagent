@@ -6,7 +6,8 @@ schedule:
   takes: first
   waits-for: when the queue holds a task nobody has claimed
   when: |-
-    queue | jq --argjson t "$(tickets list)" '[.[] | . as $e | select($t | any(.[]; .locked and ((.file | rtrimstr(".md")) as $s | $e | contains($s))) | not)]'
+    t=$(if command -v tickets >/dev/null; then tickets list; else echo '[]'; fi) || exit
+    queue | jq --argjson t "$t" '[.[] | . as $e | select($t | any(.[]; .locked and ((.file | rtrimstr(".md")) as $s | $e | contains($s))) | not)]'
 ---
 
 Work one task off the project's agent queue. Nobody will answer you: never ask, decide yourself.
