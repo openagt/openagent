@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import { automationOf, isPlainFile, standsAlone } from './automation-file.js'
-import { AGENTS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
+import { agentsByComputer } from './room.js'
+import { AGENTS, AGENT_SKILLS_DIR, BY_COMPUTER, DEFAULT_AGENT, DEFAULT_CAP, MAX_AGENTS, OWN_AUTOMATIONS_DIR, OWN_TEXT_MAX, RUN_SKILLS_DIR, SKILL_FILE, isAgent, isAgents, type AgentName } from './names.js'
 import { parseInterval, type Interval } from './pace.js'
 import { pluginSkills, type PluginSkills } from './plugin-skills.js'
 
@@ -47,7 +48,8 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * or both; with both, the command starts only when both hold. `waits-for` is one plain line
  * saying what the check waits for, for a person: a check is a shell line nothing can turn into a
  * sentence. `agents` is how many runs of the command may be in flight at once, across every
- * machine that shares the repository, from 1 to 99. `check-every: <N>s`, from 10 to 59 seconds,
+ * machine that shares the repository, from 1 to 99, or `by-computer`, as many as the size of the computer it is read on allows
+ * ({@link agentsByComputer}). `check-every: <N>s`, from 10 to 59 seconds,
  * lets the check run that often between the minute's ticks, for a row whose answer is waited for:
  * its check must be cheap to run so often. `signal: <shell line>`, beside it, is a command the scheduler keeps
  * running while the row is switched on: each time it prints, the check runs at once. It must end when its standard
@@ -209,7 +211,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
 }
 
 /**
- * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `signal: <shell line>`, `agents: <N>`,
+ * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `signal: <shell line>`, `agents: <N|by-computer>`,
  * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes: <first|all>`, `finishes: <one line>`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
@@ -230,7 +232,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (every !== undefined && !asEvery) return 'every is a number from 1 to 9999 and a unit, m, h, d, w or mo (15m, 6h, 7d, 2w, 1mo)'
   if (when !== undefined && !(typeof when === 'string' && when.trim())) return 'when is a shell command line'
   if (waitsFor !== undefined && !(typeof waitsFor === 'string' && waitsFor.trim() && !waitsFor.trim().includes('\n'))) return 'waits-for is one line of text'
-  if (agents !== undefined && !isAgents(agents)) return `agents is a whole number from 1 to ${MAX_AGENTS}`
+  if (agents !== undefined && agents !== BY_COMPUTER && !isAgents(agents)) return `agents is a whole number from 1 to ${MAX_AGENTS}, or ${BY_COMPUTER}`
   if (agent !== undefined && !isAgent(agent)) return `agent is one of ${AGENTS.join(', ')}`
   if (model !== undefined && !(typeof model === 'string' && /^\S+$/.test(model))) return 'model is one word, the id its coding agent knows the model by'
   if (when === undefined && every === undefined) return 'neither every nor when says when'
@@ -253,7 +255,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
     ...(typeof waitsFor === 'string' ? { waitsFor: waitsFor.trim() } : {}),
     ...(checkEvery !== undefined ? { checkEvery: { ms: Number(CHECK_EVERY.exec(String(checkEvery))![1]) * 1000, text: String(checkEvery) } } : {}),
     ...(typeof signal === 'string' ? { signal: signal.trim() } : {}),
-    cap: isAgents(agents) ? agents : DEFAULT_CAP,
+    cap: agents === BY_COMPUTER ? agentsByComputer() : isAgents(agents) ? agents : DEFAULT_CAP,
     dir,
     dirs: [dir],
     ...(isAgent(agent) ? { agent } : {}),

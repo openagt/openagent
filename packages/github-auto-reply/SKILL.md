@@ -4,7 +4,7 @@ description: "Answer where a maintainer calls you with /agent or @ and your GitH
 disable-model-invocation: true
 schedule:
   each: true
-  agents: 4
+  agents: by-computer
   when: github-auto-reply replies --since "$SWITCHED_ON"
   check-every: 15s
   signal: github-auto-reply signal
