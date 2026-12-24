@@ -32,7 +32,6 @@ export const DASHBOARD_PACKAGES: DashboardDistribution = [
   { package: '@openagt/discover', for: 'computer', on: true },
   { package: '@openagt/report-bug', for: 'computer' },
   { package: '@openagt/ui-renderer-mermaid', for: 'computer' },
-  { package: '@openagt/host-claude-web', for: 'computer' },
   { package: '@openagt/usage-limit', for: 'computer' },
   { package: '@openagt/ask', on: true },
   { package: '@openagt/logs' },
@@ -43,7 +42,6 @@ export const DASHBOARD_PACKAGES: DashboardDistribution = [
   { package: '@openagt/scheduled-agents' },
   { package: '@openagt/discord' },
   { package: '@openagt/github-auto-reply' },
-  { package: '@openagt/host-github-actions' },
 ]
 
 /** The tests' distribution: `@openagt/dashboard`'s packages, agent-driver's among them. */

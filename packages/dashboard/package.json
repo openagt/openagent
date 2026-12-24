@@ -55,8 +55,6 @@
     "@openagt/github": "workspace:*",
     "@openagt/github-auto-reply": "workspace:*",
     "@openagt/hooks": "workspace:*",
-    "@openagt/host-claude-web": "workspace:*",
-    "@openagt/host-github-actions": "workspace:*",
     "@openagt/install": "workspace:*",
     "@openagt/logs": "workspace:*",
     "@openagt/notifications-browser": "workspace:*",
