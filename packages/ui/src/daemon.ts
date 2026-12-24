@@ -5,7 +5,7 @@ import { createProjectRuntime } from './daemon-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { readySessionsHome } from './sessions-home.js'
-import { distributionHooks, localHostOf } from './distribution-hooks.js'
+import { distributionHooks, listedProjects, localHostOf } from './distribution-hooks.js'
 import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, type UpdatedCommits, sessionsHome } from '@openagt/hooks'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import type { StartedProject } from './dashboard/types.js'
@@ -184,7 +184,8 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   const lifecycle = new AbortController()
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
   // It looks for its updates by itself, and with its owner's switch on, updates itself.
-  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal)
+  // An automatic update waits while a session works on this computer: starting again would end what it runs (#3095).
+  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal, { atWork: () => sessionAtWork(host, env), log: line => console.log(line) })
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
   // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an
@@ -208,6 +209,14 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
     await dashboard.close()
   })
   return ended === 'update' ? 'restart' : 'stopped'
+}
+
+/** Whether a run works on `host`, this computer's: in one of the projects on its list, or with no project. A restart would pause it. */
+async function sessionAtWork(host: RunHost, env: NodeJS.ProcessEnv): Promise<boolean> {
+  for (const project of [undefined, ...(await listedProjects(env))]) {
+    if ((await host.list(project)).some(run => run.status === 'working' && !run.gone)) return true
+  }
+  return false
 }
 
 /**
