@@ -25,7 +25,7 @@ import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChan
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. Every profile stands open on the page, Default first (#3078), then
-// "New agent profile", then the others (#3110), each under a
+// "New agent profile" with what an agent profile is under it (#3131), then the others (#3110), each under a
 // heading that is a link to it (`#default`): its name, and its run options as the message box's
 // controls draw them, every module's (`composer.control`, `in: 'profile'`), so a profile can set
 // whatever a module lets a run pick, and "When it finishes", the shell's own row there. Default is
@@ -54,6 +54,8 @@ export function ProfilesSettings() {
   const [adding, setAdding] = useState(false)
   const newProfile = useRef<HTMLButtonElement>(null)
   const newName = useRef<HTMLInputElement>(null)
+  // What an agent profile is, said under "New agent profile" as its label (#3131).
+  const about = useId()
   // The profile just removed: once the list is read without it, its Remove press is gone with it, and the focus goes to "New agent profile".
   const removed = useRef<string | undefined>(undefined)
   // The profile just made: once the list is read with it, the focus goes to its heading.
@@ -93,23 +95,28 @@ export function ProfilesSettings() {
   )
   return (
     <div className="space-y-8">
-      <p className="text-sm text-muted-foreground">You can create agent profiles: sets of agent settings that each agent session can choose from.</p>
       <Slot of={{ state, value: profiles, failing }} shape={<PanelShape rows={5} lines={1} />}>
         {profiles =>
           profiles && (
             <div className="space-y-8">
               {profiles.filter(profile => profile.id === DEFAULT_PROFILE).map(section)}
-              <Button
-                ref={newProfile}
-                onClick={() => {
-                  setAdding(true)
-                  // Pressed again, it goes back to the name being typed.
-                  newName.current?.focus()
-                }}
-              >
-                <Plus className="size-4" aria-hidden />
-                New agent profile
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  ref={newProfile}
+                  aria-describedby={about}
+                  onClick={() => {
+                    setAdding(true)
+                    // Pressed again, it goes back to the name being typed.
+                    newName.current?.focus()
+                  }}
+                >
+                  <Plus className="size-4" aria-hidden />
+                  New agent profile
+                </Button>
+                <p id={about} className="text-sm text-muted-foreground">
+                  You can create agent profiles: sets of agent settings that each agent session can choose from.
+                </p>
+              </div>
               {adding && (
                 <NewProfile
                   field={newName}
