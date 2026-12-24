@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, CircleAlert, Loader2 } from 'lucide-react'
-import { Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, isPlainClick, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { sizeAdvice, wrongSize, type VmSize } from '../src/size.js'
 import { server, type Pressed, type SetUpAsks, type Step, type VmRead } from './calls.js'
@@ -60,7 +60,7 @@ function SetUp({ vm, reload, onClose }: { vm: VmRead; reload: () => Promise<void
           <Button variant="ghost" onClick={onClose}>
             Close
           </Button>
-          <a href={VM_URL} target="_blank" rel="noreferrer" onClick={onClose} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <a href={VM_URL} target="_blank" rel="noreferrer" onClick={event => isPlainClick(event) && onClose()} className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             Open the VM
           </a>
         </div>
