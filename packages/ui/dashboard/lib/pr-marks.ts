@@ -32,6 +32,8 @@ export function prStateOf(hostState: string): PrState | undefined {
 export interface RunPr {
   number: number
   url: string
+  /** The copy of another repository it is of, by the copy's name; none for the run's own project's. */
+  repo?: string | undefined
   state?: PrState | undefined
   checks?: PullRequestCheck[] | undefined
   conflictsWith?: string | undefined
@@ -45,7 +47,7 @@ export interface RunPr {
  */
 export function runPrs(agent: Pick<AgentMeta, 'pr' | 'prState' | 'prChecks' | 'prConflictsWith' | 'earlierPrs' | 'copyPrs'>): RunPr[] {
   const own = agent.pr
-  const marked = ({ number, url, state, checks, conflictsWith }: RunPr): RunPr => ({ number, url, ...(state ? { state } : {}), ...(checks ? { checks } : {}), ...(conflictsWith ? { conflictsWith } : {}) })
+  const marked = ({ number, url, repo, state, checks, conflictsWith }: RunPr): RunPr => ({ number, url, ...(repo !== undefined ? { repo } : {}), ...(state ? { state } : {}), ...(checks ? { checks } : {}), ...(conflictsWith ? { conflictsWith } : {}) })
   const others = (prs: readonly RunPr[] | undefined): RunPr[] => (prs ?? []).filter(pr => pr.url !== own?.url).map(marked)
   return [...others(agent.earlierPrs), ...(own ? [marked({ ...own, state: agent.prState, checks: agent.prChecks, conflictsWith: agent.prConflictsWith })] : []), ...others(agent.copyPrs)]
 }

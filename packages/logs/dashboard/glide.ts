@@ -10,10 +10,9 @@ const OVER = { zIndex: 20, backgroundColor: 'var(--sidebar)' }
 type Place = { top: number; part: string | undefined }
 
 /**
- * A row that changes part of a list travels there (his pick, 2026-11-24): a session that asks a
- * question leaves the Log for "Waiting on human", and comes back once answered, and its own row is
- * seen going, lifted a little, while the rows it passes make room. Read from the page: an element
- * under `root` with `data-glide` is a row, by that key, and `data-glide-part` names its part. Only
+ * A row that changes part of a list travels there (his pick, 2026-11-24): a session that is
+ * pinned leaves the Log for "Pinned", and comes back once its pin is off, and its own row is seen
+ * going, lifted a little, while the rows it passes make room. Read from the page: an element under `root` with `data-glide` is a row, by that key, and `data-glide-part` names its part. Only
  * a draw in which some row changed part moves anything, so a list read again, or scrolled, stays
  * still; a part that was not there before fades in. `data-glide-new` marks what a row gains with its
  * new part, which comes in on the way. Nothing moves for a person who asked for less motion.

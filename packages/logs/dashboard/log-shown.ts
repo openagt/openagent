@@ -17,12 +17,12 @@ export function useLogShown(list: string, openAt: number): { shown: number; more
   return { shown, more: () => setGrown({ list, shown: shown + LOG_PAGE }) }
 }
 
-/** How far under the sidebar's foot the end of the rows is when the next ones are drawn: they are there before a person gets to them. */
+/** How far under the foot of what is in view the end of the rows is when the next ones are drawn: they are there before a person gets to them. */
 const AHEAD = '200px'
 
 /**
  * Calls `reached` when `end`, the foot of the rows drawn, comes into view of its scroll area, or
- * near it. Watched anew each time `shown` changes: rows that do not fill a tall sidebar leave their
+ * near it: the sidebar's, or the window, for a page that scrolls as one. Watched anew each time `shown` changes: rows that do not fill a tall sidebar leave their
  * end in view, which the browser says once per watch.
  */
 export function useEndReached(end: RefObject<HTMLElement | null>, shown: number, there: boolean, reached: () => void): void {

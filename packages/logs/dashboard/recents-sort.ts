@@ -1,7 +1,4 @@
-import type { AgentMeta, Preferences } from '../../src/index.js'
-import { agentLabel } from './agent-label.js'
-import { formatDay } from './format-date.js'
-import { STATE_GROUPS, stateGroupOf } from './run-words.js'
+import { STATE_GROUPS, agentLabel, formatDay, stateGroupOf, type AgentMeta, type Preferences } from '@openagt/ui/module'
 
 /** An order the sidebar's list of runs offers. */
 export type RecentsSort = NonNullable<Preferences['recentsSort']>
@@ -45,7 +42,7 @@ export function sortRuns<R extends { agent: AgentMeta }>(rows: readonly R[], ord
 
 /**
  * The ordered runs cut into the groups the person picked, each under its line: by state, what
- * works first, then what is done (what waits on the person stands over the list), runs all alike
+ * works first, a session waiting on its question among it, then what is done, runs all alike
  * staying one list; by project, a project's runs together where its newest stands, the runs with none under "No project"; by day,
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.

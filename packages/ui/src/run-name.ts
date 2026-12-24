@@ -2,7 +2,7 @@ import { runName as named } from '@openagt/hooks'
 import type { AgentMeta } from './store/index.js'
 
 /**
- * What every list calls a run (the sidebar, "Waiting on human"), by
+ * What every list calls a run (the sidebar's Log, the Overview's "Waiting on human"), by
  * the kernel's one rule for it (`runName`), so the same run never goes by two names. `undefined`
  * when the run has none of its names yet, and the list says what it has instead.
  */
