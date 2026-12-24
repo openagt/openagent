@@ -1482,6 +1482,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/projects':
+        specifier: workspace:*
+        version: link:../projects
       '@openagt/store-filesystem':
         specifier: workspace:*
         version: link:../store-filesystem
