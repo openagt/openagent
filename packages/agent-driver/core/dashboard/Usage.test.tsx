@@ -249,6 +249,7 @@ describe("the usage card's stop line is a module's, the same on every account", 
     expect(lines()[1]).toBeCloseTo((2 / 7) * 100 + 12, 1)
     await waitFor(() => expect(sendSpendOffset).toHaveBeenCalledWith(12))
     expect(sendSpendOffset).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Saved')).toBeTruthy()
   })
 
   test('a save that fails says why, and the handle goes back to the value the module reads', async () => {

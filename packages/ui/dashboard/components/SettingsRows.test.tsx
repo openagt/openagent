@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { SettingsItem, SettingsItems, SettingsSelectRow, type SettingsOption } from './SettingsRows.js'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { SettingsItem, SettingsItems, SettingsSelectRow, ToggleRow, type SettingsOption } from './SettingsRows.js'
 import { choices, closeList, hiddenAtRest, offered, openList, pick, showing } from '../test-controls.js'
 
 afterEach(cleanup)
@@ -25,6 +25,7 @@ function Row({ start, options, onChange }: { start: string; options: SettingsOpt
       onChange={next => {
         onChange(next)
         setValue(next)
+        return Promise.resolve({ ok: true })
       }}
     />
   )
@@ -47,6 +48,7 @@ describe('a Settings row picked from a list', () => {
     await pick(editor(), 'VS Code')
     expect(onChange.mock.calls).toEqual([['code']])
     expect(showing(editor())).toBe('VS Code')
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
   })
 
   test('a row whose value is no text shows the label of the choice with no value', () => {
@@ -113,4 +115,25 @@ test("a listed row shows its presses at rest, beside what it is now, which stays
   expect(hiddenAtRest(row)).toEqual([])
   expect(within(row).getByRole('button', { name: 'Remove' })).toBeTruthy()
   expect(within(row).getByText('On')).toBeTruthy()
+})
+
+describe('a Settings row that is on or off', () => {
+  test('its switch and Reset both save, and it says "Saved" once each is stored; a save that fails says nothing (#3142)', async () => {
+    const answers: ((outcome: { ok: boolean }) => void)[] = []
+    const onChange = vi.fn((_next: boolean) => new Promise<{ ok: boolean }>(resolve => answers.push(resolve)))
+    render(<ToggleRow label="Tickets" description="What tickets does." checked={false} everywhere onChange={onChange} />)
+    fireEvent.click(screen.getByRole('switch', { name: 'Tickets' }))
+    expect(screen.queryByRole('status')).toBeNull()
+    answers[0]!({ ok: true })
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
+    // It differs from every project's: Reset saves what they have.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Tickets' }))
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    answers[1]!({ ok: true })
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
+    fireEvent.click(screen.getByRole('switch', { name: 'Tickets' }))
+    answers[2]!({ ok: false })
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull())
+    expect(onChange.mock.calls).toEqual([[true], [true], [true]])
+  })
 })

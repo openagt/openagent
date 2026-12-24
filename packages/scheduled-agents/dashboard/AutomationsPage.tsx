@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, RunMark, Skeleton, Slot, Switch, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, inPlace, useCodingAgents, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
+import { Badge, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Facts, Page, Panel, PanelGroup, PanelShape, RunMark, SavedSwitch, Skeleton, Slot, WordsShape, Tooltip, TooltipContent, TooltipTrigger, Button, cn, formatAge, formatDateTime, inPlace, useCodingAgents, useIsMobile, useModuleHost, useOpenAgentDown, usePolled, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import type { UiPageProps } from '@openagt/ui/module'
 import { MoreHorizontal, Play, Plus } from 'lucide-react'
 import { AutomationForm } from './AutomationForm.js'
@@ -117,7 +117,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
   /** A command asked without waiting for the saves: one that takes seconds and writes nothing a save reads. */
   const ask = (project: UiProject, args: string[]): Promise<ModuleCommandResult> => host.runCommand(project.id, args).catch(notAsked)
   /** One save or start of a row's own: the row is held until what it did has been read back, so it never shows the old value as if nothing had happened. */
-  const save = async (id: string, pending: Promise<ModuleCommandResult>, answered: (answer: ModuleCommandResult) => Answered | undefined): Promise<void> => {
+  const save = async (id: string, pending: Promise<ModuleCommandResult>, answered: (answer: ModuleCommandResult) => Answered | undefined): Promise<ModuleCommandResult> => {
     hold(id)
     setSaid(current => (current?.id === id ? undefined : current))
     const answer = await pending
@@ -125,6 +125,7 @@ export function AutomationsPage({ projects }: UiPageProps) {
     letGo(id)
     const says = answered(answer)
     if (says) setSaid({ id, ...says })
+    return answer
   }
 
   /** Start one run of a row at once (`scheduler now`): its button says so until the run is started, or why none was. */
@@ -327,12 +328,14 @@ export function AutomationsPage({ projects }: UiPageProps) {
                                           </Button>
                                         </div>
                                       )}
-                                      <Switch
+                                      <SavedSwitch
                                         checked={switched[id] ?? scheduled.on}
                                         disabled={saving || down}
-                                        onCheckedChange={next => {
+                                        onSwitch={async next => {
                                           setSwitched(current => ({ ...current, [id]: next }))
-                                          void save(id, run(row.project, ['switch', scheduled.command, next ? 'on' : 'off']), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` })).then(() => setSwitched(({ [id]: _pressed, ...rest }) => rest))
+                                          const answer = await save(id, run(row.project, ['switch', scheduled.command, next ? 'on' : 'off']), answer => (answer.ok ? undefined : { failed: `The switch was not saved: ${answer.error}` }))
+                                          setSwitched(({ [id]: _pressed, ...rest }) => rest)
+                                          return answer
                                         }}
                                         aria-label={`Run ${title} by itself`}
                                         className={cn(!phone && 'ml-2')}

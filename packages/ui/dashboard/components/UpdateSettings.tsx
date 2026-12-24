@@ -28,6 +28,7 @@ import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
 import { cardSurface } from './ui/card.js'
 import { Input } from './ui/input.js'
+import type { SaveOutcome } from './ui/saved.js'
 import { Section } from './ui/section.js'
 import { Commit } from './Commit.js'
 import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
@@ -105,9 +106,10 @@ export function UpdateSettings() {
     await run(() => startOpenAgentUpdate(), 'It ended without a word.')
     await reload()
   }
-  const switchAuto = async (on: boolean): Promise<void> => {
-    await run(() => setUpdateAutomatically(on), 'It ended without a word.')
+  const switchAuto = async (on: boolean): Promise<SaveOutcome> => {
+    const outcome = await run(() => setUpdateAutomatically(on), 'It ended without a word.')
     await reloadAuto()
+    return outcome
   }
   const checkout = update.from === 'checkout'
   const branch = update.branch ?? 'main'
@@ -135,7 +137,7 @@ export function UpdateSettings() {
           }
           checked={auto}
           disabled={!owner || busy}
-          onChange={on => void switchAuto(on)}
+          onChange={switchAuto}
         />
       )}
       {list && list.changes.length > 0 && <Updates list={list} />}

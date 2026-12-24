@@ -55,7 +55,7 @@ export function NotificationSettings() {
             description={kindSaid(about, permission)}
             checked={kinds[kind]}
             dimmed={permission !== 'granted'}
-            onChange={on => void saving.run(() => switchKind(host, kind, on), 'Could not save that.')}
+            onChange={on => saving.run(() => switchKind(host, kind, on), 'Could not save that.')}
           />
         ))
       )}

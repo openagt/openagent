@@ -8,12 +8,14 @@ import {
   ModuleSlot,
   PanelGroup,
   Skeleton,
+  SavedMark,
   Slot,
   cn,
   formatDuration,
   formatResetDay,
   formatResetTooltip,
   useModuleHost,
+  useSaved,
   useViewsAt,
   type UiActionResult,
   type UiCardProps,
@@ -300,11 +302,12 @@ const OFFSET_WRITE_DELAY_MS = 500
  * snapped back after every keypress and each keypress recomputed from the same stale number:
  * twenty presses of the arrow key moved the limit by one. This keeps the person's value until the
  * module's read catches up with it, which is the point at which the two agree anyway. A save that
- * fails says why, and the handle follows the module's value again.
+ * fails says why, and the handle follows the module's value again; one that is stored says so (`justSaved`).
  */
-export function useSpendOffset(serverOffset: number | undefined, save: (offset: number) => Promise<UiActionResult>): [number | undefined, (offset: number) => void, string | undefined] {
+export function useSpendOffset(serverOffset: number | undefined, save: (offset: number) => Promise<UiActionResult>): [offset: number | undefined, setOffset: (offset: number) => void, error: string | undefined, justSaved: boolean] {
   const [local, setLocal] = useState(serverOffset)
   const [error, setError] = useState<string | undefined>()
+  const { saved, confirm, reset } = useSaved()
   // What we last wrote, while the read is still behind it. `null` means "follow the module".
   const pending = useRef<number | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -322,10 +325,11 @@ export function useSpendOffset(serverOffset: number | undefined, save: (offset: 
     (offset: number) => {
       setLocal(offset)
       setError(undefined)
+      reset()
       pending.current = offset
       clearTimeout(timer.current)
       timer.current = setTimeout(() => {
-        void save(offset).then(result => {
+        void confirm(save(offset)).then(result => {
           if (result.ok || pending.current !== offset) return
           pending.current = null
           setError(result.error)
@@ -334,6 +338,7 @@ export function useSpendOffset(serverOffset: number | undefined, save: (offset: 
       }, OFFSET_WRITE_DELAY_MS)
     },
     error,
+    saved,
   ]
 }
 
@@ -344,13 +349,13 @@ const Pool = createContext<{ rows: PoolRow[]; now: number } | null>(null)
  * The accounts: the one picked drawn as its week, with the line a module's usage line
  * (`usage.line`) puts on it, how far the line goes in a sentence (one with a month's limit alone
  * says it has no week instead), and each account a row with the line on its bar. The handle moves
- * the line on all of them; the module saves where it rests, and a save that failed is said under
- * the graph.
+ * the line on all of them; the module saves where it rests, and that it was saved, or why not, is
+ * said under the graph.
  */
 function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
   const data = useContext(Pool)
   const [picked, setPicked] = useState<string | undefined>()
-  const [offset, setOffset, error] = useSpendOffset(saved, points => onChangeOffset?.(points) ?? Promise.resolve({ ok: true }))
+  const [offset, setOffset, error, justSaved] = useSpendOffset(saved, points => onChangeOffset?.(points) ?? Promise.resolve({ ok: true }))
   if (!data) return null
   const { rows, now } = data
   // The one runs take first, until a row is pressed.
@@ -366,6 +371,7 @@ function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onCh
         <p className="text-xs text-muted-foreground">
           Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of this account.
           {onChangeOffset && ' Drag to change.'}
+          {justSaved && <SavedMark className="ml-2 align-bottom" />}
         </p>
       )}
       {error && (
