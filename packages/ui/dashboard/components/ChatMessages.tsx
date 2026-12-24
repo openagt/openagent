@@ -1,14 +1,13 @@
 import type { By, ChoiceRequest, GivenItem, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Check, CircleX, Copy, ListTodo, PencilLine, TriangleAlert } from 'lucide-react'
+import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useFileStore, useImageStore } from '../lib/box-attachments.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import { formatClock } from '../lib/format-date.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import type { UiPromptCard as NewsItem } from '@openagt/hooks/ui'
-import type { SchedulerNews } from '../lib/scheduler-message.js'
+import type { UiPromptCard, UiPromptCards } from '@openagt/hooks/ui'
 import { pathsIn, useFileNames } from '../lib/use-file-names.js'
 import { inPlace } from '../lib/in-place.js'
 import { capitalized, cn } from '../lib/utils.js'
@@ -16,7 +15,6 @@ import { onKept } from '../rpc/reads.js'
 import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
-import { GitHubMark } from './TeamSignIn.js'
 import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
 import { Dialog } from './ui/dialog.js'
 
@@ -598,31 +596,28 @@ function SentWords({ text }: { text: string }) {
 /** The text the agent was sent, whole. */
 const sentText = (sent: SentPrompt): string => [...(sent.words !== undefined ? [sent.words] : []), ...sent.injected.map(part => part.text)].join('\n\n')
 
-// The scheduler's message: a comment, a red check, a conflict or a new issue from GitHub, as it started the session,
-// went on with an ended one, or was handed to one at work. In its bubble each thing it brought
-// (`news`), a thin line between two: a small grey line of who, what and where, the place a link, then their words;
-// GitHub's red checks and conflict of a thread under one line, each with its red or yellow mark. The queue's entry a
-// session works stands the same way, under "From the queue"; what another automation's check listed (the tickets
-// /plan-tickets queues a plan for), under a line saying what the list is, each entry on its own line.
+// The scheduler's message, as it started the session, went on with an ended one, or was handed to one at work. In its
+// bubble each thing it brought, as the module whose automation sent it says (`news`, its `chat.promptCards`), a thin line
+// between two: a card's small grey heading, its mark or picture before it, then its words, its lines and its small note.
 // What was written for the agent around them is not in the bubble. Under it one line says the scheduler ran its
 // automation's command (`command`, without its slash), or started the session with it (`started`), "Scheduler" alone
 // for a message of no command; a press on it opens the whole text the agent was sent (`sent`), and its time shows
-// beside it on hover. A text not read as such things is shown as it was sent (`text`); none when it is the command.
-// Words the agent was handed before and has not cleared, said again as its ended session is woken for them, are not in
-// the bubble: the session's Owed on GitHub list names them. A wake for them alone has no bubble, and its line says so:
-// "Scheduler reminded about a comment still owed".
+// beside it on hover. A text no module shows as cards is shown as it was sent (`text`); none when it is the command.
+// A message its module gives no card for has no bubble, and its line says what the module says the scheduler did
+// (`news.did`): "Scheduler reminded about a comment still owed".
 
-export function SchedulerMessage({ news, text, sent, command, projectId, at, started, fresh = false }: { news: SchedulerNews | undefined; text: string; sent: SentPrompt | undefined; command: string | undefined; projectId?: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
+export function SchedulerMessage({ news, text, sent, command, projectId, at, started, fresh = false }: { news: UiPromptCards | undefined; text: string; sent: SentPrompt | undefined; command: string | undefined; projectId?: string | undefined; at?: string | undefined; started: boolean; fresh?: boolean }) {
   const [open, setOpen] = useState<Opened>()
   const press = (panel: Opened) => () => setOpen(now => (now === panel ? undefined : panel))
-  const items = news?.items.filter(item => item.kind !== 'owed') ?? []
-  const owed = (news?.items.length ?? 0) - items.length
+  const cards = news?.cards ?? []
   return (
     <div className={`group/prompt flex min-w-0 flex-1 flex-col items-end font-sans text-foreground ${fresh ? 'bubble-in' : ''}`}>
       {news !== undefined ? (
-        items.length > 0 && (
+        cards.length > 0 && (
           <div role="group" aria-label="Message from the scheduler" className="flex max-w-[85%] min-w-0 flex-col divide-y divide-border rounded-lg bg-(--sent) px-4">
-            {items.map((item, at) => (item.kind === 'queued' ? <QueuedItemView key={at} item={item} projectId={projectId} /> : item.kind === 'listed' ? <ListedItemView key={at} item={item} projectId={projectId} /> : <NewsItemView key={at} item={item} />))}
+            {cards.map((card, at) => (
+              <PromptCard key={at} card={card} projectId={projectId} />
+            ))}
           </div>
         )
       ) : (
@@ -640,8 +635,8 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
         </div>
         <button type="button" onClick={press('sent')} aria-expanded={open === 'sent'} title="The whole text the agent was sent" className="flex items-center gap-1.5 text-xs whitespace-nowrap hover:text-foreground">
           <CalendarClock aria-hidden className="size-3.5 shrink-0" />
-          {news !== undefined && items.length === 0 ? (
-            <span>Scheduler reminded about {owed === 1 ? 'a comment' : `${owed} comments`} still owed</span>
+          {cards.length === 0 && news?.did !== undefined ? (
+            <span>Scheduler {news.did}</span>
           ) : (
             <span>
               {started ? 'Scheduler started this session' : 'Scheduler'}
@@ -664,56 +659,33 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
   )
 }
 
-/** One thing the scheduler brought: its small grey line, then its words. */
-function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queued' | 'listed' }> }) {
-  const place = item.place.url ? (
-    <a href={item.place.url} target="_blank" rel="noreferrer" title={item.place.path} className="min-w-0 truncate hover:text-foreground hover:underline">
-      {item.place.label}
-    </a>
-  ) : (
-    <span className="min-w-0 truncate" title={item.place.path}>
-      {item.place.label}
-    </span>
-  )
-  const body = item.kind === 'comment' ? item.body : item.kind === 'pushed' ? `[${item.sha}](${item.url}) ${item.headline}` : undefined
+/** One card of the scheduler's message: its small grey heading, its mark or picture before it and its place after it, then its words, its marked lines, its entries and its small note. */
+function PromptCard({ card, projectId }: { card: UiPromptCard; projectId: string | undefined }) {
+  const Icon = card.icon
+  const place = card.place
   return (
     <div className="py-3">
       <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        {item.kind === 'github' || item.kind === 'changed' || (item.kind === 'merged' && item.login === undefined) ? (
-          <>
-            <GitHubMark className="size-4 shrink-0" />
-            <span className="shrink-0">{item.kind === 'changed' ? 'Changed on GitHub ·' : item.kind === 'merged' ? 'Merged on GitHub ·' : 'GitHub'}</span>
-          </>
-        ) : item.kind === 'merged' ? (
-          <>
-            <img src={`https://github.com/${item.login}.png?size=32`} alt="" className="size-4 shrink-0 rounded-full" />
-            <span className="shrink-0">@{item.login} merged</span>
-          </>
-        ) : (
-          <>
-            <img src={`https://github.com/${item.login}.png?size=32`} alt="" className="size-4 shrink-0 rounded-full" />
-            <span className="shrink-0">
-              @{item.login} {item.kind === 'pushed' ? 'pushed to' : item.kind === 'issue' ? 'opened' : item.did}
+        {card.image !== undefined ? <img src={card.image} alt="" className="size-4 shrink-0 rounded-full" /> : Icon !== undefined && <Icon aria-hidden className="size-4 shrink-0" />}
+        <span className="shrink-0">{card.heading}</span>
+        {place !== undefined &&
+          (place.url !== undefined ? (
+            <a href={place.url} target="_blank" rel="noreferrer" title={place.hint} className="min-w-0 truncate hover:text-foreground hover:underline">
+              {place.label}
+            </a>
+          ) : (
+            <span className="min-w-0 truncate" title={place.hint}>
+              {place.label}
             </span>
-          </>
-        )}
-        {place}
+          ))}
       </div>
-      {body !== undefined && body !== '' && <NewsWords text={body} />}
-      {/* An issue's title, as GitHub shows it: plain words. */}
-      {(item.kind === 'issue' || item.kind === 'changed' || item.kind === 'merged') && <div className="mt-1 text-chat [overflow-wrap:anywhere]">{item.title}</div>}
-      {item.kind === 'merged' &&
-        item.tickets.map((ticket, at) => (
-          <div key={at} className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-            Closes the ticket {ticket}
-          </div>
-        ))}
-      {item.kind === 'github' && (
+      {card.body !== undefined && card.body !== '' && <CardWords text={card.body} />}
+      {card.lines !== undefined && card.lines.length > 0 && (
         <ul className="mt-1 flex flex-col gap-0.5">
-          {item.lines.map((line, at) => (
+          {card.lines.map((line, at) => (
             <li key={at} className="flex items-start gap-1.5">
-              {/* A red check is red, a conflict yellow: centered on the first line of its words, a line of the chat's text (`1lh` of its size, not of the bubble's small one). */}
-              <span className="flex h-[1lh] shrink-0 items-center text-chat">{line.what === 'check' ? <CircleX aria-label="Failed" className="size-3.5 text-danger" /> : <TriangleAlert aria-label="Conflict" className="size-3.5 text-warning" />}</span>
+              {/* The mark, centered on the first line of its words, a line of the chat's text (`1lh` of its size, not of the bubble's small one). */}
+              {line.mark !== undefined && <span className="flex h-[1lh] shrink-0 items-center text-chat">{line.mark === 'danger' ? <CircleX aria-hidden className="size-3.5 text-danger" /> : <TriangleAlert aria-hidden className="size-3.5 text-warning" />}</span>}
               <div className="min-w-0 [overflow-wrap:anywhere]">
                 <Markdown text={line.text} />
               </div>
@@ -721,6 +693,12 @@ function NewsItemView({ item }: { item: Exclude<NewsItem, { kind: 'owed' | 'queu
           ))}
         </ul>
       )}
+      {card.entries !== undefined && card.entries.length > 0 && (
+        <div className="mt-1 flex flex-col gap-0.5">
+          <EntryTitles entries={card.entries} projectId={projectId} />
+        </div>
+      )}
+      {card.note !== undefined && <div className="mt-0.5 text-xs whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{card.note}</div>}
     </div>
   )
 }
@@ -733,9 +711,9 @@ const QUEUED_LINK = /^\[([^\]]+)\]\(([^)\s]+)\)/
  * the page that shows the file it names calls it (a ticket's title), else its words. A link to that page, or to the
  * address it was queued with.
  */
-function EntryTitles({ entries, projectId, remember }: { entries: readonly string[]; projectId: string | undefined; remember: string }) {
+function EntryTitles({ entries, projectId }: { entries: readonly string[]; projectId: string | undefined }) {
   const paths = entries.map(pathsIn)
-  const names = useFileNames(projectId !== undefined ? [{ projectId, paths: [...new Set(paths.flat())] }] : [], remember)
+  const names = useFileNames(projectId !== undefined ? [{ projectId, paths: [...new Set(paths.flat())] }] : [], 'chat:entries')
   return entries.map((entry, at) => {
     const link = QUEUED_LINK.exec(entry)
     const named = projectId !== undefined ? paths[at]!.map(path => names(projectId, path)).find(name => name !== undefined) : undefined
@@ -759,42 +737,8 @@ function EntryTitles({ entries, projectId, remember }: { entries: readonly strin
   })
 }
 
-/** The queue's entry the session works, by its title ({@link EntryTitles}). Under it, how many more entries wait. */
-function QueuedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'queued' }>; projectId: string | undefined }) {
-  return (
-    <div className="py-3">
-      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <ListTodo aria-hidden className="size-4 shrink-0" />
-        From the queue
-      </div>
-      <EntryTitles entries={[item.entry]} projectId={projectId} remember="chat:queued" />
-      {(item.more > 0 || item.shortened) && (
-        <div className="mt-0.5 text-xs text-muted-foreground">
-          {item.shortened ? 'More wait' : item.more === 1 ? '1 more waits' : `${item.more} more wait`} in the queue
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** What another automation's check listed: a line saying what the list is, then each entry by its title ({@link EntryTitles}). */
-function ListedItemView({ item, projectId }: { item: Extract<NewsItem, { kind: 'listed' }>; projectId: string | undefined }) {
-  return (
-    <div className="py-3">
-      <div className="mb-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <ListTodo aria-hidden className="size-4 shrink-0" />
-        {item.what}
-      </div>
-      <div className="flex flex-col gap-0.5">
-        <EntryTitles entries={item.entries} projectId={projectId} remember="chat:listed" />
-      </div>
-      {item.shortened && <div className="mt-0.5 text-xs text-muted-foreground">More were listed</div>}
-    </div>
-  )
-}
-
-/** A thing's words, as Markdown: a long one cut short, with "Show more" under it, as the person's message is. */
-function NewsWords({ text }: { text: string }) {
+/** A card's words, as Markdown: a long one cut short, with "Show more" under it, as the person's message is. */
+function CardWords({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   const tall = isTall(text)
   return (

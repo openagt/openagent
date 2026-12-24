@@ -1,5 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
-import type { OptionPlaces, UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
+import type { OptionPlaces, UiPrompt, UiPromptCards } from '@openagt/hooks/ui'
+import { ListTodo } from 'lucide-react'
 import { fromScheduler } from './who-acted.js'
 
 // What the scheduler's message says, read back from the text it sent the agent, so the chat shows each thing it brought on
@@ -8,11 +9,6 @@ import { fromScheduler } from './who-acted.js'
 // module whose automation it is shows as cards (`chat.promptCards`): github-auto-reply's `reply`, Tickets'
 // `update-tickets`, Queue's `work-queue`. An output no module shows as cards is shown as it was sent, but a JSON list of texts, which any automation's check may print (a person's own):
 // the chat says it is a list, then each entry.
-
-/** What a message of the scheduler's brought, as its text says. */
-export interface SchedulerNews {
-  items: UiPromptCard[]
-}
 
 /** A module that shows its automations' prompts as cards (`chat.promptCards`). */
 export type PromptCards = OptionPlaces['chat.promptCards']
@@ -34,7 +30,7 @@ function printedIn(sent: string): string {
  * a new session's by what its check found, a session it went on with by its prompt, a working one by the message it was
  * handed.
  */
-export function schedulerNews(e: RunEvent, readers: readonly PromptCards[]): SchedulerNews | undefined {
+export function schedulerNews(e: RunEvent, readers: readonly PromptCards[]): UiPromptCards | undefined {
   if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered') || !fromScheduler(e)) return undefined
   const row = schedulerRow(e)
   if (row === undefined) return undefined
@@ -43,21 +39,20 @@ export function schedulerNews(e: RunEvent, readers: readonly PromptCards[]): Sch
   const cut = CUT.test(sent)
   const printed = cut ? sent.replace(CUT, '') : sent
   const prompt: UiPrompt = { text: printed, automation: row, ...(cut ? { shortened: true as const } : {}) }
-  const items = cardsOf(prompt, readers) ?? listed(printed, cut)
-  return items !== undefined && items.length > 0 ? { items } : undefined
+  return cardsOf(prompt, readers) ?? listed(printed, cut)
 }
 
-/** The cards of the first module of `readers` that shows `prompt` as cards. */
-function cardsOf(prompt: UiPrompt, readers: readonly PromptCards[]): UiPromptCard[] | undefined {
+/** `prompt` as the first module of `readers` that shows it as cards does: its cards, or what it says the sender did. */
+function cardsOf(prompt: UiPrompt, readers: readonly PromptCards[]): UiPromptCards | undefined {
   for (const reader of readers) {
-    const cards = reader.cards(prompt)
-    if (cards !== undefined && cards.length > 0) return cards
+    const read = reader.cards(prompt)
+    if (read !== undefined && (read.cards.length > 0 || read.did !== undefined)) return read
   }
   return undefined
 }
 
 /** What a check of no module's printed, when it is a JSON list of texts: the list, and its entries; one cut after a whole line is closed where it was cut. */
-function listed(printed: string, cut: boolean): UiPromptCard[] | undefined {
+function listed(printed: string, cut: boolean): UiPromptCards | undefined {
   let value: unknown
   try {
     value = JSON.parse(cut ? `${printed.trimEnd().replace(/,$/, '')}]` : printed)
@@ -66,7 +61,7 @@ function listed(printed: string, cut: boolean): UiPromptCard[] | undefined {
   }
   if (!Array.isArray(value) || !value.every(entry => typeof entry === 'string')) return undefined
   const entries = (value as string[]).map(entry => entry.trim()).filter(entry => entry !== '')
-  return entries.length > 0 ? [{ kind: 'listed', what: 'Listed by its check', entries, ...(cut ? { shortened: true as const } : {}) }] : undefined
+  return entries.length > 0 ? { cards: [{ icon: ListTodo, heading: 'Listed by its check', entries, ...(cut ? { note: 'More were listed' } : {}) }] } : undefined
 }
 
 /**

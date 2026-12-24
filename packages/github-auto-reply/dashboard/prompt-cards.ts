@@ -3,9 +3,47 @@
 // thread's head, `New on your pull request #2618 (<url>):`, then one item a line, `- @suleimansh commented (<url>):` and the
 // comment's words under it; a thread's red checks and conflict together, as GitHub's. Under `On GitHub, you were handed these
 // and have not cleared them:`, the words an ended session is woken for, which it was handed before
-// (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: the chat says how many, no more, as the session's Owed on
-// GitHub list names them. An output read as no such thing is shown as text.
-import type { UiPrompt, UiPromptCard, UiPromptCardPlace } from '@openagt/hooks/ui'
+// (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: no card, and a prompt of them alone says how many under
+// it, no more, as the session's Owed on GitHub list names them. An output read as no such thing is shown as text.
+import type { UiPrompt, UiPromptCard, UiPromptCardLine, UiPromptCards } from '@openagt/hooks/ui'
+import { GitHubMark } from './GitHubMark.js'
+
+/** Where a thing is: a pull request, an issue or a discussion by its number, or a file and its line; its address, and a line comment's whole path. */
+interface Place {
+  label: string
+  url: string
+  path?: string
+}
+
+/** One thing reply's prompt brought, as its lines say it. */
+type Thing =
+  /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
+  | { kind: 'comment'; login: string; did: string; place: Place; body: string }
+  /** A new issue: who opened it, and its title. */
+  | { kind: 'issue'; login: string; place: Place; title: string }
+  /** Commits someone pushed to the agent's pull request. */
+  | { kind: 'pushed'; login: string; place: Place; sha: string; headline: string; url: string }
+  /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, on one card. */
+  | { kind: 'github'; place: Place; lines: UiPromptCardLine[] }
+  /** Words the agent was handed before and has not cleared: no card. */
+  | { kind: 'owed' }
+
+/** `text` as Markdown shows it word for word: its marks are no Markdown. */
+const plain = (text: string): string => text.replace(/[\\`*_{}[\]<>#~|]/g, '\\$&').replace(/^(\s*)([-+>])/gm, '$1\\$2').replace(/^(\s*\d+)([.)])/gm, '$1\\$2')
+
+/** Someone's picture on GitHub, by their login. */
+const avatar = (login: string): string => `https://github.com/${login}.png?size=32`
+
+/** A thing as the card the chat draws: who did what and where, then their words. */
+function card(thing: Exclude<Thing, { kind: 'owed' }>): UiPromptCard {
+  const { label, url, path } = thing.place
+  const place = { label, url, ...(path !== undefined ? { hint: path } : {}) }
+  if (thing.kind === 'github') return { icon: GitHubMark, heading: 'GitHub', place, lines: thing.lines }
+  const who = { image: avatar(thing.login), place }
+  if (thing.kind === 'comment') return { ...who, heading: `@${thing.login} ${thing.did}`, body: thing.body }
+  if (thing.kind === 'issue') return { ...who, heading: `@${thing.login} opened`, body: plain(thing.title) }
+  return { ...who, heading: `@${thing.login} pushed to`, body: `[${thing.sha}](${thing.url}) ${thing.headline}` }
+}
 
 /** A thread's head: `New on your pull request #2618 (<url>):`, `On issue #7 (<url>), closed, since your last turn began:`, `You are called on issue #7 (<url>), "Title":`. */
 const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue|discussion) #(\d+) \((\S+)\).*:$/
@@ -32,7 +70,7 @@ const CONFLICT = /^- It conflicts with (.+), which moved since\.$/
 const OWED = new RegExp(String.raw`^- @${LOGIN} (on|reviewed|requested changes on|opened) #\d+(?:, (.+?))?: `)
 
 /** What a line comment's place says, `src/a.ts line 12`: the file by its name, and its line. */
-function lineCommentPlace(where: string, url: string): UiPromptCardPlace {
+function lineCommentPlace(where: string, url: string): Place {
   const [, path, line] = /^(.+?)(?: line (\d+))?$/.exec(where)!
   const file = path!.split('/').at(-1)!
   return { label: line !== undefined ? `${file}:${line}` : file, url, path: path! }
@@ -44,14 +82,14 @@ const threadLabel = (kind: string, number: string): string => `${kind === 'pull 
 const check = (name: string, url: string): string => (/^https?:\/\//.test(url) ? `[${name.replace(/[[\]]/g, '\\$&')}](${url})` : `"${name}"`)
 
 /**
- * The reply automation's prompt as cards: its thread heads, each with the cards under it, and the new issues. Undefined for
- * another prompt, or when any of it is not such a card, the agent's own lines after commits aside: the prompt then shows as
- * text.
+ * The reply automation's prompt as cards: its thread heads, each with the cards under it, and the new issues; one of owed
+ * words alone has no card, and says how many are owed. Undefined for another prompt, or when any of it is not such a
+ * thing, the agent's own lines after commits aside: the prompt then shows as text.
  */
-export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCard[] | undefined {
+export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCards | undefined {
   if (automation?.split(' ')[0] !== 'reply') return undefined
-  const items: UiPromptCard[] = []
-  let thread: { label: string; url: string } | undefined
+  const items: Thing[] = []
+  let thread: Place | undefined
   let reminder = false
   // The words being read, line by line, until the next item.
   let words: string[] | undefined
@@ -89,7 +127,7 @@ export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCar
     }
     const item = reminder ? owedItem(line) : thread !== undefined ? threadItem(line, thread) : undefined
     // What GitHub says of a thread in one message is one item: its lines go under the first.
-    const github = item?.kind === 'github' ? items.find((one): one is Extract<UiPromptCard, { kind: 'github' }> => one.kind === 'github' && one.place.url === item.place.url) : undefined
+    const github = item?.kind === 'github' ? items.find((one): one is Extract<Thing, { kind: 'github' }> => one.kind === 'github' && one.place.url === item.place.url) : undefined
     if (item?.kind === 'github' && github !== undefined) {
       close()
       github.lines.push(...item.lines)
@@ -106,11 +144,14 @@ export function replyCards({ text: printed, automation }: UiPrompt): UiPromptCar
     else if (line.trim() !== '') return undefined
   }
   close()
-  return items.length > 0 ? items : undefined
+  if (items.length === 0) return undefined
+  const cards = items.filter(item => item.kind !== 'owed').map(card)
+  const owed = items.length - cards.length
+  return { cards, ...(cards.length === 0 ? { did: `reminded about ${owed === 1 ? 'a comment' : `${owed} comments`} still owed` } : {}) }
 }
 
 /** One item's head line under a thread's head. */
-function threadItem(line: string, thread: { label: string; url: string }): UiPromptCard | undefined {
+function threadItem(line: string, thread: Place): Thing | undefined {
   const said = WORDS.exec(line)
   if (said) return { kind: 'comment', login: said[1]!, did: said[2] === 'opened it' ? 'opened' : said[2]!, place: { label: thread.label, url: said[3]! }, body: '' }
   const onLine = LINE_COMMENT.exec(line)
@@ -118,13 +159,13 @@ function threadItem(line: string, thread: { label: string; url: string }): UiPro
   const pushed = PUSHED.exec(line)
   if (pushed) return { kind: 'pushed', login: pushed[1]!, place: thread, sha: pushed[2]!, headline: pushed[3]!, url: pushed[4]! }
   const one = CHECK.exec(line)
-  if (one) return { kind: 'github', place: thread, lines: [{ what: 'check', text: `The check ${check(one[1]!, one[2]!)} failed.` }] }
+  if (one) return { kind: 'github', place: thread, lines: [{ mark: 'danger', text: `The check ${check(one[1]!, one[2]!)} failed.` }] }
   const checks = CHECKS.exec(line)
-  if (checks) return { kind: 'github', place: thread, lines: [{ what: 'check', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
+  if (checks) return { kind: 'github', place: thread, lines: [{ mark: 'danger', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
   const conflict = CONFLICT.exec(line)
-  if (conflict) return { kind: 'github', place: thread, lines: [{ what: 'conflict', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
+  if (conflict) return { kind: 'github', place: thread, lines: [{ mark: 'warning', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
   return undefined
 }
 
 /** A comment of the reminder, its words after it on the line. */
-const owedItem = (line: string): UiPromptCard | undefined => (OWED.test(line) ? { kind: 'owed' } : undefined)
+const owedItem = (line: string): Thing | undefined => (OWED.test(line) ? { kind: 'owed' } : undefined)
