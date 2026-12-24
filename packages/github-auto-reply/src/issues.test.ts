@@ -28,7 +28,7 @@ test("a new issue is told as what its run is for, with who opened it; only someo
   ])
 })
 
-test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent's account opened or an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered", () => {
+test("left out: opened before the row was switched on, one a run is for, one that calls the agent, one an agent answered, one a maintainer commented on, an outsider's; a person's issue with an agent's mark in its body is answered, and so is one an agent's account opened (#3093)", () => {
   const issues = [
     issue(1),
     issue(2, { createdAt: '2026-12-08T15:59:00Z' }),
@@ -39,6 +39,8 @@ test("left out: opened before the row was switched on, one a run is for, one tha
     issue(6, { body: 'Found by a run.\n\n<!-- openagent -->' }),
     issue(14, { body: 'The 🤖 header overlaps the title.' }),
     issue(7, { author: { login: 'octo-agent' } }),
+    // An agent's account that cannot write to the project opens an outsider's issue.
+    issue(15, { author: { login: 'octo-agent' }, authorAssociation: 'NONE' }),
     issue(8, { comments: { nodes: [comment('octo-agent', 'Fixing this now.\n\n<!-- openagent -->')] } }),
     issue(11, { comments: { nodes: [comment('rom', 'Known, see #3.', 'OWNER')] } }),
     // An outsider's issue, its /agent too, starts nothing: a maintainer calls the agent there.
@@ -46,7 +48,9 @@ test("left out: opened before the row was switched on, one a run is for, one tha
     // Someone else's comment takes nothing.
     issue(13, { comments: { nodes: [comment('eve', 'Same here.')] } }),
   ]
-  assert.deepEqual(numbers(newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])), [1, 6, 14, 13])
+  const found = newIssues(answer(issues), [forIssue(3)], SINCE, ['octo-agent'])
+  assert.deepEqual(numbers(found), [1, 6, 14, 7, 13])
+  assert.deepEqual(found.find(one => one.for.endsWith('/7'))?.text, 'A new issue: #7, "Issue 7" (https://github.com/o/r/issues/7), opened by @octo-agent, one of OpenAgent\'s accounts, which can write to the project.')
 })
 
 test("whoever opened an issue adding to it in a comment takes nothing: it is answered, as #2848 was not (#2877); their comment that calls the agent, or another maintainer's, leaves it out", () => {
@@ -73,7 +77,7 @@ test("a maintainer's @ of a person's own account calls nobody, even when OpenAge
   assert.deepEqual(numbers(newIssues(answer(issues), [], SINCE, ['suleimansh', 'suleimansh-agent'], ['SuleimanSh'])), [1, 4])
 })
 
-test("a report posted from the dashboard as an agent's account for a person is that person's issue (#2973): their comments are more of it, their 👀 takes nothing; one with no reporter, or naming an agent, is the agent's and left out", () => {
+test("a report posted from the dashboard as an agent's account for a person is that person's issue (#2973): their comments are more of it, their 👀 takes nothing; one with no reporter, or naming an agent, is the agent's own (#3093)", () => {
   const reported = (number: number, line: string, over: Record<string, unknown> = {}) =>
     issue(number, { author: { login: 'suleimansh-agent' }, authorAssociation: 'COLLABORATOR', body: `${line}\n\nThe warning only says to run a command.\n\n<sub>Page \`/settings/safe\`</sub>`, ...over })
   const by = "_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._"
@@ -88,7 +92,9 @@ test("a report posted from the dashboard as an agent's account for a person is t
     reported(7, by, { comments: { nodes: [comment('rom', 'Known, see #3.', 'MEMBER')] } }),
   ]
   const found = newIssues(answer(issues), [], SINCE, ['suleimansh-agent', 'octo-agent'])
-  assert.deepEqual(numbers(found), [1, 2, 6])
+  // #4 names an agent with its @: a call, which the calls' look answers.
+  assert.deepEqual(numbers(found), [1, 2, 3, 5, 6])
+  assert.deepEqual([3, 5].map(n => found.find(one => one.for.endsWith(`/${n}`))?.by), ['suleimansh-agent', 'suleimansh-agent'])
   assert.deepEqual(found[0], {
     for: 'https://github.com/o/r/issues/1',
     text: `A new issue: #1, "Issue 1" (https://github.com/o/r/issues/1), reported from OpenAgent's dashboard by @suleimansh, who can write to the project, and posted as @suleimansh-agent.`,
@@ -96,7 +102,7 @@ test("a report posted from the dashboard as an agent's account for a person is t
     comments: [],
     reported: true,
   })
-  assert.deepEqual(found[1]!.by, 'eve')
+  assert.deepEqual(found.find(one => one.for.endsWith('/2'))?.by, 'eve')
   // A person who writes the line in their own issue opens it as themselves: it is theirs.
   assert.deepEqual(newIssues(answer([issue(8, { body: by })]), [], SINCE, ['suleimansh-agent']).map(one => one.by), ['dani'])
 })
@@ -347,4 +353,16 @@ test('a run started for an issue is assigned to it while it works, a new issue i
   ]
   assert.deepEqual(runsOnIssues(cards), assigned)
   assert.deepEqual(await listRunsOnIssues('/p', async () => cards), assigned, 'the runs of the project, as read')
+})
+
+test("an issue an agent's account opened starts a run as that account, none of the people's guest (#3093)", async () => {
+  const found = await listNewIssues('/repo', {
+    since: SINCE,
+    gh: async args => (args[1] === 'graphql' ? JSON.stringify(answer([issue(1, { author: { login: 'Brillout-Agent' } })])) : 'HTTP/2.0 200 OK\n\n[]'),
+    runs: async () => [],
+    agents: () => ['brillout-agent'],
+    people: async () => ['brillout'],
+    calledAs: async () => 'someone-else',
+  })
+  assert.deepEqual(found.map(({ by, gitAccount, guest }) => ({ by, gitAccount, guest })), [{ by: 'Brillout-Agent', gitAccount: 'brillout-agent', guest: undefined }])
 })
