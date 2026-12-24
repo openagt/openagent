@@ -23,10 +23,11 @@ import { calledHere, runsHere } from './accounts-here.js'
  *
  * Three reactions, the same on every comment and new issue an agent is handed (#2829):
  * - 👀: OpenAgent saw it. Its checks put it, as they first tell or hand it (here, and `issues.ts`);
- * - 🚀: an agent works on it, whatever its answer turns out to be. The agent puts it, before it starts
- *   on it (`working`);
- * - ❤️: an agent read it and leaves it with no answer: it needs none (thanks, "ok"), or is not for the
- *   agent. The agent puts it as it clears it (`left`), as only it can tell such a one.
+ * - 🚀: an agent works on it, whatever its answer turns out to be, and also with none: an "ok" to its
+ *   plan is one it acts on (#3143: Rom's got ❤️ while its agent built the plan). The agent puts it,
+ *   before it starts on it (`working`);
+ * - ❤️: an agent read it, and it changes nothing in what the agent does and needs no answer (thanks), or
+ *   is not for the agent. The agent puts it as it clears it (`left`), as only it can tell such a one.
  * Each one an agent owes ends with one of the two, so a 👀 alone says it waits for an agent (#3127:
  * Rom's "ok" on a merged pull request's issue kept its 👀 alone, and looked missed).
  *
@@ -1159,7 +1160,7 @@ export interface Accounts {
  * one it leaves it clears, with its ❤️ (#2770, #3127).
  */
 export const MAYBE_NOT_FOR_YOU =
-  'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply: `github-auto-reply left <its address>`, which puts ❤️ on it and clears it; when none is for you, leave them so and end your turn.'
+  'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. One that agrees to your plan ("ok") or settles a choice of yours is for you: put 🚀 on it (`github-auto-reply working <its address>`) and act on it, also when you have no reply to write. Leave one that is not for you, or that changes nothing in what you do and needs no answer, with no reply: `github-auto-reply left <its address>`, which puts ❤️ on it and clears it; when none is for you, leave them so and end your turn.'
 
 /** What a run is told after a thread's own text as someone edited it: it may have answered the one before, and the thread's 👀 is from before the edit. */
 export const EDITED_TEXT =
@@ -1758,7 +1759,7 @@ export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
 }
 
-/** The gh command line of the ❤️ of whoever runs it on the words `id`, by GitHub's id: an agent read them and leaves them with no answer. */
+/** The gh command line of the ❤️ of whoever runs it on the words `id`, by GitHub's id: an agent read them, and they change nothing in what it does and need no answer, or are not for it. */
 export function leftArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: HEART }) { clientMutationId } }`]
 }
