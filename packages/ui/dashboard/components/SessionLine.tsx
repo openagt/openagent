@@ -4,7 +4,7 @@ import { LiveRow } from './ToolCalls.js'
 
 /** What was set up for the agent before it read its prompt, as its card says it. */
 export type SessionSetup = { [K in 'workspace' | 'branch' | 'driver']?: AgentMeta[K] | undefined } & {
-  /** True for an agent that runs elsewhere (a CI runner, Claude Code on the web): no checkout is made for it on this machine. */
+  /** True for an agent that runs elsewhere (a CI runner): no checkout is made for it on this machine. */
   elsewhere?: boolean | undefined
 }
 

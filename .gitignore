@@ -15,7 +15,3 @@ dist-test/
 
 # Test output
 test-results/
-
-# The workflow a project adds to run its runs on GitHub Actions is this repository's own; the host's
-# build copies it in, so its npm package ships it
-packages/host-github-actions/workflow.yml

@@ -438,7 +438,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
 describe("a strip above the chat, a module's word on the run (#2394)", () => {
   const Notice = ({ agentId, working, host }: UiChatPartProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
   const withNotice = (ui: ReactNode, projects = ['p1']) => {
-    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@openagt/host-github-actions', projects }] } })
+    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@openagt/host-elsewhere', projects }] } })
     return <ModulesContext.Provider value={modules}>{ui}</ModulesContext.Provider>
   }
 
