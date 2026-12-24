@@ -5,7 +5,7 @@
 // and have not cleared them:`, the words an ended session is woken for, which it was handed before
 // (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: no card, and a prompt of them alone says how many under
 // it, no more, as the session's Owed on GitHub list names them. An output read as no such thing is shown as text.
-import type { UiPrompt, UiPromptCard, UiPromptCards } from '@openagt/hooks/ui'
+import type { UiPrompt, UiPromptCard, UiPromptCardLine, UiPromptCards } from '@openagt/hooks/ui'
 import { GitHubMark } from './GitHubMark.js'
 
 /** Where a thing is: a pull request, an issue or a discussion by its number, or a file and its line; its address, and a line comment's whole path. */
@@ -24,7 +24,7 @@ type Thing =
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: Place; sha: string; headline: string; url: string }
   /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, on one card. */
-  | { kind: 'github'; place: Place; lines: string[] }
+  | { kind: 'github'; place: Place; lines: UiPromptCardLine[] }
   /** Words the agent was handed before and has not cleared: no card. */
   | { kind: 'owed' }
 
@@ -38,7 +38,7 @@ const avatar = (login: string): string => `https://github.com/${login}.png?size=
 function card(thing: Exclude<Thing, { kind: 'owed' }>): UiPromptCard {
   const { label, url, path } = thing.place
   const place = { label, url, ...(path !== undefined ? { hint: path } : {}) }
-  if (thing.kind === 'github') return { icon: GitHubMark, heading: 'GitHub', place, body: thing.lines.join('  \n') }
+  if (thing.kind === 'github') return { icon: GitHubMark, heading: 'GitHub', place, lines: thing.lines }
   const who = { image: avatar(thing.login), place }
   if (thing.kind === 'comment') return { ...who, heading: `@${thing.login} ${thing.did}`, body: thing.body }
   if (thing.kind === 'issue') return { ...who, heading: `@${thing.login} opened`, body: plain(thing.title) }
@@ -77,10 +77,6 @@ function lineCommentPlace(where: string, url: string): Place {
 }
 
 const threadLabel = (kind: string, number: string): string => `${kind === 'pull request' ? 'PR' : kind} #${number}`
-
-/** The marks before a line of what GitHub says: a check that failed, a conflict. */
-const FAILED = '❌'
-const CONFLICTS = '⚠️'
 
 /** A check by its name, a link to its page when it has one (GitHub may give none: `no link`). */
 const check = (name: string, url: string): string => (/^https?:\/\//.test(url) ? `[${name.replace(/[[\]]/g, '\\$&')}](${url})` : `"${name}"`)
@@ -163,11 +159,11 @@ function threadItem(line: string, thread: Place): Thing | undefined {
   const pushed = PUSHED.exec(line)
   if (pushed) return { kind: 'pushed', login: pushed[1]!, place: thread, sha: pushed[2]!, headline: pushed[3]!, url: pushed[4]! }
   const one = CHECK.exec(line)
-  if (one) return { kind: 'github', place: thread, lines: [`${FAILED} The check ${check(one[1]!, one[2]!)} failed.`] }
+  if (one) return { kind: 'github', place: thread, lines: [{ mark: 'danger', text: `The check ${check(one[1]!, one[2]!)} failed.` }] }
   const checks = CHECKS.exec(line)
-  if (checks) return { kind: 'github', place: thread, lines: [`${FAILED} The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.`] }
+  if (checks) return { kind: 'github', place: thread, lines: [{ mark: 'danger', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
   const conflict = CONFLICT.exec(line)
-  if (conflict) return { kind: 'github', place: thread, lines: [`${CONFLICTS} It conflicts with ${conflict[1]}, which moved since.`] }
+  if (conflict) return { kind: 'github', place: thread, lines: [{ mark: 'warning', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
   return undefined
 }
 

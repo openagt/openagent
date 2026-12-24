@@ -1,6 +1,6 @@
 import type { By, ChoiceRequest, GivenItem, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { CalendarClock, Check, Copy, PencilLine } from 'lucide-react'
+import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
 import { useFileStore, useImageStore } from '../lib/box-attachments.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
@@ -659,7 +659,7 @@ export function SchedulerMessage({ news, text, sent, command, projectId, at, sta
   )
 }
 
-/** One card of the scheduler's message: its small grey heading, its mark or picture before it and its place after it, then its words, its lines and its small note. */
+/** One card of the scheduler's message: its small grey heading, its mark or picture before it and its place after it, then its words, its marked lines, its entries and its small note. */
 function PromptCard({ card, projectId }: { card: UiPromptCard; projectId: string | undefined }) {
   const Icon = card.icon
   const place = card.place
@@ -680,6 +680,19 @@ function PromptCard({ card, projectId }: { card: UiPromptCard; projectId: string
           ))}
       </div>
       {card.body !== undefined && card.body !== '' && <CardWords text={card.body} />}
+      {card.lines !== undefined && card.lines.length > 0 && (
+        <ul className="mt-1 flex flex-col gap-0.5">
+          {card.lines.map((line, at) => (
+            <li key={at} className="flex items-start gap-1.5">
+              {/* The mark, centered on the first line of its words, a line of the chat's text (`1lh` of its size, not of the bubble's small one). */}
+              {line.mark !== undefined && <span className="flex h-[1lh] shrink-0 items-center text-chat">{line.mark === 'danger' ? <CircleX aria-hidden className="size-3.5 text-danger" /> : <TriangleAlert aria-hidden className="size-3.5 text-warning" />}</span>}
+              <div className="min-w-0 [overflow-wrap:anywhere]">
+                <Markdown text={line.text} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       {card.entries !== undefined && card.entries.length > 0 && (
         <div className="mt-1 flex flex-col gap-0.5">
           <EntryTitles entries={card.entries} projectId={projectId} />

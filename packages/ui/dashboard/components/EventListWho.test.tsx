@@ -142,7 +142,9 @@ test("the scheduler's message: each comment, red check or conflict in one bubble
   expect(within(first!).getByRole('link', { name: 'a.ts:12' }).getAttribute('href')).toBe(`${PR}#discussion_r2`)
   expect(container.querySelector('img[src="https://github.com/suleimansh.png?size=32"]')).toBeTruthy()
   // A red check and a conflict are on one card, GitHub's: one line over both, each with its mark (the text as written: no module draws Markdown here).
-  expect(second!.textContent).toBe('GitHubPR #2618❌ The check [build](https://ci.example/1) failed.  \n⚠️ It conflicts with main, which moved since.')
+  expect(second!.textContent).toBe('GitHubPR #2618The check [build](https://ci.example/1) failed.It conflicts with main, which moved since.')
+  expect(second!.querySelector('svg.text-danger')).toBeTruthy()
+  expect(second!.querySelector('svg.text-warning')).toBeTruthy()
   expect(within(second!).getByRole('link', { name: 'PR #2618' }).getAttribute('href')).toBe(PR)
   // What was written for the agent is behind the command, beside the time.
   expect(container.textContent).not.toContain('The scheduler starts this command')

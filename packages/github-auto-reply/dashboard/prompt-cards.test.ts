@@ -59,7 +59,12 @@ test("an ended session woken: red checks and a conflict, GitHub's, one item of a
       icon: GitHubMark,
       heading: 'GitHub',
       place: { label: 'PR #2589', url: PR },
-      body: ['❌ The check [build](https://ci.example/1) failed.', '❌ The check "lint" failed.', '❌ The checks [a](https://ci.example/a) and "b" failed.', '⚠️ It conflicts with main, which moved since.'].join('  \n'),
+      lines: [
+        { mark: 'danger', text: 'The check [build](https://ci.example/1) failed.' },
+        { mark: 'danger', text: 'The check "lint" failed.' },
+        { mark: 'danger', text: 'The checks [a](https://ci.example/a) and "b" failed.' },
+        { mark: 'warning', text: 'It conflicts with main, which moved since.' },
+      ],
     },
   ])
 })

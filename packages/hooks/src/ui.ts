@@ -857,6 +857,12 @@ export interface UiPromptCardPlace {
   hint?: string
 }
 
+/** A line of a card, in Markdown, its links in it, with a mark before it: `danger` red, `warning` yellow; none without. */
+export interface UiPromptCardLine {
+  mark?: 'danger' | 'warning'
+  text: string
+}
+
 /** One card of a prompt, as the chat draws it: every word of it the module's. */
 export interface UiPromptCard {
   /** The mark before its heading: the module's own, or that of where the card comes from. */
@@ -869,8 +875,10 @@ export interface UiPromptCard {
   place?: UiPromptCardPlace
   /** Its words, in Markdown: a comment's text, a title. A long one is cut short, with "Show more" under it. */
   body?: string
+  /** Its marked lines, under its words: each thing it says is wrong, one a line (a check that failed, a conflict). */
+  lines?: UiPromptCardLine[]
   /**
-   * Its lines, each a text as a queue's entry is written, shown by what it names: a Markdown link at its start by the
+   * Its entries, each a text as a queue's entry is written, shown by what it names: a Markdown link at its start by the
    * link's text, a path into the project's files (`tickets/x.md`) by what the page that shows the file calls it, a link
    * to it; anything else as written.
    */
