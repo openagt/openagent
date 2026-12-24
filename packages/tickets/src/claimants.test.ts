@@ -8,7 +8,7 @@ const treeFs = (tree: Record<string, string>): TicketsFs => ({
   read: async path => tree[path],
 })
 
-test('who works on each issue an open ticket tracks: who claimed the ticket, its holder now first, then its claims, newest first, each once; a ticket with no issue or no claim is left out', async () => {
+test('the agents assigned to each issue an open ticket tracks: who claimed the ticket, its holder now first, then its claims, newest first, each once; a ticket with no issue or no claim is left out', async () => {
   const issue = 'https://github.com/o/r/issues/2861'
   const claims = await issueClaims(
     treeFs({
@@ -27,8 +27,8 @@ test('who works on each issue an open ticket tracks: who claimed the ticket, its
   assert.deepEqual(
     [...claims].sort((a, b) => a.issue.localeCompare(b.issue)),
     [
-      { issue, workers: ['run-3', 'run-2', 'agent-old-branch'] },
-      { issue: 'https://github.com/o/r/issues/8', workers: ['run-1'] },
+      { issue, agents: ['run-3', 'run-2', 'agent-old-branch'] },
+      { issue: 'https://github.com/o/r/issues/8', agents: ['run-1'] },
     ],
     'a lock from before claims were recorded still names its holder; a closed ticket is no work',
   )

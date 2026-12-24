@@ -18,7 +18,7 @@ export default defineModule({
   plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, for you and your agents. Adds the Tickets page.' },
   hooks: {
     'app.attention': ticketsAttention(),
-    'issue.workers': ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
+    'issue.assignedAgents': ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
     'run.skills': () => [
       { name: 'tickets', dir: new URL('../', import.meta.url), command: 'tickets' },
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),

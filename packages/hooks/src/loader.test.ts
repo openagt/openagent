@@ -321,18 +321,18 @@ test('git reaches a remote as the first module with an account for it says; one 
   assert.deepEqual(messages(errors), ['broken account.access: the keychain is locked', 'broken account.access: the keychain is locked'])
 })
 
-test('who works on an issue is every module on in the project that keeps such work: an issue once, in any case, its workers each once; one that throws names nobody and is told (#3003)', async () => {
+test('the agents assigned to an issue are what every module on in the project that keeps such work: an issue once, in any case, its agents each once; one that throws names nobody and is told (#3003)', async () => {
   const errors: HandlerError[] = []
   const issue = 'https://github.com/o/r/issues/7'
   const hooks = hooksOf(
     [
-      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'issue.workers': async ({ project }) => [{ issue, workers: [`run-${project.id}`, 'agent-fix'] }, { issue: 'https://github.com/o/r/issues/8', workers: [] }] } }) },
-      { module: defineModule({ name: 'board', hooks: { 'issue.workers': async () => [{ issue: issue.toUpperCase(), workers: ['agent-fix', 'run-b'] }] } }) },
+      { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'issue.assignedAgents': async ({ project }) => [{ issue, agents: [`run-${project.id}`, 'agent-fix'] }, { issue: 'https://github.com/o/r/issues/8', agents: [] }] } }) },
+      { module: defineModule({ name: 'board', hooks: { 'issue.assignedAgents': async () => [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }] } }) },
       {
         module: defineModule({
           name: 'broken',
           hooks: {
-            'issue.workers': async () => {
+            'issue.assignedAgents': async () => {
               throw new Error('the tracker is down')
             },
           },
@@ -341,11 +341,11 @@ test('who works on an issue is every module on in the project that keeps such wo
     ],
     errors,
   )
-  assert.deepEqual(await hooks.issueWorkers(P1), [{ issue: issue.toUpperCase(), workers: ['agent-fix', 'run-b'] }], 'tickets is off in the project: only the core module names its workers')
+  assert.deepEqual(await hooks.assignedAgents(P1), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }], 'tickets is off in the project: only the core module names its assigned agents')
   await hooks.setEnabled('tickets', true, P1)
-  assert.deepEqual(await hooks.issueWorkers(P1), [{ issue, workers: ['run-p1', 'agent-fix', 'run-b'] }], 'an issue nobody works on is left out')
-  assert.deepEqual(await hooks.issueWorkers(P2), [{ issue: issue.toUpperCase(), workers: ['agent-fix', 'run-b'] }])
-  assert.deepEqual(messages(errors), ['broken issue.workers: the tracker is down', 'broken issue.workers: the tracker is down', 'broken issue.workers: the tracker is down'])
+  assert.deepEqual(await hooks.assignedAgents(P1), [{ issue, agents: ['run-p1', 'agent-fix', 'run-b'] }], 'an issue nobody works on is left out')
+  assert.deepEqual(await hooks.assignedAgents(P2), [{ issue: issue.toUpperCase(), agents: ['agent-fix', 'run-b'] }])
+  assert.deepEqual(messages(errors), ['broken issue.assignedAgents: the tracker is down', 'broken issue.assignedAgents: the tracker is down', 'broken issue.assignedAgents: the tracker is down'])
 })
 
 test("a run's account is the first module answering for its repository's; a session with no project takes the first given, else the first refusal", async () => {

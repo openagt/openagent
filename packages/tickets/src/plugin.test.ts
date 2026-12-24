@@ -19,17 +19,17 @@ test('the tickets give their runs their skill with its command, and the commands
   }
 })
 
-test("who works on a project's issues is who claimed the tickets that track them; a project with no tickets names nobody (#3003)", async () => {
+test("the agents assigned to a project's issues are who claimed the tickets that track them; a project with no tickets names nobody (#3003)", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-plugin-')))
   try {
     const git = nodeGitRunner()
     await git(['init', '-q', '-b', 'main'], root)
     const project = { id: 'shop-1', name: 'shop', dir: root }
-    assert.deepEqual(await plugin.hooks['issue.workers']!({ project }), [])
+    assert.deepEqual(await plugin.hooks['issue.assignedAgents']!({ project }), [])
     const tickets = join(await projectDataDir(root), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-23_fix.md'), 'Issue: [#7](https://github.com/o/r/issues/7)\n\n# Fix\n')
     await writeFileWhole(join(tickets, '2026-12-23_fix.lock.md'), 'CLAIMED: run-1\n')
-    assert.deepEqual(await plugin.hooks['issue.workers']!({ project }), [{ issue: 'https://github.com/o/r/issues/7', workers: ['run-1'] }])
+    assert.deepEqual(await plugin.hooks['issue.assignedAgents']!({ project }), [{ issue: 'https://github.com/o/r/issues/7', agents: ['run-1'] }])
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

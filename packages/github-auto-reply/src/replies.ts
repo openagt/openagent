@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path'
 import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, projectOf, wholeDiary, workingCard, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine, type IssueWorkers } from '@openagt/hooks'
+import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine, type AssignedAgents } from '@openagt/hooks'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
@@ -152,8 +152,8 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * - on every thread an agent takes part in, open or closed, every maintainer's word that goes to no
  *   caller's run (#3037), told it may be left when it is not for the run. On an issue it goes to the
  *   last run that works on it, whatever started it (Start work on its ticket, the work queue, a call):
- *   one started for it, one the project's plugins name as working on it (`issue.workers`: Tickets
- *   names who claimed its ticket), one that commented on it (its comment's first line links its
+ *   one started for it, one the project's plugins name as an agent assigned to it (`issue.assignedAgents`:
+ *   Tickets names who claimed its ticket), one that commented on it (its comment's first line links its
  *   session), one whose pull request closes it (#2861: the session asked Rom a question there, and
  *   Rom answered with no call; #2925: a follow-up 12 minutes after the issue was closed went to
  *   nobody); a call naming no account goes to it too, rather than to a new run. The look keeps which run works on each open issue ({@link workingOn}): update-tickets
@@ -591,8 +591,8 @@ export interface Thread {
   replies: Reply[]
   /** The issues a pull request closes, by their addresses: its runs work on them. */
   closes?: string[]
-  /** Who works on an issue, as the project's plugins say (`issue.workers`): a run's id or a branch, the one working on it now first. Its runs work on the issue. */
-  workers?: readonly string[]
+  /** The agents assigned to an issue, as the project's plugins say (`issue.assignedAgents`): each a run's id or a branch, the one working on it now first. Its runs work on the issue. */
+  assignedAgents?: readonly string[]
   /** A thread one of OpenAgent's accounts opened itself: which, when, its addresses, and its text. */
   own?: { account: string; at: string; addresses: string[]; text: string }
   /** The run that opened it, by its id, when its log says so. */
@@ -1070,7 +1070,7 @@ const ownerOf = (thread: Thread, its: readonly Ran[]): Ran | undefined => (threa
 /**
  * The runs of `runs` that work on a thread: one started for it, and one whose pull request it is. On an issue, also
  * those that work on it, whatever started them (a ticket's Start work, the work queue): one the project's plugins name
- * ({@link Thread.workers}), one that commented on it, and one whose pull request among `threads` closes it.
+ * ({@link Thread.assignedAgents}), one that commented on it, and one whose pull request among `threads` closes it.
  */
 function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] {
   const url = thread.url.toLowerCase()
@@ -1079,7 +1079,7 @@ function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ra
     r =>
       r.for === thread.url ||
       madeBy(thread, r) ||
-      (thread.kind === 'issue' && (thread.workers?.some(worker => worker === r.id || worker === r.branch) || thread.replies.some(reply => reply.run === r.id) || closing.some(pr => madeBy(pr, r)))),
+      (thread.kind === 'issue' && (thread.assignedAgents?.some(agent => agent === r.id || agent === r.branch) || thread.replies.some(reply => reply.run === r.id) || closing.some(pr => madeBy(pr, r)))),
   )
 }
 
@@ -1837,12 +1837,12 @@ async function workedOn(card: RunCard, folder: string | undefined): Promise<stri
 }
 
 /**
- * Who works on each issue of the project at `repo`, as the plugins on there say (`issue.workers`),
+ * The agents assigned to each issue of the project at `repo`, as the plugins on there say (`issue.assignedAgents`),
  * through the distribution handed down to this process: nobody outside OpenAgent, nor in the sessions home.
  */
-async function issueWorkersOf(repo: string, git: GitRunner): Promise<IssueWorkers[]> {
+async function assignedAgentsOf(repo: string, git: GitRunner): Promise<AssignedAgents[]> {
   const [modules, project] = await Promise.all([loadHandedDown(), projectOf(repo, git)])
-  return modules !== undefined && project !== undefined ? createHooks(modules).issueWorkers(project) : []
+  return modules !== undefined && project !== undefined ? createHooks(modules).assignedAgents(project) : []
 }
 
 /**
@@ -1888,8 +1888,8 @@ export async function listReplies(
     working?: (dir: string, card: RunCard) => Promise<RunCard>
     /** The branches the working run `card` worked on since it started, its checkout at `folder` where its card names one: its checkout's, the ones it made beside it, and its copies'. */
     worked?: (card: RunCard, folder: string | undefined) => Promise<string[]>
-    /** Who works on each issue, as the project's plugins say: their runs work on it. */
-    workers?: () => Promise<IssueWorkers[]>
+    /** The agents assigned to each issue, as the project's plugins say: their runs work on it. */
+    assignedAgents?: () => Promise<AssignedAgents[]>
     /** A run's log as it stands, every line. */
     diary?: (run: RunCard) => Promise<readonly AnyDiaryLine[]>
     /** Where this machine's dashboard is, as a link to one of its sessions opens. */
@@ -1986,13 +1986,13 @@ export async function listReplies(
   const discussions = await wholeDiscussions(read, looked.discussions ?? [], gh, repo)
   const fork = await pushFork(repo, deps.git)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  // Who works on an issue, as the project's plugins say (Tickets: who claimed its ticket): a session from Start work or the work queue hears its maintainers' words.
-  const workers = await (deps.workers ?? (() => issueWorkersOf(repo, deps.git ?? nodeGitRunner())))().catch((): IssueWorkers[] => [])
+  // The agents assigned to an issue, as the project's plugins say (Tickets: who claimed its ticket): a session from Start work or the work queue hears its maintainers' words.
+  const assigned = await (deps.assignedAgents ?? (() => assignedAgentsOf(repo, deps.git ?? nodeGitRunner())))().catch((): AssignedAgents[] => [])
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
   const parsing = { ...(fork !== undefined ? { fork } : {}), agents, people }
-  const withWorkers = (thread: Thread): Thread => {
-    const working = thread.kind === 'issue' ? workers.find(one => one.issue.toLowerCase() === thread.url.toLowerCase())?.workers : undefined
-    return working !== undefined ? { ...thread, workers: working } : thread
+  const withAssignedAgents = (thread: Thread): Thread => {
+    const agents = thread.kind === 'issue' ? assigned.find(one => one.issue.toLowerCase() === thread.url.toLowerCase())?.agents : undefined
+    return agents !== undefined ? { ...thread, assignedAgents: agents } : thread
   }
   const whole = withDiscussions(read, discussions)
   // What GitHub lists as changed since the last read, and what is still to be settled, is read whatever the read left out: a thread
@@ -2017,7 +2017,7 @@ export async function listReplies(
     if (place !== undefined) wanted.set(place.number, place)
   }
   const alone = wanted.size > 0 ? await readAlone(gh, repo, [...wanted.values()]) : { read: [], gone: [], failed: [] }
-  const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withWorkers)
+  const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withAssignedAgents)
   // The account runs use: a run whose record names none worked as it.
   const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
