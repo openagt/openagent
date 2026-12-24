@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
-import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { COMPUTER, RunOrder, chainStore, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
+import { fakeApp, fakeRun, memoryStore } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COPY_READY_ENV } from '@openagt/git-branches'
-import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
+import { MERGES_WATCHED, copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { NO_ACCOUNT } from './working-account.js'
 import { prStates, type GitHostRequest } from './pulls.js'
@@ -712,7 +712,7 @@ test("the requests the agent noted as it opened them from a clone outside its se
   }
 })
 
-test("a request seen merged since the app started is told to the plugins at once, GitHub's auto-merge's too, as Merge PR tells them; one merged before is update-tickets' (#2810)", async () => {
+test("a request seen merged since the app started is told to the plugins at once, GitHub's auto-merge's too, as Merge PR tells them; one merged before is not, by this listener (#2810)", async () => {
   let listener: ((dir: string, request: GitHostRequest) => void) | undefined
   const closed: [string, number][] = []
   const lifecycle = githubModule({
@@ -733,4 +733,54 @@ test("a request seen merged since the app started is told to the plugins at once
   assert.deepEqual(closed, [['/projects/openagent/.branches/agent-x', 2811]])
   await lifecycle.stopping!()
   assert.equal(listener, undefined, 'stopped with the app')
+})
+
+test('the pull requests merged while the app was off are told as it starts, from the time it kept as it stopped; the first start tells none', async () => {
+  const store = chainStore([memoryStore()])
+  const closed: [string, number][] = []
+  const asked: [string, string][] = []
+  let clock = Date.parse('2026-12-24T10:00:00Z')
+  const module = (merged: { number: number; mergedAt?: string }[] | Error) =>
+    githubModule({
+      merges: () => () => {},
+      onGithub: async dir => dir === SHOP.dir,
+      mergedSince: async (dir, since) => {
+        asked.push([dir, since])
+        if (merged instanceof Error) throw merged
+        return merged
+      },
+      tellMerged: async (dir, number) => void closed.push([dir, number]),
+      now: () => clock,
+    }).hooks['app.lifecycle']!
+  const app = fakeApp({ store, projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
+  const until = async () => JSON.parse((await store.read(COMPUTER, MERGES_WATCHED)) ?? '{}').until as string | undefined
+  const settled = () => new Promise(resolve => setTimeout(resolve, 10))
+
+  // The first start: nothing was watched before it, so nothing is told, and it watches from now on.
+  const first = module([{ number: 1, mergedAt: '2026-12-20T00:00:00Z' }])
+  await first.started!(app)
+  await settled()
+  assert.deepEqual([closed, asked, await until()], [[], [], '2026-12-24T10:00:00.000Z'])
+  clock = Date.parse('2026-12-24T11:00:00Z')
+  await first.stopping!()
+  assert.equal(await until(), '2026-12-24T11:00:00.000Z', 'kept as it stopped')
+
+  // Off for a night: #7 merged meanwhile; #8 merged after it started again, which the listener tells.
+  clock = Date.parse('2026-12-25T08:00:00Z')
+  const second = module([{ number: 8, mergedAt: '2026-12-25T08:00:05Z' }, { number: 7, mergedAt: '2026-12-25T02:00:00Z' }])
+  await second.started!(app)
+  await settled()
+  assert.deepEqual(asked, [[SHOP.dir, '2026-12-24T11:00:00.000Z']], 'asked of the projects on GitHub, since it stopped')
+  assert.deepEqual(closed, [[SHOP.dir, 7]])
+  assert.equal(await until(), '2026-12-25T08:00:00.000Z')
+  await second.stopping!()
+
+  // GitHub cannot answer: the time stays, even as the app stops, so the next start tells them.
+  const kept = await until()
+  clock = Date.parse('2026-12-26T08:00:00Z')
+  const third = module(new Error('gh: HTTP 502'))
+  await third.started!(app)
+  await settled()
+  await third.stopping!()
+  assert.equal(await until(), kept)
 })
