@@ -371,11 +371,13 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const { values, positionals } = parseCommandArgs(args, { body: { type: 'string' }, 'reply-to': { type: 'string' }, edit: { type: 'string' }, attach: { type: 'string', multiple: true } }, 0, 1)
     const body = values.body
     if (body === undefined || !body.trim()) throw new UsageError('--body is required: the text of the comment')
+    // `multiple` makes it a list, which the type parseCommandArgs answers does not say.
+    const attach = [values.attach ?? []].flat()
     if (values.edit !== undefined) {
       if (positionals.length > 0 || values['reply-to'] !== undefined) throw new UsageError('--edit names the comment itself: no number and no --reply-to with it')
       const id = editedOf(values.edit)
       if (id === undefined) throw new UsageError(`--edit names a comment of an issue or a pull request by its id or its url (…#issuecomment-<id>), not "${values.edit}"`)
-      const pictures = await picturesOf(cwd, values.attach ?? [])
+      const pictures = await picturesOf(cwd, attach)
       const comment = await gitHostAnswer('the comment could not be edited', async () => {
         const first = await firstLine(writer, env, cwd, git)
         return editComment(cwd, id, await withPictures(cwd, body, pictures, gh), first.line, gh)
@@ -386,7 +388,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const number = numberArg(positionals[0]!)
     const replyTo = values['reply-to'] !== undefined ? replyToOf(values['reply-to']) : undefined
     if (values['reply-to'] !== undefined && replyTo === undefined) throw new UsageError(`--reply-to names a line comment or a discussion's comment by its id or its url (…#discussion_r<id>, …#discussioncomment-<id>), not "${values['reply-to']}"`)
-    const pictures = await picturesOf(cwd, values.attach ?? [])
+    const pictures = await picturesOf(cwd, attach)
     const comment = await gitHostAnswer('the comment could not be written', async () => {
       const first = await firstLine(writer, env, cwd, git)
       return writeComment(cwd, number, await withPictures(cwd, body, pictures, gh), first.line, gh, replyTo)
