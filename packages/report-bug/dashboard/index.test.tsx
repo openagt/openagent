@@ -6,7 +6,7 @@ import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { Account, Outcome } from '../src/server.js'
 import { domToCanvas } from 'modern-screenshot'
 import { OWN, type Draw } from './capture.js'
-import report from './index.js'
+import reportBug from './index.js'
 import { ReportBugPress } from './ReportBugPress.js'
 import { canShare, captureScreen, share } from './share.js'
 import { canvasOf, drawn, drawnBy, fakeCanvases, FakeRecorder, fakeStream } from './testing.js'
@@ -86,8 +86,8 @@ afterEach(() => {
 })
 
 test('the module adds one press on the rail, a bug named "Report a bug"', () => {
-  const views = report.hooks['ui.view'] ?? []
-  expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['rail.press report'])
+  const views = reportBug.hooks['ui.view'] ?? []
+  expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['rail.press report-bug'])
   expect(views[0]?.place === 'rail.press' && views[0].label).toBe('Report a bug')
 })
 
