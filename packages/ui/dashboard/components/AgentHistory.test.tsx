@@ -5,7 +5,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { SidebarProvider } from './ui/sidebar.js'
 import { hoverTooltip, openMenu, phoneScreen } from '../test-utils.js'
 import { PagesBar } from './PhoneBar.js'
-import { projectLabels, ProjectLabelsContext } from '../lib/project-labels.js'
+import { projectLabels } from '@openagt/hooks'
+import { ProjectLabelsContext } from '../lib/project-labels.js'
 
 // AgentHistory pulls in AddProjectPanel, which imports the projects RPC stubs; stub them so
 // nothing fetches a daemon that is not there. Import AgentHistory after the mock is in place.

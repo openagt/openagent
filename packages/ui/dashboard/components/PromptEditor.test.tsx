@@ -3,7 +3,8 @@ import { createRef } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
 import type { ProjectSummary } from '../../src/index.js'
-import { projectLabels, ProjectLabelsContext } from '../lib/project-labels.js'
+import { projectLabels } from '@openagt/hooks'
+import { ProjectLabelsContext } from '../lib/project-labels.js'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 
 // The real Tiptap editor (no mock): what's under test is the keyboard seam itself — which
