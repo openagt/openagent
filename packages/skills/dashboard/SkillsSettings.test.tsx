@@ -94,6 +94,20 @@ describe('the installed skills', () => {
     expect(await screen.findByText('No skill is added yet. Add one from its address on GitHub, or paste its SKILL.md.')).toBeTruthy()
   })
 
+  test('an Update pressed while OpenAgent restarts is done once it is back, with no error (#3097)', async () => {
+    const call = render({ installed: [STYLE] })
+    const answered = call.getMockImplementation()!
+    let missed = 0
+    call.mockImplementation(async (projectId, name, input) => {
+      if (name === 'updateSkill' && missed++ === 0) throw Object.assign(new Error('OpenAgent did not answer'), { name: 'Unreachable' })
+      return answered(projectId, name, input)
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Update' }))
+    await waitFor(() => expect(call.mock.calls.filter(([, name]) => name === 'updateSkill')).toHaveLength(2), { timeout: 5_000 })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update' })).toBeTruthy())
+    expect(screen.queryByText('OpenAgent did not answer')).toBeNull()
+  })
+
   test('its switch changes whether every agent gets it by default; Update fetches it again; Remove asks first', async () => {
     const call = render({ installed: [STYLE] })
     fireEvent.click(await screen.findByRole('switch', { name: 'human-parsable: every agent gets it by default' }))
