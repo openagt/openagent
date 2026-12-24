@@ -114,7 +114,7 @@ export function ProfilesSettings() {
                   New agent profile
                 </Button>
                 <p id={about} className="text-sm text-muted-foreground">
-                  You can create agent profiles: sets of agent settings that each agent session can choose from.
+                  Create agent profiles so that you can choose between different sets of agent settings for each agent session.
                 </p>
               </div>
               {adding && (

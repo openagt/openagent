@@ -115,7 +115,7 @@ describe('Settings › Agent profiles', () => {
   test('what an agent profile is stands under "New agent profile", as the description of that button (#3131)', async () => {
     render()
     const button = await screen.findByRole('button', { name: 'New agent profile' })
-    const about = screen.getByText('You can create agent profiles: sets of agent settings that each agent session can choose from.')
+    const about = screen.getByText('Create agent profiles so that you can choose between different sets of agent settings for each agent session.')
     expect(button.getAttribute('aria-describedby')).toBe(about.id)
     expect(about.parentElement).toBe(button.parentElement)
   })
