@@ -7,7 +7,7 @@ import { writeRun } from '@openagt/agent-driver'
 import { worktreePath } from '@openagt/git-branches'
 import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
-import { needsChrome, smoke } from './smoke.js'
+import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 // The card of a session's next step, on its message box, laid out in a real browser (smoke.ts): it
 // opens with the pointer on its label under the box, lies on the box, and what it says of the
@@ -42,8 +42,7 @@ const MEASURE = `(() => {
 test("a session's work with files left uncommitted: the repo's name, what its branch holds, the files and the press never drawn over each other; the files give way first", needsChrome, async () => {
   await flow('next-step-layout', async page => {
     // On a branch of its own, Commit picked: what this looks at is its checkout.
-    await demo().call('patchPreferences', { publish: 'commit' })
-    await page.reload()
+    await pickFinish(page, 'Commit')
     await start(page, 'commit the cart page')
     const run = await runIn('commit the cart page', ['done'])
     // A run left more than it committed: work on its branch, and files changed after that, named by long paths.

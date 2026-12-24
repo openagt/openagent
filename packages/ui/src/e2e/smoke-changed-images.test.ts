@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { deflateSync, crc32 } from 'node:zlib'
 import { test } from 'node:test'
 import { worktreePath } from '@openagt/git-branches'
-import { needsChrome, smoke } from './smoke.js'
+import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 // A changed image in the Changes pane, laid out in a real browser (smoke.ts): its Before and its
 // After are each drawn at a size that shows them, the press around each no wider than the picture.
@@ -46,8 +46,7 @@ test('a changed SVG with no size of its own and a changed PNG each show their Be
   git(demo().project.cwd, 'commit', '-qm', 'favicon and banner')
   await flow('changed-images', async page => {
     // On a branch of its own, Commit picked: what this looks at is its checkout.
-    await demo().call('patchPreferences', { publish: 'commit' })
-    await page.reload()
+    await pickFinish(page, 'Commit')
     await start(page, 'commit the new colours')
     const run = await runIn('commit the new colours', ['done'])
     put(worktreePath(demo().project.cwd, run.id), 'after')

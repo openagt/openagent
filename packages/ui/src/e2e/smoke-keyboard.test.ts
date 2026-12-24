@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { Locator, Page, Route } from 'playwright-core'
-import { needsChrome, smoke } from './smoke.js'
+import { needsChrome, smoke, pickFinish } from './smoke.js'
 
 // Where the keyboard is, in a real browser (smoke.ts): jsdom keeps the focus on a disabled button,
 // so only a browser shows it dropped to the page.
@@ -195,8 +195,7 @@ test("a letter typed on the launcher's branch picker starts its search and picks
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startPlaces', route => route.fulfill(answer({ main: 'main', local: 'main' })))
     await page.route('**/_rpc/%40openagt%2Fgit-branches/startBranches', route => route.fulfill(answer({ branches: ['black', 'blue'] })))
     // Only a session on a branch of its own starts from one: Commit takes one.
-    await demo().call('patchPreferences', { publish: 'commit' })
-    await page.reload()
+    await pickFinish(page, 'Commit')
     await openBoxMenu(page)
     await page.getByLabel('The agent starts from', { exact: true }).waitFor()
     await typedOnPicker(page, 'The agent starts from', 'Search branches', button => button.textContent())
