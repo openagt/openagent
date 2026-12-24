@@ -1,4 +1,4 @@
-import { PICKED_PROFILE, PROFILES, profileOf, type RunOptions, type Settings, type WorksIn } from '@openagt/hooks'
+import { PROFILES, profileOptions, type RunOptions, type Settings, type WorksIn } from '@openagt/hooks'
 import { takesBranch, type PublishPick } from './publish-levels.js'
 import { currentCaller } from './team/caller.js'
 
@@ -14,7 +14,7 @@ export interface WorkPlace {
 /**
  * Where a session a person starts from the dashboard on this computer works (#2963): in the
  * project's own folder, as a coding agent they start there themselves would, unless "When it
- * finishes" is at Commit or further (`publish`, the pick saved), which takes a branch of its own,
+ * finishes" is at Commit or further (`publish`: the session's pick, else its profile's), which takes a branch of its own,
  * or the session takes one. A Start that names the place (`GitBranchesOptions.worksIn`) has it. The one answer behind the launcher's picks and the Start. What starts
  * elsewhere (the scheduler, a call on the git host, a command line) names no place, and gets a
  * branch: it runs unattended, several at once.
@@ -34,7 +34,6 @@ export async function worksInOf(options: RunOptions, publish: PublishPick | unde
 async function leavesSkillsOut(options: RunOptions, settings: Pick<Settings, 'get'>): Promise<boolean> {
   const own = options.skills?.project
   if (own !== undefined) return own !== 'all'
-  const [profiles, picked] = await Promise.all([settings.get(PROFILES).catch(() => []), options.profiles?.profile ?? settings.get(PICKED_PROFILE).catch(() => undefined)])
-  const kept = profileOf(profiles, picked).options.skills?.project
+  const kept = profileOptions(await settings.get(PROFILES).catch(() => []), options.profiles?.profile).skills?.project
   return kept !== undefined && kept !== 'all'
 }

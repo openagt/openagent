@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PICKED_PROFILE, PROFILES } from '@openagt/hooks'
+import { DEFAULT_PROFILE, PROFILES } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { worksInOf } from './works-in.js'
 import { asCaller } from './team/caller.js'
@@ -26,7 +26,9 @@ test('a session takes a branch of its own, and is told why, when it starts from 
   assert.deepEqual(await worksInOf({ skills: { project: ['deploy'] } }, undefined, settings), { place: 'branch', why })
   await settings.set(PROFILES, [{ id: 'small', name: 'Small', options: { skills: { project: ['deploy'] } } }])
   assert.deepEqual(await worksInOf({ profiles: { profile: 'small' } }, undefined, settings), { place: 'branch', why })
-  await settings.set(PICKED_PROFILE, 'small')
+  // No profile named: Default's.
+  assert.deepEqual(await worksInOf({}, undefined, settings), { place: 'folder' })
+  await settings.set(PROFILES, [{ id: DEFAULT_PROFILE, name: 'Default', options: { skills: { project: ['deploy'] } } }])
   assert.deepEqual(await worksInOf({}, undefined, settings), { place: 'branch', why })
   // The session's own pick goes before its profile's.
   assert.deepEqual(await worksInOf({ skills: { project: 'all' } }, undefined, settings), { place: 'folder' })
