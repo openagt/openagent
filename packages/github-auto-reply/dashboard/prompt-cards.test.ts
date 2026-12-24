@@ -47,7 +47,7 @@ test('a new session for a call in a discussion: the reply that called, without h
 
 test("a caller's words that do not call the agent: without what the agent is told of such words", () => {
   const url = 'https://github.com/openagt/openagent/issues/2690'
-  expect(cards(`On issue #2690 (${url}), since your last turn began:\n- @suleimansh commented (${url}#issuecomment-1):\nLooks right to me.\n\nThe words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: \`github-auto-reply owed done <its address> --how "not for me"\`; when none is for you, clear them and end your turn.`)).toEqual([
+  expect(cards(`On issue #2690 (${url}), since your last turn began:\n- @suleimansh commented (${url}#issuecomment-1):\nLooks right to me.\n\nThe words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply: \`github-auto-reply left <its address>\`, which puts ❤️ on it and clears it; when none is for you, leave them so and end your turn.`)).toEqual([
     by('suleimansh', 'commented', 'issue #2690', `${url}#issuecomment-1`, 'Looks right to me.'),
   ])
 })
