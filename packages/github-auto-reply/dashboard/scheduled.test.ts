@@ -1,5 +1,5 @@
 import type { RunEvent } from '@openagt/hooks'
-import type { UiScheduledCheck, UiScheduledItem } from '@openagt/ui/module'
+import type { UiScheduledItem } from '@openagt/ui/module'
 import { expect, test } from 'vitest'
 import { replyItems } from './scheduled.js'
 
@@ -19,11 +19,7 @@ function news(e: RunEvent): { items: UiScheduledItem[] } | undefined {
   const sent = e.event.type === 'steered' ? e.event.text : (e.event.found ?? e.event.prompt)
   const opening = OPENING.exec(sent)
   const printed = opening ? sent.slice(opening.index + opening[0].length) : sent
-  const by = e.event.by
-  const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
-  const cut = CUT.test(printed)
-  const check: UiScheduledCheck = { row, ...(cut ? { cut: true as const } : {}) }
-  const items = replyItems(cut ? printed.replace(CUT, '') : printed, check)
+  const items = replyItems(printed.replace(CUT, ''))
   return items !== undefined && items.length > 0 ? { items } : undefined
 }
 

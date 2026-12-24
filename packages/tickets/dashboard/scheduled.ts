@@ -2,7 +2,7 @@
 // (`chat.scheduled`). update-tickets' says an issue that changed, a line each, or a pull request that merged and the
 // tickets it closes; plan-tickets' and triage's print the tickets their session queues work for, a JSON list of their
 // paths: the chat says what the list is, then each. A text read as no such thing is shown as it was printed.
-import type { UiScheduledCheck, UiScheduledItem } from '@openagt/ui/module'
+import type { UiScheduledCheck, UiScheduledItem } from '@openagt/hooks/ui'
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
 /** `An issue changed: #2637, "Title" (<url>).`, `A pull request merged: #2650, "Title" (<url>), merged by @x.`, then `- It closes the ticket "Title" (tickets/<file>).` for each ticket it closes. */

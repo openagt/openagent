@@ -5,7 +5,7 @@
 // and have not cleared them:`, the words an ended session is woken for, which it was handed before
 // (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: the chat says how many, no more, as the session's Owed on
 // GitHub list names them. A text read as no such thing is shown as it was printed.
-import type { UiScheduledItem, UiScheduledPlace } from '@openagt/ui/module'
+import type { UiScheduledItem, UiScheduledPlace } from '@openagt/hooks/ui'
 
 /** A thread's head: `New on your pull request #2618 (<url>):`, `On issue #7 (<url>), closed, since your last turn began:`, `You are called on issue #7 (<url>), "Title":`. */
 const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue|discussion) #(\d+) \((\S+)\).*:$/
