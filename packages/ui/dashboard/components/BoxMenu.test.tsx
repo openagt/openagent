@@ -229,7 +229,7 @@ describe('the one button under the box', () => {
     expect(button().textContent).toContain('shop')
   })
 
-  test('at the foot of the launcher\'s menu, what a module puts there, after everything else, on a phone\'s sheet too; a session\'s menu has none (#3072)', async () => {
+  test('at the foot of the launcher\'s picks, what a module puts there: in their column, not under the projects (#3075), and after them on a phone\'s sheet too; a session\'s menu has none (#3072)', async () => {
     const Foot = () => <a href="/settings/profiles/default">Edit default choice</a>
     const modules = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl), view('defaults', 'foot', Foot)] } })
     const last = () => {
@@ -240,6 +240,10 @@ describe('the one button under the box', () => {
     renderMenu({ modules, lines: <span>the lines</span> })
     fireEvent.click(button())
     expect(last()).toBe(true)
+    // What holds the picks and the link alone holds no project.
+    let column = screen.getByRole('link', { name: 'Edit default choice' }).parentElement!
+    while (!column.contains(screen.getByText('the lines'))) column = column.parentElement!
+    expect(column.contains(screen.getByRole('button', { name: 'pick shop' }))).toBe(false)
     cleanup()
     renderMenu({ modules, lines: <span>the lines</span>, box: { in: 'session', agentId: 'a1' } })
     fireEvent.click(button())

@@ -568,8 +568,8 @@ export interface ViewPlaces {
    * under the box opens: its left column (`project`: where the session works, the launcher's
    * only), or a part of its right column: "Agent" (`agent`: the coding agent, its model and effort),
    * then "This session", the session's setup (`setup`) and, after the shell's own lines there, what
-   * the run works with and starts from (`context`: its repos, its branch); or its foot, under both
-   * columns (`foot`: where what every session starts with is edited, the launcher's only). Drawn in
+   * the run works with and starts from (`context`: its repos, its branch); or that column's
+   * foot (`foot`: where what every session starts with is edited, the launcher's only). Drawn in
    * the launcher, in a session's box, and in a profile's editor (all but `project` and `foot`), each
    * as a row of a form (`SetupRows`).
    */

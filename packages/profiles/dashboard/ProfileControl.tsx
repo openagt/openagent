@@ -77,7 +77,7 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
 }
 
 /**
- * "Edit default choice", the foot of the launcher's menu (`composer.control` at `foot`, #3072): what
+ * "Edit default choice", under the picks of the launcher's menu (`composer.control` at `foot`, #3072): what
  * is picked in the menu is for one session, and this is the way to what every session starts with,
  * Default's editor in Settings › Agent profiles. In a tab of its own, so the message being written
  * and the picks made for its session stay as they are.

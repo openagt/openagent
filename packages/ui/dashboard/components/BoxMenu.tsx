@@ -28,7 +28,8 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // click, no submenus: "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
 // caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
-// Under both, at the menu's foot, where what every session starts with is edited (`foot`, #3072).
+// The right column's foot, in sight while its picks scroll, is where what every session starts with
+// is edited (`foot`, #3072): beside the picks it is about, not under the projects (Rom, #3075).
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
 // button and its hover.
@@ -194,7 +195,7 @@ export function BoxMenu({
     </>
   )
   const leftColumn = left ? <ComposerControls at="project" box={controls} onSaid={onSaid} /> : null
-  // Under what scrolls, so it is in sight however long the menu is.
+  // Under the picks, which scroll without it, so it is in sight however many there are.
   const foot = launcher && (
     <div className="shrink-0 border-t border-hairline empty:hidden">
       <ComposerControls at="foot" box={controls} />
@@ -242,9 +243,11 @@ export function BoxMenu({
               {/* Beside each other where the box has the room; on a narrow one, the sheet's way: over each other, scrolled as one. */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain @[44rem]:flex-row @[44rem]:overflow-hidden">
                 {leftColumn && <div className="flex shrink-0 flex-col border-b border-hairline @[44rem]:w-[19rem] @[44rem]:border-r @[44rem]:border-b-0">{leftColumn}</div>}
-                <div className="min-w-0 pb-1 @[44rem]:min-h-0 @[44rem]:flex-1 @[44rem]:overflow-y-auto @[44rem]:overscroll-contain">{right}</div>
+                <div className="flex min-w-0 flex-col @[44rem]:min-h-0 @[44rem]:flex-1">
+                  <div className="pb-1 @[44rem]:min-h-0 @[44rem]:flex-1 @[44rem]:overflow-y-auto @[44rem]:overscroll-contain">{right}</div>
+                  {foot}
+                </div>
               </div>
-              {foot}
             </TooltipsPastBox>
           </DesktopMenu>
         </Popover.Root>
