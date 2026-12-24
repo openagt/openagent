@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, useBoxMenu, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, isPlainClick, useBoxMenu, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
 import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
 import { PROFILES_SETTINGS, useProfiles } from './calls.js'
 
@@ -80,7 +80,8 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
  * "Edit default choice", under the picks of the launcher's menu (`composer.control` at `foot`, #3072): what
  * is picked in the menu is for one session, and this is the way to what every session starts with,
  * Default in Settings › Agent profiles, at its heading there. In a tab of its own, so the message
- * being written and the picks made for its session stay as they are.
+ * being written and the picks made for its session stay as they are. A plain click goes to that tab, and shuts
+ * the menu; a Ctrl+click (⌘ on a Mac) opens it behind the page, whose menu stays open (#3112).
  */
 export function EditDefaults() {
   const host = useModuleHost()
@@ -90,7 +91,7 @@ export function EditDefaults() {
       href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`}
       target="_blank"
       rel="noreferrer"
-      onClick={menu.close}
+      onClick={event => isPlainClick(event) && menu.close()}
       title="What every session starts with, in Settings › Agent profiles"
       className="focus-ring flex items-center gap-1.5 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:h-11"
     >
