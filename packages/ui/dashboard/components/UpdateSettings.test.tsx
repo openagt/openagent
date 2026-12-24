@@ -252,6 +252,7 @@ test('the owner switches updating automatically, off until then', async () => {
   fireEvent.click(toggle)
   expect(update.setUpdateAutomatically).toHaveBeenCalledWith(true)
   await vi.waitFor(() => expect(screen.getByRole('switch', { name: 'Update automatically' }).getAttribute('aria-checked')).toBe('true'))
+  expect(await screen.findByText('Saved')).toBeTruthy()
 })
 
 test('the latest updates are listed, each its commit by its place under main (else its hash), title and when, linked, then All updates; with one out, those coming in it', async () => {

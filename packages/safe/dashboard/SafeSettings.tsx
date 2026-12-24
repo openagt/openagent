@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { Badge, Button, FixPress, InlineMarkdown, Panel, PanelGroup, PanelRow, SettingsSection, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Badge, Button, FixPress, InlineMarkdown, Panel, PanelGroup, PanelRow, SavedSwitch, SettingsSection, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'
@@ -81,7 +81,7 @@ function Status({ read }: { read: WarningsRead | null }) {
 }
 
 /** A row of the switches: what it is and does, its switch at the right, and what it holds under it. */
-function SwitchRow({ label, description, checked, disabled, onChange, under }: { label: string; description: ReactNode; checked: boolean; disabled?: boolean; onChange: (on: boolean) => void; under?: ReactNode }) {
+function SwitchRow({ label, description, control, under }: { label: string; description: ReactNode; control: ReactNode; under?: ReactNode }) {
   return (
     <li aria-label={label} className="relative px-4 py-3 before:absolute before:top-0 before:right-4 before:left-4 before:h-px not-first:before:bg-hairline">
       <div className="flex items-start gap-4">
@@ -89,7 +89,7 @@ function SwitchRow({ label, description, checked, disabled, onChange, under }: {
           <p className="text-sm font-medium">{label}</p>
           <div className="text-sm text-muted-foreground">{description}</div>
         </div>
-        <Switch checked={checked} disabled={disabled ?? false} onCheckedChange={next => onChange(next === true)} aria-label={label} className="mt-0.5" />
+        {control}
       </div>
       {under}
     </li>
@@ -107,14 +107,13 @@ function SafeModeRow({ read, onSwitched }: { read: WarningsRead | null; onSwitch
     if (!done.ok) setFailed(done.error)
     else await onSwitched(on)
     setSaving(undefined)
+    return done
   }
   return (
     <SwitchRow
       label="Safe Mode"
       description="Shows a red bar across every page while there is a critical warning: your agents can use an account of yours. Nothing is blocked."
-      checked={saving ?? read?.safeMode ?? false}
-      disabled={read === null || saving !== undefined}
-      onChange={on => void switchTo(on)}
+      control={<SavedSwitch checked={saving ?? read?.safeMode ?? false} disabled={read === null || saving !== undefined} onSwitch={switchTo} aria-label="Safe Mode" className="mt-0.5" />}
       under={failed !== undefined && <p role="alert" className="mt-2 text-xs text-danger">{failed}</p>}
     />
   )
@@ -157,9 +156,8 @@ function VmRow({ vm, reload }: { vm: VmRead | null; reload: () => Promise<void> 
           <p className="mt-1 text-xs">Not needed if this computer is only for your agents.</p>
         </>
       }
-      checked={on || shown || settingUp}
-      disabled={vm === null || doing !== undefined}
-      onChange={switchTo}
+      // Starting and stopping it is no setting that is saved: its line says how it stands.
+      control={<Switch checked={on || shown || settingUp} disabled={vm === null || doing !== undefined} onCheckedChange={next => switchTo(next === true)} aria-label="VM" className="mt-0.5" />}
       under={
         <>
           {vm && (has || settingUp) && <VmLine vm={vm} />}

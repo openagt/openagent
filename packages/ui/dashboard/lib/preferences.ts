@@ -73,12 +73,12 @@ if (typeof window !== 'undefined') {
  * Merge a patch into the shared preferences, persist it daemon-side, and notify every
  * subscriber so the Start form and the choice gate stay in lockstep. The write-through keeps
  * the UI responsive; the save round-trip is best-effort (a failed save is not worth surfacing
- * over a checkbox toggle).
+ * over a checkbox toggle). It answers whether the daemon stored it, for Settings to confirm.
  *
  * One destination: everything writable here is yours.
  */
-export function updatePreferences(patch: Partial<Preferences>): void {
-  write(patch, patchPreferences(patch))
+export function updatePreferences(patch: Partial<Preferences>): Promise<{ ok: boolean }> {
+  return write(patch, patchPreferences(patch))
 }
 
 /**
@@ -87,15 +87,15 @@ export function updatePreferences(patch: Partial<Preferences>): void {
  */
 export function pinRun(id: string, pinned: boolean): void {
   const others = (cache?.pinnedRuns ?? []).filter(run => run !== id)
-  write({ pinnedRuns: pinned ? [...others, id] : others }, pinSession(id, pinned))
+  void write({ pinnedRuns: pinned ? [...others, id] : others }, pinSession(id, pinned))
 }
 
-/** Show `patch` at once, and adopt what the daemon answers it stored for it. */
-function write(patch: Partial<Preferences>, saved: ReturnType<typeof patchPreferences>): void {
+/** Show `patch` at once, and adopt what the daemon answers it stored for it; answers whether it did. */
+function write(patch: Partial<Preferences>, saved: ReturnType<typeof patchPreferences>): Promise<{ ok: boolean }> {
   cache = { ...(cache ?? {}), ...patch }
   const seq = ++globalWrites
   globalPending++
-  void saved
+  const stored = saved
     .then(result => {
       // Adopt what the daemon now stores, so this tab stops being stale about anything another
       // tab changed. Skipped when a newer write has since gone out: that answer is the more
@@ -104,10 +104,12 @@ function write(patch: Partial<Preferences>, saved: ReturnType<typeof patchPrefer
         cache = result.preferences
         notify()
       }
+      return { ok: result.ok }
     })
-    .catch(() => {})
+    .catch(() => ({ ok: false }))
     .finally(() => globalPending--)
   notify()
+  return stored
 }
 
 /**

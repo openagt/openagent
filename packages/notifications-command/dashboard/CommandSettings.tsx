@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Input, isUnreachable, SettingsRow, SettingsRowShapes, SettingsSection, cn, computerRpcClient, useAction, useLoaded, useModuleHost, type ModuleHost } from '@openagt/ui/module'
+import { Button, Input, isUnreachable, SettingsRow, SettingsRowShapes, SettingsSection, cn, computerRpcClient, useAction, useLoaded, useModuleHost, useSaved, type ModuleHost } from '@openagt/ui/module'
 
 /** The module's server part, in no project: the command is this computer's. */
 const server = (host: ModuleHost) => computerRpcClient<typeof import('../src/server.js')>(host)
@@ -40,7 +40,7 @@ export function CommandSettings() {
   // What this page saved, in place of what was read before it.
   const [kept, setKept] = useState<string | undefined>()
   const saving = useAction()
-  const [saved, setSaved] = useState(false)
+  const { saved, confirm, reset } = useSaved()
   if (read === undefined)
     return (
       <SettingsSection description={ABOUT}>
@@ -59,11 +59,10 @@ export function CommandSettings() {
   const command = typed ?? savedCommand
   const changed = command.trim() !== savedCommand
   const save = () =>
-    void saving.run(() => server(host).saveCommand({ command }), 'Could not save the command.').then(outcome => {
+    void confirm(saving.run(() => server(host).saveCommand({ command }), 'Could not save the command.')).then(outcome => {
       if (!outcome.ok) return
       setKept(command.trim())
       setTyped(undefined)
-      setSaved(true)
     })
 
   return (
@@ -78,6 +77,7 @@ export function CommandSettings() {
           label="Command"
           labelFor="notifications-command"
           stacked
+          saved={saved}
           description={savedCommand ? 'Run when a run on this computer needs you.' : 'None yet: nothing runs.'}
           control={
             <div className="flex items-center gap-2">
@@ -90,7 +90,7 @@ export function CommandSettings() {
                 onChange={event => {
                   setTyped(event.target.value)
                   saving.reset()
-                  setSaved(false)
+                  reset()
                 }}
                 className="flex-1 font-mono text-xs"
               />
@@ -104,11 +104,6 @@ export function CommandSettings() {
         {saving.error && (
           <p role="alert" className="mt-2 text-xs text-danger">
             {saving.error}
-          </p>
-        )}
-        {saved && (
-          <p role="status" className="mt-2 text-xs text-muted-foreground">
-            {savedCommand ? 'Saved.' : 'Saved: nothing runs now.'}
           </p>
         )}
       </form>

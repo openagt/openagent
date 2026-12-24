@@ -10,7 +10,8 @@ import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
 import { useSettingsHref } from '../lib/host-services.js'
 import { ProjectMark } from './ProjectMark.js'
-import { DiffersNote, NOTE_PRESS, SettingsRowShapes, ToggleRow } from './SettingsRows.js'
+import { NOTE_PRESS, SettingsRowShapes, ToggleRow } from './SettingsRows.js'
+import type { SaveOutcome } from './ui/saved.js'
 import { Slot } from './ui/slot.js'
 
 // Settings › Plugins (#2394): each plugin of the distribution with its Enabled switch. One kept per
@@ -70,9 +71,7 @@ export function ProjectPluginsSettings({ projectId, name }: { projectId: string;
     <Slot of={read} shape={<SettingsRowShapes />}>
       {rows =>
         rows ? (
-          <PluginGroup title={`What is on in ${name}`} about="Follows Settings › Plugins until you switch one here." rows={rows} projectId={projectId}>
-            {(row, pick) => row.on !== row.everywhere && <DiffersNote label={row.label} everywhere={row.everywhere} onReset={() => pick(row.everywhere)} />}
-          </PluginGroup>
+          <PluginGroup title={`What is on in ${name}`} about="Follows Settings › Plugins until you switch one here." rows={rows} projectId={projectId} />
         ) : (
           <p className="text-sm text-muted-foreground">This project&rsquo;s plugins are switched on the computer the project is on.</p>
         )
@@ -84,13 +83,15 @@ export function ProjectPluginsSettings({ projectId, name }: { projectId: string;
 /**
  * Plugins under a name, a switch each, saved at once, in the project `projectId` when it is one's;
  * then every read of the plugins' state is read again (the sidebar, the Overview, the Skills count,
- * these rows). `children` says what is to be said of a row, under it.
+ * these rows). A project's row says where it differs from every project's (`everywhere`); `children`
+ * says what else is to be said of a row, under it.
  */
-function PluginGroup<Row extends PluginRow>({ title, about, rows, projectId, children }: { title: string; about?: string; rows: readonly Row[]; projectId?: string; children?: (row: Row, pick: (on: boolean) => void) => ReactNode }) {
+function PluginGroup<Row extends PluginRow & { everywhere?: boolean }>({ title, about, rows, projectId, children }: { title: string; about?: string; rows: readonly Row[]; projectId?: string; children?: (row: Row) => ReactNode }) {
   const { busy, error, run } = useAction()
-  const pick = async (row: Row, on: boolean): Promise<void> => {
-    await run(() => sendSwitchPlugin(row.name, on, projectId), `Could not switch ${row.label} ${on ? 'on' : 'off'}.`)
+  const pick = async (row: Row, on: boolean): Promise<SaveOutcome> => {
+    const outcome = await run(() => sendSwitchPlugin(row.name, on, projectId), `Could not switch ${row.label} ${on ? 'on' : 'off'}.`)
     tellPluginsSwitched()
+    return outcome
   }
   return (
     <section aria-label={title}>
@@ -98,8 +99,8 @@ function PluginGroup<Row extends PluginRow>({ title, about, rows, projectId, chi
       {about !== undefined && <p className="mt-0.5 text-xs text-faint-foreground">{about}</p>}
       <div className={cn('flex flex-col gap-6', about === undefined ? 'mt-4' : 'mt-5')}>
         {rows.map(row => {
-          const note = children?.(row, on => void pick(row, on)) || undefined
-          return <ToggleRow key={row.name} label={row.label} description={row.about} {...(note !== undefined ? { note } : {})} checked={row.on} disabled={busy} onChange={on => void pick(row, on)} />
+          const note = children?.(row)
+          return <ToggleRow key={row.name} label={row.label} description={row.about} {...(note !== undefined ? { note } : {})} checked={row.on} {...(row.everywhere !== undefined ? { everywhere: row.everywhere } : {})} disabled={busy} onChange={on => pick(row, on)} />
         })}
         {error && <p className="text-xs text-danger">{error}</p>}
       </div>

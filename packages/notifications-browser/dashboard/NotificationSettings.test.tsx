@@ -56,6 +56,7 @@ describe('Settings › Notifications', () => {
     fireEvent.click(toggle('New activity'))
     await waitFor(() => expect(on('New activity')).toBe(true))
     expect(sent('saveKind')).toEqual([{ kind: 'activity', on: true }])
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
   })
 
   test('a browser that blocked them: said, and nothing to press', async () => {
@@ -81,5 +82,6 @@ describe('Settings › Notifications', () => {
     fireEvent.click(toggle('Waiting on human'))
     expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
     expect(on('Waiting on human')).toBe(true)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })

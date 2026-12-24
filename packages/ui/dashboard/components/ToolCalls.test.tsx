@@ -192,7 +192,7 @@ describe('ToolCalls', () => {
   })
 
   test('for a person who turned the thinking off in Settings, the panel is the steps it took', () => {
-    act(() => updatePreferences({ showThinking: false }))
+    act(() => void updatePreferences({ showThinking: false }))
     render(<ToolCalls steps={[{ type: 'thought', text: 'look at the docs first\nthen the code' }, bash('ls'), bash('pwd')]} />)
     expect(screen.queryByText(/Thought|look at the docs/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ran 2 commands' }))
@@ -201,21 +201,21 @@ describe('ToolCalls', () => {
   })
 
   test('with the thinking off, a lone call with only thinking beside it is still its own line, not a panel of one', () => {
-    act(() => updatePreferences({ showThinking: false }))
+    act(() => void updatePreferences({ showThinking: false }))
     render(<ToolCalls steps={[{ type: 'thought', text: 'hm' }, bash('ls')]} />)
     // The thought is not drawn, so what is left is one call: it reads as that call, as a lone one does.
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
   })
 
   test('with the thinking off, thoughts with no call draw nothing', () => {
-    act(() => updatePreferences({ showThinking: false }))
+    act(() => void updatePreferences({ showThinking: false }))
     const { container } = render(<ToolCalls steps={[{ type: 'thought', text: 'hm' }]} />)
     expect(container.firstChild).toBeNull()
   })
 })
 
 describe('ToolCalls, for a person who asked to see the thinking', () => {
-  const thinking = (on: boolean) => act(() => updatePreferences({ showThinking: on }))
+  const thinking = (on: boolean) => act(() => void updatePreferences({ showThinking: on }))
   afterEach(() => thinking(false))
 
   test('a thought is a step among the others of its run, where it was thought, as in T3 Code', () => {
@@ -316,7 +316,7 @@ describe('LiveRow, the chat\u2019s last row while the agent works', () => {
   })
 
   test('a thought, its newest step, is its first words, light passing through them; it opens to the whole thought', async () => {
-    act(() => updatePreferences({ showThinking: true }))
+    act(() => void updatePreferences({ showThinking: true }))
     const text = '**Checking the tools**\n\nGrep and Glob are not in the list, so I fall back to Bash.'
     const { container } = render(<LiveRow step={{ type: 'thought', text }} />)
     const status = screen.getByRole('status')
@@ -329,7 +329,7 @@ describe('LiveRow, the chat\u2019s last row while the agent works', () => {
   })
 
   test('for a person who hides the thoughts, a thought going on is "Thinking"', () => {
-    act(() => updatePreferences({ showThinking: false }))
+    act(() => void updatePreferences({ showThinking: false }))
     render(<LiveRow step={{ type: 'thought', text: 'I am checking the tools.' }} />)
     expect(screen.getByRole('status').textContent).toBe('ThinkingThinking')
     expect(screen.queryByText('I am checking the tools.')).toBeNull()

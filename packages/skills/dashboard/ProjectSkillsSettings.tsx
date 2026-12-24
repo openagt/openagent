@@ -1,4 +1,4 @@
-import { DiffersNote, SettingsRowShapes, SettingsSection, Slot, ToggleRow, inPlace, isUnreachable, useAction, useModuleHost, usePolled, useProjectLabel, type UiProject, type UiSettingsProps } from '@openagt/ui/module'
+import { SettingsRowShapes, SettingsSection, Slot, ToggleRow, inPlace, isUnreachable, useAction, useModuleHost, usePolled, useProjectLabel, type UiProject, type UiSettingsProps } from '@openagt/ui/module'
 import { readProjectInstalled, readProjectSkills, sendSwitch, SKILLS_SETTINGS, type ProjectInstalledSkill } from './calls.js'
 
 // A project's own Skills tab in Settings (#3062), as its Plugins tab is: the skills installed on this
@@ -35,7 +35,7 @@ function ProjectSkills({ project: { id, name } }: { project: UiProject }) {
     { remember: `skills:in:${id}` },
   )
   const pick = (skill: string, on: boolean) =>
-    void run(async () => {
+    run(async () => {
       const answer = await sendSwitch(host, skill, on, id)
       await read.reload()
       return answer
@@ -54,30 +54,18 @@ function ProjectSkills({ project: { id, name } }: { project: UiProject }) {
             <p className="text-sm text-muted-foreground">No skill is installed yet. Add one in {installed}.</p>
           ) : (
             <div className="flex flex-col gap-6">
-              {shown.skills.map(skill => {
-                const differs = skill.on !== skill.everywhere
-                const own = shown.own.includes(skill.name)
-                return (
-                  <ToggleRow
-                    key={skill.name}
-                    label={skill.name}
-                    description={skill.description}
-                    {...(differs || own
-                      ? {
-                          note: (
-                            <>
-                              {differs && <DiffersNote label={skill.name} everywhere={skill.everywhere} onReset={() => pick(skill.name, skill.everywhere)} />}
-                              {own && <span>{label} uses its own copy, whatever this switch says</span>}
-                            </>
-                          ),
-                        }
-                      : {})}
-                    checked={skill.on}
-                    disabled={busy}
-                    onChange={on => pick(skill.name, on)}
-                  />
-                )
-              })}
+              {shown.skills.map(skill => (
+                <ToggleRow
+                  key={skill.name}
+                  label={skill.name}
+                  description={skill.description}
+                  {...(shown.own.includes(skill.name) ? { note: <span>{label} uses its own copy, whatever this switch says</span> } : {})}
+                  checked={skill.on}
+                  everywhere={skill.everywhere}
+                  disabled={busy}
+                  onChange={on => pick(skill.name, on)}
+                />
+              ))}
             </div>
           ))
         }
