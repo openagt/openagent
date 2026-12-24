@@ -61,6 +61,7 @@ export function ProjectRail({
   onHome,
   projectHref,
   onProject,
+  onAdded,
   onSettings,
   settingsShown = false,
   tips = true,
@@ -80,6 +81,8 @@ export function ProjectRail({
   onHome: () => void
   projectHref: (projectId: string) => string
   onProject: (projectId: string) => void
+  /** A project was added by the rail's "Add a project": show its own page (#3086). */
+  onAdded: (projectId: string) => void
   /** Open Settings: on a project's pages, at that project's own. */
   onSettings: (entry?: string, item?: string) => void
   /** Settings is the page shown: its press is lit, and no project's. */
@@ -109,7 +112,7 @@ export function ProjectRail({
             </span>
           </RailPress>
           <span aria-hidden className="my-0.5 h-0.5 w-7 rounded-full bg-sidebar-border" />
-          <SidebarProject onAdded={onProject} />
+          <SidebarProject onAdded={onAdded} />
           {projects.map(project => {
             const name = label(project.id, project.name)
             const count = counts.get(project.id) ?? 0

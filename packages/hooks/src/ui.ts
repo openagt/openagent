@@ -836,8 +836,9 @@ export interface UiAddProjectProps {
   folder?: string
   /** The control that opened it, given focus back when it closes. */
   opener: RefObject<HTMLElement | null>
-  /** It is a project now: its folder on this computer. */
+  /** It is a project now: its folder on this computer. The dashboard's list may not have it yet. */
   onAdded: (path: string) => void
+  /** The person closed it, or the dashboard's list has the project added. */
   onClose: () => void
 }
 
