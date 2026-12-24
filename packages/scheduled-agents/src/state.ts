@@ -352,7 +352,7 @@ export function agentInForce(state: State, command: Pick<ScheduledCommand, 'name
 /**
  * The model the command names for a run of it on this machine, given the agent it is on: the one a
  * person picked here for that agent; else the one its skill names for that agent
- * ({@link ScheduledCommand.model}). None: the run starts on the person's own pick for that agent,
+ * ({@link ScheduledCommand.model}). None: the run starts on the person's Default profile's for that agent,
  * as their sessions do. A pick made for another agent is no pick: the agent a command runs on can
  * change without a person's doing, when its skill comes to name one or reaches another agent's folder.
  */
@@ -365,7 +365,7 @@ export function modelInForce(state: State, command: Pick<ScheduledCommand, 'name
 /**
  * The effort a person picked here for a run of a command, given the agent it is on and the model
  * the command names for it ({@link modelInForce}); none where they picked none for that model of
- * that agent: the run then thinks as hard as the person's own pick says, with their own model, else
+ * that agent: the run then thinks as hard as the person's Default profile says, with its own model, else
  * as its model does by default. The state is a file a person may edit: a pick that is not one is none.
  */
 export function effortInForce(state: State, command: string, agent: AgentName, model: string | undefined): string | undefined {

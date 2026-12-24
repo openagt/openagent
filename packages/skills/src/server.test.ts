@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { PICKED_PROFILE, PROFILES } from '@openagt/hooks'
 import { rpcKind, type ModuleOn } from '@openagt/hooks/rpc'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS } from './installed.js'
@@ -65,7 +64,7 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     const asked: unknown[] = []
     const host = rpcHost({ root, modulesOn: async opts => (asked.push(opts), MODULES) })
     const choices = await skillChoices(host, {})
-    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }], project: ['plan', 'style'], installed: [], profile: {} })
+    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }], project: ['plan', 'style'], installed: [] })
     // A profile's editor asks for every plugin, off ones too.
     await skillChoices(host, { every: true })
     assert.deepEqual(asked, [{ every: false }, { every: true }])
@@ -74,23 +73,6 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
   } finally {
     await done()
   }
-})
-
-test('what the profile in force has of the skills: the one named, else the one picked for every next run, else Default', async () => {
-  const settings = memorySettings()
-  await settings.set(PROFILES, [
-    { id: 'quiet', name: 'Quiet', options: { skills: { project: 'none' } } },
-    { id: 'lean', name: 'Lean', options: { plugins: { without: ['ask'] } } },
-    { id: 'styled', name: 'Styled', options: { skills: { installed: { style: false } } } },
-  ])
-  const host = rpcHost({ settings, project: async () => undefined })
-  assert.deepEqual((await skillChoices(host, {})).profile, {}, 'Default, as built in')
-  await settings.set(PICKED_PROFILE, 'lean')
-  assert.deepEqual((await skillChoices(host, {})).profile, { without: ['ask'] })
-  assert.deepEqual((await skillChoices(host, { profile: 'quiet' })).profile, { project: 'none' })
-  assert.deepEqual((await skillChoices(host, { profile: 'default' })).profile, {})
-  assert.deepEqual((await skillChoices(host, { profile: 'gone' })).profile, {}, 'a profile not here is Default')
-  assert.deepEqual((await skillChoices(host, { profile: 'styled' })).profile, { installed: { style: false } })
 })
 
 test("the skills installed on the computer, each with its default, are among what the Skills line picks from, and what the page lists", async () => {

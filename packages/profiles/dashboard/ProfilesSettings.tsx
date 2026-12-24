@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Plus, Tag } from 'lucide-react'
 import {
+  AutoMenu,
   Button,
   ComposerControls,
   ConfirmDialog,
@@ -11,20 +12,24 @@ import {
   SetupRow,
   SetupRows,
   Slot,
+  autoPickIn,
   cn,
   useAction,
+  useAutoLevels,
   useModuleHost,
   useOpenAgentDown,
   type ControlBox,
 } from '@openagt/ui/module'
-import { DEFAULT_PROFILE } from '@openagt/hooks'
-import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileSaved, type RunOptions } from './calls.js'
+import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
+import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. Every profile stands open on the page, Default first (#3078), under a
 // heading that is a link to it (`#default`): its name, and its run options as the message box's
 // controls draw them, every module's (`composer.control`, `in: 'profile'`), so a profile can set
-// whatever a module lets a run pick. A pick is saved at once, a name by its Save. The profiles are
+// whatever a module lets a run pick, and "When it finishes", the shell's own row there. Default is
+// what every session starts with, and the one place that sets it (#3072); another profile has
+// Default's for what it leaves as it is. A pick is saved at once, a name by its Save. The profiles are
 // kept with the person, through the store; a computer without what a profile names runs it without that.
 
 /** Makes a change of the profiles once the ones before it are made. */
@@ -43,7 +48,7 @@ function useInTurn(): InTurn {
 /** Settings › Agent profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */
 export function ProfilesSettings() {
   const host = useModuleHost()
-  const { read, state, failing, reload } = useProfiles(host)
+  const { profiles, state, failing, reload } = useProfiles(host)
   const inTurn = useInTurn()
   const [adding, setAdding] = useState(false)
   const newProfile = useRef<HTMLButtonElement>(null)
@@ -58,10 +63,11 @@ export function ProfilesSettings() {
       made.current = undefined
       madeHeading.current.focus()
     }
-    if (removed.current === undefined || read?.profiles.some(profile => profile.id === removed.current)) return
+    if (removed.current === undefined || profiles?.some(profile => profile.id === removed.current)) return
     removed.current = undefined
     newProfile.current?.focus()
-  }, [read])
+  }, [profiles])
+  const defaults = profiles?.find(profile => profile.id === DEFAULT_PROFILE)?.options ?? {}
   const save = async (change: ProfileChange): Promise<ProfileSaved> => {
     const done = await inTurn(() => saveProfile(host, change))
     if (done.ok) await reload()
@@ -70,10 +76,10 @@ export function ProfilesSettings() {
   return (
     <div className="space-y-8">
       <div className="flex items-start gap-4 max-md:flex-col">
-        <p className="flex-1 text-sm text-muted-foreground">An agent profile is a name and a saved set of run options: the accounts a run works as, the plugins it goes without, and the project skills it gets. Pick one from the button under the message box; it works in any project, or in none.</p>
+        <p className="flex-1 text-sm text-muted-foreground">An agent profile is what a session starts with: its coding agent and model, its accounts, its skills, its repos. Every session is on Default unless you pick another from the button under the message box, and what another profile leaves as it is follows Default. A profile works in any project, or in none.</p>
         <Button
           ref={newProfile}
-          disabled={!read}
+          disabled={!profiles}
           onClick={() => {
             setAdding(true)
             // Pressed again, it goes back to the name being typed.
@@ -84,14 +90,15 @@ export function ProfilesSettings() {
           New profile
         </Button>
       </div>
-      <Slot of={{ state, value: read, failing }} shape={<PanelShape rows={5} lines={1} />}>
-        {read =>
-          read && (
+      <Slot of={{ state, value: profiles, failing }} shape={<PanelShape rows={5} lines={1} />}>
+        {profiles =>
+          profiles && (
             <div className="space-y-8">
-              {read.profiles.map(profile => (
+              {profiles.map(profile => (
                 <ProfileSection
                   key={profile.id}
                   profile={profile}
+                  defaults={defaults}
                   onSave={save}
                   onRemove={async () => {
                     const done = await inTurn(() => removeProfile(host, profile.id))
@@ -132,24 +139,35 @@ export function ProfilesSettings() {
 
 /**
  * One profile, open on the page: its heading, a link to it, with Remove at its right, over its rows:
- * its name, then its run options, the coding agent and its accounts first. A pick shows at once and
- * is saved behind it; one that could not be saved goes back to what is saved, and why is said under
- * the rows. Default's name stays, and Default is never removed.
+ * its name, then its run options, the coding agent and its accounts first, drawn over Default's
+ * (`defaults`) where it picks none. A pick shows at once and is saved behind it; one that could not
+ * be saved goes back to what is saved, and why is said under the rows. Default's name stays, and
+ * Default is never removed.
  */
-function ProfileSection({ profile, onSave, onRemove, onRemoved, headingRef }: { profile: Profile; onSave: (change: ProfileChange) => Promise<ProfileSaved>; onRemove: () => Promise<void>; onRemoved: () => void; headingRef?: Ref<HTMLAnchorElement> }) {
+function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headingRef }: { profile: Profile; defaults: ProfileOptions; onSave: (change: ProfileChange) => Promise<ProfileSaved>; onRemove: () => Promise<void>; onRemoved: () => void; headingRef?: Ref<HTMLAnchorElement> }) {
   const [removing, setRemoving] = useState(false)
   // The options as last picked, until they are saved and read back.
-  const [picked, setPicked] = useState<RunOptions | undefined>()
+  const [picked, setPicked] = useState<ProfileOptions | undefined>()
   const saving = useAction()
   const busy = useOpenAgentDown()
   const isDefault = profile.id === DEFAULT_PROFILE
+  const levels = useAutoLevels()
+  // How far its work goes is the shell's row, no module's: it stays as it is while a control changes the rest.
   const options = picked ?? profile.options
-  const pick = async (next: RunOptions) => {
+  const { publish, ...own } = options
+  const { publish: publishUnder, ...under } = defaults
+  const pick = async (next: ProfileOptions) => {
     setPicked(next)
     await saving.run(() => onSave({ id: profile.id, options: next }), 'Could not save the pick.')
     setPicked(now => (now === next ? undefined : now))
   }
-  const box: ControlBox = { in: 'profile', options, onChange: next => void pick(next), busy }
+  const box: ControlBox = {
+    in: 'profile',
+    options: own,
+    defaults: isDefault ? {} : under,
+    onChange: (next: RunOptions) => void pick(publish === undefined ? next : { ...next, publish }),
+    busy,
+  }
   return (
     <PanelGroup
       bare
@@ -172,6 +190,8 @@ function ProfileSection({ profile, onSave, onRemove, onRemoved, headingRef }: { 
         {!isDefault && <NameRow name={profile.name} onSave={name => onSave({ id: profile.id, name })} />}
         <ComposerControls at="agent" box={box} />
         <ComposerControls at="setup" box={box} />
+        <AutoMenu publish={autoPickIn(publish ?? publishUnder, levels)} levels={levels} onPublish={publish => void pick({ ...options, publish })} />
+        <ComposerControls at="context" box={box} />
       </SetupRows>
       {saving.error !== null && (
         <p role="alert" className="mt-2 text-xs text-danger">

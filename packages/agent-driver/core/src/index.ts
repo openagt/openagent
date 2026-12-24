@@ -85,14 +85,14 @@ export { Told } from './engine/told.js'
 // the limits, and the next free one taking over a turn at a usage limit.
 export {
   accountsPath,
-  accountsOfRun,
+  accountsFor,
+  preferredFirst,
   hasAddedAccount,
   readAccounts,
   changeAccounts,
   addAccount,
   removeAccount,
   renameAccount,
-  useFirst,
   isLimited,
   usableAccounts,
   pickAccount,
@@ -107,4 +107,5 @@ export { loginWiring, type LoginWiring } from './accounts/wiring.js'
 export { summaryOf, standing, workingCard, wholeDiary, runEvents, inFolder, type SummaryAt } from './reads/run-reads.js'
 export { actedSince } from './engine/diary-end.js'
 export { fromDiaryLine, eventsOf } from './reads/run-events.js'
-export { pickedFor } from './agent-picks.js'
+export { defaultsFor } from './profile-agent.js'
+export { handedDownSettings } from './engine/profile.js'

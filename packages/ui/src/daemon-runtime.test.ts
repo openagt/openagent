@@ -5,12 +5,14 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createProjectRuntime } from './daemon-runtime.js'
-import { type Hooks, type ProjectRef, type RunHost, type RunOptions, OPENAGENT_DIR } from '@openagt/hooks'
+import { PROFILES, type Hooks, type ProjectRef, type RunHost, type RunOptions, OPENAGENT_DIR } from '@openagt/hooks'
 import { fakeHost, type FakeHost } from '@openagt/hooks/testing'
 import { listTestProject } from './test-projects.js'
 import { projectId } from './project-id.js'
 import { SESSIONS_ID } from './project-address.js'
 import { handDownTestDistribution } from './test-distribution.js'
+import { distributionSettings } from './distribution-hooks.js'
+import { onSessionDefaults } from './dashboard-rpc/defaults.js'
 
 handDownTestDistribution()
 
@@ -124,15 +126,43 @@ test("a Start hands its host the Auto level picked, which goes as far as the pro
     execFileSync('git', ['init', '-q'], { cwd: home })
     assert.deepEqual(await runtime.onStart('Fix it', { publish: 'merge' }), { ok: true, agentId: 'run-1' })
     assert.equal(level(), 'merge', 'the pick, as the person made it')
-    // No pick saved: the daemon starts the run at the commit, which pushes nothing.
+    // The daemon starts the run at the commit, which pushes nothing.
     await runtime.onStart('Fix it')
     assert.equal(level(), 'commit', 'no pick: the commit')
     // Off is a pick: the run is given no level.
     await runtime.onStart('Fix it', { publish: 'nothing' })
-    assert.equal(level(), undefined, 'Off saved: no level')
+    assert.equal(level(), undefined, 'Off: no level')
     await runtime.onStart('Fix it', { publish: 'branch' })
     assert.equal(level(), 'branch')
   } finally {
+    await rm(home, { recursive: true, force: true })
+  }
+})
+
+test("a Start that picks no level is at its profile's, Default's where it names none, which is what the launcher shows (#3072)", async () => {
+  const home = await project()
+  const settings = await distributionSettings()
+  const host = fakeHost()
+  const runtime = createProjectRuntime({ cwd: home, env: process.env, host })
+  const level = async (...start: Parameters<typeof runtime.onStart> extends [string, ...infer Rest] ? Rest : never): Promise<unknown> => {
+    await runtime.onStart('Fix it', ...start)
+    return lastStart(host).options?.publish
+  }
+  try {
+    await settings.set(PROFILES, [
+      { id: 'default', name: 'Default', options: { publish: 'pr', github: { account: 'octo' } } },
+      { id: 'quiet', name: 'Quiet', options: { publish: 'nothing' } },
+      { id: 'plain', name: 'Plain', options: {} },
+    ])
+    assert.equal(await level(), 'pr')
+    assert.equal(await level({}, SESSIONS_ID), 'pr', 'with no project too')
+    assert.equal(await level({ publish: 'branch' }), 'branch', 'picked for the session')
+    assert.equal(await level({ options: { profiles: { profile: 'quiet' } } }), undefined, 'Off, said by its profile')
+    assert.equal(await level({ options: { profiles: { profile: 'plain' } } }), 'pr', 'a profile that says none is at Default’s')
+    assert.deepEqual(await onSessionDefaults(), { publish: 'pr', github: { account: 'octo' } })
+    assert.deepEqual(await onSessionDefaults('quiet'), { publish: 'nothing', github: { account: 'octo' } })
+  } finally {
+    await settings.set(PROFILES, [])
     await rm(home, { recursive: true, force: true })
   }
 })
@@ -148,7 +178,7 @@ test("a Start hands the host its controls' run options as they are: the account 
     const { options } = lastStart(host)
     assert.deepEqual([options?.github, options?.plugins, options?.skills], [{ account: 'octo-agent', prBase: 'develop' }, { without: ['ask', 'tickets'] }, { project: ['deploy', 'lint'] }])
     await runtime.onStart('Fix it')
-    assert.deepEqual(lastStart(host).options, { publish: 'commit' }, "no pick: the run goes as github's pick for every next run, on the profile picked for every next run")
+    assert.deepEqual(lastStart(host).options, { publish: 'commit' }, "no pick: the run's own process reads its profile")
   } finally {
     await rm(home, { recursive: true, force: true })
   }

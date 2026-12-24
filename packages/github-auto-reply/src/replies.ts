@@ -11,7 +11,8 @@ import { allHere, openedBy, openerOf, sessionsLinked } from './opener.js'
 import { reportedBy } from './reported-by.js'
 import { Inbox, KEPT_MS, type KeptInbox, type Word } from './inbox.js'
 import { idsIn, listedSince, placeOf, type Listed, type Place } from './listed.js'
-import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledAs, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, runsAccountDir, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, commentText, copyBranches, nodeGhRunner, peopleLogins, pushFork, conflictLine, redChecksLine, type GhRunner } from '@openagt/github'
+import { calledHere, runsHere } from './accounts-here.js'
 
 /**
  * What came on the project's open issues and pull requests for this machine's agents (#2042), and
@@ -1138,7 +1139,7 @@ const toldOwing = (head: string, came: Came[]): { text: string; seen: string[]; 
 
 /**
  * How the check tells whose a call is: the account a call naming `named` by `writer` works as
- * ({@link calledAs}), none when it starts no run; the account runs use, which a run that names none
+ * ({@link calledHere}), none when it starts no run; the account runs use, which a run that names none
  * worked as; and the logins of this OpenAgent's people, the team, whose words on a thread the agent
  * was called on reach its run as its caller's do.
  */
@@ -1833,7 +1834,7 @@ export async function listReplies(
     since?: string
     calledAs?: (writer: string, named?: string) => Promise<string | undefined>
     /** The account runs use, which a run whose record names none worked as. */
-    runsAs?: () => string | undefined
+    runsAs?: () => string | undefined | Promise<string | undefined>
     /** OpenAgent's GitHub accounts, by login: a maintainer who names one calls the agent, unless it is a person's own. */
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own, and naming it calls nobody. */
@@ -1981,7 +1982,7 @@ export async function listReplies(
   const alone = wanted.size > 0 ? await readAlone(gh, repo, [...wanted.values()]) : { read: [], gone: [], failed: [] }
   const parsed = parseThreads(withAlone(whole, alone.read), parsing).map(withAssignedAgents)
   // The account runs use: a run whose record names none worked as it.
-  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
+  const runsAs = await (deps.runsAs ?? runsHere)()
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: RunCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
   const { threads, openers } = await placed(parsed, cards, looked.openers ?? {}, placing)
@@ -2000,7 +2001,7 @@ export async function listReplies(
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = (writer: string, named?: string): Promise<string | undefined> => {
     const key = `${writer.toLowerCase()} ${named?.toLowerCase() ?? ''}`
-    if (!asked.has(key)) asked.set(key, (deps.calledAs ?? ((writer, named) => calledAs(writer, { ...(named !== undefined ? { named } : {}) })))(writer, named))
+    if (!asked.has(key)) asked.set(key, (deps.calledAs ?? calledHere)(writer, named))
     return asked.get(key)!
   }
   // A call naming an account the caller cannot work as goes to the project's agent: its run there, or a new one as it.

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/profiles",
   "version": "0.0.1",
-  "description": "Agent profiles in OpenAgent: a name and a saved set of run options each, made once and used in any project. Settings › Agent profiles, the profile picked under the message box for every next run, and Default.",
+  "description": "Agent profiles in OpenAgent: a name and a saved set of run options each, made once and used in any project. Settings › Agent profiles, the profile picked under the message box for a session, and Default, which every session starts with.",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -1,7 +1,8 @@
-import { PICKED_AGENT, type AttentionArgs, type AttentionItem, type Settings } from '@openagt/hooks'
+import { type AttentionArgs, type AttentionItem, type Settings } from '@openagt/hooks'
 import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { agentStates, type AgentState } from './setup.js'
 import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
+import { profileAgent } from './profile-agent.js'
 import { updatesHere, type AgentUpdate } from './updates.js'
 
 // What the coding agents need of the person (`app.attention`, #2394): on this computer, a coding
@@ -64,7 +65,7 @@ function runItem(state: AgentState): AttentionItem {
 /**
  * What the coding agents need of the person: with no coding agent that can run here, one to
  * connect (about this computer, asked with no project); with run options asked (the launcher's), what stops the agent they
- * would run on: the one they name, else the one picked for every next run, else the first. Asked
+ * would run on: the one they name, else their profile's, else the first. Asked
  * about this computer alone, a note for each agent with a newer version out.
  */
 export async function agentAttention(args: AttentionArgs, settings: Pick<Settings, 'get'>, states: () => Promise<AgentState[]> = agentStates, updates: () => Promise<AgentUpdate[]> = updatesSoon): Promise<AttentionItem[]> {
@@ -84,7 +85,7 @@ export async function agentAttention(args: AttentionArgs, settings: Pick<Setting
     })
   }
   if (args.options !== undefined) {
-    const named = args.options['agent-driver']?.driver ?? (await settings.get(PICKED_AGENT).catch(() => ({}) as { driver?: string })).driver
+    const named = args.options['agent-driver']?.driver ?? (await profileAgent(settings, args.options.profiles?.profile)).driver
     const state = all.find(one => one.agent === named) ?? all[0]!
     // With no agent that can run, it is the step of connecting one, said again.
     if (!state.ready) items.push({ ...runItem(state), ...(all.some(one => one.ready) ? {} : { step: CONNECT_ITEM }) })

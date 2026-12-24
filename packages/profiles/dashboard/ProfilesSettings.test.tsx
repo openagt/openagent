@@ -14,7 +14,7 @@ const REVIEWER: Profile = { id: 'reviewer', name: 'Reviewer', options: { plugins
 let listed = [DEFAULT, REVIEWER]
 let saved: ModuleCallResult | Promise<ModuleCallResult> = { ok: true, output: { ok: true, id: 'social' } }
 const ANSWERS = async (name: string, _input: object): Promise<ModuleCallResult> => {
-  if (name === 'profiles') return { ok: true, output: { profiles: listed, picked: 'default' } }
+  if (name === 'profiles') return { ok: true, output: listed }
   if (name === 'saveProfile') return saved
   if (name === 'removeProfile') return { ok: true, output: { ok: true } }
   return { ok: false, error: `no ${name} here` }
@@ -36,16 +36,22 @@ function LogsControl({ options, onChange, say }: UiComposerControlProps) {
     </SetupLine>
   )
 }
-/** One more module's line: the account runs work as, one press. */
-function AccountControl({ options, onChange, busy }: UiComposerControlProps) {
+/** One more module's line: the account runs work as, one press; Default's said where the profile picks none. */
+function AccountControl({ options, defaults, onChange, busy }: UiComposerControlProps) {
+  const under = defaults?.github?.account
   return (
     <button type="button" disabled={busy} onClick={() => onChange({ ...options, github: { account: 'octo' } })}>
-      {options.github?.account ?? 'No account'}
+      {options.github?.account ?? (under !== undefined ? `${under}, as Default` : 'No account')}
     </button>
   )
 }
 const CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'logs', at: 'setup', View: LogsControl, package: '@acme/logs', module: 'logs', projects: ['p1'] }
-const MODULES = mountedOf({ views: { 'composer.control': [CONTROL, { ...CONTROL, id: 'accounts', View: AccountControl, package: '@acme/accounts', module: 'accounts' }] } })
+/** How far a run's work may go, as another module offers it: "When it finishes". */
+const level = (id: string, label: string) => ({ place: 'composer.auto' as const, id, label, package: '@acme/git', projects: ['p1'] })
+const MODULES = mountedOf({
+  views: { 'composer.control': [CONTROL, { ...CONTROL, id: 'accounts', View: AccountControl, package: '@acme/accounts', module: 'accounts' }] },
+  options: { 'composer.auto': [level('commit', 'Commit'), level('pr', 'Open PR')] },
+})
 const render = () => renderWithHost(<ProfilesSettings />, host, MODULES)
 
 beforeEach(() => {
@@ -75,7 +81,7 @@ async function newProfile(): Promise<HTMLElement> {
 describe('Settings › Agent profiles', () => {
   test("while the profiles are first read, rows' shapes stand where the profiles will, and the profiles take their place", async () => {
     let answer = () => {}
-    callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: { profiles: listed, picked: 'default' } }))))
+    callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: listed }))))
     render()
     expect(screen.getByRole('status').textContent).toBe('Loading…')
     answer()
@@ -128,7 +134,7 @@ describe('Settings › Agent profiles', () => {
 
   test('two picks in a row: the second goes once the first is saved, with both in it, and stays shown meanwhile', async () => {
     const answers: ((outcome: ModuleCallResult) => void)[] = []
-    callComputer.mockImplementation(async (name: string) => (name === 'saveProfile' ? new Promise(resolve => answers.push(resolve)) : { ok: true, output: { profiles: listed, picked: 'default' } }))
+    callComputer.mockImplementation(async (name: string) => (name === 'saveProfile' ? new Promise(resolve => answers.push(resolve)) : { ok: true, output: listed }))
     try {
       render()
       const first = await section('Default')
@@ -143,6 +149,29 @@ describe('Settings › Agent profiles', () => {
     } finally {
       callComputer.mockImplementation(ANSWERS)
     }
+  })
+
+  test('"When it finishes" is a row of every profile: Default\'s where the profile picks none, a pick saved at once and kept while another control changes the rest (#3072)', async () => {
+    listed = [{ ...DEFAULT, options: { publish: 'pr' } }, REVIEWER]
+    render()
+    const reviewer = await section('Reviewer')
+    const row = within(reviewer).getByRole('radiogroup', { name: 'When it finishes' })
+    const on = () => within(row).getAllByRole('radio').find(one => one.getAttribute('aria-checked') === 'true')?.textContent
+    expect(within(row).getAllByRole('radio').map(one => one.textContent)).toEqual(['Off', 'Commit', 'Open PR'])
+    expect(on()).toBe('Open PR')
+    listed = [listed[0]!, { ...REVIEWER, options: { ...REVIEWER.options, publish: 'commit' } }]
+    fireEvent.click(within(row).getByRole('radio', { name: 'Commit' }))
+    expect(on()).toBe('Commit')
+    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', options: { plugins: { without: ['logs'] }, publish: 'commit' } }]))
+    fireEvent.click(within(reviewer).getByRole('button', { name: 'No account' }))
+    await waitFor(() => expect(sent('saveProfile')[1]).toEqual({ id: 'reviewer', options: { plugins: { without: ['logs'] }, github: { account: 'octo' }, publish: 'commit' } }))
+  })
+
+  test('a control is given what Default has, beside what the profile picks itself; in Default, nothing stands under its own (#3072)', async () => {
+    listed = [{ ...DEFAULT, options: { github: { account: 'ada-agent' }, publish: 'pr' } }, REVIEWER]
+    render()
+    expect(within(await section('Default')).getByRole('button', { name: 'ada-agent' })).toBeTruthy()
+    expect(within(await section('Reviewer')).getByRole('button', { name: 'ada-agent, as Default' })).toBeTruthy()
   })
 
   test('a pick that could not be saved goes back to what is saved, and why is said under the rows', async () => {

@@ -21,17 +21,18 @@ const OFF: AutoLevel = { id: 'nothing', label: 'Off', description: 'Adds nothing
  * The levels the menu offers in the project `projectId` (`project`, as a place is given it; none
  * for a session with no project, or one not read yet), in order: Off, then each module's
  * (`composer.auto`) where it says it is offered. A session with no project is offered every level:
- * it publishes its copies of repos, wherever each is.
+ * it publishes its copies of repos, wherever each is; and so is a profile (no `projectId`), which is
+ * for any project.
  */
-export function useAutoLevels(projectId: string, project: UiProject | undefined): AutoLevel[] {
+export function useAutoLevels(projectId?: string, project?: UiProject): AutoLevel[] {
   const options = useMountedModules().options['composer.auto']
   const modules = options.filter(option => onIn(option, projectId) && (option.offered?.(project) ?? true)).map((option): AutoLevel => ({ id: option.id as PublishPick, label: option.label, description: option.description }))
   return [OFF, ...modules]
 }
 
-/** The pick in force among `levels`: the one saved, else Commit, else the furthest offered short of the saved one. */
-export function autoPickIn(saved: PublishPick | undefined, levels: readonly AutoLevel[]): PublishPick {
-  return pickIn(saved, levels.map(level => level.id))
+/** The pick in force among `levels`: the one picked, else Commit, else the furthest offered short of the picked one. */
+export function autoPickIn(picked: PublishPick | undefined, levels: readonly AutoLevel[]): PublishPick {
+  return pickIn(picked, levels.map(level => level.id))
 }
 
 /** The level in the words the menu button's hover says: "Off" alone would not say what is off. */

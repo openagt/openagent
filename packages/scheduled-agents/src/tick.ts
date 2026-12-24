@@ -210,11 +210,11 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
  */
 async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
   // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
-  // the person's own pick for that agent. The effort is the one picked here for that model, else the person's own, which goes
-  // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
+  // the person's Default profile's for that agent. The effort is the one picked here for that model, else that profile's, which goes
+  // with its model: an effort is a level of one model. The account is the one picked here, else that profile's, else whichever has room.
   // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
-  // brillout's is brillout's session): on their own picks and accounts, its record and its commits theirs.
-  // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's picks and accounts.
+  // brillout's is brillout's session): on their own Default profile and accounts, its record and its commits theirs.
+  // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's Default profile and accounts.
   const whose = item?.start.by
   const caller = whose !== undefined ? await deps.callerOf?.(whose, item?.start.guest === true).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)

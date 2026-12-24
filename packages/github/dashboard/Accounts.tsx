@@ -23,8 +23,7 @@ import { AccountFix, useAddAccount } from './AddAccount.js'
 import { missingWords, server, useAccounts, type AccountsRead, type Pressed } from './calls.js'
 
 // GitHub's part of the Accounts page (`settings.section` in `accounts`): "Git host accounts", OpenAgent's
-// own accounts on GitHub, drawn from what gh answers (its logo, OpenAgent's accounts there, the
-// one runs use). Its rows are as the coding agents' accounts are, and no account is a row that adds
+// own accounts on GitHub, drawn from what gh answers (its logo, OpenAgent's accounts there). Its rows are as the coding agents' accounts are, and no account is a row that adds
 // one (his pick). The accounts are OpenAgent's, added here: the person's own gh and its logins are
 // never used.
 
@@ -71,8 +70,8 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
   const [error, setError] = useState<string | undefined>()
   // The account whose removal waits for the person's yes, and the press under way: its words say so until the answer.
   const [removing, setRemoving] = useState<string | undefined>()
-  const [pending, setPending] = useState<{ login: string; press: 'use' | 'remove' | 'share' } | undefined>()
-  const act = async (login: string, press: 'use' | 'remove' | 'share', go: () => Promise<Pressed>) => {
+  const [pending, setPending] = useState<{ login: string; press: 'remove' | 'share' } | undefined>()
+  const act = async (login: string, press: 'remove' | 'share', go: () => Promise<Pressed>) => {
     setPending({ login, press })
     setError(undefined)
     try {
@@ -101,7 +100,6 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                   // On a machine shared by a team, whose it is first, and whether it is shared.
                   account.of !== undefined && <span>{account.mine ? 'yours' : account.of}</span>,
                   <span className={cn(!account.ok && 'text-warning')}>{!account.ok ? `${p.name} no longer takes this login: add it again` : account.shared ? 'shared with the team' : 'Added to OpenAgent'}</span>,
-                  account.runs && <span className="text-success">Runs use this</span>,
                 ]}
                 under={
                   <>
@@ -109,8 +107,8 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                     {removing === account.login && (
                       <span role="group" aria-label={`Remove @${account.login}`} className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="min-w-0 grow basis-60 text-muted-foreground">
-                          {account.runs
-                            ? `Runs use @${account.login}. Without it they have no ${p.name} account until you add one.`
+                          {p.accounts.length === 1
+                            ? `Sessions work as @${account.login}. Without it they have no ${p.name} account until you add one.`
                             : `OpenAgent forgets @${account.login}. The login goes on working wherever else it is.`}
                         </span>
                         <Button size="sm" variant="destructive" loading={busy} onClick={() => void act(account.login, 'remove', () => server(host).forget(NO_PROJECT, { login: account.login }))}>
@@ -130,11 +128,6 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
                       {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MoreHorizontal className="size-4" aria-hidden />}
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-44">
-                      {!account.runs && (
-                        <DropdownMenuItem disabled={!account.ok} onClick={() => void act(account.login, 'use', () => server(host).useForRuns(NO_PROJECT, { login: account.login }))}>
-                          Use for runs
-                        </DropdownMenuItem>
-                      )}
                       {account.of !== undefined && account.mine && (
                         <DropdownMenuItem onClick={() => void act(account.login, 'share', () => server(host).share(NO_PROJECT, { login: account.login, on: !account.shared }))}>
                           {account.shared ? 'Stop sharing' : 'Share with the team'}

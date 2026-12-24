@@ -2,7 +2,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import type { AssignedAgents } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { calledHere, runsHere } from './accounts-here.js'
 import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
 
@@ -56,7 +57,7 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  *
  * Whoever opened an issue is its run's caller, as a call's writer is, and the run is
  * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
- * answer it, on their accounts ({@link calledAs}); anyone else, the project's own agent, as the
+ * answer it, on their accounts ({@link calledHere}); anyone else, the project's own agent, as the
  * account runs use; someone who is none of this OpenAgent's people as the run's guest.
  */
 
@@ -262,13 +263,13 @@ export async function listNewIssues(
     /** `gh` acting as one of OpenAgent's accounts, none for the account runs use: a 👀 is put as the account of the issue's run. */
     actAs?: (login: string | undefined) => Promise<GhRunner>
     /** The account runs use, which an issue's run with no account of its own works as. */
-    runsAs?: () => string | undefined
+    runsAs?: () => string | undefined | Promise<string | undefined>
     runs?: () => Promise<RunCard[]>
     /** OpenAgent's GitHub accounts, by login. */
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
-    /** The account an issue's opener's run works as ({@link calledAs}): none for the project's agent. */
+    /** The account an issue's opener's run works as ({@link calledHere}): none for the project's agent. */
     calledAs?: (opener: string) => Promise<string | undefined>
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
@@ -297,11 +298,11 @@ export async function listNewIssues(
   }
   const kept = await Promise.all(candidates.map(async issue => !issue.reported || (issue.by !== undefined && (await mayWrite(issue.by)))))
   const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
-  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
+  const runsAs = await (deps.runsAs ?? runsHere)()
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
   // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
   const asked = new Map<string, Promise<string | undefined>>()
-  const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
+  const askCalledAs = deps.calledAs ?? (opener => calledHere(opener))
   const told = await Promise.all(
     found.map(async ({ by, comments, call, ...issue }): Promise<{ issue: NewIssue; comments: OpenerComment[]; call: Owing | undefined }> => {
       if (by === undefined) return { issue, comments, call }

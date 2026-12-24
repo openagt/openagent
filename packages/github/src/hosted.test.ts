@@ -150,7 +150,7 @@ test('on a machine shared by a team, each person is shown what their accounts an
       assert.deepEqual(await readOwners(made), ['brillout'])
       assert.deepEqual(await shown(made), ['github.com/octo/shop', 'github.com/octo/secret-notes', 'github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
       // An account its owner shares: listed for him too.
-      writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: {}, shared: ['octo-agent'], runsFor: {} } }))
+      writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: {}, shared: ['octo-agent'] } }))
       assert.deepEqual(await shown(rom), ['github.com/octo-agent/shop', 'github.com/brillout/vike-plus'])
       assert.equal((await readHosted(rom)).noAccount, undefined)
       // With no team, every row, as before.

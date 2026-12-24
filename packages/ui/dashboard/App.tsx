@@ -35,7 +35,6 @@ import { pluginsAgain } from './lib/plugins-switched.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
-import { startPicks } from './lib/use-start-agent.js'
 import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
@@ -497,7 +496,7 @@ export function App() {
     openSettings: (entry, item) => showSettings(entry, item),
     settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
     startRun: async (inProject, prompt, opts) => {
-      const result = await sendStart(inProject, prompt, { ...startPicks(preferences), ...(opts?.title !== undefined ? { title: opts.title } : {}) })
+      const result = await sendStart(inProject, prompt, opts?.title !== undefined ? { title: opts.title } : {})
       if (!result.ok) return result
       // A module starting several runs in a row asks not to land (#1818): the rail still learns of the run.
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)
