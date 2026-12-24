@@ -9,7 +9,7 @@ import { Editor } from './Editor.js'
 import { flattened, type Mark } from './marks.js'
 import { clock, record } from './record.js'
 import { RecordBar } from './RecordBar.js'
-import { attachedWords, ReportPanel, type CaptureKind, type Posted } from './ReportPanel.js'
+import { attachedWords, ReportBugPanel, type CaptureKind, type Posted } from './ReportBugPanel.js'
 import { canShare, captureScreen, share, wasDeclined } from './share.js'
 import { submit, type Ended, type Server } from './submit.js'
 
@@ -43,7 +43,7 @@ function usePagePath(watching: boolean): string {
   return path
 }
 
-export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
+export function ReportBugPress({ open, onClose, opener }: UiRailPressProps) {
   const host = useModuleHost()
   const server = useMemo<Server>(() => computerRpcClient<typeof import('../src/server.js')>(host), [host])
   const [draft, setDraft] = useState<Draft>(EMPTY)
@@ -169,7 +169,7 @@ export function ReportPress({ open, onClose, opener }: UiRailPressProps) {
     return <Editor picture={step.picture} label={step.label} onAttach={marks => void attach(step.picture, step.label, marks)} onAgain={() => setStep('area')} onScreen={sharing ? () => void takeScreen() : undefined} />
   }
   return (
-    <ReportPanel
+    <ReportBugPanel
       draft={draft}
       onDraft={change => setDraft(was => ({ ...was, ...change }))}
       onCapture={capture}

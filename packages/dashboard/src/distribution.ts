@@ -58,9 +58,9 @@ const DISTRIBUTION: DashboardDistribution = [
   // discover, a plugin that starts on, kept per person: tips on what OpenAgent can do, on the
   // Overview and on a page.
   { package: '@openagt/discover', for: 'computer', on: true },
-  // report, a plugin that starts off, kept per person: a "Report a bug" press on the rail, whose
+  // report-bug, a plugin that starts off, kept per person: a "Report a bug" press on the rail, whose
   // panel posts a text and pictures or a video of the dashboard as an issue on openagt/openagent.
-  { package: '@openagt/report', for: 'computer' },
+  { package: '@openagt/report-bug', for: 'computer' },
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid', for: 'computer' },

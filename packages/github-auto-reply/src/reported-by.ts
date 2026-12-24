@@ -1,7 +1,7 @@
 // A report the dashboard's "Report a bug" posts as one of OpenAgent's accounts, for a person, opens with who reported
-// it: `_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._`. @openagt/report writes that line
+// it: `_Reported by Suleiman Shahbari (@suleimansh), from OpenAgent's dashboard._`. @openagt/report-bug writes that line
 // (`reporterLine`); this reads the username back, so the issue check answers the report as that person's own (#2973).
-// The test reads back what @openagt/report writes, so the two cannot drift apart.
+// The test reads back what @openagt/report-bug writes, so the two cannot drift apart.
 
 /** A GitHub username: letters, digits and single hyphens, no hyphen first. */
 const LOGIN = '[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})'

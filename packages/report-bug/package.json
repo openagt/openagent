@@ -1,12 +1,12 @@
 {
-  "name": "@openagt/report",
+  "name": "@openagt/report-bug",
   "version": "0.0.1",
   "description": "Report a bug in OpenAgent from the dashboard: a press on the rail opens a text box, a picture or a video of the page is taken, marked up and attached, and one press posts it as an issue on openagt/openagent.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openagt/openagent.git",
-    "directory": "packages/report"
+    "directory": "packages/report-bug"
   },
   "type": "module",
   "engines": {

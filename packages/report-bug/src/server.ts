@@ -10,7 +10,7 @@ import { PART_MAX } from './limits.js'
 import { begun, folderOf, isReportId, keepPart, removed, staged, stagedRoot } from './staging.js'
 import { openagentVersion } from './version.js'
 
-// report's server part (`@openagt/hooks/rpc`), in no project: OpenAgent posts a report itself, as
+// report-bug's server part (`@openagt/hooks/rpc`), in no project: OpenAgent posts a report itself, as
 // an issue on its own repository (Suleiman's decision on #2768), with `gh issue create --attach`,
 // which uploads the pictures and the video. The page sends each file a part at a time (`stage`),
 // then `post` starts `gh` and answers at once: an upload takes longer than a call may, so the page
@@ -41,7 +41,7 @@ export type Outcome =
 
 /** What a report says beside its files. */
 export interface Report {
-  /** The report's id, from {@link ReportServer.begin}. */
+  /** The report's id, from {@link ReportBugServer.begin}. */
   post: string
   title: string
   text: string
@@ -54,7 +54,7 @@ export interface Report {
 }
 
 /** What the server part works with: tests give their own. */
-export interface ReportDeps {
+export interface ReportBugDeps {
   /** `gh` on this computer: as nobody when asked what it can do, else as one of OpenAgent's accounts, by the environment the host gives for it. */
   gh: Gh
   /** Where reports are staged. */
@@ -74,7 +74,7 @@ export const POSTING_ALREADY = 'That report is being posted already.'
 /** How long what GitHub said of an account's access is kept: it is asked as that account, a process each time. */
 const ACCESS_KEPT_MS = 10 * 60_000
 
-export function reportServer(deps: ReportDeps) {
+export function reportBugServer(deps: ReportBugDeps) {
   /** The posts this process started, by their report: asked twice, a report is posted once. */
   const posts = new Map<string, Outcome>()
   /** Whether each account can write to the repository, as GitHub last said. */
@@ -161,7 +161,7 @@ export function reportServer(deps: ReportDeps) {
 
     /**
      * Post a report as an issue, with the files staged for it: started here, and answered at once
-     * as `posting` ({@link ReportServer.outcome} says how it ended). Refused, with nothing posted,
+     * as `posting` ({@link ReportBugServer.outcome} says how it ended). Refused, with nothing posted,
      * for a report with no title, with no account to post as, and with files where none can be
      * attached. A report is posted once: a second Post of it while the first runs is refused, and
      * one after it ended is answered how it ended.
@@ -196,9 +196,9 @@ export function reportServer(deps: ReportDeps) {
   }
 }
 
-export type ReportServer = ReturnType<typeof reportServer>
+export type ReportBugServer = ReturnType<typeof reportBugServer>
 
-const server = reportServer({
+const server = reportBugServer({
   gh: postingGh,
   root: stagedRoot(),
   version: openagentVersion,

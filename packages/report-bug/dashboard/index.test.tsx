@@ -6,8 +6,8 @@ import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { Account, Outcome } from '../src/server.js'
 import { domToCanvas } from 'modern-screenshot'
 import { OWN, type Draw } from './capture.js'
-import report from './index.js'
-import { ReportPress } from './ReportPress.js'
+import reportBug from './index.js'
+import { ReportBugPress } from './ReportBugPress.js'
 import { canShare, captureScreen, share } from './share.js'
 import { canvasOf, drawn, drawnBy, fakeCanvases, FakeRecorder, fakeStream } from './testing.js'
 
@@ -24,7 +24,7 @@ function Rail() {
   return (
     <nav aria-label="Projects">
       <button ref={opener} type="button" aria-label="Report a bug" onClick={() => setOpen(was => !was)} />
-      <ReportPress open={open} onClose={() => setOpen(false)} opener={opener} />
+      <ReportBugPress open={open} onClose={() => setOpen(false)} opener={opener} />
     </nav>
   )
 }
@@ -48,7 +48,7 @@ const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCa
 const called = (name: string) => callComputer.mock.calls.filter(([each]) => each === name).map(([, input]) => input)
 
 let host: ReturnType<typeof fakeHost>
-const mount = () => renderWithHost(<Rail />, (host = fakeHost('@openagt/report', { callComputer })))
+const mount = () => renderWithHost(<Rail />, (host = fakeHost('@openagt/report-bug', { callComputer })))
 const press = () => screen.getByRole('button', { name: 'Report a bug' })
 const panel = () => screen.getByRole('dialog', { name: 'Report a bug' })
 const attached = () => within(panel()).queryAllByRole('listitem').map(item => item.textContent)
@@ -86,8 +86,8 @@ afterEach(() => {
 })
 
 test('the module adds one press on the rail, a bug named "Report a bug"', () => {
-  const views = report.hooks['ui.view'] ?? []
-  expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['rail.press report'])
+  const views = reportBug.hooks['ui.view'] ?? []
+  expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['rail.press report-bug'])
   expect(views[0]?.place === 'rail.press' && views[0].label).toBe('Report a bug')
 })
 
@@ -266,7 +266,7 @@ test('Post sends each picture, then the report as the panel showed it; the panel
   expect(called('post')).toEqual([{ post: 'report-1', title: 'The Designs tab is empty', text: 'It says no design.', page: '/shop/designs', browser: expect.any(String), window: `${window.innerWidth}×${window.innerHeight}`, alts: ['Page'] }])
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:picture-1')
 
-  fireEvent.click(within(panel()).getByRole('button', { name: 'Report another' }))
+  fireEvent.click(within(panel()).getByRole('button', { name: 'Report another bug' }))
   expect(within(panel()).getByRole<HTMLInputElement>('textbox', { name: 'Title' }).value).toBe('')
   expect(attached()).toEqual([])
 })
