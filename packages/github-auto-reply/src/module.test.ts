@@ -201,6 +201,14 @@ test("a red check on its own pull request is the agent's job until green: one no
   assert.match(FIX_CHECK_ASK, /Red again: fix its cause and push, or, where you cannot, leave it for a person\./)
 })
 
+test("a comment that asks only for work that takes a while is answered at once with what will be built, and the comment of a conflict's fix names the work asked there too (#3118: \"B\" had only a 🚀 and \"Fixing the conflict with main now.\" for 20 minutes)", async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /One that asks only for work you will not push within a few minutes[^.]*: answer it at once with one short comment that says what you will build[^.]*\("Building B now: [^)]*"\), then a second comment once it is pushed\./)
+  const unheard = unheardPrompt({ repo: 'o/r', number: 2, url: 'https://github.com/o/r/issues/2', kind: 'issue' }, 'rom', 'octo-agent')
+  assert.match(unheard, /Work you will not push within a few minutes: say at once, in one short comment, what you will build\./)
+  assert.match(FIX_COMMENT_ASK, /When you are also at work on something asked there, name it in that first comment: "Fixing the conflict with main now, then B\."/)
+})
+
 test("a conflict or a red check being fixed is said on the pull request in one comment as it starts, written anew in one line with how it ended; the skill and the press say it in the same words (#2887)", async () => {
   // #2887's conflict came at 15:52; the agent's only comment, four paragraphs, came at 16:03 as it was done.
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
