@@ -255,13 +255,16 @@ test("a session with no project says so, names the projects it has copies of, an
 describe('scrolled to its end', () => {
   /** What watches the end of the page, while it does. */
   let watching: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+  /** The element watched last. */
+  let watched: Element | undefined
   beforeEach(() => {
     watching = []
     vi.stubGlobal(
       'IntersectionObserver',
       class {
         constructor(private seen: (typeof watching)[number]) {}
-        observe() {
+        observe(element: Element) {
+          watched = element
           watching.push(this.seen)
         }
         disconnect() {
@@ -290,6 +293,21 @@ describe('scrolled to its end', () => {
     expect(document.querySelector('[data-log-end]')).toBeNull()
     unmount()
     expect(readTo).toHaveBeenLastCalledWith(0)
+  })
+
+  test('read while its loading shape was seen, the shape stays a moment more: the end is watched once it is drawn', () => {
+    vi.useFakeTimers()
+    try {
+      const { rerender } = render(inShell([], { state: 'unknown', reach: 0 }))
+      act(() => void vi.advanceTimersByTime(250))
+      rerender(inShell(runs(50), { reach: 50 }))
+      expect(screen.queryAllByRole('link', { name: /^Run/ })).toHaveLength(0)
+      act(() => void vi.advanceTimersByTime(300))
+      expect([drawn(), watching.length]).toEqual([50, 1])
+      expect(watched).toBe(document.querySelector('[data-log-end]'))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a status few runs have, or none read yet, is looked for in the older ones too, its chip staying meanwhile', () => {

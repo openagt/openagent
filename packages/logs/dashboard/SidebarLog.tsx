@@ -101,8 +101,7 @@ export function SidebarLog() {
   const inOrder = groups.flatMap(group => group.rows)
   const { shown, more } = useLogShown(scope ?? 'every project', inOrder.findIndex(isOpen))
   const moreRows = inOrder.length > shown
-  const logEnd = useRef<HTMLDivElement>(null)
-  useEndReached(logEnd, shown, moreRows, more)
+  const logEnd = useEndReached(shown, moreRows, more)
   // A page more than the Log shows is read, so the next rows are there as it is scrolled to its end.
   useEffect(() => readTo(shown + LOG_PAGE), [shown, scope]) // eslint-disable-line react-hooks/exhaustive-deps
 

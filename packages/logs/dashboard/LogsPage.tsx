@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
 import { ButtonLink, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runPrs, runState, waitingTone, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessions, type AgentMeta, type CodingAgent, type ListedSession } from '@openagt/ui/module'
 import { useEndReached } from './log-shown.js'
@@ -115,11 +115,10 @@ export function LogsPage() {
 
   // The first ones alone are drawn, and older ones read, as the page is scrolled to its end.
   const [shown, setShown] = useState(PAGE)
-  const end = useRef<HTMLDivElement>(null)
   // The next ones are being read: the end, still in view, asks for no more until they are in.
   const reading = reach < shown
   const older = matching.length > shown || !whole
-  useEndReached(end, shown, older && !(reading && matching.length <= shown), () => setShown(shown * 2))
+  const end = useEndReached(shown, older && !(reading && matching.length <= shown), () => setShown(shown * 2))
   // What the shell reads for this page is let go of as the page is left.
   useEffect(() => readTo(shown), [shown, scope]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => readTo(0), []) // eslint-disable-line react-hooks/exhaustive-deps

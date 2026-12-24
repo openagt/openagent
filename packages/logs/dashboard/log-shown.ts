@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useState } from 'react'
 
 /** How many runs the sidebar's Log shows at first, and how many more each time it is scrolled to its end (#2980). */
 export const LOG_PAGE = 25
@@ -21,18 +21,22 @@ export function useLogShown(list: string, openAt: number): { shown: number; more
 const AHEAD = '200px'
 
 /**
- * Calls `reached` when `end`, the foot of the rows drawn, comes into view of its scroll area, or
- * near it: the sidebar's, or the window, for a page that scrolls as one. Watched anew each time `shown` changes: rows that do not fill a tall sidebar leave their
- * end in view, which the browser says once per watch.
+ * Calls `reached` when the foot of the rows drawn comes into view of its scroll area, or near it:
+ * the sidebar's, or the window, for a page that scrolls as one. Gives the `ref` of the element that
+ * stands there. Watched anew each time `shown` changes: rows that do not fill a tall sidebar leave
+ * their end in view, which the browser says once per watch. And each time another element stands
+ * there: a list whose loading shape is held a moment over its answer is drawn anew after it.
  */
-export function useEndReached(end: RefObject<HTMLElement | null>, shown: number, there: boolean, reached: () => void): void {
+export function useEndReached(shown: number, there: boolean, reached: () => void): (element: HTMLElement | null) => void {
+  const [end, setEnd] = useState<HTMLElement | null>(null)
   useEffect(() => {
-    if (!there || !end.current) return
+    if (!there || !end) return
     const watch = new IntersectionObserver(seen => seen.some(entry => entry.isIntersecting) && reached(), {
-      root: end.current.closest('[data-slot="scroll-area-viewport"]'),
+      root: end.closest('[data-slot="scroll-area-viewport"]'),
       rootMargin: `0px 0px ${AHEAD} 0px`,
     })
-    watch.observe(end.current)
+    watch.observe(end)
     return () => watch.disconnect()
-  }, [shown, there]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [end, shown, there]) // eslint-disable-line react-hooks/exhaustive-deps
+  return setEnd
 }
