@@ -325,7 +325,7 @@ export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
 // The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
-export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useControlsSaid, useOptionsAt, type ControlBox, type ControlsSaid } from '../components/Places.js'
+export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
 export { ModuleSlot } from '../components/ModulePageView.js'
 // A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
 export { WorkRow } from '../components/WorkRow.js'
@@ -347,6 +347,7 @@ export { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu.j
 export { PaneTitle, PaneActions } from '../components/PaneHeader.js'
 export { Page, PageColumn, PagePresses } from '../components/Page.js'
 export { Section } from '../components/ui/section.js'
+export { HashLink } from '../components/ui/hash-link.js'
 export { List, Row } from '../components/ui/list.js'
 export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelMore, PanelNote, PanelRow, StepNumber, type Fact } from '../components/ui/panel.js'
 export { PriorityBadge, StateCell, StatePill, type WorkState } from '../components/ui/state.js'

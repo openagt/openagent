@@ -9,7 +9,7 @@ import { PROFILES_SETTINGS, pickProfile, useProfiles } from './calls.js'
  * `setup`): which profile the session is on, by name. Its options are the session's where the
  * session picks none. In the launcher it picks the profile of every next run on this computer,
  * saved as the computer's pick, and "Manage profiles…" opens Settings › Agent profiles; in a session it says
- * the profile the session's record names, and offers none; in a profile's editor it is not drawn.
+ * the profile the session's record names, and offers none; among a profile's rows it is not drawn.
  * Drawn once the profiles are read, so the name lands whole.
  */
 export function ProfileControl(props: UiComposerControlProps) {

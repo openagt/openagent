@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { parseRoute, formatRoute, keepPageQuery, type Route } from './route.js'
 import type { ProjectAddresses } from '../../src/project-address.js'
 import { isOutdated, reloadPage } from './build-watch.js'
+import { placeWhileDrawn } from './place-while-drawn.js'
 
 // The route as state (#784): read the current one, go to another. Back/Forward are free, and a
 // session is a link you can paste, reload, and open twice.
@@ -149,10 +150,6 @@ function keepScroll(): void {
   window.history.replaceState({ ...window.history.state, [SCROLL]: window.scrollY }, '')
 }
 
-/** How long a restore waits for the page to be tall enough again: its lists read, or remembered. */
-const RESTORE_WAIT_MS = 3000
-/** What a person does to scroll themselves, which a pending restore yields to. */
-const OWN_SCROLL = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
 let stopRestore = (): void => {}
 
 /** Scroll to where the entry was left once the page is tall enough again: drawn from its reads, it is short for a moment. */
@@ -160,24 +157,16 @@ function restoreScroll(): void {
   stopRestore()
   const y: unknown = window.history.state?.[SCROLL]
   if (typeof y !== 'number' || y <= 0) return
-  const root = document.documentElement
-  const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => tryNow())
-  const timer = setTimeout(() => stopRestore(), RESTORE_WAIT_MS)
-  const stop = (): void => {
-    observer?.disconnect()
-    clearTimeout(timer)
-    for (const event of OWN_SCROLL) window.removeEventListener(event, stop)
-    stopRestore = () => {}
-  }
-  const tryNow = (): void => {
-    if (root.scrollHeight - window.innerHeight < y) return
+  stopRestore = placeWhileDrawn(document.body, stop => {
+    if (document.documentElement.scrollHeight - window.innerHeight < y) return
     window.scrollTo(0, y)
     stop()
-  }
-  stopRestore = stop
-  for (const event of OWN_SCROLL) window.addEventListener(event, stop, { passive: true })
-  observer?.observe(document.body)
-  tryNow()
+  })
+}
+
+/** Name a part of the page shown in its address (`#default`), in place of the part named before: no step to go Back over. */
+export function nameInAddress(id: string): void {
+  window.history.replaceState(window.history.state, '', `#${id}`)
 }
 
 const currentUrl = (): string => window.location.pathname + window.location.search
