@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { GearMenu, fakeHost, gear, hoverTooltip, linePress, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
+import { GearMenu, fakeHost, gear, hoverTooltip, linePress, loadingLines, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
 import { SKILLS_IN_VIEW, SkillsControl, installedKept, sessionSkills, skillPicksSaid } from './SkillsControl.js'
 import type { RunOptions } from '@openagt/hooks'
 import type { SkillChoices } from './calls.js'
@@ -165,7 +165,7 @@ describe("the launcher's Skills line", () => {
     expect(fromOne.onChange).toHaveBeenLastCalledWith({})
   })
 
-  test("the session starts from its profile: the profile's picks are the line's until one is made here, and a pick back to every one is said over it; nothing is drawn before they are known (#3072)", async () => {
+  test("the session starts from its profile: the profile's picks are the line's until one is made here, and a pick back to every one is said over it; its picks are loading until they are known (#3072, #3147)", async () => {
     const { onChange } = draw({ defaults: LEAN })
     await openCounting(3)
     expect(checked('Readability')).toBe('false')
@@ -181,7 +181,7 @@ describe("the launcher's Skills line", () => {
     renderWithHost(<GearMenu lines={<SkillsControl in="launcher" projectId="p1" options={{}} onChange={() => {}} busy={false} say={say} />} />, host)
     await openMenu(gear())
     await new Promise(resolve => setTimeout(resolve, 20))
-    expect(document.querySelector('[data-setup-line="Skills"]')).toBeNull()
+    expect(loadingLines()).toEqual(['Skills'])
     expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
   })
 

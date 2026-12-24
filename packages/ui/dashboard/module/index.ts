@@ -317,7 +317,7 @@ export { usePickerSearch } from '../components/ui/picker-search.js'
 export { POPUP_EDGE, usePopupPosition } from '../components/ui/popup-placement.js'
 export { OptionLabel } from '../components/ui/option-label.js'
 // A row of the one menu under the message box (`composer.control`), or of a profile's editor; the menu it is drawn in.
-export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupLine, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
+export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
 export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
 // The "When it finishes" row, the shell's own among them: how far a session takes its work, for a profile's editor.
 export { AutoMenu, autoPickIn, useAutoLevels, type AutoLevel } from '../components/AutoMenu.js'

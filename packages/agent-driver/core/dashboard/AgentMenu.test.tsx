@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
 import { SetupRows, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
-import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, loadingLines, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { AgentControl, ModelWords } from './AgentMenu.js'
 
 afterEach(() => {
@@ -384,7 +384,7 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(pickedIn('Account')).toBe('Ada'))
   })
 
-  test("the launcher's accounts read hanging does not keep the agent from being picked: after a moment it draws the agent, model and effort without the account, and adds the account once it comes", async () => {
+  test("the launcher's accounts read hanging does not keep the agent from being picked: its rows are drawn at once, the Account row loading until they come (#3147); the menu button says the agent, model and effort without the account after a moment", async () => {
     const { host: base } = hostFor()
     // The list of accounts does not answer until let go.
     let answer: (result: ModuleCallResult) => void = () => {}
@@ -392,8 +392,13 @@ describe('the control under the message box', () => {
     const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => (name === 'list' ? slow : base.callComputer(name, input)))
     const say = vi.fn()
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
-    await new Promise(resolve => setTimeout(resolve, 300))
-    expect(screen.queryByRole('radiogroup', { name: 'Coding agent' })).toBeNull()
+    // Every row is in its place from the first frame, and none is added to them later.
+    const rows = () => [...document.querySelectorAll<HTMLElement>('[data-setup-line]')].map(row => row.dataset.setupLine)
+    const ROWS = ['Coding agent', 'Model', 'Effort', 'Context', 'Account']
+    expect(loadingLines()).toEqual(ROWS)
+    await waitFor(() => expect(loadingLines()).toEqual(['Account']))
+    expect(rows()).toEqual(ROWS)
+    expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: entries('Opus 5.5 Low') }), { timeout: 4_000 })
     expect(screen.queryByRole('radiogroup', { name: 'Account' })).toBeNull()
     // Claude Code and Codex can be picked while the accounts are still out.
@@ -401,6 +406,7 @@ describe('the control under the message box', () => {
     answer({ ok: true, output: LISTED })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low · Account: Ada, 22% used", short: entries('Opus 5.5 Low', 'Ada', 22) }))
     await waitFor(() => expect(pickedIn('Account')).toMatch(/^Ada/))
+    expect(rows()).toEqual(ROWS)
   })
 
   test("the launcher's accounts read failing draws the agent, model and effort without the account", async () => {
@@ -410,6 +416,12 @@ describe('the control under the message box', () => {
     renderWithHost(<Box box="launcher" say={say} />, { ...base, callComputer })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: "Coding agent: Claude Code · Model: Opus 5.5 (Claude Code's default: none picked) · Effort: Low", short: entries('Opus 5.5 Low') }), { timeout: 1_500 })
     expect(screen.getByRole('radiogroup', { name: 'Coding agent' })).toBeTruthy()
+    // Nothing loads for good: the row of accounts goes, as do all the rows where the agents cannot be read.
+    expect(loadingLines()).toEqual([])
+    cleanup()
+    forgetRemembered()
+    const { container } = renderWithHost(<Box box="launcher" />, { ...base, callComputer: vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => (name === 'agents' ? { ok: false, error: 'the agents could not be read' } : base.callComputer(name, input))) })
+    await waitFor(() => expect(container.textContent).toBe(''))
   })
 
   test('an agent whose program is not here cannot be picked, and says why; an agent with no account read has no row of accounts', async () => {
@@ -427,6 +439,7 @@ describe('the control under the message box', () => {
     const { host } = hostFor()
     const say = vi.fn()
     const { container } = renderWithHost(<Box box="session" say={say} start={{ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } }} />, host)
+    expect(loadingLines()).toEqual(['Coding agent', 'Model', 'Context'])
     const said = await screen.findByText('Opus 5.5')
     expect(said.closest('button')).toBeNull()
     expect(screen.getByText('High').className).toContain('text-xs')

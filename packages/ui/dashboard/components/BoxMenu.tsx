@@ -11,7 +11,8 @@ import type { UiSaidEntry } from '../module/index.js'
 import { ComposerControls, useControlsSaid, useViewsAt, type ControlBox } from './Places.js'
 import { ProjectMark } from './ProjectMark.js'
 import { PackageLogo } from './Logins.js'
-import type { SessionSetup } from './SessionSetup.js'
+import { useMountedModules } from '../lib/use-modules.js'
+import { LoadingIcon, type SessionSetup } from './SessionSetup.js'
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipsPastBox } from './ui/tooltip.js'
 import { MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
@@ -31,7 +32,9 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
-// button and its hover.
+// button and its hover. A line whose picks are still being read is in its place with a loading icon
+// (Rom's pick B, #3147); while the modules themselves are still coming in, which lines there are is
+// not known, and one icon stands in for the list.
 
 /** The menu the box's button opens, as a line in it sees it: whether it is open, how to shut it, and where the focus goes back to as it closes, for a dialog it opens to give it back there too. */
 export interface BoxMenuState {
@@ -182,13 +185,16 @@ export function BoxMenu({
   )
   const label = words ? `Session setup: ${words}` : 'Session setup'
 
+  const { loaded } = useMountedModules()
   const right = (
     <>
       {/* Its name takes the width of its words alone, so its pick and what follows it stand on one line. */}
       <div className="border-b border-hairline bg-muted py-1.5 [&:not(:has([data-setup-line]))]:hidden md:[&_[data-setup-line]]:grid-cols-[auto_minmax(0,1fr)]">
         <ComposerControls at="head" box={controls} onSaid={onSaid} />
       </div>
-      <div className="pt-1 pb-1.5">
+      {!loaded && <LoadingIcon className="h-24 justify-center" />}
+      {/* Not in sight rather than not there: what its lines say, the button says as each comes in. */}
+      <div className={cn('pt-1 pb-1.5', !loaded && 'hidden')}>
         <MenuPart title="Agent">
           <ComposerControls at="agent" box={controls} onSaid={onSaid} />
         </MenuPart>

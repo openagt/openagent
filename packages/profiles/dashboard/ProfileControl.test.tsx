@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { GearMenu, InBoxMenu, fakeHost, gear, hoverTooltip, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
+import { GearMenu, InBoxMenu, fakeHost, gear, hoverTooltip, loadingLines, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
 import { EditDefaults, ProfileControl } from './ProfileControl.js'
 
 // The gear's Profile line, drawn in the shell's gear, its module's calls as a test answers them.
@@ -57,13 +57,19 @@ describe("the launcher's Profile line", () => {
     expect(host.openSettings).toHaveBeenCalledWith('agent-profiles')
   })
 
-  test('no line until the profiles are read', async () => {
+  test('loading until the profiles are read, with no pick (#3147); no line where they cannot be read', async () => {
     callComputer.mockImplementationOnce(() => new Promise(() => {}))
     draw({})
     fireEvent.click(gear())
     await waitFor(() => expect(gear().getAttribute('aria-expanded')).toBe('true'))
+    expect(loadingLines()).toEqual(['Agent profile'])
     expect(screen.queryAllByRole('menuitem')).toEqual([])
     expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
+    cleanup()
+    forgetRemembered()
+    callComputer.mockImplementationOnce(async () => ({ ok: false, error: 'the profiles could not be read' }))
+    draw({})
+    await waitFor(() => expect(document.querySelector('[data-setup-line]')).toBeNull())
   })
 })
 

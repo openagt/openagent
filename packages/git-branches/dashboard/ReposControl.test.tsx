@@ -3,7 +3,7 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import type { RunOptions } from '@openagt/hooks'
 import { forgetRemembered, useModuleHost } from '@openagt/ui/module'
-import { fakeHost, hoverTooltip, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, hoverTooltip, loadingLines, mountedOf, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import { folderName } from '../src/repo-names.js'
 import { repoGroups, ReposControl, ReposMenu, reposLabel, reposSaid, withRepos } from './ReposControl.js'
 
@@ -199,7 +199,7 @@ describe('the control', () => {
     expect(withRepos({ 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] }, publish: 'commit' }, [])).toEqual({ publish: 'commit' })
   })
 
-  test("a session starts with its profile's repos until others are picked for it: none at all is a pick over them, and nothing is drawn before they are known (#3072)", async () => {
+  test("a session starts with its profile's repos until others are picked for it: none at all is a pick over them, and they are loading until they are known (#3072, #3147)", async () => {
     onRepos.mockResolvedValue({ repos: [], ...READ })
     const defaults = { 'git-branches': { repos: [{ name: 'vike', from: '/home/me/oss/vike' }] } }
     const onChange = vi.fn()
@@ -212,8 +212,8 @@ describe('the control', () => {
     render(<ReposControl {...props('launcher', { 'git-branches': { repos: [] } }, onChange, defaults)} />)
     expect(context().textContent).toBe('Repos')
     cleanup()
-    const unread = render(<ReposControl in="launcher" projectId="p" options={{}} onChange={onChange} busy={false} say={() => {}} />)
-    expect(unread.container.textContent).toBe('')
+    render(<ReposControl in="launcher" projectId="p" options={{}} onChange={onChange} busy={false} say={() => {}} />)
+    expect(loadingLines()).toEqual(['Repos'])
   })
 
   test("a profile's editor picks them the same way; a session counts the ones its next message goes with", async () => {
