@@ -125,7 +125,7 @@ const ROW_CONTROL: MountedView<'composer.control'> = { place: 'composer.control'
 const rowControl = () => screen.getByRole('button', { name: 'a-model', hidden: true })
 
 /** A launcher's box, with no module's control in it. */
-const LAUNCHER_BOX = { in: 'launcher', options: {}, onChange: () => {}, busy: false } as const
+const LAUNCHER_BOX = { in: 'launcher', options: {}, defaults: {}, onChange: () => {}, busy: false } as const
 
 /** The composer with {@link ROW_CONTROL} mounted, in a launcher's box. */
 function renderWithRowControl(over: Partial<Parameters<typeof Composer>[0]> = {}) {

@@ -207,7 +207,7 @@ test("remove takes an added account off, and the agent forgets what it kept of i
     assert.deepEqual(forgotten.map(a => [a.name, a.login]), [['Dani', 'codex-dani']])
   }))
 
-test('list says who the own login is while it goes by no given name, and use-first still takes its name', () =>
+test('list says who the own login is while it goes by no given name', () =>
   inDir(async env => {
     addAccount('Dani', 'sk-ant-oat01-secret', accountsPath('claude', env))
     const who = agents({ whoIs: () => Promise.resolve({ name: 'Ada' }) }, { ownLoginThere: () => false })
@@ -218,24 +218,11 @@ test('list says who the own login is while it goes by no given name, and use-fir
     assert.equal(said['claude']![0]!.signedOut, undefined)
     assert.equal(said['codex']![0]!.who, undefined)
     assert.equal(said['codex']![0]!.signedOut, true)
-    assert.equal((await run(['use-first', 'claude', 'This computer'], env, who)).code, 0)
     renameAccount(OWN_NAME, 'Me', accountsPath('claude', env))
     const named = JSON.parse((await run(['list'], env, who)).out[0]!) as Record<string, { name: string; who?: string; computer?: string }[]>
     assert.equal(named['claude']![0]!.name, 'Me')
     assert.equal(named['claude']![0]!.who, undefined)
     assert.equal(named['claude']![0]!.computer, hostname().replace(/\.local$/i, ''))
-  }))
-
-test('use-first moves the account to the front; a name not there is refused, and the list stays', () =>
-  inDir(async env => {
-    addAccount('Dani', 'x', accountsPath('claude', env))
-    const moved = await run(['use-first', 'claude', 'Dani'], env)
-    assert.equal(moved.code, 0)
-    assert.deepEqual(names(moved), ['Dani', 'This computer'])
-    const nobody = await run(['use-first', 'claude', 'Nobody'], env)
-    assert.equal(nobody.code, 1)
-    assert.match(nobody.err.join('\n'), /no claude account named Nobody/)
-    assert.deepEqual(readAccounts(accountsPath('claude', env)).map(a => a.name), ['Dani', 'This computer'])
   }))
 
 test("logout runs the agent's own logout, of the person's own login, in the user's environment, and answers its list with the row out", () =>

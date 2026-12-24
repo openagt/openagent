@@ -20,14 +20,13 @@ import {
   TooltipContent,
   TooltipTrigger,
   inWords,
-  nextRunAgain,
   pluginsAgain,
   useModuleHost,
   usePolled,
   type ModuleHost,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import { DEFAULT_PROFILE, type RunOptions, type SkillsOptions } from '@openagt/hooks'
+import type { RunOptions, SkillsOptions } from '@openagt/hooks'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 
 // The "Skills" row of the menu under the message box (`composer.control` at `setup`), after the
@@ -55,6 +54,9 @@ interface Picks {
   project: ProjectPick | undefined
   installed: InstalledPick
 }
+
+/** What holds where nothing is picked: a session's profile's, Default's in a profile's editor. */
+type Under = Partial<Picks>
 
 /** The skills a run gets of its modules': the core modules', then those of each plugin it does not go without. */
 export function sessionSkills(choices: Pick<SkillChoices, 'core' | 'plugins'>, without: readonly string[]): string[] {
@@ -94,31 +96,23 @@ function labelsOf(names: readonly string[], plugins: SkillChoices['plugins']): s
   return names.map(name => plugins.find(plugin => plugin.name === name)?.label ?? name)
 }
 
-/** How often the choices are read again, besides at once when a plugin is switched, or a profile picked for every next run. */
+/** How often the choices are read again, besides at once when a plugin is switched in Settings. */
 const CHOICES_MS = 30_000
 
-/** Read again when a plugin is switched in Settings, and when a profile is picked for every next run. */
-const choicesAgain: typeof pluginsAgain = read => {
-  const plugins = pluginsAgain(read)
-  const picked = nextRunAgain(read)
-  return () => (plugins(), picked())
-}
-
 /** What the line picks from, kept for the next visit once read from the session’s source. */
-function useSkillChoices(host: ModuleHost, projectId: string | undefined, input: { profile?: string; every?: boolean }): SkillChoices | undefined {
-  const key = `skill-choices-v2:${projectId ?? ''}:${input.profile ?? ''}:${input.every === true}`
-  return usePolled<SkillChoices | undefined>(() => readSkillChoices(host, projectId, input), undefined, CHOICES_MS, [key], { remember: key, stored: true }, choicesAgain).value
+function useSkillChoices(host: ModuleHost, projectId: string | undefined, every: boolean): SkillChoices | undefined {
+  const key = `skill-choices-v3:${projectId ?? ''}:${every}`
+  return usePolled<SkillChoices | undefined>(() => readSkillChoices(host, projectId, every ? { every } : {}), undefined, CHOICES_MS, [key], { remember: key, stored: true }, pluginsAgain).value
 }
 
 /** The Skills line, in whichever box it is drawn. */
 export function SkillsControl(props: UiComposerControlProps) {
   const host = useModuleHost()
   const editor = props.in === 'profile'
-  // A session's are said over the profile its record names (Default where none), the launcher's over the one picked for every next run.
-  const profile = props.in === 'session' ? (props.options.profiles?.profile ?? DEFAULT_PROFILE) : undefined
-  const choices = useSkillChoices(host, editor ? undefined : props.projectId, { ...(profile !== undefined ? { profile } : {}), ...(editor ? { every: true } : {}) })
-  // In a profile's editor the picks are the profile's own, over nothing.
-  const under = choices && !editor ? choices.profile : {}
+  const read = useSkillChoices(host, editor ? undefined : props.projectId, editor)
+  // Over its profile's in the launcher and in a session, over Default's in a profile's editor: drawn once those are read.
+  const choices = props.defaults && read
+  const under: Under = { ...(props.defaults?.plugins?.without !== undefined ? { without: props.defaults.plugins.without } : {}), project: props.defaults?.skills?.project, installed: props.defaults?.skills?.installed }
   const picks: Picks = { without: props.options.plugins?.without ?? under.without ?? [], project: props.options.skills?.project ?? under.project, installed: props.options.skills?.installed ?? under.installed }
   // A session with no project got none of a project's.
   const got: Picks = props.in === 'session' && props.projectId === undefined ? { ...picks, project: 'none' } : picks
@@ -189,7 +183,7 @@ function profileWords(picks: Picks, plugins: SkillChoices['plugins']): string {
  * Settings and Settings › Skills. A pick is written whole where it says something the run would not
  * get otherwise: what it starts from (the profile's) is no pick.
  */
-function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: SkillChoices['profile'] }) {
+function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, picks, under }: UiComposerControlProps & { choices: SkillChoices; picks: Picks; under: Under }) {
   const host = useModuleHost()
   const editor = where === 'profile'
   const held = choices.project
@@ -216,8 +210,8 @@ function SkillsMenu({ in: where, projectId, options, onChange, busy, choices, pi
   const toggleInstalled = (name: string) => {
     const next = Object.fromEntries(choices.installed.map(skill => [skill.name, skill.name === name ? !installedOn(name, picks.installed) : installedOn(skill.name, picks.installed)]))
     const same = choices.installed.every(skill => next[skill.name] === installedOn(skill.name, under.installed))
-    // In a profile's editor, only what differs from each one's default is the profile's own.
-    const own = editor ? Object.fromEntries(Object.entries(next).filter(([skill, on]) => on !== installedOn(skill, undefined))) : next
+    // In a profile's editor, only what differs from each one's default is the profile's own, where Default picks none.
+    const own = editor && under.installed === undefined ? Object.fromEntries(Object.entries(next).filter(([skill, on]) => on !== installedOn(skill, undefined))) : next
     onChange(withSkills('installed', same || Object.keys(own).length === 0 ? undefined : own))
   }
   const togglePlugin = (name: string) => onChange(withPlugins(picks.without.includes(name) ? picks.without.filter(one => one !== name) : [...picks.without, name]))

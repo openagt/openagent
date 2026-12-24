@@ -93,7 +93,7 @@ export function agentOf(command: Pick<SchedulerCommand, 'home' | 'runsOn'>): Age
 /**
  * The model a row names for its runs on this machine, given the agent they are on: the one picked
  * here for that agent; else the one its skill names for that agent. None: they start on the
- * person's own pick for that agent, as their sessions do. The same rule the scheduler follows.
+ * person's Default profile's for that agent, as their sessions do. The same rule the scheduler follows.
  * `agent` may be one being tried in the panel: the pick, made for the agent the runs are on now,
  * does not go with another.
  */

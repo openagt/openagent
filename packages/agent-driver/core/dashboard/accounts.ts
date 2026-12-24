@@ -1,13 +1,13 @@
 import { useMemo } from 'react'
-import { tellNextRunPicked, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { UsageWindow } from '@openagt/hooks'
 import { server } from './reads.js'
 import { useReadingAgain } from './reading-again.js'
 
 // A list's accounts as the menu under the message box and the usage card show them: in the order
 // runs try them, each by its name, how full it is and whether a limit keeps it out. Read off the
-// server part's `list` and `usage`, what the accounts card reads too; changing which one is first
-// goes through the package's command, as an agent does.
+// server part's `list` and `usage`, what the accounts card reads too: the one the Default profile
+// starts on first. A session's own pick, and a profile's, is put first here ({@link startingOn}).
 
 /** One of an account's usage windows, by how long it lasts. */
 export interface AccountWindow {
@@ -72,9 +72,6 @@ interface Used {
 /** What a window is called by how long it lasts. */
 const LABELS: Record<string, string> = { five_hour: '5 h', seven_day: 'week', thirty_day: 'month' }
 
-/** The package's command that changes which account is first. */
-const COMMAND = 'account-rotation'
-
 /** How often a list is asked again. */
 const SELDOM_MS = 30_000
 
@@ -85,7 +82,7 @@ export function accountWindows(windows: readonly UsageWindow[]): AccountWindow[]
 
 /** A list's rows, from what `list` and `usage` answered for it. */
 export function accountRows(listed: readonly Listed[], used: readonly Used[], now: number): AccountRow[] {
-  const rows = listed.map((account): AccountRow => {
+  return inOrder(listed.map((account): AccountRow => {
     const usage = used.find(one => one.name === account.name)
     return {
       id: account.name,
@@ -97,7 +94,12 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
       ...(usage?.at !== undefined ? { asOf: usage.at } : {}),
       ...(account.limitedUntil !== undefined && account.limitedUntil > now ? { limitedUntil: account.limitedUntil, ...(account.refused !== undefined ? { refused: account.refused } : {}) } : {}),
     }
-  })
+  }))
+}
+
+/** The rows as runs try them in that order: which one a run takes now, and which after it. */
+function inOrder(accounts: readonly AccountRow[]): AccountRow[] {
+  const rows = accounts.map(({ state: _was, ...row }): AccountRow => row)
   // The first free one is the one a run takes; with one account there is no order to say.
   if (rows.length > 1) {
     const free = rows.filter(row => row.limitedUntil === undefined && (!row.loggedOut || rows.every(other => other.own)))
@@ -109,8 +111,17 @@ export function accountRows(listed: readonly Listed[], used: readonly Used[], no
 }
 
 /**
- * Every list's accounts (`claude`, `codex`), none asked while `on` is off, and how one is made the
- * first its list's runs take, as the accounts card does: the next run goes with it. Who the
+ * The accounts as a session that starts on `account` tries them: that one first, where it is there.
+ * `only`: the ones it takes at all, by their names; every one where it has none of them.
+ */
+export function startingOn(view: AccountsView, account: string | undefined, only: readonly string[] = []): AccountsView {
+  const taken = view.accounts.filter(one => only.includes(one.id))
+  const accounts = taken.length > 0 ? taken : view.accounts
+  return { ...view, accounts: inOrder([...accounts.filter(one => one.id === account), ...accounts.filter(one => one.id !== account)]) }
+}
+
+/**
+ * Every list's accounts (`claude`, `codex`), none asked while `on` is off. Who the
  * accounts are and which one runs take first (`list`) is read apart from how full each is
  * (`usage`), which asks each account's quota and takes seconds: the launcher's line names the
  * account with the model from the list alone, and its menu adds how full each is once that is in.
@@ -121,8 +132,8 @@ export function useAllAccounts(
   host: ModuleHost,
   on = true,
   launcher = false,
-): { views: Record<string, AccountsView> | undefined; known: boolean; pick: (list: string, account: string) => Promise<void>; recheck: () => Promise<void> } {
-  // The launcher's are this page's alone (#2478: each teammate's own picks); elsewhere kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
+): { views: Record<string, AccountsView> | undefined; known: boolean; recheck: () => Promise<void> } {
+  // The launcher's are this page's alone (#2478: each teammate's own order); elsewhere kept for the next visit too: the usage card says nothing of the own login while runs use others, from its first frame.
   const keep = (read: string) => (launcher ? { remember: `agent-driver:launcher-${read}` } : { remember: `agent-driver:${read}`, stored: true as const })
   const listed = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).list({}) : null, undefined, SELDOM_MS, [on], keep('accounts'))
   const used = usePolled<Record<string, unknown> | undefined>(on ? () => server(host).usage({}) : null, undefined, SELDOM_MS, [on], keep('usage'))
@@ -136,12 +147,6 @@ export function useAllAccounts(
   return {
     views,
     known: listed.value !== undefined || listed.failing,
-    pick: async (list, account) => {
-      await host.runComputerCommand(['use-first', list, account], COMMAND)
-      // What the next run is on changed: its agent's models are the account's own (#2523).
-      tellNextRunPicked()
-      await Promise.all([listed.reload(), used.reload()])
-    },
     // Each account a limit keeps out asked again now: the list says the ones it freed.
     recheck: async () => {
       await server(host).recheck({})
@@ -151,9 +156,9 @@ export function useAllAccounts(
 }
 
 /** One list's accounts, as {@link useAllAccounts} reads them. */
-export function useAccounts(host: ModuleHost, list: string | undefined, on = true): { view: AccountsView | undefined; pick: (account: string) => Promise<void> } {
-  const { views, pick } = useAllAccounts(host, on && list !== undefined)
-  return { view: list !== undefined ? views?.[list] : undefined, pick: account => (list !== undefined ? pick(list, account) : Promise.resolve()) }
+export function useAccounts(host: ModuleHost, list: string | undefined, on = true): AccountsView | undefined {
+  const { views } = useAllAccounts(host, on && list !== undefined)
+  return list !== undefined ? views?.[list] : undefined
 }
 
 /** The accounts a run can take: the person's own is left out when the agent has no such login and another account is there. */
@@ -181,7 +186,7 @@ export function accountUse(account: AccountRow): AccountUse {
 }
 
 /**
- * The account an agent's runs take first: the first with room, as the rotation skips one a limit
+ * The account a run takes first: the first with room, as the rotation skips one a limit
  * keeps out (#2762), the usage card's "in use"; the first of all when every one is at its limit,
  * or there is one.
  */
@@ -190,7 +195,7 @@ export function takenAccount(view: AccountsView): AccountRow | undefined {
   return accounts.find(account => account.state === 'in-use') ?? accounts[0]
 }
 
-/** The account an agent's runs take first, as its row in the agent menu and the launcher's line say it: its name, and how full it is. */
+/** The account a run takes first, as the launcher's line says it: its name, and how full it is. */
 export function firstAccount(view: AccountsView | undefined): ({ name: string } & AccountUse) | undefined {
   const first = view && takenAccount(view)
   return first && { name: first.name, ...accountUse(first) }

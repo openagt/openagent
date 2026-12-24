@@ -13,11 +13,15 @@ import { accountRotation } from './accounts/rotation.js'
  */
 export type AgentModels = { models: DriverModel[]; shipped?: DriverModel[] } | { models: []; error: string; missing?: true }
 
-/** What a read of an agent's models is for: asked again (`fresh`), and whose runs' first account it is asked on (`caller`, on a machine shared by a team). */
+/** What a read of an agent's models is for: asked again (`fresh`), and the account it is asked on: `account` while it has room, else the first with room, of `caller`'s on a machine shared by a team. */
 export interface ModelsRead {
   fresh?: boolean
   caller?: TeamCaller
+  account?: string
 }
+
+/** Whose account a read is asked on. */
+type OnAccount = Pick<ModelsRead, 'caller' | 'account'>
 
 /** An agent's models as asked once per account: `read` answers what the account a read's runs take first said; `fresh` asks again. */
 export interface ModelsAsked {
@@ -31,15 +35,15 @@ export interface ModelsAsked {
  * pro plan's eight). An answer that could not say is asked again at the next read, so a CLI
  * installed or logged in since is found; a read with `fresh` asks again whatever any said, as after an update.
  */
-export function modelsAskedOnce(ask: (caller: TeamCaller | undefined) => Promise<DriverModel[]>, whose: (caller: TeamCaller | undefined) => string = () => ''): ModelsAsked {
+export function modelsAskedOnce(ask: (on: OnAccount) => Promise<DriverModel[]>, whose: (on: OnAccount) => string = () => ''): ModelsAsked {
   const kept = new Map<string, Promise<DriverModel[]>>()
   return {
-    read({ fresh = false, caller } = {}) {
+    read({ fresh = false, ...on } = {}) {
       if (fresh) kept.clear()
-      const account = whose(caller)
+      const account = whose(on)
       const known = kept.get(account)
       if (known) return known
-      const answer = ask(caller)
+      const answer = ask(on)
       kept.set(account, answer)
       answer.catch(() => {
         if (kept.get(account) === answer) kept.delete(account)
@@ -49,9 +53,12 @@ export function modelsAskedOnce(ask: (caller: TeamCaller | undefined) => Promise
   }
 }
 
-/** The account a list's runs take first for `caller` (the machine's order without one), as its rotation picks it: none when every one is at a limit. */
-export function firstAccountOf(logins: AgentLogins, caller: TeamCaller | undefined, env: NodeJS.ProcessEnv = process.env): AgentAccount | undefined {
-  return accountRotation(logins, caller ? { caller } : {}).first(env)
+/** The rotation a read's session would be on. */
+const rotationOn = (logins: AgentLogins, { caller, account }: OnAccount): AccountRotation => accountRotation(logins, { ...(caller ? { caller } : {}), ...(account !== undefined ? { prefer: account } : {}) })
+
+/** The account of a list a session takes first, as its rotation picks it: none when every one is at a limit. */
+export function firstAccountOf(logins: AgentLogins, on: OnAccount = {}, env: NodeJS.ProcessEnv = process.env): AgentAccount | undefined {
+  return rotationOn(logins, on).first(env)
 }
 
 /** The account an agent's models are asked on, as a picker names it: its name, and who it is at the agent's service where the agent says. */
@@ -61,24 +68,24 @@ export interface ModelsAccount {
   plan?: string
 }
 
-/** The account {@link modelsOnAccounts} asks `caller`'s models on, with who it is (#2523: a model it does not offer names its email); none when every one is at a limit. */
-export async function modelsAccountOf(logins: AgentLogins, caller: TeamCaller | undefined, env: NodeJS.ProcessEnv = process.env): Promise<ModelsAccount | undefined> {
-  const account = firstAccountOf(logins, caller, env)
+/** The account {@link modelsOnAccounts} asks the models on, with who it is (#2523: a model it does not offer names its email); none when every one is at a limit. */
+export async function modelsAccountOf(logins: AgentLogins, on: OnAccount = {}, env: NodeJS.ProcessEnv = process.env): Promise<ModelsAccount | undefined> {
+  const account = firstAccountOf(logins, on, env)
   if (!account) return undefined
   const who = await logins.whoIs(account, env).catch((): LoginWho => ({}))
   return { name: account.name, ...(who.email !== undefined ? { email: who.email } : {}), ...(who.plan !== undefined ? { plan: who.plan } : {}) }
 }
 
 /**
- * An agent's models asked on the account its runs take first, the one its launcher picked for the
- * read's caller: `ask` is given the rotation to ask through, which starts on that account. Two
+ * An agent's models asked on the account a session takes first, the one picked for it among its
+ * person's: `ask` is given the rotation to ask through, which starts on that account. Two
  * accounts, or one signed in again, are told apart by their name and login.
  */
 export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRotation) => Promise<DriverModel[]>): ModelsAsked {
   return modelsAskedOnce(
-    caller => ask(accountRotation(logins, caller ? { caller } : {})),
-    caller => {
-      const first = firstAccountOf(logins, caller)
+    on => ask(rotationOn(logins, on)),
+    on => {
+      const first = firstAccountOf(logins, on)
       return first ? JSON.stringify([first.name, first.login ?? null, first.accountId ?? null]) : ''
     },
   )

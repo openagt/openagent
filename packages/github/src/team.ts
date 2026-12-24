@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { inTurnFor, ownsIt, readTeam, sameLogin, teammateOf, teamPath, whoseIs, type TeamCaller } from '@openagt/hooks'
+import { PROFILES, inTurnFor, ownsIt, profileOf, readTeam, sameLogin, settingsAs, teammateOf, teamPath, whoseIs, type Profile, type Settings, type TeamCaller } from '@openagt/hooks'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
 import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
@@ -8,8 +8,8 @@ import { nodeGhRunner, type GhRunner } from './gh.js'
 import type { GithubAccount, GithubAccounts } from './cli.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team (Team mode): each is its adder's (one
-// from before, every owner's), its owner shares it with the team or not, and each person picks
-// the one their runs use. What a person sees, picks and works as is theirs and the shared ones.
+// from before, every owner's), its owner shares it with the team or not, and each person's Default
+// profile names the one their sessions use. What a person sees, picks and works as is theirs and the shared ones.
 
 /** One account as the team's word says it: whose, and whether shared. */
 function owned(team: TeamPicks, login: string): { owner?: string; shared?: boolean } {
@@ -29,17 +29,19 @@ export function ownLoginsFor(caller: TeamCaller | undefined, logins: readonly st
   return inTurnFor(caller, logins, login => owned(team, login)).filter(login => ownsIt(caller, owned(team, login)))
 }
 
-/** The account `caller`'s runs use: their pick while they may still use it, else their first, else a shared one; none when there is none. */
-export function runsLoginFor(caller: TeamCaller, logins: readonly string[], path: string = picksPath()): string | undefined {
-  const usable = loginsFor(caller, logins, path)
-  const picked = readTeamPicks(path).runsFor[caller.login.toLowerCase()]
-  return (picked !== undefined ? usable.find(login => sameLogin(login, picked)) : undefined) ?? usable[0]
+/**
+ * The GitHub account the Default profile names, `caller`'s on a machine shared by a team: the one
+ * their sessions work as where nothing else is picked. It may be one this computer no longer has.
+ */
+export async function defaultLogin(settings: Settings, caller?: TeamCaller): Promise<string | undefined> {
+  const saved = await (caller ? settingsAs(settings, caller) : settings).get(PROFILES).catch((): Profile[] => [])
+  return profileOf(saved, undefined).options.github?.account
 }
 
 /**
- * The login a run of `caller`'s works as: `wanted` (the session's pick, or the one picked for every
- * next run), when it is theirs or shared, else their runs' one. Refused when `wanted` is someone
- * else's: a run never goes as an account its person may not use.
+ * The login a run of `caller`'s works as: `wanted` (the session's pick, or their Default profile's),
+ * when it is theirs or shared, else the first of theirs, else a shared one. Refused when `wanted` is
+ * someone else's: a run never goes as an account its person may not use.
  */
 export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins: readonly string[], path: string = picksPath()): string | undefined {
   const usable = loginsFor(caller, logins, path)
@@ -48,7 +50,7 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
     if (found === undefined) throw new Error(`@${wanted} is not your GitHub account here, and nobody shared it with the team.`)
     return found
   }
-  return runsLoginFor(caller, logins, path)
+  return usable[0]
 }
 
 /**
@@ -57,11 +59,11 @@ export function teamLogin(caller: TeamCaller, wanted: string | undefined, logins
  * session it is: the caller's. On a machine shared by a team: the account they named when it is a
  * teammate's, theirs or another's (brillout's `@suleimansh-agent` works as suleimansh-agent, and is
  * brillout's session all the same), else the agent account they added in Settings › Accounts, the
- * one they picked for their runs when they added several, else none: the project's agent, the
- * account runs use. Someone not on the team has no account of their own here. While Team mode is
+ * one their Default profile names (`picked`) when they added several, else none: the project's
+ * agent, the account runs use. Someone not on the team has no account of their own here. While Team mode is
  * off, the account they named; none when they named none: the project's agent.
  */
-export async function calledAs(writer: string, where: { named?: string; team?: string; root?: string; picks?: string } = {}): Promise<string | undefined> {
+export async function calledAs(writer: string, where: { named?: string; picked?: (caller: TeamCaller) => Promise<string | undefined>; team?: string; root?: string; picks?: string } = {}): Promise<string | undefined> {
   const team = await readTeam(where.team ?? teamPath(process.env))
   if (!team.on) return where.named
   const picks = readTeamPicks(where.picks ?? picksPath())
@@ -73,7 +75,7 @@ export async function calledAs(writer: string, where: { named?: string; team?: s
   if (!caller) return choose(teammates, where.named)
   // Unnamed, theirs alone: an account someone else shares with the team is not the caller's to answer as.
   const own = ownLoginsFor(caller, logins, where.picks ?? picksPath())
-  return choose(teammates, where.named) ?? choose(own, picks.runsFor[caller.login.toLowerCase()]) ?? own[0]
+  return choose(teammates, where.named) ?? choose(own, await where.picked?.(caller)) ?? own[0]
 }
 
 /**
@@ -90,13 +92,13 @@ export async function peopleLogins(where: { team?: string; gh?: GhRunner } = {})
   return isGithubLogin(login) ? [login] : []
 }
 
-/** The accounts as `caller` sees them: theirs and the shared ones, each saying whose, and "runs" on their own runs' one. */
+/** The accounts as `caller` sees them: theirs and the shared ones, each saying whose, and "runs" on the one their sessions use where their profile names none. */
 export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined, path: string = picksPath()): GithubAccounts {
   if (!caller) return read
   const team = readTeamPicks(path)
   const logins = read.accounts.map(account => account.login)
   const usable = loginsFor(caller, logins, path)
-  const runs = runsLoginFor(caller, logins, path)
+  const runs = usable[0]
   const accounts = usable.flatMap((login): GithubAccount[] => {
     const account = read.accounts.find(one => one.login === login)
     if (!account) return []
@@ -104,12 +106,6 @@ export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined
     return [{ ...account, runs: login === runs, of: whoseIs(caller, own), mine: ownsIt(caller, own), ...(own.shared ? { shared: true } : {}) }]
   })
   return { ...read, accounts }
-}
-
-/** `caller`'s runs use `login` from now on: theirs, or a shared one. */
-export function useForRunsAs(caller: TeamCaller, login: string, logins: readonly string[], path: string = picksPath()): void {
-  if (!loginsFor(caller, logins, path).some(one => sameLogin(one, login))) throw new Error(`@${login} is not your GitHub account here, and nobody shared it with the team.`)
-  changeTeamPicks(team => ({ ...team, runsFor: { ...team.runsFor, [caller.login.toLowerCase()]: login } }), path)
 }
 
 /** `login` shared with the team, or not: only its owner does it. */

@@ -1,5 +1,5 @@
 import { nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
-import { PICKED_PROFILE, PROFILES, isSkillName, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
+import { isSkillName } from '@openagt/hooks'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import { parseSkillAddress } from './fetch-skill.js'
 import { INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from './installed.js'
@@ -49,8 +49,6 @@ export interface SkillChoices {
   project: string[]
   /** The skills installed on the computer, each with its default in the project. */
   installed: InstalledChoice[]
-  /** What the profile in force has of the skills: the one named, else the one picked for every next run, else Default. */
-  profile: { without?: string[]; project?: SkillsOptions['project']; installed?: SkillsOptions['installed'] }
 }
 
 /**
@@ -68,29 +66,20 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
  * What a session in the project picks from in the Skills line: the plugins on there that give its
  * runs something, the core modules' skills, and the project's own skills; with no project (a
  * session with none), the plugins every project has; with `every` (a profile's
- * editor, for any project), every plugin that gives runs something, off or on. And what the
- * profile in force has of them: `profile`, the one a session's record names, else the one picked
- * for every next run on this computer, else Default.
+ * editor, for any project), every plugin that gives runs something, off or on.
  */
-export const skillChoices = read(async (host: RpcHost, input: { profile?: string; every?: boolean }): Promise<SkillChoices> => {
+export const skillChoices = read(async (host: RpcHost, input: { every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
-  const [modules, own, saved, picked, installed] = await Promise.all([
+  const [modules, own, installed] = await Promise.all([
     host.modulesOn({ every: input.every === true }),
     project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [],
-    host.settings.get(PROFILES).catch((): Profile[] => []),
-    host.settings.get(PICKED_PROFILE).catch(() => undefined),
     installedIn(project, host.settings).catch((): ProjectInstalledSkill[] => []),
   ])
-  const options = profileOf(saved, typeof input.profile === 'string' ? input.profile : picked).options
-  const without: PluginsOptions['without'] = options.plugins?.without
-  const projectPick = options.skills?.project
-  const installedPick = options.skills?.installed
   return {
     core: modules.filter(module => !module.plugin).flatMap(module => module.skills),
     plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.steps)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),
-    profile: { ...(without !== undefined ? { without } : {}), ...(projectPick !== undefined ? { project: projectPick } : {}), ...(installedPick !== undefined ? { installed: installedPick } : {}) },
   }
 })
 

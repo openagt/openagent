@@ -197,7 +197,7 @@ export async function openMenu(trigger: Element): Promise<void> {
 }
 
 /** A box with no module's controls in it: its menu stays mounted shut, as a box with controls keeps it. */
-const NO_CONTROLS = { in: 'launcher', options: {}, onChange: () => {}, busy: false } as const
+const NO_CONTROLS = { in: 'launcher', options: {}, defaults: {}, onChange: () => {}, busy: false } as const
 
 /**
  * The one button under a message box around `lines` of its menu's "This session" (BoxMenu.tsx): a
