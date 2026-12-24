@@ -276,7 +276,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       const run: FoundAgent = own?.kind === 'session' ? own.run : { projectId: item.projectId, projectName: item.projectName, agent: { id: item.run, status: 'waiting', ...(item.title !== undefined ? { title: item.title } : {}), startedAt: item.since ?? '' } }
       return [{
         key,
-        // Drawn as the sidebar's "Waiting on human" draws it: in the colour of what it needs.
+        // Drawn as the sidebar's Log draws it: in the colour of what it needs.
         mark: <RunMark status={runState({ status: 'waiting' }, item).state} className={waitingTone(item)} />,
         name: item.title ?? item.words,
         // Found by what the run's own row is found by (its branch, its request), and by what waits.
