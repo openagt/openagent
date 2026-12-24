@@ -13,7 +13,7 @@ const COMMANDS = ['plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-t
  * and the commands about the tickets. While none of its projects has a ticket, it says so as a
  * first step of this computer's (`attention.ts`). Who claimed an issue's ticket works on the issue
  * (`claimants.ts`): a maintainer's words there reach that session. As a pull request merges, it closes
- * the tickets the request closes (`merged.ts`).
+ * the tickets it closes (`merged.ts`).
  */
 export default defineModule({
   name: 'tickets',
@@ -21,7 +21,7 @@ export default defineModule({
   hooks: {
     'app.attention': ticketsAttention(),
     'issue.assignedAgents': ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
-    'request.merged': ({ project, request, openedBy }) => closeMergedTickets(project.dir, request, nodeGitRunner(), openedBy),
+    'pullRequest.merged': ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
     'run.skills': () => [
       { name: 'tickets', dir: new URL('../', import.meta.url), command: 'tickets' },
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),

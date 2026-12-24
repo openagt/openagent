@@ -11,7 +11,7 @@ import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
 import type { AssignedAgents } from './issue.js'
-import type { RequestMergedArgs } from './request.js'
+import type { PullRequestMergedArgs } from './pull-request.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 import { chainStore, scopeKey, type Store } from './store.js'
@@ -104,10 +104,10 @@ export interface Hooks {
   assignedAgents(project: ProjectRef): Promise<AssignedAgents[]>
   /**
    * A pull request of the project merged: every module on there that closes something then
-   * (`request.merged`) is told, in the distribution's order. Answers what they closed, in that order.
+   * (`pullRequest.merged`) is told, in the distribution's order. Answers what they closed, in that order.
    * One that throws closed nothing, and the others are still told.
    */
-  requestMerged(args: RequestMergedArgs): Promise<string[]>
+  pullRequestMerged(args: PullRequestMergedArgs): Promise<string[]>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
@@ -412,13 +412,13 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       }
       return [...byIssue.values()].filter(({ agents }) => agents.length > 0)
     },
-    async requestMerged(args) {
+    async pullRequestMerged(args) {
       const closed: string[] = []
-      for (const module of await onModules(args.project, undefined, 'request.merged')) {
+      for (const module of await onModules(args.project, undefined, 'pullRequest.merged')) {
         try {
-          closed.push(...(await module.hooks['request.merged']!(args)))
+          closed.push(...(await module.hooks['pullRequest.merged']!(args)))
         } catch (error) {
-          report(module.name, 'request.merged', error)
+          report(module.name, 'pullRequest.merged', error)
         }
       }
       return closed

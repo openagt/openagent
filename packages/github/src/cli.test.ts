@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { excludeFromGit, nodeGitRunner, worktreePath } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
-import type { GitRunner, RequestMergedArgs } from '@openagt/hooks'
+import type { GitRunner, PullRequestMergedArgs } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
@@ -338,7 +338,7 @@ test("merge and watch, in an agent's run: a request for an issue opened by someo
   assert.deepEqual(pressed.out, { ok: true, number: 5, outcome: 'auto-armed' })
 })
 
-test("merge: a request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and tells the plugins on in the project it merged", async () => {
+test("merge: a pull request merged at once brings the project's folder, clean and on main, up to the merge, so it is not left behind, and tells the plugins on in the project it merged", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'github-merge-folder-')))
   const git = nodeGitRunner()
   try {
@@ -373,26 +373,26 @@ test("merge: a request merged at once brings the project's folder, clean and on 
       }
       return ''
     }
-    // The plugins on in the project are told, Tickets closing the ticket the request is for (ticket-platform's PR #11, 2026-12-03).
-    const told: RequestMergedArgs[] = []
-    const merged = async (args: RequestMergedArgs) => (told.push(args), ['2026-12-03_clean-event-urls.md'])
+    // The plugins on in the project are told, Tickets closing the ticket the pull request is for (ticket-platform's PR #11, 2026-12-03).
+    const told: PullRequestMergedArgs[] = []
+    const merged = async (args: PullRequestMergedArgs) => (told.push(args), ['2026-12-03_clean-event-urls.md'])
     const landed = await run(checkout, ['merge', '5'], { gh, merged })
     assert.deepEqual(landed.out, { ok: true, number: 5, outcome: 'merged', closed: ['2026-12-03_clean-event-urls.md'] })
     assert.equal((await git(['rev-parse', 'HEAD'], folder)).trim(), (await git(['rev-parse', 'HEAD'], github)).trim(), 'the folder has the merge')
-    assert.deepEqual(told.map(({ project, request }) => [project.id, project.dir, request]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the checkout')
+    assert.deepEqual(told.map(({ project, pullRequest }) => [project.id, project.dir, pullRequest]), [[projectId(folder), folder, { number: 5, url, body: 'The fix.' }]], 'the project is the folder, not the checkout')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })
 
-test("merged: a request merged otherwise than by merge (GitHub's auto-merge) is told to the plugins, as merge tells them; one not merged is refused; watch's merge on green tells them too (#2810)", async () => {
+test("merged: a pull request merged otherwise than by merge (GitHub's auto-merge) is told to the plugins, as merge tells them; one not merged is refused; watch's merge on green tells them too (#2810)", async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-merged-')))
   const git = nodeGitRunner()
   try {
     await git(['init', '-q', '-b', 'main', folder], folder)
     // The run that answered #2810 wrote its ticket and named it in its request's body, which GitHub merged by itself.
     const told: string[] = []
-    const merged = async ({ request }: RequestMergedArgs) => (told.push(`#${request.number} ${request.body}`), request.number === 2811 && told.length === 1 ? ['2026-12-14_updates-page-reloads.md'] : [])
+    const merged = async ({ pullRequest }: PullRequestMergedArgs) => (told.push(`#${pullRequest.number} ${pullRequest.body}`), pullRequest.number === 2811 && told.length === 1 ? ['2026-12-14_updates-page-reloads.md'] : [])
     let state = 'OPEN'
     const views: Record<string, string> = { '2811': 'Closes tickets/2026-12-14_updates-page-reloads.md', '12': 'The fix.\n\nCloses tickets/2026-12-14_watched.md' }
     const gh: GhRunner = async args => {
@@ -405,7 +405,7 @@ test("merged: a request merged otherwise than by merge (GitHub's auto-merge) is 
     assert.equal(open.code, 1)
     assert.deepEqual(open.out, { ok: false, reason: 'not-merged', number: 2811, state: 'OPEN' })
     assert.equal(open.err, 'pull request 2811 is open, not merged')
-    assert.deepEqual(told, [], 'a request not merged is told to nobody')
+    assert.deepEqual(told, [], 'a pull request not merged is told to nobody')
     state = 'MERGED'
     assert.deepEqual((await run(folder, ['merged', '2811'], { gh, merged })).out, { ok: true, number: 2811, closed: ['2026-12-14_updates-page-reloads.md'] })
     assert.deepEqual((await run(folder, ['merged', '2811'], { gh, merged })).out, { ok: true, number: 2811, closed: [] }, 'closed already: nothing to do')
@@ -418,17 +418,17 @@ test("merged: a request merged otherwise than by merge (GitHub's auto-merge) is 
   }
 })
 
-test("merged tells the plugins whether a session at work opened the request: `github open` noted it in the session's checkout, so Tickets closes the ticket that session holds", async () => {
+test("merged tells the plugins whether a session at work opened the pull request: `github open` noted it in the session's checkout, so Tickets closes the ticket that session holds", async () => {
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'github-merged-held-')))
   const id = '2026-12-18T14-18-07-017Z'
   try {
     await nodeGitRunner()(['init', '-q', '-b', 'main', folder], folder)
-    const merged = async ({ openedBy }: RequestMergedArgs) => ((await openedBy(id)) ? ['a.md'] : [])
+    const merged = async ({ openedBy }: PullRequestMergedArgs) => ((await openedBy(id)) ? ['a.md'] : [])
     const note = openedNoteIn(worktreePath(folder, id), id)
     await mkdir(dirname(note), { recursive: true })
     await noteOpened(note, { number: 7, url: 'https://github.com/o/r/pull/7' }, 'agent-seat-map')
     const gh: GhRunner = async args => JSON.stringify({ state: 'MERGED', url: `https://github.com/o/r/pull/${args[2]}`, body: 'Closes tickets/a.md' })
-    assert.deepEqual((await run(folder, ['merged', '8'], { gh, merged })).out, { ok: true, number: 8, closed: [] }, "another session's request")
+    assert.deepEqual((await run(folder, ['merged', '8'], { gh, merged })).out, { ok: true, number: 8, closed: [] }, "another session's pull request")
     assert.deepEqual((await run(folder, ['merged', '7'], { gh, merged })).out, { ok: true, number: 7, closed: ['a.md'] })
   } finally {
     await rm(folder, { recursive: true, force: true, maxRetries: 10 })

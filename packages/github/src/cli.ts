@@ -1,6 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf, worktreePath } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, type GitRunner, type MergedRequest, type RequestMergedArgs } from '@openagt/hooks'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, type GitRunner, type MergedPullRequest, type PullRequestMergedArgs } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
@@ -107,7 +107,7 @@ interface Services {
   /** What reads a public profile from GitHub; the default is `fetch`. */
   fetch: ProfileFetch
   /** Tell the plugins on in the project that a pull request merged, answering what they closed; the default tells them through the distribution handed down to this process. */
-  merged: (args: RequestMergedArgs) => Promise<string[]>
+  merged: (args: PullRequestMergedArgs) => Promise<string[]>
 }
 
 /** What a run of the CLI may be given instead of the real services: for tests. */
@@ -129,7 +129,7 @@ function realServices(): Services {
     fetch,
     merged: async args => {
       const modules = await loadHandedDown()
-      return modules !== undefined ? createHooks(modules).requestMerged(args) : []
+      return modules !== undefined ? createHooks(modules).pullRequestMerged(args) : []
     },
   }
 }
@@ -231,33 +231,33 @@ function accountGh(user: string | undefined, ctx: Context): Promise<GhRunner> {
 }
 
 /**
- * A request merged: the project's folder comes up to it, and the plugins on in the project are
- * told (`request.merged`), so they close what it closes right then (Tickets: its tickets), not at
+ * A pull request merged: the project's folder comes up to it, and the plugins on in the project are
+ * told (`pullRequest.merged`), so they close what it closes right then (Tickets: its tickets), not at
  * the next update from the tracker. Neither stops the merge's answer. Answers what they closed.
  */
 async function landed(cwd: string, number: number, { gh, git, merged }: Pick<Services, 'gh' | 'git' | 'merged'>): Promise<string[]> {
   await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
-  const view = await requestView(cwd, number, gh).catch(() => undefined)
+  const view = await pullRequestView(cwd, number, gh).catch(() => undefined)
   if (view === undefined) return []
-  return tellMerged(cwd, view.request, { git, merged }).catch(() => [])
+  return tellMerged(cwd, view.pullRequest, { git, merged }).catch(() => [])
 }
 
 /**
- * Tell the plugins on in the project of `cwd` that `request` merged, as `merged` tells them. Whether
+ * Tell the plugins on in the project of `cwd` that `pullRequest` merged, as `merged` tells them. Whether
  * a run opened it is what the run noted while it works (`opened.ts`), its record saying it only later.
  */
-async function tellMerged(cwd: string, request: MergedRequest, { git, merged }: Pick<Services, 'git' | 'merged'>): Promise<string[]> {
+async function tellMerged(cwd: string, pullRequest: MergedPullRequest, { git, merged }: Pick<Services, 'git' | 'merged'>): Promise<string[]> {
   const root = await projectRoot(cwd, git)
   const remote = await repositoryAddress(root, git)
   const project = { id: projectId(root), name: await projectNameOf(root, git), dir: root, ...(remote !== undefined ? { remote } : {}) }
-  return merged({ project, request, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === request.url) })
+  return merged({ project, pullRequest, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === pullRequest.url) })
 }
 
 /** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which name the tickets it closes. Throws when GitHub cannot say. */
-async function requestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; request: MergedRequest }> {
+async function pullRequestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; pullRequest: MergedPullRequest }> {
   const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,url,body'], cwd)) as { state?: unknown; url?: unknown; body?: unknown }
   if (typeof view.url !== 'string') throw new Error(`GitHub named no pull request ${number}`)
-  return { state: typeof view.state === 'string' ? view.state : '', request: { number, url: view.url, ...(typeof view.body === 'string' ? { body: view.body } : {}) } }
+  return { state: typeof view.state === 'string' ? view.state : '', pullRequest: { number, url: view.url, ...(typeof view.body === 'string' ? { body: view.body } : {}) } }
 }
 
 /** What GitHub answers `ask`; when it cannot, a `git-host-failed` refusal whose line says what could not be done, and why. */
@@ -486,9 +486,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
 
   merged: asOpenAgent(async (args, { cwd, gh, git, merged }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
-    const view = await gitHostAnswer(`pull request ${number} could not be read`, () => requestView(cwd, number, gh))
+    const view = await gitHostAnswer(`pull request ${number} could not be read`, () => pullRequestView(cwd, number, gh))
     if (view.state !== 'MERGED') throw new Refused({ ok: false, reason: 'not-merged', number, state: view.state }, `pull request ${number} is ${view.state.toLowerCase()}, not merged`)
-    return { ok: true, number, closed: await tellMerged(cwd, view.request, { git, merged }) }
+    return { ok: true, number, closed: await tellMerged(cwd, view.pullRequest, { git, merged }) }
   }),
 
   create: asOpenAgent(async (args, { cwd, gh, git }) => {

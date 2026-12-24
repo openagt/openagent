@@ -4,7 +4,7 @@ import type { AutomationLimit } from './automation.js'
 import type { AppUninstall, CliCommand } from './cli.js'
 import type { IssueAssignedAgents } from './issue.js'
 import type { ProjectRef } from './project.js'
-import type { RequestMerged } from './request.js'
+import type { PullRequestMerged } from './pull-request.js'
 import type { RunAgent } from './agent.js'
 import type { RunHost, RunSkills, RunStep } from './run.js'
 import type { SettingScope } from './settings.js'
@@ -35,7 +35,7 @@ export interface NodeHooks {
   /** The agents assigned to a project's issues, as it keeps that work. */
   'issue.assignedAgents'?: IssueAssignedAgents
   /** What it closes as a pull request merged. */
-  'request.merged'?: RequestMerged
+  'pullRequest.merged'?: PullRequestMerged
   /** The words it adds to the `openagent` command. */
   'cli.command'?: readonly CliCommand[]
   /** Its part in `openagent --uninstall`. */
@@ -44,7 +44,7 @@ export interface NodeHooks {
 
 export type HookName = keyof NodeHooks
 
-export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'store.backend', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'request.merged', 'cli.command', 'app.uninstall']
+export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'store.backend', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per

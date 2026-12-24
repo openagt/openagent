@@ -45,9 +45,9 @@ test('a pull request merged closes the tickets it closes, there and then (#3003)
     const tickets = join(await projectDataDir(root), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-23_fix.md'), '# Fix\n')
     await writeFileWhole(join(tickets, '2026-12-23_other.md'), '# Other\n')
-    const request = { number: 7, url: 'https://github.com/o/r/pull/7', body: 'Closes tickets/2026-12-23_fix.md' }
-    assert.deepEqual(await plugin.hooks['request.merged']!({ project, request, openedBy: async () => false }), ['2026-12-23_fix.md'])
-    assert.deepEqual(await plugin.hooks['request.merged']!({ project, request, openedBy: async () => false }), [], 'closed already')
+    const pullRequest = { number: 7, url: 'https://github.com/o/r/pull/7', body: 'Closes tickets/2026-12-23_fix.md' }
+    assert.deepEqual(await plugin.hooks['pullRequest.merged']!({ project, pullRequest, openedBy: async () => false }), ['2026-12-23_fix.md'])
+    assert.deepEqual(await plugin.hooks['pullRequest.merged']!({ project, pullRequest, openedBy: async () => false }), [], 'closed already')
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }

@@ -81,7 +81,7 @@ export interface GithubDeps {
   people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
   /** Who is told of each request a read here finds merged, with the folder it was read in ({@link onPrMerged}); the answer stops it. */
   merges?: (listener: (dir: string, request: GitHostRequest) => void) => () => void
-  /** Tell the plugins on in the project at `dir` that its request `number` merged, so each closes what it closes. */
+  /** Tell the plugins on in the project at `dir` that its pull request `number` merged, so each closes what it closes. */
   tellMerged?: (dir: string, number: number) => Promise<unknown>
   now?: () => number
 }
@@ -137,16 +137,16 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   return defineModule({
     name: 'github',
     hooks: {
-      // A request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
-      // are told the moment a read here sees it (`request.merged`), as Merge PR tells them, and close what it closes (Tickets: its
+      // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
+      // are told the moment a read here sees it (`pullRequest.merged`), as Merge PR tells them, and close what it closes (Tickets: its
       // tickets), not at the next update-tickets (#2810). One merged before
-      // the app started is update-tickets' to see, or every request the first listing finds merged would be read again.
+      // the app started is update-tickets' to see, or every pull request the first listing finds merged would be read again.
       'app.lifecycle': {
         started: () => {
           const since = now()
           stopMerges?.()
-          stopMerges = merges((dir, request) => {
-            if (request.mergedAt !== undefined && Date.parse(request.mergedAt) >= since) void tellMerged(dir, request.number).catch(() => {})
+          stopMerges = merges((dir, pullRequest) => {
+            if (pullRequest.mergedAt !== undefined && Date.parse(pullRequest.mergedAt) >= since) void tellMerged(dir, pullRequest.number).catch(() => {})
           })
         },
         stopping: () => {
