@@ -197,6 +197,22 @@ test('an update that brings the same files keeps its time, and says what it is u
   }
 })
 
+test('two updates of one skill at once: the second, which finds the files brought already, keeps the time the first gave it (#3099)', async () => {
+  const { repo, settings, deps, done } = await setUp({ 'style/SKILL.md': STYLE })
+  try {
+    await installSkill({ address: 'https://github.com/me/skills/tree/main/style', on: true }, deps)
+    const commit = await push(repo.work, { 'style/SKILL.md': STYLE.replace('Read it before a long message.', 'Read it before any message.') })
+    const first = updateSkill('style', later(deps))
+    // The second one fetches only once the first has put its files.
+    const second = updateSkill('style', { ...later(deps), git: async (...args) => (await first, deps.git(...args)) })
+    const [one, other] = await Promise.all([first, second])
+    assert.deepEqual([one.ok && one.changed, other.ok && other.changed], [true, false])
+    assert.deepEqual((await settings.get(INSTALLED_SKILLS)).map(skill => [skill.source?.commit, skill.at]), [[commit, LATER]])
+  } finally {
+    await done()
+  }
+})
+
 test("its folder gone from the default branch: the update is refused, and the skill stays as it was, its commit's address too", async () => {
   const { repo, folder, settings, deps, done } = await setUp({ 'skills/style/SKILL.md': STYLE, 'skills/other/SKILL.md': OTHER })
   try {
