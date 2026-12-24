@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import type { RunCard } from '@openagt/agent-driver'
-import { ISSUES_READ_EVERY_MS, LOOKING_MS, answered, answering, issuesArgs, listAnswered, listAnswering, listNewIssues, newIssues, writesArgs } from './issues.js'
-import { lastLook } from './replies.js'
+import { ISSUES_READ_EVERY_MS, issuesArgs, listNewIssues, listRunsOnIssues, newIssues, runsOnIssues, writesArgs } from './issues.js'
 import { readOwed } from './owed.js'
 
 // The new issues an agent answers (#2588): opened since the row was switched on, and none that a
@@ -325,103 +324,22 @@ test("whoever opened an issue is its run's caller, and the run theirs: a teammat
   assert.deepEqual((await look(async () => undefined, ['brillout'])).map(item => [item.by, item.guest]), [['brillout', undefined], ['dani', true], ['eve', true], ['brillout', undefined], [undefined, undefined]])
 })
 
-test('answering: the issues the running runs were started for are, a new issue or a call there, oldest run first; an ended run, or one for a pull request, a discussion or nothing, is not answering one', async () => {
-  const run = (id: string, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'running', intent: '/reply', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...over })
-  const cards = [
-    run('r3', {}, 3),
-    run('r1', {}, 1),
-    run('r4', { status: 'done' }, 4),
-    run('r5', { caller: { for: 'https://github.com/o/r/pull/5' } }),
-    run('r6', { caller: {} }, 6),
-    run('r7', { caller: { for: 'https://github.com/o/r/discussions/7' } }),
+test('a run started for an issue is assigned to it while it works, a new issue it answers before any ticket names it (#2610): none for a run that ended, nor one started for a pull request, a discussion or nothing', async () => {
+  const cards: RunCard[] = [
+    forIssue(9),
+    { ...forIssue(9), id: 'r9b', status: 'waiting' },
+    { ...forIssue(10), status: 'done' },
+    { ...forIssue(11), status: 'stopped' },
+    { ...forIssue(12), status: 'failed' },
+    { ...forIssue(13), status: 'paused' },
+    { id: 'pr', startedAt: LATER, status: 'running', caller: { for: 'https://github.com/o/r/pull/14' } },
+    { id: 'discussion', startedAt: LATER, status: 'running', caller: { for: 'https://github.com/o/r/discussions/15' } },
+    { id: 'nothing', startedAt: LATER, status: 'running' },
   ]
-  assert.deepEqual(answering(cards), [
-    { for: 'https://github.com/o/r/issues/1', run: 'r1' },
-    { for: 'https://github.com/o/r/issues/3', run: 'r3' },
-  ])
-  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards, look: async () => ({ handedTo: [] }) }), answering(cards))
-})
-
-test('answering: an ended run the reply look handed words to is answering the issue it was started for, as it goes on with them in a moment (#2828)', async () => {
-  // Rom's comment on #2828 came as its run had ended: the look handed it, and the run went on 12 seconds later.
-  const run = (id: string, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'done', endedAt: LATER, intent: '/reply', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...over })
-  const cards = [run('r1', {}, 2828), run('r2', {}, 2), run('r3', { caller: {} }, 3)]
-  assert.deepEqual(answering(cards, ['r1', 'r3']), [{ for: 'https://github.com/o/r/issues/2828', run: 'r1' }], 'a run started for nothing is answering no issue')
-  assert.deepEqual(await listAnswering('/repo', { runs: async () => cards, look: async () => ({ handedTo: ['r1'] }) }), [{ for: 'https://github.com/o/r/issues/2828', run: 'r1' }])
-})
-
-test('answering and answered: an issue a run works on, whatever started it, as the reply look found it, is that run\'s as the one it was started for is (#2861)', async () => {
-  const issue = 'https://github.com/o/r/issues/2861'
-  const session = (id: string, over: Partial<RunCard> = {}): RunCard => ({ id, startedAt: LATER, status: 'running', intent: 'Work on tickets/2026-12-18_x.md', caller: {}, ...over })
-  const working = [{ for: issue, run: 'w' }]
-  assert.deepEqual(answering([session('w')], [], working), [{ for: issue, run: 'w' }], 'while it works')
-  const ended = session('w', { status: 'done', endedAt: '2026-12-18T17:00:00Z' })
-  assert.deepEqual(answering([ended], [], working), [], 'ended, it answers nothing')
-  assert.deepEqual(answering([ended], ['w'], working), [{ for: issue, run: 'w' }], 'handed words, it goes on with them in a moment')
-  assert.deepEqual(answered([ended], undefined, working), [{ for: issue, run: 'w', endedAt: '2026-12-18T17:00:00Z' }])
-  assert.deepEqual(answering([session('v')], [], working), [], 'a run the look found on no issue')
-  // A run started for the same issue counts once.
-  const answerer = session('w', { intent: '/reply', caller: { for: issue } })
-  assert.deepEqual(answering([answerer], [], working), [{ for: issue, run: 'w' }])
-  assert.deepEqual(await listAnswering('/repo', { runs: async () => [session('w')], look: async () => ({ handedTo: [], working }) }), [{ for: issue, run: 'w' }])
-  assert.deepEqual(await listAnswered('/repo', { runs: async () => [ended], look: async () => ({ handedTo: [], working }) }), [{ for: issue, run: 'w', endedAt: '2026-12-18T17:00:00Z' }])
-})
-
-test("lastLook: when the reply look last read every thread, and the runs it handed words to that have not gone on with them", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'last-look-'))
-  try {
-    const cache = join(dir, 'replies.json')
-    assert.deepEqual(await lastLook(dir, [], cache), { handedTo: [], working: [] }, 'no look yet')
-    const at = Date.parse('2026-12-17T16:47:50Z')
-    const told = { run: 'x', text: 'New' }
-    const handed = [
-      { run: 'r1', told, seen: [], at },
-      // Went on with it since, and is running or ended again.
-      { run: 'r2', told, seen: [], at },
-      { run: 'r3', told, seen: [], at },
-      // A new run for a thread is no run's yet.
-      { for: 'https://github.com/o/r/issues/4', told, seen: [], at },
-    ]
-    const working = [{ for: 'https://github.com/o/r/issues/2861', run: 'r3' }]
-    await writeFile(cache, JSON.stringify({ etags: {}, wholeAt: at, handed, working }))
-    const cards: RunCard[] = [
-      { id: 'r1', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:29:50Z' },
-      { id: 'r2', startedAt: LATER, status: 'running' },
-      { id: 'r3', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:49:47Z' },
-    ]
-    assert.deepEqual(await lastLook(dir, cards, cache), { at, handedTo: ['r1'], working })
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
-})
-
-test("answered: each issue a run started for it ended on, with the run that ended last and when; a running run, or one for a pull request or nothing, is not (#2810)", async () => {
-  const run = (id: string, endedAt: string | undefined, over: Partial<RunCard> = {}, issue = 1): RunCard => ({ id, startedAt: LATER, status: 'done', intent: '/reply', caller: { for: `https://github.com/o/r/issues/${issue}` }, ...(endedAt !== undefined ? { endedAt } : {}), ...over })
-  const cards = [
-    run('r2', '2026-12-14T17:39:07.287Z', {}, 2810),
-    // An earlier run on #2810, and a later one that a person's comment woke, which ended again.
-    run('r1', '2026-12-14T16:00:00.000Z', {}, 2810),
-    run('r3', '2026-12-14T18:10:00.000Z', { status: 'waiting' }, 2810),
-    run('r4', undefined, { status: 'running' }, 4),
-    run('r5', '2026-12-14T17:00:00.000Z', { caller: { for: 'https://github.com/o/r/pull/5' } }),
-    run('r6', '2026-12-14T17:00:00.000Z', { caller: {} }, 6),
-    run('r7', '2026-12-14T17:00:00.000Z', {}, 7),
+  const assigned = [
+    { issue: 'https://github.com/o/r/issues/9', agents: ['r9', 'r9b'] },
+    { issue: 'https://github.com/o/r/issues/13', agents: ['r13'] },
   ]
-  assert.deepEqual(answered(cards), [
-    { for: 'https://github.com/o/r/issues/2810', run: 'r3', endedAt: '2026-12-14T18:10:00.000Z' },
-    { for: 'https://github.com/o/r/issues/7', run: 'r7', endedAt: '2026-12-14T17:00:00.000Z' },
-  ])
-  assert.deepEqual(await listAnswered('/repo', { runs: async () => cards, look: async () => ({ handedTo: [] }) }), answered(cards))
-})
-
-test('answered: with when the reply look last read every thread, while it looks; a look long gone, or none, says no time (#2828)', async () => {
-  const cards: RunCard[] = [{ id: 'r1', startedAt: LATER, status: 'done', endedAt: '2026-12-17T16:29:50.706Z', intent: '/reply', caller: { for: 'https://github.com/o/r/issues/2828' } }]
-  const at = Date.parse('2026-12-17T16:47:50.000Z')
-  const ended = { for: 'https://github.com/o/r/issues/2828', run: 'r1', endedAt: '2026-12-17T16:29:50.706Z' }
-  const list = (now: number, look: { at?: number; handedTo: string[] }) => listAnswered('/repo', { runs: async () => cards, look: async () => look, now: () => now })
-  assert.deepEqual(await list(at + 60_000, { at, handedTo: [] }), [{ ...ended, lookedAt: '2026-12-17T16:47:50.000Z' }])
-  assert.deepEqual(await list(at + LOOKING_MS - 1, { at, handedTo: [] }), [{ ...ended, lookedAt: '2026-12-17T16:47:50.000Z' }], 'nothing changed: it reads every thread every five minutes')
-  // Its row is off, or its reads fail: no change reaches the run by it, and every one after the run ended counts.
-  assert.deepEqual(await list(at + LOOKING_MS, { at, handedTo: [] }), [ended])
-  assert.deepEqual(await list(at, { handedTo: [] }), [ended])
+  assert.deepEqual(runsOnIssues(cards), assigned)
+  assert.deepEqual(await listRunsOnIssues('/p', async () => cards), assigned, 'the runs of the project, as read')
 })

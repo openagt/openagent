@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { writeRun, type RunCard } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, lastLook, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere, workingOn } from './replies.js'
+import { ADDRESSED_TO_OTHERS, EDITED_TEXT, baseGreenLine, MAYBE_NOT_FOR_YOU, OPEN_SLACK, OTHER_AGENTS_NOTES, REVIEW_LINE, WHOLE_READ_EVERY_MS, answeredBy, answersFor, discussionArgs, discussionLine, editableForkLine, eyesArgs, lastDiscussionArgs, named, outsiderLine, type Answer, type Given, type Told, forgetLooks, listReplies as listRepliesOf, parseThreads, repliesArgs, runOfComment, seenArgs, takenElsewhere } from './replies.js'
 import { clear, owe, owedPath, readOwed, updateOwed } from './owed.js'
 
 // What came on the project's open issues and pull requests for this machine's agents: which run a
@@ -851,12 +851,11 @@ test("on an issue, a maintainer's word that calls no run reaches the run that wo
   assert.deepEqual(who(answersFor(read([answerRom], { assignedAgents: ['w', 'v'] }), [session('v', { endedAt: at(15) }), working], 'this-box')), ['w'])
   // A call there goes to it too, rather than to a new run.
   assert.deepEqual(who(answersFor(read([said('rom', '/agent go on', 20, 'IC_call')], { assignedAgents: ['w'] }), [session('w')], 'this-box', SINCE)), ['w'])
-  // Nothing works on it: nothing; update-tickets has it. Nor a run that works on another issue, or someone who cannot write to the project.
+  // Nothing works on it: nothing. Nor a run that works on another issue, or someone who cannot write to the project.
   assert.deepEqual(answersFor(read([answerRom]), [session('w')], 'this-box'), [])
   assert.deepEqual(answersFor(read([answerRom], { assignedAgents: ['other'], prs: [pr(9, { closingIssuesReferences: { nodes: [{ url: 'https://github.com/o/r/issues/1' }] } })] }), [session('w', { branch: 'b9' })], 'this-box'), [])
   // Closed, the same (#3037): #2925's follow-up, 12 minutes after it was closed, went to nobody.
   assert.deepEqual(told(answersFor(read([question, answerRom], { state: 'CLOSED' }), [session('w')], 'this-box'))[0], { ...woken('w')[0]!, text: woken('w')[0]!.text.replace(`(${url})`, `(${url}), closed`) })
-  assert.deepEqual(workingOn(read([question, answerRom], { state: 'CLOSED' }), [session('w')], 'this-box'), [], 'update-tickets still closes its ticket')
   assert.deepEqual(answersFor(read([said('passer-by', 'The second one.', 20, 'IC_p', 'NONE')], { assignedAgents: ['w'] }), [session('w')], 'this-box'), [])
   // What it had before its last turn began, it has.
   assert.deepEqual(answersFor(read([said('rom', 'Old words.', 0, 'IC_old')], { assignedAgents: ['w'] }), [session('w')], 'this-box'), [])
@@ -937,8 +936,6 @@ test("on an issue or a discussion the agent opened, open or closed, every mainta
   // Someone else's issue is not its, nor a report the dashboard posted as the account for a person.
   const report = "_Reported by Rom (@rom), from OpenAgent's dashboard._\n\nBroken."
   assert.deepEqual(parseThreads(answer([], [issue(7), issue(8, { ...OPENED, body: report })]), { agents: ['octo-agent'] }).map(thread => thread.own), [undefined, undefined])
-  // Opening an issue is no work on it: update-tickets still makes its ticket.
-  assert.deepEqual(workingOn(read(answer([], [mine])), [opener], 'this-box'), [])
 })
 
 test("what a maintainer says on a thread the agent opened whose session is not found starts one that takes it over, once: not words to a person, old ones, nor with no --since (#3035)", () => {
@@ -1009,7 +1006,7 @@ test("words of a caller go to their call's run, and a maintainer who called none
   assert.deepEqual(answersFor(threads, [called, { ...ended, endedAt: at(4) }], 'this-box').map(a => [who([a])[0], reached(a)]), [['r', ['IC_b', 'IC_r']]], 'the run that ended last')
 })
 
-test("a look hands a maintainer's word on an issue to the session the project's plugins name as working on it (Tickets: who claimed its ticket), and keeps which run works on each open issue, for update-tickets", async () => {
+test("a look hands a maintainer's word on an issue to the session the project's plugins name as working on it (Tickets: who claimed its ticket)", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-working-'))
   try {
     const url = 'https://github.com/o/r/issues/2861'
@@ -1024,8 +1021,6 @@ test("a look hands a maintainer's word on an issue to the session the project's 
     const assignedAgents = async () => [{ issue: url, agents: ['w'] }, { issue: 'https://github.com/o/r/issues/1', agents: ['someone-else'] }]
     const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [session], cache, assignedAgents, agents: () => [], people: async () => [] })
     assert.deepEqual(told, [{ run: 'w', text: `On issue #2861 (${url}), since your last turn began:\n- @rom commented (${url}#IC_rom):\nThe second one.\n\n${MAYBE_NOT_FOR_YOU}`, by: 'rom' }])
-    assert.deepEqual((await lastLook(dir, [session], cache)).working, [{ for: url, run: 'w' }])
-    assert.deepEqual(workingOn(parseThreads(answer([], [issue(2861)])).map(t => ({ ...t, assignedAgents: ['w'] })), [session], 'other-box'), [], "another machine's run is left to its look")
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
