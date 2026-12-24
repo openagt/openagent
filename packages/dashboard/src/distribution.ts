@@ -64,9 +64,6 @@ const DISTRIBUTION: DashboardDistribution = [
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid', for: 'computer' },
-  // host-claude-web, a plugin that starts off: "Run on" offers Claude Code on the web beside this
-  // computer, in a project on GitHub, through the browser extension it brings.
-  { package: '@openagt/host-claude-web', for: 'computer' },
   // usage-limit, a beta plugin that starts off: where the runs automations start by
   // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
@@ -83,9 +80,6 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/scheduled-agents' },
   { package: '@openagt/discord' },
   { package: '@openagt/github-auto-reply' },
-  // host-github-actions: "Run on" offers GitHub Actions beside this computer, in a project on
-  // GitHub whose repository has the workflow it brings.
-  { package: '@openagt/host-github-actions' },
 ]
 
 export default DISTRIBUTION

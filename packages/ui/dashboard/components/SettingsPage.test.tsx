@@ -237,7 +237,7 @@ describe('the Settings list', () => {
   const PROFILE: MountedView<'settings.section'> = { place: 'settings.section', id: 'profile', title: 'Profile', icon: UserRound, order: 10, View: () => <p>Your name and picture</p>, package: '@openagt/user-info', projects: [], computer: true }
   const MODULES = mounted([
     PROFILE,
-    { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 90, View: Given, package: '@openagt/host-claude-web', projects: [], computer: true },
+    { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 90, View: Given, package: '@openagt/claude-web', projects: [], computer: true },
     { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderGit2, order: 50, View: () => <p>Where the repos are</p>, package: '@openagt/projects', projects: [], computer: true },
     {
       place: 'settings.section',
