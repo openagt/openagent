@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage, nodeGitRunner } from './git.js'
-import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectNameOf, repositoryStamp, runName, type RunSummary } from '@openagt/hooks'
+import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectLabels, projectNameOf, repositoryAddress, repositoryStamp, runName, type RunSummary } from '@openagt/hooks'
 import { publishedBase, agentBranchName } from './branch-names.js'
 import { readBranchesAhead } from './branch-ahead.js'
 import { attachCheckout, createCheckout } from './checkout.js'
@@ -155,13 +155,22 @@ async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   if (offered.length > 0) ctx.context.push({ text: projectsLine(offered.map(project => project.name)) })
 }
 
-/** The projects on this computer's list (`projects.list`), by the names the dashboard shows and their folders: the ones whose folder is here. */
+/** The projects on this computer's list (`projects.list`), by the names the dashboard shows, which no two share, and their folders: the ones whose folder is here. */
 async function listedProjects(settings: Settings): Promise<SessionProject[]> {
   const records = await settings.get(PROJECTS).catch(() => [])
-  const found = await Promise.all(
-    records.map(async record => ((await stat(record.path).then(s => s.isDirectory(), () => false)) ? { name: await projectNameOf(record.path).catch(() => folderName(record.path)), dir: record.path } : undefined)),
+  const listed = await Promise.all(
+    records.map(async ({ id, path, label }) => ({
+      id,
+      path,
+      label,
+      name: await projectNameOf(path).catch(() => folderName(path)),
+      remote: await repositoryAddress(path).catch(() => undefined),
+      here: await stat(path).then(s => s.isDirectory(), () => false),
+    })),
   )
-  return found.filter((project): project is SessionProject => project !== undefined)
+  // Of the whole list, as the dashboard works them out: a project whose folder is gone still has its name there.
+  const labels = projectLabels(listed)
+  return listed.flatMap(({ id, path, here }) => (here ? [{ name: labels.get(id)!, dir: path }] : []))
 }
 
 /**
