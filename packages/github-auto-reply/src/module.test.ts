@@ -44,9 +44,9 @@ test("its skill's rule against gh is about comments: a run updates its own pull 
   assert.match(skill, /That is about comments only: when your work changes what your own pull request does, you update its title and body yourself, as your git host skill says\./)
 })
 
-test('its row lets 4 runs work at once, each on a thread of its own: one busy thread holds up no other', async () => {
+test('its row lets as many runs work at once as the size of the computer allows, each on a thread of its own: one busy thread holds up no other', async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
-  assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: 4\n/m)
+  assert.match(skill, /^schedule:\n {2}each: true\n {2}agents: by-computer\n/m)
 })
 
 test("no run is told to post a comment that only says it is on it, the 🚀 says so: neither the reply skill nor a session started off this machine's projects (#2821's \"On it\" comments)", async () => {

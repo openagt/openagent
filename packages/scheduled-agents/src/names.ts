@@ -56,6 +56,9 @@ export const DEFAULT_CAP = 1
 /** The most runs of one command a skill or a person may let be in flight at once. */
 export const MAX_AGENTS = 99
 
+/** What a skill's `agents` says for as many runs at once as the size of the computer allows, in place of a number. */
+export const BY_COMPUTER = 'by-computer'
+
 /** Whether a value is a number of agents at once: a whole number from 1 to 99. */
 export function isAgents(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_AGENTS
