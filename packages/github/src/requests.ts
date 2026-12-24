@@ -114,6 +114,19 @@ export async function listRequests(repo: string, query: RequestsQuery, gh: GhRun
   return sinceFilter(parseRequests(JSON.parse(await gh(requestsArgs(query), repo)) as unknown), query)
 }
 
+/** The most requests a read of the ones merged since a time answers: past it, the oldest go untold. */
+export const MERGED_LIMIT = 100
+
+/**
+ * The requests merged at or after `since` (an ISO time), newest first: GitHub's search finds them by
+ * when they merged, however long ago they were opened. Throws when gh cannot answer.
+ */
+export async function mergedSince(repo: string, since: string, gh: GhRunner = nodeGhRunner()): Promise<Request[]> {
+  const at = new Date(since).toISOString().replace(/\.\d+Z$/, 'Z')
+  const listed = parseRequests(JSON.parse(await gh(['pr', 'list', '--state', 'merged', '--search', `merged:>=${at}`, '--limit', String(MERGED_LIMIT), '--json', FIELDS], repo)) as unknown)
+  return sinceFilter(listed, { state: 'merged', since: at })
+}
+
 /** The open request of a branch, or `undefined`; `undefined` too when gh cannot tell. */
 export async function openRequestOf(repo: string, branch: string, gh: GhRunner): Promise<{ number: number; url: string } | undefined> {
   try {

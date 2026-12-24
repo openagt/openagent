@@ -1,6 +1,7 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, sessionsHomeOf, worktreePath } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, type GitRunner, type MergedPullRequest, type PullRequestMergedArgs } from '@openagt/hooks'
+import { projectId } from '@openagt/projects'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'
@@ -17,12 +18,11 @@ import { publicProfile, type ProfileFetch } from './profile.js'
 import { listRepos } from './repos.js'
 import { sessionsPage } from './session-link.js'
 import { noteOpened, openedNoteBeside, openedNoteIn, readOpened } from './opened.js'
-import { DIARY_ENV, ticketsOfComment, withoutTicketLines, bylineOf, replyToOf, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
+import { DIARY_ENV, bylineOf, replyToOf, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
-import { closeMergedTickets, linkClosedTickets, namedInBody, ticketRatings, type MergedPullRequest } from '@openagt/tickets'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
 /**
@@ -46,15 +46,15 @@ ${helpRows([
   ['checks [--repo <owner/name>]', `the checks of the project's open pull requests, or repository <owner/name>'s with --repo, every one's in one read: [{ url, checks: [{ name, state, startedAt, endedAt, url }] }], state waiting, running, passed, failed or skipped`],
   ['check-log <url>', `the end of the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }, none for a check of another app or a log GitHub no longer has`],
   ['comment --edit <comment> --body <text>', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended`],
-  ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then each ticket the text names (a line \`Ticket: tickets/<file>\`, then left out of the text) as a link to its page, with its plan's effort and uncertainty (effort=…, uncertainty=…), and a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
+  ['comment <number> --body <text> [--reply-to <comment>]', `post a comment on issue, pull request or discussion <number>: its id and url. With --reply-to, a line comment of pull request <number> by its id or its url (…#discussion_r<id>), a reply in that line comment's thread instead, where its reviewer reads it; or a comment of discussion <number>, by its id or its url (…#discussioncomment-<id>), a reply in that comment's thread, where its writer reads it. It opens with the coding agent's logo, the model and the effort, as the agent's run record says (found through AGENT_DIARY, which its runner sets), else the line 🤖 automated, then a link to the run's session on the dashboard when the run is known, as a pull request's first line; a hidden mark after the text, so github-auto-reply never takes it for a person's`],
   ['header', `the header \`comment\` and \`open\` put on the first line of what they post, for what an agent posts any other way, such as an issue: { header }, the coding agent's logo, the model and the effort, and a link to the run's session on the dashboard. Asks GitHub nothing`],
-  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with, then each ticket the body closes (a line \`Closes tickets/<file>\`) as a link to its page on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200), and whether an automation or a person's session started the run, a link to that run; the path in each line \`Closes tickets/<file>\` links that page too; it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
+  ['open [--branch <b>] [--fork <owner/repo>] --title <t> [--body <text>] [--base <b>] [--draft] [--merge]', `open the pull request of branch <b> (default: the current branch; it must be on the remote already), its body opened with the line a comment opens with: what wrote it, and whether an automation or a person's session started the run, a link to that run on the dashboard, at the address it is reached at (its secure address, else http://localhost:4200); it closes only the issues a line of its own closes (\`Closes #<number>\`): in a sentence, such as "does not close #12", "issue" is put before the number, since GitHub would close it, and stderr says so; an open one is answered as it is; --base names the branch it goes into (default: the repository's default branch); --merge lands it on green, except in an agent's run where it closes an issue opened by someone who cannot write to the project: then it stays open for a person to merge (merge-refused). An account that cannot write to the project pushes to its fork (\`fork\`), and the request goes from there; --fork names it where the checkout's push address does not. In an agent's run, the request it opens is noted beside the run's log (AGENT_DIARY), so its session lists it, from whichever clone it was opened. Run from the branch's own checkout, clean, the latest of the branch it goes into is merged in and pushed first, so a request is never opened or left conflicting with it; a merge that conflicts is undone, and nothing is opened or pushed (conflict, with its files)`],
   ['fork', `where this checkout pushes, as the account: { fork } when the account cannot write to the project, its fork made or brought up to the project's default branch, and made this checkout's push address, with behind, GitHub's line on why, when it could not be brought up; {} when it pushes to the project itself`],
   ['merge <number> [--user <login>]', `land pull request <number> as the account <login> (default: the account runs use): a draft is marked ready, then the merge is armed as --merge arms it, refused in an agent's run where --merge is`],
   ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
-  ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, closing the tickets it closes as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
-  ['close-tickets <number>', `close the project's tickets merged pull request <number> closes (each whose PR: line links it, or that its body names with a line \`Closes tickets/<file>\`), as merge closes them: { closedTickets }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
+  ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, telling the plugins it merged as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
+  ['merged <number>', `tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes (Tickets: the tickets it closes): { closed }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
   ['home', `the project's page on GitHub, from its origin remote`],
   ['profile <login>', `a GitHub user's public profile, read with no login: { login, name, avatar } (a picture's https address); what a person copies into OpenAgent as their own name and picture`],
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
@@ -105,6 +105,8 @@ interface Services {
   stopLogin: (root: string) => void
   /** What reads a public profile from GitHub; the default is `fetch`. */
   fetch: ProfileFetch
+  /** Tell the plugins on in the project that a pull request merged, answering what they closed; the default tells them through the distribution handed down to this process. */
+  merged: (args: PullRequestMergedArgs) => Promise<string[]>
 }
 
 /** What a run of the CLI may be given instead of the real services: for tests. */
@@ -124,6 +126,10 @@ function realServices(): Services {
     underWay: loginUnderWay,
     stopLogin,
     fetch,
+    merged: async args => {
+      const modules = await loadHandedDown()
+      return modules !== undefined ? createHooks(modules).pullRequestMerged(args) : []
+    },
   }
 }
 
@@ -152,28 +158,20 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
 }
 
 /**
- * The first line of a comment or a pull request: what writes it, each ticket of `tickets` a link to
- * the ticket's page with its plan's ratings, and who started the run, a link to the run's page: on the dashboard at the
- * address people reach it at (`dashboardUrl`). A session with no project has its page too, with no
- * tickets: `/session/<id>`. Out of any session, what writes it alone. With the pages of the tickets it links, by file.
+ * The first line of a comment or a pull request: what writes it, and who started the run, a link to the run's page on the
+ * dashboard at the address people reach it at (`dashboardUrl`). A session with no project has its page too:
+ * `/session/<id>`. Out of any session, what writes it alone.
+ * A ticket the text names is the agent's to link, as the tickets skill says (#3003): this command knows nothing of tickets.
  */
-async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner, tickets: Iterable<string> = []): Promise<{ line: string; linked: Map<string, string> }> {
+async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<{ line: string }> {
   const writes = await writing(writer, env)
   const root = await runsProject(writes, env, cwd, git)
   if (root === undefined) {
     const session = writes?.run !== undefined && (await ofNoProject(env, cwd)) ? `${sessionsPage(await dashboardUrl(env), undefined)}/${encodeURIComponent(writes.run)}` : undefined
-    return { line: bylineOf(writes, session !== undefined ? { session } : {}), linked: new Map() }
+    return { line: bylineOf(writes, session !== undefined ? { session } : {}) }
   }
   const project = sessionsPage(await dashboardUrl(env), root)
-  const rated = await ticketRatings(root, tickets, git)
-  const linked = new Map(rated.map(({ file }) => [file, `${project}/tickets/${encodeURIComponent(file)}`]))
-  return {
-    line: bylineOf(writes, {
-      tickets: rated.map(ticket => ({ ...ticket, url: linked.get(ticket.file)! })),
-      ...(writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}),
-    }),
-    linked,
-  }
+  return { line: bylineOf(writes, writes?.run !== undefined ? { session: `${project}/${encodeURIComponent(writes.run)}` } : {}) }
 }
 
 /**
@@ -232,29 +230,33 @@ function accountGh(user: string | undefined, ctx: Context): Promise<GhRunner> {
 }
 
 /**
- * A request merged: the project's folder comes up to it, and the project's tickets it closes are
- * closed (the ones whose `PR:` line links it, or its body names `Closes tickets/<file>`) right
- * then, not at the next update from the tracker. Neither stops the merge's answer. Answers the
- * tickets closed.
+ * A pull request merged: the project's folder comes up to it, and the plugins on in the project are
+ * told (`pullRequest.merged`), so they close what it closes right then (Tickets: its tickets), not at
+ * the next update from the tracker. Neither stops the merge's answer. Answers what they closed.
  */
-async function landed(cwd: string, number: number, gh: GhRunner, git: GitRunner): Promise<string[]> {
+async function landed(cwd: string, number: number, { gh, git, merged }: Pick<Services, 'gh' | 'git' | 'merged'>): Promise<string[]> {
   await followMerge(await projectRoot(cwd, git), { git, origin: git }).catch(() => false)
-  const view = await requestView(cwd, number, gh).catch(() => undefined)
+  const view = await pullRequestView(cwd, number, gh).catch(() => undefined)
   if (view === undefined) return []
-  return closeTicketsOf(cwd, view.request, git).catch(() => [])
+  return tellMerged(cwd, view.pullRequest, { git, merged }).catch(() => [])
 }
 
-/** Close the tickets `request`, merged, closes: one held by the session that opened it too, which its note says while it works (`opened.ts`). */
-async function closeTicketsOf(cwd: string, request: MergedPullRequest, git: GitRunner): Promise<string[]> {
+/**
+ * Tell the plugins on in the project of `cwd` that `pullRequest` merged, as `merged` tells them. Whether
+ * a run opened it is what the run noted while it works (`opened.ts`), its record saying it only later.
+ */
+async function tellMerged(cwd: string, pullRequest: MergedPullRequest, { git, merged }: Pick<Services, 'git' | 'merged'>): Promise<string[]> {
   const root = await projectRoot(cwd, git)
-  return closeMergedTickets(cwd, request, git, async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === request.url))
+  const remote = await repositoryAddress(root, git)
+  const project = { id: projectId(root), name: await projectNameOf(root, git), dir: root, ...(remote !== undefined ? { remote } : {}) }
+  return merged({ project, pullRequest, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === pullRequest.url) })
 }
 
 /** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which name the tickets it closes. Throws when GitHub cannot say. */
-async function requestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; request: MergedPullRequest }> {
+async function pullRequestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; pullRequest: MergedPullRequest }> {
   const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,url,body'], cwd)) as { state?: unknown; url?: unknown; body?: unknown }
   if (typeof view.url !== 'string') throw new Error(`GitHub named no pull request ${number}`)
-  return { state: typeof view.state === 'string' ? view.state : '', request: { number, url: view.url, ...(typeof view.body === 'string' ? { body: view.body } : {}) } }
+  return { state: typeof view.state === 'string' ? view.state : '', pullRequest: { number, url: view.url, ...(typeof view.body === 'string' ? { body: view.body } : {}) } }
 }
 
 /** What GitHub answers `ask`; when it cannot, a `git-host-failed` refusal whose line says what could not be done, and why. */
@@ -373,8 +375,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
       const id = editedOf(values.edit)
       if (id === undefined) throw new UsageError(`--edit names a comment of an issue or a pull request by its id or its url (…#issuecomment-<id>), not "${values.edit}"`)
       const comment = await gitHostAnswer('the comment could not be edited', async () => {
-        const first = await firstLine(writer, env, cwd, git, ticketsOfComment(body))
-        return editComment(cwd, id, withoutTicketLines(body, first.linked), first.line, gh)
+        const first = await firstLine(writer, env, cwd, git)
+        return editComment(cwd, id, body, first.line, gh)
       })
       return { ok: true, ...comment }
     }
@@ -383,8 +385,8 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const replyTo = values['reply-to'] !== undefined ? replyToOf(values['reply-to']) : undefined
     if (values['reply-to'] !== undefined && replyTo === undefined) throw new UsageError(`--reply-to names a line comment or a discussion's comment by its id or its url (…#discussion_r<id>, …#discussioncomment-<id>), not "${values['reply-to']}"`)
     const comment = await gitHostAnswer('the comment could not be written', async () => {
-      const first = await firstLine(writer, env, cwd, git, ticketsOfComment(body))
-      return writeComment(cwd, number, withoutTicketLines(body, first.linked), first.line, gh, replyTo)
+      const first = await firstLine(writer, env, cwd, git)
+      return writeComment(cwd, number, body, first.line, gh, replyTo)
     })
     return { ok: true, ...comment }
   }),
@@ -394,7 +396,7 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { header: (await firstLine(writer, env, cwd, git)).line }
   },
 
-  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer, stderr }) => {
+  open: asOpenAgent(async (args, { cwd, gh, git, watch, env, writer, stderr, merged }) => {
     const { values } = parseCommandArgs(args, { branch: { type: 'string' }, fork: { type: 'string' }, title: { type: 'string' }, body: { type: 'string' }, base: { type: 'string' }, merge: { type: 'boolean' }, draft: { type: 'boolean' } }, 0)
     if (values.fork !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.fork)) throw new UsageError('--fork names a repository as owner/repo')
     if (!values.title?.trim()) throw new UsageError('--title is required: one line naming what the change does')
@@ -404,12 +406,12 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const title = closingOnlyOnOwnLines(values.title.trim())
     const body = closingOnlyOnOwnLines(values.body?.trim() ?? '')
     // Opened with what wrote it, as a comment is: the request is posted with a person's account.
-    const first = await firstLine(writer, env, cwd, git, namedInBody(values.body))
+    const first = await firstLine(writer, env, cwd, git)
     const outcome = await openRequest(cwd, {
       ...(values.branch ? { branch: values.branch } : {}),
       ...(values.fork ? { fork: values.fork } : {}),
       title: title.text,
-      body: [first.line, linkClosedTickets(body.text, first.linked)].filter(Boolean).join('\n\n'),
+      body: [first.line, body.text].filter(Boolean).join('\n\n'),
       ...(values.base ? { base: values.base.trim() } : {}),
       ...(values.merge ? { merge: true } : {}),
       ...(values.draft ? { draft: true } : {}),
@@ -422,10 +424,10 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (outcome.ok && !outcome.existing && changed.length > 0) stderr(`in a sentence, GitHub would close the issue whatever the sentence says, so "issue" was put before its number in: ${changed.join(', ')}. For the pull request to close an issue, its body needs a line of its own: Closes #<number>`)
     if ('request' in outcome && !(outcome.ok && outcome.existing)) await noteOfRun(writer, env, outcome.request, outcome.branch)
     if (!outcome.ok) throw new Refused(outcome, openRefusalLine(cwd, outcome))
-    // Merged at once, its checks green already: the project's folder comes up to it, and its tickets close, as for `merge`.
+    // Merged at once, its checks green already: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
     if (outcome.merge?.outcome === 'merged') {
-      const closed = await landed(cwd, outcome.request.number, gh, git)
-      if (closed.length > 0) return { ...outcome, closedTickets: closed }
+      const closed = await landed(cwd, outcome.request.number, { gh, git, merged })
+      if (closed.length > 0) return { ...outcome, closed }
     }
     return outcome
   }),
@@ -446,9 +448,9 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     if (outcome.outcome === 'refused') throw new Refused({ ok: false, reason: 'merge-refused', number, issues: outcome.issues }, `pull request ${number} does not merge by itself: ${outsidersLine(outcome.issues)}`)
     if (outcome.outcome === 'not-open') throw new Refused({ ok: false, reason: 'not-open', number, state: outcome.state }, `pull request ${number} is ${outcome.state.toLowerCase()}, not open`)
     if (outcome.outcome === 'failed') throw new Refused({ ok: false, reason: 'merge-failed', number, detail: outcome.error }, `pull request ${number} could not be landed: ${outcome.error}`)
-    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the tickets it closes close.
-    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, gh, git) : []
-    return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closedTickets: closed } : {}) }
+    // Merged: the project's folder, whose checkout this is, comes up to it with the merge, where it can, and the plugins close what it closes.
+    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, { gh, git, merged: ctx.merged }) : []
+    return { ok: true, number, outcome: outcome.outcome, ...(closed.length > 0 ? { closed } : {}) }
   },
 
   async 'may-merge'(args, ctx) {
@@ -469,23 +471,23 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     return { ok: true, number, outcome: outcome.outcome }
   }),
 
-  watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env }) => {
+  watch: asOpenAgent(async (args, { cwd, gh, git, stderr, env, merged }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
     if (!byPerson(env)) {
       const issues = await gitHostAnswer(`whether the issues pull request ${number} closes were opened by someone who can write to the project could not be read`, () => outsidersIssues(cwd, number, gh))
       if (issues.length > 0) throw new Refused({ ok: false, reason: 'merge-refused', number, issues }, `pull request ${number} does not merge by itself: ${outsidersLine(issues)}`)
     }
     const outcome = await watchAndMerge(cwd, number, { gh, log: stderr })
-    // Merged on green: the project's folder comes up to it, and its tickets close, as for `merge`.
-    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, gh, git) : []
-    return { ok: outcome.outcome === 'merged', number, ...outcome, ...(closed.length > 0 ? { closedTickets: closed } : {}) }
+    // Merged on green: the project's folder comes up to it, and the plugins close what it closes, as for `merge`.
+    const closed = outcome.outcome === 'merged' ? await landed(cwd, number, { gh, git, merged }) : []
+    return { ok: outcome.outcome === 'merged', number, ...outcome, ...(closed.length > 0 ? { closed } : {}) }
   }),
 
-  'close-tickets': asOpenAgent(async (args, { cwd, gh, git }) => {
+  merged: asOpenAgent(async (args, { cwd, gh, git, merged }) => {
     const number = numberArg(parseCommandArgs(args, {}, 1).positionals[0]!)
-    const view = await gitHostAnswer(`pull request ${number} could not be read`, () => requestView(cwd, number, gh))
+    const view = await gitHostAnswer(`pull request ${number} could not be read`, () => pullRequestView(cwd, number, gh))
     if (view.state !== 'MERGED') throw new Refused({ ok: false, reason: 'not-merged', number, state: view.state }, `pull request ${number} is ${view.state.toLowerCase()}, not merged`)
-    return { ok: true, number, closedTickets: await closeTicketsOf(cwd, view.request, git) }
+    return { ok: true, number, closed: await tellMerged(cwd, view.pullRequest, { git, merged }) }
   }),
 
   create: asOpenAgent(async (args, { cwd, gh, git }) => {

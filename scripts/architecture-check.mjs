@@ -270,7 +270,10 @@ function lintChange({ repository, number, baseRef, head, reviewer }) {
       `Ping @${reviewer} and explain why the changes listed above are needed. ` +
       `Assume @${reviewer} has read nothing else of this pull request: not its description, its diff, its issue or its ticket. ` +
       `So explain it step by step, giving all the context it needs, so that your comment alone is enough for @${reviewer} to decide whether to validate them.` +
-      (waiting.api.length === 0 ? '' : ' Also list all Hooks API changes in your comment, using code diff blocks.'),
+      (waiting.api.length === 0
+        ? ''
+        : ' Also list all Hooks API changes in your comment, using code diff blocks. ' +
+          `Above each block, link its file's diff: \`[<path>](https://github.com/${repository}/pull/${number}/files#diff-<sha256 of path>)\`.`),
   )
   return false
 }
