@@ -1,6 +1,8 @@
 import type { RunEvent } from '@openagt/hooks'
 import type { UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
 import { expect, test } from 'vitest'
+import { ListTodo } from 'lucide-react'
+import { GitHubMark } from './GitHubMark.js'
 import { ticketsCards } from './prompt-cards.js'
 
 // The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
@@ -21,8 +23,8 @@ function news(e: RunEvent): { items: UiPromptCard[] } | undefined {
   const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
   const cut = CUT.test(printed)
   const prompt: UiPrompt = { automation: row, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
-  const items = ticketsCards(prompt)
-  return items !== undefined && items.length > 0 ? { items } : undefined
+  const items = ticketsCards(prompt)?.cards
+  return items !== undefined ? { items } : undefined
 }
 
 test("update-tickets' check: an issue that changed, a pull request that merged, who merged it, and the tickets it closes by their titles", () => {
@@ -35,18 +37,18 @@ test("update-tickets' check: an issue that changed, a pull request that merged, 
     '- It closes the ticket "2026-12-01_gone.md" (tickets/2026-12-01_gone.md).',
   ].join('\n')
   expect(news(driver({ type: 'start', prompt: '/update-tickets', found, by: { openagent: 'scheduler', row: 'update-tickets' } }))?.items).toEqual([
-    { kind: 'changed', place: { label: 'issue #2637', url: 'https://github.com/o/r/issues/2637' }, title: 'Frontend deploy sync' },
-    { kind: 'merged', login: 'suleimansh', place: { label: 'PR #2650', url: 'https://github.com/o/r/pull/2650' }, title: 'An open page stays put', tickets: ['Frontend deploy sync'] },
-    { kind: 'merged', place: { label: 'PR #2652', url: 'https://github.com/o/r/pull/2652' }, title: 'By a bot', tickets: ['2026-12-01_gone.md'] },
+    { icon: GitHubMark, heading: 'Changed on GitHub ·', place: { label: 'issue #2637', url: 'https://github.com/o/r/issues/2637' }, body: 'Frontend deploy sync' },
+    { image: 'https://github.com/suleimansh.png?size=32', heading: '@suleimansh merged', place: { label: 'PR #2650', url: 'https://github.com/o/r/pull/2650' }, body: 'An open page stays put', note: 'Closes the ticket Frontend deploy sync' },
+    { icon: GitHubMark, heading: 'Merged on GitHub ·', place: { label: 'PR #2652', url: 'https://github.com/o/r/pull/2652' }, body: 'By a bot', note: 'Closes the ticket 2026-12-01_gone.md' },
   ])
 })
 
 test("another automation's check that prints a list of texts: what the list is, by its row, then every entry; a list cut short says so", () => {
   const of = (printed: string, row: string) => news(driver({ type: 'start', prompt: `/${row}`, found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row } }))?.items
-  expect(of('[\n  "tickets/2026-12-20_safe-repo-list-emojis.md"\n]', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/2026-12-20_safe-repo-list-emojis.md'] }])
-  expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ kind: 'listed', what: 'Quick wins and settled work to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
-  expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ kind: 'listed', what: 'Consensual work to queue', entries: ['tickets/a.md'] }])
-  expect(of('[\n  "tickets/a.md",\n  "tickets/b.md",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/a.md', 'tickets/b.md'], shortened: true }])
+  expect(of('[\n  "tickets/2026-12-20_safe-repo-list-emojis.md"\n]', 'plan-tickets')).toEqual([{ icon: ListTodo, heading: 'Tickets that need a plan', entries: ['tickets/2026-12-20_safe-repo-list-emojis.md'] }])
+  expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ icon: ListTodo, heading: 'Quick wins and settled work to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
+  expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ icon: ListTodo, heading: 'Consensual work to queue', entries: ['tickets/a.md'] }])
+  expect(of('[\n  "tickets/a.md",\n  "tickets/b.md",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)', 'plan-tickets')).toEqual([{ icon: ListTodo, heading: 'Tickets that need a plan', entries: ['tickets/a.md', 'tickets/b.md'], note: 'More were listed' }])
   // No list of texts reads as the news it says, else as it was sent.
   expect(of('[{"file":"a.md"}]', 'plan-tickets')).toBeUndefined()
   expect(of('[]', 'plan-tickets')).toBeUndefined()
@@ -54,7 +56,7 @@ test("another automation's check that prints a list of texts: what the list is, 
 
 test("a prompt of another automation, or of none, is not Tickets': no card", () => {
   const changed = 'An issue changed: #7, "Seven" (https://github.com/o/r/issues/7).'
-  expect(ticketsCards({ text: changed, automation: 'update-tickets' })).toHaveLength(1)
+  expect(ticketsCards({ text: changed, automation: 'update-tickets' })?.cards).toHaveLength(1)
   expect(ticketsCards({ text: changed, automation: 'reply' })).toBeUndefined()
   expect(ticketsCards({ text: '["tickets/a.md"]', automation: 'work-queue' })).toBeUndefined()
   expect(ticketsCards({ text: '["tickets/a.md"]', automation: 'constructor' })).toBeUndefined()

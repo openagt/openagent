@@ -1,6 +1,7 @@
 import type { RunEvent } from '@openagt/hooks'
 import type { UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
 import { expect, test } from 'vitest'
+import { ListTodo } from 'lucide-react'
 import { queueCards } from './prompt-cards.js'
 
 // The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
@@ -21,24 +22,25 @@ function news(e: RunEvent): { items: UiPromptCard[] } | undefined {
   const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
   const cut = CUT.test(printed)
   const prompt: UiPrompt = { automation: row, text: cut ? printed.replace(CUT, '') : printed, ...(cut ? { shortened: true as const } : {}) }
-  const items = queueCards(prompt)
-  return items !== undefined && items.length > 0 ? { items } : undefined
+  const items = queueCards(prompt)?.cards
+  return items !== undefined ? { items } : undefined
 }
 
 test("work-queue's check: the first of the queue's entries, the one the session works, and how many wait after it; no list is no entry", () => {
   const by = { openagent: 'scheduler' as const, row: 'work-queue' }
   const of = (printed: string, prompt = '/work-queue') => news(driver({ type: 'start', prompt, found: `${FOUND}\n${printed}`, by }))?.items
-  expect(of('[\n  "Create tickets/2026-08-01_login-page.plan.md"\n]')).toEqual([{ kind: 'queued', entry: 'Create tickets/2026-08-01_login-page.plan.md', more: 0 }])
-  expect(of('[\n  "[Login \\"page\\"](tickets/a.md)",\n  "b",\n  "c"\n]')).toEqual([{ kind: 'queued', entry: '[Login "page"](tickets/a.md)', more: 2 }])
+  expect(of('[\n  "Create tickets/2026-08-01_login-page.plan.md"\n]')).toEqual([{ icon: ListTodo, heading: 'From the queue', entries: ['Create tickets/2026-08-01_login-page.plan.md'] }])
+  expect(of('[\n  "[Login \\"page\\"](tickets/a.md)",\n  "b",\n  "c"\n]')).toEqual([{ icon: ListTodo, heading: 'From the queue', entries: ['[Login "page"](tickets/a.md)'], note: '2 more wait in the queue' }])
   // A long list the scheduler cut after a whole line: how many wait is not known.
-  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 12; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ kind: 'queued', entry: 'a', more: 1, shortened: true }])
+  expect(of('[\n  "a",\n  "b",\n(cut: the check printed 9000 characters, these are the first 12; it asked what is new since 2026-12-20T10:00:00Z)')).toEqual([{ icon: ListTodo, heading: 'From the queue', entries: ['a'], note: 'More wait in the queue' }])
   expect(of('two entries')).toBeUndefined()
   expect(of('[]')).toBeUndefined()
 })
 
 test('a prompt of another automation, or of none, is not the queue\'s: no card', () => {
   const list = '[\n  "a"\n]'
-  expect(queueCards({ text: list, automation: 'work-queue' })).toEqual([{ kind: 'queued', entry: 'a', more: 0 }])
+  expect(queueCards({ text: list, automation: 'work-queue' })).toEqual({ cards: [{ icon: ListTodo, heading: 'From the queue', entries: ['a'] }] })
+  expect(queueCards({ text: '["a", "b"]', automation: 'work-queue' })?.cards[0]?.note).toBe('1 more waits in the queue')
   expect(queueCards({ text: list, automation: 'plan-tickets' })).toBeUndefined()
   expect(queueCards({ text: list })).toBeUndefined()
 })
