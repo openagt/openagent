@@ -151,14 +151,13 @@ import { calledHere, runsHere } from './accounts-here.js'
  *   as every maintainer's word on an issue a run works on does, below.
  * - on every thread an agent takes part in, open or closed, every maintainer's word that goes to no
  *   caller's run (#3037), told it may be left when it is not for the run. On an issue it goes to the
- *   last run that works on it, whatever started it (Start work on its ticket, the work queue, a call):
- *   one started for it, one the project's plugins name as an agent assigned to it (`issue.assignedAgents`:
- *   Tickets names who claimed its ticket), one that commented on it (its comment's first line links its
+ *   last run that works on it, whatever started it (a plugin's Start work, the work queue, a call):
+ *   one started for it, one the project's plugins name as an agent assigned to it (`issue.assignedAgents`),
+ *   one that commented on it (its comment's first line links its
  *   session), one whose pull request closes it (#2861: the session asked Rom a question there, and
  *   Rom answered with no call; #2925: a follow-up 12 minutes after the issue was closed went to
  *   nobody); a call naming no account goes to it too, rather than to a new run.
- *   Else it goes to the run that opened the thread, which its log tells (`opener.ts`; #3035: "If agent
- *   A opens ticket T, shouldn't A listen to all T comments?"), else to the last one started for it, else
+ *   Else it goes to the run that opened the thread, which its log tells (`opener.ts`, #3035), else to the last one started for it, else
  *   to one that wrote there. With none found, a new run takes over a thread one of OpenAgent's accounts
  *   opened, or wrote on and still open: a closed one it only wrote on starts none ("done", written as
  *   someone closes an issue, asks nothing). Not when a session of another machine is linked there, which
@@ -1066,7 +1065,7 @@ const ownerOf = (thread: Thread, its: readonly Ran[]): Ran | undefined => (threa
 
 /**
  * The runs of `runs` that work on a thread: one started for it, and one whose pull request it is. On an issue, also
- * those that work on it, whatever started them (a ticket's Start work, the work queue): one the project's plugins name
+ * those that work on it, whatever started them (a plugin's Start work, the work queue): one the project's plugins name
  * ({@link Thread.assignedAgents}), one that commented on it, and one whose pull request among `threads` closes it.
  */
 function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] {
@@ -1160,7 +1159,7 @@ export const MAYBE_NOT_FOR_YOU =
 
 /** What a run is told after a thread's own text as someone edited it: it may have answered the one before, and the thread's 👀 is from before the edit. */
 export const EDITED_TEXT =
-  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your ticket and its plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, clear it with no reply: `github-auto-reply owed done <its address> --how "changes nothing"`.'
+  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, clear it with no reply: `github-auto-reply owed done <its address> --how "changes nothing"`.'
 
 /**
  * What a run is told after words that begin with @ and someone else ({@link toSomeoneElse}): they are
@@ -1949,7 +1948,7 @@ export async function listReplies(
   const discussions = await wholeDiscussions(read, looked.discussions ?? [], gh, repo)
   const fork = await pushFork(repo, deps.git)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  // The agents assigned to an issue, as the project's plugins say (Tickets: who claimed its ticket): a session from Start work or the work queue hears its maintainers' words.
+  // The agents assigned to an issue, as the project's plugins say: a session from Start work or the work queue hears its maintainers' words.
   const assigned = await (deps.assignedAgents ?? (() => assignedAgentsOf(repo, deps.git ?? nodeGitRunner())))().catch((): AssignedAgents[] => [])
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
   const parsing = { ...(fork !== undefined ? { fork } : {}), agents, people }
