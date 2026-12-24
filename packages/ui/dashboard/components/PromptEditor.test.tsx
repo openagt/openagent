@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRef } from 'react'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
+import type { ProjectSummary } from '../../src/index.js'
+import { projectLabels, ProjectLabelsContext } from '../lib/project-labels.js'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 
 // The real Tiptap editor (no mock): what's under test is the keyboard seam itself — which
@@ -170,6 +172,25 @@ describe('the `/` menu closes once a command is in the box', () => {
     act(() => void editor.loadTemplate('/research'))
     await waitFor(() => expect(box.getAttribute('aria-expanded')).toBe('false'))
   })
+})
+
+test('two projects of one name are told apart in the `@` menu and in the text, and a mention deleted takes its own project out of the Context (#3080)', async () => {
+  const projects = ['brillout', 'openagt'].map((owner): ProjectSummary => ({ id: owner, name: 'skills', path: `/repos/${owner}`, remote: `github.com/${owner}/skills`, addedAt: '2026-01-01T00:00:00.000Z' }))
+  const ref = createRef<PromptEditorHandle>()
+  const [onChange, onMentionProject, onMentionRemoved] = [vi.fn(), vi.fn(), vi.fn()]
+  render(
+    <ProjectLabelsContext.Provider value={projectLabels(projects)}>
+      <PromptEditor ref={ref} onChange={onChange} onSubmit={vi.fn()} projects={projects} onMentionProject={onMentionProject} onMentionRemoved={onMentionRemoved} />
+    </ProjectLabelsContext.Provider>,
+  )
+  await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
+  act(() => void ref.current!.loadTemplate('@ski'))
+  expect(await screen.findByText('@brillout/skills')).toBeTruthy()
+  fireEvent.mouseDown(screen.getByText('@openagt/skills'))
+  expect(onMentionProject).toHaveBeenCalledWith('/repos/openagt')
+  expect(String(onChange.mock.lastCall![0]).trim()).toBe('@openagt/skills')
+  act(() => void ref.current!.clear())
+  expect(onMentionRemoved.mock.calls).toEqual([['/repos/openagt']])
 })
 
 describe('words given back after the draft (append)', () => {

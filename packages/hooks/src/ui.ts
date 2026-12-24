@@ -13,6 +13,7 @@ export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean
 /** A registered project that has the module, as a place is given it. */
 export interface UiProject {
   id: string
+  /** Its name as the dashboard shows it: the one the person gave it, else its repository's, after its owner where another project has that name (`openagt/skills`). */
   name: string
   /**
    * Its repository's address, origin's, as `ProjectRef.remote` names it (`github.com/me/shop`):

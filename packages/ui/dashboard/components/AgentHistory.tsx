@@ -860,6 +860,7 @@ function WaitingOnHuman({
   moreHref: string
   onMore: () => void
 }) {
+  const label = useProjectLabel()
   const shown = waiting.slice(0, WAITING_SHOWN)
   const rest = waiting.length - shown.length
   return (
@@ -875,7 +876,7 @@ function WaitingOnHuman({
             const { state, word: need } = runState({ status: 'waiting' }, item)
             const tone = waitingTone(item)
             const external = item.run === undefined
-            const name = item.title ?? item.projectName
+            const name = item.title ?? label(item.projectId, item.projectName)
             return (
               <SidebarMenuItem key={waitingKey(item)}>
                 <Tooltip>
@@ -913,7 +914,7 @@ function WaitingOnHuman({
                   </TooltipTrigger>
                   <TooltipContent side="right" align="start" className="max-w-80">
                     <span className="block whitespace-pre-wrap break-words">{name}</span>
-                    <span className="block text-xs text-muted-foreground">{[need, item.detail, ...(severalProjects && item.title !== undefined ? [item.projectName] : [])].filter(Boolean).join(' · ')}</span>
+                    <span className="block text-xs text-muted-foreground">{[need, item.detail, ...(severalProjects && item.title !== undefined ? [label(item.projectId, item.projectName)] : [])].filter(Boolean).join(' · ')}</span>
                   </TooltipContent>
                 </Tooltip>
               </SidebarMenuItem>

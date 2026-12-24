@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { projectLabels } from './project-labels.js'
 
-const project = (id: string, path: string) => ({ id, name: path.split(/[\\/]/).pop()!, path })
+const project = (id: string, path: string, remote?: string) => ({ id, name: (remote ?? path).split(/[\\/]/).pop()!, path, ...(remote ? { remote } : {}) })
 
 describe('projectLabels', () => {
   it('keeps a name no other project has', () => {
@@ -31,6 +31,35 @@ describe('projectLabels', () => {
     const labels = projectLabels([project('shop-1', '/x/shop'), project('shop-2', '/a/x/shop')])
     expect(labels.get('shop-1')).toBe('/x/shop')
     expect(labels.get('shop-2')).toBe('a/x/shop')
+  })
+
+  it('names the owner of two repositories with the same name, wherever their folders are (#3080)', () => {
+    const labels = projectLabels([
+      project('skills-1', '/home/me/projects/skills', 'github.com/brillout/skills'),
+      project('openagt-skills-1', '/home/me/projects/openagt-skills', 'github.com/openagt/skills'),
+      project('app-1', '/home/me/projects/app', 'github.com/openagt/app'),
+    ])
+    expect([...labels.values()]).toEqual(['brillout/skills', 'openagt/skills', 'app'])
+  })
+
+  it('writes the name in its own letters, after its owner', () => {
+    const labels = projectLabels([{ ...project('a', '/a', 'github.com/ada/shop'), name: 'Shop' }, { ...project('b', '/b', 'github.com/grace/shop'), name: 'Shop' }])
+    expect(labels.get('a')).toBe('ada/Shop')
+  })
+
+  it('says the host too of two repositories with the same owner and name', () => {
+    const labels = projectLabels([project('a', '/a', 'github.com/ada/shop'), project('b', '/b', 'codeberg.org/ada/shop'), project('c', '/c', 'github.com/grace/shop')])
+    expect([...labels.values()]).toEqual(['github.com/ada/shop', 'codeberg.org/ada/shop', 'grace/shop'])
+  })
+
+  it('names the folders of two clones of one repository, and the owner of another one of the name', () => {
+    const labels = projectLabels([project('a', '/home/me/work/shop', 'github.com/ada/shop'), project('b', '/home/me/clients/shop', 'github.com/ada/shop'), project('c', '/home/me/shop', 'github.com/grace/shop')])
+    expect([...labels.values()]).toEqual(['work/shop', 'clients/shop', 'grace/shop'])
+  })
+
+  it('names the folders of a project with no remote, never as another one\'s owner', () => {
+    const labels = projectLabels([project('a', '/home/ada/shop'), project('b', '/home/ada/projects/shop', 'github.com/ada/shop')])
+    expect([...labels.values()]).toEqual(['home/ada/shop', 'github.com/ada/shop'])
   })
 
   it('says the name the person gave a project, which clashes with no other', () => {
