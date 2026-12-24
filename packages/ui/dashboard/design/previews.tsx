@@ -441,7 +441,7 @@ function Disclosures() {
 }
 
 // Tooltip and dropdown popups are portalled, so they render to nothing server-side. These use the
-// popup's exact class string from ui/tooltip.tsx — a replica, flagged as one on the card.
+// popup's exact class string from `@openagt/util-ui-elements` — a replica, flagged as one on the card.
 function Overlays() {
   return (
     <div className="flex flex-wrap items-start gap-6">

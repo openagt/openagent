@@ -35,7 +35,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   // Everything dynamic renders below here — the live feed, the polled panels, the markdown — so the
   // error boundary (#1194) sits inside the themed shell: a caught crash shows its recoverable card on
   // the app's own background rather than the browser's blank white. The app's tooltips are one group:
-  // once one has opened, the next opens at once (ui/tooltip.tsx).
+  // once one has opened, the next opens at once (`@openagt/util-ui-elements`).
   return (
     <div className="min-h-screen bg-background text-foreground">
       <TooltipProvider>

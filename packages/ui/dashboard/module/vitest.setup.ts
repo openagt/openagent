@@ -18,7 +18,7 @@ configure({ asyncUtilTimeout: 5000 })
 Element.prototype.scrollIntoView ??= () => {}
 Element.prototype.scrollTo ??= () => {}
 
-// A tooltip opens once the pointer has rested on its trigger a moment (ui/tooltip.tsx), and a
+// A tooltip opens once the pointer has rested on its trigger a moment (`@openagt/util-ui-elements`), and a
 // test's pointer never rests: it only arrives. Here every tooltip opens as the pointer comes, as
 // in the shell's own tests.
 vi.mock('@base-ui/react/tooltip', async importOriginal => {

@@ -96,9 +96,9 @@ describe('the table holds every key the dashboard takes', () => {
     expect(Object.keys(SOURCES)).toContain('../App.tsx')
   })
 
-  test('no handler reads ⌘ or Ctrl but through the table; a click’s own (in-place.ts) is no key', () => {
+  test('no handler reads ⌘ or Ctrl but through the table', () => {
     const reading = Object.entries(SOURCES)
-      .filter(([file, text]) => /\b(metaKey|ctrlKey)\b/.test(text) && !['./shortcut.ts', './in-place.ts'].includes(file))
+      .filter(([file, text]) => /\b(metaKey|ctrlKey)\b/.test(text) && file !== './shortcut.ts')
       .map(([file]) => file)
     expect(reading).toEqual([])
   })

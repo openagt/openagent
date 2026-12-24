@@ -5,9 +5,10 @@
 // runtime, and reads its default export, a
 // `UiModuleDefinition`: the UI hooks it fills, each at a place of the shell's, as `@openagt/hooks/ui`
 // declares them and this file offers them, beside the shell's host and its design kit (#2394). The
-// browser part imports `react` and this file as bare names and bundles neither: the dashboard's
-// import map points both at the dashboard's own running copies, so a module renders inside the same
-// React tree and uses the same components as the rest of the page.
+// browser part imports `react`, this file and `@openagt/util-ui-elements` (the buttons, menus and
+// panels all of the page is drawn with) as bare names and bundles none: the dashboard's import map
+// points each at the dashboard's own running copy, so a module renders inside the same React tree
+// and uses the same components as the rest of the page.
 //
 // This file IS `@openagt/ui/module`: the dashboard's build emits it as its own entry (`/assets/host/module-<hash>.js`),
 // sharing every chunk with the dashboard itself. Nothing here names a skill.
@@ -248,7 +249,7 @@ export function useOpenAgentDown(): boolean {
   return useContext(DaemonDown)
 }
 
-// The dashboard's own building blocks, so a module looks like the rest of the page.
+// The dashboard's own building blocks, over the elements of `@openagt/util-ui-elements`, so a module looks like the rest of the page.
 export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape, type SlotRead } from '../components/ui/slot.js'
 export { PartDescription } from '../components/PartDescription.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'

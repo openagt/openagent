@@ -42,7 +42,7 @@ window.IntersectionObserver = class {
   }
 }
 
-// jsdom lays nothing out, and the library behind the shell's resizable panes (`ui/resizable`)
+// jsdom lays nothing out, and the library behind the shell's resizable panes (`resizable.tsx` of `@openagt/util-ui-elements`)
 // measures its panels as they come to the page. In its place: plain elements that say what they
 // were given. A group keeps the callback it would call after a person dragged a line, as
 // `layoutChanged` on its element, for a test to call.
@@ -56,7 +56,7 @@ vi.mock('react-resizable-panels', () => {
   }
 })
 
-// A tooltip opens once the pointer has rested on its trigger a moment (ui/tooltip.tsx), and a
+// A tooltip opens once the pointer has rested on its trigger a moment (`@openagt/util-ui-elements`), and a
 // test's pointer never rests: it only arrives. Here every tooltip opens as the pointer comes.
 vi.mock('@base-ui/react/tooltip', async importOriginal => {
   const { Tooltip } = await importOriginal<typeof import('@base-ui/react/tooltip')>()
