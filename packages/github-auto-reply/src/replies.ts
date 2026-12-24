@@ -22,13 +22,12 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *
  * Two reactions, the same on every comment and new issue an agent is handed (#2829):
  * - 👀: OpenAgent saw it. Its checks put it, as they first tell or hand it (here, and `issues.ts`);
- * - 🚀: an agent works on it, whatever its answer turns out to be. On a new issue OpenAgent puts it as
- *   the run that answers it starts (`module.ts`); on a comment the agent does, before it starts on it
- *   (`working`), as only it can tell one that needs no answer, which gets none.
+ * - 🚀: an agent works on it, whatever its answer turns out to be. The agent puts it, before it starts
+ *   on it (`working`), as only it can tell one that needs no answer, which gets none.
  *
- * The comments whoever opened a new issue wrote in it before its run started are read with it, so they
- * get the issue's reactions: 👀 as the check lists the issue, 🚀 as its run starts (#2886: Rom's two
- * comments, a few seconds after the issue, got neither).
+ * The comments whoever opened a new issue wrote in it before its run started get both too: 👀 as the
+ * check lists the issue, 🚀 from its agent, which is told each with the issue, by its address (#2886,
+ * #3084: Rom's two comments, a few seconds after the issue, got no 🚀).
  *
  * The answer comes later, a comment of its own. The words that do not call it too, on a thread it was
  * called on or on a new issue it answered: they may be people talking to each other (#2692), or
