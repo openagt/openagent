@@ -5,6 +5,7 @@ import { Panel, PanelGroup, PanelNote, PanelRow } from './ui/panel.js'
 import { Skeleton } from './ui/skeleton.js'
 import { PanelShape, Slot } from './ui/slot.js'
 import { PartDescription } from './PartDescription.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 import type { ReadState } from '../lib/use-async.js'
 import { formatDateTime, formatDuration } from '../lib/format-date.js'
 import { OnComputer } from './OnComputer.js'
@@ -91,6 +92,7 @@ function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
 }) {
   // A run on a host beside this computer's (#1668, #2394): no process here backs the row, so it says where it runs.
   const hosts = useRunHosts(agent.host !== undefined ? agent.projectId : null)
+  const label = useProjectLabel()
   return (
     // The run's mark is the hexagon, 14 in the row's 16 place (rulings-5: at least 12 of ink).
     <PanelRow
@@ -107,7 +109,7 @@ function RunRow({ agent, naming, doing, projectNamed, href, onOpen }: {
       }
       meta={[
         agent.host !== undefined && (hosts.find(one => one.id === agent.host)?.label ?? 'Another host'),
-        projectNamed && agent.projectName,
+        projectNamed && (agent.under?.map(project => label(project.id, project.name)).join(', ') || label(agent.projectId, agent.projectName)),
         agent.computer && <OnComputer computer={agent.computer} />,
         // The part that gives way, with its last step: its start shows and its end is cut, so the words before it stay
         // whole. A middle cut left a narrow row only a scrap of the name's middle ("ount-c").

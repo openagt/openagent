@@ -4,6 +4,7 @@ import { SentenceShape, Slot } from './ui/slot.js'
 import { useMountedModules, useSettingsParts } from '../lib/use-modules.js'
 import { useProjects } from '../lib/shell-projects.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 
 // The Accounts page: every account OpenAgent's agents work with, in one place. An agent can
 // reach what its accounts can, and nothing else is a permission. Every part of the page is a
@@ -36,6 +37,7 @@ export function AccountsList() {
 function ModuleSections() {
   const modules = useMountedModules()
   const projects = useProjects()
+  const label = useProjectLabel()
   const sections = useSettingsParts(modules, ACCOUNTS_SETTINGS)
   return (
     <Slot of={{ value: sections, state: sections.length > 0 || modules.loaded ? 'fresh' : 'unknown' }} shape={<CardShape />}>
@@ -44,7 +46,7 @@ function ModuleSections() {
           <div className="space-y-8">
             {sections.map(section => (
               <ModuleSlot key={`${section.package} ${section.id}`} package={section.package} label={section.title}>
-                <section.View projects={projectsHaving(section.projects, projects)} />
+                <section.View projects={projectsHaving(section.projects, projects, label)} />
               </ModuleSlot>
             ))}
           </div>

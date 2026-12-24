@@ -9,6 +9,7 @@ import { ModulesContext, mountedOf, type Mounted, type MountedModules } from '..
 import { settingsPath } from '../lib/route.js'
 export { mountedOf } from '../lib/use-modules.js'
 export { onProjectsChanged, ShellProjectsContext } from '../lib/shell-projects.js'
+export { ProjectLabelsContext } from '../lib/project-labels.js'
 import { Awareness } from 'y-protocols/awareness'
 import * as Y from 'yjs'
 import { ModuleHostContext, type LiveConnection, type ModuleCallResult, type ModuleCommandResult, type ModuleHost, type UiModuleDefinition, type UiRender } from './index.js'

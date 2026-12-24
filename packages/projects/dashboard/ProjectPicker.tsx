@@ -126,13 +126,13 @@ export function ProjectDot({ project }: { project: ProjectSummary }) {
   return <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', project.errors?.some(e => !e.fixed) ? 'bg-danger' : 'bg-primary')} />
 }
 
-/** A project's name, after the folders that tell it from another of the same name, muted, so the names line up. */
+/** A project's name, after the owner or the folders that tell it from another of the same name, muted. */
 function ProjectName({ name, label }: { name: string; label: string }) {
-  const folders = label.endsWith(name) ? label.slice(0, -name.length) : ''
+  const before = label.endsWith(name) ? label.slice(0, -name.length) : ''
   return (
     <span className="block truncate">
-      {folders && <span className="text-muted-foreground">{folders}</span>}
-      {folders ? name : label}
+      {before && <span className="text-muted-foreground">{before}</span>}
+      {before ? name : label}
     </span>
   )
 }

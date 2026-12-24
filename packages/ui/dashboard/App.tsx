@@ -145,7 +145,7 @@ export function App() {
   const pageWords = modulePages.map(page => page.id).join('\n')
   const addresses = useMemo(() => projectAddresses(projectIds ? projectIds.split('\n') : [], pageWords ? pageWords.split('\n') : []), [projectIds, pageWords])
   const addressesRead = projectsState !== 'unknown' && modulesLoaded
-  // How each project is named where it is listed: two clones called `shop` say which folder each is in.
+  // How each project is named where it is listed: two repositories called `skills` say whose each is.
   const labels = useMemo(() => projectLabels(projects), [projects])
   const { route, go: navigate, adjust } = useRoute(addresses)
   const { projectId, agentId } = route
@@ -667,7 +667,7 @@ export function App() {
             <StartAgentForm
               onOverview
               projectId={scope ?? SESSIONS_ID}
-              projectName={scope !== null ? (projects.find(one => one.id === scope)?.name ?? null) : null}
+              projectName={scope !== null ? (labels.get(scope) ?? null) : null}
               onAgentStarted={(intent, startedId, runsOn, picks) => agentStarted(scope ?? SESSIONS_ID, intent, startedId, runsOn, picks)}
               files={files}
               context={context}
