@@ -325,15 +325,13 @@ export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from
 // A project's mark: its logo, else its two letters on its colour.
 export { ProjectMark } from '../components/ProjectMark.js'
 // The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
-export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useControlsSaid, useOptionsAt, type ControlBox, type ControlsSaid } from '../components/Places.js'
+export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
 export { ModuleSlot } from '../components/ModulePageView.js'
 // A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
 export { WorkRow } from '../components/WorkRow.js'
 export { ActivityPart, EnvironmentRow, prTone, repoPath } from '../components/EnvironmentRow.js'
 /** For a read of what a pick for every next run decides (the profile picked under the box): read again the moment one is saved, which its control tells. */
 export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
-/** Keep the page's entry while something typed would be lost by leaving it: Back asks first, and so does the browser on a reload. */
-export { holdEntry } from '../lib/use-route.js'
 // The projects the shell lists, and the word a module that changes the list sends it (the projects module's).
 export { useProjects, projectsChanged, type ProjectsChange } from '../lib/shell-projects.js'
 export { useProjectColor } from '../lib/project-colors.js'
@@ -347,6 +345,7 @@ export { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu.j
 export { PaneTitle, PaneActions } from '../components/PaneHeader.js'
 export { Page, PageColumn, PagePresses } from '../components/Page.js'
 export { Section } from '../components/ui/section.js'
+export { HashLink } from '../components/ui/hash-link.js'
 export { List, Row } from '../components/ui/list.js'
 export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelMore, PanelNote, PanelRow, StepNumber, type Fact } from '../components/ui/panel.js'
 export { PriorityBadge, StateCell, StatePill, type WorkState } from '../components/ui/state.js'
