@@ -516,7 +516,7 @@ export function RunsOnFields({
   const models = withPicked(follows, listed, model)
   // The model the runs start on, where the row names one: the levels are its own.
   const named = model !== 'skill' ? model : skillsModel
-  const levels = withPicked(AS_DEFAULT, modelEfforts(agents, agent, named).map(level => ({ value: level, label: effortLabel(level) })), effort)
+  const levels = withPicked(AS_DEFAULT, modelEfforts(agents, agent, named).map(({ id }) => ({ value: id, label: effortLabel(id) })), effort)
   const owned = withPicked(AS_DEFAULT, (accounts[agent] ?? []).map(name => ({ value: name, label: name })), account)
   return (
     // `min-w-0`: a fieldset is as wide as its widest field by default, and on a phone the model's would carry the

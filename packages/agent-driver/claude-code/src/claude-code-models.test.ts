@@ -29,9 +29,9 @@ const ANSWER = JSON.stringify({
 test('parseInitializeLine reads the models in the CLI\'s order, "default" saying which one it recommends, each alias with the full id it runs, with what it may think and how much it holds', () => {
   assert.deepEqual(parseInitializeLine(ANSWER), {
     models: [
-      // The CLI lists the levels a model may think at; how much conversation it holds it does not
-      // say, so that comes from what this package knows of the model (`contextWindowOf`).
-      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium', contextWindow: 1_000_000, recommended: true },
+      // The CLI lists the levels a model may think at; what each is and how much conversation the model
+      // holds it does not say, so those come from what this package knows (`EFFORT_DESCRIPTIONS`, `contextWindowOf`).
+      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: [{ id: 'low', description: 'Quick, straightforward implementation' }, { id: 'medium', description: 'Balanced approach with standard testing' }, { id: 'high', description: 'Comprehensive implementation with extensive testing' }], defaultEffort: 'medium', contextWindow: 1_000_000, recommended: true },
       { id: 'claude-fable-5-1', name: 'Fable 5.1', contextWindow: 1_000_000 },
       { id: 'haiku', name: 'Haiku 4.5', resolvedId: 'claude-haiku-4-5-20251001', contextWindow: 200_000 },
     ],

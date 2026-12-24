@@ -46,7 +46,7 @@ describe('the model as the row under the box says it', () => {
 // The control as the shell draws it under the message box, on a host whose server part answers
 // what this computer has: the agents with their models, and their accounts.
 const OFFERED = [
-  { id: 'claude-code', label: 'Claude Code', logo: LOGO, list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'high'] }] } },
+  { id: 'claude-code', label: 'Claude Code', logo: LOGO, list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low', description: 'Quick, straightforward implementation' }, { id: 'high' }] }] } },
   { id: 'codex', label: 'Codex', list: 'codex', models: { models: [{ id: 'gpt-5.6', name: 'GPT-5.6' }] } },
 ]
 /** What each agent runs where nothing is picked. */
@@ -117,6 +117,8 @@ describe('the control under the message box', () => {
     // The model's own levels, each real; a level picked goes with the run's options with the model in force, which is
     // then picked: a new version of the agent with another default leaves it as it is.
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
+    // A level's hover says what the agent says of it, and nothing for one it does not describe.
+    expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.getAttribute('title'))).toEqual(['Quick, straightforward implementation', null])
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 22% used', short: entries('Opus 5.5 High', 'Ada', 22) }))

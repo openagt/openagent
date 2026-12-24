@@ -1,5 +1,5 @@
 import { effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
-import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
+import { switchedOnByOf, type DriverEffort, type SwitchedOnBy } from '@openagt/hooks'
 import type { PublishPick, TickDecision } from '../src/state.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'
 import { MAX_COUNT, dueFrom, paceInForce, parseInterval, parseTimeOfDay, takesTimeOfDay, type PacePick, type PaceUnit } from '../src/pace.js'
@@ -106,7 +106,7 @@ export interface AgentModels {
   value: string
   label: string
   /** Its models, each with the levels of effort it takes: none for one that takes none. */
-  models: readonly { value: string; label: string; efforts?: readonly string[] }[]
+  models: readonly { value: string; label: string; efforts?: readonly DriverEffort[] }[]
   /** Why it lists no model, in words: it is still being asked, or could not say. */
   modelsNote?: string
 }
@@ -120,7 +120,7 @@ export function modelLabel(agents: readonly AgentModels[], agent: AgentName, id:
 export const EACH_KEEPS_OWN = 'A run it continues goes on with the coding agent, model and publish level that started it'
 
 /** The levels of effort a model of an agent takes, as the agent lists them: none for a model it does not list, or that takes none. */
-export function modelEfforts(agents: readonly AgentModels[], agent: AgentName, model: string | undefined): readonly string[] {
+export function modelEfforts(agents: readonly AgentModels[], agent: AgentName, model: string | undefined): readonly DriverEffort[] {
   return model === undefined ? [] : (agents.find(a => a.value === agent)?.models.find(m => m.value === model)?.efforts ?? [])
 }
 

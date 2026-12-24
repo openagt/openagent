@@ -586,7 +586,7 @@ const CATALOG = JSON.stringify({
   models: [
     { slug: 'gpt-reserve', display_name: 'GPT-Reserve', visibility: 'hide', priority: 3 },
     { slug: 'gpt-5.5', display_name: 'GPT-5.5', visibility: 'list', priority: 12 },
-    { slug: 'gpt-5.6-terra', display_name: 'GPT-5.6-Terra', visibility: 'list', priority: 7, context_window: 272_000, max_context_window: 872_000, supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'high' }], default_reasoning_level: 'medium' },
+    { slug: 'gpt-5.6-terra', display_name: 'GPT-5.6-Terra', visibility: 'list', priority: 7, context_window: 272_000, max_context_window: 872_000, supported_reasoning_levels: [{ effort: 'low', description: 'Fast responses with lighter reasoning' }, { effort: 'medium', description: 'Balances speed and reasoning depth for everyday tasks' }, { effort: 'high' }], default_reasoning_level: 'medium' },
     { slug: 'gpt-5.6-luna', display_name: 'GPT-5.6-Luna', visibility: 'list', priority: 8 },
   ],
 })
@@ -594,8 +594,8 @@ const CATALOG = JSON.stringify({
 test('parseCodexModels keeps the models Codex lists, in its own order', () => {
   assert.deepEqual(parseCodexModels(CATALOG), {
     models: [
-      // Codex says these itself: what the model may think at, what it thinks at when none is picked, and how much it holds.
-      { id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra', efforts: ['low', 'medium', 'high'], defaultEffort: 'medium', contextWindow: 272_000 },
+      // Codex says these itself: what the model may think at and what each level is (`high` it does not describe here), what it thinks at when none is picked, and how much it holds.
+      { id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra', efforts: [{ id: 'low', description: 'Fast responses with lighter reasoning' }, { id: 'medium', description: 'Balances speed and reasoning depth for everyday tasks' }, { id: 'high' }], defaultEffort: 'medium', contextWindow: 272_000 },
       { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' },
       { id: 'gpt-5.5', name: 'GPT-5.5' },
     ],

@@ -15,6 +15,7 @@ export {
   type AgentAccount,
   type AgentLogins,
   type Driver,
+  type DriverEffort,
   type DriverEvent,
   type DriverFix,
   type DriverImplId,
