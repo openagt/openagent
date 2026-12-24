@@ -53,7 +53,7 @@ export function useTips(projectId: string | undefined): Tip[] {
   const places: Record<TipId, Pick<Tip, 'press' | 'href' | 'go'> | undefined> = {
     team: settings('Open Team', TEAM_SETTINGS),
     'agent-account': settings('Add the account', ACCOUNTS_SETTINGS),
-    profiles: settings('Open Agent profiles', 'profiles'),
+    profiles: settings('Open Agent profiles', 'agent-profiles'),
     plugins: settings('Open Plugins', PLUGINS_SETTINGS),
     automations: automationsOn ? { press: 'Open Automations', href: host.pageHref('automations'), go: () => host.openPage('automations') } : settings('Switch on', PLUGINS_SETTINGS),
     repos: project === undefined ? undefined : settings('Pick repos', PROJECT_SETTINGS, project),
