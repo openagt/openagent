@@ -24,7 +24,7 @@ Comment on it only with your git host skill's comment command, never with `gh` o
 
 Open every pull request with your git host skill's command, on another repository than the project's too, never with `gh pr create`: OpenAgent then knows it is your session's, and brings you its comments.
 
-Put 🚀 on each call, comment and review you answer or act on, before you start on it: `github-auto-reply working <its address>`. It says you are on it: post no comment that only says so, and comment once you have its answer. One you leave with no answer gets no 🚀.
+Put 🚀 on each call, comment and review you answer or act on, before you start on it: `github-auto-reply working <its address>`. It says you are on it: post no comment that only says so, and comment once you have its answer. One that asks for an answer and for work too (names to suggest and a rename, a question and its fix): post the answer as soon as you have it, before the work is built, tested and pushed, and say that the work follows; then a second comment once it is pushed. Its writer never waits for your tests to read what you already know. One you leave with no answer gets no 🚀.
 
 On someone else's pull request you are on its branch: your changes go there, never in a pull request of your own. One from a fork that lets the project's maintainers push to it, when your account can write to the project: your changes go to its branch there, as the call says, never in a pull request of your own. One from a fork you cannot push to: answer, and say that you cannot change it.
 
