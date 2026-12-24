@@ -1,10 +1,10 @@
 import { Refused, UsageError, helpRows, helpText, parseCommandArgs, runCommandLine, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage } from '@openagt/git-branches'
 import { accountToken, ghAs, nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
-import { listReplies, workingArgs } from './replies.js'
+import { leftArgs, listReplies, workingArgs } from './replies.js'
 import { signalComments } from './signal.js'
 import { listNewIssues } from './issues.js'
-import { clear, open, OWED_ENV, readOwed, updateOwed } from './owed.js'
+import { clear, open, OWED_ENV, readOwed, updateOwed, type OwedLine } from './owed.js'
 
 /**
  * The command the plugin's scheduler row checks GitHub with (#2394): what came for this machine's
@@ -21,7 +21,8 @@ ${helpRows([
   ['signal', `a line each time a comment on an issue or a pull request, or on a line of one, is written, edited or deleted, within about three seconds, until standard input ends: the signal of the replies row, whose check then looks at once. Discussions, and a review with no comment on a line, give none: the check finds them every 15 seconds`],
   ['owed', `in a run: the comments OpenAgent handed the run, the words not calling it among them, that are not cleared yet, [{ url, said, handed }]`],
   ['working <address>', `in a run: put 🚀 on the comment at <address> (its address on GitHub, as the run was handed it), as the run's GitHub account, beside OpenAgent's 👀: you work on it, and its writer sees so with no comment that says it`],
-  ['owed done <address> [--how <text>]', `in a run: clear the comment at <address> (its address on GitHub, as the run was handed it): it is answered, or what it asks is done, or it is not for you and you leave it; --how says how, when no reply of yours links to it. A reply of yours in its thread, or one that links to it or quotes it, clears it by itself`],
+  ['left <address>', `in a run: put ❤️ on the comment at <address> (its address on GitHub, as the run was handed it), as the run's GitHub account, and clear it: you read it and leave it with no answer, as it needs none or is not for you, and its writer sees so`],
+  ['owed done <address> [--how <text>]', `in a run: clear the comment at <address> (its address on GitHub, as the run was handed it): it is answered, or what it asks is done; --how says how, when no reply of yours links to it. A reply of yours in its thread, or one that links to it or quotes it, clears it by itself`],
 ])}
 
 ${helpText('JSON on stdout. Exit code 1 for a refusal or a failure (the reason on stderr), 2 for a usage error.')}`
@@ -77,16 +78,20 @@ const COMMANDS: Record<string, Command<[Context]>> = {
   },
   working: async (args, { cwd, gh, env }) => {
     const [url] = parseCommandArgs(args, {}, 1).positionals as [string]
-    const owed = open(await readOwed(owedFile(env)))
-    const line = owed.find(one => one.url === url)
-    if (line === undefined) {
-      const urls = owed.map(one => one.url)
-      throw new Refused({ ok: false, reason: 'not-owed', owed: urls }, `${url} is no comment you owe${urls.length > 0 ? ` (these are: ${urls.join(', ')})` : ''}`)
-    }
+    const line = await owedLine(owedFile(env), url)
     if (line.id === undefined) throw new Refused({ ok: false, reason: 'no-id' }, `the comment at ${url} was handed with no id on GitHub to put 🚀 on: go on without it`)
     // As the run's own account, as every 👀 of OpenAgent's is: never a person's.
     await (await workingGh({ gh, cwd, env }))(workingArgs(line.id), cwd)
     return { ok: true }
+  },
+  left: async (args, { cwd, gh, env }) => {
+    const [url] = parseCommandArgs(args, {}, 1).positionals as [string]
+    const path = owedFile(env)
+    const line = await owedLine(path, url)
+    // One handed with no id on GitHub has nothing to put ❤️ on: it is cleared all the same.
+    if (line.id !== undefined) await (await workingGh({ gh, cwd, env }))(leftArgs(line.id), cwd)
+    const lines = await updateOwed(path, lines => clear(lines, url, new Date().toISOString(), 'left'))
+    return { ok: true, open: open(lines).length }
   },
   owed: async (args, { env }) => {
     const { values, positionals } = parseCommandArgs(args, { how: { type: 'string' } }, 0, 2)
@@ -109,6 +114,15 @@ const COMMANDS: Record<string, Command<[Context]>> = {
 /** `gh` as one of OpenAgent's accounts, for a check's 👀: a run with no account of its own works as the account runs use (`working`), and its 👀 is put as it. */
 function accountGh(working: GhRunner, { gh, cwd, env }: Omit<Context, 'log' | 'io'>): (login: string | undefined) => Promise<GhRunner> {
   return async login => (login === undefined ? working : ghAs(login, { gh, cwd, env }))
+}
+
+/** The open comment at `url` on the owed list at `path`; refused for an address the run does not owe, with the ones it does. */
+async function owedLine(path: string, url: string): Promise<OwedLine> {
+  const owed = open(await readOwed(path))
+  const line = owed.find(one => one.url === url)
+  if (line !== undefined) return line
+  const urls = owed.map(one => one.url)
+  throw new Refused({ ok: false, reason: 'not-owed', owed: urls }, `${url} is no comment you owe${urls.length > 0 ? ` (these are: ${urls.join(', ')})` : ''}`)
 }
 
 /** The run's owed list, as its environment names it: none outside a run OpenAgent started with the plugin on. */

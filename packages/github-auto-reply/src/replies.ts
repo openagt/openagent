@@ -21,10 +21,14 @@ import { calledHere, runsHere } from './accounts-here.js'
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run.
  *
- * Two reactions, the same on every comment and new issue an agent is handed (#2829):
+ * Three reactions, the same on every comment and new issue an agent is handed (#2829):
  * - 👀: OpenAgent saw it. Its checks put it, as they first tell or hand it (here, and `issues.ts`);
  * - 🚀: an agent works on it, whatever its answer turns out to be. The agent puts it, before it starts
- *   on it (`working`), as only it can tell one that needs no answer, which gets none.
+ *   on it (`working`);
+ * - ❤️: an agent read it and leaves it with no answer: it needs none (thanks, "ok"), or is not for the
+ *   agent. The agent puts it as it clears it (`left`), as only it can tell such a one.
+ * Each one an agent owes ends with one of the two, so a 👀 alone says it waits for an agent (#3127:
+ * Rom's "ok" on a merged pull request's issue kept its 👀 alone, and looked missed).
  *
  * The comments whoever opened a new issue wrote in it before its run started get both too: 👀 as the
  * check lists the issue, 🚀 from its agent, which is told each with the issue, by its address (#2886,
@@ -183,7 +187,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * maintainer's word still counts, as the discussion goes on after a merge for whoever opened a pull
  * request (vikejs/vike#3860: a design follow-up, then "Ok let's fix it then"); its red checks,
  * conflicts and pushes do not, there is no work there. A word that needs no answer (thanks) gets
- * none: the run clears it. It wakes the thread's run, or starts one, told the thread is closed. The
+ * none: the run leaves it, with its ❤️. It wakes the thread's run, or starts one, told the thread is closed. The
  * read has the {@link CLOSED_LIMIT} closed last of each: a comment makes its thread the one changed
  * last, and a look is every few seconds.
  *
@@ -1152,10 +1156,10 @@ export interface Accounts {
  * What a run is told after words that do not call it, its callers', their teammates' and those of
  * whoever opened the issue it answered: they may be talking to each other, or to themselves. They
  * have the 👀 that says an agent has them, and are owed: whether to answer is the agent's call, and
- * one it leaves it clears (#2770).
+ * one it leaves it clears, with its ❤️ (#2770, #3127).
  */
 export const MAYBE_NOT_FOR_YOU =
-  'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`; when none is for you, clear them and end your turn.'
+  'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply: `github-auto-reply left <its address>`, which puts ❤️ on it and clears it; when none is for you, leave them so and end your turn.'
 
 /** What a run is told after a thread's own text as someone edited it: it may have answered the one before, and the thread's 👀 is from before the edit. */
 export const EDITED_TEXT =
@@ -1752,6 +1756,11 @@ export function seenArgs(ids: string[]): string[] {
 /** The gh command line of the 🚀 of whoever runs it on the words `id`, by GitHub's id: an agent works on them. */
 export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
+}
+
+/** The gh command line of the ❤️ of whoever runs it on the words `id`, by GitHub's id: an agent read them and leaves them with no answer. */
+export function leftArgs(id: string): string[] {
+  return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: HEART }) { clientMutationId } }`]
 }
 
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */

@@ -101,6 +101,7 @@ test("each leg says that OpenAgent brings the run its pull requests' comments, h
   assert.equal(first.env[OWED_ENV], owedPath('/projects/p', 'r1'))
   assert.match(BRINGS_COMMENTS, /do not look for new ones on GitHub yourself/)
   assert.match(BRINGS_COMMENTS, /`github-auto-reply owed done <its address>`/)
+  assert.match(BRINGS_COMMENTS, /One you leave with no answer, as it needs none or is not for you, gets ❤️ instead, so its writer sees an agent read it: `github-auto-reply left <its address>`, which clears it too/)
   assert.match(BRINGS_COMMENTS, /Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`/)
   const resumed = leg({ text: 'go on' })
   await step!.run(resumed)
