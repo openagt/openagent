@@ -241,11 +241,11 @@ describe('the one button under the box', () => {
 
 describe('a row of the menu', () => {
   test('one that opens a list reads "Label: value", and its list opens from its pick', async () => {
-    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="Profile" value="Default"><DropdownMenuItem>Reviewer</DropdownMenuItem></SetupLine> })
-    const line = await setupLine('Profile')
-    expect(line.textContent).toBe('Profile: Default')
+    renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="Agent profile" value="Default"><DropdownMenuItem>Reviewer</DropdownMenuItem></SetupLine> })
+    const line = await setupLine('Agent profile')
+    expect(line.textContent).toBe('Agent profile: Default')
     expect(screen.queryByText('Reviewer')).toBeNull()
-    await openMenu(await linePress('Profile'))
+    await openMenu(await linePress('Agent profile'))
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Reviewer' }))
     // The row's own list shuts; the box's menu stays open.
     await waitFor(() => expect(screen.queryByRole('menuitem')).toBeNull())
@@ -253,11 +253,11 @@ describe('a row of the menu', () => {
   })
 
   test('one a session keeps from its start is said, not offered, and says why it stays', async () => {
-    renderMenu({ lines: <SetupSaid icon={<Bot aria-hidden />} label="Profile" value="Reviewer" tip="This session is on the profile Reviewer" /> })
-    const line = await setupLine('Profile')
-    expect(line.textContent).toBe('Profile: Reviewer. This session is on the profile Reviewer')
+    renderMenu({ lines: <SetupSaid icon={<Bot aria-hidden />} label="Agent profile" value="Reviewer" tip="This session is on the agent profile Reviewer" /> })
+    const line = await setupLine('Agent profile')
+    expect(line.textContent).toBe('Agent profile: Reviewer. This session is on the agent profile Reviewer')
     expect(line.querySelector('button')).toBeNull()
-    expect((await hoverTooltip(screen.getByText('Reviewer'))).textContent).toBe('This session is on the profile Reviewer')
+    expect((await hoverTooltip(screen.getByText('Reviewer'))).textContent).toBe('This session is on the agent profile Reviewer')
   })
 
   test("one that is a press runs it, its value in the warning's colour", async () => {

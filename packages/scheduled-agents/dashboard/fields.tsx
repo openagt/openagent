@@ -21,7 +21,7 @@ const hint = 'text-xs text-muted-foreground'
 export const PHONE_FIELD = 'max-md:h-11'
 
 /** The choice that follows the person, of a model, a level or an account: a run its row names none for starts on what their Default profile picks for its agent, as their sessions do, the next account with room taking over at a limit. */
-export const AS_DEFAULT = 'As your Default profile'
+export const AS_DEFAULT = 'As your Default agent profile'
 
 /**
  * A form's foot: where it is kept, then its presses. It stays in view at the window's foot (on a phone,

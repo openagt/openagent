@@ -76,7 +76,7 @@ export function ProfilesSettings() {
   return (
     <div className="space-y-8">
       <div className="flex items-start gap-4 max-md:flex-col">
-        <p className="flex-1 text-sm text-muted-foreground">An agent profile is what a session starts with: its coding agent and model, its accounts, its skills, its repos. Every session is on Default unless you pick another from the button under the message box, and what another profile leaves as it is follows Default. A profile works in any project, or in none.</p>
+        <p className="flex-1 text-sm text-muted-foreground">An agent profile is what a session starts with: its coding agent and model, its accounts, its skills, its repos. Every session is on Default unless you pick another from the button under the message box, and what another agent profile leaves as it is follows Default. An agent profile works in any project, or in none.</p>
         <Button
           ref={newProfile}
           disabled={!profiles}
@@ -87,7 +87,7 @@ export function ProfilesSettings() {
           }}
         >
           <Plus className="size-4" aria-hidden />
-          New profile
+          New agent profile
         </Button>
       </div>
       <Slot of={{ state, value: profiles, failing }} shape={<PanelShape rows={5} lines={1} />}>
@@ -214,7 +214,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
 /** A new profile, at the page's end: its name first, ready to be typed. Saved, it stands among the others with all its rows. */
 function NewProfile({ field, onSave, onCancel }: { field: Ref<HTMLInputElement>; onSave: (name: string) => Promise<ProfileSaved>; onCancel: () => void }) {
   return (
-    <PanelGroup bare title="New profile">
+    <PanelGroup bare title="New agent profile">
       <SetupRows className="bg-card">
         <NameRow name="" field={field} onSave={onSave} onCancel={onCancel} />
       </SetupRows>

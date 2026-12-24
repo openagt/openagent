@@ -101,7 +101,7 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
       process.env['OPENAGENT_PROFILE'] = 'Not An Id'
       const misnamed = await run(repo, 'run', 'Read the docs')
       assert.equal(misnamed.code, 2)
-      assert.match(misnamed.err, /no profile id/)
+      assert.match(misnamed.err, /no agent profile id/)
     } finally {
       delete process.env['OPENAGENT_PROFILE']
     }
