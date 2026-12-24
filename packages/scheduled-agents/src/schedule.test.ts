@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseInterval } from './pace.js'
+import { agentsByComputer } from './room.js'
 import { ableAgents, commandPrompt, homeAgent, promptCommand, readSchedule, skillFile, skillSchedule, skillText } from './schedule.js'
 import { FOUND_OPENING_OWN, ownAttached } from './check.js'
 import { AGENTS as AGENT_NAMES, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, OWN_AUTOMATIONS_DIR, RUN_SKILLS_DIR, isAgent } from './names.js'
@@ -122,10 +123,11 @@ test('a schedule the reader cannot read gives no command and says why, the row n
   assert.deepEqual(why('schedule:\n  when: ""\n'), refused('when is a shell command line'))
   assert.deepEqual(why('schedule:\n  when: [npx, queue]\n'), refused('when is a shell command line'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  waits-for: |\n    one line\n    and another\n'), refused('waits-for is one line of text'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  agents: 0\n'), refused('agents is a whole number from 1 to 99'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  agents: many\n'), refused('agents is a whole number from 1 to 99'))
-  assert.deepEqual(why('schedule:\n  every: 1h\n  agents: 100\n'), refused('agents is a whole number from 1 to 99'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  agents: 0\n'), refused('agents is a whole number from 1 to 99, or by-computer'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  agents: many\n'), refused('agents is a whole number from 1 to 99, or by-computer'))
+  assert.deepEqual(why('schedule:\n  every: 1h\n  agents: 100\n'), refused('agents is a whole number from 1 to 99, or by-computer'))
   assert.equal(read('a', skill('a', 'schedule:\n  every: 1h\n  agents: 99\n')).commands[0]!.cap, 99)
+  assert.equal(read('a', skill('a', 'schedule:\n  every: 1h\n  agents: by-computer\n')).commands[0]!.cap, agentsByComputer())
   assert.deepEqual(why('schedule:\n  every: 1h\n  word: Quick Wins\n'), refused('word is one word of lower-case letters, digits and dashes'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  agent: cursor\n'), refused('agent is one of claude-code, codex'))
   assert.deepEqual(why('schedule:\n  every: 1h\n  agent: [codex]\n'), refused('agent is one of claude-code, codex'))
