@@ -6,7 +6,7 @@ import { accountEnv, accountFolder, accountHome } from './codex-accounts.js'
 import { CODEX_LATER_FILES, CodexAppServerParser, type CodexSandbox } from './codex-app-server.js'
 import { defaultCodexHome, inCodexHome, personalCodexHome, prepareCodexHome } from './codex-home.js'
 import { accountTurn, readyPrompt, runCliSession, continuingTurn, finishTurn, agentEnv, attachLog, loadedEvents, combineFraming, combineSignals, makeEmit, promptExtras, promptSent, readWorkspaceFile, oneLine, checkCliReady, type CliSpec, type DriverReadyOptions, type SpawnLike, steeredMessage } from '@openagt/agent-driver'
-import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEvent, DriverModel, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
+import type { AccountRotation, ReadyPrompt, DriverReadiness, PersonalSetup, SessionLog, Driver, DriverEffort, DriverEvent, DriverModel, DriverPromptOptions, DriverSession, DriverStartOptions, DriverTurn } from '@openagt/hooks'
 
 /** Options for {@link CodexDriver}. */
 export interface CodexDriverOptions {
@@ -176,15 +176,18 @@ export function parseCodexModels(stdout: string): { models: DriverModel[] } | { 
     // it holds. `context_window` is what a thread may really use; `max_context_window` is the
     // model's ceiling under other plans.
     const levels = Array.isArray(entry['supported_reasoning_levels']) ? (entry['supported_reasoning_levels'] as Record<string, unknown>[]) : []
-    const efforts = levels.map(level => level?.['effort']).filter((level): level is string => typeof level === 'string')
-    const effortDescriptions = Object.fromEntries(levels.map(level => [level?.['effort'], level?.['description']]).filter((said): said is [string, string] => said.every(word => typeof word === 'string' && word !== '')))
+    const efforts = levels.flatMap((level): DriverEffort[] => {
+      const id = level?.['effort']
+      const description = level?.['description']
+      return typeof id === 'string' ? [{ id, ...(typeof description === 'string' && description !== '' ? { description } : {}) }] : []
+    })
     const window = entry['context_window']
     const defaultEffort = entry['default_reasoning_level']
     listed.push({
       model: {
         id,
         name: typeof name === 'string' ? name : id,
-        ...(efforts.length > 0 ? { efforts, effortDescriptions } : {}),
+        ...(efforts.length > 0 ? { efforts } : {}),
         ...(typeof defaultEffort === 'string' && defaultEffort !== '' ? { defaultEffort } : {}),
         ...(typeof window === 'number' && window > 0 ? { contextWindow: window } : {}),
       },

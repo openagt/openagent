@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type DriverEffort, type RunOptions } from '@openagt/hooks'
 import {
   MenuTick,
   DropdownMenu,
@@ -34,7 +34,7 @@ import {
 import { inForce } from '../src/in-force.js'
 import { AgentAccountsRow } from './AgentAccounts.js'
 import { accountUse, firstAccount, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
-import { agentOptions, modelEffortDescriptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
+import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
@@ -97,9 +97,7 @@ function modelLabel(agent: AgentOption | undefined, model: string | undefined): 
 /** How hard the model may think: the levels it offers, the one in force, and the pick. */
 export interface EffortChoice {
   /** The levels the picked model offers, in the agent's own order. Empty: the menu has no effort part. */
-  levels: readonly string[]
-  /** What the agent says of each level, in its own words: said on the level's hover. */
-  descriptions: Readonly<Record<string, string>>
+  levels: readonly DriverEffort[]
   /** The level in force, or `undefined` when none is picked. */
   level?: string | undefined
   /** Told the new level. */
@@ -107,7 +105,7 @@ export interface EffortChoice {
 }
 
 /** What the model's words say, for a reader and for the box's menu button's hover. */
-function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly string[], level: string | undefined, defaulted = false): string {
+function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly DriverEffort[], level: string | undefined, defaulted = false): string {
   const named = modelLabel(current, model)
   // A model nobody picked is the agent's own default, which a new version of it can change: said, so a change is never a mystery.
   const why = named !== undefined && defaulted ? ` (${current?.label ?? 'the agent'}'s default: none picked)` : ''
@@ -311,9 +309,9 @@ function AgentRows({ agents, current, accounts, model, effort, context, window, 
           <Segmented
             size="sm"
             label="Effort"
-            value={level !== undefined && effort.levels.includes(level) ? level : null}
+            value={level !== undefined && effort.levels.some(({ id }) => id === level) ? level : null}
             disabled={busy}
-            options={effort.levels.map(one => ({ value: one, label: effortLabel(one), description: effort.descriptions[one] }))}
+            options={effort.levels.map(({ id, description }) => ({ value: id, label: effortLabel(id), description }))}
             onChange={effort.onChange}
           />
         </SetupRow>
@@ -437,14 +435,14 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
         }
         model={on.model}
         // Keep the model in force when explicitly picking its effort.
-        effort={{ levels, descriptions: modelEffortDescriptions(agent, on.model), level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
+        effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
         context={slice.context}
         window={modelWindow(agent, on.model)}
         modelName={name}
         onContext={context => change({ context })}
         busy={busy}
         onAgent={switchAgent}
-        onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).includes(slice.effort) ? slice.effort : undefined })}
+        onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).some(({ id }) => id === slice.effort) ? slice.effort : undefined })}
       />
       {/* In a profile's editor, then which of each agent's accounts its sessions may take. */}
       {!launcher &&

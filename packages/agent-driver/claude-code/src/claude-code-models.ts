@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { SpawnLike } from '@openagt/agent-driver'
-import type { DriverModel } from '@openagt/hooks'
+import type { DriverEffort, DriverModel } from '@openagt/hooks'
 
 /** How long {@link readClaudeModels} waits for the CLI's answer. */
 export const MODELS_TIMEOUT_MS = 30_000
@@ -133,15 +133,15 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
     // How hard the model may think, as the CLI lists it (`--effort`). It says nothing about how
     // much conversation a model holds: that is what this package knows of the model.
     const efforts = model?.['supportsEffort'] === true && Array.isArray(model['supportedEffortLevels'])
-      ? (model['supportedEffortLevels'] as unknown[]).filter((level): level is string => typeof level === 'string')
+      ? (model['supportedEffortLevels'] as unknown[]).filter((level): level is string => typeof level === 'string').map(effortOf)
       : []
     const window = contextWindowOf(typeof resolved === 'string' ? resolved : id)
     models.push({
       id,
       name,
       ...(typeof resolved === 'string' && resolved !== id ? { resolvedId: resolved } : {}),
-      ...(efforts.length > 0 ? { efforts, effortDescriptions: Object.fromEntries(Object.entries(EFFORT_DESCRIPTIONS).filter(([level]) => efforts.includes(level))) } : {}),
-      ...(efforts.includes(DEFAULT_EFFORT) ? { defaultEffort: DEFAULT_EFFORT } : {}),
+      ...(efforts.length > 0 ? { efforts } : {}),
+      ...(efforts.some(({ id }) => id === DEFAULT_EFFORT) ? { defaultEffort: DEFAULT_EFFORT } : {}),
       ...(window !== undefined ? { contextWindow: window } : {}),
     })
   }
@@ -165,6 +165,11 @@ export const EFFORT_DESCRIPTIONS: Record<string, string> = {
   high: 'Comprehensive implementation with extensive testing',
   xhigh: 'Extended reasoning with thorough analysis (on supported models)',
   max: 'Maximum capability with deepest reasoning (on supported models)',
+}
+
+function effortOf(id: string): DriverEffort {
+  const description = EFFORT_DESCRIPTIONS[id]
+  return { id, ...(description !== undefined ? { description } : {}) }
 }
 
 /**

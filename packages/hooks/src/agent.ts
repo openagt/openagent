@@ -153,6 +153,14 @@ export interface RunAgentOptions {
   accounts?: AccountRotation
 }
 
+/** One effort level of a model: how hard it may think. */
+export interface DriverEffort {
+  /** Its name, as its own agent takes it ({@link DriverStartOptions.effort}), e.g. `high`. */
+  id: string
+  /** What its agent says of it, in the agent's own words; absent when it says nothing. */
+  description?: string
+}
+
 /** One model a coding agent offers. */
 export interface DriverModel {
   /** What {@link DriverStartOptions.model} takes to run it, e.g. `opus` or `gpt-5.6-terra`. */
@@ -164,13 +172,8 @@ export interface DriverModel {
    * id a run's {@link DriverEvent} `model` names, so a reader finds the entry by either.
    */
   resolvedId?: string
-  /**
-   * How hard it may think, by the names its own agent takes ({@link DriverStartOptions.effort}),
-   * in the order the agent lists them. Empty or absent: this model takes no effort.
-   */
-  efforts?: string[]
-  /** What its agent says of each of its {@link efforts}, by the level, in the agent's own words: a level it does not describe is left out. */
-  effortDescriptions?: Record<string, string>
+  /** How hard it may think: its effort levels, in the order the agent lists them. Empty or absent: this model takes no effort. */
+  efforts?: DriverEffort[]
   /** The effort it thinks at when none is picked: as its agent lists it (Codex), or as its adapter knows it (Claude Code). */
   defaultEffort?: string
   /** The model its agent recommends: what it runs when none is picked. At most one of the list; with none, the first is. */

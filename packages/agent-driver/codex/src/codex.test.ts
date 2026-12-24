@@ -594,8 +594,8 @@ const CATALOG = JSON.stringify({
 test('parseCodexModels keeps the models Codex lists, in its own order', () => {
   assert.deepEqual(parseCodexModels(CATALOG), {
     models: [
-      // Codex says these itself: what the model may think at and what each level is (one it does not describe is left out), what it thinks at when none is picked, and how much it holds.
-      { id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra', efforts: ['low', 'medium', 'high'], effortDescriptions: { low: 'Fast responses with lighter reasoning', medium: 'Balances speed and reasoning depth for everyday tasks' }, defaultEffort: 'medium', contextWindow: 272_000 },
+      // Codex says these itself: what the model may think at and what each level is (`high` it does not describe here), what it thinks at when none is picked, and how much it holds.
+      { id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra', efforts: [{ id: 'low', description: 'Fast responses with lighter reasoning' }, { id: 'medium', description: 'Balances speed and reasoning depth for everyday tasks' }, { id: 'high' }], defaultEffort: 'medium', contextWindow: 272_000 },
       { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' },
       { id: 'gpt-5.5', name: 'GPT-5.5' },
     ],

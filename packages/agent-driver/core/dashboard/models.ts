@@ -1,3 +1,4 @@
+import type { DriverEffort } from '@openagt/hooks'
 import type { AgentOffered } from '../src/server.js'
 
 // The coding agents and their models as the agent menu offers them: what each agent answered when
@@ -120,15 +121,10 @@ export function modelWindow(agent: AgentOffered | undefined, id: string | undefi
 }
 
 /**
- * The effort levels the picked model offers, by the coding agent's own names and in its own order
+ * The effort levels the picked model offers, as the coding agent lists them and in its own order
  * (`DriverModel.efforts`). Empty for a model that takes none, for an agent that could not list its
  * models, and before it has answered: the menu then has no such part.
  */
-export function modelEfforts(agent: AgentOffered | undefined, id: string | undefined): readonly string[] {
+export function modelEfforts(agent: AgentOffered | undefined, id: string | undefined): readonly DriverEffort[] {
   return id === undefined ? [] : (listed(agent, id)?.efforts ?? [])
-}
-
-/** What the coding agent says of the picked model's effort levels, by the level (`DriverModel.effortDescriptions`): a level it does not describe is left out. */
-export function modelEffortDescriptions(agent: AgentOffered | undefined, id: string | undefined): Readonly<Record<string, string>> {
-  return id === undefined ? {} : (listed(agent, id)?.effortDescriptions ?? {})
 }

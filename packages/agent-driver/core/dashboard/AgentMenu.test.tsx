@@ -46,7 +46,7 @@ describe('the model as the row under the box says it', () => {
 // The control as the shell draws it under the message box, on a host whose server part answers
 // what this computer has: the agents with their models, and their accounts.
 const OFFERED = [
-  { id: 'claude-code', label: 'Claude Code', logo: LOGO, list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'high'], effortDescriptions: { low: 'Quick, straightforward implementation' } }] } },
+  { id: 'claude-code', label: 'Claude Code', logo: LOGO, list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low', description: 'Quick, straightforward implementation' }, { id: 'high' }] }] } },
   { id: 'codex', label: 'Codex', list: 'codex', models: { models: [{ id: 'gpt-5.6', name: 'GPT-5.6' }] } },
 ]
 /** What each agent runs where nothing is picked. */
