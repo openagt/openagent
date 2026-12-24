@@ -11,16 +11,16 @@ import { FILE_MAX, FILES_MAX, PART_MAX } from './limits.js'
 // OpenAgent runs as reads, never in the temp folder every user of the computer shares.
 
 /**
- * This plugin's own folder on this computer: `$XDG_CONFIG_HOME/openagent-report` when that is set,
- * else `~/.openagent-report`, beside OpenAgent's other files. Never synced.
+ * This plugin's own folder on this computer: `$XDG_CONFIG_HOME/openagent-report-bug` when that is set,
+ * else `~/.openagent-report-bug`, beside OpenAgent's other files. Never synced.
  */
-export function reportDir(env: NodeJS.ProcessEnv = process.env): string {
-  return env['XDG_CONFIG_HOME'] ? join(env['XDG_CONFIG_HOME'], 'openagent-report') : join(env['HOME'] ?? homedir(), '.openagent-report')
+export function reportBugDir(env: NodeJS.ProcessEnv = process.env): string {
+  return env['XDG_CONFIG_HOME'] ? join(env['XDG_CONFIG_HOME'], 'openagent-report-bug') : join(env['HOME'] ?? homedir(), '.openagent-report-bug')
 }
 
 /** Where the reports are staged, a folder each: in the plugin's own folder. */
 export function stagedRoot(env: NodeJS.ProcessEnv = process.env): string {
-  return join(reportDir(env), 'staged')
+  return join(reportBugDir(env), 'staged')
 }
 
 /** How long a folder that was never posted is kept. */

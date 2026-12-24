@@ -8,7 +8,7 @@ import type { Attachment } from './draft.js'
 // `gh` there and the page asks how it ended, since an upload takes longer than a call may. Asked
 // by the report's id, so a call whose answer was lost never posts it twice.
 
-/** The report plugin's server part, as the page calls it. */
+/** The report-bug plugin's server part, as the page calls it. */
 export type Server = ComputerRpcClient<typeof import('../src/server.js')>
 
 /** How a post ended: never still under way. */

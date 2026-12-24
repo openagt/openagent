@@ -122,8 +122,8 @@ export function Editor({
     // Its presses alone close it: Esc and a press beside it would lose what was drawn.
     <AlertDialog.Root open>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop {...{ [OWN]: '' }} className="report-scrim fixed inset-0" />
-        <AlertDialog.Popup {...{ [OWN]: '' }} aria-label="Draw on the picture" className="report-editor fixed inset-x-16 inset-y-10 flex flex-col overflow-hidden rounded-lg bg-card text-sm shadow-lg ring-1 ring-hairline outline-none max-md:inset-2" onKeyDown={onKeyDown}>
+        <AlertDialog.Backdrop {...{ [OWN]: '' }} className="report-bug-scrim fixed inset-0" />
+        <AlertDialog.Popup {...{ [OWN]: '' }} aria-label="Draw on the picture" className="report-bug-editor fixed inset-x-16 inset-y-10 flex flex-col overflow-hidden rounded-lg bg-card text-sm shadow-lg ring-1 ring-hairline outline-none max-md:inset-2" onKeyDown={onKeyDown}>
           <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
             <span className="font-semibold">{label}</span>
             <span className="ml-1 text-xs text-muted-foreground tabular-nums">
@@ -144,7 +144,7 @@ export function Editor({
             <div role="toolbar" aria-label="Colour" className="flex items-center gap-1">
               {Object.entries(COLOURS).map(([name, value]) => (
                 <button key={value} type="button" aria-label={name} aria-pressed={colour === value} className="focus-ring flex size-7 items-center justify-center rounded-full" onClick={() => setColour(value)}>
-                  <span className={cn('size-4 rounded-full ring-1 ring-foreground/15 ring-inset', colour === value && 'report-swatch-on')} style={{ backgroundColor: value }} />
+                  <span className={cn('size-4 rounded-full ring-1 ring-foreground/15 ring-inset', colour === value && 'report-bug-swatch-on')} style={{ backgroundColor: value }} />
                 </button>
               ))}
             </div>
@@ -164,7 +164,7 @@ export function Editor({
               Attach to the report
             </Button>
           </div>
-          <div ref={setStage} className="report-stage flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+          <div ref={setStage} className="report-bug-stage flex min-h-0 flex-1 items-center justify-center overflow-hidden">
             <div className="relative shrink-0 overflow-hidden rounded-sm shadow-lg ring-1 ring-hairline" style={{ width: width * fit, height: height * fit }}>
               <canvas
                 ref={setCanvas}
@@ -186,7 +186,7 @@ export function Editor({
                   onChange={event => setTyping({ ...typing, text: event.target.value })}
                   onBlur={commitNote}
                   onKeyDown={onNoteKey}
-                  className="report-note absolute origin-top-left resize-none outline-none"
+                  className="report-bug-note absolute origin-top-left resize-none outline-none"
                   style={{ left: typing.at[0] * fit, top: typing.at[1] * fit, transform: `scale(${fit})`, width: NOTE.width + 2 * NOTE.padX, padding: `${NOTE.padY}px ${NOTE.padX}px`, borderRadius: NOTE.corner, fontSize: NOTE.size, lineHeight: `${NOTE.line}px`, backgroundColor: colour }}
                 />
               )}

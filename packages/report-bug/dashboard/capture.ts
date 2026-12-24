@@ -10,7 +10,7 @@ import { domToCanvas, type Options } from 'modern-screenshot'
 // in sight moves. On a long session, that is most of the page.
 
 /** The attribute on every element of the plugin's own: none of them is in a picture. */
-export const OWN = 'data-report-own'
+export const OWN = 'data-report-bug-own'
 
 /** A part of the window, in CSS pixels from its top left corner. */
 export interface Area {

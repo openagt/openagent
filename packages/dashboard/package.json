@@ -64,7 +64,7 @@
     "@openagt/profiles": "workspace:*",
     "@openagt/projects": "workspace:*",
     "@openagt/queue": "workspace:*",
-    "@openagt/report": "workspace:*",
+    "@openagt/report-bug": "workspace:*",
     "@openagt/saved-prompts": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/safe": "workspace:*",

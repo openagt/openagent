@@ -13,10 +13,10 @@ const LAST_S = 10
 export function RecordBar({ seconds, onStop }: { seconds: number; onStop: () => void }) {
   const left = RECORD_MAX_S - seconds
   return createPortal(
-    <div {...{ [OWN]: '' }} role="status" aria-label="Recording" className="report-bar report-recording fixed bottom-3 left-18 flex items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-3 text-sm">
-      <span aria-hidden className="report-recording-dot size-2 rounded-full" />
+    <div {...{ [OWN]: '' }} role="status" aria-label="Recording" className="report-bug-bar report-bug-recording fixed bottom-3 left-18 flex items-center gap-2 rounded-lg py-1.5 pr-1.5 pl-3 text-sm">
+      <span aria-hidden className="report-bug-recording-dot size-2 rounded-full" />
       <span className="font-medium tabular-nums">{left <= LAST_S ? `${clock(Math.max(left, 0))} left` : clock(seconds)}</span>
-      <button type="button" className="report-bar-go focus-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-sm font-medium" onClick={onStop}>
+      <button type="button" className="report-bug-bar-go focus-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-sm font-medium" onClick={onStop}>
         <Square className="size-3 fill-current" aria-hidden />
         Stop
       </button>

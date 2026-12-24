@@ -8,9 +8,9 @@ import { rpcKind, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
 import { GhFailed, type Gh } from './gh.js'
 import { GH_TOO_OLD, noWriteAccess } from './repository.js'
-import { POSTING_ALREADY, reportServer, type Outcome, type Report } from './server.js'
+import { POSTING_ALREADY, reportBugServer, type Outcome, type Report } from './server.js'
 import { FILE_MAX, PART_MAX } from './limits.js'
-import { reportDir, stagedRoot } from './staging.js'
+import { reportBugDir, stagedRoot } from './staging.js'
 
 // Posting a report, against a `gh` that a test scripts: what it is run with, as which account, and
 // what the page is told. Nothing reaches GitHub.
@@ -34,7 +34,7 @@ interface Created {
  * each time GitHub was asked what an account may do.
  */
 function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help = HELP, readers = [], create = async () => ISSUE }: { logins?: string[]; runs?: string | undefined; mine?: (caller: TeamCaller) => { logins: string[]; runs?: string }; help?: string; readers?: string[]; create?: (made: Created) => Promise<string> } = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'report-server-'))
+  const dir = mkdtempSync(join(tmpdir(), 'report-bug-server-'))
   const root = join(dir, 'staged')
   mkdirSync(root)
   const created: Created[] = []
@@ -71,7 +71,7 @@ function serving({ logins = ['suleimansh-agent'], runs = logins[0], mine, help =
   }
   const host = (given: Partial<RpcComputerHost> = {}): RpcComputerHost => computerRpcHost({ accounts: accountsOf(given.caller), ...given })
   let now = Date.parse('2026-12-20T12:00:00Z')
-  const server = reportServer({ gh, root, version: () => '0.1.14', now: () => now })
+  const server = reportBugServer({ gh, root, version: () => '0.1.14', now: () => now })
   return { server, host, root, created, helped, asked, later: (ms: number) => (now += ms), done: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
@@ -278,18 +278,18 @@ test('a report that was refused stays refused: its files are gone, and a Post of
 })
 
 test('the files of a report wait in the plugin’s own folder, the user’s alone, never in the shared temp folder', async () => {
-  assert.equal(reportDir({ XDG_CONFIG_HOME: '/home/someone/.config' }), '/home/someone/.config/openagent-report')
-  assert.equal(reportDir({ HOME: '/home/someone' }), '/home/someone/.openagent-report')
-  assert.equal(stagedRoot({ HOME: '/home/someone' }), '/home/someone/.openagent-report/staged')
+  assert.equal(reportBugDir({ XDG_CONFIG_HOME: '/home/someone/.config' }), '/home/someone/.config/openagent-report-bug')
+  assert.equal(reportBugDir({ HOME: '/home/someone' }), '/home/someone/.openagent-report-bug')
+  assert.equal(stagedRoot({ HOME: '/home/someone' }), '/home/someone/.openagent-report-bug/staged')
   // Made by the first report, with the folders above it: nobody else reads them, nor the files.
-  const home = mkdtempSync(join(tmpdir(), 'report-own-'))
+  const home = mkdtempSync(join(tmpdir(), 'report-bug-own-'))
   const root = stagedRoot({ HOME: home })
-  const server = reportServer({ gh: async () => HELP, root, version: () => '0.1.14', now: Date.now })
+  const server = reportBugServer({ gh: async () => HELP, root, version: () => '0.1.14', now: Date.now })
   try {
     const { post } = await server.begin(computerRpcHost(), {})
     const { file } = await server.stage(computerRpcHost(), { post, type: 'image/png', data: PNG })
     const mode = (path: string) => statSync(path).mode & 0o777
-    assert.deepEqual([reportDir({ HOME: home }), root, join(root, post)].map(mode), [0o700, 0o700, 0o700])
+    assert.deepEqual([reportBugDir({ HOME: home }), root, join(root, post)].map(mode), [0o700, 0o700, 0o700])
     assert.equal(mode(join(root, post, file)), 0o600)
   } finally {
     rmSync(home, { recursive: true, force: true })

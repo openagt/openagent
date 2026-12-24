@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { Page } from 'playwright-core'
 import { needsChrome, smoke } from './smoke.js'
 
-// The report plugin in a real browser (smoke.ts): a picture of the page is the page's own elements
+// The report-bug plugin in a real browser (smoke.ts): a picture of the page is the page's own elements
 // drawn into a canvas, which jsdom cannot do, so only a browser says what the picture holds.
 
 const { demo, flow } = smoke()
@@ -27,8 +27,8 @@ interface Rect {
  * The plugin starts off: switched on for the person, as in Settings › Plugins, and the page loaded
  * again with its press on the rail.
  */
-async function withReport(page: Page): Promise<void> {
-  assert.deepEqual(await demo().call('sendSwitchPlugin', 'report', true), { ok: true })
+async function withReportBug(page: Page): Promise<void> {
+  assert.deepEqual(await demo().call('sendSwitchPlugin', 'report-bug', true), { ok: true })
   await page.reload()
   await page.getByLabel('Prompt').waitFor()
 }
@@ -66,8 +66,8 @@ function pictureOf(page: Page, { points = [], shown, rects = [] }: { points?: [n
 const whole = (rect: Rect): Rect => ({ x: Math.ceil(rect.x), y: Math.ceil(rect.y), width: Math.floor(rect.width) - 1, height: Math.floor(rect.height) - 1 })
 
 test('a picture of the page is the page as the browser shows it, without the report’s own panel, and is attached from the editor', needsChrome, async () => {
-  await flow('report-page', async page => {
-    await withReport(page)
+  await flow('report-bug-page', async page => {
+    await withReportBug(page)
     // What the browser shows before the panel is over it. The pointer is where the press is, as it is at the capture.
     await page.getByRole('button', { name: 'Report a bug' }).hover()
     const shown = await page.screenshot()
@@ -90,8 +90,8 @@ test('a picture of the page is the page as the browser shows it, without the rep
 })
 
 test('an area dragged out is taken alone, and what is drawn on it in the editor is in the picture attached', needsChrome, async () => {
-  await flow('report-area', async page => {
-    await withReport(page)
+  await flow('report-bug-area', async page => {
+    await withReportBug(page)
     await page.getByRole('button', { name: 'Report a bug' }).click()
     await capture(page, 'Area')
     await page.getByRole('dialog', { name: 'Capture an area' }).waitFor()

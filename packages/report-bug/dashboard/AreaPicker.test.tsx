@@ -12,7 +12,7 @@ const drag = (from: [number, number], to: [number, number], on: Element = picker
   fireEvent.pointerUp(picker())
 }
 const area = () => {
-  const { left, top, width, height } = screen.getByTestId('report-area').style
+  const { left, top, width, height } = screen.getByTestId('report-bug-area').style
   return [left, top, width, height].map(parseFloat)
 }
 const mount = (sharing = true) => {
@@ -33,7 +33,7 @@ test('an area dragged out shows its size; Enter takes it, and so does Capture', 
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Capture' }).disabled).toBe(true)
   drag([100, 50], [500, 350])
   expect(area()).toEqual([100, 50, 400, 300])
-  expect(screen.getByTestId('report-area').textContent).toBe('400 × 300')
+  expect(screen.getByTestId('report-bug-area').textContent).toBe('400 × 300')
   fireEvent.keyDown(window, { key: 'Enter' })
   fireEvent.click(screen.getByRole('button', { name: 'Capture' }))
   expect(on.onTake.mock.calls).toEqual([[{ x: 100, y: 50, width: 400, height: 300 }], [{ x: 100, y: 50, width: 400, height: 300 }]])
@@ -42,7 +42,7 @@ test('an area dragged out shows its size; Enter takes it, and so does Capture', 
 test('a corner dragged resizes the area from the opposite corner; a drag beside it starts another', () => {
   mount()
   drag([100, 50], [500, 350])
-  const corners = screen.getByTestId('report-area').querySelectorAll('.report-handle')
+  const corners = screen.getByTestId('report-bug-area').querySelectorAll('.report-bug-handle')
   drag([500, 350], [300, 250], corners[3]!)
   expect(area()).toEqual([100, 50, 200, 200])
   drag([100, 50], [50, 20], corners[0]!)
@@ -54,7 +54,7 @@ test('a corner dragged resizes the area from the opposite corner; a drag beside 
 test('a press that barely moves picks no area, and Enter then takes nothing', () => {
   const on = mount()
   drag([100, 50], [102, 51])
-  expect(screen.queryByTestId('report-area')).toBeNull()
+  expect(screen.queryByTestId('report-bug-area')).toBeNull()
   fireEvent.keyDown(window, { key: 'Enter' })
   expect(on.onTake).not.toHaveBeenCalled()
 })
@@ -68,7 +68,7 @@ test('Esc and the X leave; Page takes the whole page instead; a press on the bar
   expect(on.onPage).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Area' }).getAttribute('aria-pressed')).toBe('true')
   drag([10, 10], [300, 300], screen.getByRole('toolbar', { name: 'Capture' }))
-  expect(screen.queryByTestId('report-area')).toBeNull()
+  expect(screen.queryByTestId('report-bug-area')).toBeNull()
 })
 
 test("the bar's Screen and Record take the screen or a video instead; off, saying why, where the page may not ask to share", () => {

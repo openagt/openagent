@@ -1,30 +1,30 @@
 /* What capturing draws over the page (AreaPicker.tsx): a bar, a hint and a size as the Mac's ⌘⇧5
    has them, dark whatever the theme, since they stand on the page dimmed and not on a surface of
    the dashboard's. Over every popup of the page: the page under them is what is taken. */
-.report-picker {
+.report-bug-picker {
   z-index: 70;
 }
-.report-dim {
+.report-bug-dim {
   background: rgb(9 9 11 / 0.48);
 }
 /* The area picked is the page undimmed: the dim is its shadow, drawn around it. */
-.report-selection {
+.report-bug-selection {
   outline: 1px solid #fff;
   box-shadow: 0 0 0 9999px rgb(9 9 11 / 0.48);
 }
-.report-handle {
+.report-bug-handle {
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
 }
-.report-chip {
+.report-bug-chip {
   color: #f4f4f5;
   background: rgb(24 24 27 / 0.85);
 }
-.report-bar {
+.report-bug-bar {
   color: #fafafa;
   background: rgb(24 24 27 / 0.92);
   box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.45);
 }
-.report-bar-choice {
+.report-bug-bar-choice {
   display: flex;
   width: 4rem;
   flex-direction: column;
@@ -37,86 +37,86 @@
   font-weight: 500;
   color: #d4d4d8;
 }
-.report-bar-choice:hover,
-.report-bar-choice[aria-pressed='true'] {
+.report-bug-bar-choice:hover,
+.report-bug-bar-choice[aria-pressed='true'] {
   color: #fff;
   background: rgb(255 255 255 / 0.14);
 }
-.report-bar-rule {
+.report-bug-bar-rule {
   background: rgb(255 255 255 / 0.16);
 }
-.report-bar-go {
+.report-bug-bar-go {
   color: #18181b;
   background: #fafafa;
 }
-.report-bar-go:disabled {
+.report-bug-bar-go:disabled {
   opacity: 0.5;
 }
-.report-bar-leave {
+.report-bug-bar-leave {
   color: #a1a1aa;
 }
-.report-bar-leave:hover {
+.report-bug-bar-leave:hover {
   color: #fff;
   background: rgb(255 255 255 / 0.14);
 }
 
 /* The editor (Editor.tsx): over the page dimmed, as the picker is; its picture on a dotted stage,
    as a canvas's. */
-.report-scrim {
+.report-bug-scrim {
   z-index: 70;
   background: rgb(9 9 11 / 0.55);
 }
-.report-editor {
+.report-bug-editor {
   z-index: 71;
 }
-.report-stage {
+.report-bug-stage {
   background-color: color-mix(in oklab, var(--muted) 55%, var(--card));
   background-image: radial-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 1px, transparent 1px);
   background-size: 16px 16px;
 }
 /* The colour picked: a ring around its swatch, the surface between them. */
-.report-swatch-on {
+.report-bug-swatch-on {
   box-shadow:
     0 0 0 2px var(--card),
     0 0 0 4px var(--foreground);
 }
 /* A note as it is typed, as it will be drawn: white on its colour. */
-.report-note {
+.report-bug-note {
   color: #fff;
   font-weight: 500;
   box-shadow: 0 4px 12px -4px rgb(0 0 0 / 0.3);
 }
-.report-note::placeholder {
+.report-bug-note::placeholder {
   color: rgb(255 255 255 / 0.7);
 }
 
 /* The bar of a recording under way (RecordBar.tsx): the capture's bar, small, with a red dot that
    beats; still for a reader who asked for less motion. */
-.report-recording {
+.report-bug-recording {
   z-index: 70;
 }
-.report-recording-dot {
+.report-bug-recording-dot {
   background: #e5484d;
-  animation-name: report-recording;
+  animation-name: report-bug-recording;
   animation-duration: 1.4s;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
-@keyframes report-recording {
+@keyframes report-bug-recording {
   50% {
     opacity: 0.35;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .report-recording-dot {
+  .report-bug-recording-dot {
     animation-name: none;
   }
 }
-.report-bar-choice:disabled {
+.report-bug-bar-choice:disabled {
   opacity: 0.45;
   pointer-events: none;
 }
 /* Record's mark is red on the bar, as on the Mac's. */
-.report-record {
+.report-bug-record {
   color: #e5484d;
 }

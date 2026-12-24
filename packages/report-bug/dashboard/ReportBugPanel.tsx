@@ -47,7 +47,7 @@ export function attachedWords(attachments: readonly Attachment[]): string | unde
   return [...count('picture', 'a picture', 'pictures'), ...count('video', 'a video', 'videos')].join(' and ') || undefined
 }
 
-export function ReportPanel({
+export function ReportBugPanel({
   draft,
   onDraft,
   onCapture,
@@ -165,7 +165,7 @@ export function ReportPanel({
               Open on GitHub
             </ButtonLink>
             <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={onAnother}>
-              Report another
+              Report another bug
             </Button>
           </div>
         </div>
@@ -274,18 +274,18 @@ function Attached({ attachments, onShow, onRemove }: { attachments: readonly Att
               <>
                 {/* Its first frame, and that it plays. */}
                 <video src={attachment.url} muted preload="metadata" className="size-full object-cover" />
-                <span className="report-chip absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
+                <span className="report-bug-chip absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full">
                   <Play className="size-3.5 fill-current" aria-hidden />
                 </span>
               </>
             )}
           </button>
-          <span className="report-chip pointer-events-none absolute bottom-1 left-1 flex items-center gap-1 rounded-sm px-1.5 text-xs font-medium tabular-nums">
+          <span className="report-bug-chip pointer-events-none absolute bottom-1 left-1 flex items-center gap-1 rounded-sm px-1.5 text-xs font-medium tabular-nums">
             {attachment.kind === 'picture' ? <ImageIcon className="size-3" aria-hidden /> : <Video className="size-3" aria-hidden />}
             {attachment.label}
           </span>
           {onRemove && (
-            <button type="button" aria-label={`Remove ${attachment.kind} ${index + 1}, ${attachment.label}`} className="report-chip focus-ring absolute top-1 right-1 flex size-5 items-center justify-center rounded-full" onClick={() => onRemove(attachment)}>
+            <button type="button" aria-label={`Remove ${attachment.kind} ${index + 1}, ${attachment.label}`} className="report-bug-chip focus-ring absolute top-1 right-1 flex size-5 items-center justify-center rounded-full" onClick={() => onRemove(attachment)}>
               <X className="size-3" aria-hidden />
             </button>
           )}

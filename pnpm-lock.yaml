@@ -304,9 +304,9 @@ importers:
       '@openagt/queue':
         specifier: workspace:*
         version: link:../queue
-      '@openagt/report':
+      '@openagt/report-bug':
         specifier: workspace:*
-        version: link:../report
+        version: link:../report-bug
       '@openagt/safe':
         specifier: workspace:*
         version: link:../safe
@@ -614,9 +614,9 @@ importers:
         specifier: workspace:*
         version: link:../hooks
     devDependencies:
-      '@openagt/report':
+      '@openagt/report-bug':
         specifier: workspace:*
-        version: link:../report
+        version: link:../report-bug
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -1177,7 +1177,7 @@ importers:
         specifier: ^4.1.10
         version: 4.1.10(@types/node@20.19.43)(jsdom@29.1.1)(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
 
-  packages/report:
+  packages/report-bug:
     dependencies:
       '@openagt/hooks':
         specifier: workspace:*
@@ -1709,9 +1709,9 @@ importers:
       '@openagt/queue':
         specifier: workspace:*
         version: link:../queue
-      '@openagt/report':
+      '@openagt/report-bug':
         specifier: workspace:*
-        version: link:../report
+        version: link:../report-bug
       '@openagt/saved-prompts':
         specifier: workspace:*
         version: link:../saved-prompts
