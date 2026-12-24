@@ -15,6 +15,7 @@ import {
   PLUGINS_SETTINGS,
   SetupChip,
   SetupLine,
+  SetupLoading,
   SetupRow,
   Tooltip,
   TooltipContent,
@@ -100,17 +101,18 @@ function labelsOf(names: readonly string[], plugins: SkillChoices['plugins']): s
 const CHOICES_MS = 30_000
 
 /** What the line picks from, kept for the next visit once read from the session’s source. */
-function useSkillChoices(host: ModuleHost, projectId: string | undefined, every: boolean): SkillChoices | undefined {
+function useSkillChoices(host: ModuleHost, projectId: string | undefined, every: boolean): { read: SkillChoices | undefined; failing: boolean } {
   const key = `skill-choices-v3:${projectId ?? ''}:${every}`
-  return usePolled<SkillChoices | undefined>(() => readSkillChoices(host, projectId, every ? { every } : {}), undefined, CHOICES_MS, [key], { remember: key, stored: true }, pluginsAgain).value
+  const { value, failing } = usePolled<SkillChoices | undefined>(() => readSkillChoices(host, projectId, every ? { every } : {}), undefined, CHOICES_MS, [key], { remember: key, stored: true }, pluginsAgain)
+  return { read: value, failing }
 }
 
 /** The Skills line, in whichever box it is drawn. */
 export function SkillsControl(props: UiComposerControlProps) {
   const host = useModuleHost()
   const editor = props.in === 'profile'
-  const read = useSkillChoices(host, editor ? undefined : props.projectId, editor)
-  // Over its profile's in the launcher and in a session, over Default's in a profile's editor: drawn once those are read.
+  const { read, failing } = useSkillChoices(host, editor ? undefined : props.projectId, editor)
+  // Over its profile's in the launcher and in a session, over Default's in a profile's editor: loading until those are read.
   const choices = props.defaults && read
   const under: Under = { ...(props.defaults?.plugins?.without !== undefined ? { without: props.defaults.plugins.without } : {}), project: props.defaults?.skills?.project, installed: props.defaults?.skills?.installed }
   const picks: Picks = { without: props.options.plugins?.without ?? under.without ?? [], project: props.options.skills?.project ?? under.project, installed: props.options.skills?.installed ?? under.installed }
@@ -120,7 +122,7 @@ export function SkillsControl(props: UiComposerControlProps) {
   const words = names === undefined ? undefined : editor ? profileWords(picks, choices?.plugins ?? []) : `${names.length} skill${names.length === 1 ? '' : 's'}`
   const { say } = props
   useEffect(() => say(words === undefined ? undefined : { words }), [say, words])
-  if (!choices || names === undefined) return null
+  if (!choices || names === undefined) return !read && failing ? null : <SetupLoading icon={<GraduationCap aria-hidden />} label="Skills" />
   if (props.in === 'session') return <SessionSkills names={names} tip={`This session got ${skillPicksSaid(got, choices)}`} />
   return <SkillsMenu {...props} choices={choices} picks={picks} under={under} />
 }

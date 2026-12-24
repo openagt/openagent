@@ -22,6 +22,7 @@ import {
   MenuMark,
   OptionLabel,
   ScrollArea,
+  SetupLoading,
   SetupRow,
   SetupSaid,
   Tooltip,
@@ -184,6 +185,7 @@ function StartedFrom({ projectId, agentId }: { projectId: string; agentId?: stri
   const read = useLoaded<{ from?: string; on?: string } | null>(agentId !== undefined ? () => server(host).startedFrom(projectId, { agentId }).catch(() => ({})) : null, null, [projectId, agentId], {
     remember: `git-branches:started-from:${projectId}:${agentId ?? ''}`,
   })
+  if (read === null && agentId !== undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Started from" />
   const from = read?.from
   if (from === undefined) return null
   const on = read?.on
@@ -221,13 +223,14 @@ interface Row {
 
 const samePick = (a: Row, b: Row): boolean => a.value === b.value
 
-/** The launcher's pick, once where the project can start from is read: nothing where there is no pick to make. */
+/** The launcher's pick, loading until where the project can start from is read: nothing where there is no pick to make. */
 function StartFromMenu({ projectId, busy }: { projectId: string; busy: boolean }) {
   const host = useModuleHost()
   // Read again once a pick is saved: the button reads what was saved.
   const [asked, setAsked] = useState(0)
-  const places = useLoaded<StartPlaces | null>(() => server(host).startPlaces(projectId, {}).catch(() => null), null, [projectId, asked], { remember: `git-branches:start-places:${projectId}` })
-  if (!places) return null
+  const places = useLoaded<StartPlaces | null | undefined>(() => server(host).startPlaces(projectId, {}).catch(() => null), undefined, [projectId, asked], { remember: `git-branches:start-places:${projectId}` })
+  if (places === undefined) return <SetupLoading icon={<GitBranch aria-hidden />} label="Starts from" />
+  if (places === null) return null
   const pick = async (next: StartFrom | undefined) => {
     await server(host).pickStart(projectId, next ? { pick: next } : {})
     tellNextRunPicked()

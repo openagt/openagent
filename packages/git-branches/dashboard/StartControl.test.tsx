@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { fakeHost, hoverTooltip, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, hoverTooltip, loadingLines, openMenu, renderWithHost } from '@openagt/ui/module/testing'
 import type { RunOptions } from '@openagt/hooks'
 import type { StartFrom } from './calls.js'
 import { StartControl } from './StartControl.js'
@@ -207,12 +207,13 @@ describe("the launcher's start", () => {
     expect((trigger() as HTMLButtonElement).disabled).toBe(true)
   })
 
-  test('no chip where there is no pick to make: a project with no remote, or a folder on no branch', async () => {
+  test('loading until the places are read (#3147), then no chip where there is no pick to make: a project with no remote, or a folder on no branch', async () => {
     places = null
     const props: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options: {}, onChange: () => {}, busy: false, say: () => {} }
     const { container } = renderWithHost(<StartControl {...props} />, host)
-    await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'startPlaces', {}))
-    expect(container.textContent).toBe('')
+    expect(loadingLines()).toEqual(['Starts from'])
+    await waitFor(() => expect(container.textContent).toBe(''))
+    expect(call).toHaveBeenCalledWith('p1', 'startPlaces', {})
   })
 })
 
@@ -220,6 +221,7 @@ describe("a session's start", () => {
   test('the branch it started from, said, with the one it works on in the hover; nothing in a profile, which is for any project', async () => {
     const props: UiComposerControlProps = { in: 'session', projectId: 'p1', agentId: 'run1', options: {}, onChange: () => {}, busy: false, say: () => {} }
     renderWithHost(<StartControl {...props} />, host)
+    expect(loadingLines()).toEqual(['Started from'])
     const said = await screen.findByText('main')
     expect(call).toHaveBeenCalledWith('p1', 'startedFrom', { agentId: 'run1' })
     expect(said.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Started from')

@@ -1,5 +1,5 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Loader2 } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu.js'
@@ -79,12 +79,13 @@ export function SetupRows({ saves, children, className }: { saves?: RowSaves; ch
  * A row of the box's menu or of {@link SetupRows}: what it sets at the left, `children` at the right;
  * on a phone, under it. Its words read "Label: value" to a screen reader. `note`: one grey line
  * under its picks, of what they leave out (an account offered fewer models than its agent has).
+ * `loading`: its picks are still being read ({@link SetupLoading}).
  */
-export function SetupRow({ icon, label, children, note, className }: { icon?: ReactNode; label: string; children: ReactNode; note?: ReactNode; className?: string }) {
+export function SetupRow({ icon, label, children, note, className, loading }: { icon?: ReactNode; label: string; children: ReactNode; note?: ReactNode; className?: string; loading?: boolean }) {
   const saves = useContext(Saves)
   if (useContext(Look) === 'menu')
     return (
-      <div data-setup-line={label} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
+      <div data-setup-line={label} aria-busy={loading} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
         <span className="text-sm text-muted-foreground">
           {label}
           <span className="sr-only">: </span>
@@ -95,7 +96,7 @@ export function SetupRow({ icon, label, children, note, className }: { icon?: Re
     )
   return (
     // A press in the row's own list reaches it too: React hands it to the row the list was opened from.
-    <div data-setup-line={label} onClickCapture={() => saves?.onUse(label)} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
+    <div data-setup-line={label} aria-busy={loading} onClickCapture={() => saves?.onUse(label)} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
       <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
         {icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4">{icon}</span>}
         {label}
@@ -105,6 +106,28 @@ export function SetupRow({ icon, label, children, note, className }: { icon?: Re
       <span className="flex min-w-0 max-w-full shrink-0 items-center">{children}</span>
       {note !== undefined && <span className="w-full text-end text-xs text-muted-foreground max-md:text-start">{note}</span>}
     </div>
+  )
+}
+
+/** The loading icon of the menu: not drawn for the first 200ms of a wait, as a skeleton is not, so a menu read at once draws no flash. */
+export function LoadingIcon({ className }: { className?: string }) {
+  return (
+    <span className={cn('flex animate-skeleton-still items-center text-muted-foreground', className)}>
+      <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+      <span className="sr-only">Loading…</span>
+    </span>
+  )
+}
+
+/**
+ * A row whose picks are still being read (Rom's pick B, #3147): its name in its place, and a loading
+ * icon where its picks will stand, as tall as they are on one line, so no row moves as they come in.
+ */
+export function SetupLoading({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <SetupRow icon={icon} label={label} loading>
+      <LoadingIcon className="h-7 max-md:h-10" />
+    </SetupRow>
   )
 }
 

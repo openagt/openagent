@@ -39,14 +39,14 @@ export function missingWords(read: AccountsRead): string {
  * kept in this browser too: a place that opens later (the gear's menu, the next load's
  * Accounts) shows it from its first frame, never empty while the same question is asked again.
  */
-export function useAccounts(): { accounts: AccountsRead | undefined; state: ReadState; reload: () => Promise<void> } {
+export function useAccounts(): { accounts: AccountsRead | undefined; state: ReadState; failing: boolean; reload: () => Promise<void> } {
   const host = useModuleHost()
   const [every, setEvery] = useState(SELDOM_MS)
-  const { value, state, reload, refresh } = usePolled<AccountsRead | undefined>(() => readAccounts(host), undefined, every, [], { remember: 'github:accounts', stored: true })
+  const { value, state, failing, reload, refresh } = usePolled<AccountsRead | undefined>(() => readAccounts(host), undefined, every, [], { remember: 'github:accounts', stored: true })
   useAskOn(every, refresh)
   const next = value?.installing || value?.loggingIn ? BUSY_MS : value && loginState(value) !== 'connected' ? MISSING_MS : SELDOM_MS
   useEffect(() => {
     if (next !== every) setEvery(next)
   }, [next, every])
-  return { accounts: value, state, reload }
+  return { accounts: value, state, failing, reload }
 }
