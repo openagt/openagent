@@ -382,6 +382,7 @@ export interface UiUsageLineProps {
   Bar: ComponentType<{ offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }>
 }
 
+// TODO/soon: remove
 /**
  * What the sidebar's list of sessions is given (`app.sessions`): which session is open, the one just
  * started, and where a row goes. The sessions themselves are the shell's read (`useSessions` of
