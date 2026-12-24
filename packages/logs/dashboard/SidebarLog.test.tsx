@@ -131,12 +131,12 @@ describe('what waits on the person', () => {
     expect(screen.getByRole('link', { name: /^Pick a colour · Needs answer/ }).getAttribute('aria-current')).toBe('page')
   })
 
-  test('cut by state, one that waits on its question stands with what works, not with what is done, and no line says "Waiting on human"', () => {
-    const agents = [agent({ id: 'a', title: 'Asks', status: 'waiting' }), agent({ id: 'b', title: 'Works' }), agent({ id: 'c', title: 'Ended', status: 'done' })]
+  test('cut by state, what waits on the person stands first, under "Waiting": a question, and the pull request to merge of a done session (#3159)', () => {
+    const agents = [agent({ id: 'a', title: 'Asks', status: 'waiting' }), agent({ id: 'b', title: 'Works' }), agent({ id: 'c', title: 'Ended', status: 'done' }), agent({ id: 'd', title: 'To merge', status: 'done' })]
     preferences.current = { recentsGroup: 'state' }
-    render(<List projectId="p1" scope="p1" agents={agents} />)
-    expect([...document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')].map(line => line.textContent)).toEqual(['Working', 'Done'])
-    expect(namesIn('log')).toEqual(['Works', 'Asks', 'Ended'])
+    render(<List projectId="p1" scope="p1" agents={agents} waiting={waitingOn({ run: 'd', words: 'Needs merge', detail: '#5', mark: 'pull-request' })} />)
+    expect([...document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')].map(line => line.textContent)).toEqual(['Waiting', 'Working', 'Done'])
+    expect(namesIn('log')).toEqual(['To merge', 'Asks', 'Works', 'Ended'])
   })
 
   test('pointed at, it says what it needs and what that is about', async () => {
