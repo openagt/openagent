@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { Button, CopyButton, RadioGroup, RadioGroupItem, SettingsRowShapes, SettingsSection, computerRpcClient, usePolled, useModuleHost, type ModuleHost } from '@openagt/ui/module'
+import { Button, CopyButton, RadioGroup, RadioGroupItem, SavedMark, SettingsRowShapes, SettingsSection, computerRpcClient, useAction, usePolled, useModuleHost, useSaved, type ModuleHost } from '@openagt/ui/module'
 import type { BridgeView } from '../src/server.js'
 
 /** The module's server part, in no project: the bridge is this computer's. */
@@ -23,6 +23,8 @@ export function ClaudeWebSettings() {
   const { value: bridge, reload } = usePolled<BridgeView | null>(() => server(host).bridge({}).catch(() => null), null, EVERY_MS, [host])
   // The pick as made here, at once, before the next read says it.
   const [picked, setPicked] = useState<BridgeView['browser'] | undefined>()
+  const saving = useAction()
+  const { saved, confirm } = useSaved()
   if (!bridge)
     return (
       <SettingsSection description={ABOUT}>
@@ -32,17 +34,22 @@ export function ClaudeWebSettings() {
   const browser = picked ?? bridge.browser
   const pick = (next: BridgeView['browser']) => {
     setPicked(next)
-    void server(host)
-      .pickBrowser({ browser: next })
-      .catch(() => {})
-      .finally(() => void reload())
+    void confirm(saving.run(() => server(host).pickBrowser({ browser: next }), 'Could not save that.')).then(({ ok }) => {
+      if (!ok) setPicked(undefined)
+      void reload()
+    })
   }
   return (
     <SettingsSection description={ABOUT}>
       <Refused bridge={bridge} />
-      <BrowserChoice browser={browser} onPick={pick}>
+      <BrowserChoice browser={browser} onPick={pick} saved={saved}>
         {{ app: <AppBrowser bridge={bridge} onChanged={() => void reload()} />, yours: <YourChrome folder={bridge.folder} /> }}
       </BrowserChoice>
+      {saving.error && (
+        <p role="alert" className="text-xs text-danger">
+          {saving.error}
+        </p>
+      )}
     </SettingsSection>
   )
 }
@@ -69,7 +76,7 @@ function Refused({ bridge }: { bridge: BridgeView }) {
 }
 
 /** Which browser does the work: one group of two radios, named by the question, the one picked showing what it needs. */
-function BrowserChoice({ browser, onPick, children }: { browser: BridgeView['browser']; onPick: (next: BridgeView['browser']) => void; children: Record<BridgeView['browser'], ReactNode> }) {
+function BrowserChoice({ browser, onPick, saved, children }: { browser: BridgeView['browser']; onPick: (next: BridgeView['browser']) => void; /** The pick was just saved: said beside the question. */ saved: boolean; children: Record<BridgeView['browser'], ReactNode> }) {
   const question = useId()
   const option = (value: BridgeView['browser'], label: string, description: string) => (
     <label className="flex cursor-pointer gap-3">
@@ -83,9 +90,12 @@ function BrowserChoice({ browser, onPick, children }: { browser: BridgeView['bro
   )
   return (
     <div>
-      <p id={question} className="mb-3 text-sm font-medium">
-        Which browser does the work?
-      </p>
+      <div className="mb-3 flex items-center gap-3">
+        <p id={question} className="text-sm font-medium">
+          Which browser does the work?
+        </p>
+        {saved && <SavedMark />}
+      </div>
       <RadioGroup aria-labelledby={question} value={browser} onValueChange={next => onPick(next === 'app' ? 'app' : 'yours')} className="gap-4">
         {option('app', 'A browser OpenAgent runs', 'Chrome for Testing, downloaded once, signed in once, kept minimized. Web runs work with your own Chrome closed.')}
         {option('yours', 'Your own Chrome', 'Install the extension from the folder below, open its options and paste the token. Web runs need your Chrome open.')}

@@ -114,7 +114,10 @@ test("the name is saved trimmed, an empty one gives back its repository's, and t
   saveName()
   await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { label: 'The shop' }))
   await waitFor(() => expect(screen.getAllByText('The shop').length).toBeGreaterThan(0))
+  // Said by the name's own row, until it is typed into again.
+  expect(within(name.closest('form')!).getByRole('status').textContent).toBe('Saved')
   fireEvent.change(name, { target: { value: ' ' } })
+  expect(screen.queryByRole('status')).toBeNull()
   saveName()
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { label: null }))
 
@@ -125,6 +128,7 @@ test("the name is saved trimmed, an empty one gives back its repository's, and t
   fireEvent.click(screen.getByRole('radio', { name: `Colour ${other}` }))
   await waitFor(() => expect(changeIdentity).toHaveBeenLastCalledWith('shop-1', { color: other }))
   await waitFor(() => expect(screen.getByRole('radio', { name: `Colour ${other}` }).getAttribute('aria-checked')).toBe('true'))
+  expect(within(screen.getByRole('radiogroup', { name: 'Logo colour' }).parentElement!).getByRole('status').textContent).toBe('Saved')
 })
 
 test('a picture picked is drawn into a 96 square, its middle kept, and saved; Remove picture takes it off', async () => {
@@ -212,6 +216,7 @@ test("the description is saved trimmed, its lines kept; empty, the field shows w
   fireEvent.change(field, { target: { value: '  Our shop.\nIt sells hats.  ' } })
   save()
   await waitFor(() => expect(changeIdentity).toHaveBeenCalledWith('shop-1', { description: 'Our shop.\nIt sells hats.' }))
+  expect((await screen.findByRole('status')).textContent).toBe('Saved')
   await waitFor(() => expect(field.value).toBe('Our shop.\nIt sells hats.'))
   expect(changes).toEqual([{ changed: 'shop-1' }])
   fireEvent.change(field, { target: { value: '   ' } })

@@ -348,6 +348,7 @@ describe('the Automations page: its rows', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     fireEvent.click(screen.getByRole('switch', { name: 'Run /work-queue by itself' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['switch', 'work-queue', 'on']))
+    expect(await within(screen.getByRole('listitem', { name: '/work-queue' })).findByText('Saved')).toBeTruthy()
     fireEvent.click(screen.getByRole('switch', { name: 'Run /post-merge-cleanup by itself' }))
     await waitFor(() => expect(runCommand).toHaveBeenCalledWith('p1', ['switch', 'post-merge-cleanup', 'off']))
   })

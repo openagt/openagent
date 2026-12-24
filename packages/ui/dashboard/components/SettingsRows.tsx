@@ -5,6 +5,7 @@ import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { Skeleton } from './ui/skeleton.js'
+import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
 import { Switch } from './ui/switch.js'
 
 // Settings' building blocks (#958): an entry's settings, a row, a row picked from a list. The
@@ -50,6 +51,7 @@ export function SettingsRow({
   labelFor,
   stacked = false,
   note,
+  saved = false,
 }: {
   label: string
   /** What it does, under its label; a row that only says a value has none. */
@@ -63,6 +65,8 @@ export function SettingsRow({
   note?: ReactNode
   /** A control too wide to stand beside the words (a long row of choices): under them on every screen. */
   stacked?: boolean
+  /** The setting was just saved ({@link useSaved}): said under its control. */
+  saved?: boolean
 }) {
   const named = cn('text-sm font-medium', dimmed && 'text-muted-foreground')
   return (
@@ -80,7 +84,10 @@ export function SettingsRow({
         {note !== undefined && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-5 text-muted-foreground">{note}</p>}
       </div>
       {/* On a phone a press or a field in it is 44 high, under the thumb. */}
-      <div className="shrink-0 max-md:[&_button]:h-11 max-md:[&_input]:h-11">{control}</div>
+      <div className="relative shrink-0 max-md:[&_button]:h-11 max-md:[&_input]:h-11">
+        {control}
+        {saved && <SavedMark under />}
+      </div>
     </div>
   )
 }
@@ -89,7 +96,7 @@ export function SettingsRow({
 export const NOTE_PRESS = 'focus-ring relative rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 hover:decoration-foreground max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-inset-y-3'
 
 /** The note of a project's row that is the other way than every project's (`everywhere`): what differs, and Reset, which has it follow again. */
-export function DiffersNote({ label, everywhere, onReset }: { label: string; everywhere: boolean; onReset: () => void }) {
+function DiffersNote({ label, everywhere, onReset }: { label: string; everywhere: boolean; onReset: () => void }) {
   return (
     <>
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
@@ -205,7 +212,7 @@ export interface SettingsOption {
 const NO_VALUE = '(no value)'
 
 /**
- * One setting picked from a list.
+ * One setting picked from a list, saved at once by `onChange` and confirmed once it is stored.
  *
  * A row with nothing to pick renders nothing at all (#1172). An empty list is a control that
  * cannot be operated — it reads as broken rather than as "no choices here", which is exactly the
@@ -224,9 +231,10 @@ export function SettingsSelectRow({
   description: ReactNode
   value: string
   options: SettingsOption[]
-  onChange: (next: string) => void
+  onChange: (next: string) => Promise<SaveOutcome>
 }) {
   const down = useContext(DaemonDown)
+  const { saved, confirm } = useSaved()
   if (options.length === 0) return null
   // A saved value the list does not hold (an editor that is no longer found, a list not read yet) is still what is saved: it gets a line of its own, by its text.
   const listed = options.some(o => o.value === value) ? options : [...options, { value, label: value }]
@@ -235,12 +243,13 @@ export function SettingsSelectRow({
   // list loses the line it holds, it falls back to the value it was first given, and in 1.9 it does
   // so a render early, still holding the old value when a "Mixed" line leaves a list (#2143).
   const picked = (next: unknown, details: { reason: string }): void => {
-    if (details.reason !== 'none') onChange(next === NO_VALUE ? '' : (next as string))
+    if (details.reason !== 'none') void confirm(onChange(next === NO_VALUE ? '' : (next as string)))
   }
   return (
     <SettingsRow
       label={label}
       description={description}
+      saved={saved}
       control={
         <Select items={items} value={value === '' ? NO_VALUE : value} onValueChange={picked} disabled={down}>
           <SelectTrigger aria-label={label} className="w-50 bg-card max-md:w-full">
@@ -259,12 +268,13 @@ export function SettingsSelectRow({
   )
 }
 
-/** A setting that is on or off and takes effect at once: a switch, not a box to tick in a form still to be sent. */
+/** A setting that is on or off and takes effect at once: a switch, not a box to tick in a form still to be sent. `onChange` saves it, and the row confirms it once it is stored. */
 export function ToggleRow({
   label,
   description,
   note,
   checked,
+  everywhere = checked,
   onChange,
   disabled = false,
   dimmed = disabled,
@@ -274,26 +284,41 @@ export function ToggleRow({
   /** Under the description, as a {@link SettingsRow}'s. */
   note?: ReactNode
   checked: boolean
-  onChange: (next: boolean) => void
+  /** In a project's row: how every project has it. Where the project differs, the row says so, with Reset. */
+  everywhere?: boolean
+  onChange: (next: boolean) => Promise<SaveOutcome>
   /** A capability the daemon or browser withholds, e.g. notifications the browser has blocked. */
   disabled?: boolean
   /** Greyed while what it needs is off, and still to be switched. */
   dimmed?: boolean
 }) {
   const id = useId()
+  const { saved, confirm } = useSaved()
+  const save = (next: boolean) => void confirm(onChange(next))
+  const differs = everywhere !== checked
   return (
     <SettingsRow
       label={label}
       description={description}
-      {...(note !== undefined ? { note } : {})}
+      {...(differs || note !== undefined
+        ? {
+            note: (
+              <>
+                {differs && <DiffersNote label={label} everywhere={everywhere} onReset={() => save(everywhere)} />}
+                {note}
+              </>
+            ),
+          }
+        : {})}
       dimmed={dimmed}
       labelFor={id}
+      saved={saved}
       control={
         <Switch
           id={id}
           checked={checked}
           disabled={disabled}
-          onCheckedChange={next => onChange(next === true)}
+          onCheckedChange={next => save(next === true)}
           aria-label={label}
         />
       }

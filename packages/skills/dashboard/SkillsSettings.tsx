@@ -10,6 +10,7 @@ import {
   DIALOG_PRESSES_CLASS,
   Facts,
   Input,
+  SavedSwitch,
   Section,
   Segmented,
   SettingsItem,
@@ -17,7 +18,6 @@ import {
   SettingsRowShapes,
   SettingsSection,
   Slot,
-  Switch,
   Textarea,
   cn,
   formatRelative,
@@ -179,11 +179,11 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
       end={
         <label className="flex items-center gap-2">
           <span>Every agent</span>
-          <Switch
+          <SavedSwitch
             checked={skill.on}
             disabled={switching.busy}
             aria-label={`${skill.name}: every agent gets it by default`}
-            onCheckedChange={(on: boolean) => void switching.run(async () => {
+            onSwitch={on => switching.run(async () => {
               const answer = await sendSwitch(host, skill.name, on)
               await again()
               return answer

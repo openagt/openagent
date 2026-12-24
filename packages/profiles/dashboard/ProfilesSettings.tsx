@@ -18,6 +18,7 @@ import {
   useAutoLevels,
   useModuleHost,
   useOpenAgentDown,
+  useRowSaves,
   type ControlBox,
 } from '@openagt/ui/module'
 import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
@@ -30,8 +31,8 @@ import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChan
 // controls draw them, every module's (`composer.control`, `in: 'profile'`), so a profile can set
 // whatever a module lets a run pick, and "When it finishes", the shell's own row there. Default is
 // what every session starts with, and the one place that sets it (#3072); another profile has
-// Default's for what it leaves as it is. A pick is saved at once, a name by its Save. The profiles are
-// kept with the person, through the store; a computer without what a profile names runs it without that.
+// Default's for what it leaves as it is. A pick is saved at once, a name by its Save, and either says
+// "Saved" in its row once it is stored (#3142). The profiles are kept with the person, through the store; a computer without what a profile names runs it without that.
 
 /** Makes a change of the profiles once the ones before it are made. */
 type InTurn = <T>(change: () => Promise<T>) => Promise<T>
@@ -147,8 +148,8 @@ export function ProfilesSettings() {
 /**
  * One profile, open on the page: its heading, a link to it, with Remove at its right, over its rows:
  * its name, then its run options, the coding agent and its accounts first, drawn over Default's
- * (`defaults`) where it picks none. A pick shows at once and is saved behind it; one that could not
- * be saved goes back to what is saved, and why is said under the rows. Default's name stays, and
+ * (`defaults`) where it picks none. A pick shows at once and is saved behind it, which its row then
+ * says; one that could not be saved goes back to what is saved, and why is said under the rows. Default's name stays, and
  * Default is never removed.
  */
 function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headingRef }: { profile: Profile; defaults: ProfileOptions; onSave: (change: ProfileChange) => Promise<ProfileSaved>; onRemove: () => Promise<void>; onRemoved: () => void; headingRef?: Ref<HTMLAnchorElement> }) {
@@ -156,6 +157,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
   // The options as last picked, until they are saved and read back.
   const [picked, setPicked] = useState<ProfileOptions | undefined>()
   const saving = useAction()
+  const saves = useRowSaves()
   const busy = useOpenAgentDown()
   const isDefault = profile.id === DEFAULT_PROFILE
   const levels = useAutoLevels()
@@ -165,7 +167,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
   const { publish: publishUnder, ...under } = defaults
   const pick = async (next: ProfileOptions) => {
     setPicked(next)
-    await saving.run(() => onSave({ id: profile.id, options: next }), 'Could not save the pick.')
+    await saves.confirm(saving.run(() => onSave({ id: profile.id, options: next }), 'Could not save the pick.'))
     setPicked(now => (now === next ? undefined : now))
   }
   const box: ControlBox = {
@@ -191,8 +193,8 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
         ),
       })}
     >
-      <SetupRows className="bg-card">
-        {!isDefault && <NameRow name={profile.name} onSave={name => onSave({ id: profile.id, name })} />}
+      <SetupRows className="bg-card" saves={saves}>
+        {!isDefault && <NameRow name={profile.name} onSave={name => saves.confirm(onSave({ id: profile.id, name }))} />}
         <ComposerControls at="agent" box={box} />
         <ComposerControls at="setup" box={box} />
         <AutoMenu publish={autoPickIn(publish ?? publishUnder, levels)} levels={levels} onPublish={publish => void pick({ ...options, publish })} />

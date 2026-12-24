@@ -46,6 +46,7 @@ describe('Settings › Plugins', () => {
     expect(onProject).toHaveBeenCalledWith('p2')
     fireEvent.click(projects.getByRole('switch', { name: 'Queue' }))
     await waitFor(() => expect(sendSwitchPlugin).toHaveBeenCalledWith('queue', true, undefined))
+    expect((await projects.findByRole('status')).textContent).toBe('Saved')
     fireEvent.click(within(screen.getByRole('region', { name: 'For you and this computer' })).getByRole('switch', { name: 'Discord' }))
     await waitFor(() => expect(sendSwitchPlugin).toHaveBeenCalledWith('discord', true, undefined))
   })
@@ -100,6 +101,7 @@ describe('Settings › Plugins', () => {
     render(<ProjectPluginsSettings projectId="p1" name="alpha" />)
     fireEvent.click(await screen.findByRole('switch', { name: 'Tickets' }))
     expect(await screen.findByText('That project is not on this computer.')).toBeTruthy()
+    expect(screen.queryByText('Saved')).toBeNull()
   })
 
   test("a project of another computer's is switched there; a distribution with no plugin says so", async () => {

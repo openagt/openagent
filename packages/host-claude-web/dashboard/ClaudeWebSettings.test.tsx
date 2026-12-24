@@ -16,11 +16,12 @@ const FOLDER = '/home/me/openagent/packages/host-claude-web/extension/'
 const BRIDGE: BridgeView = { browser: 'yours', browserState: { state: 'off' }, folder: FOLDER, questions: 0 }
 
 /** The entry, its server part answering with `view` (a pick saved changes it) and the token `tok-1`. What was asked is the spy's. */
-function shown(view: Partial<BridgeView> = {}) {
+function shown(view: Partial<BridgeView> = {}, refused?: string) {
   let current: BridgeView = { ...BRIDGE, ...view }
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
     if (name === 'bridge') return { ok: true, output: current }
     if (name === 'token') return { ok: true, output: 'tok-1' }
+    if (name === 'pickBrowser' && refused !== undefined) return { ok: false, error: refused }
     if (name === 'pickBrowser') current = { ...current, browser: (input as { browser: BridgeView['browser'] }).browser }
     return ['pickBrowser', 'browserAction'].includes(name) ? { ok: true, output: undefined } : { ok: false, error: `no ${name} in this test` }
   })
@@ -48,10 +49,19 @@ describe('which browser does the work (#1332)', () => {
     expect(checked(screen.getByRole('radio', { name: 'Your own Chrome' }))).toBe(true)
     expect(screen.queryByText('The browser is off.')).toBeNull()
     expect(screen.getByRole('button', { name: 'Reveal' })).toBeTruthy()
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
     // The words are the radio's label: a click on them picks it too.
     fireEvent.click(screen.getByText('A browser OpenAgent runs'))
     expect(asked('pickBrowser')).toEqual([{ browser: 'yours' }, { browser: 'app' }])
     expect(checked(screen.getByRole('radio', { name: 'A browser OpenAgent runs' }))).toBe(true)
+  })
+
+  test('a pick that could not be saved says why, and goes back to what is saved', async () => {
+    shown({ browser: 'app' }, 'The settings could not be written.')
+    fireEvent.click(await screen.findByRole('radio', { name: 'Your own Chrome' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
+    expect(checked(screen.getByRole('radio', { name: 'A browser OpenAgent runs' }))).toBe(true)
+    expect(screen.queryByRole('status')).toBeNull()
   })
 })
 

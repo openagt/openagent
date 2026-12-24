@@ -117,6 +117,7 @@ test('with Safe Mode off this computer is checked all the same, and its switch, 
   fireEvent.click(screen.getByRole('switch', { name: 'Safe Mode' }))
   await waitFor(() => expect(calls('setSafeMode')).toEqual([{ on: true }]))
   await waitFor(() => expect(calls('warnings')).toContainEqual({ page: true, again: true }))
+  expect(await screen.findByText('Saved')).toBeTruthy()
 })
 
 test('Safe Mode switched off asks for no new look, and the red bar goes with it', async () => {
@@ -135,7 +136,7 @@ test('Safe Mode switched off asks for no new look, and the red bar goes with it'
   callComputer.mockImplementation(async (name, input) => ({ ok: true, output: name === 'warnings' ? { ...warnings, safeMode: false, items: 'page' in input ? [GH] : [] } : name === 'vm' ? vm : { ok: true } }))
   fireEvent.click(toggle)
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-  expect(screen.getByRole('status').textContent).toBe('🛑1 critical warning')
+  expect(screen.getAllByRole('status')[0]!.textContent).toBe('🛑1 critical warning')
   expect(calls('warnings').some(input => 'again' in input)).toBe(false)
 })
 

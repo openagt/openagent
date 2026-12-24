@@ -15,7 +15,7 @@ import { checked, choices, pick, showing } from '../test-controls.js'
 const prefsRead = vi.hoisted(() => vi.fn(async (): Promise<Record<string, unknown>> => ({})))
 // What the page saves, one call per pick with the keys it changed. Answered as a daemon that could
 // not store it: the page then keeps showing the pick it was given, which is what the tests read.
-const prefsSaved = vi.hoisted(() => vi.fn(async (_patch: Record<string, unknown>) => ({ ok: false as const, error: 'failed to save preferences' })))
+const prefsSaved = vi.hoisted(() => vi.fn(async (_patch: Record<string, unknown>): Promise<{ ok: true; preferences: Record<string, unknown> } | { ok: false; error: string }> => ({ ok: false, error: 'failed to save preferences' })))
 vi.mock('../rpc/preferences.js', async importOriginal => ({
   ...(await importOriginal<typeof import('../rpc/preferences.js')>()),
   onPreferences: prefsRead,
@@ -142,6 +142,32 @@ describe('Settings › Appearance, its pictures and swatches', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))
     expect(saves()).toEqual([{ accent: 'teal' }])
   })
+})
+
+test('every setting of Appearance says "Saved" beside it once it is stored, and nothing when it could not be (#3142)', async () => {
+  prefsRead.mockResolvedValueOnce({})
+  refreshPreferences()
+  open('appearance')
+  const confirmed = () => screen.queryAllByRole('status').map(mark => mark.textContent)
+  // Each by the first words of the line its confirmation stands in: the theme's heading, else the setting's row.
+  const changes: [name: string, change: () => unknown][] = [
+    ['Theme', () => fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))],
+    ['Primary colour', () => fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))],
+    ['Font', () => pick(select('Font'), 'Inter')],
+    ['Show what the coding agent thought', () => fireEvent.click(screen.getByRole('switch', { name: 'Show what the coding agent thought' }))],
+  ]
+  for (const [name, change] of changes) {
+    prefsSaved.mockImplementationOnce(async patch => ({ ok: true, preferences: patch }))
+    const before = confirmed().length
+    await change()
+    await waitFor(() => expect(confirmed()).toHaveLength(before + 1))
+    const mark = screen.getAllByRole('status').find(one => one.parentElement!.parentElement!.textContent!.startsWith(name))
+    expect(mark?.textContent, name).toBe('Saved')
+  }
+  const before = confirmed().length
+  fireEvent.click(screen.getByRole('switch', { name: 'Keep finished turns open' }))
+  await waitFor(() => expect(saves()).toHaveLength(changes.length + 1))
+  expect(confirmed()).toHaveLength(before)
 })
 
 describe('Settings on and off rows', () => {

@@ -731,12 +731,12 @@ function Lists() {
   )
 }
 
-/** An entry of Settings: its rows on the dialog's inset, then things listed in it, one lit as under the pointer. */
+/** An entry of Settings: its rows on the dialog's inset, one just saved, then things listed in it, one lit as under the pointer. */
 function SettingsRows() {
   return (
     <div className="max-w-2xl space-y-8 rounded-lg bg-card p-6 ring-1 ring-hairline">
       <SettingsSection>
-        <SettingsRow label="Name each run" description="A small model is asked for the two to five words a run's row shows." control={<Switch aria-label="Name each run" defaultChecked />} />
+        <SettingsRow label="Name each run" description="A small model is asked for the two to five words a run's row shows." saved control={<Switch aria-label="Name each run" defaultChecked />} />
         <SettingsRow label="Show what the coding agent thought" description="Inside a run of steps, a row for each thought between them." control={<Switch aria-label="Show what the coding agent thought" />} />
       </SettingsSection>
       <Section title="Folders searched on this computer">

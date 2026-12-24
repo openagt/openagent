@@ -4,6 +4,7 @@ import { Radio } from '@base-ui/react/radio'
 import { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, type Accent, type CodeFont, type DocumentFont, type Font } from '../../src/client.js'
 import { useDetectedEditors } from '../lib/editors.js'
 import { usePreferences, updatePreferences, themePreference, type ThemePreference } from '../lib/preferences.js'
+import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
 import { Section } from './ui/section.js'
 import { Segmented } from './ui/segmented.js'
 import { cn } from '../lib/utils.js'
@@ -21,10 +22,11 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 export function AppearanceSettings() {
   const preferences = usePreferences()
   const editors = useDetectedEditors()
+  const theme = useSaved()
   return (
     <div className="space-y-8">
-      <Section title="Theme">
-        <ThemePick value={themePreference(preferences)} onChange={theme => updatePreferences({ theme })} />
+      <Section title="Theme" {...(theme.saved ? { action: <SavedMark /> } : {})}>
+        <ThemePick value={themePreference(preferences)} onChange={next => void theme.confirm(updatePreferences({ theme: next }))} />
       </Section>
       <Section title="Colours and fonts">
         <SettingsSection>
@@ -119,8 +121,9 @@ function Page({ scheme }: { scheme: 'light' | 'dark' }) {
 }
 
 /** The primary colour as its swatches, each painted in its own colour (tailwind.css), and the picked one's name after them. */
-function Swatches({ value, onChange }: { value: Accent | ''; onChange: (next: Accent) => void }) {
+function Swatches({ value, onChange }: { value: Accent | ''; onChange: (next: Accent) => Promise<SaveOutcome> }) {
   const named = useId()
+  const { saved, confirm } = useSaved()
   const label = (accent: Accent | ''): string => (accent === '' ? 'Default' : accent.charAt(0).toUpperCase() + accent.slice(1))
   const accents: (Accent | '')[] = ['', ...ACCENTS]
   return (
@@ -129,9 +132,10 @@ function Swatches({ value, onChange }: { value: Accent | ''; onChange: (next: Ac
       description="The colour of buttons, links and what is picked."
       // Seventeen do not fit beside the words: they stand under them, as on a phone.
       stacked
+      saved={saved}
       control={
         <div className="flex flex-wrap items-center gap-3">
-          <RadioGroupPrimitive aria-label="Primary colour" aria-describedby={named} value={value} onValueChange={next => onChange(next as Accent)} className="flex flex-wrap gap-3">
+          <RadioGroupPrimitive aria-label="Primary colour" aria-describedby={named} value={value} onValueChange={next => void confirm(onChange(next as Accent))} className="flex flex-wrap gap-3">
             {accents.map(accent => (
               <Radio.Root
                 key={accent}
