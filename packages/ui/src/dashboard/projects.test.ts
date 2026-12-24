@@ -10,6 +10,7 @@ const agent = (id: string, updatedAt: string): AgentMeta => ({
   status: 'stopped',
   id,
   startedAt: updatedAt,
+  promptedAt: updatedAt,
   updatedAt,
 })
 

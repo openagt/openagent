@@ -62,7 +62,7 @@ export interface MountedModules {
   loaded: boolean
 }
 
-const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sessions', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'settings.section', 'usage.line', 'sidebar.project', 'rail.press']
+const VIEW_PLACES: readonly ViewPlace[] = ['app.page', 'app.sidebar', 'app.overlay', 'app.banner', 'overview.card', 'chat.pane', 'chat.part', 'chat.call', 'chat.message', 'pr.checks', 'composer.control', 'settings.section', 'usage.line', 'sidebar.project', 'rail.press']
 const ACTION_PLACES: readonly ActionPlace[] = ['link.menu', 'chat.handoff', 'chat.menu', 'project.menu', 'attention.fix']
 const OPTION_PLACES: readonly OptionPlace[] = ['composer.auto', 'composer.where', 'composer.attachments', 'composer.menu', 'chat.references', 'chat.promptCards', 'project.add', 'jump.places']
 
@@ -316,8 +316,8 @@ function mount(loadedModules: { module: DashboardModule; definition: UiModuleDef
       if (view.place === 'app.page' && !of.computer && of.projects.length === 0) continue
       // Only a module of this computer's draws over every page, and has updates of this computer: a project's package does not put things on every page.
       if ((view.place === 'app.overlay' || view.place === 'app.banner' || view.place === 'rail.press' || (view.place === 'settings.section' && view.in === UPDATES_SETTINGS)) && !of.computer) continue
-      // The bar has one line, the sidebar one project select and one list of sessions: the first module's.
-      if ((view.place === 'usage.line' || view.place === 'sidebar.project' || view.place === 'app.sessions') && at.length > 0) continue
+      // The bar has one line, the sidebar one project select: the first module's.
+      if ((view.place === 'usage.line' || view.place === 'sidebar.project') && at.length > 0) continue
       at.push({ ...view, ...of })
     }
     for (const action of definition.hooks['ui.action'] ?? []) actions[action.place]?.push({ ...action, ...of })

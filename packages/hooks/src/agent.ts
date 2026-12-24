@@ -898,6 +898,8 @@ export const FOR_RESTART = 'openagent-restart'
 export interface LogCard {
   id: string
   startedAt?: string
+  /** When the agent was last prompted (ISO 8601), whoever or whatever sent it: the last `start` or `steered` event. */
+  promptedAt?: string
   intent?: string
   /** The run's short name, two to five words, as a list shows it; absent until something names it. */
   title?: string

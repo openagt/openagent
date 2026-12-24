@@ -41,7 +41,7 @@ import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { usePinnedRuns } from './lib/pinned-runs.js'
-import { SessionsContext, sessionsOf, type SessionsRead } from './lib/sessions.js'
+import { SessionsContext, sessionsOf, type ColumnSessions, type SessionsRead } from './lib/sessions.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
@@ -69,7 +69,7 @@ import { JumpPalette } from './components/JumpPalette.js'
 /** The projects' rail beside the sidebar's column (ProjectRail), in pixels: the sidebar is the column's width and this. */
 const RAIL_WIDTH = 64
 
-/** How many of the newest sessions are read before a list of them is scrolled. */
+/** How many of the sessions last prompted are read before a list of them is scrolled. */
 const SESSIONS_READ = 50
 
 /** Stable, so `files` keeps one identity while no project is selected. */
@@ -359,13 +359,13 @@ export function App() {
   const { recentAgents, reach, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, Math.max(SESSIONS_READ, columnTo, pageTo) + pinnedRuns.length, pinnedRuns)
   // The sessions of the page, and of the sidebar's column, whose project may be another while it is out over the page. Both
   // less the sessions deleted here, which a list read before still has: a pinned one, its pin gone, was seen in the Log until the next read.
-  const sessionsIn = (within: string | null, readTo: (count: number) => void): SessionsRead => {
+  const sessionsIn = (within: string | null, readTo: (count: number) => void): ColumnSessions => {
     const own = within === agentsOf ? { agents, state: agentsState } : { agents: peekAgents, state: peekState }
     const read = within === null ? { sessions: recentAgents, state: recentState, reach } : { sessions: sessionsOf(within, labels.get(within) ?? '', own.agents), state: own.state, reach: Infinity }
-    return { ...read, projectId: within, sessions: deletedRuns.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !deletedRuns.has(agent.id)), readTo }
+    return { ...read, projectId: within, sessions: deletedRuns.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !deletedRuns.has(agent.id)), readTo, deleted: (inProject, id) => sessionDeleted(inProject, id) }
   }
-  const pageSessions = useMemo(() => sessionsIn(scope, readPageTo), [scope, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
-  const columnSessions = useMemo(() => sessionsIn(column, readColumnTo), [column, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pageSessions = useMemo((): SessionsRead => ({ ...sessionsIn(scope, readPageTo), open: projectId !== null && agentId !== null ? { projectId, agentId } : null, starting: null }), [projectId, agentId, scope, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
+  const columnSessions = useMemo(() => sessionsIn(column, readColumnTo), [projectId, agentId, column, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
   // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
   const pageRuns = useMemo(
     () => [...(agentsOf !== null ? sessionsOf(agentsOf, labels.get(agentsOf) ?? '', agents) : []), ...recentAgents],
@@ -900,7 +900,6 @@ export function App() {
           selectedAgentId={elsewhere ? null : agentId}
           // A row of the column's list opens in that project, whichever page is showing.
           onOpenSession={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
-          onDeleted={sessionDeleted}
           projects={projects}
           onNewAgentInProject={newAgentInProject}
           started={startedSession}

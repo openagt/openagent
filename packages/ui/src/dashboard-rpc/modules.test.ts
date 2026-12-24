@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert'
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,11 +11,14 @@ import { onModules, runComputerCommand, runModuleCommand } from './modules.js'
 import { callModule } from './module-calls.js'
 
 import { provideTestContext } from './test-context.js'
+import { forgetKept } from '../dashboard/kept-reads.js'
 import { testPackagesBut, withDistribution } from '../test-distribution.js'
 import { distributionHooks, projectRefAt } from '../distribution-hooks.js'
 
 // The host's capabilities, wired as the daemon wires them (D3); a test that needs other ones wires its own.
 provideTestContext()
+// On a busy computer a slow read is answered by the last one: the test's before.
+beforeEach(() => forgetKept())
 
 /** Packages installed under `dir`'s `node_modules`, each `{ exports, bin }` plus files: what a test's distribution lists ({@link withDistribution}). */
 async function install(dir: string, packages: Record<string, { manifest: Record<string, unknown>; files?: Record<string, string> }>): Promise<void> {

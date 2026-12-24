@@ -122,6 +122,28 @@ test('the run can be named once: the name on the card and a line in the diary, a
   }
 })
 
+test('the card says when the agent was last prompted: at each prompt, and at a message that reached it while it worked; nothing else moves it', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-prompted-'))
+  try {
+    let hour = 0
+    const log = new FileSessionLog(dir, { id: 'r1' }, false, () => `2026-07-19T0${hour}:00:00.000Z`)
+    await log.open()
+    const promptedAt = async () => JSON.parse(await readFile(join(dir, 'r1.json'), 'utf8')).promptedAt
+    assert.equal(await promptedAt(), undefined)
+    const after = async (event: DriverEvent) => {
+      hour++
+      await log.record(event)
+      return promptedAt()
+    }
+    assert.equal(await after({ type: 'start', prompt: 'Make the page' }), '2026-07-19T01:00:00.000Z')
+    assert.equal(await after({ type: 'text', text: 'On it.' }), '2026-07-19T01:00:00.000Z')
+    assert.equal(await after({ type: 'steered', text: 'In blue' }), '2026-07-19T03:00:00.000Z')
+    assert.equal(await after({ type: 'result', text: 'Done.' }), '2026-07-19T03:00:00.000Z')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('the card says how full the conversation is now, the newest reading replacing the one before', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-context-'))
   try {

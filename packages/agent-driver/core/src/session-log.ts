@@ -16,7 +16,7 @@ import { RunImages } from './run-images.js'
  * importing the other.
  *
  * The card: `id`, `startedAt`, `status` (`running` until ended, then `done`, `stopped`, `failed` or `waiting`), `endedAt`, `intent`, `driver`,
- * `model` (the one the caller asked for, until the agent names the one it runs: its full id), `branch`, `pr`, `cost` (dollars, summed from the turns that priced themselves), and
+ * `promptedAt` (the last `start` or `steered` event), `model` (the one the caller asked for, until the agent names the one it runs: its full id), `branch`, `pr`, `cost` (dollars, summed from the turns that priced themselves), and
  * `caller`, one key for whatever the caller wants kept (its own mark, the pid, the session id).
  *
  * The diary: `said` (a text chunk), `result` (a turn's final text), `cost` (a turn's price,
@@ -140,6 +140,7 @@ export class FileSessionLog implements SessionLog {
     const ownThought = event.type === 'thought' && event.subagent === undefined
     if (event.type === 'text' || ownThought) this.partial = undefined
     const line = { ...diaryLine(event), at: this.clock() }
+    if (event.type === 'start' || event.type === 'steered') this.card.promptedAt = line.at
     if (event.type === 'background') this.idleOn(event.tasks, line.at)
     const cost = event.type === 'result' ? this.turnCost(event) : undefined
     if (cost !== undefined) this.card.cost = (this.card.cost ?? 0) + cost

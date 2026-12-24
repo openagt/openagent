@@ -18,6 +18,7 @@ const hostsOf = (...hosts: RunHost[]): RunHosts => ({ local: LOCAL_HOST, of: asy
 test('a run as its host says it, in the page shape: where its work is and its options where the pages read them, its agent session\'s command, the host beside this computer\'s it is on', () => {
   const run = summary('r1', {
     status: 'working',
+    promptedAt: '2026-07-04T00:20:00.000Z',
     endedAt: undefined as never,
     computer: 'laptop',
     person: 'me@x.org',
@@ -41,6 +42,7 @@ test('a run as its host says it, in the page shape: where its work is and its op
     id: 'r1',
     status: 'running',
     startedAt: '2026-07-04T00:00:00.000Z',
+    promptedAt: '2026-07-04T00:20:00.000Z',
     updatedAt: '2026-07-04T00:00:00.000Z',
     cost: 0.5,
     host: 'laptop',
@@ -66,7 +68,7 @@ test('a run as its host says it, in the page shape: where its work is and its op
   // Ended, it waits in the background on nothing.
   assert.equal(metaOf(summary('r3', { backgroundSince: '2026-07-04T00:30:00.000Z' }), LOCAL_HOST).backgroundSince, undefined)
   // On a host beside this computer's: it says which. Ended: it changed when it ended.
-  assert.deepEqual(metaOf(summary('r2', { host: 'web', endedAt: '2026-07-04T01:00:00.000Z' }), LOCAL_HOST), { id: 'r2', status: 'done', startedAt: '2026-07-04T00:00:00.000Z', updatedAt: '2026-07-04T01:00:00.000Z', endedAt: '2026-07-04T01:00:00.000Z', intent: 'fix it', target: 'web' })
+  assert.deepEqual(metaOf(summary('r2', { host: 'web', endedAt: '2026-07-04T01:00:00.000Z' }), LOCAL_HOST), { id: 'r2', status: 'done', startedAt: '2026-07-04T00:00:00.000Z', promptedAt: '2026-07-04T00:00:00.000Z', updatedAt: '2026-07-04T01:00:00.000Z', endedAt: '2026-07-04T01:00:00.000Z', intent: 'fix it', target: 'web' })
 })
 
 test("a project's runs are every host's, newest first, one row per run: the first host that has it keeps it; a host that cannot answer has none", async () => {

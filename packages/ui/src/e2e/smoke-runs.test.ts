@@ -132,7 +132,8 @@ test('a start the project refuses says why, and keeps the prompt for another try
  * its list narrows to what is typed, and the rest of a name moves as more of it is found, which
  * Chrome reports only when it draws a frame between two letters. What moved and is gone by the time
  * Chrome says so has no node to tell by, so it is told by where it was: in the jump's box, as each
- * key found it (the box at its full size, whatever its opening has drawn of it so far).
+ * key found it (the box at its full size, whatever its opening has drawn of it so far). Nor is a row's
+ * age, which moves in its own place as a minute passes ("now", then "1m").
  */
 const SHIFTS_BEHIND_THE_JUMP = `(() => {
   window.shifts = []
@@ -152,6 +153,7 @@ const SHIFTS_BEHIND_THE_JUMP = `(() => {
       for (const { node, previousRect, currentRect } of shift.sources) {
         const element = node && (node.nodeType === 1 ? node : node.parentElement)
         if (element ? element.closest('[role=dialog][aria-label="Jump to"]') : inBox(previousRect) && inBox(currentRect)) continue
+        if (/^(now|\\d+[mhdw])$/.test(element?.textContent ?? '')) continue
         window.shifts.push(element?.getAttribute('aria-label') ?? node?.textContent?.slice(0, 40) ?? 'gone since')
       }
     }
