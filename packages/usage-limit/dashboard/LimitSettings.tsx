@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Input, MAX_SPEND_OFFSET, SettingsRow, SettingsRowShapes, SettingsSection, Slot, useModuleHost, useOpenAgentDown, usePolled } from '@openagt/ui/module'
+import { Input, MAX_SPEND_OFFSET, SettingsRow, SettingsRowShapes, SettingsSection, Slot, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
 import { notSaved, readLine, saveLine, typedLine } from './line.js'
 
 // Settings › Usage limit: where automations stop on every account of this computer, the line the
@@ -17,8 +17,7 @@ export function LimitSettings() {
   const { value: read, reload } = line
   const [error, setError] = useState<string | undefined>()
   const down = useOpenAgentDown()
-  // The line just saved, said until it is changed again.
-  const [saved, setSaved] = useState(false)
+  const { saved, confirm, reset } = useSaved()
 
   // The line as typed, kept until a read made after the save brings it back.
   const [typed, setTyped] = useState<number | undefined>()
@@ -33,19 +32,21 @@ export function LimitSettings() {
   const points = typed ?? read
   const setPoints = (next: number): void => {
     setTyped(next)
-    setSaved(false)
+    reset()
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
       setError(undefined)
-      queue.current = queue.current.then(async () => {
+      const save = async () => {
         // A save that could not even be asked is a save not taken, and the next save still runs.
         const answer = await saveLine(host, next).catch(notSaved)
         if (!answer.ok) {
           setTyped(undefined)
           setError(`The line was not saved: ${answer.error}`)
-        } else setSaved(true)
+        }
         await reload().catch(() => {})
-      })
+        return answer
+      }
+      queue.current = queue.current.then(() => confirm(save()))
     }, SAVE_DELAY_MS)
   }
 
@@ -56,6 +57,7 @@ export function LimitSettings() {
           points !== undefined && (
             <SettingsRow
               label="Line"
+              saved={saved}
               description={`Points from each account’s pace through its week: below 0 automations stop short of it, above 0 they borrow from the days ahead, up to ${MAX_SPEND_OFFSET} either way. The handle on the Usage card moves the same number.`}
               control={
                 <div className="flex items-center gap-2">
@@ -86,11 +88,6 @@ export function LimitSettings() {
           )
         }
       </Slot>
-      {saved && (
-        <p role="status" className="text-xs text-muted-foreground">
-          Saved.
-        </p>
-      )}
       {line.failing && read === undefined && (
         <p role="alert" className="text-xs text-danger">
           The line could not be read.

@@ -38,12 +38,14 @@ test("each installed skill as the project has it; a switch is the project's alon
   fireEvent.click(await screen.findByRole('switch', { name: 'notes' }))
   await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'switchSkill', { name: 'notes', on: true }))
   expect(await screen.findByText('Off in every project, on here')).toBeTruthy()
+  expect(await screen.findByText('Saved')).toBeTruthy()
   expect(stands()).toEqual(['style true', 'notes true'])
   fireEvent.click(screen.getByRole('button', { name: 'Reset notes' }))
   await waitFor(() => expect(call).toHaveBeenLastCalledWith('p1', 'projectSkills', {}))
   expect(call).toHaveBeenCalledWith('p1', 'switchSkill', { name: 'notes', on: false })
   await waitFor(() => expect(screen.queryByText('Off in every project, on here')).toBeNull())
   expect(stands()).toEqual(['style true', 'notes false'])
+  expect(await screen.findByText('Saved')).toBeTruthy()
 })
 
 test("a skill the project's repository has its own of says so: its runs get that one", async () => {

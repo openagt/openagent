@@ -64,7 +64,7 @@ describe('Settings › Usage limit', () => {
     show()
     const line = (await screen.findByLabelText('Line')) as HTMLInputElement
     fireEvent.change(line, { target: { value: '20' } })
-    expect((await screen.findByRole('status')).textContent).toBe('Saved.')
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
     fireEvent.change(line, { target: { value: '21' } })
     expect(screen.queryByRole('status')).toBeNull()
   })
