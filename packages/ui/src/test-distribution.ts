@@ -35,7 +35,7 @@ export const DASHBOARD_PACKAGES: DashboardDistribution = [
   { package: '@openagt/host-claude-web', for: 'computer' },
   { package: '@openagt/usage-limit', for: 'computer' },
   { package: '@openagt/ask', on: true },
-  { package: '@openagt/logs' },
+  { package: '@openagt/logs', on: true },
   { package: '@openagt/tickets' },
   { package: '@openagt/designs' },
   { package: '@openagt/queue' },

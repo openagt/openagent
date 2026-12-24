@@ -7,11 +7,11 @@ import { questionCard } from '../test-utils.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import type { UiChatPartProps } from '../module/index.js'
 
-const onAgent = vi.fn(async () => [] as unknown)
-const onBridgeQuestion = vi.fn(async () => null as unknown)
-const onBridgeEvents = vi.fn(async () => [] as unknown)
-const onBridgeAnswer = vi.fn(async () => null as unknown)
-const onRunCheckout = vi.fn(async () => null as string | null)
+const onAgent = vi.hoisted(() => vi.fn(async () => [] as unknown))
+const onBridgeQuestion = vi.hoisted(() => vi.fn(async () => null as unknown))
+const onBridgeEvents = vi.hoisted(() => vi.fn(async () => [] as unknown))
+const onBridgeAnswer = vi.hoisted(() => vi.fn(async () => null as unknown))
+const onRunCheckout = vi.hoisted(() => vi.fn(async () => null as string | null))
 // The models each agent lists, with what one of them holds: the daemon's read, stubbed here so the
 // context circle has a window to measure against.
 vi.mock('../rpc/agents.js', () => ({

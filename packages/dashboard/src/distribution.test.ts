@@ -8,7 +8,7 @@ import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHande
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, host-claude-web, usage-limit, designs and host-github-actions among those off", async () => {
+test("the distribution's modules load from its own install, the store's and the run pipeline's, and this computer's host is agent-driver's; ask, logs, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, host-claude-web, usage-limit, designs and host-github-actions among those off", async () => {
   const modules = await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION })
   assert.deepEqual(modules?.map(entry => entry.module.name), [
     'store-filesystem',
@@ -38,8 +38,8 @@ test("the distribution's modules load from its own install, the store's and the 
     'github-auto-reply',
     'host-github-actions',
   ])
-  // #2394: ask, the browser's notifications and the tips start on, every other plugin off.
-  assert.deepEqual(modules!.filter(entry => entry.module.plugin && entry.on).map(entry => entry.module.name), ['notifications-browser', 'discover', 'ask'])
+  // #2394: ask, logs, the browser's notifications and the tips start on, every other plugin off.
+  assert.deepEqual(modules!.filter(entry => entry.module.plugin && entry.on).map(entry => entry.module.name), ['notifications-browser', 'discover', 'ask', 'logs'])
   assert.equal(modules!.find(entry => entry.module.name === 'safe')?.module.plugin?.scope, 'computer', "safe is kept per computer: its switches and its VM are this computer's")
   assert.equal(modules!.find(entry => entry.module.name === 'notifications-command')?.module.plugin?.scope, 'computer', 'notifications-command is kept per computer')
   assert.equal(modules!.find(entry => entry.module.name === 'notifications-browser')?.module.plugin?.scope, 'person', 'notifications-browser is kept per person')

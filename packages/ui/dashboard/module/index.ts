@@ -257,10 +257,10 @@ export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape, type SlotRead }
 export { PartDescription } from '../components/PartDescription.js'
 export { Input } from '../components/ui/input.js'
 export { GaugeFace } from '../components/ui/gauge.js'
-export { cn } from '../lib/utils.js'
-export { PR_MARKS, partPrs, prStateOf, type PrState } from '../lib/pr-marks.js'
+export { capitalized, cn } from '../lib/utils.js'
+export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
-export { runWord, runSaid, runTone, runLineTone, runState } from '../lib/run-words.js'
+export { runWord, runSaid, runTone, runLineTone, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
 // What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
 export { waitingTone } from '../components/WaitingList.js'
 export { RunMark } from '../components/RunMark.js'
@@ -308,6 +308,7 @@ export {
   MENU_BODY_CLASS,
   MENU_ITEM_CLASS,
   MENU_POPUP_CLASS,
+  MENU_SURFACE_CLASS,
   MENU_TRIGGER_OPEN_CLASS,
   PICKER_SEARCH_CLASS,
 } from '../components/ui/dropdown-menu.js'
@@ -367,17 +368,30 @@ export { FilePicture, ImageViewer } from '../components/ImageTiles.js'
 export { StartAgentButton, StartAgentPress, type StartMenuItem } from '../components/StartAgentButton.js'
 export { ButtonGroup, ButtonGroupSeparator } from '../components/ui/button-group.js'
 export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, type LinkTargets } from '../components/LinkActions.js'
-export { PersonMark, personName } from '../components/PersonMark.js'
+export { PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
 export { WaitingList, holdsBack } from '../components/WaitingList.js'
 export { useWaiting, type WaitingRead } from '../lib/use-waiting.js'
+// The sessions the shell read, and what a row of one is drawn with (the logs module's: the sidebar's Log and the Logs page).
+export { useSessions, type ListedSession, type SessionsRead } from '../lib/sessions.js'
+export { SessionRowMenu, type MenuAt } from '../components/SessionMenu.js'
+export { readSessionMenuAhead } from '../lib/session-menu-facts.js'
+export { readAgentLogAhead } from '../lib/agent-log.js'
+export { usePinnedRuns } from '../lib/pinned-runs.js'
+export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/preferences.js'
+export type { AgentMeta, Preferences } from '../../src/index.js'
+export { agentLabel, awaitingName } from '../lib/agent-label.js'
+export { RevealedTitle } from '../components/RevealedTitle.js'
+export { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuItem } from '../components/ui/sidebar.js'
+export { HOST_ICON } from '../components/RunOnMenu.js'
+export { hostOf, useRunHosts } from '../lib/run-hosts.js'
 export { usePeople, personSaid } from '../lib/use-people.js'
 export { runName } from '../../src/client.js'
 export { DiffersNote, SettingsFoot, SettingsItem, SettingsItems, SettingsSection, SettingsRow, SettingsRowShapes, SettingsSelectRow, ToggleRow, type SettingsOption } from '../components/SettingsRows.js'
 export { Avatar } from '../components/PersonMenu.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
-export { AgentRanOn } from '../components/RanOn.js'
+export { AgentRanOn, RanOn } from '../components/RanOn.js'
 // A web address in a sentence, as GitHub links one: the punctuation that ends the sentence stays out of it.
 export { addressIn, splitAtAddresses } from '../lib/web-address.js'
 // A "Send as" select of OpenAgent's accounts at a host (`RpcHost.accounts`).
@@ -392,11 +406,11 @@ export { AlertDialog } from '@base-ui/react/alert-dialog'
 export { FixPress, useAttentionFixes } from '../components/Attention.js'
 // A line across the window's top, as an `app.banner` draws it.
 export { TopStrip } from '../components/TopStrip.js'
-export { useCodingAgents, type CodingAgent } from '../lib/agents.js'
+export { agentOf, modelName, useAgents, useCodingAgents, useNamesRuns, type CodingAgent } from '../lib/agents.js'
 export { effortLabel } from '../lib/effort.js'
 export { FocusHome } from '../lib/focus-home.js'
 export { MAX_SPEND_OFFSET } from '@openagt/hooks/ui'
-export { formatRelative, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
+export { formatRelative, formatSince, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
 export { useNarrow } from '../lib/use-narrow.js'
 export { useIsMobile, useIsNarrow, isMobileScreen } from '../lib/use-mobile.js'
 export { Waiting } from '../components/Waiting.js'

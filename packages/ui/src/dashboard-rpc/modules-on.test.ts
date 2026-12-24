@@ -33,19 +33,19 @@ test("the modules on: with no project, the plugins every project has; in a proje
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
     // github's skill is a session's with no project too: it works on GitHub in its copies of repos.
-    assert.deepEqual(await choices(SESSIONS_ID), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }] }, 'ask starts on')
+    assert.deepEqual(await choices(SESSIONS_ID), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }] }, 'ask and logs start on')
     const every = (await choices(SESSIONS_ID, { every: true })) as { plugins: { name: string }[] }
     assert.ok(every.plugins.some(plugin => plugin.name === 'tickets'), 'every plugin a run gets something from, off ones too')
     assert.equal(every.plugins.some(plugin => plugin.name === 'notifications-browser'), false, 'not one a run gets nothing from')
 
-    // A project on GitHub, with tickets on: github's skill is every run's there, tickets' a pick beside ask's.
+    // A project on GitHub, with tickets on: github's skill is every run's there, tickets' a pick beside ask's and logs'.
     const shop = join(dir, 'shop')
     await mkdir(shop)
     execFileSync('git', ['init', '-q'], { cwd: shop })
     execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:o/shop.git'], { cwd: shop })
     await (await distributionSettings()).set(PROJECTS, [{ id: projectId(shop), path: shop, addedAt: '2026-09-19T00:00:00.000Z' }])
     await (await distributionHooks()).setEnabled('tickets', true, await projectRefAt(projectId(shop), shop))
-    assert.deepEqual(await choices(projectId(shop)), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on'] }] })
+    assert.deepEqual(await choices(projectId(shop)), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on'] }] })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous

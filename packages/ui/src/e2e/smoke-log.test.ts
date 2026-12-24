@@ -7,9 +7,9 @@ import type { Demo } from './demo.js'
 import { needsChrome, smoke } from './smoke.js'
 
 // The sidebar's Log in a real browser (smoke.ts): it shows its last 25 runs, and the next ones as it
-// is scrolled to its end. Laid out and scrolled, which jsdom does not do.
+// is scrolled to its end, and the Logs page lists the same runs. Laid out and scrolled, which jsdom does not do.
 
-const { demo, flow } = smoke()
+const { demo, flow, start, runIn } = smoke()
 
 const RUNS = 90
 
@@ -66,5 +66,34 @@ test("the sidebar's Log shows its last 25 runs, and 25 more each time it is scro
     await page.setViewportSize({ width: 1280, height: 1800 })
     await page.reload()
     await shows(page, 50)
+  })
+})
+
+/** The addresses of the runs a list links to, once it is scrolled until it has `count` of them; no more come after. */
+async function linked(page: Page, list: string, count: number): Promise<string[]> {
+  const runs = () => page.evaluate<string[]>(`[...new Set([...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('href')).filter(href => /T\\d\\d-\\d\\d-\\d\\d-\\d{3}Z(\\?all)?$/.test(href)))].sort()`)
+  for (let tries = 0; tries < 100 && (await runs()).length < count; tries++) {
+    await page.evaluate(`document.querySelector('${list} [data-log-end]')?.scrollIntoView()`)
+    await page.waitForTimeout(100)
+  }
+  await page.waitForTimeout(300)
+  return runs()
+}
+
+test('the Logs page lists the runs of the sidebar\'s Log, one project\'s and every project\'s; one that asks a question stays in its place in both, marked, and the Overview lists it', needsChrome, async () => {
+  await flow('one-list', async page => {
+    const prompt = 'ask which colour the login page should be'
+    await start(page, prompt)
+    await runIn(prompt, ['waiting'])
+    for (const [address, all] of [[`${demo().url}/${demo().project.id}/logs`, false], [`${demo().url}/logs`, true]] as const) {
+      await page.goto(address)
+      const inLog = await linked(page, '[data-rail-part="log"]', RUNS + 1)
+      assert.equal(inLog.length, RUNS + 1, 'the Log has every run')
+      assert.deepEqual(await linked(page, 'main', RUNS + 1), inLog, all ? "every project's" : "the project's")
+      assert.equal(await page.locator('[data-slot="sidebar"]').getByText('Waiting on human').count(), 0)
+      for (const list of ['[data-rail-part="log"]', 'main']) assert.equal(await page.locator(`${list} [aria-label="Needs answer"], ${list} :text-is("Needs answer")`).count() > 0, true, `${list} marks what waits`)
+    }
+    await page.goto(demo().url)
+    await page.getByRole('region', { name: 'Waiting on human' }).getByRole('link', { name: /^Needs answer/ }).first().waitFor()
   })
 })
