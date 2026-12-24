@@ -238,7 +238,7 @@ const over = (card: RunCard): boolean => card.status === 'done' || card.status =
 /**
  * The agents github-auto-reply assigns to issues (`issue.assignedAgents`): each run of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
- * it writes the issue's ticket, so a module that keeps work by issue leaves it to that session (#2610).
+ * any other plugin names it, so a plugin that keeps work by issue leaves it to that session (#2610).
  */
 export function runsOnIssues(cards: readonly RunCard[]): AssignedAgents[] {
   const by = new Map<string, string[]>()
