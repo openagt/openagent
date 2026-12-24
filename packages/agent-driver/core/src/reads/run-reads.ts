@@ -276,6 +276,8 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     host: at.deps.host,
     status,
     startedAt: card.startedAt,
+    // A record from before the date was kept says when the run last went running.
+    promptedAt: card.promptedAt ?? card.turnStartedAt ?? card.startedAt,
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(card.title !== undefined ? { title: card.title } : {}),
     ...(card.caller?.['naming'] === true ? { naming: true as const } : {}),

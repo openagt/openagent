@@ -45,6 +45,8 @@ export interface RunCard {
    * from its inbox are one with it: its record says running all along.
    */
   turnStartedAt?: string
+  /** ISO timestamp: when the agent was last prompted, a message it got while it worked too. */
+  promptedAt?: string
   status: RunStatus
   /** What the agent was asked to do. */
   intent?: string
@@ -176,7 +178,7 @@ export function personDir(email: string | undefined): string {
 }
 
 /** The fields this package knows; every other field on a card is the writer's and passes through. */
-const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'backgroundSince', 'caller', 'projectDir']
+const OWN_FIELDS: readonly string[] = ['id', 'startedAt', 'endedAt', 'turnStartedAt', 'promptedAt', 'status', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'pr', 'cost', 'contextTokens', 'contextWindow', 'backgroundSince', 'caller', 'projectDir']
 
 /**
  * A card read back from its file: the package's fields, each kept only when it has the right
@@ -198,7 +200,7 @@ export function parseRunCard(json: string): RunCard | undefined {
   const r = raw as Record<string, unknown>
   if (typeof r['id'] !== 'string' || !isRunId(r['id']) || typeof r['startedAt'] !== 'string' || !isStatus(r['status'])) return undefined
   const card: RunCard = { id: r['id'], startedAt: r['startedAt'], status: r['status'] }
-  for (const key of ['endedAt', 'turnStartedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'backgroundSince', 'projectDir'] as const) {
+  for (const key of ['endedAt', 'turnStartedAt', 'promptedAt', 'intent', 'title', 'driver', 'model', 'effort', 'account', 'branch', 'backgroundSince', 'projectDir'] as const) {
     if (typeof r[key] === 'string') card[key] = r[key]
   }
   if (typeof r['cost'] === 'number') card.cost = r['cost']
@@ -219,8 +221,8 @@ export function parseRunCard(json: string): RunCard | undefined {
  * pretty, one trailing newline.
  */
 export function formatRunCard(card: RunCard): string {
-  const { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, caller, ...theirs } = card
-  const ordered = { id, startedAt, endedAt, turnStartedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, ...theirs, caller }
+  const { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, caller, ...theirs } = card
+  const ordered = { id, startedAt, endedAt, turnStartedAt, promptedAt, status, intent, title, driver, model, effort, account, branch, pr, cost, contextTokens, contextWindow, backgroundSince, projectDir, ...theirs, caller }
   return JSON.stringify(ordered, null, 2) + '\n'
 }
 

@@ -20,11 +20,11 @@ function chipWord(state: string): string {
 /** How a row stands: by the rule of every list of runs ({@link runState}), given what waits on the person for its run. */
 type Standing = ReturnType<typeof runState>
 
-/** The runs in order, cut into their days, each day with what its runs cost together. */
+/** The runs in order, cut into the days of their last prompts, each day with what its runs cost together. */
 export function byDay<R extends { agent: AgentMeta }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
   const days: { day: string; rows: R[]; cost: number }[] = []
   for (const row of rows) {
-    const day = formatDay(row.agent.startedAt, now)
+    const day = formatDay(row.agent.promptedAt, now)
     const last = days[days.length - 1]
     if (last?.day === day) last.rows.push(row)
     else days.push({ day, rows: [row], cost: 0 })
@@ -41,7 +41,7 @@ function took(agent: AgentMeta, { state }: Standing): string | undefined {
   return agent.endedAt && ENDED.includes(state) ? formatDuration(Date.parse(agent.endedAt) - Date.parse(agent.startedAt)) : undefined
 }
 
-/** The time of day a run started, its day being the heading's. */
+/** The time of day a run was last prompted, its day being the heading's. */
 function clock(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 }
@@ -80,7 +80,7 @@ type Row = ListedSession & { standing: Standing; need: ReturnType<ReturnType<typ
 
 /**
  * The Logs page: the sessions of the sidebar's Log, the project picked's or every one's, with more
- * said of each: newest first, in days, each day with what it cost, the ones the person pinned in
+ * said of each: the last prompted first, in days, each day with what it cost, the ones the person pinned in
  * their place among them. It draws the sessions the shell read (`useSessions`), and asks for older
  * ones as it is scrolled to its end. A chip shows one state, kept in the query
  * (`/logs?status=waiting`). A row opens the run's own page in the dashboard.
@@ -89,7 +89,7 @@ export function LogsPage() {
   const host = useModuleHost()
   const { projectId: scope, sessions, state, reach, readTo } = useSessions()
   const needs = useNeeds()
-  const rows: Row[] = sortRuns(sessions, 'created').map(session => {
+  const rows: Row[] = sortRuns(sessions, 'prompted').map(session => {
     const need = needs.get(sessionKey(session.projectId, session.agent.id))
     return { ...session, need, standing: runState({ ...session.agent, merged: session.agent.prState === 'merged' }, need) }
   })
@@ -139,8 +139,8 @@ export function LogsPage() {
   return (
     <Page
       title="Logs"
-      // While older ones are left to read, what the chips count is said to be the newest alone.
-      description={`${whole || state === 'unknown' ? 'Every session' : `The newest ${rows.length} sessions`} ${many ? 'on this computer' : 'of this project'}, newest first${whole || state === 'unknown' ? '' : ', and older ones as you scroll'}.`}
+      // While older ones are left to read, what the chips count is said to be of those alone.
+      description={whole || state === 'unknown' ? `Every session ${many ? 'on this computer' : 'of this project'}, the last prompted first.` : `The ${rows.length} sessions last prompted ${many ? 'on this computer' : 'in this project'}, and older ones as you scroll.`}
       // While the runs are read, the chips' track holds its place, and the list waits as a day of runs.
       bar={state === 'unknown' ? <Skeleton className="h-8 w-72 rounded-lg max-md:h-11" /> : <FilterChips chips={counts} total={rows.length} picked={status} onPick={pick} />}
     >
@@ -158,7 +158,7 @@ export function LogsPage() {
             {rows.length === 0 && state === 'fresh' && <Empty title="No sessions yet.">A session is listed here from the moment its agent starts.</Empty>}
             {/* A day is a panel of its runs. A row: its mark, its name over how it stands, then on the name's line at
                 its right whose it is, the agent that ran it and its pull request, each in a column that stands in one
-                place down the page (a column no run has a value for is not drawn), and when it started. A narrow screen
+                place down the page (a column no run has a value for is not drawn), and when it was last prompted. A narrow screen
                 leaves the agent out, a phone all but the time. */}
             {days.length > 0 && (
               <PanelGroups className="gap-y-8">
@@ -184,7 +184,7 @@ export function LogsPage() {
                           meta={[
                             <span className={tone ?? runLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
                             // On a phone the time stands in the line, so the name has the row's width and the row keeps its two lines.
-                            phone && <span title={formatDateTime(agent.startedAt)}>{clock(agent.startedAt)}</span>,
+                            phone && <span title={formatDateTime(agent.promptedAt)}>{clock(agent.promptedAt)}</span>,
                             // What its work still needs before it leaves this machine.
                             leftOf(need),
                             // The sidebar lists it under "Pinned"; here it stands in its place.
@@ -225,8 +225,8 @@ export function LogsPage() {
                           }
                           fact={
                             phone ? undefined : (
-                              <span className="tabular-nums whitespace-nowrap" title={formatDateTime(agent.startedAt)}>
-                                {clock(agent.startedAt)}
+                              <span className="tabular-nums whitespace-nowrap" title={formatDateTime(agent.promptedAt)}>
+                                {clock(agent.promptedAt)}
                               </span>
                             )
                           }

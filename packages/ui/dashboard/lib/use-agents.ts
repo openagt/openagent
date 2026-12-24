@@ -66,7 +66,7 @@ export function useAgents(projectId: string | null, starting: string | null = nu
     NO_AGENTS,
     pace,
     [projectId, open],
-    projectId ? { remember: `agents-v3:${projectId}`, stored: true } : undefined,
+    projectId ? { remember: `agents-v4:${projectId}`, stored: true } : undefined,
     runsAgain(projectId ?? undefined),
   )
   const agents = useMemo(() => {
@@ -101,7 +101,7 @@ function withOwn({ intent: _intent, resumeCommand: _resume, options: _options, .
 /** Stable initial for the cross-project recents poll, so it does not churn on every render. */
 const NO_RECENTS: Recents = { limit: 0, agents: [] }
 
-/** The pooled runs as read, and how many of the newest were asked for. */
+/** The pooled runs as read, and how many of the last prompted were asked for. */
 interface Recents {
   limit: number
   agents: RecentAgent[]
@@ -112,13 +112,13 @@ interface Recents {
  * while `shown`, since a picked project's own agents carry its rail. Every ten seconds, but a run
  * just started (`started`) is read every second until its row and its name are in, as a project's
  * own list reads it: the name is the first thing a person waits on. Only for a run just started:
- * one that never shows in that list is not read for again each time the list is shown. The newest
- * `limit` are read, every one at work and the ones the person pinned (`pinned`, by id); what was read stays while more are.
- * `reach`: how many of the newest are in; Infinity once every one is.
+ * one that never shows in that list is not read for again each time the list is shown. The `limit`
+ * last prompted are read, every one at work and the ones the person pinned (`pinned`, by id); what was read stays while more are.
+ * `reach`: how many of the last prompted are in; Infinity once every one is.
  */
 export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }, limit: number, pinned: readonly string[]): { recentAgents: RecentAgent[]; reach: number; reload: () => Promise<void>; state: ReadState } {
   const [pace, waitFor] = useStartPace(1000, useRunsPace(10_000))
-  const { value: read, reload, state } = usePolled<Recents>(shown ? () => onRecentAgents(limit, [...pinned]).then(agents => ({ limit, agents })) : null, NO_RECENTS, pace, [shown, limit, pinned.join()], { remember: 'recent-agents-v3', stored: true }, runsAgain(undefined))
+  const { value: read, reload, state } = usePolled<Recents>(shown ? () => onRecentAgents(limit, [...pinned]).then(agents => ({ limit, agents })) : null, NO_RECENTS, pace, [shown, limit, pinned.join()], { remember: 'recent-agents-v4', stored: true }, runsAgain(undefined))
   const recentAgents = read.agents
   const naming = useNamesRuns()
   const row = started.id === null ? undefined : recentAgents.find(recent => recent.agent.id === started.id && recent.projectId === started.projectId)

@@ -19,11 +19,11 @@ import { nodeFs } from './node-fs.js'
  */
 export interface Preferences {
   /**
-   * How the sidebar orders its list of runs: `created` (newest started first), `updated` (the one
-   * that last did something first, as Claude Code's list does by default) or `name`. **Absent =
-   * `created`**: a run keeps its place while a person talks to it.
+   * How the sidebar orders its list of runs: `prompted` (the one last prompted first, whoever or
+   * whatever sent it), `created` (newest started first), `updated` (the one that last did something
+   * first) or `name`. **Absent = `prompted`**.
    */
-  recentsSort?: 'created' | 'updated' | 'name'
+  recentsSort?: 'prompted' | 'created' | 'updated' | 'name'
   /**
    * What a row of the sidebar's list shows beside the run's name and age: whose run it is
    * (`recentsPerson`) and which coding agent ran it (`recentsAgent`). **Absent = neither**: the
@@ -34,9 +34,9 @@ export interface Preferences {
   /**
    * What the sidebar's list is grouped by, each group under its own line: how the runs stand
    * (`state`: working, then done), their `project`, or the `day` they are ordered by; `none` is one
-   * list. **Absent = `state`**.
+   * list. **Absent = `none`**.
    */
-  recentsGroup?: 'state' | 'none' | 'project' | 'day'
+  recentsGroup?: 'none' | 'state' | 'project' | 'day'
   /** The sessions the person pinned, by their runs' ids, in the order they pinned them, the last {@link PINNED_MOST}: the sidebar lists them under "Pinned". Written one at a time (`PreferencesStore.pin`). Absent = none. */
   pinnedRuns?: string[]
   /**
@@ -186,10 +186,10 @@ function sanitizePreferences(value: unknown): Preferences {
   if (isFont(input['font']) && input['font'] !== 'ibm-plex-sans') preferences.font = input['font']
   if (isCodeFont(input['codeFont']) && input['codeFont'] !== 'jetbrains-mono') preferences.codeFont = input['codeFont']
   if (isDocumentFont(input['documentFont']) && input['documentFont'] !== 'source-serif-4') preferences.documentFont = input['documentFont']
-  // `recentsSort` is constrained to the known set; the default, `created`, is stored as nothing.
-  if (input['recentsSort'] === 'updated' || input['recentsSort'] === 'name') preferences.recentsSort = input['recentsSort']
-  // How the list is grouped: constrained to the known set; the default, how they stand, is stored as nothing.
-  if (input['recentsGroup'] === 'none' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
+  // `recentsSort` is constrained to the known set; the default, `prompted`, is stored as nothing.
+  if (input['recentsSort'] === 'created' || input['recentsSort'] === 'updated' || input['recentsSort'] === 'name') preferences.recentsSort = input['recentsSort']
+  // How the list is grouped: constrained to the known set; the default, one list, is stored as nothing.
+  if (input['recentsGroup'] === 'state' || input['recentsGroup'] === 'project' || input['recentsGroup'] === 'day') preferences.recentsGroup = input['recentsGroup']
   // The pinned sessions, each once; none is stored as nothing.
   if (Array.isArray(input['pinnedRuns'])) {
     const pinned = new Set(input['pinnedRuns'].filter((id): id is string => typeof id === 'string' && isRunId(id)))

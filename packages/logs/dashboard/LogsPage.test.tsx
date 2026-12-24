@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 /** A run started `ago` ms ago, done unless said otherwise. */
-const run = (id: string, ago: number, over: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: at(now - ago), updatedAt: at(now - ago), ...over })
+const run = (id: string, ago: number, over: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: at(now - ago), promptedAt: at(now - ago), updatedAt: at(now - ago), ...over })
 /** Runs of the project p1. */
 const ofAlpha = (...agents: AgentMeta[]): ListedSession[] => agents.map(agent => ({ projectId: 'p1', projectName: 'alpha', agent }))
 const needs = (id: string, words: string, detail: string, mark: WaitingItem['mark']) => ({ kind: 'waiting', module: 'some', scope: 'run', run: id, id: `${mark}:${id}`, words, detail, mark, projectId: 'p1', projectName: 'alpha' }) as WaitingItem
@@ -39,7 +39,7 @@ const needs = (id: string, words: string, detail: string, mark: WaitingItem['mar
 const inShell = (sessions: ListedSession[], { waiting = [], ...read }: Partial<SessionsRead> & { waiting?: WaitingItem[] } = {}, drawn = <LogsPage />) => (
   <ModuleHostContext.Provider value={host}>
     <WaitingContext.Provider value={{ items: waiting, state: 'fresh', all: { items: waiting, whole: [] } }}>
-      <SessionsContext.Provider value={{ projectId: null, sessions, state: 'fresh', reach: Infinity, readTo: () => {}, ...read }}>{drawn}</SessionsContext.Provider>
+      <SessionsContext.Provider value={{ projectId: null, sessions, state: 'fresh', reach: Infinity, readTo: () => {}, open: null, starting: null, deleted: () => {}, ...read }}>{drawn}</SessionsContext.Provider>
     </WaitingContext.Provider>
   </ModuleHostContext.Provider>
 )
@@ -61,7 +61,7 @@ describe("the sidebar's Log and the page list the same sessions (#2996)", () => 
     { projectId: 'session', projectName: '', agent: run('s1', 4000, { title: 'Of no project' }) },
     { projectId: 'session', projectName: '', agent: run('s2', 5000, { title: 'With a copy', under: [{ id: 'p1', name: 'alpha' }] }) },
   ]
-  const sidebar = <SidebarLog open={null} starting={null} hrefOf={(projectId, id) => `/${projectId}/${id}`} onOpen={() => {}} onDeleted={() => {}} />
+  const sidebar = <SidebarLog />
   const linked = () => new Set(screen.getAllByRole('link').map(link => link.getAttribute('href')))
 
   test.each([
@@ -84,12 +84,20 @@ describe("the sidebar's Log and the page list the same sessions (#2996)", () => 
   })
 })
 
+test('a session stands at its last prompt, whoever sent it: an old one prompted again is first, under that day and at that time', () => {
+  const again = { ...run('r1', 3 * 24 * HOUR, { title: 'Prompted again' }), promptedAt: at(now) }
+  render(inShell(ofAlpha(run('r2', 24 * HOUR, { title: 'Started later' }), again)))
+  expect(screen.getAllByRole('heading', { level: 2 })[0]!.textContent).toBe('Today')
+  expect(screen.getAllByRole('listitem').map(item => within(item).getAllByRole('link')[0]!.textContent)).toEqual(['Prompted again', 'Started later'])
+  expect(row('Prompted again').textContent).toContain(new Date(at(now)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))
+})
+
 test('the runs cut by day, each day with what its runs cost; a run by its name, what it was asked under the pointer, how long it took; a chip shows one status', () => {
   const page = inShell(
     ofAlpha(
       run('r1', 1000, { endedAt: at(now), title: 'Login page', intent: 'make the login page', cost: 0.5 }),
       run('r2', 2000, { status: 'failed', intent: 'break it', cost: 0.25 }),
-      { ...run('r3', 0, { intent: 'yesterday work', cost: 1 }), startedAt: at(noon - 24 * HOUR), endedAt: at(noon - 24 * HOUR + 120_000) },
+      { ...run('r3', 0, { intent: 'yesterday work', cost: 1 }), startedAt: at(noon - 24 * HOUR), promptedAt: at(noon - 24 * HOUR), endedAt: at(noon - 24 * HOUR + 120_000) },
     ),
   )
   const { unmount } = render(page)
@@ -271,14 +279,14 @@ describe('scrolled to its end', () => {
     const readTo = vi.fn()
     const { rerender, unmount } = render(inShell(runs(50), { reach: 50, readTo }))
     expect([drawn(), readTo.mock.calls]).toEqual([50, [[50]]])
-    expect(screen.getByText('The newest 50 sessions on this computer, newest first, and older ones as you scroll.')).toBeTruthy()
+    expect(screen.getByText('The 50 sessions last prompted on this computer, and older ones as you scroll.')).toBeTruthy()
     toEnd()
     expect(readTo).toHaveBeenLastCalledWith(100)
     // They are not in yet: the end, still in view, asks for no more meanwhile.
     expect(watching).toHaveLength(0)
     rerender(inShell(runs(80), { reach: Infinity, readTo }))
     expect(drawn()).toBe(80)
-    expect(screen.getByText('Every session on this computer, newest first.')).toBeTruthy()
+    expect(screen.getByText('Every session on this computer, the last prompted first.')).toBeTruthy()
     expect(document.querySelector('[data-log-end]')).toBeNull()
     unmount()
     expect(readTo).toHaveBeenLastCalledWith(0)

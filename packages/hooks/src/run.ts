@@ -473,6 +473,8 @@ export interface RunSummary {
   host: string
   status: RunStatus
   startedAt: string
+  /** When its agent was last prompted, whoever or whatever sent it (a person, the scheduler, a module), a message it got while it worked too; its start, for a host that says none. */
+  promptedAt?: string
   endedAt?: string
   /** Its short name, once something named it. */
   title?: string

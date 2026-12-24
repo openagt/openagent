@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useContext, useEffect, useRef, useState, type ComponentType, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { ArrowLeft, Plus, LayoutDashboard, Blocks, ChevronDown, Settings } from 'lucide-react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
-import { PROJECT_SETTINGS, type UiSessionsProps } from '../module/index.js'
+import { PROJECT_SETTINGS } from '../module/index.js'
 import { buttonVariants } from './ui/button.js'
 import { inPlace } from '../lib/in-place.js'
 import { formatRoute, type Route } from '../lib/route.js'
 import { NO_PROJECTS, SESSIONS_ID } from '../../src/project-address.js'
 import { cn } from '../lib/utils.js'
-import { SessionsContext, type SessionsRead } from '../lib/sessions.js'
+import { SessionsContext, type ColumnSessions, type SessionsRead } from '../lib/sessions.js'
+import { HostServicesContext, INERT_HOST_SERVICES, useSteadyServices } from '../lib/host-services.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent } from './ui/dropdown-menu.js'
@@ -31,7 +32,7 @@ import { HideSidebarButton } from './SidebarToggle.js'
 // every route, so the home/Overview and a session page share the exact same left column instead of
 // the rail vanishing the moment no project is selected. "New" is the permanent home/launcher —
 // selecting it shows the page's question over the Start form (ProjectHome), and it is never consumed by an agent. Below
-// it sit the modules' pages, then the list of sessions: a module's (`app.sessions`, the logs module's),
+// it sit the modules' pages, then the modules' parts (`app.sidebar`: the logs module's list of sessions),
 // given the sessions the shell read, of the project the select at the top names (#1513) or of every
 // project, so the list and the main pane go by one read. `started` seeds an optimistic "starting…"
 // row once a start reports its run, until that run's real card lands.
@@ -68,7 +69,6 @@ export function AgentHistory({
   selectedAgentId,
   notFound = false,
   onOpenSession = () => {},
-  onDeleted = () => {},
   projects = [],
   onNewAgentInProject = () => {},
   started = null,
@@ -105,7 +105,7 @@ export function AgentHistory({
   /** The Overview's address, which keeps the picked project. */
   homeHref?: string
   /** The sessions of the project the column shows, or of every project. */
-  sessions: SessionsRead
+  sessions: ColumnSessions
   selectedAgentId: string | null
   /** The address names no project, session or page: nothing in the list is the page shown. */
   notFound?: boolean
@@ -145,8 +145,6 @@ export function AgentHistory({
   peeking?: boolean
   /** With the sidebar hidden, the pointer rests on Home's press, a project's or Settings', or left the rail and the column (undefined). */
   onPeek?: (peek: Peek | undefined) => void
-  /** Told after a session is deleted from its row's menu, so the shell can leave its page and read the lists again. */
-  onDeleted?: (projectId: string, agentId: string) => void
   /** Every registered project, so "New" knows whether to add one, start in the only one, or pick. */
   projects?: ProjectSummary[]
   /** Start a new session in a project (its launcher). */
@@ -208,10 +206,11 @@ export function AgentHistory({
     return () => clearTimeout(timer)
   }, [optimistic])
 
-  // The list of sessions, a module's (`app.sessions`): where it is on in the project shown, or, with every one shown, in any.
+  // The modules' parts under the pages (`app.sidebar`, the logs module's list of sessions): where they are on in the project shown, or, with every one shown, in any.
   const { loaded: modulesLoaded } = useMountedModules()
-  const [sessionList] = useViewsAt('app.sessions', scope ?? undefined)
-  const listProps: UiSessionsProps = {
+  const parts = useViewsAt('app.sidebar', scope ?? undefined)
+  const listed: SessionsRead = {
+    ...sessions,
     open: projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null,
     // `landed` is checked here as well as in its effect so the stand-in and the real row are never
     // painted together for a frame while the effect is still queued.
@@ -219,10 +218,13 @@ export function AgentHistory({
       optimistic !== null && !landed
         ? { projectId: optimistic.projectId, agentId: optimistic.id, intent: optimistic.intent, ...(optimistic.projectName !== undefined ? { projectName: optimistic.projectName } : {}), open: optimistic.id === selectedAgentId }
         : null,
-    hrefOf: (inProject, id) => hrefOf({ projectId: inProject, agentId: id }),
-    onOpen: leave(onOpenSession),
-    onDeleted,
   }
+  // A session opened from a part opens as any row of the column does: in the column's project, a phone's sheet shut.
+  const partServices = useSteadyServices({
+    ...(useContext(HostServicesContext) ?? INERT_HOST_SERVICES),
+    openAgent: leave(onOpenSession),
+    agentHref: (inProject, id) => hrefOf({ projectId: inProject, agentId: id }),
+  })
 
   // New is the active view when a project is open on its launcher (its "New" / Start-a-session
   // screen: a project selected, no run picked, not following a live one). On the Overview that role
@@ -399,17 +401,19 @@ export function AgentHistory({
               {/* What stands under the modules' rows waits while they are not known, so nothing moves. */}
               <Slot of={modulePages} shape={null}>
                 {() => (
-                  // The module that draws the list is imported after the page's first frame: its rows' room is held until then.
-                  <Slot of={{ state: sessionList || modulesLoaded ? 'fresh' : 'unknown', value: sessionList }} shape={<ListShape />}>
-                    {list =>
-                      list && (
-                        <SessionsContext.Provider value={sessions}>
-                          <ModuleSlot package={list.package} label="list of sessions">
-                            <list.View {...listProps} />
-                          </ModuleSlot>
-                        </SessionsContext.Provider>
-                      )
-                    }
+                  // The modules that draw the parts are imported after the page's first frame: the list's room is held until then.
+                  <Slot of={{ state: parts.length > 0 || modulesLoaded ? 'fresh' : 'unknown', value: parts }} shape={<ListShape />}>
+                    {parts => (
+                      <SessionsContext.Provider value={listed}>
+                        <HostServicesContext.Provider value={partServices}>
+                          {parts.map(({ package: of, id, View }) => (
+                            <ModuleSlot key={`${of}/${id}`} package={of} label="sidebar part">
+                              <View />
+                            </ModuleSlot>
+                          ))}
+                        </HostServicesContext.Provider>
+                      </SessionsContext.Provider>
+                    )}
                   </Slot>
                 )}
               </Slot>
