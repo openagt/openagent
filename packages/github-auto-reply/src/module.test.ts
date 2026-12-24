@@ -206,3 +206,14 @@ test("a conflict or a red check being fixed is said on the pull request in one c
   assert.match(FIX_COMMENT_ASK, /One you cannot fix: that line says what is stuck and that it is left for a person\./)
   assert.match(skill, /never an edit of an earlier one[^\n]*The one exception is the comment you say a fix of a conflict or a red check in/)
 })
+
+test("it answers who is assigned to an issue with its runs started for one at work; a project whose runs it cannot read, with none", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'reply-assigned-'))
+  try {
+    const project: ProjectRef = { id: 'p', name: 'p', dir }
+    assert.deepEqual(await replies.hooks['issue.assignedAgents']!({ project }), [])
+    assert.deepEqual(await replies.hooks['issue.assignedAgents']!({ project: { ...project, dir: join(dir, 'gone') } }), [])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})

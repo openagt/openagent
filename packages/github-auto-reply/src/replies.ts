@@ -155,15 +155,14 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   Tickets names who claimed its ticket), one that commented on it (its comment's first line links its
  *   session), one whose pull request closes it (#2861: the session asked Rom a question there, and
  *   Rom answered with no call; #2925: a follow-up 12 minutes after the issue was closed went to
- *   nobody); a call naming no account goes to it too, rather than to a new run. The look keeps which run works on each open issue ({@link workingOn}): update-tickets
- *   leaves such an issue to its run (`issues.ts`), and handles one no run works on.
+ *   nobody); a call naming no account goes to it too, rather than to a new run.
  *   Else it goes to the run that opened the thread, which its log tells (`opener.ts`; #3035: "If agent
  *   A opens ticket T, shouldn't A listen to all T comments?"), else to the last one started for it, else
  *   to one that wrote there. With none found, a new run takes over a thread one of OpenAgent's accounts
  *   opened, or wrote on and still open: a closed one it only wrote on starts none ("done", written as
  *   someone closes an issue, asks nothing). Not when a session of another machine is linked there, which
  *   hears it, nor for words over a day old ({@link LOST_MS}). A run that only opened an issue does not
- *   work on it: update-tickets still makes its ticket.
+ *   work on it.
  * Every comment is a row of the inbox (`inbox.ts`, #3044) before any of this is decided, and stays there until a run has it and
  * it has its 👀, or it is for no agent, and why ({@link undecided}). So what is new for a run is what no run has, on a thread the
  * run took part in when it was written, though the run's window began after it (#3040): a comment written a moment before a
@@ -250,8 +249,6 @@ interface Looked {
   discussionsOn?: true
   /** The 👀 someone else put on a call before a run of this machine was started for it ({@link takenElsewhere}), as `<id> <login>`: a call the account its run would work as took is never asked again. */
   elsewhere?: string[]
-  /** The open issues a run of this machine works on, as the last whole read found them ({@link workingOn}). */
-  working?: Working[]
   /** The run that opened each thread an account of OpenAgent's opened, by its log ({@link placed}), by the thread's address: none, `''`. */
   openers?: Record<string, string>
   /** Every comment and what became of it, and from when the next whole read asks what changed ({@link listedSince}): none before the first. */
@@ -1083,20 +1080,6 @@ function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ra
 }
 
 /**
- * The run that works on each open issue of `threads`, of the runs `cards`, when it is this machine's (`host`): the one a
- * maintainer's words there go to when they go to no caller's run. Such an issue is that run's: update-tickets leaves it
- * to it ({@link Working}).
- */
-export function workingOn(threads: readonly Thread[], cards: readonly ReadRun[], host: string): Working[] {
-  const runs = cards.map(ran)
-  return threads.flatMap(thread => {
-    if (thread.kind !== 'issue' || thread.closed !== undefined) return []
-    const run = latestOf(workersOn(thread, threads, runs))
-    return run !== undefined && run.host === host ? [{ for: thread.url, run: run.id }] : []
-  })
-}
-
-/**
  * `threads`, those with a maintainer's words each placed: one of OpenAgent's accounts, `agents`, opened it, and the run of
  * `cards` that did, by its log, is told, else that it is `lost`; or one of them wrote on it, it is open, and no run on it is
  * found: `lost` too. A pull request a run made is that run's, and a thread that links another machine's session is that
@@ -1137,12 +1120,6 @@ export const lastBy = (thread: Pick<Thread, 'replies'>, agents: readonly string[
 
 /** The sessions a thread links as those that opened it or wrote there. */
 export const linkedOn = (thread: Thread): { run: string; url: string }[] => [thread.own?.text ?? '', ...thread.replies.map(reply => reply.body)].flatMap(sessionsLinked)
-
-/** An open issue a run of this machine works on, as the reply look's last whole read found it: the issue's address, and the run's id. */
-export interface Working {
-  for: string
-  run: string
-}
 
 /** The run of `of` that goes on: the one that works, else the one that ended last; none for runs that never ran. */
 export const latestOf = (of: readonly Ran[]): Ran | undefined => of.find(r => r.running) ?? of.filter(r => r.endedAt !== undefined).sort((a, b) => Date.parse(b.endedAt!) - Date.parse(a.endedAt!))[0]
@@ -1509,7 +1486,6 @@ async function readLooked(path: string | undefined): Promise<Looked> {
   const given = Array.isArray(read.given) ? read.given.filter(isGiven) : []
   const discussions = Array.isArray(read.discussions) ? read.discussions.filter(isKept) : []
   const elsewhere = Array.isArray(read.elsewhere) ? read.elsewhere.filter(id => typeof id === 'string') : []
-  const working = Array.isArray(read.working) ? read.working.filter(w => typeof w?.for === 'string' && typeof w.run === 'string') : []
   const inbox = Inbox.read(read.inbox)
   return {
     etags: typeof read.etags === 'object' && read.etags !== null ? read.etags : {},
@@ -1520,7 +1496,6 @@ async function readLooked(path: string | undefined): Promise<Looked> {
     ...(discussions.length > 0 ? { discussions } : {}),
     ...(read.discussionsOn === true ? { discussionsOn: true } : {}),
     ...(elsewhere.length > 0 ? { elsewhere } : {}),
-    ...(working.length > 0 ? { working } : {}),
     ...(inbox !== undefined && typeof read.inbox?.listed === 'number' ? { inbox: { ...inbox, listed: read.inbox.listed } } : {}),
     ...(typeof read.openers === 'object' && read.openers !== null ? { openers: Object.fromEntries(Object.entries(read.openers).filter(([, run]) => typeof run === 'string')) } : {}),
   }
@@ -1809,18 +1784,6 @@ function taken(handed: Handed, cards: readonly RunCard[]): boolean {
   return card !== undefined && (card.status === 'running' || (card.endedAt !== undefined && Date.parse(card.endedAt) > handed.at))
 }
 
-/**
- * What the look of the repository at `repo` last knew, as its cache keeps it: when it last read every thread whole
- * (`at`, none before its first), the ended runs of `cards` it handed words to that have not gone on with them yet,
- * and the open issues a run of this machine works on, as that read found them ({@link workingOn}).
- * What changed on a thread after that read, the look has not seen: it may be words it hands a run at its next look.
- */
-export async function lastLook(repo: string, cards: readonly RunCard[], cache?: string): Promise<{ at?: number; handedTo: string[]; working: Working[] }> {
-  const looked = await readLooked(cache ?? (await lookedPath(repo)))
-  const handedTo = (looked.handed ?? []).flatMap(handed => (handed.run !== undefined && !taken(handed, cards) ? [handed.run] : []))
-  return { ...(looked.wholeAt !== undefined ? { at: looked.wholeAt } : {}), handedTo, working: looked.working ?? [] }
-}
-
 /** Whether two accounts, as records keep them, are one: none and none too. */
 const sameAccount = (a: unknown, b: unknown): boolean => (typeof a === 'string' ? a.toLowerCase() : undefined) === (typeof b === 'string' ? b.toLowerCase() : undefined)
 
@@ -2022,7 +1985,6 @@ export async function listReplies(
   const dashboard = deps.dashboard ?? (() => dashboardUrl(process.env))
   const placing = { now, agents: callable(agents, people), runsAs, diary: deps.diary ?? ((card: RunCard) => wholeDiary(dirOf(card.id), card.id)), dashboard }
   const { threads, openers } = await placed(parsed, cards, looked.openers ?? {}, placing)
-  const working = workingOn(threads, cards, host)
   // Every comment there is in the inbox before anything is decided of it.
   const words = new Map(threads.flatMap(thread => {
     return [...thread.calls, ...thread.talk].flatMap(came => (came.seen !== undefined ? [[keyOf(came), { came, thread }] as const] : []))
@@ -2173,7 +2135,7 @@ export async function listReplies(
       ...(a.wake !== undefined ? { wake: a.wake } : {}),
     }),
   )
-  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(working.length > 0 ? { working } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
+  await writeLooked(cache, { etags, wholeAt: now, ...(openNow !== undefined ? { open: openNow } : {}), ...(handed.length > 0 ? { handed } : {}), ...(given.length > 0 ? { given } : {}), ...(discussions.length > 0 ? { discussions } : {}), ...(discussionsOn ? { discussionsOn } : {}), ...(elsewhere.length > 0 ? { elsewhere } : {}), ...(Object.keys(openers).length > 0 ? { openers } : {}), inbox: { ...inbox.kept(now, log), listed: lists?.to ?? now } })
   return told
 }
 
