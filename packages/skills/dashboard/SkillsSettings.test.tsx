@@ -155,7 +155,10 @@ describe('Update all (#3096)', () => {
     const call = render({ installed: [STYLE, NOTES, SECOND], answers: { updateSkill: { ok: true, skill: STYLE, changed: true, ref: 'main' } } })
     await screen.findByRole('list', { name: 'Installed skills' })
     fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
-    expect((await screen.findByRole('status')).textContent).toBe('2 updated')
+    const said = await screen.findByRole('status')
+    expect(said.textContent).toBe('2 updated')
+    // Under the button, at the section's right (#3123).
+    expect(said.parentElement?.className).toContain('text-right')
     // Not the pasted one, which has nowhere to update from.
     expect(call.mock.calls.filter(([, name]) => name === 'updateSkill').map(([, , input]) => input)).toEqual([{ name: 'human-parsable' }, { name: 'clear-writing' }])
   })
