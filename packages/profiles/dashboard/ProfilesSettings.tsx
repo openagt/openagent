@@ -24,7 +24,8 @@ import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
 import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChange, type ProfileOptions, type ProfileSaved } from './calls.js'
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
-// in any project or none. Every profile stands open on the page, Default first (#3078), under a
+// in any project or none. Every profile stands open on the page, Default first (#3078), then
+// "New agent profile", then the others (#3110), each under a
 // heading that is a link to it (`#default`): its name, and its run options as the message box's
 // controls draw them, every module's (`composer.control`, `in: 'profile'`), so a profile can set
 // whatever a module lets a run pick, and "When it finishes", the shell's own row there. Default is
@@ -53,7 +54,7 @@ export function ProfilesSettings() {
   const [adding, setAdding] = useState(false)
   const newProfile = useRef<HTMLButtonElement>(null)
   const newName = useRef<HTMLInputElement>(null)
-  // The profile just removed: once the list is read without it, its Remove press is gone with it, and the focus goes to "New profile".
+  // The profile just removed: once the list is read without it, its Remove press is gone with it, and the focus goes to "New agent profile".
   const removed = useRef<string | undefined>(undefined)
   // The profile just made: once the list is read with it, the focus goes to its heading.
   const made = useRef<string | undefined>(undefined)
@@ -73,66 +74,65 @@ export function ProfilesSettings() {
     if (done.ok) await reload()
     return done
   }
+  const section = (profile: Profile) => (
+    <ProfileSection
+      key={profile.id}
+      profile={profile}
+      defaults={defaults}
+      onSave={save}
+      onRemove={async () => {
+        const done = await inTurn(() => removeProfile(host, profile.id))
+        if (!done.ok) throw new Error(done.error)
+      }}
+      onRemoved={() => {
+        removed.current = profile.id
+        void reload()
+      }}
+      {...(profile.id === made.current ? { headingRef: madeHeading } : {})}
+    />
+  )
   return (
     <div className="space-y-8">
-      <div className="flex items-start gap-4 max-md:flex-col">
-        <p className="flex-1 text-sm text-muted-foreground">An agent profile is what a session starts with: its coding agent and model, its accounts, its skills, its repos. Every session is on Default unless you pick another from the button under the message box, and what another agent profile leaves as it is follows Default. An agent profile works in any project, or in none.</p>
-        <Button
-          ref={newProfile}
-          disabled={!profiles}
-          onClick={() => {
-            setAdding(true)
-            // Pressed again, it goes back to the name being typed.
-            newName.current?.focus()
-          }}
-        >
-          <Plus className="size-4" aria-hidden />
-          New agent profile
-        </Button>
-      </div>
+      <p className="text-sm text-muted-foreground">You can create agent profiles: sets of agent settings that each agent session can choose from.</p>
       <Slot of={{ state, value: profiles, failing }} shape={<PanelShape rows={5} lines={1} />}>
         {profiles =>
           profiles && (
             <div className="space-y-8">
-              {profiles.map(profile => (
-                <ProfileSection
-                  key={profile.id}
-                  profile={profile}
-                  defaults={defaults}
-                  onSave={save}
-                  onRemove={async () => {
-                    const done = await inTurn(() => removeProfile(host, profile.id))
-                    if (!done.ok) throw new Error(done.error)
+              {profiles.filter(profile => profile.id === DEFAULT_PROFILE).map(section)}
+              <Button
+                ref={newProfile}
+                onClick={() => {
+                  setAdding(true)
+                  // Pressed again, it goes back to the name being typed.
+                  newName.current?.focus()
+                }}
+              >
+                <Plus className="size-4" aria-hidden />
+                New agent profile
+              </Button>
+              {adding && (
+                <NewProfile
+                  field={newName}
+                  onSave={async name => {
+                    const done = await inTurn(() => saveProfile(host, { name }))
+                    if (done.ok) {
+                      made.current = done.id
+                      await reload()
+                      setAdding(false)
+                    }
+                    return done
                   }}
-                  onRemoved={() => {
-                    removed.current = profile.id
-                    void reload()
+                  onCancel={() => {
+                    setAdding(false)
+                    newProfile.current?.focus()
                   }}
-                  {...(profile.id === made.current ? { headingRef: madeHeading } : {})}
                 />
-              ))}
+              )}
+              {profiles.filter(profile => profile.id !== DEFAULT_PROFILE).map(section)}
             </div>
           )
         }
       </Slot>
-      {adding && (
-        <NewProfile
-          field={newName}
-          onSave={async name => {
-            const done = await inTurn(() => saveProfile(host, { name }))
-            if (done.ok) {
-              made.current = done.id
-              await reload()
-              setAdding(false)
-            }
-            return done
-          }}
-          onCancel={() => {
-            setAdding(false)
-            newProfile.current?.focus()
-          }}
-        />
-      )}
     </div>
   )
 }
@@ -176,15 +176,13 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
           {profile.name}
         </HashLink>
       }
-      {...(isDefault
-        ? { badge: <span className="font-normal text-muted-foreground">used unless you pick another</span> }
-        : {
-            action: (
-              <Button size="sm" variant="ghost" className="-mr-2 hover:text-danger" aria-label={`Remove ${profile.name}`} onClick={() => setRemoving(true)}>
-                Remove
-              </Button>
-            ),
-          })}
+      {...(!isDefault && {
+        action: (
+          <Button size="sm" variant="ghost" className="-mr-2 hover:text-danger" aria-label={`Remove ${profile.name}`} onClick={() => setRemoving(true)}>
+            Remove
+          </Button>
+        ),
+      })}
     >
       <SetupRows className="bg-card">
         {!isDefault && <NameRow name={profile.name} onSave={name => onSave({ id: profile.id, name })} />}
@@ -211,7 +209,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
   )
 }
 
-/** A new profile, at the page's end: its name first, ready to be typed. Saved, it stands among the others with all its rows. */
+/** A new profile, under "New agent profile": its name first, ready to be typed. Saved, it stands among the others with all its rows. */
 function NewProfile({ field, onSave, onCancel }: { field: Ref<HTMLInputElement>; onSave: (name: string) => Promise<ProfileSaved>; onCancel: () => void }) {
   return (
     <PanelGroup bare title="New agent profile">
