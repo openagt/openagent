@@ -4,7 +4,7 @@
 import { defineUiModule } from '@openagt/ui/module'
 import { IdCard } from 'lucide-react'
 import { PROFILES_SETTINGS } from './calls.js'
-import { EditDefaults, ProfileControl } from './ProfileControl.js'
+import { ProfileControl } from './ProfileControl.js'
 import { ProfilesSettings } from './ProfilesSettings.js'
 
 export default defineUiModule({
@@ -12,8 +12,7 @@ export default defineUiModule({
   hooks: {
     'ui.view': [
       { place: 'settings.section', id: PROFILES_SETTINGS, title: 'Agent profiles', icon: IdCard, order: 15, View: ProfilesSettings },
-      { place: 'composer.control', id: 'profile', at: 'setup', order: 10, View: ProfileControl },
-      { place: 'composer.control', id: 'defaults', at: 'context', order: 90, View: EditDefaults },
+      { place: 'composer.control', id: 'profile', at: 'head', View: ProfileControl },
     ],
   },
 })

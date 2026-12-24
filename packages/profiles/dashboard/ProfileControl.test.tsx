@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, hoverTooltip, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
-import { EditDefaults, ProfileControl } from './ProfileControl.js'
+import { ProfileControl } from './ProfileControl.js'
 
 // The gear's Profile line, drawn in the shell's gear, its module's calls as a test answers them.
 
@@ -33,7 +33,7 @@ describe("the launcher's Profile line", () => {
   test('Default until another is picked for this session, by name, said for the gear\'s hover; its list ticks it; nothing is saved for a later one (#3072); "Manage profiles…" opens Settings › Agent profiles', async () => {
     const onChange = vi.fn()
     const { rerender } = draw({ options: { publish: 'pr' }, onChange })
-    expect((await setupLine('Agent profile')).textContent).toBe('Agent profile: Default')
+    expect((await setupLine('Agent profile')).textContent).toBe('Agent profile: DefaultEdit default choices (opens in a new tab)')
     expect(say).toHaveBeenLastCalledWith({ words: 'Agent profile Default' })
     await openSetupLine('Agent profile')
     const row = (name: RegExp) => screen.getByRole('menuitem', { name })
@@ -45,7 +45,7 @@ describe("the launcher's Profile line", () => {
     expect(onChange).toHaveBeenLastCalledWith({ publish: 'pr', profiles: { profile: 'reviewer' } })
     expect(callComputer.mock.calls.every(([name]) => name === 'profiles')).toBe(true)
     rerender(<GearMenu lines={<ProfileControl in="launcher" projectId="p1" options={{ publish: 'pr', profiles: { profile: 'reviewer' } }} defaults={{}} onChange={onChange} busy={false} say={say} />} />)
-    await waitFor(async () => expect((await setupLine('Agent profile')).textContent).toBe('Agent profile: Reviewer'))
+    await waitFor(async () => expect((await setupLine('Agent profile')).textContent).toBe('Agent profile: ReviewerEdit default choices (opens in a new tab)'))
     expect(say).toHaveBeenLastCalledWith({ words: 'Agent profile Reviewer' })
     await openSetupLine('Agent profile')
     fireEvent.click(row(/^Default/))
@@ -92,14 +92,13 @@ test("among a profile's rows it draws nothing: a profile is on no profile", asyn
   expect(callComputer).not.toHaveBeenCalled()
 })
 
-test('"Edit default choices" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072); the launcher\'s alone', () => {
-  for (const where of ['session', 'profile'] as const) {
-    const { container } = renderWithHost(<EditDefaults in={where} options={{}} onChange={() => {}} busy={false} say={say} />, host)
-    expect(container.textContent).toBe('')
-    cleanup()
-  }
-  renderWithHost(<EditDefaults in="launcher" options={{}} onChange={() => {}} busy={false} say={say} />, host)
-  const link = screen.getByRole('link', { name: 'Edit default choices (opens in a new tab)' })
+test('"Edit default choices" stands after the launcher\'s pick: a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072); a session\'s line has none', async () => {
+  const { rerender } = renderWithHost(<GearMenu lines={<ProfileControl in="session" options={{}} onChange={() => {}} busy={false} say={say} />} />, host)
+  await setupLine('Agent profile')
+  expect(screen.queryByRole('link', { name: /Edit default choices/ })).toBeNull()
+  rerender(<GearMenu lines={<ProfileControl in="launcher" options={{}} onChange={() => {}} busy={false} say={say} />} />)
+  const link = await screen.findByRole('link', { name: 'Edit default choices (opens in a new tab)' })
+  expect((await setupLine('Agent profile')).contains(link)).toBe(true)
   expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/agent-profiles#default', '_blank'])
   fireEvent.click(link)
   expect(host.openSettings).not.toHaveBeenCalled()

@@ -1,14 +1,14 @@
 import { useEffect } from 'react'
 import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, useBoxMenu, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, useBoxMenu, useModuleHost, usePickClass, type UiComposerControlProps } from '@openagt/ui/module'
 import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
 import { PROFILES_SETTINGS, useProfiles } from './calls.js'
 
 /**
- * The "Agent profile" line of the menu under the message box, the first of its session's setup
- * (`composer.control` at `setup`): which profile the session is on, by name. Its options are the
+ * The "Agent profile" line of the menu under the message box, on the band at its head
+ * (`composer.control` at `head`): which profile the session is on, by name. Its options are the
  * session's where the session picks none. In the launcher it picks the profile of the session about
- * to start, Default until then, and "Manage agent profiles…" opens Settings › Agent profiles; in a session
+ * to start, Default until then, "Manage agent profiles…" opens Settings › Agent profiles, and "Edit default choices" stands after the pick; in a session
  * it says the profile the session's record names, and offers none; among a profile's rows it is not
  * drawn. Drawn once the profiles are read, so the name lands whole.
  */
@@ -37,7 +37,7 @@ function PickedProfile({ options, onChange, say, busy }: UiComposerControlProps)
     <>
       <Said say={say} name={on?.name} />
       {profiles && on && (
-        <SetupLine icon={<IdCard aria-hidden />} label="Agent profile" value={<span className="truncate">{on.name}</span>} disabled={busy} className="min-w-[14rem]">
+        <SetupLine icon={<IdCard aria-hidden />} label="Agent profile" value={<span className="truncate">{on.name}</span>} trail={<EditDefaults />} disabled={busy} className="min-w-[14rem]">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Agent profile for this session</DropdownMenuLabel>
             {profiles.map(profile => (
@@ -77,27 +77,18 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
 }
 
 /**
- * "Edit default choices", the last of the picks of the launcher's menu (#3072), with no line
- * between (Rom, #3108): what is picked in the menu is for one session, and this is the way to what
- * every session starts with, Default in Settings › Agent profiles, at its heading there. In a tab
- * of its own, so the message being written and the picks made for its session stay as they are.
- * Its words start where the picks' names do. The launcher's alone: a session's menu and a
- * profile's editor have none.
+ * "Edit default choices", right after the launcher's pick of the agent profile (Rom's pick B,
+ * #3108): what is picked in the menu is for one session, and this is the way to what every session
+ * starts with, Default in Settings › Agent profiles, at its heading there (#3072). In a tab of its
+ * own, so the message being written and the picks made for its session stay as they are.
  */
-export function EditDefaults({ in: where }: UiComposerControlProps) {
+function EditDefaults() {
   const host = useModuleHost()
   const menu = useBoxMenu()
-  if (where !== 'launcher') return null
+  const pick = usePickClass()
   return (
-    <a
-      href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`}
-      target="_blank"
-      rel="noreferrer"
-      onClick={menu.close}
-      title="What every session starts with, in Settings › Agent profiles"
-      className="focus-ring flex items-center gap-1.5 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:h-11"
-    >
-      <span>
+    <a href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`} target="_blank" rel="noreferrer" onClick={menu.close} title="What every session starts with, in Settings › Agent profiles" className={pick}>
+      <span className="whitespace-nowrap">
         Edit default choices <span className="sr-only">(opens in a new tab)</span>
       </span>
       <ExternalLink className="size-3.5 shrink-0" aria-hidden />

@@ -229,6 +229,15 @@ describe('the one button under the box', () => {
     expect(button().textContent).toContain('shop')
   })
 
+  test('over "Agent", on a band, what a module puts at the menu\'s head; no band where no module does', async () => {
+    const Head = () => <SetupSaid icon={<Bot aria-hidden />} label="Agent profile" value="Default" tip="Here" />
+    renderMenu({ modules: mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('profile', 'head', Head)] } }) })
+    await openMenu(button())
+    const line = await setupLine('Agent profile')
+    expect(line.compareDocumentPosition(screen.getByRole('region', { name: 'Agent' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Agent' }).contains(line)).toBe(false)
+  })
+
   test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {
     renderMenu({ lines: <SetupLine icon={<Bot aria-hidden />} label="When it finishes" value="Commit"><DropdownMenuItem>Open PR</DropdownMenuItem></SetupLine>, runOn: <SetupSaid icon={<Bot aria-hidden />} label="Runs on" value="This computer" tip="Here" /> })
     await openMenu(button())

@@ -25,7 +25,8 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // desktop a wide menu of two columns, under the button or over it where the page has no room
 // below (a session's box, at the page's foot): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
-// click, no submenus: "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
+// click, no submenus: first a tinted band with the agent profile (`head`), which every pick
+// under it starts from (Rom's pick B, #3108), then "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
 // caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
@@ -181,6 +182,10 @@ export function BoxMenu({
 
   const right = (
     <>
+      {/* Its name takes the width of its words alone, so its pick and what follows it stand on one line. */}
+      <div className="border-b border-hairline bg-muted py-1.5 [&:not(:has([data-setup-line]))]:hidden md:[&_[data-setup-line]]:grid-cols-[auto_minmax(0,1fr)]">
+        <ComposerControls at="head" box={controls} onSaid={onSaid} />
+      </div>
       <MenuPart title="Agent">
         <ComposerControls at="agent" box={controls} onSaid={onSaid} />
       </MenuPart>
