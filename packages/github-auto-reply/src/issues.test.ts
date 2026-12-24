@@ -126,6 +126,11 @@ test("a report posted for a person starts a run, theirs, only when GitHub says t
   assert.deepEqual(writesArgs('suleimansh'), ['api', 'repos/{owner}/{repo}/collaborators/suleimansh/permission', '--jq', '.user.permissions.push'])
 })
 
+test('new issues that wait for a run are told oldest first, though GitHub lists the newest first: the next free run takes the one that waited longest (#3090)', () => {
+  const listed = [issue(3, { createdAt: '2026-12-08T16:20:00Z' }), issue(2, { createdAt: '2026-12-08T16:10:00Z' }), issue(1)]
+  assert.deepEqual(numbers(newIssues(answer(listed), [forIssue(1)], SINCE)), [2, 3])
+})
+
 test('listNewIssues asks whether an issue changed, then reads the issues opened last, newest first, in one gh call from the project, and the runs of its records', async () => {
   const asked: { args: string[]; cwd: string }[] = []
   const found = await listNewIssues('/repo', {

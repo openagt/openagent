@@ -35,7 +35,8 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * Each issue it tells gets 👀 as it is first told, as the account its run works as, so whoever opened
  * it sees at once that OpenAgent saw it, also while it waits for a run (the row's cap is held, no
  * quota). It is told again at each look until then: this check's own 👀, kept in its cache, takes it
- * from no run of this machine (#2829), another agent's does. The comments its opener wrote in it get
+ * from no run of this machine (#2829), another agent's does. Of several that wait, the oldest is told
+ * first, and takes the next free run (#3090). The comments its opener wrote in it get
  * their 👀 with it, or at the first look after they were written (#2886). Its run owes the issue and
  * those comments, as a call's run owes the call, but for a comment that begins with @ and a person,
  * which is for that person (#2597): its agent puts its 🚀 on each as it starts on it, and clears it. So it is told each, with its
@@ -182,7 +183,7 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
 }
 
 /**
- * The issues of GitHub's answer `output` that a new run answers, each with whoever opened it (`by`): opened after `since` by
+ * The issues of GitHub's answer `output` that a new run answers, oldest first, each with whoever opened it (`by`): opened after `since` by
  * someone who can write to the project, or a report one of OpenAgent's accounts posted for a person (`reported`, `by` that
  * person, whose write access is still to be asked), none a run of `cards` is for, nor one that calls the agent, that one of OpenAgent's
  * accounts opened otherwise or an agent answered or took, or that a maintainer other than its opener commented on, or its opener called the agent in. `agents` are OpenAgent's GitHub accounts, by login; `people`, the logins of this OpenAgent's people;
@@ -191,7 +192,9 @@ const takenElsewhere = (issue: Node, url: string, ours: readonly string[], whose
 export function newIssues(output: unknown, cards: readonly RunCard[], since: string, agents: readonly string[] = [], people: readonly string[] = [], ours: readonly string[] = []): FoundIssue[] {
   const repository = ((output as Node | null)?.['data'] as Node | null | undefined)?.['repository'] as Node | null | undefined
   const taken = new Set(cards.flatMap(card => (typeof card.caller?.['for'] === 'string' ? [card.caller['for']] : [])))
-  return nodes(repository?.['issues']).flatMap(issue => {
+  // GitHub lists the newest first; the scheduler gives the next free run to the first (#3090).
+  const oldestFirst = nodes(repository?.['issues']).sort((a, b) => Date.parse(text(a['createdAt'])) - Date.parse(text(b['createdAt'])))
+  return oldestFirst.flatMap(issue => {
     const url = issue['url']
     const number = issue['number']
     const at = text(issue['createdAt'])
