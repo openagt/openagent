@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, isPlainClick, useBoxMenu, useModuleHost, usePickClass, type UiComposerControlProps } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupLoading, SetupSaid, isPlainClick, useBoxMenu, useModuleHost, usePickClass, type UiComposerControlProps } from '@openagt/ui/module'
 import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
 import { PROFILES_SETTINGS, useProfiles } from './calls.js'
 
@@ -10,7 +10,7 @@ import { PROFILES_SETTINGS, useProfiles } from './calls.js'
  * session's where the session picks none. In the launcher it picks the profile of the session about
  * to start, Default until then, "Manage agent profiles…" opens Settings › Agent profiles, and "Edit default choices" stands after the pick; in a session
  * it says the profile the session's record names, and offers none; among a profile's rows it is not
- * drawn. Drawn once the profiles are read, so the name lands whole.
+ * drawn. Until the profiles are read it says it is loading, so the name lands whole.
  */
 export function ProfileControl(props: UiComposerControlProps) {
   if (props.in === 'profile') return null
@@ -31,11 +31,12 @@ function withProfile(options: RunOptions, id: string): RunOptions {
 
 function PickedProfile({ options, onChange, say, busy }: UiComposerControlProps) {
   const host = useModuleHost()
-  const { profiles } = useProfiles(host)
+  const { profiles, failing } = useProfiles(host)
   const on = profiles && (profiles.find(profile => profile.id === options.profiles?.profile) ?? profiles[0])
   return (
     <>
       <Said say={say} name={on?.name} />
+      {!profiles && !failing && <SetupLoading icon={<IdCard aria-hidden />} label="Agent profile" />}
       {profiles && on && (
         <SetupLine icon={<IdCard aria-hidden />} label="Agent profile" value={<span className="truncate">{on.name}</span>} trail={<EditDefaults />} disabled={busy} className="min-w-[14rem]">
           <DropdownMenuGroup>
@@ -65,12 +66,13 @@ function PickedProfile({ options, onChange, say, busy }: UiComposerControlProps)
  */
 function SessionProfile({ options, say }: UiComposerControlProps) {
   const host = useModuleHost()
-  const { profiles } = useProfiles(host)
+  const { profiles, failing } = useProfiles(host)
   const id = options.profiles?.profile ?? DEFAULT_PROFILE
   const name = profiles ? (profiles.find(profile => profile.id === id)?.name ?? id) : undefined
   return (
     <>
       <Said say={say} name={name} />
+      {!profiles && !failing && <SetupLoading icon={<IdCard aria-hidden />} label="Agent profile" />}
       {name !== undefined && <SetupSaid icon={<IdCard aria-hidden />} label="Agent profile" value={<span className="truncate">{name}</span>} tip={`This session is on the agent profile ${name}: its accounts, and the project skills it gets`} />}
     </>
   )

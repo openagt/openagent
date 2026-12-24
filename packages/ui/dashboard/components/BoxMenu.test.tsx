@@ -4,13 +4,13 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Bot, UserRound } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
-import { hoverTooltip, linePress, openMenu, setupLine } from '../test-utils.js'
+import { hoverTooltip, linePress, loadingLines, openMenu, setupLine } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { ShellProjectsContext } from '../lib/shell-projects.js'
 import type { UiComposerControlProps } from '../module/index.js'
 import { BoxMenu, useBoxMenu } from './BoxMenu.js'
 import type { ControlBox } from './Places.js'
-import { SetupLine, SetupPress, SetupSaid } from './SessionSetup.js'
+import { SetupLine, SetupLoading, SetupPress, SetupSaid } from './SessionSetup.js'
 import { DropdownMenuItem } from './ui/dropdown-menu.js'
 
 afterEach(() => {
@@ -248,6 +248,32 @@ describe('the one button under the box', () => {
     expect(screen.queryByText('Agent')).toBeNull()
     expect(screen.queryByText('This session')).toBeNull()
     expect([...session.querySelectorAll('[data-setup-line]')].map(row => row.getAttribute('data-setup-line'))).toEqual(['When it finishes', 'Runs on'])
+  })
+})
+
+describe('a menu still loading (#3147)', () => {
+  test('a row whose picks are still being read is in its place, with a loading icon, and says so', async () => {
+    renderMenu({ lines: <SetupLoading icon={<Bot aria-hidden />} label="Skills" /> })
+    await openMenu(button())
+    const row = document.querySelector('[data-setup-line="Skills"]')!
+    expect(row.textContent).toBe('Skills: Loading…')
+    expect(loadingLines()).toEqual(['Skills'])
+    // Not drawn for the first 200ms, as a skeleton is not.
+    expect(row.querySelector('.lucide-loader-circle')!.parentElement!.className).toContain('animate-skeleton-still')
+  })
+
+  test('while the modules are still coming in, one icon stands in for the list, whose lines still say their picks on the button', async () => {
+    const { views } = MODULES
+    renderMenu({ modules: mountedOf({ views, loaded: false }) })
+    await openMenu(button())
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Agent', hidden: true }).closest('.hidden')).not.toBeNull()
+    expect(button().textContent).toContain('Opus 5.5 Low')
+    cleanup()
+    renderMenu()
+    await openMenu(button())
+    expect(screen.queryByText('Loading…')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Agent' }).closest('.hidden')).toBeNull()
   })
 })
 

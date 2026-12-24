@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
 import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
 import {
@@ -15,6 +15,7 @@ import {
   PackageLogo,
   Segmented,
   SetupLine,
+  SetupLoading,
   SetupRow,
   SetupSaid,
   Tooltip,
@@ -180,7 +181,7 @@ const FROM_NEXT = 'From your next message on'
  */
 function SessionAgent({ projectId, codingAccount: on, options, recorded, onChange, busy, say }: UiComposerControlProps) {
   const host = useModuleHost()
-  const agents = useAgentsOffered(host)
+  const { agents, loading } = useAgentsOffered(host)
   const slice = sliceOf(options)
   const { driver, model, effort } = slice
   const context = slice.context ?? 'full'
@@ -190,7 +191,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const offered = agentOptions(agent !== undefined ? [agent] : [])[0]
   const levels = modelEfforts(agent, model)
   // A level nobody picked, which the record does not say (Claude Code says none of its own), is lit as the launcher lights it: the model's own here.
-  const defaults = useDefaults(host, projectId)
+  const { byAgent: defaults } = useDefaults(host, projectId)
   const lit = effort ?? (agent !== undefined ? defaults?.[agent.id]?.efforts[listedId(agent, model) ?? model ?? ''] : undefined)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
@@ -204,7 +205,10 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
   useEffect(() => say(words !== undefined ? { words, ...(short !== undefined ? { short } : {}) } : undefined), [say, words, short])
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
-  if (agent === undefined) return null
+  if (agent === undefined) {
+    if (!loading || driver === undefined) return null
+    return <LoadingRows labels={(['Coding agent', model !== undefined && 'Model', effort !== undefined && 'Effort', 'Context', on !== undefined && 'Account'] as const).filter(label => label !== false)} />
+  }
   // A model picked keeps the effort where the new one offers it, else goes at its own default, as the launcher's does. The one it runs,
   // picked again, is no change, whichever of its ids the record names it by.
   const pickModel = (picked: string) => {
@@ -310,10 +314,9 @@ function ContextRow({ pick, window, modelName, busy, note, onPick }: { pick: Con
 
 /**
  * The rows (his pick A, 2026-11-27): the coding agent, its models and the picked model's
- * levels, each a row of segments, one press each; how much conversation the session holds; then
- * the agent's accounts (`accounts`), where it has more than none.
+ * levels, each a row of segments, one press each; then how much conversation the session holds.
  */
-function AgentRows({ agents, current, accounts, model, effort, context, window, modelName, busy, onAgent, onModel, onContext }: { agents: AgentOption[]; current: AgentOption | undefined; accounts: ReactNode; model: string | undefined; effort: EffortChoice; context: ContextPick | undefined; /** How much the model in force holds, where its agent said. */ window: number | undefined; modelName: string | undefined; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void; onContext: (context: ContextPick) => void }) {
+function AgentRows({ agents, current, model, effort, context, window, modelName, busy, onAgent, onModel, onContext }: { agents: AgentOption[]; current: AgentOption | undefined; model: string | undefined; effort: EffortChoice; context: ContextPick | undefined; /** How much the model in force holds, where its agent said. */ window: number | undefined; modelName: string | undefined; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void; onContext: (context: ContextPick) => void }) {
   const level = effort.level
   return (
     <>
@@ -345,7 +348,6 @@ function AgentRows({ agents, current, accounts, model, effort, context, window, 
         </SetupRow>
       )}
       <ContextRow pick={context ?? DEFAULT_CONTEXT_CAP} window={window} modelName={modelName} busy={busy} onPick={onContext} />
-      {accounts}
     </>
   )
 }
@@ -391,7 +393,18 @@ function ModelRow({ models, unoffered, model, busy, onModel }: { models: AgentOp
   )
 }
 
-/** How long the rows wait for the accounts before the agent, model and effort are drawn without them. */
+/** The rows, by their labels, each with its icon. */
+const ROW_ICONS = { 'Coding agent': Bot, Model: Sparkles, Effort: Gauge, Context: Shrink, Account: UserRound }
+
+/** The rows named by `labels` while what they pick from is read, in the order they are drawn in once it is. */
+function LoadingRows({ labels }: { labels: readonly (keyof typeof ROW_ICONS)[] }) {
+  return labels.map(label => {
+    const Icon = ROW_ICONS[label]
+    return <SetupLoading key={label} icon={<Icon aria-hidden />} label={label} />
+  })
+}
+
+/** How long the launcher's line waits for the accounts before it says the agent, model and effort without them. */
 export const ACCOUNTS_WAIT_MS = 2_000
 
 /** Whether `ms` passed while `waiting`: true from then on. */
@@ -411,10 +424,11 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
   const launcher = box === 'launcher'
   const own = sliceOf(options)
   // What is picked here over what holds where nothing is: a session's profile, a profile's Default.
-  const slice = agentOver(own, sliceOf(under ?? {}))
-  const offered = useAgentsOffered(host, slice)
+  const held = sliceOf(under ?? {})
+  const slice = agentOver(own, held)
+  const { agents: offered, loading: agentsLoading } = useAgentsOffered(host, slice)
   const agents = agentOptions(offered)
-  const byAgent = useDefaults(host, projectId)
+  const { byAgent, loading: defaultsLoading } = useDefaults(host, projectId)
   const agent = offered?.find(one => one.id === slice.driver) ?? offered?.[0]
   const current = agents.find(one => one.value === agent?.id)
   const on = agent ? inForce(slice, byAgent?.[agent.id] ?? { efforts: {} }) : slice
@@ -425,11 +439,14 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
   const list = current?.missing ? undefined : current?.list
   const all = list !== undefined ? views?.[list] : undefined
   const view = all && all.accounts.length > 0 ? startingOn(all, slice.account, list === 'claude' || list === 'codex' ? slice[list] : undefined) : undefined
-  // The rows and the launcher's line say the model and the account in one step: once the accounts are read, so the account is not added to what is already drawn.
-  // A read of them that fails, or has not answered in a moment, waits no longer: the agent, model and effort are drawn, the account added once it comes.
+  // The rows are drawn once what they pick from and what is lit in them are read, the Account row loading until the accounts are.
+  const loading = under === undefined || agentsLoading || defaultsLoading
+  const ready = !loading && agents.length > 0
+  const accountsLoading = loading || (list !== undefined && !accountsKnown)
+  // The launcher's line says the model and the account in one step: once the accounts are read, so the account is not added to what is already said.
+  // A read of them that fails, or has not answered in a moment, waits no longer: the agent, model and effort are said, the account added once it comes.
   const waitedLong = useLater(ACCOUNTS_WAIT_MS, !accountsKnown)
-  const ready = under !== undefined && agents.length > 0 && (accountsKnown || waitedLong)
-  const said = ready ? saidOf(current, on.model, levels, level, slice.model === undefined) : undefined
+  const said = ready && (accountsKnown || waitedLong) ? saidOf(current, on.model, levels, level, slice.model === undefined) : undefined
   const name = modelLabel(current, on.model)
   // The account the run takes, on the launcher's line, one too: its ring says how full it is, which matters most where no other takes over at its limit (#2776).
   const account = firstAccount(view)
@@ -437,46 +454,54 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
   const logo = current?.logo
   const short = useMemo(() => shortOf(name, level, logo, account?.name, account?.share), [name, level, logo, account?.name, account?.share])
   useEffect(() => say(words !== undefined ? { words, ...(launcher && short.length > 0 ? { short } : {}) } : undefined), [words, short, say, launcher])
-  if (!ready) return null
+  if (!loading && !ready) return null
   // A pick names its agent, whose model, effort and account they are: with it, the model and the effort picked under it.
   const change = (next: SliceChange): void => onChange(withSlice(options, { ...own, driver: agent?.id, model: slice.model, effort: slice.effort, ...next }))
   // Another agent is on what holds for it: the pick under it, where that is the agent's, else what it runs by itself.
   const switchAgent = (driver: string): void => {
     const { driver: _driver, model: _model, effort: _effort, account: _account, ...rest } = own
-    onChange(withSlice(options, driver === sliceOf(under).driver ? rest : { ...rest, driver }))
+    onChange(withSlice(options, driver === held.driver ? rest : { ...rest, driver }))
   }
   return (
     <>
-      <AgentRows
-        agents={agents}
-        current={current}
-        accounts={
-          view && (
-            <AgentAccountsRow
-              view={view}
-              busy={busy}
-              onPick={account => change({ account })}
-              {...(launcher ? { add: { href: host.settingsHref(ACCOUNTS_SETTINGS), onGo: () => host.openSettings(ACCOUNTS_SETTINGS) } } : {})}
-              onRecheck={recheck}
-            />
-          )
-        }
-        model={on.model}
-        // Keep the model in force when explicitly picking its effort.
-        effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
-        context={slice.context}
-        window={modelWindow(agent, on.model)}
-        modelName={name}
-        onContext={context => change({ context })}
-        busy={busy}
-        onAgent={switchAgent}
-        onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).includes(slice.effort) ? slice.effort : undefined })}
-      />
+      {ready ? (
+        <AgentRows
+          agents={agents}
+          current={current}
+          model={on.model}
+          // Keep the model in force when explicitly picking its effort.
+          effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
+          context={slice.context}
+          window={modelWindow(agent, on.model)}
+          modelName={name}
+          onContext={context => change({ context })}
+          busy={busy}
+          onAgent={switchAgent}
+          onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).includes(slice.effort) ? slice.effort : undefined })}
+        />
+      ) : (
+        <LoadingRows labels={['Coding agent', 'Model', 'Effort', 'Context']} />
+      )}
+      {/* The agent's accounts, where it has more than none. Beside the rows over it, not in them, so its icon turns on as they come in. */}
+      {accountsLoading ? (
+        <SetupLoading icon={<UserRound aria-hidden />} label="Account" />
+      ) : (
+        view && (
+          <AgentAccountsRow
+            view={view}
+            busy={busy}
+            onPick={account => change({ account })}
+            {...(launcher ? { add: { href: host.settingsHref(ACCOUNTS_SETTINGS), onGo: () => host.openSettings(ACCOUNTS_SETTINGS) } } : {})}
+            onRecheck={recheck}
+          />
+        )
+      )}
       {/* In a profile's editor, then which of each agent's accounts its sessions may take. */}
       {!launcher &&
+        ready &&
         agents.map(one =>
           one.list === 'claude' || one.list === 'codex' ? (
-            <ProfileAccounts key={one.value} label={one.label} list={one.list} picked={slice[one.list] ?? []} busy={busy} onChange={accounts => onChange(withSlice(options, { ...own, [one.list!]: accounts.length > 0 || sliceOf(under)[one.list as 'claude' | 'codex'] !== undefined ? accounts : undefined }))} />
+            <ProfileAccounts key={one.value} label={one.label} list={one.list} picked={slice[one.list] ?? []} busy={busy} onChange={accounts => onChange(withSlice(options, { ...own, [one.list!]: accounts.length > 0 || held[one.list as 'claude' | 'codex'] !== undefined ? accounts : undefined }))} />
           ) : null,
         )}
     </>

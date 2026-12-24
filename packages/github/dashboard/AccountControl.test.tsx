@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiControlSaid } from '@openagt/ui/module'
-import { GearMenu, fakeHost, gear, linePress, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
+import { GearMenu, fakeHost, gear, linePress, loadingLines, openMenu, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
 import type { RunOptions } from '@openagt/hooks'
 import type { AccountsRead } from './calls.js'
 import { AccountControl } from './AccountControl.js'
@@ -111,13 +111,13 @@ describe("the launcher's account", () => {
     expect(missingTool.told.said).toEqual({ words: 'gh not installed', warn: true })
   })
 
-  test('a project not on GitHub has no line, and nothing is said of it', async () => {
+  test('loading until it is known whether the project is on GitHub (#3147); one that is not has no line, and nothing is said of it', async () => {
     onGithub = false
     const { told } = renderControl()
+    expect(loadingLines()).toEqual(['GitHub account'])
     await openMenu(gear())
-    await waitFor(() => expect(call).toHaveBeenCalledWith('p1', 'where', {}))
-    await new Promise(resolve => setTimeout(resolve, 20))
-    expect(screen.queryByText(/GitHub account/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText(/GitHub account/)).toBeNull())
+    expect(call).toHaveBeenCalledWith('p1', 'where', {})
     expect(told.said).toBeUndefined()
   })
 })
