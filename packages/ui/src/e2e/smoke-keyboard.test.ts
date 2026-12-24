@@ -49,7 +49,7 @@ test('Remove in "Remove project" keeps the keyboard while it waits and takes no 
 test("Save of a new profile's name keeps the keyboard while it waits and takes no second press", needsChrome, async () => {
   await flow('waiting-save', async page => {
     const save = hold(page, `${encodeURIComponent('@openagt/profiles')}/saveProfile`)
-    await page.goto(`${new URL(page.url()).origin}/settings/profiles`)
+    await page.goto(`${new URL(page.url()).origin}/settings/agent-profiles`)
     await page.getByRole('button', { name: 'New profile' }).click()
     const made = page.getByRole('region', { name: 'New profile' })
     await made.getByRole('textbox', { name: 'Name' }).fill('Reviewer')

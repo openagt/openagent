@@ -52,9 +52,9 @@ describe("the launcher's Profile line", () => {
     expect(onChange).toHaveBeenLastCalledWith({ publish: 'pr' })
     await openSetupLine('Profile')
     const manage = screen.getByRole('menuitem', { name: 'Manage profiles…' })
-    expect(manage.getAttribute('href')).toBe('/settings/profiles')
+    expect(manage.getAttribute('href')).toBe('/settings/agent-profiles')
     fireEvent.click(manage)
-    expect(host.openSettings).toHaveBeenCalledWith('profiles')
+    expect(host.openSettings).toHaveBeenCalledWith('agent-profiles')
   })
 
   test('no line until the profiles are read', async () => {
@@ -95,7 +95,7 @@ test("among a profile's rows it draws nothing: a profile is on no profile", asyn
 test('"Edit default choice" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072)', () => {
   renderWithHost(<EditDefaults />, host)
   const link = screen.getByRole('link', { name: 'Edit default choice (opens in a new tab)' })
-  expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/profiles#default', '_blank'])
+  expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/agent-profiles#default', '_blank'])
   fireEvent.click(link)
   expect(host.openSettings).not.toHaveBeenCalled()
 })
