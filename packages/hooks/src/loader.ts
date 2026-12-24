@@ -10,6 +10,7 @@ import { runPipeline, type OrderedStep, type PipelineResult } from './pipeline.j
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
+import type { AssignedAgents } from './issue.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 import { chainStore, scopeKey, type Store } from './store.js'
@@ -94,6 +95,12 @@ export interface Hooks {
    * why, else the first account one names; with none, wherever runs go. One that throws holds it back.
    */
   automationLimit(args: Omit<AutomationLimitArgs, 'settings'>): Promise<AutomationRoom>
+  /**
+   * The agents assigned to each issue of `project`, as every module on there that keeps such work
+   * (`issue.assignedAgents`) answers: an issue once, by its address in any case, its agents each once, in
+   * the distribution's order. One that throws names nobody.
+   */
+  assignedAgents(project: ProjectRef): Promise<AssignedAgents[]>
   /** OpenAgent's accounts at the git hosts, as every module's `account.access` answers for its hosts. */
   readonly gitAccounts: GitAccounts
   /** The addresses the modules on answer for callers that are no page of the app's; a second route at a path is left out. */
@@ -383,6 +390,20 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
         }
       }
       return account !== undefined ? { account } : {}
+    },
+    async assignedAgents(project) {
+      const byIssue = new Map<string, AssignedAgents>()
+      for (const module of await onModules(project, undefined, 'issue.assignedAgents')) {
+        try {
+          for (const { issue, agents } of await module.hooks['issue.assignedAgents']!({ project })) {
+            const kept = byIssue.get(issue.toLowerCase()) ?? { issue, agents: [] }
+            byIssue.set(issue.toLowerCase(), { issue: kept.issue, agents: [...new Set([...kept.agents, ...agents])] })
+          }
+        } catch (error) {
+          report(module.name, 'issue.assignedAgents', error)
+        }
+      }
+      return [...byIssue.values()].filter(({ agents }) => agents.length > 0)
     },
     gitAccess,
     gitAccounts: {
