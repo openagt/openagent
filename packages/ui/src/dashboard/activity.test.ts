@@ -10,6 +10,7 @@ const agent = (over: Partial<AgentMeta> = {}): AgentMeta => ({
   status: 'running',
   id: 'r1',
   startedAt: '2026-07-16T00:00:00Z',
+  promptedAt: '2026-07-16T00:00:00Z',
   updatedAt: '2026-07-16T00:00:00Z',
   ...over,
 })

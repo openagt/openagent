@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type { AgentMeta } from '@openagt/ui/module'
 import { firstRows, groupRuns, sortRuns } from './recents-sort.js'
 
-const row = (id: string, startedAt: string, updatedAt: string, title: string) => ({ agent: { id, status: 'done', startedAt, updatedAt, title } as AgentMeta })
+const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ agent: { id, status: 'done', startedAt, promptedAt, updatedAt, title } as AgentMeta })
 
 // An old run answered just now (still holding its checkout), a newer one, the newest.
 const ROWS = [
@@ -12,6 +12,12 @@ const ROWS = [
 ]
 
 describe('the sidebar\'s order', () => {
+  test('by the last prompt, the run last prompted first: an old one prompted again goes first, one that ended since does not move', () => {
+    const rows = [...ROWS, row('again', '2026-10-10T10:00:00Z', '2026-10-20T08:40:00Z', 'Prompted again', '2026-10-20T08:30:00Z')]
+    expect(sortRuns(rows, 'prompted').map(r => r.agent.id)).toEqual(['again', 'new', 'mid', 'old'])
+    expect(groupRuns(sortRuns(rows, 'prompted').slice(0, 1), 'day', 'prompted', new Date('2026-10-20T12:00:00Z'))[0]!.label).toBe('Today')
+  })
+
   test('by creation, newest first, whatever order the server listed them in: an answered run keeps its place', () => {
     expect(sortRuns(ROWS, 'created').map(r => r.agent.id)).toEqual(['new', 'mid', 'old'])
   })

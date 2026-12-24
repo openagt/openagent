@@ -26,7 +26,7 @@ function project(): { source: ConstructorParameters<typeof RunsWatch>[0]; cards:
   }
 }
 
-const card = (id: string, status: AgentMeta['status'], more: Partial<AgentMeta> = {}): AgentMeta => ({ id, status, startedAt: '2026-10-26T10:00:00.000Z', updatedAt: '2026-10-26T10:00:00.000Z', ...more })
+const card = (id: string, status: AgentMeta['status'], more: Partial<AgentMeta> = {}): AgentMeta => ({ id, status, startedAt: '2026-10-26T10:00:00.000Z', promptedAt: '2026-10-26T10:00:00.000Z', updatedAt: '2026-10-26T10:00:00.000Z', ...more })
 
 test('a listener is told when a run changes what a list shows of it, and not when its card only moved on', async () => {
   const { source, cards } = project()

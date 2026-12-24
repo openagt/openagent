@@ -18,6 +18,8 @@ export interface AgentMeta {
   id: string
   /** ISO timestamp the run started. */
   startedAt: string
+  /** ISO timestamp its agent was last prompted, whoever or whatever sent it: the order of the lists of runs. */
+  promptedAt: string
   /** ISO timestamp it last changed: its end, else its start. */
   updatedAt: string
   /** ISO timestamp the run ended, absent while it is going. */
@@ -106,6 +108,7 @@ export function metaOf(run: RunSummary, local: string): AgentMeta {
     id: run.id,
     status: run.status === 'working' ? 'running' : run.status,
     startedAt: run.startedAt,
+    promptedAt: run.promptedAt ?? run.startedAt,
     updatedAt: run.endedAt ?? run.startedAt,
     ...(run.endedAt !== undefined ? { endedAt: run.endedAt } : {}),
     ...(run.cost !== undefined ? { cost: run.cost } : {}),
