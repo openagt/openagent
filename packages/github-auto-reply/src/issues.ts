@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
-import { COMMENT_MARK, accountLogins, accountsRoot, calledAs, nodeGhRunner, peopleLogins, runsAccountDir, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { calledHere, runsHere } from './accounts-here.js'
 import { AGENT_MARK, MAINTAINERS, WHOLE_READ_EVERY_MS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lastLook, lookedPath, seenArgs, toSomeoneElse, type Owing, type Working } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
 
@@ -53,7 +54,7 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  *
  * Whoever opened an issue is its run's caller, as a call's writer is, and the run is
  * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
- * answer it, on their accounts ({@link calledAs}); anyone else, the project's own agent, as the
+ * answer it, on their accounts ({@link calledHere}); anyone else, the project's own agent, as the
  * account runs use; someone who is none of this OpenAgent's people as the run's guest.
  *
  * While a run answers an issue it was started for, the issue is that run's: update-tickets, which brings new issues
@@ -321,13 +322,13 @@ export async function listNewIssues(
     /** `gh` acting as one of OpenAgent's accounts, none for the account runs use: a 👀 is put as the account of the issue's run. */
     actAs?: (login: string | undefined) => Promise<GhRunner>
     /** The account runs use, which an issue's run with no account of its own works as. */
-    runsAs?: () => string | undefined
+    runsAs?: () => string | undefined | Promise<string | undefined>
     runs?: () => Promise<RunCard[]>
     /** OpenAgent's GitHub accounts, by login. */
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
-    /** The account an issue's opener's run works as ({@link calledAs}): none for the project's agent. */
+    /** The account an issue's opener's run works as ({@link calledHere}): none for the project's agent. */
     calledAs?: (opener: string) => Promise<string | undefined>
     now?: () => number
     /** Where the looks' cache is: the clone's `.git` folder's, else none. */
@@ -359,7 +360,7 @@ export async function listNewIssues(
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
   // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
   const asked = new Map<string, Promise<string | undefined>>()
-  const askCalledAs = deps.calledAs ?? (opener => calledAs(opener))
+  const askCalledAs = deps.calledAs ?? (opener => calledHere(opener))
   const told = await Promise.all(
     found.map(async ({ by, comments, call, ...issue }): Promise<{ issue: NewIssue; comments: OpenerComment[]; call: Owing | undefined }> => {
       if (by === undefined) return { issue, comments, call }
@@ -374,7 +375,7 @@ export async function listNewIssues(
   // would leave the issue to that one. So none is put with no cache, or by an account not known. Its opener's comments get
   // theirs as the issue does, each once: one written after the issue's 👀, at the first look after it (#2886).
   // Its run owes each as it gets its 👀, but a comment written to a person, which is that person's (#2597).
-  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
+  const runsAs = await (deps.runsAs ?? runsHere)()
   const had = (looked.seen ?? []).filter(eye => told.some(({ issue }) => eye.startsWith(`${issue.for} `)))
   const heardBefore = (looked.heard ?? []).filter(id => told.some(({ comments }) => comments.some(comment => comment.id === id)))
   const unseen = told.flatMap(({ issue, comments, call }) => {

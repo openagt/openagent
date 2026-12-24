@@ -8,13 +8,13 @@ import { logCardFile } from '../session-log.js'
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { sessionFolder, worktreePath } from '@openagt/git-branches'
-import { sessionsHome, LOCAL_HOST, NAME_RUNS, PICKED_AGENT, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
+import { sessionsHome, LOCAL_HOST, NAME_RUNS, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
 import { appendInbox, takeInbox } from '../inbox.js'
 import { markerCard, writeMarker } from './records.js'
-import { GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
+import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
 import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 import { NOW, testAgent } from './run-test-support.js'
@@ -139,24 +139,28 @@ test("a run whose Start brings its name goes by it from the start, and no naming
   }
 })
 
-test('a run whose options name no coding agent is on its profile\'s, else on the one picked for every next run, with that pick\'s model and effort', async () => {
+test('a run whose options name no coding agent is on its profile\'s, Default\'s where they name no profile, with that agent\'s model, effort, context and account', async () => {
   const repo = await testRepo()
   try {
     const settings = memorySettings()
-    await settings.set(PICKED_AGENT, { driver: 'codex', model: 'gpt-5', effort: 'high' })
-    await settings.set(PROFILES, [{ id: 'opus', name: 'Opus', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' } } }])
+    await settings.set(PROFILES, [
+      { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex', model: 'gpt-5', effort: 'high', account: 'Work', context: 'full' } } },
+      { id: 'opus', name: 'Opus', options: { 'agent-driver': { driver: 'claude-code', model: 'opus' } } },
+    ])
     const checked: (string | undefined)[] = []
     const { host: here, runs } = host({ settings: async () => settings, ready: async (_dir, driver) => (checked.push(driver), NOTHING_WRONG) })
     const project = projectAt(repo)
     await here.start({ project, prompt: 'x', options: {}, title: false })
     await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'claude-code' } }, title: false })
     await here.start({ project, prompt: 'x', options: { profiles: { profile: 'opus' } }, title: false })
+    await here.start({ project, prompt: 'x', options: { 'agent-driver': { driver: 'codex', account: 'Home', context: 500_000 } }, title: false })
     assert.deepEqual(
-      runs.map(run => [run.driver, run.model, run.effort]),
+      runs.map(run => [run.driver, run.model, run.effort, run.context, run.env?.[ACCOUNT_ENV]]),
       [
-        ['codex', 'gpt-5', 'high'],
-        ['claude-code', undefined, undefined],
-        ['claude-code', 'opus', undefined],
+        ['codex', 'gpt-5', 'high', 'full', 'Work'],
+        ['claude-code', undefined, undefined, 'full', undefined],
+        ['claude-code', 'opus', undefined, 'full', undefined],
+        ['codex', undefined, undefined, 500_000, 'Home'],
       ],
     )
     await here.check!({ project, options: {} })
@@ -199,7 +203,7 @@ test('a run whose Start brings no name is named as it starts, where the person n
     const asked: string[] = []
     const prepared: string[] = []
     const naming = { names: () => true, name: async (_dir: string, prompt: string, driver: string) => (asked.push(`${driver}: ${prompt}`), 'Login fix'), prepare: async (_dir: string, driver: string) => void prepared.push(driver) }
-    await settings.set(PICKED_AGENT, { driver: 'codex' })
+    await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'codex' } } }])
     const { host: here, runs } = host({ settings: async () => settings, naming })
     const project = projectAt(repo)
     const { id } = await here.start({ project, prompt: 'fix the login', options: {} })

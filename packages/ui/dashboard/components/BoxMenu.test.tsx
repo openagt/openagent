@@ -56,7 +56,7 @@ const SHARED = mountedOf({ views: { 'composer.control': [view('model', 'agent', 
 
 function renderMenu({ box = {}, lines = <span />, said = '', warn, busy = false, projects = [SHOP, LOGO], runOn, modules = MODULES }: { box?: Partial<ControlBox>; lines?: ReactNode; said?: string; warn?: boolean; busy?: boolean; projects?: ProjectSummary[]; runOn?: ReactNode; modules?: typeof MODULES } = {}) {
   const pickProject = vi.fn()
-  const controls: ControlBox = { in: 'launcher', projectId: 'shop-1', options: {}, onChange: () => {}, busy, pickProject, ...box }
+  const controls: ControlBox = { in: 'launcher', projectId: 'shop-1', options: {}, defaults: {}, onChange: () => {}, busy, pickProject, ...box }
   render(
     <ModulesContext.Provider value={modules}>
       <ShellProjectsContext.Provider value={projects}>
@@ -227,6 +227,32 @@ describe('the one button under the box', () => {
     expect(popup().closest('[data-side]')!.getAttribute('data-side')).toBe('top')
     // The project is fixed there, and still said.
     expect(button().textContent).toContain('shop')
+  })
+
+  test('at the foot of the launcher\'s menu, what a module puts there, after everything else, on a phone\'s sheet too; a session\'s menu has none (#3072)', async () => {
+    const Foot = () => <a href="/settings/profiles/default">Edit default choice</a>
+    const modules = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl), view('defaults', 'foot', Foot)] } })
+    const last = () => {
+      const link = screen.getByRole('link', { name: 'Edit default choice' })
+      expect(popup().contains(link)).toBe(true)
+      return !(link.compareDocumentPosition(screen.getByText('the lines')) & Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+    renderMenu({ modules, lines: <span>the lines</span> })
+    fireEvent.click(button())
+    expect(last()).toBe(true)
+    cleanup()
+    renderMenu({ modules, lines: <span>the lines</span>, box: { in: 'session', agentId: 'a1' } })
+    fireEvent.click(button())
+    expect(screen.queryByRole('link', { name: 'Edit default choice' })).toBeNull()
+    cleanup()
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
+    try {
+      renderMenu({ modules, lines: <span>the lines</span> })
+      fireEvent.click(button())
+      await waitFor(() => expect(last()).toBe(true))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   test('"Agent" holds the agent\'s rows, "This session" the setup\'s, the caller\'s lines and "Runs on"', async () => {

@@ -9,6 +9,7 @@ import { liveScreen } from './screens.js'
 import { errorMessage } from './error-message.js'
 import { projectId } from './project-id.js'
 import { listProjects, projectRefAt } from './distribution-hooks.js'
+import { sessionDefaults } from './session-defaults.js'
 import { isPublishPick, publishLevelOf } from './publish-levels.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
 import { readySessionsHome } from './sessions-home.js'
@@ -18,8 +19,8 @@ import { readySessionsHome } from './sessions-home.js'
  * `openagent` was typed in is. Split from daemon.ts so that file reads as the daemon's lifecycle
  * (ports, boot, shutdown). The daemon runs no agent itself: a Start here goes to this computer's
  * host (`run.host`, #2394), the module of the distribution that gives it, and the run belongs to
- * that module: it names the run, and puts it on the picks made for every next run where the
- * Start's options name none. Adding and removing a project is the projects module's.
+ * that module: it names the run, and puts it on its profile's options where the Start's name
+ * none. Adding and removing a project is the projects module's.
  */
 
 /**
@@ -89,11 +90,10 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     if (refused !== undefined) return { ok: false, error: refused }
     const projectCwd = noProject ? await readySessionsHome(sessionsHome(env)) : await resolveProject(targetProjectId)
     if (!projectCwd) return { ok: false, error: `unknown project: ${targetProjectId}` }
-    // With none saved, a run in a project commits its work and pushes nothing; how far the project
-    // lets a pick go is its host's to say. With no project the level is for the session's copies of
-    // repos: the pick as sent, none when there is none.
-    const picked = options.publish !== undefined && isPublishPick(options.publish) ? options.publish : undefined
-    const publish = noProject ? (picked !== undefined ? publishLevelOf(picked) : undefined) : publishLevelOf(picked ?? 'commit')
+    // Where the Start picks no level it is the one of the profile it is on, and with none there the
+    // run commits its work and pushes nothing; how far the project lets a pick go is its host's to
+    // say. With no project the level is for the session's copies of repos.
+    const publish = publishLevelOf(isPublishPick(options.publish) ? options.publish : ((await sessionDefaults(options.options?.profiles?.profile, env)).publish ?? 'commit'))
     const project = noProject ? undefined : await projectRefAt(targetProjectId ?? homeId, projectCwd)
     // The host picked to run it, among the project's: one no module on in the project has refuses the Start.
     const runsOn = options.host === undefined || options.host === host.id ? host : (await otherHosts(project)).find(other => other.id === options.host)

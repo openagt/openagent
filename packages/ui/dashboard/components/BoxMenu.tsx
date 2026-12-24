@@ -28,6 +28,7 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // click, no submenus: "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
 // caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
+// Under both, at the menu's foot, where what every session starts with is edited (`foot`, #3072).
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
 // button and its hover.
@@ -193,6 +194,12 @@ export function BoxMenu({
     </>
   )
   const leftColumn = left ? <ComposerControls at="project" box={controls} onSaid={onSaid} /> : null
+  // Under what scrolls, so it is in sight however long the menu is.
+  const foot = launcher && (
+    <div className="shrink-0 border-t border-hairline empty:hidden">
+      <ComposerControls at="foot" box={controls} />
+    </div>
+  )
 
   const trigger = (Trigger: typeof Popover.Trigger | typeof Drawer.Trigger) => (
     <Tooltip>
@@ -212,16 +219,17 @@ export function BoxMenu({
               <Drawer.Popup
                 data-overlay="sheet"
                 aria-label="Session setup"
-                className="flex max-h-[85dvh] w-full flex-col menu-surface rounded-t-lg border-t border-hairline outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] transition-transform duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] data-swiping:select-none data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)]"
+                className="flex max-h-[85dvh] w-full flex-col menu-surface rounded-t-lg border-t border-hairline pb-[env(safe-area-inset-bottom,0px)] outline-none [transform:translateY(var(--drawer-swipe-movement-y,0))] transition-transform duration-180 ease-[cubic-bezier(0.32,0.72,0,1)] data-swiping:select-none data-[ending-style]:[transform:translateY(100%)] data-[starting-style]:[transform:translateY(100%)]"
               >
                 <Drawer.Title className="sr-only">Session setup</Drawer.Title>
                 <div aria-hidden className="mx-auto mt-2 mb-1 h-1 w-10 shrink-0 rounded-full bg-faint-foreground/50" />
-                <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)]">
+                <Drawer.Content className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                   <TooltipsPastBox value={null}>
                     {leftColumn && <div className="border-b border-hairline pb-1">{leftColumn}</div>}
                     {right}
                   </TooltipsPastBox>
                 </Drawer.Content>
+                {foot}
               </Drawer.Popup>
             </Drawer.Viewport>
           </Drawer.Portal>
@@ -236,6 +244,7 @@ export function BoxMenu({
                 {leftColumn && <div className="flex shrink-0 flex-col border-b border-hairline @[44rem]:w-[19rem] @[44rem]:border-r @[44rem]:border-b-0">{leftColumn}</div>}
                 <div className="min-w-0 pb-1 @[44rem]:min-h-0 @[44rem]:flex-1 @[44rem]:overflow-y-auto @[44rem]:overscroll-contain">{right}</div>
               </div>
+              {foot}
             </TooltipsPastBox>
           </DesktopMenu>
         </Popover.Root>
@@ -293,7 +302,7 @@ function DesktopMenu({ side, wide, box, over, button, back, children }: { side: 
           data-caret-outside
           aria-label="Session setup"
           style={width !== undefined ? { width } : undefined}
-          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
+          className={cn(MENU_SURFACE_CLASS, POPUP_MOTION_CLASS, '@container flex flex-col max-h-[min(36rem,var(--available-height))] max-w-[var(--available-width)] overflow-hidden rounded-lg', width === undefined && (wide ? 'w-[47.5rem]' : 'w-[28rem]'))}
         >
           {children}
         </Popover.Popup>

@@ -5,11 +5,13 @@ import { tellPluginsSwitched } from '../lib/plugins-switched.js'
 
 // The host's check of a run's start is asked again once what the modules said would stop the run
 // is fixed; not as the modules' word first comes in, which only finds what stops it (it was asked
-// twice on every load of the launcher).
+// twice on every load of the launcher), nor before what the session starts with is read.
 
 const onStartCheck = vi.hoisted(() => vi.fn(async () => null))
 vi.mock('../rpc/projects.js', () => ({ onCommands: vi.fn(async () => ({ commands: [], gitHost: true })), onStartCheck, onProjects: vi.fn(async () => []), onRunHosts: vi.fn(async () => []) }))
 vi.mock('../lib/preferences.js', () => ({ usePreferences: () => ({}), usePreferencesLoaded: () => true, updatePreferences: vi.fn() }))
+const onSessionDefaults = vi.hoisted(() => vi.fn(async (): Promise<object> => ({})))
+vi.mock('../rpc/defaults.js', () => ({ onSessionDefaults }))
 const onAttention = vi.hoisted(() => vi.fn())
 vi.mock('../rpc/attention.js', () => ({ onAttention }))
 vi.mock('./Composer.js', async () => {
@@ -30,8 +32,14 @@ const loggedOut = { module: '@openagt/agent-driver', kind: 'setup', scope: 'run'
 
 test('the check is asked once as the launcher opens, though the modules then say what stops the run; and again once that is fixed', async () => {
   onAttention.mockResolvedValue({ items: [loggedOut], whole: true })
+  let read = () => {}
+  onSessionDefaults.mockImplementation(() => new Promise(resolve => (read = () => resolve({ 'agent-driver': { driver: 'codex' } }))))
   render(<StartAgentForm {...props} />)
   await waitFor(() => expect(onAttention).toHaveBeenCalledWith('p1', {}))
+  await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+  expect(onStartCheck).not.toHaveBeenCalled()
+  read()
+  await waitFor(() => expect(onStartCheck).toHaveBeenCalled())
   await act(() => new Promise(resolve => setTimeout(resolve, 50)))
   expect(onStartCheck).toHaveBeenCalledTimes(1)
   // Logged in: the modules no longer say it.

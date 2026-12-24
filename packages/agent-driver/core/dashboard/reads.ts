@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { computerRpcClient, nextRunAgain, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
-import type { AgentPick } from '@openagt/hooks'
-import type { AgentDefaults, AgentOffered, AgentPickInput, AgentState } from '../src/server.js'
+import { computerRpcClient, useAskOn, usePolled, type ModuleHost } from '@openagt/ui/module'
+import type { AgentDriverOptions } from '@openagt/hooks'
+import type { AgentDefaults, AgentOffered, AgentState } from '../src/server.js'
 
 // The package's server part, which every piece here reads through: what it reads is this
-// computer's (the coding agents, their accounts, the picks for every next run), so it is called in
+// computer's (the coding agents, their accounts), so it is called in
 // no project. And the reads more than one piece shares, kept for the page's life under one name each.
 
 /** The server part, for the host the piece is drawn with. */
@@ -16,31 +16,19 @@ const MISSING_MS = 8_000
 const SELDOM_MS = 30_000
 
 /**
- * The coding agents with the models each offers on the account their runs take first; `undefined`
- * until answered. Asked once for the page's life, so a menu opened later names the models from its
- * first frame, and again when a pick for every next run is saved: another account picked offers
- * its own models (#2523).
+ * The coding agents with the models each offers, by their names; `undefined` until answered. Each
+ * account offers its own (#2523): the ones of the agent `on` names are asked on the account it
+ * starts on, where one is picked, the others' on the account their runs take first. Kept for the
+ * page's life, so a menu opened later names the models from its first frame; another account
+ * picked, the ones known stand until its own are read.
  */
-export function useAgentsOffered(host: ModuleHost): AgentOffered[] | undefined {
-  return usePolled<AgentOffered[] | undefined>(() => server(host).agents({}), undefined, 60 * 60_000, [], { remember: 'agent-driver:agents' }, nextRunAgain).value
-}
-
-/**
- * The coding agent, model and effort the next run is on where the launcher picks none (its profile's,
- * else the one picked for every next run on this computer), and how a new pick for every next run is
- * saved. Read again at once when a profile is picked for every next run.
- */
-export function usePicked(host: ModuleHost): { picked: AgentPick | undefined; pick: (next: AgentPickInput) => Promise<AgentPick> } {
-  const { value, reload } = usePolled<AgentPick | undefined>(() => server(host).picked({}), undefined, SELDOM_MS, [], { remember: 'agent-driver:picked' }, nextRunAgain)
-  const saving = useRef(Promise.resolve())
-  return {
-    picked: value,
-    pick: next => {
-      const saved = saving.current.then(() => server(host).pick(next))
-      saving.current = saved.then(() => { void reload() }, () => {})
-      return saved
-    },
-  }
+export function useAgentsOffered(host: ModuleHost, { driver, account }: Pick<AgentDriverOptions, 'driver' | 'account'> = {}): AgentOffered[] | undefined {
+  const on = driver !== undefined && account !== undefined ? { driver, account } : {}
+  const key = Object.values(on).join('/')
+  const { value } = usePolled<AgentOffered[] | undefined>(() => server(host).agents(on), undefined, 60 * 60_000, [key], { remember: `agent-driver:agents:${key}` })
+  const last = useRef(value)
+  if (value !== undefined) last.current = value
+  return last.current
 }
 
 /** What each coding agent runs where nothing is picked, in the project or in none: what a start there is on. Kept in this browser, so the button names the model from its first frame. */

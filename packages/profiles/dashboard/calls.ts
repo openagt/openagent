@@ -1,15 +1,14 @@
 import { computerRpcClient, usePolled, type ModuleHost, type ReadState } from '@openagt/ui/module'
-import type { ProfileChange, ProfilesRead } from '../src/server.js'
+import type { Profile, ProfileChange } from '../src/server.js'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in no project: the
-// profiles are the person's, and the pick is this computer's. Each throws the
-// reason a call failed, so a polled read keeps the last answer it had.
+// profiles are the person's. Each throws the reason a call failed, so a polled read keeps the last answer it had.
 
-export type { Profile, ProfileChange, ProfileResult, ProfileSaved, ProfilesRead, RunOptions } from '../src/server.js'
+export type { Profile, ProfileChange, ProfileOptions, ProfileResult, ProfileSaved } from '../src/server.js'
 
 const server = (host: ModuleHost) => computerRpcClient<typeof import('../src/server.js')>(host)
 
-/** Every profile, Default first, and the one picked for every next run. */
+/** Every profile, Default first. */
 export const readProfiles = (host: ModuleHost) => server(host).profiles({})
 
 /** Save a profile, a new one without an id. */
@@ -17,9 +16,6 @@ export const saveProfile = (host: ModuleHost, change: ProfileChange) => server(h
 
 /** Remove a profile; Default stays. */
 export const removeProfile = (host: ModuleHost, id: string) => server(host).removeProfile({ id })
-
-/** Pick the profile every next run on this computer is on. */
-export const pickProfile = (host: ModuleHost, id: string) => server(host).pickProfile({ id })
 
 /** How often the profiles are read again while something shows them. */
 const SELDOM_MS = 30_000
@@ -29,9 +25,9 @@ const SELDOM_MS = 30_000
  * the page and the gear's line each show the other's read at once and a menu
  * lands whole from the first frame.
  */
-export function useProfiles(host: ModuleHost): { read: ProfilesRead | undefined; state: ReadState; failing: boolean; reload: () => Promise<void> } {
-  const { value, state, failing, reload } = usePolled<ProfilesRead | undefined>(() => readProfiles(host), undefined, SELDOM_MS, [], { remember: 'profiles:read', stored: true })
-  return { read: value, state, failing, reload }
+export function useProfiles(host: ModuleHost): { profiles: Profile[] | undefined; state: ReadState; failing: boolean; reload: () => Promise<void> } {
+  const { value, state, failing, reload } = usePolled<Profile[] | undefined>(() => readProfiles(host), undefined, SELDOM_MS, [], { remember: 'profiles:list', stored: true })
+  return { profiles: value, state, failing, reload }
 }
 
 /** The page's address word: `/profiles`. */

@@ -4,7 +4,8 @@ import { mkdir } from 'node:fs/promises'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
 import { handWhileWorking, isPidAlive, listRuns, lockHolder, readyToRun, runIdFrom, startResume, startRun, wholeDiary, workingCard, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
-import { accountLogins, accountsRoot, calledAs, ghAs, nodeGhRunner, peopleLogins, runsAccountDir } from '@openagt/github'
+import { accountLogins, accountsRoot, ghAs, nodeGhRunner, peopleLogins } from '@openagt/github'
+import { calledHere, runsHere } from './accounts-here.js'
 import { REPLY, forgetLooks } from './replies.js'
 import { OWED_ENV, owedForPath, owedPath, takeOwed } from './owed.js'
 import { LOOK_EVERY_MS, lookUnheard, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
@@ -71,11 +72,11 @@ export function unheardDeps(app: AppContext): UnheardDeps {
     people: () => peopleLogins(),
     covered: () => coveredBy(app),
     ghAs: login => ghAs(login, { gh, cwd: homedir(), env: process.env }),
-    calledAs: (writer, named) => calledAs(writer, { named }),
+    calledAs: calledHere,
     runs: () => everyRun(app),
     diary: run => wholeDiary(run.home, run.card.id),
     dashboard: () => dashboardUrl(process.env),
-    runsAs: () => runsAccountDir()?.login,
+    runsAs: runsHere,
     host: hostname(),
     notReady: async account => {
       const ready = await readyToRun(home, undefined, { login: account })

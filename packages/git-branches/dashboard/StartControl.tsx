@@ -34,11 +34,11 @@ import {
   usePickClass,
   usePickerSearch,
   usePopupPosition,
+  type ProjectSummary,
   type UiComposerControlProps,
 } from '@openagt/ui/module'
-import type { RunOptions } from '@openagt/hooks'
 import { server, type StartFrom, type StartPlaces } from './calls.js'
-import { withRepos } from './ReposControl.js'
+import { reposIn, withRepos } from './ReposControl.js'
 import { folderName, type SessionRepo } from '../src/repo-names.js'
 
 // The branch a run starts from, a row of the box's menu (`composer.control` at `context`), after
@@ -61,8 +61,14 @@ const ROWS_DRAWN = 200
 export function StartControl(props: UiComposerControlProps) {
   if (props.in === 'profile') return null
   if (props.in === 'session') return props.projectId !== undefined ? <StartedFrom projectId={props.projectId} agentId={props.agentId} /> : null
-  const repos = props.options['git-branches']?.repos ?? []
-  if (repos.length > 0) return <BranchesMenu projectId={props.projectId} options={props.options} onChange={props.onChange} busy={props.busy} />
+  return <LauncherStart {...props} />
+}
+
+/** The launcher's: "Branches" with repos copied into the session's folder, else the branch the project's runs start from. */
+function LauncherStart(props: UiComposerControlProps) {
+  const own = useProjects().find(project => project.id === props.projectId)
+  const repos = reposIn(props, own?.path)
+  if (repos.length > 0) return <BranchesMenu projectId={props.projectId} own={own} repos={repos} onRepos={picked => props.onChange(withRepos(props.options, picked, props.defaults))} busy={props.busy} />
   return props.projectId !== undefined ? <StartFromMenu projectId={props.projectId} busy={props.busy} /> : null
 }
 
@@ -76,12 +82,10 @@ function pickValue(pick: StartFrom | undefined): string {
  * than one repo. The project's row picks as its own menu does, for every next run; a copy's goes
  * with this Start (`options['git-branches'].repos[].base`). Origin's branches are read as the menu opens.
  */
-function BranchesMenu({ projectId, options, onChange, busy }: { projectId?: string | undefined; options: RunOptions; onChange: (options: RunOptions) => void; busy: boolean }) {
+function BranchesMenu({ projectId, own, repos, onRepos, busy }: { projectId?: string | undefined; /** The project the box is in. */ own: ProjectSummary | undefined; repos: readonly SessionRepo[]; onRepos: (repos: SessionRepo[]) => void; busy: boolean }) {
   const host = useModuleHost()
   const [open, setOpen] = useState(false)
   const [asked, setAsked] = useState(0)
-  const repos = options['git-branches']?.repos ?? []
-  const own = useProjects().find(project => project.id === projectId)
   const projectName = own ? folderName(own.path) : undefined
   const places = useLoaded<StartPlaces | null>(projectId !== undefined ? () => server(host).startPlaces(projectId, {}).catch(() => null) : null, null, [projectId, asked], { remember: `git-branches:start-places:${projectId ?? ''}` })
   const others = useLoaded<{ branches?: string[] } | null>(open && projectId !== undefined && places ? () => server(host).startBranches(projectId, {}).catch(() => ({})) : null, null, [open, projectId, places !== null])
@@ -93,7 +97,7 @@ function BranchesMenu({ projectId, options, onChange, busy }: { projectId?: stri
     setAsked(n => n + 1)
   }
   const pickCopy = (repo: SessionRepo, base: string | undefined) => {
-    onChange(withRepos(options, repos.map(had => (had.from !== repo.from ? had : base === undefined ? { name: had.name, from: had.from } : { ...had, base }))))
+    onRepos(repos.map(had => (had.from !== repo.from ? had : base === undefined ? { name: had.name, from: had.from } : { ...had, base })))
   }
   const said = 'Where each repo starts from'
   return (

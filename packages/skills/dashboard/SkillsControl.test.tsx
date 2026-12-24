@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
-import { forgetRemembered, tellNextRunPicked, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
+import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, hoverTooltip, linePress, openMenu, openSetupLine, renderWithHost } from '@openagt/ui/module/testing'
 import { SKILLS_IN_VIEW, SkillsControl, installedKept, sessionSkills, skillPicksSaid } from './SkillsControl.js'
+import type { RunOptions } from '@openagt/hooks'
 import type { SkillChoices } from './calls.js'
 
 // The gear's Skills line, drawn in the shell's gear, its server part's answers as a test gives them.
@@ -13,22 +14,20 @@ const PLUGINS = [
   { name: 'readability', label: 'Readability', skills: ['readability'] },
   { name: 'notify', label: 'Notify', skills: [] },
 ]
-const PROFILES: Record<string, SkillChoices['profile']> = { default: {}, quiet: { project: 'none' }, lean: { without: ['readability'] }, styled: { installed: { style: true, notes: false } } }
+/** What the profiles a session may be on have of the skills, as the box hands them to its controls (`defaults`). */
+const QUIET: RunOptions = { skills: { project: 'none' } }
+const LEAN: RunOptions = { plugins: { without: ['readability'] } }
+const STYLED: RunOptions = { skills: { installed: { style: true, notes: false } } }
 /** What the line picks from: no skill installed on the computer unless a test installs some. */
-let choices: Omit<SkillChoices, 'profile' | 'installed'> & { installed?: SkillChoices['installed'] }
-let picked = 'default'
-const answer = async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
-  if (name !== 'skillChoices') return { ok: false, error: `no ${name} here` }
-  const { profile } = input as { profile?: string }
-  return { ok: true, output: { installed: [], ...choices, profile: PROFILES[profile ?? picked] ?? {} } }
-}
+let choices: Omit<SkillChoices, 'installed'> & { installed?: SkillChoices['installed'] }
+const answer = async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> =>
+  name === 'skillChoices' ? { ok: true, output: { installed: [], ...choices } } : { ok: false, error: `no ${name} here` }
 const call = vi.fn(answer)
 const host = fakeHost('@openagt/skills', { call })
 const say = vi.fn()
 
 beforeEach(() => {
   choices = { core: [], plugins: PLUGINS, project: ['tickets', 'plan'] }
-  picked = 'default'
 })
 afterEach(() => {
   cleanup()
@@ -42,7 +41,7 @@ afterEach(() => {
 
 function draw({ projectId = 'p1', ...props }: Partial<Omit<UiComposerControlProps, 'projectId'>> & { projectId?: string | null } = {}) {
   const onChange = vi.fn()
-  const all: UiComposerControlProps = { in: 'launcher', ...(projectId !== null ? { projectId } : {}), options: {}, onChange, busy: false, say, ...props }
+  const all: UiComposerControlProps = { in: 'launcher', ...(projectId !== null ? { projectId } : {}), options: {}, defaults: {}, onChange, busy: false, say, ...props }
   const view = renderWithHost(<GearMenu lines={<SkillsControl {...all} />} />, host)
   return { onChange, view }
 }
@@ -164,23 +163,24 @@ describe("the launcher's Skills line", () => {
     expect(fromOne.onChange).toHaveBeenLastCalledWith({})
   })
 
-  test("the run starts from the profile picked for every next run: its picks are the line's until one is made here, and a pick back to every one is said over it; a new profile picked is read at once", async () => {
-    picked = 'lean'
-    const { onChange } = draw()
+  test("the session starts from its profile: the profile's picks are the line's until one is made here, and a pick back to every one is said over it; nothing is drawn before they are known (#3072)", async () => {
+    const { onChange } = draw({ defaults: LEAN })
     await openCounting(3)
     expect(checked('Readability')).toBe('false')
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Readability' }))
     expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: [] } })
     cleanup()
-    picked = 'quiet'
-    const quiet = draw()
+    const quiet = draw({ defaults: QUIET })
     await openCounting(2)
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'All' }))
     expect(quiet.onChange).toHaveBeenLastCalledWith({ skills: { project: 'all' } })
-    // The profile picked for every next run changes in the profile's line: this one reads again at once.
-    picked = 'default'
-    tellNextRunPicked()
-    await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: '4 skills' }))
+    cleanup()
+    say.mockClear()
+    renderWithHost(<GearMenu lines={<SkillsControl in="launcher" projectId="p1" options={{}} onChange={() => {}} busy={false} say={say} />} />, host)
+    await openMenu(gear())
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(document.querySelector('[data-setup-line="Skills"]')).toBeNull()
+    expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
   })
 
   test('a session with no project has the plugins alone, and nothing to set in Settings; a project with no skills yet says so', async () => {
@@ -223,7 +223,7 @@ describe("a session's Skills line, said and not offered", () => {
     choices = { core: [], plugins: PLUGINS, project: ['tickets', 'queue'] }
     draw({ in: 'session', agentId: 'a1', options: { plugins: { without: ['readability'] }, skills: { project: ['tickets'] } } })
     const said = await naming('ask, tickets')
-    expect(call).toHaveBeenCalledWith('p1', 'skillChoices', { profile: 'default' })
+    expect(call).toHaveBeenCalledWith('p1', 'skillChoices', {})
     expect(said.closest('[data-setup-line]')!.querySelector('button')).toBeNull()
     expect((await hoverTooltip(said)).textContent).toBe('This session got the skills of every plugin on but Readability, and the project skills tickets')
     expect(say).toHaveBeenLastCalledWith({ words: '2 skills' })
@@ -235,16 +235,16 @@ describe("a session's Skills line, said and not offered", () => {
 
   test("a session that picked nothing got its profile's, as its record names it; one that picked got its picks", async () => {
     choices = { core: [], plugins: PLUGINS, project: ['tickets', 'queue'] }
-    draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'quiet' } } })
+    draw({ in: 'session', agentId: 'a1', defaults: QUIET })
     expect((await hoverTooltip(await naming('ask, readability'))).textContent).toBe('This session got the skills of every plugin on, and no project skill')
     cleanup()
-    draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'quiet' }, skills: { project: 'all' } } })
+    draw({ in: 'session', agentId: 'a1', defaults: QUIET, options: { skills: { project: 'all' } } })
     expect(await naming('ask, readability, tickets, queue')).toBeTruthy()
     cleanup()
-    draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'lean' } } })
+    draw({ in: 'session', agentId: 'a1', defaults: LEAN })
     expect((await hoverTooltip(await naming('ask, tickets, queue'))).textContent).toBe('This session got the skills of every plugin on but Readability, and every project skill')
     cleanup()
-    draw({ in: 'session', agentId: 'a1', options: { profiles: { profile: 'lean' }, plugins: { without: [] } } })
+    draw({ in: 'session', agentId: 'a1', defaults: LEAN, options: { plugins: { without: [] } } })
     expect(await naming('ask, readability, tickets, queue')).toBeTruthy()
   })
 
@@ -282,7 +282,7 @@ describe("a session's Skills line, said and not offered", () => {
 })
 
 describe("a profile's own skills, in its editor", () => {
-  test("every plugin that gives runs something, its own picks over nothing: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
+  test("every plugin that gives runs something, its own picks over Default's: one ticked off is left out, ticked on again is not; its project skills all or none, said for its row", async () => {
     const { onChange } = draw({ in: 'profile', projectId: null, options: { plugins: { without: ['readability'] } } })
     const line = await linePress('Skills')
     expect(call).toHaveBeenCalledWith('session', 'skillChoices', { every: true })
@@ -310,6 +310,16 @@ describe("a profile's own skills, in its editor", () => {
   })
 })
 
+test("a profile's editor starts from Default's picks where the profile has none: ticking back what Default leaves out is the profile's own pick (#3072)", async () => {
+  const { onChange } = draw({ in: 'profile', projectId: null, defaults: LEAN })
+  const line = await linePress('Skills')
+  expect(line.textContent).toBe('Without Readability · Every project skill')
+  await openMenu(line)
+  expect(checked('Readability')).toBe('false')
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Readability' }))
+  expect(onChange).toHaveBeenLastCalledWith({ plugins: { without: [] } })
+})
+
 describe('the skills installed on the computer, in the Skills line', () => {
   const INSTALLED = [{ name: 'style', on: true }, { name: 'notes', on: false }]
 
@@ -331,8 +341,7 @@ describe('the skills installed on the computer, in the Skills line', () => {
 
   test("under a profile that names them, the line starts from the profile's picks", async () => {
     choices = { core: [], plugins: PLUGINS, project: [], installed: INSTALLED }
-    picked = 'styled'
-    const { onChange } = draw()
+    const { onChange } = draw({ defaults: STYLED })
     await openCounting(3)
     expect(['style', 'notes'].map(checked)).toEqual(['true', 'false'])
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'style' }))

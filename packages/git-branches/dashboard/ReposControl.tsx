@@ -30,8 +30,8 @@ import { folderName, nameRepos, type SessionRepo } from '../src/repo-names.js'
 
 // The repos a session works with, a row of the box's menu (`composer.control` at `context`): each
 // copied into the session's folder, beside the run's checkout of its project or, with no project,
-// as all it works in. In the launcher and a profile's editor a menu ticks them on and off, written
-// to the run's options (`options['git-branches'].repos`), each named as its copy will be; in a
+// as all it works in. In the launcher, over its profile's, and in a profile's editor, over
+// Default's, a menu ticks them on and off, written to the run's options (`options['git-branches'].repos`), each named as its copy will be; in a
 // session, the repos its record keeps stay ticked, and one ticked beside them goes with the next message.
 
 /** The most rows a search lists. */
@@ -373,11 +373,16 @@ function RowWords({ label, detail, tag }: { label: string; detail: string; tag?:
   )
 }
 
-/** The run options with these repos picked: the slice keeps its other picks, and goes when it holds none. */
-export function withRepos(options: RunOptions, repos: readonly SessionRepo[]): RunOptions {
+/** The repos of the box: the ones picked, else the ones that hold where none are (`defaults`), without `own`, the folder of the project it is in, whose checkout is the run's. */
+export function reposIn({ options, defaults }: Pick<UiComposerControlProps, 'options' | 'defaults'>, own: string | undefined): readonly SessionRepo[] {
+  return (options['git-branches']?.repos ?? defaults?.['git-branches']?.repos ?? []).filter(repo => repo.from !== own)
+}
+
+/** The run options with these repos picked: the slice keeps its other picks, and goes when it holds none. None at all is a pick over the ones in `defaults`. */
+export function withRepos(options: RunOptions, repos: readonly SessionRepo[], defaults?: RunOptions): RunOptions {
   const { 'git-branches': slice, ...others } = options
   const { repos: _was, ...rest } = slice ?? {}
-  const kept = { ...rest, ...(repos.length > 0 ? { repos: [...repos] } : {}) }
+  const kept = { ...rest, ...(repos.length > 0 || (defaults?.['git-branches']?.repos ?? []).length > 0 ? { repos: [...repos] } : {}) }
   return Object.keys(kept).length > 0 ? { ...others, 'git-branches': kept } : others
 }
 
@@ -386,11 +391,13 @@ export function withRepos(options: RunOptions, repos: readonly SessionRepo[]): R
  * is the run's). In a session, the repos it has stay ticked, and one ticked beside them is copied
  * in with the next message.
  */
-export function ReposControl({ in: box, projectId, options, recorded, onChange, busy }: UiComposerControlProps) {
+export function ReposControl({ in: box, projectId, options, defaults, recorded, onChange, busy }: UiComposerControlProps) {
   const projects = useProjects()
-  const repos = options['git-branches']?.repos ?? []
   // In a session, the repos its record names stay ticked; a tick beside them goes with the next message.
   const kept = box === 'session' ? (recorded?.['git-branches']?.repos ?? []) : undefined
   const own = projects.find(project => project.id === projectId)
-  return <ReposMenu picked={repos} projects={projects} busy={busy} kept={kept} onChange={picked => onChange(withRepos(options, picked))} without={own?.path} project={own ? folderName(own.path) : undefined} />
+  // A session's are its record's, its profile's among them since it started.
+  const under = box === 'session' ? undefined : defaults
+  if (box !== 'session' && defaults === undefined) return null
+  return <ReposMenu picked={reposIn({ options, ...(under !== undefined ? { defaults: under } : {}) }, own?.path)} projects={projects} busy={busy} kept={kept} onChange={picked => onChange(withRepos(options, picked, under))} without={own?.path} project={own ? folderName(own.path) : undefined} />
 }

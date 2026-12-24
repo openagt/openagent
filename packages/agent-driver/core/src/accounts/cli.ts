@@ -1,4 +1,4 @@
-import { readAccounts, renameAccount, shareAccount, shownAccounts, chooseFirst } from './accounts.js'
+import { readAccounts, renameAccount, shareAccount, shownAccounts } from './accounts.js'
 import { callerFromEnv, ownsIt, whoseIs } from '@openagt/hooks'
 import { addingNow, beginAdding, bringCode, cancelAdding, runAdding } from './adding.js'
 import { logOut, removeAdded } from './login.js'
@@ -6,7 +6,9 @@ import { addingAll, listed, listing } from './reads.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
 import { readUsage } from './usage.js'
 import { unknownWord, usageError, wrongArguments, helpRows } from '@openagt/hooks/command'
-import { UnknownAgent } from '../agents.js'
+import { UnknownAgent, codingAgents } from '../agents.js'
+import { handedDownSettings } from '../engine/profile.js'
+import { renameInProfiles } from '../profile-agent.js'
 
 /**
  * The command line: a result is one JSON document on stdout; a refusal is one line for a person on
@@ -25,7 +27,6 @@ ${helpRows([
   ['add-cancel <claude|codex>', 'stop adding'],
   ['remove <claude|codex> <name>', 'take an added account off the list'],
   ['logout <claude|codex>', `log the person's own login out, their terminal too`],
-  ['use-first <claude|codex> <name>', 'the account runs try first from now on'],
   ['rename <claude|codex> <name> <new name>', 'call the account <new name> from now on: an added one, or your own login'],
   ['share <claude|codex> <name> <on|off>', "on a machine shared by a team, let everyone's runs use your account, or stop"],
 ])}`
@@ -49,7 +50,7 @@ async function readStdin(): Promise<string> {
 }
 
 /** Every command, `add`'s own sign-in process included. */
-const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'logout', 'use-first', 'rename', 'share', 'add-worker'])
+const COMMANDS = new Set(['list', 'usage', 'add', 'adding', 'add-code', 'add-cancel', 'remove', 'logout', 'rename', 'share', 'add-worker'])
 
 export async function runCli(argv: readonly string[], io: CliIo): Promise<number> {
   const env = io.env ?? process.env
@@ -103,6 +104,9 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     } catch (err) {
       return refuse(err instanceof Error ? err.message : String(err))
     }
+    // The person's profiles that name it name it still.
+    const driver = (await codingAgents().catch(() => [])).find(one => one.accounts?.list === list)
+    if (driver) await renameInProfiles(await handedDownSettings(env), driver, name, argv[3]!.trim())
     return answer(await listed(logins, wiring))
   }
   if (command === 'add-code' && argv.length === 2) {
@@ -129,10 +133,6 @@ export async function runCli(argv: readonly string[], io: CliIo): Promise<number
     process.once('SIGTERM', () => stop.abort())
     await runAdding(logins, name, wiring, stop.signal)
     return 0
-  }
-  if (command === 'use-first') {
-    const picked = chooseFirst(name, wiring.path(list), caller)
-    return picked ? answer(shownAccounts(picked, caller)) : refuse(`There is no ${list} account named ${name}.`)
   }
   if (command === 'remove') {
     if (!theirs(name)) return notTheirs(name)

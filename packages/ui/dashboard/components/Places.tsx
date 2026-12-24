@@ -92,6 +92,8 @@ export interface ControlBox {
   agentId?: string | undefined
   codingAccount?: string | undefined
   options: RunOptions
+  /** What holds where `options` says nothing: the profile's the session is on, Default's in a profile's editor. Undefined until read. */
+  defaults: RunOptions | undefined
   /** In a session's box: its options as its record keeps them, which the next message can add to. */
   recorded?: RunOptions | undefined
   onChange: (options: RunOptions) => void
@@ -122,6 +124,7 @@ export function ComposerControls({ at, box, onSaid }: { at: ViewPlaces['composer
           ...(box.agentId !== undefined ? { agentId: box.agentId } : {}),
           ...(box.codingAccount !== undefined ? { codingAccount: box.codingAccount } : {}),
           options: box.options,
+          ...(box.defaults !== undefined ? { defaults: box.defaults } : {}),
           ...(box.recorded !== undefined ? { recorded: box.recorded } : {}),
           onChange: box.onChange,
           busy: box.busy,

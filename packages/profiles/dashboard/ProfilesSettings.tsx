@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from 'react'
 import { Ellipsis, Loader2, Plus } from 'lucide-react'
 import {
+  AutoMenu,
   Button,
   ComposerControls,
   ConfirmDialog,
@@ -16,27 +17,33 @@ import {
   PanelShape,
   SetupRows,
   Slot,
+  autoPickIn,
+  autoSaid,
   holdEntry,
+  useAutoLevels,
   useControlsSaid,
   useIsMobile,
   useModuleHost,
   type ControlBox,
   type ModuleHost,
+  type UiSettingsProps,
 } from '@openagt/ui/module'
-import { DEFAULT_PROFILE } from '@openagt/hooks'
-import { removeProfile, saveProfile, useProfiles, type Profile, type RunOptions } from './calls.js'
+import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
+import { PROFILES_SETTINGS, removeProfile, saveProfile, useProfiles, type Profile, type ProfileOptions } from './calls.js'
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. One row per profile, Default first, each edited in a dialog over the
 // page: its name, and its run options as the message box's controls draw them, every module's
-// (`composer.control`, `in: 'profile'`), so a profile can set whatever a module lets a run pick. The
+// (`composer.control`, `in: 'profile'`), so a profile can set whatever a module lets a run pick, and
+// "When it finishes", the shell's own row there. Default is what every session starts with, and the
+// one place that sets it (#3072); another profile has Default's for what it leaves as it is. The
 // profiles are kept with the person, through the store; a
 // computer without what a profile names runs it without that.
 
-/** Settings › Agent profiles (his ask, 11-28: Profiles and Permissions belong in Settings). */
-export function ProfilesSettings() {
+/** Settings › Agent profiles (his ask, 11-28: Profiles and Permissions belong in Settings). `item`: the profile whose editor is open, by its id, as "Edit default choice" opens Default's. */
+export function ProfilesSettings({ item }: UiSettingsProps) {
   const host = useModuleHost()
-  const { read, state, failing, reload } = useProfiles(host)
+  const { profiles, state, failing, reload } = useProfiles(host)
   const [adding, setAdding] = useState(false)
   const newProfile = useRef<HTMLButtonElement>(null)
   // The profile just removed: once the list is read without it, its Remove press is gone with its card, and the focus goes to "New profile".
@@ -49,47 +56,55 @@ export function ProfilesSettings() {
       made.current = undefined
       madeEdit.current.focus()
     }
-    if (removed.current === undefined || read?.profiles.some(profile => profile.id === removed.current)) return
+    if (removed.current === undefined || profiles?.some(profile => profile.id === removed.current)) return
     removed.current = undefined
     newProfile.current?.focus()
-  }, [read])
+  }, [profiles])
+  const defaults = profiles?.find(profile => profile.id === DEFAULT_PROFILE)?.options ?? {}
   return (
     <div className="space-y-4">
       <div className="flex items-start gap-4 max-md:flex-col">
-        <p className="flex-1 text-sm text-muted-foreground">An agent profile is a name and a saved set of run options: the accounts a run works as, the plugins it goes without, and the project skills it gets. Pick one from the button under the message box; it works in any project, or in none.</p>
-        <Button ref={newProfile} disabled={!read || adding} onClick={() => setAdding(true)}>
+        <p className="flex-1 text-sm text-muted-foreground">An agent profile is what a session starts with: its coding agent and model, its accounts, its skills, its repos. Every session is on Default unless you pick another from the button under the message box. A profile works in any project, or in none.</p>
+        <Button ref={newProfile} disabled={!profiles || adding} onClick={() => setAdding(true)}>
           <Plus className="size-4" aria-hidden />
           New profile
         </Button>
       </div>
-      <Slot of={{ state, value: read, failing }} shape={<PanelShape />}>
-        {read =>
-          read && (
+      <Slot of={{ state, value: profiles, failing }} shape={<PanelShape />}>
+        {profiles =>
+          profiles && (
             <Panel aria-label="Agent profiles">
-              {read.profiles.map(profile => (
-                <ProfileRow key={profile.id} host={host} profile={profile} onChanged={reload} onRemoved={() => void (removed.current = profile.id)} {...(profile.id === made.current ? { editRef: madeEdit } : {})} />
+              {profiles.map(profile => (
+                <ProfileRow key={profile.id} host={host} profile={profile} defaults={defaults} addressed={profile.id === item} onChanged={reload} onRemoved={() => void (removed.current = profile.id)} {...(profile.id === made.current ? { editRef: madeEdit } : {})} />
               ))}
             </Panel>
           )
         }
       </Slot>
       {/* Over the page, so it opens at the press even while the list's shape still holds. */}
-      {adding && read && <ProfileEditor host={host} onDone={async saved => (setAdding(false), saved ? ((made.current = saved), reload()) : undefined)} />}
+      {adding && profiles && <ProfileEditor host={host} defaults={defaults} onDone={async saved => (setAdding(false), saved ? ((made.current = saved), reload()) : undefined)} />}
     </div>
   )
 }
 
+/** The box the message box's controls are drawn for in a profile's editor: its options, over Default's (none in Default's own), but how far its work goes, which is the shell's row. */
+function boxOf(options: ProfileOptions, defaults: ProfileOptions, isDefault: boolean, onChange: (options: RunOptions) => void, busy: boolean): ControlBox {
+  const { publish: _publish, ...own } = options
+  const { publish: _under, ...under } = defaults
+  return { in: 'profile', options: own, defaults: isDefault ? {} : under, onChange, busy }
+}
+
 /**
- * What the message box's controls say of `options`, in a profile's editor, each in a few words:
+ * What the message box's controls say of a profile's options in its editor, each in a few words:
  * the controls are drawn for it unseen, in a menu that never opens, and what they say is handed on.
  */
-function OptionsSaid({ options, onSaid }: { options: RunOptions; onSaid: (key: string, said: { words: string } | undefined) => void }) {
-  const box: ControlBox = { in: 'profile', options, onChange: () => {}, busy: true }
+function OptionsSaid({ box, onSaid }: { box: ControlBox; onSaid: (key: string, said: { words: string } | undefined) => void }) {
   return (
     <DropdownMenu open={false}>
       <DropdownMenuContent keepMounted>
         <ComposerControls at="setup" box={box} onSaid={onSaid} />
         <ComposerControls at="agent" box={box} onSaid={onSaid} />
+        <ComposerControls at="context" box={box} onSaid={onSaid} />
       </DropdownMenuContent>
     </DropdownMenu>
   )
@@ -98,19 +113,25 @@ function OptionsSaid({ options, onSaid }: { options: RunOptions; onSaid: (key: s
 /**
  * One profile, a row of the page's panel: its name (Default says it is used unless another is
  * picked), under it what its runs get, as the message box's controls say it. Edit and Remove stand
- * at its right; on a phone the row's one press is a menu of them. `onRemoved`
- * is told before the list is read again without it.
+ * at its right; on a phone the row's one press is a menu of them. `addressed`: the page's address
+ * names it, so its editor is open. `onRemoved` is told before the list is read again without it.
  */
-function ProfileRow({ host, profile, onChanged, onRemoved, editRef }: { host: ModuleHost; profile: Profile; onChanged: () => Promise<void>; onRemoved: () => void; editRef?: Ref<HTMLButtonElement> }) {
+function ProfileRow({ host, profile, defaults, addressed, onChanged, onRemoved, editRef }: { host: ModuleHost; profile: Profile; defaults: ProfileOptions; addressed: boolean; onChanged: () => Promise<void>; onRemoved: () => void; editRef?: Ref<HTMLButtonElement> }) {
   const [editing, setEditing] = useState(false)
   const [removing, setRemoving] = useState(false)
   const phone = useIsMobile()
   const isDefault = profile.id === DEFAULT_PROFILE
-  const { said, onSaid } = useControlsSaid(JSON.stringify(profile.options))
-  const facts = Object.values(said).map(one => one.words)
+  const { said, onSaid } = useControlsSaid(JSON.stringify([profile.options, defaults]))
+  const levels = useAutoLevels()
+  const facts = [...Object.values(said).map(one => one.words), autoSaid(autoPickIn(profile.options.publish ?? defaults.publish, levels), levels)]
+  // Closed, the address names it no more, so a reload does not open it again.
+  const closed = () => {
+    setEditing(false)
+    if (addressed) host.openSettings(PROFILES_SETTINGS)
+  }
   return (
     <>
-      <OptionsSaid options={profile.options} onSaid={onSaid} />
+      <OptionsSaid box={boxOf(profile.options, defaults, isDefault, () => {}, true)} onSaid={onSaid} />
       <PanelRow
         title={
           <>
@@ -162,7 +183,7 @@ function ProfileRow({ host, profile, onChanged, onRemoved, editRef }: { host: Mo
           }}
         />
       )}
-      {editing && <ProfileEditor host={host} profile={profile} onDone={async saved => (setEditing(false), saved ? onChanged() : undefined)} />}
+      {(editing || addressed) && <ProfileEditor host={host} profile={profile} defaults={defaults} onDone={async saved => (closed(), saved ? onChanged() : undefined)} />}
     </>
   )
 }
@@ -171,17 +192,16 @@ function ProfileRow({ host, profile, onChanged, onRemoved, editRef }: { host: Mo
 interface Draft {
   id?: string
   name: string
-  options: RunOptions
+  options: ProfileOptions
 }
 
 /**
- * A profile edited, or a new one, in a dialog over the page: its name, then its run options as the
- * message box's controls draw them, the gear's lines in a menu of their own and the row's beside
- * it, what they say of the profile under them. Save, or Enter in the name, writes it, and Cancel,
+ * A profile edited, or a new one, in a dialog over the page: its name, then its run options, the
+ * rows of the menu under the message box. Save, or Enter in the name, writes it, and Cancel,
  * Esc, the ✕, Back or a reload ask first once something is changed. A click beside it closes
  * nothing: much is typed here.
  */
-function ProfileEditor({ host, profile, onDone }: { host: ModuleHost; profile?: Profile; onDone: (savedId: string | undefined) => Promise<void> | void }) {
+function ProfileEditor({ host, profile, defaults, onDone }: { host: ModuleHost; profile?: Profile; defaults: ProfileOptions; onDone: (savedId: string | undefined) => Promise<void> | void }) {
   // What is being typed is the editor's own from its first frame: the page reading the profiles again changes nothing in it.
   const [draft, setDraft] = useState<Draft>(() => ({ ...(profile ? { id: profile.id } : {}), name: profile?.name ?? '', options: profile?.options ?? {} }))
   const opened = useRef(draft).current
@@ -203,7 +223,10 @@ function ProfileEditor({ host, profile, onDone }: { host: ModuleHost; profile?: 
   // The refusal said is the name's: the field is marked, and says it.
   const [nameRefused, setNameRefused] = useState(false)
   const isDefault = profile?.id === DEFAULT_PROFILE
-  const box: ControlBox = { in: 'profile', options: draft.options, onChange: options => setDraft(d => ({ ...d, options })), busy }
+  // How far the work goes is no module's: it stays as it is while a control changes the rest.
+  const pick = (options: RunOptions) => setDraft(d => ({ ...d, options: { ...(options as ProfileOptions), ...(d.options.publish !== undefined ? { publish: d.options.publish } : {}) } }))
+  const box = boxOf(draft.options, defaults, isDefault, pick, busy)
+  const levels = useAutoLevels()
   const save = async () => {
     setBusy(true)
     setError(undefined)
@@ -273,7 +296,7 @@ function ProfileEditor({ host, profile, onDone }: { host: ModuleHost; profile?: 
       <form id={formId} noValidate onSubmit={submit} className="space-y-6 pb-1">
         {/* The default's name is the title's and stays: no field for it, the reason under the title. */}
         {isDefault ? (
-          <p className="text-sm text-muted-foreground">Default keeps its name: it is the one a session is on unless you pick another.</p>
+          <p className="text-sm text-muted-foreground">What every session starts with, unless you pick something else for it, or another profile.</p>
         ) : (
           <div className="space-y-1.5 md:max-w-sm">
             <Label htmlFor="profile-name">Name</Label>
@@ -303,9 +326,12 @@ function ProfileEditor({ host, profile, onDone }: { host: ModuleHost; profile?: 
         {/* Its run options as a form's rows (his pick A of three, 2026-11-26): the coding agent and its accounts, then the gear's lines, each its pick at the right. */}
         <div className="space-y-1.5">
           <p className="text-sm font-medium">Its sessions</p>
+          {!isDefault && <p className="text-sm text-muted-foreground">What you leave as it is follows Default.</p>}
           <SetupRows>
             <ComposerControls at="agent" box={box} />
             <ComposerControls at="setup" box={box} />
+            <AutoMenu publish={autoPickIn(draft.options.publish ?? defaults.publish, levels)} levels={levels} onPublish={publish => setDraft(d => ({ ...d, options: { ...d.options, publish } }))} />
+            <ComposerControls at="context" box={box} />
           </SetupRows>
         </div>
       </form>

@@ -142,6 +142,7 @@ function WaitingCard() {
 function answerShell(modules: unknown[]): void {
   answers.clear()
   answers.set('onProjects', () => [PROJECT])
+  answers.set('onSessionDefaults', () => ({}))
   answers.set('onModules', () => modules)
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   answers.set('onRecentAgents', () => [])

@@ -1,16 +1,16 @@
 import { useEffect } from 'react'
-import { IdCard, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, cn, tellNextRunPicked, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
-import { DEFAULT_PROFILE } from '@openagt/hooks'
-import { PROFILES_SETTINGS, pickProfile, useProfiles } from './calls.js'
+import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, useBoxMenu, useModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
+import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
+import { PROFILES_SETTINGS, useProfiles } from './calls.js'
 
 /**
- * The "Profile" line of the gear's menu under the message box, its first (`composer.control` at
- * `setup`): which profile the session is on, by name. Its options are the session's where the
- * session picks none. In the launcher it picks the profile of every next run on this computer,
- * saved as the computer's pick, and "Manage profiles…" opens Settings › Agent profiles; in a session it says
- * the profile the session's record names, and offers none; in a profile's editor it is not drawn.
- * Drawn once the profiles are read, so the name lands whole.
+ * The "Profile" line of the menu under the message box, the first of its session's setup
+ * (`composer.control` at `setup`): which profile the session is on, by name. Its options are the
+ * session's where the session picks none. In the launcher it picks the profile of the session about
+ * to start, Default until then, and "Manage profiles…" opens Settings › Agent profiles; in a session
+ * it says the profile the session's record names, and offers none; in a profile's editor it is not
+ * drawn. Drawn once the profiles are read, so the name lands whole.
  */
 export function ProfileControl(props: UiComposerControlProps) {
   if (props.in === 'profile') return null
@@ -23,25 +23,25 @@ function Said({ say, name }: Pick<UiComposerControlProps, 'say'> & { name: strin
   return null
 }
 
-function PickedProfile({ say, busy }: UiComposerControlProps) {
+/** The run options on the profile `id`; Default's name none. */
+function withProfile(options: RunOptions, id: string): RunOptions {
+  const { profiles: _was, ...rest } = options
+  return id === DEFAULT_PROFILE ? rest : { ...rest, profiles: { profile: id } }
+}
+
+function PickedProfile({ options, onChange, say, busy }: UiComposerControlProps) {
   const host = useModuleHost()
-  const { read, reload } = useProfiles(host)
-  const on = read && (read.profiles.find(profile => profile.id === read.picked) ?? read.profiles[0])
-  const pick = async (id: string) => {
-    if (id === on?.id) return
-    await pickProfile(host, id)
-    tellNextRunPicked()
-    await reload()
-  }
+  const { profiles } = useProfiles(host)
+  const on = profiles && (profiles.find(profile => profile.id === options.profiles?.profile) ?? profiles[0])
   return (
     <>
       <Said say={say} name={on?.name} />
-      {read && on && (
+      {profiles && on && (
         <SetupLine icon={<IdCard aria-hidden />} label="Profile" value={<span className="truncate">{on.name}</span>} disabled={busy} className="min-w-[14rem]">
           <DropdownMenuGroup>
-            <DropdownMenuLabel>Profile</DropdownMenuLabel>
-            {read.profiles.map(profile => (
-              <DropdownMenuItem key={profile.id} onClick={() => void pick(profile.id)}>
+            <DropdownMenuLabel>Profile for this session</DropdownMenuLabel>
+            {profiles.map(profile => (
+              <DropdownMenuItem key={profile.id} onClick={() => onChange(withProfile(options, profile.id))}>
                 <span className="flex-1 truncate">{profile.name}</span>
                 <MenuTick on={profile.id === on.id} />
               </DropdownMenuItem>
@@ -65,13 +65,39 @@ function PickedProfile({ say, busy }: UiComposerControlProps) {
  */
 function SessionProfile({ options, say }: UiComposerControlProps) {
   const host = useModuleHost()
-  const { read } = useProfiles(host)
+  const { profiles } = useProfiles(host)
   const id = options.profiles?.profile ?? DEFAULT_PROFILE
-  const name = read ? (read.profiles.find(profile => profile.id === id)?.name ?? id) : undefined
+  const name = profiles ? (profiles.find(profile => profile.id === id)?.name ?? id) : undefined
   return (
     <>
       <Said say={say} name={name} />
       {name !== undefined && <SetupSaid icon={<IdCard aria-hidden />} label="Profile" value={<span className="truncate">{name}</span>} tip={`This session is on the profile ${name}: its accounts, and the project skills it gets`} />}
     </>
+  )
+}
+
+/**
+ * "Edit default choice", the foot of the launcher's menu (`composer.control` at `foot`, #3072): what
+ * is picked in the menu is for one session, and this is the way to what every session starts with,
+ * Default's editor in Settings › Agent profiles. In a tab of its own, so the message being written
+ * and the picks made for its session stay as they are.
+ */
+export function EditDefaults() {
+  const host = useModuleHost()
+  const menu = useBoxMenu()
+  return (
+    <a
+      href={host.settingsHref(PROFILES_SETTINGS, DEFAULT_PROFILE)}
+      target="_blank"
+      rel="noreferrer"
+      onClick={menu.close}
+      title="What every session starts with, in Settings › Agent profiles"
+      className="focus-ring flex items-center gap-1.5 px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground max-md:h-11"
+    >
+      <span>
+        Edit default choice <span className="sr-only">(opens in a new tab)</span>
+      </span>
+      <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+    </a>
   )
 }

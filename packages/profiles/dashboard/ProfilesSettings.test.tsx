@@ -3,17 +3,18 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DropdownMenuCheckboxItem, SetupLine, forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { fakeHost, mountedOf, openMenu, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
+import type { Profile } from './calls.js'
 import { ProfilesSettings } from './ProfilesSettings.js'
 
 // Settings › Agent profiles, its module's calls as a test answers them, beside one other module whose
 // control of the message box leaves a plugin out: what a profile's editor draws and saves.
 
-const DEFAULT = { id: 'default', name: 'Default', options: {} }
-const REVIEWER = { id: 'reviewer', name: 'Reviewer', options: { plugins: { without: ['logs'] } } }
+const DEFAULT: Profile = { id: 'default', name: 'Default', options: {} }
+const REVIEWER: Profile = { id: 'reviewer', name: 'Reviewer', options: { plugins: { without: ['logs'] } } }
 let listed = [DEFAULT, REVIEWER]
 let saved: ModuleCallResult | Promise<ModuleCallResult> = { ok: true, output: { ok: true, id: 'social' } }
 const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => {
-  if (name === 'profiles') return { ok: true, output: { profiles: listed, picked: 'default' } }
+  if (name === 'profiles') return { ok: true, output: listed }
   if (name === 'saveProfile') return saved
   if (name === 'removeProfile') return { ok: true, output: { ok: true } }
   return { ok: false, error: `no ${name} here` }
@@ -35,8 +36,10 @@ function LogsControl({ options, onChange, say }: UiComposerControlProps) {
   )
 }
 const CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'logs', at: 'setup', View: LogsControl, package: '@acme/logs', module: 'logs', projects: ['p1'] }
-const MODULES = mountedOf({ views: { 'composer.control': [CONTROL] } })
-const render = () => renderWithHost(<ProfilesSettings />, host, MODULES)
+/** How far a run's work may go, as another module offers it: "When it finishes". */
+const level = (id: string, label: string) => ({ place: 'composer.auto' as const, id, label, package: '@acme/git', projects: ['p1'] })
+const MODULES = mountedOf({ views: { 'composer.control': [CONTROL] }, options: { 'composer.auto': [level('commit', 'Commit'), level('pr', 'Open PR')] } })
+const render = (item?: string) => renderWithHost(<ProfilesSettings projects={[]} {...(item !== undefined ? { item } : {})} />, host, MODULES)
 
 beforeEach(() => {
   listed = [DEFAULT, REVIEWER]
@@ -47,6 +50,7 @@ afterEach(() => {
   forgetRemembered()
   localStorage.clear()
   callComputer.mockClear()
+  host.openSettings.mockClear()
 })
 
 /** "New profile", once the profiles are read: before, it is there and takes no press. */
@@ -65,7 +69,7 @@ async function profileRows(hidden = false): Promise<HTMLElement[]> {
 describe('Settings › Agent profiles', () => {
   test("while the profiles are first read, rows' shapes stand where the profiles will, and the profiles take their place", async () => {
     let answer = () => {}
-    callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: { profiles: listed, picked: 'default' } }))))
+    callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: listed }))))
     render()
     expect(screen.getByRole('status').textContent).toBe('Loading…')
     answer()
@@ -79,7 +83,7 @@ describe('Settings › Agent profiles', () => {
     expect(rows.map(row => row.querySelector('.font-medium')?.firstChild?.textContent)).toEqual(['Default', 'Reviewer'])
     expect(within(rows[0]!).getByText(/used unless you pick another/)).toBeTruthy()
     const facts = (row: HTMLElement) => row.querySelector('.text-faint-foreground')?.textContent
-    await waitFor(() => expect([facts(rows[0]!), facts(rows[1]!)]).toEqual(['Every plugin', 'Without logs']))
+    await waitFor(() => expect([facts(rows[0]!), facts(rows[1]!)]).toEqual(['Every plugin·Commit', 'Without logs·Commit']))
     expect(within(rows[0]!).queryByRole('button', { name: 'Remove Default' })).toBeNull()
     expect(within(rows[1]!).getByRole('button', { name: 'Remove Reviewer' })).toBeTruthy()
   })
@@ -199,11 +203,39 @@ describe('Settings › Agent profiles', () => {
     expect(after.defaultPrevented).toBe(false)
   })
 
-  test("Default's name is not for editing: the editor says why", async () => {
+  test("Default's name is not for editing: the editor says what it is for in its place", async () => {
     render()
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Default' }))
     expect(screen.queryByLabelText('Name')).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'Editing Default' }).textContent).toMatch(/Default keeps its name/)
+    expect(screen.getByRole('dialog', { name: 'Editing Default' }).textContent).toMatch(/What every session starts with, unless you pick something else for it, or another profile\./)
+  })
+
+  test("the address that names a profile opens its editor, as \"Edit default choice\" does Default's; closed, the page's own address is back, so a reload does not open it again (#3072)", async () => {
+    render('default')
+    const editor = await screen.findByRole('dialog', { name: 'Editing Default' })
+    expect(screen.getAllByRole('dialog')).toHaveLength(1)
+    fireEvent.click(within(editor).getByRole('button', { name: 'Cancel' }))
+    expect(host.openSettings).toHaveBeenCalledWith('profiles')
+  })
+
+  test('"When it finishes" is a row of the editor: Default\'s where the profile picks none, a pick kept with the profile while another control changes the rest (#3072)', async () => {
+    listed = [{ ...DEFAULT, options: { publish: 'pr' } }, REVIEWER]
+    render()
+    const rows = await profileRows()
+    await waitFor(() => expect(rows[1]!.querySelector('.text-faint-foreground')?.textContent).toBe('Without logs·Open PR'))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Reviewer' }))
+    const editor = screen.getByRole('dialog', { name: 'Editing Reviewer' })
+    expect(within(editor).getByText('What you leave as it is follows Default.')).toBeTruthy()
+    const row = within(editor).getByRole('radiogroup', { name: 'When it finishes' })
+    const on = () => within(row).getAllByRole('radio').find(level => level.getAttribute('aria-checked') === 'true')?.textContent
+    expect(within(row).getAllByRole('radio').map(level => level.textContent)).toEqual(['Off', 'Commit', 'Open PR'])
+    expect(on()).toBe('Open PR')
+    fireEvent.click(within(row).getByRole('radio', { name: 'Commit' }))
+    expect(on()).toBe('Commit')
+    await openMenu(within(editor).getByRole('button', { name: 'Plugins' }))
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Plugin logs' }))
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', name: 'Reviewer', options: { plugins: { without: [] }, publish: 'commit' } }]))
   })
 
   test('the editor is a dialog over the page: the profile’s row stays under it, and a click beside it closes nothing', async () => {

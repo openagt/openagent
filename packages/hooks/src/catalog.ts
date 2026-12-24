@@ -1,5 +1,5 @@
 import { MODULE_NAME } from './module.js'
-import { contextPickOf, installedPicksOf, type AgentDriverOptions, type RunOptions } from './run.js'
+import { PUBLISH_LEVELS, agentOver, contextPickOf, installedPicksOf, type GitBranchesOptions, type Publish, type RunOptions } from './run.js'
 import { addressOfRemote } from './repository-address.js'
 import { defineSetting } from './settings.js'
 
@@ -53,16 +53,24 @@ export const PERSON_INFO = defineSetting<PersonInfo>({
 })
 
 /**
+ * What a profile sets: the run options a session starts with where it picks none of its own.
+ * `publish` may be `nothing`, "Off" said as such: with none set, a session started from the
+ * dashboard commits.
+ */
+export type ProfileOptions = Omit<RunOptions, 'host' | 'publish' | 'profiles' | 'caller'> & { publish?: Publish | 'nothing' }
+
+/**
  * An agent profile, a profile for short (#2394): a name and a saved set of run options, made once
  * and used in any project or none. A run on it gets its options under the ones picked for that run
- * alone. Default is the one a run is on when none is picked: built in until it is changed, never
- * removed or renamed.
+ * alone. Default is the one a run is on when none is picked, so its options are what every session
+ * starts with (#3072), and what another profile leaves unset ({@link profileOptions}). It is built
+ * in until it is changed, never removed or renamed.
  */
 export interface Profile {
   /** The name as a path-safe word: what a pick and a run's record name it by. */
   id: string
   name: string
-  options: RunOptions
+  options: ProfileOptions
 }
 
 /** Default's id. */
@@ -89,42 +97,18 @@ export function isProfileName(name: unknown): name is string {
   return typeof name === 'string' && name.trim().length > 0 && name.trim().length <= 40 && isProfileId(profileIdOf(name))
 }
 
-/** Default as it is before anyone changes it: no option of its own, so the computer's picks apply. */
+/** Default as it is before anyone changes it: no option of its own, so each module's own default applies. */
 export function builtInDefault(): Profile {
   return { id: DEFAULT_PROFILE, name: 'Default', options: {} }
 }
 
-/** profiles': the profiles the person made, and Default once it was changed. One that is no profile reads as none. */
+/** profiles': the profiles the person made, and Default once it was changed: on a machine shared by a team, each person's own. One that is no profile reads as none. */
 export const PROFILES = defineSetting<Profile[]>({
   key: 'profiles.saved',
   scope: 'person',
+  perPerson: true,
   default: [],
   parse: value => (Array.isArray(value) ? value.flatMap(item => profileFrom(item) ?? []) : undefined),
-})
-
-/**
- * profiles': the profile a run started on this computer is on when its options name none, the
- * one picked under the message box for every next run, by its id; Default when unset.
- */
-export const PICKED_PROFILE = defineSetting<string | undefined>({
-  key: 'profiles.picked',
-  scope: 'computer',
-  perPerson: true,
-  default: undefined,
-  parse: value => (isProfileId(value) && value !== DEFAULT_PROFILE ? value : undefined),
-})
-
-/**
- * github's: the GitHub account every next run started on this computer works as where its options
- * name none, one of OpenAgent's own, by its login, picked under the message box; the one runs use
- * (Accounts › Use for runs) when unset, or when it names an account this computer no longer has.
- */
-export const PICKED_GITHUB_ACCOUNT = defineSetting<string | undefined>({
-  key: 'github.account',
-  scope: 'computer',
-  perPerson: true,
-  default: undefined,
-  parse: value => (typeof value === 'string' && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(value) ? value : undefined),
 })
 
 /** Every profile, as a list shows them: Default first, as saved or built in, then the others by name. */
@@ -140,10 +124,28 @@ export function profileOf(saved: readonly Profile[], id: string | undefined): Pr
 }
 
 /**
+ * What a session on the profile `id` starts with, among `saved`: the profile's options, and
+ * Default's for what it leaves unset, field by field within a module's slice. The coding agent goes
+ * with its model, its effort and its account ({@link agentOver}).
+ */
+export function profileOptions(saved: readonly Profile[], id: string | undefined): ProfileOptions {
+  const base = profileOf(saved, undefined).options
+  const own = profileOf(saved, id).options
+  if (own === base) return base
+  const merged: Record<string, unknown> = { ...base, ...own }
+  for (const [module, slice] of Object.entries(base)) {
+    const over: unknown = (own as Record<string, unknown>)[module]
+    if (isMap(slice) && isMap(over)) merged[module] = module === 'agent-driver' ? agentOver(over, slice) : { ...slice, ...over }
+  }
+  return merged as ProfileOptions
+}
+
+/**
  * A saved profile, read: each module's slice as it was saved, so a profile keeps whatever the
  * modules' controls put in it. The fields the run engine takes from a profile as they are, the
- * coding agent with its model and effort, the accounts and the skills and plugins picks, are read
- * strictly: one that is not as it should be is left out, and so is a slice left with nothing.
+ * coding agent with its model and effort, the accounts, the repos, the skills and plugins picks and
+ * how far the work goes, are read strictly: one that is not as it should be is left out, and so is
+ * a slice left with nothing.
  */
 function profileFrom(value: unknown): Profile | undefined {
   if (!isMap(value)) return undefined
@@ -154,13 +156,21 @@ function profileFrom(value: unknown): Profile | undefined {
     const kept = checkedSlice(module, slice)
     return Object.keys(kept).length > 0 ? [[module, kept]] : []
   })
-  return { id, name: name.trim(), options: Object.fromEntries(slices) as RunOptions }
+  const publish = isMap(options) ? options['publish'] : undefined
+  return { id, name: name.trim(), options: { ...Object.fromEntries(slices), ...(isPublishChoice(publish) ? { publish } : {}) } as ProfileOptions }
+}
+
+/** Whether `value` is how far a profile's sessions take their work: a level, or `nothing`. */
+export function isPublishChoice(value: unknown): value is Publish | 'nothing' {
+  return value === 'nothing' || (PUBLISH_LEVELS as readonly unknown[]).includes(value)
 }
 
 /** A module's slice of a saved profile: the fields {@link profileFrom} reads strictly, each kept only as it should be, and the others as saved. */
 function checkedSlice(module: string, slice: Record<string, unknown>): Record<string, unknown> {
   const kept: Record<string, unknown> = { ...slice }
   const names = (value: unknown): string[] | undefined => (Array.isArray(value) && value.length > 0 && value.every(one => typeof one === 'string' && one.trim()) ? [...(value as string[])] : undefined)
+  // None named is a pick too, over the ones Default names.
+  const namesOrNone = (value: unknown): string[] | undefined => (Array.isArray(value) && value.length === 0 ? [] : names(value))
   const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value.trim() : undefined)
   const keep = (field: string, read: (value: unknown) => unknown): void => {
     if (!(field in kept)) return
@@ -170,48 +180,32 @@ function checkedSlice(module: string, slice: Record<string, unknown>): Record<st
   }
   if (module === 'github') keep('account', text)
   if (module === 'agent-driver') {
-    for (const field of ['driver', 'model', 'effort']) keep(field, text)
+    for (const field of ['driver', 'model', 'effort', 'account']) keep(field, text)
     keep('context', contextPickOf)
-    keep('claude', names)
-    keep('codex', names)
+    keep('claude', namesOrNone)
+    keep('codex', namesOrNone)
   }
+  if (module === 'git-branches') keep('repos', reposFrom)
   if (module === 'skills') {
     keep('project', value => (value === 'all' || value === 'none' ? value : names(value)))
     keep('installed', installedPicksOf)
   }
   if (module === 'plugins') {
     keep('without', value => {
-      const plugins = names(value)?.filter(one => MODULE_NAME.test(one))
-      return plugins !== undefined && plugins.length > 0 ? plugins : undefined
+      const named = namesOrNone(value)
+      const plugins = named?.filter(one => MODULE_NAME.test(one))
+      return plugins !== undefined && (plugins.length > 0 || named!.length === 0) ? plugins : undefined
     })
   }
   return kept
 }
 
-/** What is picked for every next run of a coding agent's: the agent, its model, how hard it thinks and how much conversation it holds. */
-export type AgentPick = Pick<AgentDriverOptions, 'driver' | 'model' | 'effort' | 'context'>
-
-/**
- * agent-driver's: the coding agent, the model, the effort and the context cap picked under the message box for
- * every next run on this computer, which a run started here is on where its options name none. A
- * part that is not valid reads as unset, and the rest stays.
- */
-export const PICKED_AGENT = defineSetting<AgentPick & { profile?: string }>({
-  key: 'agent-driver.picked',
-  scope: 'computer',
-  perPerson: true,
-  default: {},
-  parse: value => {
-    if (!isMap(value)) return undefined
-    const word = (part: unknown): string | undefined => (typeof part === 'string' && /^[\w.:/-]+$/.test(part) ? part : undefined)
-    const driver = word(value['driver'])
-    const model = word(value['model'])
-    const effort = word(value['effort'])
-    const context = contextPickOf(value['context'])
-    const profile = value['profile']
-    return { ...(driver !== undefined ? { driver } : {}), ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...(context !== undefined ? { context } : {}), ...(isProfileId(profile) ? { profile } : {}) }
-  },
-})
+/** The repos a profile's sessions get copies of, each with its name and its folder; an empty list is a pick too, over Default's. */
+function reposFrom(value: unknown): NonNullable<GitBranchesOptions['repos']> | undefined {
+  if (!Array.isArray(value)) return undefined
+  const repos = value.flatMap(repo => (isMap(repo) && typeof repo['name'] === 'string' && repo['name'] && typeof repo['from'] === 'string' && repo['from'] ? [{ name: repo['name'], from: repo['from'], ...(typeof repo['base'] === 'string' && repo['base'] ? { base: repo['base'] } : {}) }] : []))
+  return repos.length > 0 || value.length === 0 ? repos : undefined
+}
 
 /**
  * agent-driver's: each run started on this computer is named by a small model, in a few words; off,
