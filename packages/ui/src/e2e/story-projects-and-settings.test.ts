@@ -32,9 +32,9 @@ test('add a project: it is installed, registered, and readable like the sidebar 
     assert.deepEqual(await rpc(onDocs)(project.id), [])
     assert.deepEqual(await rpc(onAgents)(project.id), [])
 
-    // Adding the same repo again is a no-op the dialog can explain, not a duplicate.
+    // Adding the same repo again is a no-op that says where it is, not a duplicate.
     const addProject = (path: string) => rpc(callModule)(null, '@openagt/projects', 'addProject', { path })
-    assert.deepEqual(await addProject(project.cwd), { ok: true, output: { ok: true, alreadyActivated: true } })
+    assert.deepEqual(await addProject(project.cwd), { ok: true, output: { ok: true, path: project.cwd } })
     assert.equal((await rpc(onProjects)()).filter(p => p.id === project.id).length, 1)
 
     // A bogus path is refused with a reason, not a crash.

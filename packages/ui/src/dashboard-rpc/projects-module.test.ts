@@ -35,7 +35,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
   const before = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]))
   Object.assign(process.env, env)
   try {
-    assert.deepEqual(await addProject(folder), { ok: true, alreadyActivated: false })
+    assert.deepEqual(await addProject(folder), { ok: true, path: folder })
     const [project] = await listProjects()
     // A run's lock, as agent-driver keeps one while the run's process is alive: this process stands in for it.
     const lock = join(folder, '.agent-runner', 'runs', '2026-10-06T10-00-00-000Z.lock')
@@ -51,7 +51,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
     assert.deepEqual(await listProjects(), [])
 
     // A project whose folder was deleted by hand can still be taken off the list.
-    assert.deepEqual(await addProject(folder), { ok: true, alreadyActivated: true })
+    assert.deepEqual(await addProject(folder), { ok: true, path: folder })
     await rm(folder, { recursive: true, force: true })
     assert.deepEqual(await removeProject(project!.id, false), { ok: true })
     assert.deepEqual(await listProjects(), [])
@@ -67,7 +67,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
 
 /** A project the dashboard added, with an agent at rest, an agent with work on its branch, records and a run's leftovers. */
 async function usedProject(folder: string): Promise<void> {
-  assert.deepEqual(await addProject(folder), { ok: true, alreadyActivated: false })
+  assert.deepEqual(await addProject(folder), { ok: true, path: folder })
   const git = (...args: string[]): string => execFileSync('git', args, { cwd: folder, encoding: 'utf8' })
   // An agent that changed nothing, and one whose branch holds a commit.
   git('worktree', 'add', '-q', '-b', 'agent-idle', join(folder, '.branches', 'agent-idle'))
@@ -157,7 +157,7 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     await writeFile(join(folder, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
     // A second checkout of the same repository, on the list as a project of its own.
     git('worktree', 'add', '-q', '-b', 'second', second)
-    assert.deepEqual(await addProject(second), { ok: true, alreadyActivated: false })
+    assert.deepEqual(await addProject(second), { ok: true, path: second })
     const project = (await listProjects()).find(listed => listed.path === folder)
 
     const outcome = await removeProject(project!.id, true)

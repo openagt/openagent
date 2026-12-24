@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost } from '@openagt/ui/module'
+import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
 import { addFromAddress, addProject } from './calls.js'
 
 /** The dialog's title, as every dialog's. */
@@ -11,8 +11,8 @@ const PRESSES = cn('mt-6 flex gap-2', DIALOG_PRESSES_CLASS)
 // Add a project (#396/#1150): the panel that adds a repo picked in the Add a project dialog, the
 // jump or the Repos menu. The pick is the whole ask: a folder on this computer is added, and a
 // repository's address cloned and added, as the panel opens, with no question first (#2848). It
-// shows that the add is on its way, where the project is once added, or why it was not. Opened with
-// an empty address, it asks for one.
+// shows that the add is on its way, or why it was not made; once the project is there it closes, and
+// whoever opened it shows the project (#3086). Opened with an empty address, it asks for one.
 //
 // The agents' records stay on this machine; the project's Agent data page shares them later.
 //
@@ -31,21 +31,23 @@ export function AddProjectPanel({
   address?: string | undefined
   /** The control that opened it, given focus back when it closes: the menu it was picked in is gone by then. */
   opener: RefObject<HTMLElement | null>
-  /** The project was added: its folder, for the picker to pick it once the projects are read again. */
+  /** The project was added: its folder, for the picker to pick it once the projects are read again, as the panel closes. */
   onAdded: (path: string) => void
   onClose: () => void
 }) {
   const [typed, setTyped] = useState(address ?? '')
   // The repo handed in is on its way: there is nothing to press yet.
   const [adding, setAdding] = useState(folder !== undefined || Boolean(address?.trim()))
-  const [added, setAdded] = useState<{ alreadyActivated: boolean; path?: string } | null>(null)
-  const { busy, error, run } = useAction()
+  // The folder just added, until the projects read again have it: still on its way, as the person sees it.
+  const [added, setAdded] = useState<string | null>(null)
+  const { busy: running, error, run } = useAction()
+  const busy = running || added !== null
+  const projects = useProjects()
   const panelRef = useRef<HTMLDivElement>(null)
   const host = useModuleHost()
 
   // Closed, it hands the keyboard back to the control that opened it, unless the person has it
-  // elsewhere by then: a project just added opens on its message box, which takes the caret, and
-  // what is typed there while this still says "Project added" goes on there once this closes itself.
+  // elsewhere by then: a project just added opens on its message box, which takes the caret.
   // The panel is off the page by now, so a keyboard that was in it is on the page's body.
   useEffect(
     () => () => {
@@ -54,26 +56,22 @@ export function AddProjectPanel({
     [opener],
   )
 
-  // Auto-close a beat after success; Done closes sooner.
+  // Closed in the same beat as its opener shows the project: nothing is left to say or press.
+  const listed = added !== null && projects.some(project => project.path === added)
   useEffect(() => {
-    if (!added) return
-    // Longer when there is something to read: where a cloned project went.
-    const timer = setTimeout(onClose, added.path ? 6000 : 2500)
-    return () => clearTimeout(timer)
+    if (listed) onClose()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [added])
+  }, [listed])
 
   // Install + register; by address, clone first.
   const add = async () => {
     const from = typed.trim()
     if (busy || (folder === undefined && !from)) return
     const outcome = await run(() => (folder === undefined ? addFromAddress(host, from) : addProject(host, folder)), 'Failed to add the project.')
-    setAdding(false)
-    if (!outcome.ok) return
-    const path = outcome.value.path ?? folder
+    if (!outcome.ok) return setAdding(false)
     projectsChanged({ added: true })
-    setAdded({ alreadyActivated: outcome.value.alreadyActivated, ...(outcome.value.path ? { path: outcome.value.path } : {}) })
-    if (path !== undefined) onAdded(path)
+    setAdded(outcome.value.path)
+    onAdded(outcome.value.path)
   }
   useEffect(() => {
     if (!adding) return
@@ -129,23 +127,7 @@ export function AddProjectPanel({
         aria-label="Add project"
         className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}
       >
-        {added ? (
-          <>
-            <p role="status" className={TITLE}>
-              {added.alreadyActivated ? 'Already added' : 'Project added'}
-            </p>
-            {added.path && (
-              <p className="text-sm text-muted-foreground">
-                It is in <PathStrip path={added.path} />.
-              </p>
-            )}
-            <div className={cn(PRESSES, 'justify-end')}>
-              <Button type="button" autoFocus onClick={onClose}>
-                Done
-              </Button>
-            </div>
-          </>
-        ) : adding ? (
+        {adding ? (
           <>
             <p role="status" className={TITLE}>
               {folder === undefined ? 'Cloning the repository…' : 'Adding the project…'}

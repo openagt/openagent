@@ -470,6 +470,9 @@ export function App() {
     go({ projectId: null, agentId: null, page: segment })
   }
 
+  /** A project's own page, whichever page is on: its Overview. */
+  const openProject = (inProject: string) => go({ projectId: null, agentId: null, scope: inProject })
+
   // The shell's services for modules (#1774): what a module page or a link action may ask of the
   // dashboard, none of it naming a skill. Bound to each module's package where its host is built.
   // The daemon's questions are the same on every page (`daemon-services.ts`); what navigates is
@@ -481,7 +484,7 @@ export function App() {
     openPage: (segment, path, inProject, options) => go(pageRoute(segment, path, inProject), options),
     adjustPage: (path, query) => adjust(path ? { ...route, pagePath: path } : route, query),
     pageHref: (segment, path, inProject) => hrefOf(pageRoute(segment, path, inProject)),
-    openProject: inProject => selectScope(inProject),
+    openProject,
     projectHref: inProject => hrefOf({ projectId: null, agentId: null, scope: inProject }),
     backToPage: (segment, path = [], inProject) =>
       back(
@@ -878,6 +881,7 @@ export function App() {
           scopePending={scopePending}
           listLoaded={(column === null ? recentState : column === agentsOf ? agentsState : peekState) === 'fresh'}
           onScope={selectScope}
+          onProjectAdded={openProject}
           homeHref={columnHref({ projectId: null, agentId: null })}
           agents={railAgents}
           selectedAgentId={elsewhere ? null : agentId}

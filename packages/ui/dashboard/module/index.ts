@@ -104,7 +104,7 @@ export interface ModuleHost {
   adjustPage(path?: string[], query?: string): void
   /** The address `openPage` with the same arguments goes to: a link's `href`, for a link that also opens in a new tab. */
   pageHref(segment: string, path?: string[], projectId?: string): string
-  /** Open a project's own page: what the rail opens for it, its Overview and its box. */
+  /** Open a project's own page: its Overview and its box, whichever page is on. */
   openProject(projectId: string): void
   /** The address `openProject` goes to: a link's `href`, for a link that also opens in a new tab. */
   projectHref(projectId: string): string

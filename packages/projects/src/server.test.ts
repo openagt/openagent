@@ -26,7 +26,7 @@ test('Add project adds the path, trimmed, tells the app, and refuses no path; Re
   })
   try {
     assert.deepEqual(await addProject(host, { path: '  ' }), { ok: false, error: 'a project path is required' })
-    assert.deepEqual(await addProject(host, { path: ` ${dir} ` }), { ok: true, alreadyActivated: false })
+    assert.deepEqual(await addProject(host, { path: ` ${dir} ` }), { ok: true, path: dir })
     const [record] = await host.settings.get(PROJECTS)
     assert.equal(record?.path, dir)
     assert.deepEqual(await removeProject(host, { projectId: '' }), { ok: false, error: 'a project id is required' })
@@ -48,7 +48,7 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
     assert.deepEqual(await newProject(host, { name: '../up' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
     assert.deepEqual(await newProject(host, { name: '.hidden' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
     const path = join(home, 'projects', 'my-app')
-    assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, alreadyActivated: false, path })
+    assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, path })
     assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
     assert.equal(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: path, encoding: 'utf8' }).trim(), '1')
     assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` })

@@ -98,6 +98,7 @@ export function AgentHistory({
   scopePending = false,
   listLoaded = true,
   onScope = () => {},
+  onProjectAdded = () => {},
   homeHref = '/',
   agents,
   selectedAgentId,
@@ -143,6 +144,8 @@ export function AgentHistory({
   listLoaded?: boolean
   /** Pick the one project every page shows, or null for all of them. */
   onScope?: (projectId: string | null) => void
+  /** A project was added from the rail: its own page is shown. */
+  onProjectAdded?: (projectId: string) => void
   /** The Overview's address, which keeps the picked project. */
   homeHref?: string
   /** The picked project's agents; unused when all projects show, where `recentAgents` is the list. */
@@ -508,6 +511,7 @@ export function AgentHistory({
           onHome={leave(onEvery)}
           projectHref={id => hrefOf({ projectId: null, agentId: null, scope: id })}
           onProject={leave(onScope)}
+          onAdded={leave(onProjectAdded)}
           onSettings={leave(onSettings)}
           settingsShown={settingsShown}
           tips={!hidden}
