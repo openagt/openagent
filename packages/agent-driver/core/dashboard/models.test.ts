@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { agentOptions, modelEfforts, modelName, newestAndMore, sharedStart } from './models.js'
 
-const CLAUDE = { id: 'claude-code', label: 'Claude Code', list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'medium', 'high'] }, { id: 'haiku', name: 'Haiku 5.5' }] } }
+const LEVELS = [{ id: 'low' }, { id: 'medium' }, { id: 'high' }]
+const CLAUDE = { id: 'claude-code', label: 'Claude Code', list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: LEVELS }, { id: 'haiku', name: 'Haiku 5.5' }] } }
 
 describe('modelName', () => {
   test('a listed model is named as its agent names it, by its id or the full id it runs today', () => {
@@ -66,8 +67,8 @@ describe('agentOptions', () => {
 
 describe('modelEfforts', () => {
   test('the levels the picked model offers, by its own id or the full id it runs', () => {
-    expect(modelEfforts(CLAUDE, 'opus')).toEqual(['low', 'medium', 'high'])
-    expect(modelEfforts(CLAUDE, 'claude-opus-5-5')).toEqual(['low', 'medium', 'high'])
+    expect(modelEfforts(CLAUDE, 'opus')).toEqual(LEVELS)
+    expect(modelEfforts(CLAUDE, 'claude-opus-5-5')).toEqual(LEVELS)
   })
 
   test('a model that offers none, no model, and an agent not answered yet all offer none', () => {

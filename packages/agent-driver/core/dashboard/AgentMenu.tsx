@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type DriverEffort, type RunOptions } from '@openagt/hooks'
 import {
   MenuTick,
   DropdownMenu,
@@ -99,7 +99,7 @@ function modelLabel(agent: AgentOption | undefined, model: string | undefined): 
 /** How hard the model may think: the levels it offers, the one in force, and the pick. */
 export interface EffortChoice {
   /** The levels the picked model offers, in the agent's own order. Empty: the menu has no effort part. */
-  levels: readonly string[]
+  levels: readonly DriverEffort[]
   /** The level in force, or `undefined` when none is picked. */
   level?: string | undefined
   /** Told the new level. */
@@ -107,7 +107,7 @@ export interface EffortChoice {
 }
 
 /** What the model's words say, for a reader and for the box's menu button's hover. */
-function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly string[], level: string | undefined, defaulted = false): string {
+function saidOf(current: AgentOption | undefined, model: string | undefined, levels: readonly DriverEffort[], level: string | undefined, defaulted = false): string {
   const named = modelLabel(current, model)
   // A model nobody picked is the agent's own default, which a new version of it can change: said, so a change is never a mystery.
   const why = named !== undefined && defaulted ? ` (${current?.label ?? 'the agent'}'s default: none picked)` : ''
@@ -213,7 +213,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   // picked again, is no change, whichever of its ids the record names it by.
   const pickModel = (picked: string) => {
     const same = was.model !== undefined && listedId(agent, picked) === listedId(agent, was.model)
-    onChange(withSlice(options, { ...slice, model: same ? was.model : picked, effort: effort !== undefined && modelEfforts(agent, picked).includes(effort) ? effort : undefined }))
+    onChange(withSlice(options, { ...slice, model: same ? was.model : picked, effort: effort !== undefined && modelEfforts(agent, picked).some(({ id }) => id === effort) ? effort : undefined }))
   }
   return (
     <>
@@ -248,7 +248,7 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
       )}
       {levels.length > 0 && (
         <SetupRow icon={<Gauge aria-hidden />} label="Effort" {...(model === was.model && effort !== was.effort ? { note: FROM_NEXT } : {})}>
-          <Segmented size="sm" label="Effort" value={lit !== undefined && levels.includes(lit) ? lit : null} disabled={busy} options={levels.map(one => ({ value: one, label: effortLabel(one) }))} onChange={picked => onChange(withSlice(options, { ...slice, effort: picked }))} />
+          <Segmented size="sm" label="Effort" value={lit !== undefined && levels.some(({ id }) => id === lit) ? lit : null} disabled={busy} options={levels.map(({ id, description }) => ({ value: id, label: effortLabel(id), description }))} onChange={picked => onChange(withSlice(options, { ...slice, effort: picked }))} />
         </SetupRow>
       )}
       <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
@@ -340,9 +340,9 @@ function AgentRows({ agents, current, model, effort, context, window, modelName,
           <Segmented
             size="sm"
             label="Effort"
-            value={level !== undefined && effort.levels.includes(level) ? level : null}
+            value={level !== undefined && effort.levels.some(({ id }) => id === level) ? level : null}
             disabled={busy}
-            options={effort.levels.map(one => ({ value: one, label: effortLabel(one) }))}
+            options={effort.levels.map(({ id, description }) => ({ value: id, label: effortLabel(id), description }))}
             onChange={effort.onChange}
           />
         </SetupRow>
@@ -477,7 +477,7 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
           onContext={context => change({ context })}
           busy={busy}
           onAgent={switchAgent}
-          onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).includes(slice.effort) ? slice.effort : undefined })}
+          onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).some(({ id }) => id === slice.effort) ? slice.effort : undefined })}
         />
       ) : (
         <LoadingRows labels={['Coding agent', 'Model', 'Effort', 'Context']} />

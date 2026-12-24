@@ -33,10 +33,10 @@ export async function agentDefaults(agent: RunAgent, opts: { cwd?: string; perso
   const model = named ?? (models.find(one => one.recommended) ?? models[0])?.id
   const efforts: Record<string, string> = {}
   for (const one of models) {
-    const levels = one.efforts ?? []
+    const takes = (id: string): boolean => one.efforts?.some(level => level.id === id) ?? false
     const level = saved?.effort(one.resolvedId ?? one.id)
-    const own = level !== undefined && levels.includes(level) ? level : one.defaultEffort
-    if (own !== undefined && levels.includes(own)) efforts[one.id] = own
+    const own = level !== undefined && takes(level) ? level : one.defaultEffort
+    if (own !== undefined && takes(own)) efforts[one.id] = own
   }
   return { ...(model !== undefined ? { model } : {}), efforts }
 }

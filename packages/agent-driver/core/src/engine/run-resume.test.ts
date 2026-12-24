@@ -964,8 +964,8 @@ test("a pick the coding agent's models do not allow is not taken, and the log sa
   try {
     const picks: string[] = []
     const models: DriverModel[] = [
-      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: ['low', 'high'], contextWindow: 1_000_000 },
-      { id: 'haiku', name: 'Haiku 5.5', efforts: ['low'], contextWindow: 200_000 },
+      { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: [{ id: 'low' }, { id: 'high' }], contextWindow: 1_000_000 },
+      { id: 'haiku', name: 'Haiku 5.5', efforts: [{ id: 'low' }], contextWindow: 200_000 },
     ]
     const ownTurn: boolean[] = []
     const listing = picksDriver(picks, async (_cwd, i, sent) => {

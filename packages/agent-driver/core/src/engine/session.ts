@@ -543,7 +543,7 @@ function sessionAgent(leg: Leg, session: DriverSession | undefined): { changes(l
     const refused = refusal(to, models)
     if (refused !== undefined) return { refused }
     const model = to.model !== undefined ? entry(models, to.model) : undefined
-    if (model !== undefined && to.effort !== undefined && !(model.efforts ?? []).includes(to.effort)) {
+    if (model !== undefined && to.effort !== undefined && !(model.efforts ?? []).some(one => one.id === to.effort)) {
       await say(`${model.name} does not think at ${to.effort}: it goes on at its own level.`)
       return modelOf(to.model)
     }
