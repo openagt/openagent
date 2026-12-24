@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { GhRunner } from './gh.js'
-import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, useForRuns, verifiedToken } from './accounts.js'
+import { VERIFIED_MS, accountLogins, ghState, hasWorkflowScope, isAccountDir, keepVerified, loginUnderWay, runEnv, runsAccount, settleAdded, startLogin, stopLogin, verifiedToken } from './accounts.js'
 import { jobState, startJob } from './job.js'
 import { gitDirsOf } from './module.js'
 import { sessionFolder } from '@openagt/git-branches'
@@ -100,7 +100,7 @@ test(
 )
 
 test(
-  'runsAccount: the first is picked and kept; a pick is changed only here; one OpenAgent forgot falls back',
+  'runsAccount: the first is picked and kept, also as another comes before it; one OpenAgent forgot falls back',
   withDir(dir => {
     const path = join(dir, 'picks.json')
     const accounts = [
@@ -109,10 +109,8 @@ test(
     ]
     assert.equal(runsAccount(accounts, path), 'octo')
     assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), { runs: { 'github.com': 'octo' } })
-    useForRuns('octo-agent', accounts, path)
-    assert.equal(runsAccount(accounts, path), 'octo-agent')
-    assert.throws(() => useForRuns('stranger', accounts, path), /has no GitHub account stranger/)
-    assert.equal(runsAccount([accounts[0]!], path), 'octo')
+    assert.equal(runsAccount([...accounts].reverse(), path), 'octo')
+    assert.equal(runsAccount([accounts[1]!], path), 'octo-agent')
     assert.equal(runsAccount([], join(dir, 'none.json')), undefined)
   }),
 )
@@ -282,8 +280,7 @@ test(
     account(root, 'octo-agent', { id: 42, name: 'Octo Agent' })
     const gh = ghWith()
     assert.equal((await run(['env'], { gh, env })).out['login'], 'octo')
-    assert.equal((await run(['use', 'octo-agent'], { gh, env })).code, 0)
-    const picked = await run(['env'], { gh, env })
+    const picked = await run(['env', '--user', 'octo-agent'], { gh, env })
     assert.equal(picked.out['login'], 'octo-agent')
     const given = picked.out['env'] as Record<string, string>
     assert.deepEqual([given['GH_TOKEN'], given['GH_CONFIG_DIR'], given['GIT_AUTHOR_EMAIL']], ['tok-octo-agent', join(root, 'octo-agent'), undefined], 'no author: its fetches and pushes make no commit')
@@ -291,7 +288,6 @@ test(
     const stranger = await run(['env', '--user', 'stranger'], { gh, env })
     assert.equal(stranger.code, 1)
     assert.equal(stranger.out['reason'], 'no-account')
-    assert.equal((await run(['use', 'stranger'], { gh, env })).out['reason'], 'no-account')
     // A login kept under one name that GitHub says is another account's: never handed to a run. (A
     // token GitHub said was octo-agent's is that account's for good: this is one it was not asked about.)
     rmSync(join(root, 'octo-agent', 'verified.json'), { force: true })
@@ -392,7 +388,7 @@ test(
     const env = { XDG_CONFIG_HOME: dir }
     const root = join(dir, 'openagent-github')
     account(root, 'octo-agent')
-    assert.equal((await run(['use', 'octo-agent'], { gh: ghWith(), env })).code, 0)
+    assert.equal((await run(['env'], { gh: ghWith(), env })).out['login'], 'octo-agent')
     assert.deepEqual((await run(['forget', 'octo-agent'], { gh: ghWith(), env })).out, { ok: true, login: 'octo-agent' })
     assert.ok(!existsSync(join(root, 'octo-agent')))
     assert.deepEqual(JSON.parse(readFileSync(join(dir, 'openagent-github.json'), 'utf8')), { runs: {} })

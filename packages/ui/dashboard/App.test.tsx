@@ -64,10 +64,10 @@ vi.mock('./components/SettingsPage.js', async () => {
   }
 })
 // A project's launcher, stood in for: its press removes the project as the projects module's Remove project does, and another picks the project `app` in its box.
-// The rail's "Add a project" is a module's (the projects module's, tested there): none here.
+// The rail's "Add a project" is a module's (the projects module's, tested there): here a press that says the project `app` was added.
 vi.mock('./components/SidebarProject.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
-  SidebarProject: () => null,
+  SidebarProject: ({ onAdded }: { onAdded: (projectId: string) => void }) => createElement('button', { onClick: () => onAdded('app-abc') }, 'add app'),
 }))
 vi.mock('./components/ProjectHome.js', async importOriginal => {
   const { projectsChanged } = await import('./lib/shell-projects.js')
@@ -130,6 +130,7 @@ function WaitingCard() {
 function answerShell(modules: unknown[]): void {
   answers.clear()
   answers.set('onProjects', () => [PROJECT])
+  answers.set('onSessionDefaults', () => ({}))
   answers.set('onModules', () => modules)
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   answers.set('onRecentAgents', () => [])
@@ -1145,6 +1146,16 @@ describe('the project select (#1513)', () => {
     fireEvent.click(await screen.findByText('site ran'))
     expect(url()).toBe('/site/3-s')
     await waitFor(() => expect(document.title).toBe('(1) site ran · site — OpenAgent'))
+  })
+
+  test.each(['/site/logs', '/settings/agent', '/site/new'])("a project added from the rail opens its own page, not the page shown in it: from %s (#3086)", async from => {
+    answerTwo()
+    window.history.replaceState(null, '', from)
+    render(<App />)
+    await findShown(from.startsWith('/settings') ? 'All projects' : 'site')
+    fireEvent.click(screen.getByRole('button', { name: 'add app' }))
+    expect(url()).toBe('/app')
+    expect(await screen.findByText('card for app')).toBeTruthy()
   })
 
   test.each([

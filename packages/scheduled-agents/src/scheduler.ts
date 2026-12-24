@@ -3,7 +3,7 @@ import { closeSync, mkdirSync, openSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { copyHome, findCopiedRun, findRun, gitHostEnv, pickedFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsOfRun, accountsPath, readAccounts } from '@openagt/agent-driver'
+import { copyHome, findCopiedRun, findRun, gitHostEnv, defaultsFor, isPidAlive, lockHolder, machineBooted, readyToRun, runIdFrom, spawnResume, spawnRun, sweep, withdrawMarker, writeMarker, accountsFor, accountsPath, preferredFirst, readAccounts } from '@openagt/agent-driver'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { callerEnv, guestOf, originUrl, ownersOf, readTeam, remoteHostOf, sessionsHome, settingsAs, teammateOf, teamPath, withRoleNow, type AgentAccount, type GitRunner, type Settings, type TeamCaller } from '@openagt/hooks'
 import { AGENTS, CHECK_TIMEOUT_MS, GLANCE_MS, NOW_CHECK_TIMEOUT_MS, SCHEDULER_LOG, TICK_MS, type AgentName } from './names.js'
@@ -90,10 +90,15 @@ export async function runHome(repo: string, id: string): Promise<string> {
   return copied !== undefined ? copyHome(copied) : sessionsHome()
 }
 
-/** A coding agent's accounts on this computer, in the order its runs try them: the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones, in their order. */
-export function agentAccounts(agent: AgentName, caller?: TeamCaller): AgentAccount[] {
-  const path = accountsPath(agent === 'codex' ? 'codex' : 'claude')
-  return caller !== undefined ? accountsOfRun(path, caller) : readAccounts(path)
+/** A coding agent's accounts on this computer, in the order its runs try them: `first`, the one their person's Default profile starts on, then the others, the person's own login among them. A run for `caller`, a teammate, takes theirs and the shared ones. */
+export function agentAccounts(agent: AgentName, caller?: TeamCaller, first?: string): AgentAccount[] {
+  return preferredFirst(accountsFor(readAccounts(accountsPath(agent === 'codex' ? 'codex' : 'claude')), caller), first)
+}
+
+/** What the Default profile of the person whose OpenAgent started this scheduler gives a run on `agent`, or the teammate's a run is for: nothing outside OpenAgent, where its settings are not handed down. */
+async function defaultsOf(agent: AgentName, caller?: TeamCaller): Promise<{ model?: string; effort?: string; account?: string }> {
+  const settings = await picksSettings.of()
+  return settings ? defaultsFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
 }
 
 /** A tick's hands on the real project: its records, its checks, which may run `checkMs` each, the coding agent, and a run of `agent-runner` per start. */
@@ -117,17 +122,13 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     busy: async id => (await lockHolder(await runHome(repo, id), id, isPidAlive)) !== undefined,
     ready: agent => readyToRun(repo, agent),
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
-    accounts: async (agent, caller) => agentAccounts(agent, caller),
+    accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(agent, caller)).account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
     limit: args => automationLimit({ ...args, dir: repo }),
     mint: () => runIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),
-    // The picks of the person whose OpenAgent started this scheduler, or the teammate's a run is for: none outside OpenAgent, where its settings are not handed down.
-    picked: async (agent, caller) => {
-      const settings = await picksSettings.of()
-      return settings ? pickedFor(caller !== undefined ? settingsAs(settings, caller) : settings, agent) : {}
-    },
+    picked: defaultsOf,
     callerOf: async (login, guest) => {
       const team = await readTeam(teamPath(process.env))
       return teammateOf(team, login) ?? (guest ? guestOf(login, team.on ? ownersOf(team).map(owner => owner.login) : []) : undefined)

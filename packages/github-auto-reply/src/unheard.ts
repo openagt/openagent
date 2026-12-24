@@ -157,7 +157,7 @@ export interface UnheardDeps {
   /** Every run of this machine, of every project and none, as its record stands. */
   runs: () => Promise<PlacedRun[]>
   /** The account runs use, which a run whose record names none worked as. */
-  runsAs?: () => string | undefined
+  runsAs?: () => string | undefined | Promise<string | undefined>
   /** A run's log as it stands, every line. */
   diary: (run: PlacedRun) => Promise<readonly AnyDiaryLine[]>
   /** Where this machine's dashboard is, as a link to one of its sessions opens. */
@@ -587,8 +587,8 @@ interface Found {
 }
 
 /** The runs of this machine among `cards` that work as `account`. */
-function ofAccount(account: string, cards: readonly PlacedRun[], deps: UnheardDeps): PlacedRun[] {
-  const runsAs = deps.runsAs?.()
+async function ofAccount(account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<PlacedRun[]> {
+  const runsAs = await deps.runsAs?.()
   return cards.filter(({ card }) => card.caller?.['host'] === deps.host && sameLogin(card.caller?.['gitAccount'] ?? runsAs, account))
 }
 
@@ -601,7 +601,7 @@ function ofAccount(account: string, cards: readonly PlacedRun[], deps: UnheardDe
  * session is that machine's.
  */
 async function sessionOf({ on, own, opened, over }: Read, account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<Found> {
-  const mine = ofAccount(account, cards, deps)
+  const mine = await ofAccount(account, cards, deps)
   const newest = (of: PlacedRun[]): PlacedRun | undefined => [...of].sort((a, b) => b.card.startedAt.localeCompare(a.card.startedAt))[0]
   const its = newest(mine.filter(({ card }) => isFor(card, on.url)))
   if (its !== undefined) return { session: its }

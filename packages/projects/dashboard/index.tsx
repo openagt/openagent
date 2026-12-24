@@ -8,7 +8,7 @@
 // each project is and where it lives (#2536). Its reads and writes are its own server part's
 // (`../src/server.ts`), this computer's.
 import { useRef } from 'react'
-import { defineUiModule, PROJECT_SETTINGS } from '@openagt/ui/module'
+import { defineUiModule, PROJECT_SETTINGS, useModuleHost } from '@openagt/ui/module'
 import { FolderSearch, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ADD_PROJECT } from '../src/attention.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
@@ -18,10 +18,15 @@ import { ProjectSettings } from './ProjectSettings.js'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { RepoFolders } from './RepoFolders.js'
 
-/** "Add your first project"'s press: the Add a project dialog, saying what adding one does. */
+/** "Add your first project"'s press: the Add a project dialog, saying what adding one does. The project added is shown. */
 function AddFirstProject({ onDone }: { onDone(): void }) {
   const opener = useRef<HTMLElement>(null)
-  return <AddProjectDialog opener={opener} effects onAdded={onDone} onClose={onDone} />
+  const host = useModuleHost()
+  const show = (projectId: string) => {
+    onDone()
+    host.openProject(projectId)
+  }
+  return <AddProjectDialog opener={opener} effects onAdded={show} onClose={onDone} />
 }
 
 export default defineUiModule({

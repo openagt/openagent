@@ -1,4 +1,5 @@
-import { runsAgain, useModuleHost, usePolled, useWaiting, type ActivityItem, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
+import { useMemo } from 'react'
+import { runsAgain, useModuleHost, usePolled, useProjectLabel, useWaiting, type ActivityItem, type ProjectionRead, type WaitingItem } from '@openagt/ui/module'
 import { useKinds } from './kinds.js'
 import { ACTIVITY, WAITING, useNewItemNotifications } from './notify.js'
 
@@ -18,10 +19,16 @@ export function Notifier() {
   const waiting = useWaiting()
   // Only a fresh read: one stored by an earlier visit, taken as what was already there, would
   // announce everything that came while the page was closed.
-  useNewItemNotifications(waiting.state === 'fresh' ? waiting.all : NOTHING_WAITING, kinds?.waiting === true, WAITING, host.openAgent)
+  useNewItemNotifications(useLabelled(waiting.state === 'fresh' ? waiting.all : NOTHING_WAITING), kinds?.waiting === true, WAITING, host.openAgent)
   // Read only while it is told of: nothing else here shows it.
   const activityOn = kinds?.activity === true
   const { value: activity } = usePolled<ProjectionRead<ActivityItem>>(activityOn ? () => host.activity() : null, NO_ACTIVITY, 15_000, [activityOn, host], undefined, runsAgain(undefined))
-  useNewItemNotifications(activity, activityOn, ACTIVITY, host.openAgent)
+  useNewItemNotifications(useLabelled(activity), activityOn, ACTIVITY, host.openAgent)
   return null
+}
+
+/** A read whose items name their projects as the dashboard shows them: the same object while neither changes. */
+function useLabelled<T extends { projectId: string; projectName: string }>(read: ProjectionRead<T>): ProjectionRead<T> {
+  const label = useProjectLabel()
+  return useMemo(() => ({ ...read, items: read.items.map(item => ({ ...item, projectName: label(item.projectId, item.projectName) })) }), [read, label])
 }

@@ -3,8 +3,8 @@ import { Plus, RefreshCw, UserRound } from 'lucide-react'
 import { Segmented, SetupRow, cn, inPlace, useBoxMenu } from '@openagt/ui/module'
 import { accountUse, runAccounts, takenAccount, type AccountsView, type AccountWindow } from './accounts.js'
 
-// The accounts runs use, per coding agent, in the launcher's Account row of the menu under the
-// message box: which one is first, and how full each is. The usage card draws each one's week (`Usage`);
+// The accounts of a coding agent, in the Account row of the menu under the message box and of a
+// profile's editor: which one a session starts on, and how full each is. The usage card draws each one's week (`Usage`);
 // adding and removing them is the accounts card's.
 
 /** How long until `until`: "12 min", "2 h 10 min", and from a day on, in days: "2 days". */
@@ -32,14 +32,14 @@ export function fullWords(windows: readonly AccountWindow[], now: number): strin
 }
 
 /**
- * The launcher's Account row: the coding agent's accounts in the row, one press each, as the
+ * The Account row: the coding agent's accounts in the row, one press each, as the
  * Coding agent, Model and Effort rows are (#2797: no dropdown inside the box's menu), each with how
- * full it is, the one its runs take first lit (the first with room, as the launcher's line names
+ * full it is, the one the session starts on lit (the first with room, as the launcher's line names
  * it). After them a press that asks the agent again, now, whether an account said limited still is
- * (a limit can go before its time: a bigger plan), turning while it asks, and one that adds an
- * account in Settings › Accounts.
+ * (a limit can go before its time: a bigger plan), turning while it asks, and, in the
+ * launcher, one that adds an account in Settings › Accounts.
  */
-export function AgentAccountsRow({ view, busy, onPick, addHref, onAdd, onRecheck }: { view: AccountsView; busy: boolean; onPick: (account: string) => void; /** Where Add account goes: its press is a link there. */ addHref: string; onAdd: () => void; onRecheck: () => Promise<void> }) {
+export function AgentAccountsRow({ view, busy, onPick, add, onRecheck }: { view: AccountsView; busy: boolean; onPick: (account: string) => void; /** Add account: a link where it goes. */ add?: { href: string; onGo: () => void }; onRecheck: () => Promise<void> }) {
   const [checking, setChecking] = useState(false)
   const menu = useBoxMenu()
   const taken = takenAccount(view)
@@ -78,18 +78,20 @@ export function AgentAccountsRow({ view, busy, onPick, addHref, onAdd, onRecheck
         <button type="button" onClick={recheck} aria-label="Check the accounts again" title="Check the accounts again: whether a limit is still there" aria-busy={checking} className={PRESS_CLASS}>
           <RefreshCw className={cn('size-3.5', checking && 'animate-spin')} aria-hidden />
         </button>
-        <a
-          href={addHref}
-          onClick={inPlace(() => {
-            menu.close()
-            onAdd()
-          })}
-          aria-label="Add account"
-          title="Add account, in Settings › Accounts"
-          className={PRESS_CLASS}
-        >
-          <Plus className="size-3.5" aria-hidden />
-        </a>
+        {add && (
+          <a
+            href={add.href}
+            onClick={inPlace(() => {
+              menu.close()
+              add.onGo()
+            })}
+            aria-label="Add account"
+            title="Add account, in Settings › Accounts"
+            className={PRESS_CLASS}
+          >
+            <Plus className="size-3.5" aria-hidden />
+          </a>
+        )}
       </span>
     </SetupRow>
   )

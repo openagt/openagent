@@ -9,6 +9,7 @@ import { applyClaim, applyRelease, lockOn } from './locks.js'
 import { holderOf } from './holder.js'
 import { closeTicket } from './close.js'
 import { closeLeftTickets } from './merged.js'
+import { assignedAtWork } from './assigned.js'
 import { withLinks } from './links.js'
 
 /**
@@ -31,6 +32,7 @@ ${helpRows([
   ['put <file>', 'write one file under tickets/ from stdin (a ticket, a plan, meta.json)'],
   ['close <file> [--pr <url>]', `close a ticket: it goes to ${TICKETS_DIR}/${CLOSED_DIR}/ with its plan, its lock lifted (not while someone else holds it); --pr: the pull request that closed it`],
   ['close-merged', 'close the tickets whose pull request merged while a session held them, once that session ended: { closed }; what the update-tickets check runs'],
+  ['assigned', "the issues an agent at work is assigned to, as the project's plugins say: [{ issue, agents }], each agent a run of the project still at work; what the update-tickets check runs"],
   ['claim <file>', 'claim a ticket before planning or working it; names who claimed it before'],
   ['release <file> [--force]', `lift your own claim, which closes a ticket whose pull request merged meanwhile; --force lifts anyone's (a person's act)`],
 ])}
@@ -109,6 +111,10 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
   async 'close-merged'(args, io, git) {
     parseCommandArgs(args, {}, 0)
     return { ok: true, closed: await closeLeftTickets(io.cwd, git) }
+  },
+  async assigned(args, io, git) {
+    parseCommandArgs(args, {}, 0)
+    return await assignedAtWork(io.cwd, git)
   },
 
   async claim(args, io, git) {

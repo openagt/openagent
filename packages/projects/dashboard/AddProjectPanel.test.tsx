@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
-import { fakeHost, onProjectsChanged, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, onProjectsChanged, renderWithHost, ShellProjectsContext } from '@openagt/ui/module/testing'
 
 const sendAddProject = vi.hoisted(() => vi.fn())
 const sendAddProjectFromAddress = vi.hoisted(() => vi.fn())
@@ -20,16 +20,21 @@ const { AddProjectPanel } = await import('./AddProjectPanel.js')
 /** Opened here with no control to give focus back to. */
 const NO_OPENER = { current: null }
 
-/** The panel as the project picker opens it: from a button, over a page with a message box, and taken away when it closes. */
+/** The projects as the dashboard lists them, with the one in each of `folders`. */
+const listed = (...folders: string[]) => folders.map(path => ({ id: path, path, addedAt: '2026-01-01T00:00:00.000Z', name: path.split('/').pop()! }))
+
+/** The panel as the project picker opens it: from a button, over a page with a message box, and taken away when it closes. "Read again" is the dashboard listing the project. */
 function Opened() {
+  const [projects, setProjects] = useState(listed())
   const opener = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(true)
   return (
-    <>
+    <ShellProjectsContext.Provider value={projects}>
       <button ref={opener}>Project: shop</button>
+      <button onClick={() => setProjects(listed('/Users/dev/here'))}>Read again</button>
       <input aria-label="Prompt" />
       {open && <AddProjectPanel opener={opener} folder="/Users/dev/here" onAdded={() => {}} onClose={() => setOpen(false)} />}
-    </>
+    </ShellProjectsContext.Provider>
   )
 }
 
@@ -54,42 +59,48 @@ describe('AddProjectPanel (#1150)', () => {
     expect(document.activeElement).toBe(dialog)
     fireEvent.keyDown(dialog, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
-    answer({ ok: true, alreadyActivated: false })
-    await screen.findByText('Project added')
-    expect(onAdded).toHaveBeenCalledWith('/Users/dev/here')
+    answer({ ok: true, path: '/Users/dev/here' })
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('/Users/dev/here'))
     expect(sendAddProject).toHaveBeenCalledTimes(1)
   })
 
-  test('closed, it hands the keyboard back to the control that opened it', async () => {
-    sendAddProject.mockResolvedValue({ ok: true, alreadyActivated: false })
-    render(<Opened />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+  test('added, it asks for no press (#3086): it says the add is on its way until the dashboard lists the project, then closes and hands the keyboard back to the control that opened it', async () => {
+    sendAddProject.mockResolvedValue({ ok: true, path: '/Users/dev/here' })
+    const changes: unknown[] = []
+    const stop = onProjectsChanged(change => void changes.push(change))
+    try {
+      render(<Opened />)
+      await waitFor(() => expect(changes).toEqual([{ added: true }]))
+    } finally {
+      stop()
+    }
+    expect(screen.getByRole('status').textContent).toBe('Adding the project…')
+    expect(within(screen.getByRole('dialog')).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByText('Read again'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Project: shop' }))
   })
 
   test('closing itself after the add, it leaves the keyboard where the person took it meanwhile: the new project\u2019s message box', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      sendAddProject.mockResolvedValue({ ok: true, alreadyActivated: false })
-      render(<Opened />)
-      await screen.findByText('Project added')
-      // The project's page opens under the note, and its message box takes the caret: the person types.
-      const box = screen.getByRole('textbox', { name: 'Prompt' })
-      box.focus()
-      await act(() => vi.advanceTimersByTimeAsync(2500))
-      expect(screen.queryByRole('dialog')).toBeNull()
-      // Handed to the opener, the rest of the sentence went into the project picker's search.
-      expect(document.activeElement).toBe(box)
-    } finally {
-      vi.useRealTimers()
-    }
+    sendAddProject.mockResolvedValue({ ok: true, path: '/Users/dev/here' })
+    render(<Opened />)
+    const box = screen.getByRole('textbox', { name: 'Prompt' })
+    box.focus()
+    fireEvent.click(screen.getByText('Read again'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Handed to the opener, the rest of the sentence went into the project picker's search.
+    expect(document.activeElement).toBe(box)
   })
 
-  test('a repo that was already a project reads "Already added"', async () => {
-    sendAddProject.mockResolvedValue({ ok: true, alreadyActivated: true })
-    render(<AddProjectPanel opener={NO_OPENER} folder="/Users/dev/my-repo" onAdded={() => {}} onClose={() => {}} />)
-    await screen.findByText('Already added')
+  test('a repo that is a project already closes it at once', async () => {
+    sendAddProject.mockResolvedValue({ ok: true, path: '/Users/dev/my-repo' })
+    const onClose = vi.fn()
+    render(
+      <ShellProjectsContext.Provider value={listed('/Users/dev/my-repo')}>
+        <AddProjectPanel opener={NO_OPENER} folder="/Users/dev/my-repo" onAdded={() => {}} onClose={onClose} />
+      </ShellProjectsContext.Provider>,
+    )
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })
 
   test('a folder that could not be added says why, and can be tried again', async () => {
@@ -99,14 +110,13 @@ describe('AddProjectPanel (#1150)', () => {
     await screen.findByText(/path does not exist/)
     expect(screen.getByText('The project was not added')).toBeTruthy()
     expect(onAdded).not.toHaveBeenCalled()
-    sendAddProject.mockResolvedValueOnce({ ok: true, alreadyActivated: false })
+    sendAddProject.mockResolvedValueOnce({ ok: true, path: '/Users/dev/my-repo' })
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await screen.findByText('Project added')
-    expect(onAdded).toHaveBeenCalledWith('/Users/dev/my-repo')
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('/Users/dev/my-repo'))
   })
 
-  test('by address, empty: the address typed is cloned and added on one press, and where it went is said', async () => {
-    sendAddProjectFromAddress.mockResolvedValue({ ok: true, alreadyActivated: false, path: '/home/openagent/projects/shop' })
+  test('by address, empty: the address typed is cloned and added on one press, which waits until the dashboard lists the project', async () => {
+    sendAddProjectFromAddress.mockResolvedValue({ ok: true, path: '/home/openagent/projects/shop' })
     const onAdded = vi.fn()
     render(<AddProjectPanel opener={NO_OPENER} address="" onAdded={onAdded} onClose={() => {}} />)
     expect(sendAddProjectFromAddress).not.toHaveBeenCalled()
@@ -114,11 +124,13 @@ describe('AddProjectPanel (#1150)', () => {
     expect(add.disabled).toBe(true)
     fireEvent.change(screen.getByLabelText(/The repository\u2019s address/), { target: { value: '  https://github.com/Ada/shop  ' } })
     fireEvent.click(add)
-    await screen.findByText('Project added')
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith('/home/openagent/projects/shop'))
     expect(sendAddProjectFromAddress).toHaveBeenCalledWith('https://github.com/Ada/shop')
     expect(sendAddProject).not.toHaveBeenCalled()
-    expect(screen.getByRole('dialog', { name: 'Add project' }).textContent).toContain('It is in /home/openagent/projects/shop.')
-    expect(onAdded).toHaveBeenCalledWith('/home/openagent/projects/shop')
+    // A second press while the list is read would clone it again.
+    expect(add.textContent).toBe('Cloning…')
+    fireEvent.click(add)
+    expect(sendAddProjectFromAddress).toHaveBeenCalledTimes(1)
   })
 
   test('an address handed in is cloned as the panel opens; a clone that fails is said over the address, to be corrected, and Cancel closes', async () => {
@@ -130,21 +142,7 @@ describe('AddProjectPanel (#1150)', () => {
     await screen.findByText('This computer has no login that can read github.com/ada/private.')
     expect(sendAddProjectFromAddress).toHaveBeenCalledTimes(1)
     expect((screen.getByLabelText(/The repository\u2019s address/) as HTMLInputElement).value).toBe('github.com/ada/private')
-    expect(screen.queryByText('Project added')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(onClose).toHaveBeenCalled()
-  })
-
-  test('once added, the shell is told the list changed', async () => {
-    sendAddProject.mockResolvedValue({ ok: true, alreadyActivated: false })
-    const changes: unknown[] = []
-    const stop = onProjectsChanged(change => void changes.push(change))
-    try {
-      render(<AddProjectPanel opener={NO_OPENER} folder="/Users/dev/here" onAdded={() => {}} onClose={() => {}} />)
-      await screen.findByText('Project added')
-      expect(changes).toEqual([{ added: true }])
-    } finally {
-      stop()
-    }
   })
 })

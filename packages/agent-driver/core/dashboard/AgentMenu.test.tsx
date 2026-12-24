@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { UserRound } from 'lucide-react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { RunOptions } from '@openagt/hooks'
-import { SetupRows, effortLabel, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
+import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
+import { SetupRows, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
 import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
-import { AgentControl, AgentMenu, ModelWords, type MenuAgent } from './AgentMenu.js'
+import { AgentControl, ModelWords } from './AgentMenu.js'
 
 afterEach(() => {
   cleanup()
@@ -18,17 +18,6 @@ const LOGO = '<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
 /** What the box's menu button says, one entry an icon (#2501): the model after its agent's mark, the account after a person's. */
 /** The menu button's entries: the model after its agent's mark, and the account with how full it is, once read, for its ring. */
 const entries = (model: string, account?: string, share?: number) => [{ words: model, logo: LOGO }, ...(account !== undefined ? [{ words: account, icon: UserRound, ...(share !== undefined ? { share } : {}) }] : [])]
-
-const agents: MenuAgent[] = [
-  { value: 'claude', label: 'Claude Code', logo: LOGO, models: [{ value: 'opus', label: 'Opus' }], unoffered: [], modelsNote: 'No models listed' },
-  { value: 'codex', label: 'Codex', models: [{ value: 'gpt-5-codex', label: 'GPT-5 Codex' }], unoffered: [], modelsNote: 'No models listed' },
-]
-
-function renderMenu(over: Partial<Parameters<typeof AgentMenu>[0]> = {}) {
-  const onChange = vi.fn()
-  render(<AgentMenu agents={agents} driver="claude" model="opus" onChange={onChange} busy={false} {...over} />)
-  return { onChange }
-}
 
 /** A mark drawn from the SVG an agent says: a mask in the text's colour. */
 const isMark = (el: Element | null | undefined): boolean => el instanceof HTMLElement && el.getAttribute('aria-hidden') === 'true' && el.style.maskImage.startsWith('url("data:image/svg+xml')
@@ -52,124 +41,10 @@ describe('the model as the row under the box says it', () => {
     rerender(<ModelWords />)
     expect(container.innerHTML).toBe('')
   })
-
-  test("the menu's button says them the same way; an agent with no mark is named in words before its model", () => {
-    renderMenu({ effort: { levels: ['low', 'high'], level: 'high', onChange: () => {} } })
-    const trigger = screen.getByRole('button')
-    expect(screen.getByText('Opus').className).toContain('font-medium')
-    expect(trigger.querySelector('.text-xs')!.textContent).toBe(effortLabel('high'))
-    cleanup()
-    renderMenu({ driver: 'codex', model: 'gpt-5-codex' })
-    expect(screen.getByText('Codex GPT-5 Codex')).toBeTruthy()
-  })
-})
-
-describe('the agent and model tree (#658)', () => {
-  test("the trigger shows the agent's mark and the model, and its hover names the agent", () => {
-    renderMenu()
-    const trigger = screen.getByRole('button')
-    expect(isMark(trigger.firstElementChild)).toBe(true)
-    expect(trigger.textContent).toContain('Opus')
-    // The mark is the only thing naming the agent on the trigger, so its name spells it out.
-    expect(trigger.getAttribute('aria-label')).toContain('Claude Code')
-  })
-
-  test('with no model picked, the trigger says "Not picked": never a mark alone', () => {
-    renderMenu({ model: undefined })
-    expect(screen.getByRole('button').textContent).toContain('Not picked')
-  })
-
-  test('picking a model within an agent sets both the agent and the model', () => {
-    const { onChange } = renderMenu()
-    fireEvent.click(screen.getByRole('button'))
-    fireEvent.click(screen.getByText('Codex'))
-    fireEvent.click(screen.getByText('GPT-5 Codex'))
-    expect(onChange).toHaveBeenCalledWith('codex', 'gpt-5-codex')
-  })
-
-  test("each agent's submenu shows only its own models", () => {
-    renderMenu({ model: '' })
-    fireEvent.click(screen.getByRole('button'))
-    fireEvent.click(screen.getByText('Claude Code'))
-    expect(screen.getByText('Opus')).toBeTruthy()
-    expect(screen.queryByText('GPT-5 Codex')).toBeNull()
-  })
-
-  test("a model the account does not offer is greyed out after a line under the agent's own, says why, and picks nothing (#2523)", () => {
-    const onChange = vi.fn()
-    const why = 'Codex does not offer it on ada@example.com, a free plan'
-    renderMenu({ onChange, agents: [agents[0]!, { ...agents[1]!, unoffered: [{ value: 'gpt-6.2-sol', label: 'GPT-6.2-Sol', unoffered: why }] }] })
-    fireEvent.click(screen.getByRole('button'))
-    fireEvent.click(screen.getByText('Codex'))
-    const sol = screen.getByRole('menuitem', { name: /GPT-6.2-Sol/ })
-    expect(sol.getAttribute('aria-disabled')).toBe('true')
-    expect(sol.getAttribute('aria-description')).toBe(why)
-    fireEvent.click(sol)
-    expect(onChange).not.toHaveBeenCalled()
-  })
-
-  test('with no model pinned the trigger names no model, rather than the first one (#1143), and is named for assistive tech all the same', () => {
-    renderMenu({ model: '' })
-    const trigger = screen.getByRole('button', { name: "Coding agent: Claude Code · Model: Not picked" })
-    expect(trigger.textContent).not.toContain('Opus')
-  })
-
-  test('a model the agent does not list is named by its id, since the run is still given it', () => {
-    renderMenu({ model: 'fable' })
-    const trigger = screen.getByRole('button')
-    expect(trigger.textContent).toContain('fable')
-    expect(trigger.getAttribute('aria-label')).toContain('Model: fable')
-  })
-
-  test('an agent with no models says why in its submenu', () => {
-    renderMenu({ agents: [{ value: 'claude', label: 'Claude Code', models: [], unoffered: [], modelsNote: 'Claude Code is not installed.' }] })
-    fireEvent.click(screen.getByRole('button'))
-    fireEvent.click(screen.getByText('Claude Code'))
-    expect(screen.getByText('Claude Code is not installed.')).toBeTruthy()
-  })
-})
-
-// How hard the model may think, in the same menu as the model: the levels are the agent's own, so
-// the menu invents none of them and has no effort part for a model that offers none.
-describe('the effort, in the model menu', () => {
-  const effort = (over: Partial<{ levels: string[]; level: string; onChange: (level: string | undefined) => void }> = {}) => ({ levels: ['low', 'medium', 'high'], onChange: vi.fn(), ...over })
-
-  test('a model that offers no level has no effort part, and its trigger names no effort', () => {
-    renderMenu({ effort: effort({ levels: [] }) })
-    const trigger = screen.getByRole('button')
-    expect(trigger.getAttribute('aria-label')).not.toContain('Effort')
-    fireEvent.click(trigger)
-    expect(screen.queryByText('Effort')).toBeNull()
-  })
-
-  test("the trigger says the level after the model, and the menu lists the model's own levels under no pick, the one in force checked", () => {
-    const picked = effort({ level: 'high' })
-    renderMenu({ effort: picked })
-    const trigger = screen.getByRole('button')
-    expect(trigger.textContent).toBe('OpusHigh')
-    expect(trigger.getAttribute('aria-label')).toBe('Coding agent: Claude Code · Model: Opus · Effort: High')
-    fireEvent.click(trigger)
-    const items = ['Not picked', 'Low', 'Medium', 'High'].map(name => screen.getByRole('menuitem', { name }))
-    // The tick at the row's end, on the one in force alone.
-    expect(items.map(item => item.lastElementChild!.querySelector('.lucide-check') !== null)).toEqual([false, false, false, true])
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Medium' }))
-    expect(picked.onChange).toHaveBeenCalledWith('medium')
-  })
-
-  test('with no level picked the trigger names the model alone, and the first item clears a pick', () => {
-    const picked = effort()
-    renderMenu({ effort: picked })
-    const trigger = screen.getByRole('button')
-    expect(trigger.textContent).toBe('Opus')
-    expect(trigger.getAttribute('aria-label')).toContain('Effort: Not picked')
-    fireEvent.click(trigger)
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Not picked' }))
-    expect(picked.onChange).toHaveBeenCalledWith(undefined)
-  })
 })
 
 // The control as the shell draws it under the message box, on a host whose server part answers
-// what this computer has: the agents with their models, the pick for every next run, the accounts.
+// what this computer has: the agents with their models, and their accounts.
 const OFFERED = [
   { id: 'claude-code', label: 'Claude Code', logo: LOGO, list: 'claude', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'high'] }] } },
   { id: 'codex', label: 'Codex', list: 'codex', models: { models: [{ id: 'gpt-5.6', name: 'GPT-5.6' }] } },
@@ -180,20 +55,20 @@ const LISTED = { claude: [{ name: 'This computer', who: 'Ada', own: true }, { na
 const USED = { claude: [{ name: 'This computer', windows: [{ window: 'five_hour', percentUsed: 3 }, { window: 'seven_day', percentUsed: 22 }] }, { name: 'Dani', windows: [{ window: 'seven_day', percentUsed: 61.4 }] }], codex: [] }
 
 function hostFor(over: Record<string, unknown> = {}) {
-  const answers: Record<string, unknown> = { agents: OFFERED, picked: {}, defaults: DEFAULTS, list: LISTED, usage: USED, pick: {}, ...over }
+  const answers: Record<string, unknown> = { agents: OFFERED, defaults: DEFAULTS, list: LISTED, usage: USED, ...over }
   const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => (name in answers ? { ok: true, output: answers[name] } : { ok: false, error: `no ${name}` }))
-  const runComputerCommand = vi.fn(async () => ({ ok: true as const, output: { ok: true } }))
-  return { host: fakeHost('@openagt/agent-driver', { callComputer, runComputerCommand }), callComputer, runComputerCommand }
+  return { host: fakeHost('@openagt/agent-driver', { callComputer }), callComputer }
 }
 
 /** The control in a box, holding the options it changes, as the shell does. */
-function Box({ box, start = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: RunOptions; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
+function Box({ box, start = {}, defaults = {}, seen, say = () => {}, codingAccount }: { box: UiComposerIn; start?: RunOptions; /** What the session's profile has, Default's in a profile's editor. */ defaults?: RunOptions | undefined; seen?: (options: RunOptions) => void; say?: UiComposerControlProps['say']; codingAccount?: string }) {
   const [options, setOptions] = useState<RunOptions>(start)
   const control = (
     <AgentControl
       in={box}
       {...(codingAccount !== undefined ? { codingAccount } : {})}
       options={options}
+      defaults={defaults}
       // A session's options as its record keeps them: the ones it started with.
       {...(box === 'session' ? { recorded: start } : {})}
       onChange={next => {
@@ -208,18 +83,22 @@ function Box({ box, start = {}, seen, say = () => {}, codingAccount }: { box: Ui
   return box === 'profile' ? <SetupRows>{control}</SetupRows> : control
 }
 
-const trigger = () => screen.findByRole('button', { name: /^Coding agent: / })
+/** A profile's pick of the coding agent, as the box hands it to its controls. */
+const on = (slice: AgentDriverOptions): RunOptions => ({ 'agent-driver': slice })
+
+/** The control while what its session's profile has is still being read. */
+const Unread = ({ say }: Pick<UiComposerControlProps, 'say'>) => <AgentControl in="launcher" options={{}} onChange={() => {}} busy={false} say={say} />
 
 /** A row of segments of the "Agent" part, by its name, and the one it has picked. */
 const segments = (name: string) => screen.getByRole('radiogroup', { name })
 const pickedIn = (name: string) => within(segments(name)).getAllByRole('radio').find(radio => radio.getAttribute('aria-checked') === 'true')?.textContent
 
 describe('the control under the message box', () => {
-  test("in the launcher, rows of the menu's \"Agent\": the agent picked for every next run, its models and the model's levels, each one press; a pick is the next run's option, and every next run's on this computer", async () => {
-    const { host, callComputer } = hostFor({ picked: { driver: 'codex', model: 'gpt-5.6' } })
+  test("in the launcher, rows of the menu's \"Agent\": the agent its profile is on, its models and the model's levels, each one press; a pick is this session's alone, nothing saved for a later one (#3072)", async () => {
+    const { host, callComputer } = hostFor()
     const seen = vi.fn()
     const say = vi.fn()
-    renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-5.6' })} seen={seen} say={say} />, host)
     await waitFor(() => expect(pickedIn('Coding agent')).toBe('Codex'))
     expect(pickedIn('Model')).toBe('GPT-5.6')
     // Each agent's segment leads with its mark, hidden from a screen reader; an agent that has none (Codex here) shows its word alone.
@@ -231,7 +110,6 @@ describe('the control under the message box', () => {
     // An agent picked alone runs on the model it has where none is picked, at its level: both lit, and no pick of its own.
     fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
     await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code' } }))
-    expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', restore: true })
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Opus 5.5']))
     await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'Low']))
     // Nobody picked the model: the agent's default, said as such, which a new version of the agent may change.
@@ -241,14 +119,42 @@ describe('the control under the message box', () => {
     expect(within(segments('Effort')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Low', 'High'])
     fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'High' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high' } })
-    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high' }))
     await waitFor(() => expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Ada, 22% used', short: entries('Opus 5.5 High', 'Ada', 22) }))
+    // Back on the profile's agent, nothing of it is the session's own.
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
+    expect(seen).toHaveBeenLastCalledWith({})
+    await waitFor(() => expect(pickedIn('Model')).toBe('GPT-5.6'))
+    expect(new Set(callComputer.mock.calls.map(([name]) => name))).toEqual(new Set(['agents', 'defaults', 'list', 'usage']))
   })
 
-  test("in the launcher, how much conversation the session holds (#2598): its cap, a press whose menu offers the caps, 500k where none is picked, or the model's full window; a pick is the next run's option and every next run's", async () => {
-    const { host, callComputer } = hostFor({ picked: { driver: 'claude-code', model: 'opus', effort: 'high' } })
+  test('nothing is drawn, nor said, before what the session starts with is known: a default that is not one would be a lie', async () => {
+    const { host } = hostFor()
+    const say = vi.fn()
+    const { container } = renderWithHost(<Unread say={say} />, host)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(container.querySelector('[role="radiogroup"]')).toBeNull()
+    expect(say).not.toHaveBeenCalledWith(expect.objectContaining({ words: expect.any(String) }))
+  })
+
+  test('a model the agent does not list is said by its id, since the run is still given it, and no segment is lit; an agent that could not list its models says why in their place (#1143)', async () => {
+    const { host } = hostFor()
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'fable' })} say={say} />, host)
+    await waitFor(() => expect(say.mock.lastCall?.[0]?.words).toContain('Model: fable'))
+    expect(pickedIn('Model')).toBeUndefined()
+    // A model that offers no level has no Effort row.
+    expect(screen.queryByRole('radiogroup', { name: 'Effort' })).toBeNull()
+    cleanup()
+    const { host: out } = hostFor({ agents: [OFFERED[0], { ...OFFERED[1], models: { models: [], error: 'not logged in' } }] })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex' })} />, out)
+    expect((await screen.findByText('not logged in')).closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Model')
+    expect(screen.queryByRole('radiogroup', { name: 'Model' })).toBeNull()
+  })
+
+  test("in the launcher, how much conversation the session holds (#2598): its cap, a press whose menu offers the caps, 500k where none is picked, or the model's full window; a pick is this session's option", async () => {
+    const { host } = hostFor()
     const seen = vi.fn()
-    renderWithHost(<Box box="launcher" seen={seen} />, host)
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'opus', effort: 'high' })} seen={seen} />, host)
     const cap = await screen.findByRole('button', { name: /^Context cap/ })
     expect([cap.textContent, cap.hasAttribute('data-checked'), pickedIn('Context')]).toEqual(['500k', true, undefined])
     // A model whose window nobody said is offered every cap.
@@ -256,7 +162,6 @@ describe('the control under the message box', () => {
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '500kDefault', '1M'])
     fireEvent.click(screen.getByRole('menuitem', { name: '1M' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 1_000_000 } })
-    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', model: 'opus', effort: 'high', context: 1_000_000 }))
     await waitFor(() => expect(screen.getByRole('button', { name: /^Context cap/ }).textContent).toBe('1M'))
     fireEvent.click(within(segments('Context')).getByRole('radio', { name: 'Full window' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', context: 'full' } })
@@ -271,15 +176,15 @@ describe('the control under the message box', () => {
       { id: 'haiku', name: 'Haiku 4.5', contextWindow: 200_000 },
     ]
     const agents = [{ ...OFFERED[0], models: { models } }]
-    const { host } = hostFor({ agents, picked: { driver: 'claude-code', model: 'opus', context: 1_000_000 } })
-    renderWithHost(<Box box="launcher" />, host)
+    const { host } = hostFor({ agents })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'opus', context: 1_000_000 })} />, host)
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
     expect(within(segments('Context')).getByRole('radio', { name: 'Full window' }).getAttribute('title')).toBe("The model's whole window, 1M tokens, before its agent compacts the conversation")
     await openMenu(screen.getByRole('button', { name: /^Context cap/ }))
     expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['200k', '500kDefault'])
     cleanup()
-    const { host: small } = hostFor({ agents, picked: { driver: 'claude-code', model: 'haiku', context: 500_000 } })
-    renderWithHost(<Box box="launcher" />, small)
+    const { host: small } = hostFor({ agents })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'haiku', context: 500_000 })} />, small)
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
     const cap = screen.getByRole('button', { name: /^Context cap/ })
     expect([cap.hasAttribute('disabled') || cap.hasAttribute('data-disabled'), cap.getAttribute('title')]).toEqual([true, 'Haiku 4.5 holds 200k: no cap under it to compact at'])
@@ -303,26 +208,19 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(pickedIn('Context')).toBe('Full window'))
   })
 
-  test('switching back restores the model and effort into the next session options', async () => {
-    const opus = { driver: 'claude-code', model: 'opus', effort: 'high' }
-    const codex = { driver: 'codex', model: 'gpt-5.6', effort: 'high' }
-    const { host: base } = hostFor({ picked: opus })
-    const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
-      if (name !== 'pick') return base.callComputer(name, input)
-      return { ok: true, output: (input as { driver: string }).driver === 'codex' ? codex : opus }
-    })
+  test("switching back to the profile's agent is back on the profile's model and effort, with no pick of the session's own", async () => {
+    const { host } = hostFor()
     const seen = vi.fn()
     const say = vi.fn()
-    renderWithHost(<Box box="launcher" seen={seen} say={say} />, { ...base, callComputer })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'claude-code', model: 'opus', effort: 'high' })} seen={seen} say={say} />, host)
     await waitFor(() => expect(pickedIn('Effort')).toBe('High'))
-
     fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
-    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': codex }))
+    // Codex's own default, never Claude Code's model on it.
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'codex' } })
+    await waitFor(() => expect(pickedIn('Model')).toBe('GPT-5.6'))
     fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Claude Code' }))
-    await waitFor(() => expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': opus }))
-    expect(callComputer).toHaveBeenCalledWith('pick', { driver: 'claude-code', restore: true })
-    expect(pickedIn('Model')).toBe('Opus 5.5')
-    expect(pickedIn('Effort')).toBe('High')
+    expect(seen).toHaveBeenLastCalledWith({})
+    await waitFor(() => expect([pickedIn('Model'), pickedIn('Effort')]).toEqual(['Opus 5.5', 'High']))
     expect(say).toHaveBeenLastCalledWith(expect.objectContaining({ short: entries('Opus 5.5 High', 'Ada', 22) }))
   })
 
@@ -346,8 +244,8 @@ describe('the control under the message box', () => {
 
   test('an agent that lists four models or fewer has them all in view and no More, two of one family too (#2523)', async () => {
     const models = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
-    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
-    renderWithHost(<Box box="launcher" />, host)
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models } }] })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-6-luna' })} />, host)
     await waitFor(() => expect(pickedIn('Model')).toBe('6-Luna'))
     expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna'])
     expect(screen.queryByRole('button', { name: /^More models/ })).toBeNull()
@@ -356,14 +254,14 @@ describe('the control under the message box', () => {
   test('an account offered fewer models than Codex ships with says how many in a grey line under the Model row; none when nothing is missing', async () => {
     const models = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
     const shipped = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...models]
-    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
-    const { unmount } = renderWithHost(<Box box="launcher" />, host)
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped } }] })
+    const { unmount } = renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-6-luna' })} />, host)
     const note = await screen.findByText('Codex offers 2 models on this account.')
     expect(note.className).toContain('text-muted-foreground')
     expect(note.closest('[data-setup-line]')!.getAttribute('data-setup-line')).toBe('Model')
     unmount()
-    const { host: whole } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: models } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
-    renderWithHost(<Box box="launcher" />, whole)
+    const { host: whole } = hostFor({ agents: [{ ...OFFERED[1], models: { models, shipped: models } }] })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-6-luna' })} />, whole)
     await waitFor(() => expect(pickedIn('Model')).toBe('6-Luna'))
     expect(screen.queryByText(/offers \d+ models? on this account/)).toBeNull()
   })
@@ -373,8 +271,8 @@ describe('the control under the message box', () => {
     const why = 'Codex does not offer it on ada@example.com, a free plan'
     const account = { name: 'Ada', email: 'ada@example.com', plan: 'free' }
     // All four fit in view: the one not offered is a greyed segment.
-    const { host } = hostFor({ agents: [{ ...OFFERED[1], account, models: { models, shipped: [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...models] } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
-    const { unmount } = renderWithHost(<Box box="launcher" />, host)
+    const { host } = hostFor({ agents: [{ ...OFFERED[1], account, models: { models, shipped: [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...models] } }] })
+    const { unmount } = renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-6-luna' })} />, host)
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna', '6.2-Sol']))
     const sol = within(segments('Model')).getByRole('radio', { name: '6.2-Sol' })
     expect(sol.getAttribute('aria-disabled')).toBe('true')
@@ -382,8 +280,8 @@ describe('the control under the message box', () => {
     unmount()
     // More than fit: the account's own in view, the others greyed under More.
     const others = ['GPT-6.2-Sol', 'GPT-6.2-Astra', 'GPT-6.1 Terra'].map(name => ({ id: name.toLowerCase(), name }))
-    const { host: many } = hostFor({ agents: [{ ...OFFERED[1], account, models: { models, shipped: [...others, ...models] } }], picked: { driver: 'codex', model: 'gpt-6-luna' } })
-    renderWithHost(<Box box="launcher" />, many)
+    const { host: many } = hostFor({ agents: [{ ...OFFERED[1], account, models: { models, shipped: [...others, ...models] } }] })
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-6-luna' })} />, many)
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna']))
     await openMenu(screen.getByRole('button', { name: 'More models' }))
     const items = screen.getAllByRole('menuitem')
@@ -397,39 +295,41 @@ describe('the control under the message box', () => {
     expect(await screen.findByText(why)).toBeTruthy()
   })
 
-  test("the agent's Account row has its accounts in view, one press each with how full each is, the one its runs take first lit, and opens no list (#2797); a press puts another first, Add account opens Settings › Accounts", async () => {
-    const { host, runComputerCommand } = hostFor()
-    renderWithHost(<Box box="launcher" />, host)
+  test("the agent's Account row has its accounts in view, one press each with how full each is, the one the session starts on lit, and opens no list (#2797); a press picks another for this session (#3072), Add account opens Settings › Accounts", async () => {
+    const { host } = hostFor()
+    const seen = vi.fn()
+    const say = vi.fn()
+    renderWithHost(<Box box="launcher" seen={seen} say={say} />, host)
     await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 22%', 'Dani 61%']))
     expect(pickedIn('Account')).toBe('Ada 22%')
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull()
     fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
-    await waitFor(() => expect(runComputerCommand).toHaveBeenCalledWith(['use-first', 'claude', 'Dani'], 'account-rotation'))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', account: 'Dani' } })
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani 61%'))
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, 61% used')
+    // This computer's order is left as it is: nothing is run.
+    expect(host.runComputerCommand).not.toHaveBeenCalled()
     const add = screen.getByRole('link', { name: 'Add account' })
     expect(add.getAttribute('href')).toBe('/settings/accounts')
     fireEvent.click(add)
     expect(host.openSettings).toHaveBeenCalledWith('accounts')
   })
 
-  test("picking another account in the launcher offers that account's models: the models are read again, as the server now asks them on it (#2523)", async () => {
+  test("picking another account in the launcher offers that account's models: the models are read again, asked on it (#2523)", async () => {
     const free = [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }, { id: 'gpt-5.6-luna', name: 'GPT-5.6-Luna' }]
     const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
-    let first = 'Free'
-    const listed = () => ({ claude: [], codex: [first, first === 'Free' ? 'Pro' : 'Free'].map(name => ({ name, own: false })), notInstalled: [] })
-    const base = hostFor({ picked: { driver: 'codex', model: 'gpt-6-luna' } })
-    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> => {
-      if (name === 'agents') return Promise.resolve({ ok: true, output: [OFFERED[0], { ...OFFERED[1], models: { models: first === 'Free' ? free : pro } }] })
-      if (name === 'list') return Promise.resolve({ ok: true, output: listed() })
-      return base.callComputer(name, input)
-    })
-    const runComputerCommand = vi.fn(async (args: string[]) => {
-      first = args[2]!
-      return { ok: true as const, output: { ok: true } }
-    })
-    renderWithHost(<Box box="launcher" />, { ...base.host, callComputer, runComputerCommand })
+    const base = hostFor({ list: { claude: [], codex: [{ name: 'Free', own: false }, { name: 'Pro', own: false }], notInstalled: [] } })
+    const callComputer = vi.fn((name: string, input: object): Promise<ModuleCallResult> =>
+      name === 'agents'
+        ? Promise.resolve({ ok: true, output: [OFFERED[0], { ...OFFERED[1], models: { models: (input as { account?: string }).account === 'Pro' ? pro : free } }] })
+        : base.callComputer(name, input),
+    )
+    renderWithHost(<Box box="launcher" defaults={on({ driver: 'codex', model: 'gpt-6-luna' })} />, { ...base.host, callComputer })
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6-Luna', '5.6-Luna']))
+    expect(callComputer).toHaveBeenCalledWith('agents', {})
     fireEvent.click(await screen.findByRole('radio', { name: /Pro/ }))
     await waitFor(() => expect(within(segments('Model')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['6.2-Sol', '6-Luna', '5.6-Luna']))
+    expect(callComputer).toHaveBeenCalledWith('agents', { driver: 'codex', account: 'Pro' })
   })
 
   test("the launcher's Account row checks by hand whether one said limited still is: its press asks the agent, and the row says what it found; while a limit keeps the first out, the line and the lit account name the one with room the run takes (#2762)", async () => {
@@ -453,7 +353,7 @@ describe('the control under the message box', () => {
     expect(callComputer).toHaveBeenCalledWith('recheck', {})
     await waitFor(() => expect(within(segments('Account')).getByRole('radio', { name: /Ada/ }).textContent).toBe('Ada 22%'))
     expect(press.getAttribute('aria-busy')).toBe('false')
-    // Free again, the one put first is the one runs take.
+    // Free again, the first one is the one the session takes.
     expect(pickedIn('Account')).toBe('Ada 22%')
     expect(say.mock.lastCall?.[0]?.words).toContain('Account: Ada, 22% used')
   })
@@ -568,13 +468,14 @@ describe('the control under the message box', () => {
     expect(say).toHaveBeenLastCalledWith({ words: 'Coding agent: Claude Code · Model: Opus 5.5 · Effort: High · Account: Suleiman', short: entries('Opus 5.5 High', 'Suleiman') })
   })
 
-  test('in a profile it picks the profile\'s agent and its accounts: "Every account" is ticked while none is picked, ticking one leaves it, ticking it again drops the picks', async () => {
+  test('in a profile\'s editor its accounts too: "Every account" is ticked while none is picked, ticking one leaves it, ticking it again drops the picks; the Account row holds the ones ticked', async () => {
     const { host } = hostFor()
     const seen = vi.fn()
     renderWithHost(<Box box="profile" start={{ 'agent-driver': { claude: ['Dani'] } }} seen={seen} />, host)
     // A row of the profile's form: its pick says the accounts, and its list ticks them.
     const accounts = await screen.findByRole('button', { name: 'Claude Code accounts' })
     expect(accounts.textContent).toBe('Dani')
+    await waitFor(() => expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Dani 61%']))
     await openMenu(accounts)
     const checked = (name: string) => screen.getByRole('menuitemcheckbox', { name }).getAttribute('aria-checked')
     await waitFor(() => expect([checked('Every Claude Code account, also new ones'), checked('Claude Code account Dani')]).toEqual(['false', 'true']))
@@ -583,13 +484,23 @@ describe('the control under the message box', () => {
     await waitFor(() => expect(accounts.textContent).toBe('Every account'))
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Claude Code account Ada' }))
     expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { claude: ['This computer'] } })
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
-    // The profile's agent and model are its own, never every next run's.
-    fireEvent.click(await trigger())
-    fireEvent.click(screen.getByRole('menuitem', { name: /Codex/ }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'GPT-5.6' }))
-    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { claude: ['This computer'], driver: 'codex', model: 'gpt-5.6' } })
-    expect(host.callComputer).not.toHaveBeenCalledWith('pick', expect.anything())
+  })
+
+  test("a profile's editor has the launcher's rows, on the profile's own options over Default's: its agent, model, effort, context and account (#3072)", async () => {
+    const { host } = hostFor()
+    const seen = vi.fn()
+    renderWithHost(<Box box="profile" defaults={on({ driver: 'claude-code', model: 'opus', effort: 'high', context: 'full', claude: ['Dani'] })} seen={seen} />, host)
+    await waitFor(() => expect(['Coding agent', 'Model', 'Effort', 'Context', 'Account'].map(pickedIn)).toEqual(['Claude Code', 'Opus 5.5', 'High', 'Full window', 'Dani 61%']))
+    // Adding an account leaves the editor, so it is not offered in it.
+    expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull()
+    fireEvent.click(within(segments('Effort')).getByRole('radio', { name: 'Low' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'low' } })
+    fireEvent.click(within(segments('Coding agent')).getByRole('radio', { name: 'Codex' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'codex' } })
+    // Default's accounts are not the profile's: every one of them is a pick of its own.
+    await openMenu(screen.getByRole('button', { name: 'Claude Code accounts' }))
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Every Claude Code account, also new ones' }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { driver: 'codex', claude: [] } })
   })
 
   test("this computer's own login, logged out, is offered to a profile only while it is picked, and says so", async () => {

@@ -5,6 +5,7 @@ import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { useActiveProjectId } from '../lib/preferences.js'
 import { useLoaded } from '../lib/use-async.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 import { Button } from './ui/button.js'
 import { cn } from '../lib/utils.js'
 import { onProjects } from '../rpc/projects.js'
@@ -181,6 +182,7 @@ export const Composer = forwardRef<ComposerHandle, {
   const textArea = useRef<HTMLDivElement>(null)
   // The registered projects for the `@` picker: the same list the launcher reads, the shell's own read of them.
   const projects = useLoaded<ProjectSummary[]>(onProjects, [], [], { remember: 'projects' })
+  const label = useProjectLabel()
 
   const activeProjectId = useActiveProjectId() // the project whose commands the `/` list offers
   // The commands and the saved prompts the modules offer the box (#2394).
@@ -377,7 +379,8 @@ export const Composer = forwardRef<ComposerHandle, {
   // `+` is also where anything goes with the message, as Claude Code on the web's: files or photos from this
   // computer (the images and files the modules keep), and a file of the project (its `#` menu).
   const fileInput = useRef<HTMLInputElement>(null)
-  const projectName = projects.find(project => project.id === activeProjectId)?.name
+  const activeProject = projects.find(project => project.id === activeProjectId)
+  const projectName = activeProject && label(activeProject.id, activeProject.name)
   const commandsEl = (
     <CommandsMenu
       entries={menu.list}

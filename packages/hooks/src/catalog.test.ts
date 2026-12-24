@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { COMPUTER, PERSON, SETTINGS_FILE, chainStore, settingsIn } from './index.js'
-import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PICKED_AGENT, PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
+import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profileOptions, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
 import { memoryStore } from './testing.js'
 
 test("the person's name and picture: saved with the person, each part read strictly, and none set is the computer's", async () => {
@@ -40,8 +40,29 @@ test('the profiles: saved with the person, Default first and built in until chan
   // What is not a profile, or not an option one holds, is left out.
   await store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'profiles.saved': [{ id: 'Bad Id', name: 'x', options: {} }, { id: 'ok', name: ' Ok ', options: { github: { account: 7 }, model: 'x', skills: { project: ['a', 3] }, plugins: { without: ['Not A Plugin'] } } }, { id: 'quiet', name: 'Quiet', options: { plugins: { without: ['logs', 'Not A Plugin'] }, skills: { installed: { style: 'yes', '../x': true, notes: false } } } }] }) })
   assert.deepEqual(await settings.get(PROFILES), [{ id: 'ok', name: 'Ok', options: {} }, { id: 'quiet', name: 'Quiet', options: { plugins: { without: ['logs'] }, skills: { installed: { notes: false } } } }])
+  // How far its sessions take their work, the account they start on and their repos; none at all is kept where it is a pick over Default's.
+  const saved = (options: unknown) => store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'profiles.saved': [{ id: 'ok', name: 'Ok', options }] }) })
+  const picks = { publish: 'nothing', 'agent-driver': { driver: 'codex', account: 'Work', claude: [] }, 'git-branches': { repos: [] }, plugins: { without: [] } }
+  await saved(picks)
+  assert.deepEqual((await settings.get(PROFILES))[0]?.options, picks)
+  await saved({ publish: 'soon', 'agent-driver': { account: 7, codex: [3] }, 'git-branches': { repos: [{ name: 'api', from: '/work/api', base: 7 }, { name: 'web' }] } })
+  assert.deepEqual((await settings.get(PROFILES))[0]?.options, { 'git-branches': { repos: [{ name: 'api', from: '/work/api' }] } })
   assert.equal(profileIdOf(' Social Media! '), 'social-media')
   assert.deepEqual([isProfileName('Reviewer'), isProfileName('!!!'), isProfileName('x'.repeat(41))], [true, false, false])
+})
+
+test("what a session starts with: its profile's options over Default's, field by field; a coding agent goes with its own model, effort and account", () => {
+  const saved = [
+    { id: DEFAULT_PROFILE, name: 'Default', options: { publish: 'pr' as const, github: { account: 'ada' }, 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'Work', context: 'full' as const }, skills: { project: 'none' as const, installed: { style: true } } } },
+    { id: 'codex', name: 'Codex', options: { 'agent-driver': { driver: 'codex' }, skills: { project: 'all' as const } } },
+    { id: 'quick', name: 'Quick', options: { publish: 'nothing' as const, 'agent-driver': { driver: 'claude-code', model: 'haiku' } } },
+  ]
+  assert.deepEqual(profileOptions(saved, undefined), saved[0]!.options)
+  assert.deepEqual(profileOptions(saved, 'gone'), saved[0]!.options, 'a profile not there is Default')
+  assert.deepEqual(profileOptions(saved, 'codex'), { publish: 'pr', github: { account: 'ada' }, 'agent-driver': { driver: 'codex', context: 'full' }, skills: { project: 'all', installed: { style: true } } })
+  assert.deepEqual(profileOptions(saved, 'quick')['agent-driver'], { driver: 'claude-code', model: 'haiku', account: 'Work', context: 'full' }, 'the same agent keeps its account, and not the effort of another model')
+  assert.equal(profileOptions(saved, 'quick').publish, 'nothing')
+  assert.deepEqual(profileOptions([], undefined), {})
 })
 
 test("the scheduled commands a computer runs: kept on the computer, by project then command, each with its switch, who switched it on and its pace read strictly; one with neither is none", async () => {
@@ -75,16 +96,14 @@ test('where every next run of a project starts, by its id: the local branch or a
   assert.equal(Object.keys(START_FROM.parse(many) ?? {}).length, 200, 'bounded')
 })
 
-test('on a machine shared by a team, the picks for one’s own next sessions are each person’s; the machine’s setup is shared', () => {
-  const perPerson = [PICKED_AGENT, PICKED_PROFILE, PICKED_GITHUB_ACCOUNT, START_FROM, NAME_RUNS].map(setting => [setting.key, setting.perPerson])
+test('on a machine shared by a team, what one’s own sessions start with is each person’s; the machine’s setup is shared', () => {
+  const perPerson = [PROFILES, START_FROM, NAME_RUNS].map(setting => [setting.key, setting.perPerson])
   assert.deepEqual(perPerson, [
-    ['agent-driver.picked', true],
-    ['profiles.picked', true],
-    ['github.account', true],
+    ['profiles.saved', true],
     ['git-branches.startFrom', true],
     ['agent-driver.name-runs', true],
   ])
-  for (const shared of [PROJECTS, SCHEDULED_COMMANDS, PROFILES, PERSON_INFO]) assert.equal(shared.perPerson, undefined, shared.key)
+  for (const shared of [PROJECTS, SCHEDULED_COMMANDS, PERSON_INFO]) assert.equal(shared.perPerson, undefined, shared.key)
 })
 
 test("a project's name, description, colour, picture and repos: kept when they are one, each left out on its own when not", async () => {

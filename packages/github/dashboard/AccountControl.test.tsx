@@ -8,8 +8,8 @@ import { AccountControl } from './AccountControl.js'
 
 // The GitHub account a run works as, a line of the gear's menu under the message box
 // (`composer.control` at `setup`), its module's calls as a test answers them: in the launcher the
-// account every next run works as, in a session the one its record keeps, in a profile's editor
-// the profile's.
+// account this session works as, in a session the one its record keeps, in a profile's editor the
+// profile's.
 
 const ACCOUNTS: AccountsRead = {
   host: 'github.com',
@@ -27,13 +27,9 @@ const ACCOUNTS: AccountsRead = {
 
 let accounts: AccountsRead = ACCOUNTS
 let onGithub = true
-let picked: { login?: string } = {}
-const picks = vi.fn()
-const call = vi.fn(async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
+const call = vi.fn(async (_projectId: string, name: string, _input: object): Promise<ModuleCallResult> => {
   if (name === 'accounts') return { ok: true, output: accounts }
   if (name === 'where') return { ok: true, output: { project: true, github: onGithub } }
-  if (name === 'picked') return { ok: true, output: picked }
-  if (name === 'pick') return picks(input), (picked = input as { login?: string }), { ok: true, output: { ok: true } }
   if (name === 'login') return { ok: true, output: { ok: true, code: 'ABCD-1234', url: 'https://github.com/login/device' } }
   if (name === 'stopLogin') return { ok: true, output: { ok: true } }
   return { ok: false, error: `no ${name} here` }
@@ -43,8 +39,6 @@ const host = fakeHost('@openagt/github', { call })
 beforeEach(() => {
   accounts = ACCOUNTS
   onGithub = true
-  picked = {}
-  picks.mockReset()
 })
 afterEach(() => {
   cleanup()
@@ -56,7 +50,7 @@ afterEach(() => {
 function renderControl(over: Partial<UiComposerControlProps> = {}) {
   const told: { said?: UiControlSaid | undefined } = {}
   const onChange = vi.fn()
-  const props: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options: {}, onChange, busy: false, say: said => void (told.said = said), ...over }
+  const props: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options: {}, defaults: {}, onChange, busy: false, say: said => void (told.said = said), ...over }
   const view = renderWithHost(<GearMenu lines={<AccountControl {...props} />} />, host)
   return { told, onChange, props, ...view }
 }
@@ -69,21 +63,32 @@ const heard = (line: HTMLElement): string => {
 }
 
 describe("the launcher's account", () => {
-  test('the account runs use, until another is picked for every next session; its pick is saved', async () => {
-    const { told } = renderControl()
+  test("the account of the profile it starts on, else the first one, until another is picked: a pick is this session's alone (#3072)", async () => {
+    const { told, onChange, rerender, props } = renderControl()
     const line = await openSetupLine('GitHub account')
     expect(heard(line)).toBe('GitHub account: @octo')
     expect(line.querySelector('img')?.getAttribute('src')).toBe('https://avatars.example/octo')
     expect(told.said).toEqual({ words: '@octo' })
-    expect(screen.getByText('GitHub account for every next session')).toBeTruthy()
+    expect(screen.getByText('GitHub account for this session')).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: '@octo-agent' }))
-    await waitFor(() => expect(picks).toHaveBeenCalledWith({ login: 'octo-agent' }))
+    expect(onChange).toHaveBeenLastCalledWith({ github: { account: 'octo-agent' } })
+    // Nothing is saved: the module's server is only read.
+    expect(new Set(call.mock.calls.map(([, name]) => name))).toEqual(new Set(['accounts', 'where']))
+    const again = (over: Partial<UiComposerControlProps>) => rerender(<GearMenu lines={<AccountControl {...props} {...over} />} />)
+    again({ options: { github: { account: 'octo-agent' } } })
     await waitFor(() => expect(told.said).toEqual({ words: '@octo-agent' }))
+    again({ defaults: { github: { account: 'octo-agent' } } })
+    await waitFor(() => expect(told.said).toEqual({ words: '@octo-agent' }))
+    again({ options: { github: { account: 'octo' } }, defaults: { github: { account: 'octo-agent' } } })
+    await waitFor(() => expect(told.said).toEqual({ words: '@octo' }))
+    // Not drawn, nor said, before what the session starts with is known.
+    const { defaults: _known, ...unread } = props
+    rerender(<GearMenu lines={<AccountControl {...unread} />} />)
+    await waitFor(() => expect(told.said).toBeUndefined())
   })
 
-  test('a pick the computer no longer has is the account runs use again', async () => {
-    picked = { login: 'gone' }
-    const { told } = renderControl()
+  test('a default the computer no longer has gives way to the account a session works as', async () => {
+    const { told } = renderControl({ defaults: { github: { account: 'gone' } } })
     expect(heard(await setupLine('GitHub account'))).toBe('GitHub account: @octo')
     await waitFor(() => expect(told.said).toEqual({ words: '@octo' }))
   })
@@ -130,23 +135,23 @@ describe("a session's account", () => {
 })
 
 describe("a profile's account", () => {
-  test("none until one is picked, whatever the computer uses; a pick is the profile's, none takes it out again; one the computer no longer has stays named", async () => {
+  test("not picked until one is, saying whose holds meanwhile; a pick is the profile's, not picked takes it out again; one the computer no longer has stays named", async () => {
     const onChange = vi.fn<(options: RunOptions) => void>()
-    const { told, rerender, props } = renderControl({ in: 'profile', onChange })
-    expect(heard(await openSetupLine('GitHub account'))).toBe('GitHub account: None')
-    expect(told.said).toEqual({ words: 'GitHub: whatever the computer uses' })
-    expect(screen.getByRole('menuitem', { name: /None — whatever the computer uses/ })).toBeTruthy()
-    fireEvent.click(screen.getByRole('menuitem', { name: '@octo-agent' }))
-    expect(onChange).toHaveBeenLastCalledWith({ github: { account: 'octo-agent' } })
-    expect(picks).not.toHaveBeenCalled()
+    const { told, rerender, props } = renderControl({ in: 'profile', defaults: { github: { account: 'octo-agent' } }, onChange })
+    expect(heard(await openSetupLine('GitHub account'))).toBe('GitHub account: @octo-agent')
+    expect(told.said).toEqual({ words: '@octo-agent' })
+    expect(screen.getByText('GitHub account for this profile')).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: 'Not picked: @octo-agent' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('menuitem', { name: '@octo' }))
+    expect(onChange).toHaveBeenLastCalledWith({ github: { account: 'octo' } })
     // The pick shuts the menu; it opens again once it has.
     await waitFor(() => expect(screen.queryAllByRole('menuitem')).toEqual([]))
     const named = { ...props, options: { github: { account: 'gone', prBase: 'main' } } }
     rerender(<GearMenu lines={<AccountControl {...named} />} />)
     expect(heard(await openSetupLine('GitHub account'))).toBe('GitHub account: @gone')
-    expect(told.said).toEqual({ words: '@gone on GitHub' })
+    expect(told.said).toEqual({ words: '@gone' })
     expect(screen.getByRole('menuitem', { name: '@gone' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('menuitem', { name: /None — whatever the computer uses/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Not picked: @octo-agent' }))
     expect(onChange).toHaveBeenLastCalledWith({ github: { prBase: 'main' } })
   })
 })

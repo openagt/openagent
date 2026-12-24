@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Waiting } from '../../src/index.js'
+import { ProjectLabelsContext } from '../lib/project-labels.js'
 import { WaitingList, holdsBack } from './WaitingList.js'
 
 afterEach(cleanup)
@@ -64,6 +65,16 @@ describe('the rows of what waits on the person', () => {
     expect(container.innerHTML).toBe('')
     rerender(<WaitingList items={[]} onOpenAgent={() => {}} empty="Nothing waits." />)
     expect(container.textContent).toBe('Nothing waits.')
+  })
+
+  test('two projects of one name: each row says whose its project is (#3080)', () => {
+    render(
+      <ProjectLabelsContext.Provider value={new Map([['p1', 'brillout/skills'], ['p2', 'openagt/skills']])}>
+        <WaitingList items={['p1', 'p2'].map(projectId => ({ ...uncommitted(`r-${projectId}`), projectId, projectName: 'skills' }))} onOpenAgent={() => {}} />
+      </ProjectLabelsContext.Provider>,
+    )
+    expect(screen.getByText('brillout/skills')).toBeTruthy()
+    expect(screen.getByText('openagt/skills')).toBeTruthy()
   })
 
   test('the project is named only when the rows are of several projects', () => {

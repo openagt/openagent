@@ -3,6 +3,7 @@ import type { CardWidth, ProjectSummary } from '../../src/index.js'
 import { CARD_WIDTHS } from '../../src/client.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { projectsHaving, ModuleSlot } from './ModulePageView.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 import { SentenceShape } from './ui/slot.js'
 
 /** One card for the Overview to lay out: its id, its name, its widths, and the card itself. */
@@ -39,6 +40,7 @@ type KeptCard = Pick<OverviewCard, 'id' | 'label' | 'order' | 'width' | 'minWidt
  */
 export function useModuleCards(projects: ProjectSummary[], all = false): OverviewCard[] {
   const { views, loaded } = useMountedModules()
+  const label = useProjectLabel()
   // The first card that says it is of what needs the person is the one.
   let needsYouTaken = false
   const cards = views['overview.card'].flatMap((view): OverviewCard[] => {
@@ -47,7 +49,7 @@ export function useModuleCards(projects: ProjectSummary[], all = false): Overvie
     const View = view.View
     // A view of this computer's is about the computer: it is on every Overview, given every project shown.
     // So is a view of every project on the Overview of all: what it counts is each one's, whether its package is on there or not.
-    const having = view.computer || (all && view.everyProject) ? projectsHaving(projects.map(project => project.id), projects) : projectsHaving(view.projects, projects)
+    const having = view.computer || (all && view.everyProject) ? projectsHaving(projects.map(project => project.id), projects, label) : projectsHaving(view.projects, projects, label)
     if (having.length === 0 && !view.computer) return []
     const needsYou = !needsYouTaken && view.needsYou === true
     if (needsYou) needsYouTaken = true
@@ -99,12 +101,13 @@ export function useModuleCards(projects: ProjectSummary[], all = false): Overvie
 /** The modules' notices (`overview.card` with `notice`), each in its slot, given the projects shown that have its package: news of this computer, such as a disk almost full. */
 export function OverviewNotices({ projects }: { projects: ProjectSummary[] }) {
   const { views } = useMountedModules()
+  const label = useProjectLabel()
   return (
     <>
       {views['overview.card'].map(view => {
         if (!view.notice) return null
         const View = view.View
-        const having = view.computer ? projectsHaving(projects.map(project => project.id), projects) : projectsHaving(view.projects, projects)
+        const having = view.computer ? projectsHaving(projects.map(project => project.id), projects, label) : projectsHaving(view.projects, projects, label)
         if (having.length === 0 && !view.computer) return null
         return (
           <ModuleSlot key={`${view.package}/${view.id}`} package={view.package} label={`${view.id} notice`}>

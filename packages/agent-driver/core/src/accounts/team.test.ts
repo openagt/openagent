@@ -4,10 +4,11 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { callerEnv, type TeamCaller } from '@openagt/hooks'
-import { accountsFor, accountsOfRun, chooseFirst, accountsPath, addAccount, markLimited, readAccounts, shareAccount, shownAccounts } from './accounts.js'
+import { accountsFor, accountsPath, addAccount, markLimited, readAccounts, shareAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
 import { runCli } from './cli.js'
 import { testLogins } from './test-logins.js'
+import { listing } from './reads.js'
 import { loginWiring } from './wiring.js'
 import { forReaders, lasting, markOptions } from '../engine/records.js'
 
@@ -67,7 +68,7 @@ test("made an owner, a teammate has the computer's own accounts too: they change
     const path = accountsPath('claude', env)
     seed(path)
     const made: TeamCaller = { login: 'suleimansh', owner: true, owners: ['nitedani', 'suleimansh'] }
-    assert.deepEqual(accountsOfRun(path, made).map(a => a.name), ['Suleiman', 'This computer'])
+    assert.deepEqual(accountsFor(readAccounts(path), made).map(a => a.name), ['Suleiman', 'This computer'])
     shareAccount('This computer', true, made, path)
     const member: TeamCaller = { login: 'jo-dev', owner: false, owners: made.owners }
     assert.deepEqual(shownAccounts(readAccounts(path), member).map(a => [a.name, a.of, a.mine]), [['This computer', "the owners'", false]])
@@ -110,31 +111,22 @@ test('the command, run for a person, lists theirs and changes only theirs', () =
     )
   }))
 
-test("teammates' preferred accounts survive fresh reads without reordering the shared list", () =>
+test("the account each teammate's sessions start on is theirs alone: listed first for them, the shared list as it was, and none that is another's own", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
     shareAccount('This computer', true, DANI, path)
     shareAccount('Suleiman', true, SULEIMAN, path)
     const logins = testLogins('claude')
-    const run = async (caller: TeamCaller, ...args: string[]) => {
-      const out: string[] = []
-      const asThem = { ...env, ...callerEnv(caller) }
-      const code = await runCli(args, { stdout: line => out.push(line), stderr: () => {}, env: asThem, wiring: { ...loginWiring(asThem), logins: async () => [logins] } })
-      return { code, out }
-    }
-    assert.equal((await run(SULEIMAN, 'use-first', 'claude', 'Suleiman')).code, 0)
-    assert.equal((await run(DANI, 'use-first', 'claude', 'Dani 2')).code, 0)
-    assert.equal((await run(SULEIMAN, 'use-first', 'claude', 'Dani 2')).code, 1, 'a private account is unavailable')
-    for (const [caller, first] of [[DANI, 'Dani 2'], [SULEIMAN, 'Suleiman']] as const) {
-      const { out } = await run(caller, 'list')
-      assert.equal(JSON.parse(out[0]!).claude[0].name, first)
-      assert.equal(accountRotation(logins, { path, caller }).first(env)?.name, first)
+    for (const [caller, picked, first] of [[DANI, 'Dani 2', 'Dani 2'], [SULEIMAN, 'This computer', 'This computer'], [SULEIMAN, 'Dani 2', 'Suleiman']] as const) {
+      const wiring = { ...loginWiring({ ...env, ...callerEnv(caller) }), logins: async () => [logins] }
+      assert.equal(((await listing(wiring, { claude: picked }))['claude'] as { name: string }[])[0]?.name, first)
+      assert.equal(accountRotation(logins, { path, caller, prefer: picked }).first(env)?.name, first)
     }
     assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
   }))
 
-test("a renamed account keeps its place first for whoever put it there; only its owner renames it, to a name no other account has", () =>
+test("only an account's owner renames it, to a name no other account has", () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
@@ -147,7 +139,6 @@ test("a renamed account keeps its place first for whoever put it there; only its
       const code = await runCli(args, { stdout: line => out.push(line), stderr: line => err.push(line), env: asThem, wiring: { ...loginWiring(asThem), logins: async () => [logins] } })
       return { code, out, err }
     }
-    assert.equal((await run(DANI, 'use-first', 'claude', 'Suleiman')).code, 0)
     const refused = await run(DANI, 'rename', 'claude', 'Suleiman', 'Sul')
     assert.equal(refused.code, 1)
     assert.match(refused.err.join('\n'), /someone else/)
@@ -155,7 +146,6 @@ test("a renamed account keeps its place first for whoever put it there; only its
     const renamed = await run(SULEIMAN, 'rename', 'claude', 'Suleiman', ' Sul ')
     assert.equal(renamed.code, 0)
     assert.deepEqual(readAccounts(path).map(a => a.name), ['This computer', 'Dani 2', 'Sul'])
-    assert.equal(JSON.parse((await run(DANI, 'list')).out[0]!).claude[0].name, 'Sul', 'first for Dani still, under its new name')
     assert.match((await run(DANI, 'rename', 'claude', 'Nobody', 'X')).err.join('\n'), /no claude account named Nobody/)
   }))
 
@@ -174,17 +164,15 @@ test('a run started for a call on the git host tells the github step which threa
   assert.deepEqual(markOptions(lasting({ gitAccount: 'brillout-agent' })).github, { account: 'brillout-agent' })
 })
 
-test('a run started for a teammate takes their accounts, then the shared ones, the one they put first at the front; another teammate\'s own is not among them', () =>
+test('a run started for a teammate takes their accounts, then the shared ones; another teammate\'s own is not among them', () =>
   inDir(async env => {
     const path = accountsPath('claude', env)
     seed(path)
     addAccount('Dani 3', 'd3', path, new Date(), undefined, 'nitedani')
     shareAccount('Dani 2', true, DANI, path)
-    const names = (caller: TeamCaller) => accountsOfRun(path, caller).map(a => a.name)
+    const names = (caller: TeamCaller) => accountsFor(readAccounts(path), caller).map(a => a.name)
     // Dani 2 is before Suleiman's on the list, but a teammate's shared account comes after the person's own.
     assert.deepEqual(names(SULEIMAN), ['Suleiman', 'Dani 2'])
-    chooseFirst('Dani 2', path, SULEIMAN)
-    assert.deepEqual(names(SULEIMAN), ['Dani 2', 'Suleiman'], 'the one they put first goes first, shared or not')
     assert.deepEqual(names(DANI), ['This computer', 'Dani 2', 'Dani 3'], 'the owner\'s own login and theirs, Suleiman\'s unshared one left out')
   }))
 
@@ -204,5 +192,5 @@ test("a teammate's run takes a shared account only once each of its person's own
     assert.equal(first(), 'This computer')
     // The owner's run is the same: their own first, then what Suleiman shares.
     shareAccount('Suleiman', true, SULEIMAN, path)
-    assert.deepEqual(accountsOfRun(path, DANI).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
+    assert.deepEqual(accountsFor(readAccounts(path), DANI).map(a => a.name), ['This computer', 'Dani 2', 'Suleiman'])
   }))

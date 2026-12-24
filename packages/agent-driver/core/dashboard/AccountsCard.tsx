@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, tellNextRunPicked, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -12,8 +12,9 @@ import { accountWindows } from './accounts.js'
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
 // in a dialog the "Add" at the card's title opens (his pick over a sign-in unfolding inside the card).
 // A row looks as the Overview's other cards' do: the agent's mark, who, where it comes from, and how
-// full it is in rings. Pressing it opens what can be done with it: putting it first, removing it,
-// logging out.
+// full it is in rings. Pressing it opens what can be done with it: renaming it, removing it,
+// logging out. Which one a session starts on is picked beside its coding agent: under the message
+// box, and for every session in the Default profile.
 
 /** How often the order and the limits are asked again. */
 const LIST_EVERY_MS = 30_000
@@ -584,11 +585,6 @@ function AccountRow({
                     Sign in again
                   </Button>
                 )}
-                {place.at > 0 && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={`Use ${shown} first`} onClick={() => onPress(['use-first', agent.id, account.name])}>
-                    Use first
-                  </Button>
-                )}
                 {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
                 {account.of !== undefined && account.mine && (
                   <Button variant="ghost" size="sm" disabled={busy} aria-label={account.shared ? `Stop sharing ${shown}` : `Share ${shown} with the team`} onClick={() => onPress(['share', agent.id, account.name, account.shared ? 'off' : 'on'])}>
@@ -832,8 +828,6 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
       .runComputerCommand(args, COMMAND)
       .then(answer => {
         if (!answer.ok) setFailed(answer.error)
-        // The account runs take first may be another now: the launcher offers its models (#2523).
-        else tellNextRunPicked()
         // A renamed account's usage goes by its new name.
         return Promise.all([reload(), reloadUsage()])
       })

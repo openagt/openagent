@@ -55,10 +55,10 @@ test('adding a folder makes it a project, an empty folder included, and tells th
   const settings = memorySettings()
   const { said, lifecycle } = told()
   try {
-    assert.deepEqual(await addFolder({ settings, lifecycle }, dir), { ok: true, alreadyActivated: false })
+    assert.deepEqual(await addFolder({ settings, lifecycle }, dir), { ok: true, path: dir })
     assert.deepEqual(said, [`${projectId(dir)} ${dir}`], 'the modules on in it start their work there')
 
-    assert.deepEqual(await addFolder({ settings, lifecycle }, dir), { ok: true, alreadyActivated: true })
+    assert.deepEqual(await addFolder({ settings, lifecycle }, dir), { ok: true, path: dir })
     assert.equal(said.length, 1, 'added again, it was on the list already: the modules are not told twice')
     assert.deepEqual((await settings.get(PROJECTS)).map(project => project.path), [dir])
 

@@ -1,0 +1,69 @@
+import { strict as assert } from 'node:assert'
+import { test } from 'node:test'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { nodeGitRunner } from '@openagt/git-branches'
+import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
+import type { ProjectRef } from '@openagt/hooks'
+import { assignedAtWork } from './assigned.js'
+import { USAGE } from './cli.js'
+
+// The update-tickets check leaves an issue to whoever works on it (#2804), as the project's plugins say who that is
+// (`issue.assignedAgents`): Tickets the holders of its ticket, then and before, github-auto-reply a run started for it,
+// which answers a new issue before any ticket names it (#2610). Only the agents still at work count.
+
+const git = nodeGitRunner()
+
+async function project(): Promise<string> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-assigned-')))
+  await git(['init', '-q', '-b', 'main'], root)
+  await git(['config', 'user.email', 's@s'], root)
+  await git(['config', 'user.name', 's'], root)
+  await writeFile(join(root, 'README.md'), '# t\n')
+  await git(['add', '-A'], root)
+  await git(['commit', '-q', '-m', 'init'], root)
+  return root
+}
+
+test('the issues an agent at work is assigned to, as the plugins answer, each with only its agents still at work: a run that ended, or a branch, is none', async () => {
+  const root = await project()
+  try {
+    const data = await projectDataDir(root)
+    const card = (status: string) => JSON.stringify({ id: 'x', startedAt: '2026-12-14T15:02:11Z', status })
+    await writeFileWhole(join(data, 'agents', 'dani', 'r-running.json'), card('running'))
+    await writeFileWhole(join(data, 'agents', 'dani', 'r-waiting.json'), card('waiting'))
+    await writeFileWhole(join(data, 'agents', 'dani', 'r-done.json'), card('done'))
+    await writeFileWhole(join(data, 'sessions', 'dani', 'r-copy.json'), card('paused'))
+    let asked: ProjectRef | undefined
+    const assigned = async (of: ProjectRef) => {
+      asked = of
+      return [
+        { issue: 'https://github.com/o/r/issues/1', agents: ['r-running', 'r-done'] },
+        { issue: 'https://github.com/o/r/issues/2', agents: ['r-done', 'agent-a-branch'] },
+        { issue: 'https://github.com/o/r/issues/3', agents: ['r-waiting', 'r-copy'] },
+      ]
+    }
+    assert.deepEqual(await assignedAtWork(root, git, { assigned }), [
+      { issue: 'https://github.com/o/r/issues/1', agents: ['r-running'] },
+      { issue: 'https://github.com/o/r/issues/3', agents: ['r-waiting', 'r-copy'] },
+    ])
+    assert.equal(asked?.dir, root, 'the project of the clone it runs in')
+    assert.deepEqual(await assignedAtWork(root, git, { assigned: async () => [] }), [])
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("outside OpenAgent no plugin answers: nobody is assigned; the command is in Tickets' usage", async () => {
+  const root = await project()
+  const handed = process.env.OPENAGENT_DISTRIBUTION
+  delete process.env.OPENAGENT_DISTRIBUTION
+  try {
+    assert.deepEqual(await assignedAtWork(root, git), [])
+    assert.match(USAGE, /\n {2}assigned +the issues an agent at work is assigned to/)
+  } finally {
+    if (handed !== undefined) process.env.OPENAGENT_DISTRIBUTION = handed
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})

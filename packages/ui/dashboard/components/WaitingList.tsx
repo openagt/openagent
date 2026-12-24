@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react'
 import type { Waiting } from '../../src/index.js'
 import { waitingKey } from '../../src/client.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 import { cn } from '../lib/utils.js'
 import { PR_MARKS } from '../lib/pr-marks.js'
 import { RunMark } from './RunMark.js'
@@ -116,6 +117,7 @@ export function WaitingList({
   empty?: ReactNode
 }) {
   const { rows, more, projects } = useWaitingRows(items, onOpenAgent, onOpenProject)
+  const label = useProjectLabel()
   if (rows.length === 0) return empty === undefined ? null : <p className="text-sm text-muted-foreground">{empty}</p>
   // Wider than a phone, the rows share one grid: what is needed is its first column, as wide as the
   // widest row's words, a teammate's name in them included ("Rom · Needs merge", #2534), so every
@@ -149,7 +151,7 @@ export function WaitingList({
                 </span>
                 {/* A count is never cut; a question keeps room for its first words. */}
                 <span className={cn('truncate text-muted-foreground md:grow max-md:order-2 max-md:basis-full', item.mark === 'question' ? 'max-md:min-w-0 md:min-w-24' : 'min-w-0 shrink-0')}>{item.detail}</span>
-                {projects && <span className="shrink-0 text-xs text-muted-foreground">{item.projectName}</span>}
+                {projects && <span className="shrink-0 text-xs text-muted-foreground">{label(item.projectId, item.projectName)}</span>}
                 <span className="min-w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{since}</span>
                 <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
               </span>

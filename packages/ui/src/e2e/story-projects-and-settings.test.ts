@@ -32,9 +32,9 @@ test('add a project: it is installed, registered, and readable like the sidebar 
     assert.deepEqual(await rpc(onDocs)(project.id), [])
     assert.deepEqual(await rpc(onAgents)(project.id), [])
 
-    // Adding the same repo again is a no-op the dialog can explain, not a duplicate.
+    // Adding the same repo again is a no-op that says where it is, not a duplicate.
     const addProject = (path: string) => rpc(callModule)(null, '@openagt/projects', 'addProject', { path })
-    assert.deepEqual(await addProject(project.cwd), { ok: true, output: { ok: true, alreadyActivated: true } })
+    assert.deepEqual(await addProject(project.cwd), { ok: true, output: { ok: true, path: project.cwd } })
     assert.equal((await rpc(onProjects)()).filter(p => p.id === project.id).length, 1)
 
     // A bogus path is refused with a reason, not a crash.
@@ -62,14 +62,13 @@ test('settings written in the dashboard read back, and only what the dashboard k
   const world = await makeWorld()
   const rpc = world.rpc
   try {
-    // Settings: patch your settings and read them back. The pick a Start hands to the
-    // run (how far it publishes) is among them.
-    const patched = await rpc(patchPreferences)({ publish: 'pr' })
+    // Settings: patch your settings and read them back.
+    const patched = await rpc(patchPreferences)({ theme: 'dark' })
     assert.equal(patched.ok, true)
-    assert.equal((await rpc(onPreferences)()).publish, 'pr')
-    // A word the launcher's menu does not list is dropped rather than stored.
-    await rpc(patchPreferences)({ publish: 'push' as never })
-    assert.equal((await rpc(onPreferences)()).publish, undefined)
+    assert.equal((await rpc(onPreferences)()).theme, 'dark')
+    // A theme there is none of is dropped rather than stored.
+    await rpc(patchPreferences)({ theme: 'moon' as never })
+    assert.equal((await rpc(onPreferences)()).theme, undefined)
   } finally {
     await world.close()
   }
