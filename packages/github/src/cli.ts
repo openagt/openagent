@@ -54,7 +54,7 @@ ${helpRows([
   ['may-merge [--user <login>]', `whether the account <login> (default: the account runs use) may merge into the project, which takes write access on GitHub: { repo, merge }`],
   ['close <number>', 'close pull request <number> without merging it; its branch stays, and it can be reopened on GitHub'],
   ['watch <number>', `wait for pull request <number>'s checks and merge it once they pass, telling the plugins it merged as merge does; what --merge starts where the repository has no auto-merge, and refuses where --merge would`],
-  ['merged <number>', `tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes (Tickets: the tickets it closes): { closed }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
+  ['merged <number>', `tell the plugins on in the project that pull request <number> merged, as merge tells them, so each closes what it closes: { closed }; what OpenAgent runs when it sees a request merged otherwise (GitHub's auto-merge, a person on GitHub); a request not merged is refused (not-merged)`],
   ['home', `the project's page on GitHub, from its origin remote`],
   ['profile <login>', `a GitHub user's public profile, read with no login: { login, name, avatar } (a picture's https address); what a person copies into OpenAgent as their own name and picture`],
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
@@ -161,7 +161,6 @@ async function writing(writer: Writer | undefined, env: NodeJS.ProcessEnv): Prom
  * The first line of a comment or a pull request: what writes it, and who started the run, a link to the run's page on the
  * dashboard at the address people reach it at (`dashboardUrl`). A session with no project has its page too:
  * `/session/<id>`. Out of any session, what writes it alone.
- * A ticket the text names is the agent's to link, as the tickets skill says (#3003): this command knows nothing of tickets.
  */
 async function firstLine(writer: Writer | undefined, env: NodeJS.ProcessEnv, cwd: string, git: GitRunner): Promise<{ line: string }> {
   const writes = await writing(writer, env)
@@ -231,7 +230,7 @@ function accountGh(user: string | undefined, ctx: Context): Promise<GhRunner> {
 
 /**
  * A pull request merged: the project's folder comes up to it, and the plugins on in the project are
- * told (`pullRequest.merged`), so they close what it closes right then (Tickets: its tickets), not at
+ * told (`pullRequest.merged`), so they close what it closes right then, not at
  * the next update from the tracker. Neither stops the merge's answer. Answers what they closed.
  */
 async function landed(cwd: string, number: number, { gh, git, merged }: Pick<Services, 'gh' | 'git' | 'merged'>): Promise<string[]> {
@@ -252,7 +251,7 @@ async function tellMerged(cwd: string, pullRequest: MergedPullRequest, { git, me
   return merged({ project, pullRequest, openedBy: async run => (await readOpened(openedNoteIn(worktreePath(root, run), run))).some(pr => pr.url === pullRequest.url) })
 }
 
-/** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which name the tickets it closes. Throws when GitHub cannot say. */
+/** Request `number` as GitHub says it: how it stands (OPEN, MERGED, CLOSED), and its address and body, which say what it closes. Throws when GitHub cannot say. */
 async function pullRequestView(cwd: string, number: number, gh: GhRunner): Promise<{ state: string; pullRequest: MergedPullRequest }> {
   const view = JSON.parse(await gh(['pr', 'view', String(number), '--json', 'state,url,body'], cwd)) as { state?: unknown; url?: unknown; body?: unknown }
   if (typeof view.url !== 'string') throw new Error(`GitHub named no pull request ${number}`)
