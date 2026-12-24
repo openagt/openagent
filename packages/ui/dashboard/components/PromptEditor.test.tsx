@@ -184,7 +184,7 @@ test('two projects of one name are told apart in the `@` menu and in the text, a
     </ProjectLabelsContext.Provider>,
   )
   await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
-  act(() => ref.current!.type('@ski'))
+  act(() => void ref.current!.loadTemplate('@ski'))
   expect(await screen.findByText('@brillout/skills')).toBeTruthy()
   fireEvent.mouseDown(screen.getByText('@openagt/skills'))
   expect(onMentionProject).toHaveBeenCalledWith('/repos/openagt')
