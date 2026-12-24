@@ -148,8 +148,8 @@ test('every setting of Appearance says "Saved" beside it once it is stored, and 
   prefsRead.mockResolvedValueOnce({})
   refreshPreferences()
   open('appearance')
-  const confirmed = () => screen.queryAllByRole('status').map(mark => mark.textContent)
-  // Each by the first words of the line its confirmation stands in: the theme's heading, else the setting's row.
+  // A confirmation goes after a few seconds: each is looked for in its own line, the theme's heading or the setting's row, never counted.
+  const confirmed = (name: string) => screen.queryAllByRole('status').some(mark => mark.textContent === 'Saved' && mark.parentElement!.parentElement!.textContent!.startsWith(name))
   const changes: [name: string, change: () => unknown][] = [
     ['Theme', () => fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))],
     ['Primary colour', () => fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))],
@@ -158,16 +158,13 @@ test('every setting of Appearance says "Saved" beside it once it is stored, and 
   ]
   for (const [name, change] of changes) {
     prefsSaved.mockImplementationOnce(async patch => ({ ok: true, preferences: patch }))
-    const before = confirmed().length
+    expect(confirmed(name), name).toBe(false)
     await change()
-    await waitFor(() => expect(confirmed()).toHaveLength(before + 1))
-    const mark = screen.getAllByRole('status').find(one => one.parentElement!.parentElement!.textContent!.startsWith(name))
-    expect(mark?.textContent, name).toBe('Saved')
+    await waitFor(() => expect(confirmed(name), name).toBe(true))
   }
-  const before = confirmed().length
   fireEvent.click(screen.getByRole('switch', { name: 'Keep finished turns open' }))
   await waitFor(() => expect(saves()).toHaveLength(changes.length + 1))
-  expect(confirmed()).toHaveLength(before)
+  expect(confirmed('Keep finished turns open')).toBe(false)
 })
 
 describe('Settings on and off rows', () => {
