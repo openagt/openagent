@@ -140,7 +140,7 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
       id,
       name,
       ...(typeof resolved === 'string' && resolved !== id ? { resolvedId: resolved } : {}),
-      ...(efforts.length > 0 ? { efforts } : {}),
+      ...(efforts.length > 0 ? { efforts, effortDescriptions: Object.fromEntries(Object.entries(EFFORT_DESCRIPTIONS).filter(([level]) => efforts.includes(level))) } : {}),
       ...(efforts.includes(DEFAULT_EFFORT) ? { defaultEffort: DEFAULT_EFFORT } : {}),
       ...(window !== undefined ? { contextWindow: window } : {}),
     })
@@ -153,6 +153,19 @@ export function parseInitializeLine(line: string): { models: DriverModel[] } | {
 
 /** The effort a Claude model thinks at where no settings name one: the CLI does not list it, its documentation says it (code.claude.com/docs/en/model-config). */
 const DEFAULT_EFFORT = 'medium'
+
+/**
+ * What Claude Code says of each effort level, word for word as `claude -p "/effort help"` prints it
+ * (2.1.356): its model list names the levels and describes none. Only its own words: a level it
+ * adds has no description until its line is copied here (`claude-code-effort-wire.test.ts` compares them).
+ */
+export const EFFORT_DESCRIPTIONS: Record<string, string> = {
+  low: 'Quick, straightforward implementation',
+  medium: 'Balanced approach with standard testing',
+  high: 'Comprehensive implementation with extensive testing',
+  xhigh: 'Extended reasoning with thorough analysis (on supported models)',
+  max: 'Maximum capability with deepest reasoning (on supported models)',
+}
 
 /**
  * How much conversation a Claude model holds, until a run on it says (the CLI tells it in each

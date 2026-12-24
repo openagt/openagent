@@ -169,6 +169,8 @@ export interface DriverModel {
    * in the order the agent lists them. Empty or absent: this model takes no effort.
    */
   efforts?: string[]
+  /** What its agent says of each of its {@link efforts}, by the level, in the agent's own words: a level it does not describe is left out. */
+  effortDescriptions?: Record<string, string>
   /** The effort it thinks at when none is picked: as its agent lists it (Codex), or as its adapter knows it (Claude Code). */
   defaultEffort?: string
   /** The model its agent recommends: what it runs when none is picked. At most one of the list; with none, the first is. */

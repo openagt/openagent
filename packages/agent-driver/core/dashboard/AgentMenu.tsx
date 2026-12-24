@@ -34,7 +34,7 @@ import {
 import { inForce } from '../src/in-force.js'
 import { AgentAccountsRow } from './AgentAccounts.js'
 import { accountUse, firstAccount, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
-import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
+import { agentOptions, modelEffortDescriptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
@@ -98,6 +98,8 @@ function modelLabel(agent: AgentOption | undefined, model: string | undefined): 
 export interface EffortChoice {
   /** The levels the picked model offers, in the agent's own order. Empty: the menu has no effort part. */
   levels: readonly string[]
+  /** What the agent says of each level, in its own words: said on the level's hover. */
+  descriptions: Readonly<Record<string, string>>
   /** The level in force, or `undefined` when none is picked. */
   level?: string | undefined
   /** Told the new level. */
@@ -311,7 +313,7 @@ function AgentRows({ agents, current, accounts, model, effort, context, window, 
             label="Effort"
             value={level !== undefined && effort.levels.includes(level) ? level : null}
             disabled={busy}
-            options={effort.levels.map(one => ({ value: one, label: effortLabel(one) }))}
+            options={effort.levels.map(one => ({ value: one, label: effortLabel(one), description: effort.descriptions[one] }))}
             onChange={effort.onChange}
           />
         </SetupRow>
@@ -435,7 +437,7 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
         }
         model={on.model}
         // Keep the model in force when explicitly picking its effort.
-        effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
+        effort={{ levels, descriptions: modelEffortDescriptions(agent, on.model), level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
         context={slice.context}
         window={modelWindow(agent, on.model)}
         modelName={name}

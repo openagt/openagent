@@ -175,16 +175,16 @@ export function parseCodexModels(stdout: string): { models: DriverModel[] } | { 
     // What the catalog says of the model itself: how hard it can think, and how much conversation
     // it holds. `context_window` is what a thread may really use; `max_context_window` is the
     // model's ceiling under other plans.
-    const efforts = Array.isArray(entry['supported_reasoning_levels'])
-      ? (entry['supported_reasoning_levels'] as Record<string, unknown>[]).map(level => level?.['effort']).filter((level): level is string => typeof level === 'string')
-      : []
+    const levels = Array.isArray(entry['supported_reasoning_levels']) ? (entry['supported_reasoning_levels'] as Record<string, unknown>[]) : []
+    const efforts = levels.map(level => level?.['effort']).filter((level): level is string => typeof level === 'string')
+    const effortDescriptions = Object.fromEntries(levels.map(level => [level?.['effort'], level?.['description']]).filter((said): said is [string, string] => said.every(word => typeof word === 'string' && word !== '')))
     const window = entry['context_window']
     const defaultEffort = entry['default_reasoning_level']
     listed.push({
       model: {
         id,
         name: typeof name === 'string' ? name : id,
-        ...(efforts.length > 0 ? { efforts } : {}),
+        ...(efforts.length > 0 ? { efforts, effortDescriptions } : {}),
         ...(typeof defaultEffort === 'string' && defaultEffort !== '' ? { defaultEffort } : {}),
         ...(typeof window === 'number' && window > 0 ? { contextWindow: window } : {}),
       },

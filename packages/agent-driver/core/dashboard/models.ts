@@ -127,3 +127,8 @@ export function modelWindow(agent: AgentOffered | undefined, id: string | undefi
 export function modelEfforts(agent: AgentOffered | undefined, id: string | undefined): readonly string[] {
   return id === undefined ? [] : (listed(agent, id)?.efforts ?? [])
 }
+
+/** What the coding agent says of the picked model's effort levels, by the level (`DriverModel.effortDescriptions`): a level it does not describe is left out. */
+export function modelEffortDescriptions(agent: AgentOffered | undefined, id: string | undefined): Readonly<Record<string, string>> {
+  return id === undefined ? {} : (listed(agent, id)?.effortDescriptions ?? {})
+}
