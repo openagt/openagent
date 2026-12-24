@@ -67,8 +67,9 @@ export async function currentBranch(cwd: string, git: GitRunner): Promise<string
 
 /**
  * The branch with the latest of `base` (origin's default branch when none is named) merged in, and
- * pushed when that brought anything, when `cwd` is a clean checkout on it: what went wrong, else
- * nothing. A checkout with uncommitted work, or on another branch, is left as it is.
+ * pushed when that brought anything or origin lacks its last commit (a branch never pushed, #3093),
+ * when `cwd` is a clean checkout on it: what went wrong, else nothing. A checkout with uncommitted
+ * work, or on another branch, is left as it is.
  */
 async function withLatest(cwd: string, branch: string, base: string | undefined, git: GitRunner): Promise<(OpenOutcome & { ok: false }) | undefined> {
   if ((await currentBranch(cwd, git)) !== branch) return undefined
@@ -76,7 +77,9 @@ async function withLatest(cwd: string, branch: string, base: string | undefined,
   if (root === undefined || (await git(['status', '--porcelain'], root).then(out => out.trim() !== '', () => true))) return undefined
   const latest = await mergeLatest(root, base, git)
   if (!latest.ok) return latest.reason === 'conflict' ? { ok: false, reason: 'conflict', branch, base: latest.base, files: latest.files, detail: latestRefusalLine(branch, latest) } : { ok: false, reason: 'not-pushed', branch, detail: latestRefusalLine(branch, latest) }
-  if (!latest.merged) return undefined
+  const tip = (ref: string): Promise<string> => git(['rev-parse', '--verify', '--quiet', ref], root).then(out => out.trim(), () => '')
+  // Nothing merged: pushed only when origin was reached and lacks the branch's last commit.
+  if (!latest.merged && (!('base' in latest) || (await tip(`refs/remotes/origin/${branch}`)) === (await tip('HEAD')))) return undefined
   const pushed = await pushCheckout(root, git)
   return pushed.ok ? undefined : { ok: false, reason: 'not-pushed', branch, detail: pushRefusalLine(branch, pushed) }
 }
