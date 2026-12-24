@@ -180,7 +180,7 @@ test('an install from npm: the card says to update to the release out, the versi
   for (const name of ['0.69.7', '0.69.6']) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe(releases)
   expect(screen.getByText('npm releases')).toBeTruthy()
   expect(screen.getByText('Installed from npm on this computer')).toBeTruthy()
-  expect(screen.getByText('Installs each new release once it is out, then starts again into it.')).toBeTruthy()
+  expect(screen.getByText('Installs each new release once it is out, then starts again into it. Waits while a session works, 30 minutes at most.')).toBeTruthy()
 })
 
 test('an install from npm up to date: the card says the version that runs and when it was released', async () => {
@@ -247,7 +247,7 @@ test('the owner switches updating automatically, off until then', async () => {
   update.setUpdateAutomatically.mockResolvedValue(undefined)
   inTeam({ on: false })
   const toggle = await screen.findByRole('switch', { name: 'Update automatically' })
-  expect(screen.getByText('Builds each new commit of main once it lands, then starts again into it.')).toBeTruthy()
+  expect(screen.getByText('Builds each new commit of main once it lands, then starts again into it. Waits while a session works, 30 minutes at most.')).toBeTruthy()
   expect(toggle.getAttribute('aria-checked')).toBe('false')
   fireEvent.click(toggle)
   expect(update.setUpdateAutomatically).toHaveBeenCalledWith(true)
@@ -294,7 +294,7 @@ describe('the branch a checkout follows (#2855)', () => {
     expect(screen.getByText((_, element) => element?.tagName === 'SPAN' && element.textContent === 'GitHub branch agent-secure-mode')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Branch' })).toBeNull()
     expect(screen.getByText(/A branch may change what OpenAgent keeps/)).toBeTruthy()
-    expect(screen.getByText('Builds each new commit of agent-secure-mode once it lands, then starts again into it.')).toBeTruthy()
+    expect(screen.getByText('Builds each new commit of agent-secure-mode once it lands, then starts again into it. Waits while a session works, 30 minutes at most.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Follow main' }))
     expect(update.followUpdateBranch).toHaveBeenLastCalledWith('main')
     expect(await screen.findByText('GitHub main')).toBeTruthy()

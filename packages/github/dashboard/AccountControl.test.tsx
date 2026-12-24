@@ -140,7 +140,7 @@ describe("a profile's account", () => {
     const { told, rerender, props } = renderControl({ in: 'profile', defaults: { github: { account: 'octo-agent' } }, onChange })
     expect(heard(await openSetupLine('GitHub account'))).toBe('GitHub account: @octo-agent')
     expect(told.said).toEqual({ words: '@octo-agent' })
-    expect(screen.getByText('GitHub account for this profile')).toBeTruthy()
+    expect(screen.getByText('GitHub account for this agent profile')).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: 'Not picked: @octo-agent' })).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: '@octo' }))
     expect(onChange).toHaveBeenLastCalledWith({ github: { account: 'octo' } })

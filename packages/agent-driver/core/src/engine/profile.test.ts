@@ -19,7 +19,7 @@ test('the profile a run is on is read off the environment by its id; Default is 
   assert.equal(profileNamed({ [PROFILE_ENV]: '' }), undefined)
   assert.equal(profileNamed({ [PROFILE_ENV]: 'default' }), undefined)
   assert.equal(profileNamed({ [PROFILE_ENV]: ' reviewer ' }), 'reviewer')
-  assert.throws(() => profileNamed({ [PROFILE_ENV]: 'Not An Id' }), /no profile id/)
+  assert.throws(() => profileNamed({ [PROFILE_ENV]: 'Not An Id' }), /no agent profile id/)
 })
 
 test("a session's picks are read off the environment: the plugins it goes without, which of the project's skills stay; nothing set is no pick, but the plugins set to nothing are none of them; a word that is no plugin's or skill's name is refused", () => {
@@ -53,7 +53,7 @@ test('the profile named is read through the store; one this computer does not ha
   assert.deepEqual(await runProfile(undefined, settings, log), { id: 'default', name: 'Default', options: {} })
   assert.deepEqual(said, [])
   assert.deepEqual(await runProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
-  assert.match(said[0]!, /no profile gone on this computer: the run is on Default/)
+  assert.match(said[0]!, /no agent profile gone on this computer: the run is on Default/)
   // A chain with no backend refuses every read.
   assert.deepEqual(await runProfile('reviewer', settingsIn(chainStore([])), log), { id: 'default', name: 'Default', options: {} })
 })

@@ -35,18 +35,18 @@ export const profiles = read(async (host: RpcComputerHost, _input: object): Prom
  * of their own.
  */
 export const saveProfile = act(async (host: RpcComputerHost, change: ProfileChange): Promise<ProfileSaved> => {
-  if (typeof change !== 'object' || change === null) return { ok: false, error: 'That is no profile.' }
-  if (change.id !== undefined && !isProfileId(change.id)) return { ok: false, error: 'That is no profile id.' }
+  if (typeof change !== 'object' || change === null) return { ok: false, error: 'That is no agent profile.' }
+  if (change.id !== undefined && !isProfileId(change.id)) return { ok: false, error: 'That is no agent profile id.' }
   const saved = await host.settings.get(PROFILES)
   const all = profilesIn(saved)
   const was = change.id === undefined ? undefined : all.find(profile => profile.id === change.id)
-  if (change.id !== undefined && !was) return { ok: false, error: 'That profile is gone: make it again.' }
+  if (change.id !== undefined && !was) return { ok: false, error: 'That agent profile is gone: make it again.' }
   const asked = change.name ?? was?.name
-  if (!isProfileName(asked)) return { ok: false, error: 'A profile needs a name of a few words: letters and digits, at most 40 characters.' }
+  if (!isProfileName(asked)) return { ok: false, error: 'An agent profile needs a name of a few words: letters and digits, at most 40 characters.' }
   const name = asked.trim()
   const id = was?.id ?? profileIdOf(name)
   const taken = was ? undefined : all.find(profile => profile.id === id)
-  if (taken) return { ok: false, error: `There is a profile ${taken.name} already: pick another name.` }
+  if (taken) return { ok: false, error: `There is an agent profile ${taken.name} already: pick another name.` }
   if (id === DEFAULT_PROFILE && name !== 'Default') return { ok: false, error: 'Default keeps its name.' }
   const options = change.options === undefined && was ? was.options : optionsOf(change.options)
   await host.settings.set(PROFILES, [...saved.filter(profile => profile.id !== id), { id, name, options }])
@@ -63,7 +63,7 @@ function optionsOf(given: unknown): ProfileOptions {
 
 /** Remove a profile; Default stays. */
 export const removeProfile = act(async (host: RpcComputerHost, { id }: { id: string }): Promise<ProfileResult> => {
-  if (!isProfileId(id)) return { ok: false, error: 'That is no profile id.' }
+  if (!isProfileId(id)) return { ok: false, error: 'That is no agent profile id.' }
   if (id === DEFAULT_PROFILE) return { ok: false, error: 'Default stays.' }
   const saved = await host.settings.get(PROFILES)
   if (saved.some(profile => profile.id === id)) await host.settings.set(PROFILES, saved.filter(profile => profile.id !== id))

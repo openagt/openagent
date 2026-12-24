@@ -51,16 +51,62 @@ const STANDING_EVERY_MS = 60_000
 export function SkillsSettings({ projects }: UiSettingsProps) {
   const host = useModuleHost()
   const installed = usePolled<ListedSkill[] | undefined>(() => readInstalled(host).then(answer => answer.skills), undefined, EVERY_MS, [], { remember: 'skills:installed' })
+  const updatingAll = useAction()
+  // What the last "Update all" did (#3096), until the next press.
+  const [updatedAll, setUpdatedAll] = useState<UpdatedAll>()
+  // The ones copied from an address: a pasted one has nowhere to update from.
+  const updatable = (installed.value ?? []).filter(skill => skill.source !== undefined).map(skill => skill.name)
+  const updateAll = () =>
+    void updatingAll.run(async () => {
+      setUpdatedAll(undefined)
+      const done: UpdatedAll = { changed: 0, same: 0, failed: [] }
+      // One after the other: each update writes the list of installed skills anew.
+      for (const name of updatable) {
+        const answer = await sendUpdate(host, name).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : 'Something went wrong.' }))
+        if (!answer.ok) done.failed.push({ name, error: answer.error })
+        else if (answer.changed) done.changed++
+        else done.same++
+      }
+      setUpdatedAll(done)
+      await installed.reload()
+    })
   return (
     <SettingsSection description="What a coding agent reads to know how to do something. A run gets the skills installed here that are on for it, and the ones in its project’s repository. “Every agent” switches a skill for every project; a project can differ, in its own Skills tab.">
       {/* Over the list, so adding one takes no scrolling past the skills there are (#2957). */}
       <InstallForm again={installed.reload} />
-      <Section title="Installed" {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}>
+      <Section
+        title="Installed"
+        {...(installed.value !== undefined && installed.value.length > 0 ? { count: installed.value.length } : {})}
+        // With one skill to update, its row's Update is the same press.
+        {...(updatable.length > 1 ? { action: <Button size="sm" variant="outline" loading={updatingAll.busy} onClick={updateAll}>{updatingAll.busy ? 'Updating…' : 'Update all'}</Button> } : {})}
+      >
+        {updatedAll && <UpdatedAllSaid {...updatedAll} />}
+        {updatingAll.error && <p role="alert" className="mb-2 text-right text-xs text-danger">{updatingAll.error}</p>}
         <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
           {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
         </Slot>
       </Section>
     </SettingsSection>
+  )
+}
+
+/** What "Update all" did: how many skills it brought something new to, how many had nothing new, and the ones that could not be updated, each with why. */
+interface UpdatedAll {
+  changed: number
+  same: number
+  failed: { name: string; error: string }[]
+}
+
+function UpdatedAllSaid({ changed, same, failed }: UpdatedAll) {
+  const said = [...(changed > 0 ? [`${changed} updated`] : []), ...(same > 0 ? [`${same} already up to date`] : [])].join(', ')
+  return (
+    // Under the button that was pressed (#3123), at the section's right.
+    <div className="mb-2 space-y-1 text-right text-xs">
+      {said && <p role="status" className="text-muted-foreground">{said}</p>}
+      {failed.map(({ name, error }) => (
+        <p key={name} role="alert" className="text-danger">{`${name}: ${error}`}</p>
+      ))}
+    </div>
   )
 }
 
@@ -161,7 +207,7 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
           <ConfirmDialog
             trigger={<Button size="sm" variant="ghost">Remove</Button>}
             title={`Remove ${skill.name}?`}
-            body="No run gets it after this, whatever its profile or its session says. A run already going keeps it until it ends."
+            body="No run gets it after this, whatever its agent profile or its session says. A run already going keeps it until it ends."
             confirmLabel="Remove"
             confirmBusyLabel="Removing…"
             onConfirm={async () => {
@@ -292,7 +338,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
           <AlertDialog.Popup data-overlay="question" finalFocus={given ? undefined : how === 'address' ? addressField : textField} className={cn(DIALOG_POPUP_CLASS, 'md:w-[min(28rem,calc(100vw-2rem))]')}>
             <AlertDialog.Title className="text-base font-semibold">Apply it to every agent by default?</AlertDialog.Title>
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
-              Yes: every run gets it, unless its project, its profile or its session turns it off. No: no run gets it until a project, a profile or a session turns it on. The switch on its row changes this later.
+              Yes: every run gets it, unless its project, its agent profile or its session turns it off. No: no run gets it until a project, an agent profile or a session turns it on. The switch on its row changes this later.
             </AlertDialog.Description>
             {installing.error && <p role="alert" className="mt-2 text-xs text-danger">{installing.error}</p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>

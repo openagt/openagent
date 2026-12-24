@@ -20,7 +20,7 @@ import { nameHandOver } from './title.js'
 import { ReadyNaming } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
 import { codingAgents } from '../agents.js'
-import { agentDefaults, inForce } from '../in-force.js'
+import { startsOn } from '../in-force.js'
 import { readPersonal } from './config.js'
 import { refusedImages } from '../images.js'
 import { refusedFiles } from '../files.js'
@@ -506,7 +506,7 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   // The branch a pull request goes into ends up on the run's command line: only a branch name goes there.
   if (options.github?.prBase !== undefined && !isBranchName(options.github.prBase)) throw new Error(`not a branch name: ${String(options.github.prBase)}`)
   const profile = options.profiles?.profile
-  if (profile !== undefined && !isProfileId(profile)) throw new Error('A profile is named by its id.')
+  if (profile !== undefined && !isProfileId(profile)) throw new Error('An agent profile is named by its id.')
   const kept = options.skills?.project
   if (kept !== undefined && kept !== 'all' && kept !== 'none' && !kept.every(isSkillName)) throw new Error('Skills are named by their names.')
   const installed = options.skills?.installed
@@ -566,25 +566,14 @@ async function onProfile(options: RunOptions, settings: () => Promise<Settings>)
   return Object.keys(agent).length > 0 ? { ...options, 'agent-driver': agent } : options
 }
 
-/** How long a start waits on what the agent runs where nothing is picked: its list of models is kept, so only a start before the first answer waits. */
-const DEFAULTS_MS = 8_000
-
 /**
  * The run's options with the model and the effort it is on where they name none (`in-force.ts`): the
- * ones the launcher shows. An agent that cannot say in time runs on whatever it takes by itself.
+ * ones the launcher shows.
  */
 async function withDefaults(options: RunOptions, dir: string, agents: () => Promise<readonly RunAgent[]>): Promise<RunOptions> {
   const asked = options['agent-driver'] ?? {}
   if (asked.model !== undefined && asked.effort !== undefined) return options
   const offered = await agents().catch((): RunAgent[] => [])
   const agent = asked.driver === undefined ? offered[0] : offered.find(one => one.id === asked.driver)
-  if (!agent) return options
-  let timer: NodeJS.Timeout | undefined
-  const late = new Promise<undefined>(resolve => {
-    timer = setTimeout(() => resolve(undefined), DEFAULTS_MS)
-    timer.unref()
-  })
-  const defaults = await Promise.race([readPersonal(dir, () => {}).then(personal => agentDefaults(agent, { cwd: dir, personal })), late]).catch(() => undefined)
-  clearTimeout(timer)
-  return defaults ? { ...options, 'agent-driver': { ...asked, ...inForce(asked, defaults) } } : options
+  return agent ? { ...options, 'agent-driver': { ...asked, ...(await startsOn(agent, asked, dir)) } } : options
 }

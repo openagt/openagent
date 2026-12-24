@@ -129,7 +129,9 @@ export function UpdateSettings() {
           label="Update automatically"
           description={
             ownersOnly ??
-            (checkout ? `Builds each new commit of ${branch} once it lands, then starts again into it.` : 'Installs each new release once it is out, then starts again into it.')
+            (checkout
+              ? `Builds each new commit of ${branch} once it lands, then starts again into it. Waits while a session works, 30 minutes at most.`
+              : 'Installs each new release once it is out, then starts again into it. Waits while a session works, 30 minutes at most.')
           }
           checked={auto}
           disabled={!owner || busy}

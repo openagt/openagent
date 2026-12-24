@@ -21,10 +21,15 @@ import { calledHere, runsHere } from './accounts-here.js'
  * no run is on, where someone called the agent, and the scheduler starts a run for it, its record
  * naming the thread, so the next call there finds that run.
  *
- * Two reactions, the same on every comment and new issue an agent is handed (#2829):
+ * Three reactions, the same on every comment and new issue an agent is handed (#2829):
  * - 👀: OpenAgent saw it. Its checks put it, as they first tell or hand it (here, and `issues.ts`);
- * - 🚀: an agent works on it, whatever its answer turns out to be. The agent puts it, before it starts
- *   on it (`working`), as only it can tell one that needs no answer, which gets none.
+ * - 🚀: an agent works on it, whatever its answer turns out to be, and also with none: an "ok" to its
+ *   plan is one it acts on (#3143: Rom's got ❤️ while its agent built the plan). The agent puts it,
+ *   before it starts on it (`working`);
+ * - ❤️: an agent read it, and it changes nothing in what the agent does and needs no answer (thanks), or
+ *   is not for the agent. The agent puts it as it clears it (`left`), as only it can tell such a one.
+ * Each one an agent owes ends with one of the two, so a 👀 alone says it waits for an agent (#3127:
+ * Rom's "ok" on a merged pull request's issue kept its 👀 alone, and looked missed).
  *
  * The comments whoever opened a new issue wrote in it before its run started get both too: 👀 as the
  * check lists the issue, 🚀 from its agent, which is told each with the issue, by its address (#2886,
@@ -151,14 +156,13 @@ import { calledHere, runsHere } from './accounts-here.js'
  *   as every maintainer's word on an issue a run works on does, below.
  * - on every thread an agent takes part in, open or closed, every maintainer's word that goes to no
  *   caller's run (#3037), told it may be left when it is not for the run. On an issue it goes to the
- *   last run that works on it, whatever started it (Start work on its ticket, the work queue, a call):
- *   one started for it, one the project's plugins name as an agent assigned to it (`issue.assignedAgents`:
- *   Tickets names who claimed its ticket), one that commented on it (its comment's first line links its
+ *   last run that works on it, whatever started it (a plugin's Start work, the work queue, a call):
+ *   one started for it, one the project's plugins name as an agent assigned to it (`issue.assignedAgents`),
+ *   one that commented on it (its comment's first line links its
  *   session), one whose pull request closes it (#2861: the session asked Rom a question there, and
  *   Rom answered with no call; #2925: a follow-up 12 minutes after the issue was closed went to
  *   nobody); a call naming no account goes to it too, rather than to a new run.
- *   Else it goes to the run that opened the thread, which its log tells (`opener.ts`; #3035: "If agent
- *   A opens ticket T, shouldn't A listen to all T comments?"), else to the last one started for it, else
+ *   Else it goes to the run that opened the thread, which its log tells (`opener.ts`, #3035), else to the last one started for it, else
  *   to one that wrote there. With none found, a new run takes over a thread one of OpenAgent's accounts
  *   opened, or wrote on and still open: a closed one it only wrote on starts none ("done", written as
  *   someone closes an issue, asks nothing). Not when a session of another machine is linked there, which
@@ -184,7 +188,7 @@ import { calledHere, runsHere } from './accounts-here.js'
  * maintainer's word still counts, as the discussion goes on after a merge for whoever opened a pull
  * request (vikejs/vike#3860: a design follow-up, then "Ok let's fix it then"); its red checks,
  * conflicts and pushes do not, there is no work there. A word that needs no answer (thanks) gets
- * none: the run clears it. It wakes the thread's run, or starts one, told the thread is closed. The
+ * none: the run leaves it, with its ❤️. It wakes the thread's run, or starts one, told the thread is closed. The
  * read has the {@link CLOSED_LIMIT} closed last of each: a comment makes its thread the one changed
  * last, and a look is every few seconds.
  *
@@ -1066,7 +1070,7 @@ const ownerOf = (thread: Thread, its: readonly Ran[]): Ran | undefined => (threa
 
 /**
  * The runs of `runs` that work on a thread: one started for it, and one whose pull request it is. On an issue, also
- * those that work on it, whatever started them (a ticket's Start work, the work queue): one the project's plugins name
+ * those that work on it, whatever started them (a plugin's Start work, the work queue): one the project's plugins name
  * ({@link Thread.assignedAgents}), one that commented on it, and one whose pull request among `threads` closes it.
  */
 function workersOn(thread: Thread, threads: readonly Thread[], runs: readonly Ran[]): Ran[] {
@@ -1153,14 +1157,14 @@ export interface Accounts {
  * What a run is told after words that do not call it, its callers', their teammates' and those of
  * whoever opened the issue it answered: they may be talking to each other, or to themselves. They
  * have the 👀 that says an agent has them, and are owed: whether to answer is the agent's call, and
- * one it leaves it clears (#2770).
+ * one it leaves it clears, with its ❤️ (#2770, #3127).
  */
 export const MAYBE_NOT_FOR_YOU =
-  'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. Leave one that is not for you, with no reply, and clear it: `github-auto-reply owed done <its address> --how "not for me"`; when none is for you, clear them and end your turn.'
+  'The words above that do not call you may be people talking to each other, or to themselves: whether to answer them is your call. One that agrees to your plan ("ok") or settles a choice of yours is for you: put 🚀 on it (`github-auto-reply working <its address>`) and act on it, also when you have no reply to write. Leave one that is not for you, or that changes nothing in what you do and needs no answer, with no reply: `github-auto-reply left <its address>`, which puts ❤️ on it and clears it; when none is for you, leave them so and end your turn.'
 
 /** What a run is told after a thread's own text as someone edited it: it may have answered the one before, and the thread's 👀 is from before the edit. */
 export const EDITED_TEXT =
-  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your ticket and its plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, clear it with no reply: `github-auto-reply owed done <its address> --how "changes nothing"`.'
+  'The edited text above is the whole text as it is now: what you read or answered before may be out of date. When it changes what you do or what you answered, act on it, your plan included, and say on the thread what changed; when it changes nothing for you, such as a typo fixed, clear it with no reply: `github-auto-reply owed done <its address> --how "changes nothing"`.'
 
 /**
  * What a run is told after words that begin with @ and someone else ({@link toSomeoneElse}): they are
@@ -1755,6 +1759,11 @@ export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
 }
 
+/** The gh command line of the ❤️ of whoever runs it on the words `id`, by GitHub's id: an agent read them, and they change nothing in what it does and need no answer, or are not for it. */
+export function leftArgs(id: string): string[] {
+  return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: HEART }) { clientMutationId } }`]
+}
+
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
 const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
 
@@ -1949,7 +1958,7 @@ export async function listReplies(
   const discussions = await wholeDiscussions(read, looked.discussions ?? [], gh, repo)
   const fork = await pushFork(repo, deps.git)
   const people = await (deps.people ?? (() => peopleLogins()))()
-  // The agents assigned to an issue, as the project's plugins say (Tickets: who claimed its ticket): a session from Start work or the work queue hears its maintainers' words.
+  // The agents assigned to an issue, as the project's plugins say: a session from Start work or the work queue hears its maintainers' words.
   const assigned = await (deps.assignedAgents ?? (() => assignedAgentsOf(repo, deps.git ?? nodeGitRunner())))().catch((): AssignedAgents[] => [])
   const agents = (deps.agents ?? (() => accountLogins(accountsRoot())))()
   const parsing = { ...(fork !== undefined ? { fork } : {}), agents, people }

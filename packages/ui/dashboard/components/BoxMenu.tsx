@@ -25,11 +25,10 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // desktop a wide menu of two columns, under the button or over it where the page has no room
 // below (a session's box, at the page's foot): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
-// click, no submenus: "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
+// click, no submenus: first a tinted band with the agent profile (`head`), which every pick
+// under it starts from (Rom's pick B, #3108), then one list with no headings (#3111): the agent (`agent`), then the session (the modules' `setup` lines, the
 // caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
-// The right column's foot, in sight while its picks scroll, is where what every session starts with
-// is edited (`foot`, #3072): beside the picks it is about, not under the projects (Rom, #3075).
 // Inside a session the project is fixed: the menu is the right column alone, with what a session
 // still takes. The modules' lines stay mounted with the menu shut, saying what they pick for the
 // button and its hover.
@@ -49,11 +48,13 @@ export function useBoxMenu(): BoxMenuState {
   return useContext(BoxMenuContext)
 }
 
-/** A part of the right column, under its heading; with no line in it, not shown. */
+/**
+ * A part of the right column; with no line in it, not shown. Nothing in sight tells it from the
+ * part before it (#3111): the rows say what they are, as one list. A screen reader hears its name.
+ */
 function MenuPart({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="pb-1.5 [&:not(:has([data-setup-line]))]:hidden">
-      <h3 className="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+    <section aria-label={title} className="[&:not(:has([data-setup-line]))]:hidden">
       {children}
     </section>
   )
@@ -183,24 +184,24 @@ export function BoxMenu({
 
   const right = (
     <>
-      <MenuPart title="Agent">
-        <ComposerControls at="agent" box={controls} onSaid={onSaid} />
-      </MenuPart>
-      <MenuPart title="This session">
-        <ComposerControls at="setup" box={controls} onSaid={onSaid} />
-        {setup.lines}
-        {runOn}
-        <ComposerControls at="context" box={controls} onSaid={onSaid} />
-      </MenuPart>
+      {/* Its name takes the width of its words alone, so its pick and what follows it stand on one line. */}
+      <div className="border-b border-hairline bg-muted py-1.5 [&:not(:has([data-setup-line]))]:hidden md:[&_[data-setup-line]]:grid-cols-[auto_minmax(0,1fr)]">
+        <ComposerControls at="head" box={controls} onSaid={onSaid} />
+      </div>
+      <div className="pt-1 pb-1.5">
+        <MenuPart title="Agent">
+          <ComposerControls at="agent" box={controls} onSaid={onSaid} />
+        </MenuPart>
+        <MenuPart title="This session">
+          <ComposerControls at="setup" box={controls} onSaid={onSaid} />
+          {setup.lines}
+          {runOn}
+          <ComposerControls at="context" box={controls} onSaid={onSaid} />
+        </MenuPart>
+      </div>
     </>
   )
   const leftColumn = left ? <ComposerControls at="project" box={controls} onSaid={onSaid} /> : null
-  // Under the picks, which scroll without it, so it is in sight however many there are.
-  const foot = launcher && (
-    <div className="shrink-0 border-t border-hairline empty:hidden">
-      <ComposerControls at="foot" box={controls} />
-    </div>
-  )
 
   const trigger = (Trigger: typeof Popover.Trigger | typeof Drawer.Trigger) => (
     <Tooltip>
@@ -230,7 +231,6 @@ export function BoxMenu({
                     {right}
                   </TooltipsPastBox>
                 </Drawer.Content>
-                {foot}
               </Drawer.Popup>
             </Drawer.Viewport>
           </Drawer.Portal>
@@ -243,10 +243,7 @@ export function BoxMenu({
               {/* Beside each other where the box has the room; on a narrow one, the sheet's way: over each other, scrolled as one. */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain @[44rem]:flex-row @[44rem]:overflow-hidden">
                 {leftColumn && <div className="flex shrink-0 flex-col border-b border-hairline @[44rem]:w-[19rem] @[44rem]:border-r @[44rem]:border-b-0">{leftColumn}</div>}
-                <div className="flex min-w-0 flex-col @[44rem]:min-h-0 @[44rem]:flex-1">
-                  <div className="pb-1 @[44rem]:min-h-0 @[44rem]:flex-1 @[44rem]:overflow-y-auto @[44rem]:overscroll-contain">{right}</div>
-                  {foot}
-                </div>
+                <div className="min-w-0 pb-1 @[44rem]:min-h-0 @[44rem]:flex-1 @[44rem]:overflow-y-auto @[44rem]:overscroll-contain">{right}</div>
               </div>
             </TooltipsPastBox>
           </DesktopMenu>

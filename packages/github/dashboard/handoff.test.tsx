@@ -45,7 +45,7 @@ describe('what the bar offers for the run’s request', () => {
     expect(conflict['merge-pr']).toEqual({ disabled: true, title: "Can't merge: conflicts with main", rank: 20 })
     expect(prPresses({ pr: PR, merge: true, conflictsWith: 'main', fix: { conflictsWith: 'main', failed: 1 } })['fix-pr']).toMatchObject({ label: 'Fix PR', title: 'Asks the agent to fix the conflict with main and the failed check' })
     expect(prPresses({ pr: PR, merge: true, mergeOnGithub: { note: 'no account may merge', why: 'Why.' }, fix: { failed: 1 } })['merge-pr']).toEqual({ label: 'Merge on GitHub', href: PR.url, title: 'Why.', rank: 20 })
-    // `/reply` hands it, or a press asked it already: no fix (the read says none).
+    // A press asked it already: no fix (the read says none).
     expect(prPresses({ pr: PR, merge: true, conflictsWith: 'main' })['fix-pr']).toBeUndefined()
   })
 

@@ -78,7 +78,7 @@ describe("the launcher's Skills line", () => {
     expect(['Ask', 'Readability', 'Notify', 'tickets', 'plan'].map(checked)).toEqual(['true', 'true', 'true', 'true', 'true'])
     expect(screen.getByRole('menuitemradio', { name: 'All' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.queryByText('Installed skills')).toBeNull()
-    // Each a link to where it goes: a Ctrl+click is the browser's, a new tab; a plain click goes there and closes the menu.
+    // Each a link to where it goes: a plain click goes there and closes the menu; a Ctrl+click is the browser's, a new tab, and the menu stays open (#3112).
     const skills = screen.getByRole('menuitem', { name: 'Install or see skills…' })
     expect([skills.tagName, skills.getAttribute('href')]).toEqual(['A', '/settings/skills'])
     fireEvent.click(skills)
@@ -93,6 +93,8 @@ describe("the launcher's Skills line", () => {
     await openSetupLine('Skills')
     fireEvent.click(screen.getByRole('menuitem', { name: 'Install or see skills…' }), { ctrlKey: true })
     expect(host.openSettings).toHaveBeenCalledTimes(2)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(screen.getByRole('menuitem', { name: 'Install or see skills…' })).toBeTruthy()
   })
 
   test("each plugin is a chip of the row too, one press on or off", async () => {
@@ -290,7 +292,7 @@ describe("a profile's own skills, in its editor", () => {
     // The row says the same: what is picked, not how many skills that makes.
     expect(line.textContent).toBe('Without Readability · Every project skill')
     await openMenu(line)
-    expect(screen.getByText('Plugins, this profile')).toBeTruthy()
+    expect(screen.getByText('Plugins, this agent profile')).toBeTruthy()
     expect(['Ask', 'Readability', 'Notify'].map(checked)).toEqual(['true', 'false', 'true'])
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Readability' }))
     expect(onChange).toHaveBeenLastCalledWith({})

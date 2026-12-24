@@ -259,7 +259,7 @@ export { Input } from '../components/ui/input.js'
 export { GaugeFace } from '../components/ui/gauge.js'
 export { cn } from '../lib/utils.js'
 export { PR_MARKS, partPrs, prStateOf, type PrState } from '../lib/pr-marks.js'
-export { inPlace } from '../lib/in-place.js'
+export { inPlace, isPlainClick } from '../lib/in-place.js'
 export { runWord, runSaid, runTone, runLineTone, runState } from '../lib/run-words.js'
 // What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
 export { waitingTone } from '../components/WaitingList.js'
@@ -405,7 +405,7 @@ export { AskedQuestion } from '../components/AskedQuestion.js'
 export { useHighlighted, useHighlightedIn, languageOfFence, Pieces, ColouredLines, type Piece } from '../lib/highlight.js'
 export { useAction } from '../lib/use-action.js'
 // OpenAgent did not answer, as against a refusal: a read that meets it lets it through, so it keeps what it showed and asks again.
-export { isUnreachable } from '../lib/rpc.js'
+export { isUnreachable, UNREACHABLE_SAID } from '../lib/rpc.js'
 export { useFileNames, pathsIn, type FileNames, type NamedFile } from '../lib/use-file-names.js'
 export { ConfirmDialog } from '../components/ui/confirm-dialog.js'
 // The dashboard's keys, as its keyboard shortcuts list names them: a module's are the same.

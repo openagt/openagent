@@ -123,12 +123,12 @@ export async function installSkill(ask: InstallAsk, deps: InstallDeps): Promise<
  */
 export async function updateSkill(name: string, deps: InstallDeps): Promise<Updated> {
   const folder = deps.folder ?? installedSkillsFolder()
-  const skill = (await deps.settings.get(INSTALLED_SKILLS)).find(one => one.name === name)
-  if (!skill) return { ok: false, error: `No skill named ${name} is installed.` }
-  if (!skill.source) return { ok: false, error: `${name} was pasted: it has nowhere to update from. Remove it, and paste it again.` }
-  const { address } = skill.source
   return staged(folder, async stage => {
-    const from = await fetchSkillFolder(address, stage, deps.git, { latest: true })
+    // Read here, once no other install or update is at work: what an update before this one brought is what this one starts from.
+    const skill = (await deps.settings.get(INSTALLED_SKILLS)).find(one => one.name === name)
+    if (!skill) return { ok: false, error: `No skill named ${name} is installed.` }
+    if (!skill.source) return { ok: false, error: `${name} was pasted: it has nowhere to update from. Remove it, and paste it again.` }
+    const from = await fetchSkillFolder(skill.source.address, stage, deps.git, { latest: true })
     const { source } = from
     const read = await readStaged(from, deps.reserved)
     if (!read.ok) return read
@@ -165,18 +165,35 @@ export async function switchSkill(name: string, on: boolean, settings: Settings,
   return { ok: true }
 }
 
-/** `work` in a folder of its own beside the installed skills, which it may leave anything in: gone after. What it throws is said as the answer. */
+/** The installs and updates at work in each folder of installed skills: the last one, which the next waits for. */
+const atWork = new Map<string, Promise<unknown>>()
+
+/**
+ * `work` in a folder of its own beside the installed skills, which it may leave anything in: gone
+ * after. What it throws is said as the answer. One at a time in a folder: two updates of one skill
+ * at once would each put its files, and the second, finding them brought already, would write back
+ * the time the skill had before the first.
+ */
 async function staged<Answer extends Installed | Updated>(folder: string, work: (stage: string) => Promise<Answer>): Promise<Answer | { ok: false; error: string }> {
-  await mkdir(folder, { recursive: true })
-  // A name no skill can have (`isSkillName`): never taken for one.
-  const stage = await mkdtemp(join(folder, '.install-'))
-  try {
-    return await work(stage)
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) }
-  } finally {
-    await rm(stage, { recursive: true, force: true })
-  }
+  const answer = (atWork.get(folder) ?? Promise.resolve()).then(async () => {
+    await mkdir(folder, { recursive: true })
+    // A name no skill can have (`isSkillName`): never taken for one.
+    const stage = await mkdtemp(join(folder, '.install-'))
+    try {
+      return await work(stage)
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    } finally {
+      await rm(stage, { recursive: true, force: true })
+    }
+  })
+  // What it throws (the folder cannot be made) is its caller's to hear, never the next one's.
+  const settled = answer.catch(() => undefined)
+  atWork.set(folder, settled)
+  void settled.then(() => {
+    if (atWork.get(folder) === settled) atWork.delete(folder)
+  })
+  return answer
 }
 
 /** A pasted `SKILL.md`, written into a folder of its own in the stage. */

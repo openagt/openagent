@@ -2,7 +2,7 @@ import type { ProjectRef, PullRequestCheck, RunEvent, RunHost, RunOptions, RunRe
 
 /**
  * The runs, as the shell reads them (#2394, decision 14): every `run.host` says its own, this
- * computer's and the ones beside it (a CI runner, a cloud session), and the shell reads
+ * computer's and the ones beside it (a CI runner), and the shell reads
  * no run's files itself. A run here is the shell's page shape, {@link AgentMeta}, made from what its
  * host says ({@link metaOf}); what a module adds to a run's row (how its pull request stands, the
  * work it left on this machine) is that module's read, marked on it beside.
@@ -78,7 +78,7 @@ export interface AgentMeta {
   earlierPrs?: { number: number; url: string; state?: 'open' | 'draft' | 'merged' | 'closed'; branch?: string; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
   /** The pull requests of its copies of other repositories, by the copy's name, each marked with how it stands like {@link prState}, its own lines added and taken out, its checks, and the branch it conflicts with. */
   copyPrs?: { repo: string; number: number; url: string; branch?: string; state?: 'open' | 'draft' | 'merged' | 'closed'; diff?: { additions: number; deletions: number }; checks?: PullRequestCheck[]; conflictsWith?: string }[]
-  /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's, a cloud session's `web`), absent for one on this computer. */
+  /** Where this run executes: a host's id for a run on a host beside this computer's (`run.host`: a CI runner's), absent for one on this computer. */
   target?: string
   /** The model the run's agent was started with; absent when it was left on the agent's own default. */
   model?: string

@@ -148,6 +148,41 @@ describe('the installed skills', () => {
   })
 })
 
+describe('Update all (#3096)', () => {
+  const SECOND: ListedSkill = { ...STYLE, name: 'clear-writing', description: 'Write clearly.' }
+
+  test('it updates every skill copied from an address, one after the other, and says how many it brought something new to', async () => {
+    const call = render({ installed: [STYLE, NOTES, SECOND], answers: { updateSkill: { ok: true, skill: STYLE, changed: true, ref: 'main' } } })
+    await screen.findByRole('list', { name: 'Installed skills' })
+    fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
+    const said = await screen.findByRole('status')
+    expect(said.textContent).toBe('2 updated')
+    // Under the button, at the section's right (#3123).
+    expect(said.parentElement?.className).toContain('text-right')
+    // Not the pasted one, which has nowhere to update from.
+    expect(call.mock.calls.filter(([, name]) => name === 'updateSkill').map(([, , input]) => input)).toEqual([{ name: 'human-parsable' }, { name: 'clear-writing' }])
+  })
+
+  test('nothing new is said so, and a skill that cannot be updated is named with why, the others updated all the same', async () => {
+    const call = render({ installed: [STYLE, SECOND] })
+    call.mockImplementation(async (_project, name, input): Promise<ModuleCallResult> => {
+      if (name === 'installedSkills') return { ok: true, output: { skills: [STYLE, SECOND] } }
+      if (name !== 'updateSkill') return { ok: true, output: null }
+      return { ok: true, output: (input as { name: string }).name === 'human-parsable' ? { ok: false, error: 'The repository is gone.' } : { ok: true, skill: SECOND, changed: false, ref: 'main' } }
+    })
+    await screen.findByRole('list', { name: 'Installed skills' })
+    fireEvent.click(screen.getByRole('button', { name: 'Update all' }))
+    expect((await screen.findByRole('status')).textContent).toBe('1 already up to date')
+    expect(screen.getByRole('alert').textContent).toBe('human-parsable: The repository is gone.')
+  })
+
+  test('with one skill to update, or none, there is no such button: the row\'s Update is the same press', async () => {
+    render({ installed: [STYLE, NOTES] })
+    await screen.findByRole('list', { name: 'Installed skills' })
+    expect(screen.queryByRole('button', { name: 'Update all' })).toBeNull()
+  })
+})
+
 describe('installing', () => {
   test('the form stands over the list of installed skills, and over its heading (#2957)', async () => {
     render({ installed: [STYLE] })

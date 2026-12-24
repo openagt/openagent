@@ -1,11 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { bodyOf, reporterLine } from '@openagt/report/body'
+import { bodyOf, reporterLine } from '@openagt/report-bug/body'
 import { reportedBy } from './reported-by.js'
 
 const seen = { page: '/settings/safe', browser: 'Chrome 158 on macOS', window: '1512×805', version: '0.69.0' }
 
-test('the reporter is read back from what the report plugin writes, by their username alone (#2973)', () => {
+test('the reporter is read back from what the report-bug plugin writes, by their username alone (#2973)', () => {
   for (const reporter of [{ name: 'Suleiman Shahbari', login: 'suleimansh' }, { login: 'suleimansh' }, { name: 'Rom (work)', login: 'suleimansh' }]) {
     assert.equal(reportedBy(bodyOf({ text: 'A Log out button.', seen, reporter })), 'suleimansh')
   }

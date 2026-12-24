@@ -8,8 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cachedChecks, cachedPrStates, cachedPrsForBranch } from './pulls.js'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from './checks.js'
-import { SCHEDULED_COMMANDS, type InboxLine } from '@openagt/hooks'
-import { projectId } from '@openagt/projects'
+import type { InboxLine } from '@openagt/hooks'
 import { cliWiring } from './host-accounts.js'
 import type { Request } from './requests.js'
 import { checksHelp, fixPr, runPrs } from './server.js'
@@ -166,7 +165,7 @@ test("a working session's requests opened from a clone outside it are its own as
   }
 })
 
-test("a failed check: /reply hands it to the run by itself on its own request, its row switched on; else a press asks the run, in /reply's words with the end of the check's log, never while it works", async () => {
+test("a failed check: a press asks the run, with the end of the check's log, never while it works", async () => {
   const dir = mkdtempSync(join(tmpdir(), 'fix-checks-'))
   try {
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir })
@@ -180,16 +179,8 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
     let status = 'done'
     const host = rpcHost({ root: dir, project: async () => project, run: async () => found({ status, branch: 'agent-fix', pr: { number: 5, url } }), say: async (_id, line) => void said.push(line) })
 
-    // No /reply here: the press is offered.
-    assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: false })
-    // github-auto-reply on and its row switched on: /reply hands the run its own request's red check.
-    const replying = { ...host, modulesOn: async () => [{ name: 'github-auto-reply', label: 'GitHub replies', plugin: true, skills: ['reply'], steps: true }] }
-    assert.deepEqual(await checksHelp(replying, { agentId: RUN, url }), { reply: false, asked: false }, 'its row is off')
-    await host.settings.set(SCHEDULED_COMMANDS, { [projectId(dir)]: { reply: { on: '2026-12-11T10:00:00.000Z' } } })
-    assert.deepEqual(await checksHelp(replying, { agentId: RUN, url }), { reply: true, asked: false })
-    // A request the run was started for is someone else's: /reply wakes it there only on a call.
-    const forIt = { ...replying, run: async () => found({ status, branch: 'agent-fix', pr: { number: 5, url }, for: url }) }
-    assert.deepEqual(await checksHelp(forIt, { agentId: RUN, url }), { reply: false, asked: false })
+    // The press is offered: whatever else may hand the run its red check, a press while it works is refused (#3003).
+    assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { asked: false })
 
     // Never while it works.
     status = 'running'
@@ -204,9 +195,9 @@ test("a failed check: /reply hands it to the run by itself on its own request, i
       line.kind === 'message' ? line.text : '',
       `On your pull request #5 (${url}):\n- The check "test" failed (${job}).\n  The end of its log:\n\n\`\`\`\nFAIL cart.test.ts\n\`\`\`\n\n${FIX_CHECK_ASK}\n${FIX_COMMENT_ASK}`,
     )
-    assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { reply: false, asked: true }, 'its hover says it is on it')
+    assert.deepEqual(await checksHelp(host, { agentId: RUN, url }), { asked: true }, 'its hover says it is on it')
 
-    // A conflict with the branch it goes into is fixed as a red check is, in /reply's words.
+    // A conflict with the branch it goes into is fixed as a red check is.
     const other = { ...host, run: async () => found({ status, branch: 'agent-fix', pr: { number: 7, url: conflicting } }) }
     assert.deepEqual(await fixPr(other, { agentId: RUN, url: conflicting }), { ok: true })
     const conflict = said[1]!

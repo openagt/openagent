@@ -24,7 +24,7 @@ test('a profile saved, edited and removed, Default never; a name taken or that g
   const options = { github: { account: 'octo-agent' }, 'agent-driver': { claude: ['Dani'] }, skills: { project: 'none' as const } }
   assert.deepEqual(await saveProfile(host, { name: ' Social Media ', options: { ...options, profiles: { profile: 'x' } } as typeof options }), { ok: true, id: 'social-media' })
   assert.deepEqual(await host.settings.get(PROFILES), [{ id: 'social-media', name: 'Social Media', options }])
-  assert.deepEqual(await saveProfile(host, { name: 'social media!', options: {} }), { ok: false, error: 'There is a profile Social Media already: pick another name.' })
+  assert.deepEqual(await saveProfile(host, { name: 'social media!', options: {} }), { ok: false, error: 'There is an agent profile Social Media already: pick another name.' })
   assert.deepEqual((await profiles(host, {})).map(profile => profile.id), ['default', 'social-media'])
 
   // Edited under its own id, renamed too; Default keeps its name.
@@ -33,9 +33,9 @@ test('a profile saved, edited and removed, Default never; a name taken or that g
   assert.deepEqual(await saveProfile(host, { id: 'default', name: 'Default', options: { github: { account: 'octo' } } }), { ok: true, id: 'default' })
   assert.deepEqual((await profiles(host, {}))[0], { id: 'default', name: 'Default', options: { github: { account: 'octo' } } })
   assert.deepEqual(await saveProfile(host, { id: 'default', name: 'Boss', options: {} }), { ok: false, error: 'Default keeps its name.' })
-  assert.deepEqual(await saveProfile(host, { name: 'Default', options: {} }), { ok: false, error: 'There is a profile Default already: pick another name.' })
+  assert.deepEqual(await saveProfile(host, { name: 'Default', options: {} }), { ok: false, error: 'There is an agent profile Default already: pick another name.' })
   assert.match((await saveProfile(host, { id: 'gone', name: 'Gone', options: {} }) as { error: string }).error, /gone/)
-  assert.deepEqual(await saveProfile(host, { name: '!!!', options: {} }), { ok: false, error: 'A profile needs a name of a few words: letters and digits, at most 40 characters.' })
+  assert.deepEqual(await saveProfile(host, { name: '!!!', options: {} }), { ok: false, error: 'An agent profile needs a name of a few words: letters and digits, at most 40 characters.' })
 
   assert.deepEqual(await removeProfile(host, { id: 'social-media' }), { ok: true })
   assert.deepEqual((await profiles(host, {})).map(profile => profile.id), ['default'])

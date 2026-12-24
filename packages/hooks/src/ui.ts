@@ -567,14 +567,14 @@ export interface ViewPlaces {
   /**
    * A control of the message box, writing its module's run options, in the one menu the button
    * under the box opens: its left column (`project`: where the session works, the launcher's
-   * only), or a part of its right column: "Agent" (`agent`: the coding agent, its model and effort),
-   * then "This session", the session's setup (`setup`) and, after the shell's own lines there, what
-   * the run works with and starts from (`context`: its repos, its branch); or that column's
-   * foot (`foot`: where what every session starts with is edited, the launcher's only). Drawn in
-   * the launcher, in a session's box, and in a profile's editor (all but `project` and `foot`), each
-   * as a row of a form (`SetupRows`).
+   * only), or a part of its right column: its head, a band over the parts (`head`: the agent
+   * profile, which every pick under it starts from), "Agent" (`agent`: the coding agent, its model
+   * and effort), then "This session", the session's setup (`setup`) and, after the shell's own
+   * lines there, what the run works with and starts from (`context`: its repos, its branch). Drawn
+   * in the launcher, in a session's box, and in a profile's editor (all but `project` and `head`),
+   * each as a row of a form (`SetupRows`).
    */
-  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context' | 'foot'; order?: number }; props: UiComposerControlProps }
+  'composer.control': { entry: { id: string; at: 'project' | 'head' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
@@ -817,6 +817,74 @@ export interface OptionPlaces {
     /** Its places in the projects `projectIds` (the one picked, or every project the module is on in). */
     list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpPlace[]>
   }
+  /**
+   * The cards a prompt shows as in the chat, the message the agent was sent: one card for each thing the prompt brought,
+   * a comment or an entry of a list. Each module says which prompts are its own, and what each card says; the first
+   * module's cards are shown, and with none the prompt shows as text. The chat asks for the prompts of automations: the
+   * message that starts a session, goes on with one, or is handed to one at work.
+   */
+  'chat.promptCards': {
+    /** `prompt` as cards; none when it is not a prompt the module shows as cards, or reads as none of them. */
+    cards(prompt: UiPrompt): UiPromptCards | undefined
+  }
+}
+
+/** A prompt, the message the agent was sent, which a module may show as cards (`chat.promptCards`). */
+export interface UiPrompt {
+  /** What the agent was sent: for an automation's, what its shell line printed, without the scheduler's opening sentence. */
+  text: string
+  /** The automation that sent it, when one did: its name, and the word after it when it has one (`triage quick`). */
+  automation?: string
+  /** It was longer than the prompt holds: `text` ends after a whole line, and misses the rest. */
+  shortened?: true
+}
+
+/** A prompt as cards, as its module reads it ({@link OptionPlaces}' `chat.promptCards`). */
+export interface UiPromptCards {
+  /** Its cards, in the prompt's order. None is a prompt that shows nothing in the chat but the line under it, which says `did`. */
+  cards: UiPromptCard[]
+  /**
+   * What the prompt's sender did, for a prompt with no card: the line under it says this after the sender's name, in place
+   * of the command it ran (`reminded about a comment still owed`, read as "Scheduler reminded about a comment still owed").
+   */
+  did?: string
+}
+
+/** Where a card points, by a short name (`PR #12`, `a.ts:3`): its address, and what hovering it says (a file's whole path). */
+export interface UiPromptCardPlace {
+  label: string
+  url?: string
+  hint?: string
+}
+
+/** A line of a card, in Markdown, its links in it, with a mark before it: `danger` red, `warning` yellow; none without. */
+export interface UiPromptCardLine {
+  mark?: 'danger' | 'warning'
+  text: string
+}
+
+/** One card of a prompt, as the chat draws it: every word of it the module's. */
+export interface UiPromptCard {
+  /** The mark before its heading: the module's own, or that of where the card comes from. */
+  icon?: UiIcon
+  /** A picture before its heading, by its address, drawn round in the mark's place: who the card is from. */
+  image?: string
+  /** Its small first line, as written: who did what (`@rom commented on`), or what the card is (`From the queue`). */
+  heading: string
+  /** Where it points, said after its heading: a link when it has an address. */
+  place?: UiPromptCardPlace
+  /** Its words, in Markdown: a comment's text, a title. A long one is cut short, with "Show more" under it. */
+  body?: string
+  /** Its marked lines, under its words: each thing it says is wrong, one a line (a check that failed, a conflict). */
+  lines?: UiPromptCardLine[]
+  /**
+   * Its entries, each a text as a queue's entry is written, shown by what it names: a Markdown link at its start by the
+   * link's text, a path into the project's files (`tickets/x.md`) by what the page that shows the file calls it, a link
+   * to it; anything else as written.
+   */
+  entries?: string[]
+  /** Its small last lines, as written, one a line: what there is besides (`2 more wait in the queue`). */
+  note?: string
 }
 
 /** A place the jump finds of a module's: a page of the module's in one project. */

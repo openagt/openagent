@@ -191,7 +191,7 @@ describe("ProjectRail's presses of modules (`rail.press`)", () => {
   }
 
   test('over Search and Settings, each its icon, named by its label; each view mounted, closed, until pressed', () => {
-    const rail = renderWithPresses([press('report', 'Report a bug'), press('notes', 'Notes')])
+    const rail = renderWithPresses([press('report-bug', 'Report a bug'), press('notes', 'Notes')])
     expect(rail.getAllByRole('button').slice(-4).map(button => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Report a bug', 'Notes', 'Search', 'the person'])
     expect(rail.getByRole('link', { name: 'Settings' })).toBeTruthy()
     expect(rail.getByRole('button', { name: 'Report a bug' }).querySelector('svg.lucide-bug')).not.toBeNull()
@@ -199,7 +199,7 @@ describe("ProjectRail's presses of modules (`rail.press`)", () => {
   })
 
   test('pressed, it opens its view beside it, lit; pressed again, or closed by the view, it closes, the view still mounted', () => {
-    const rail = renderWithPresses([press('report', 'Report a bug')])
+    const rail = renderWithPresses([press('report-bug', 'Report a bug')])
     const button = rail.getByRole('button', { name: 'Report a bug' })
     expect(button.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(button)

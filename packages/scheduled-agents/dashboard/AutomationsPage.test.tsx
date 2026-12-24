@@ -1846,7 +1846,7 @@ describe('what a row runs on', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     // What the last look said of an agent the row is no longer on is not said: the files say Claude Code can run it.
     expect(within(row('/post-merge-cleanup')).queryByText(/Cannot start/)).toBeNull()
-    await waitFor(async () => expect(await inForce('/post-merge-cleanup', panel => expect(showing(menu(panel, 'Model'))).toBe('As your Default profile'))).toContain('. Claude Code. '))
+    await waitFor(async () => expect(await inForce('/post-merge-cleanup', panel => expect(showing(menu(panel, 'Model'))).toBe('As your Default agent profile'))).toContain('. Claude Code. '))
     cleanup()
     const plain = runs()
     show(plain.host)
@@ -1883,7 +1883,7 @@ describe('what a row runs on', () => {
     expect(saves(runCommand).slice(1)).toEqual([['set', 'update-tickets', '--model=skill']])
     // A row with no model of its skill's follows the scheduler's.
     const other = await edit('/post-merge-cleanup')
-    await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe('As your Default profile'))
+    await waitFor(async () => expect((await choices(menu(other, 'Model')))[0]).toBe('As your Default agent profile'))
   })
 
   test('the panel offers how hard the model thinks, once the row names a model, and the account of the agent its runs start on, both first on the person\'s own pick; Save sends the three in one command; another model takes the level back', async () => {
@@ -1894,14 +1894,14 @@ describe('what a row runs on', () => {
     await screen.findByRole('region', { name: 'gemstack' })
     const panel = await edit('/post-merge-cleanup')
     // No model named: a level would be one of whatever model is picked for new sessions.
-    expect(showing(menu(panel, 'Effort'))).toBe('As your Default profile')
-    expect(await choices(menu(panel, 'Effort'))).toEqual(['As your Default profile'])
+    expect(showing(menu(panel, 'Effort'))).toBe('As your Default agent profile')
+    expect(await choices(menu(panel, 'Effort'))).toEqual(['As your Default agent profile'])
     expect(within(panel).getByText("A level is one model's: pick a model to pick how hard it thinks.")).toBeTruthy()
-    expect(showing(menu(panel, 'Account'))).toBe('As your Default profile')
-    expect(await choices(menu(panel, 'Account'))).toEqual(['As your Default profile', 'This computer', 'Work'])
-    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default profile', 'Opus 5.5', 'Haiku 5.5']))
+    expect(showing(menu(panel, 'Account'))).toBe('As your Default agent profile')
+    expect(await choices(menu(panel, 'Account'))).toEqual(['As your Default agent profile', 'This computer', 'Work'])
+    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default agent profile', 'Opus 5.5', 'Haiku 5.5']))
     await pick(menu(panel, 'Model'), 'Opus 5.5')
-    expect(await choices(menu(panel, 'Effort'))).toEqual(['As your Default profile', 'Low', 'Medium', 'High', 'Extra high', 'Max'])
+    expect(await choices(menu(panel, 'Effort'))).toEqual(['As your Default agent profile', 'Low', 'Medium', 'High', 'Extra high', 'Max'])
     expect(within(panel).queryByText(/A level is one model's/)).toBeNull()
     await pick(menu(panel, 'Effort'), 'High')
     await pick(menu(panel, 'Account'), 'Work')
@@ -1915,8 +1915,8 @@ describe('what a row runs on', () => {
     const again = await edit('/post-merge-cleanup')
     expect([showing(menu(again, 'Model')), showing(menu(again, 'Effort')), showing(menu(again, 'Account'))]).toEqual(['Opus 5.5', 'High', 'Work'])
     await pick(menu(again, 'Model'), 'Haiku 5.5')
-    expect(showing(menu(again, 'Effort'))).toBe('As your Default profile')
-    await pick(menu(again, 'Account'), 'As your Default profile')
+    expect(showing(menu(again, 'Effort'))).toBe('As your Default agent profile')
+    await pick(menu(again, 'Account'), 'As your Default agent profile')
     picks = { models: { 'post-merge-cleanup': { agent: 'claude-code', model: 'haiku' } } }
     fireEvent.click(within(again).getByRole('button', { name: 'Save' }))
     await gone('/post-merge-cleanup')
@@ -1924,7 +1924,7 @@ describe('what a row runs on', () => {
     // A level picked for another model than the one the runs start on is none.
     picks = { efforts: { 'post-merge-cleanup': { agent: 'claude-code', model: 'opus', effort: 'high' } } }
     const stale = await edit('/post-merge-cleanup')
-    expect(showing(menu(stale, 'Effort'))).toBe('As your Default profile')
+    expect(showing(menu(stale, 'Effort'))).toBe('As your Default agent profile')
   })
 
   test('under when it finishes, the dialog says the account at the git host they push and open pull requests as, or why none can be: no pick', async () => {
@@ -1967,16 +1967,16 @@ describe('what a row runs on', () => {
     // Made for Codex, and in both folders: either agent can run it.
     expect(showing(menu(panel, 'Agent'))).toBe('Codex')
     expect(await offered(menu(panel, 'Agent'))).toEqual([['Claude Code', false], ['Codex', false]])
-    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default profile', 'GPT-5.5']))
-    expect(showing(menu(panel, 'Model'))).toBe('As your Default profile')
+    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default agent profile', 'GPT-5.5']))
+    expect(showing(menu(panel, 'Model'))).toBe('As your Default agent profile')
     expect(within(panel).getByText("How much of Codex's quota is left cannot be read, so its runs start without that check, and their cost is not recorded.")).toBeTruthy()
     expect(within(panel).getByText('Every day. Codex. Open a pull request. Nothing is changed yet.')).toBeTruthy()
     await pick(menu(panel, 'Model'), 'GPT-5.5')
     expect(showing(menu(panel, 'Model'))).toBe('GPT-5.5')
     await pick(menu(panel, 'Agent'), 'Claude Code')
     // The model picked was Codex's: Claude Code starts from the person's own pick, and its quota can be read.
-    expect(showing(menu(panel, 'Model'))).toBe('As your Default profile')
-    expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default profile', 'Opus 5.5', 'Haiku 5.5'])
+    expect(showing(menu(panel, 'Model'))).toBe('As your Default agent profile')
+    expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default agent profile', 'Opus 5.5', 'Haiku 5.5'])
     expect(within(panel).queryByText(/quota is left cannot be read/)).toBeNull()
     expect(within(panel).getByText('Every day. Claude Code. Open a pull request.')).toBeTruthy()
     picks = { runsOn: { 'say-pear': 'claude-code' } }
@@ -2004,7 +2004,7 @@ describe('what a row runs on', () => {
     // Kept on this machine, it is no skill: either agent can run it. Its model was picked by an id the agent does not list.
     expect(await offered(menu(panel, 'Agent'))).toEqual([['Claude Code', false], ['Codex', false]])
     expect(showing(menu(panel, 'Model'))).toBe('claude-opus-9')
-    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default profile', 'Opus 5.5', 'Haiku 5.5', 'claude-opus-9']))
+    await waitFor(async () => expect(await choices(menu(panel, 'Model'))).toEqual(['As your Default agent profile', 'Opus 5.5', 'Haiku 5.5', 'claude-opus-9']))
     fireEvent.change(within(panel).getByLabelText('How many agents'), { target: { value: '2' } })
     await pick(menu(panel, 'Agent'), 'Codex')
     choose(publish(panel), MERGE)
