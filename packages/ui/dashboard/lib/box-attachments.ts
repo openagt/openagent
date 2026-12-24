@@ -4,7 +4,7 @@ import { useOptionsAt } from '../components/Places.js'
 import { keepDraftAttachments, keptDraftAttachments } from './draft-handoff.js'
 import { isKeptFile, keptFileName } from './attachments.js'
 import { formatBytes } from '../../src/format-bytes.js'
-import { isUnreachable } from './rpc.js'
+import { isUnreachable, UNREACHABLE_SAID } from './rpc.js'
 
 // What a message goes with: the images and the files dropped, pasted or picked into the box, each
 // kept as soon as it is in the box by the module that keeps its kind (`composer.attachments`),
@@ -172,7 +172,7 @@ function release(attachment: BoxAttachment): void {
 
 /** Why a keep that threw did not keep, in words: only a call that never reached OpenAgent is OpenAgent's absence; one it refused says why. */
 function keepFailed(what: 'image' | 'file', err: unknown): { error: string } {
-  if (isUnreachable(err) || !(err instanceof Error)) return { error: `The ${what} could not be kept: is OpenAgent running?` }
+  if (isUnreachable(err) || !(err instanceof Error)) return { error: `The ${what} could not be kept. ${UNREACHABLE_SAID}` }
   return { error: `The ${what} could not be kept: ${err.message}` }
 }
 
