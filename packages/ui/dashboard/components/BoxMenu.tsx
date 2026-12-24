@@ -25,7 +25,7 @@ import { POPUP_MOTION_CLASS, usePopupPosition } from './ui/popup-placement.js'
 // desktop a wide menu of two columns, under the button or over it where the page has no room
 // below (a session's box, at the page's foot): at the left where the session works (the projects
 // module's list, `composer.control` at `project`), at the right how it works, every pick one
-// click, no submenus: "Agent" (`agent`), then "This session" (the modules' `setup` lines, the
+// click, no submenus, as one list with no headings (#3111): the agent (`agent`), then the session (the modules' `setup` lines, the
 // caller's own, "Runs on", then `context`: the repos and the branch). On a phone the same as a
 // sheet from the bottom, the page dimmed behind it: the left column first, then the right.
 // The right column's foot, in sight while its picks scroll, is where what every session starts with
@@ -49,11 +49,13 @@ export function useBoxMenu(): BoxMenuState {
   return useContext(BoxMenuContext)
 }
 
-/** A part of the right column, under its heading; with no line in it, not shown. */
+/**
+ * A part of the right column; with no line in it, not shown. Nothing in sight tells it from the
+ * part before it (#3111): the rows say what they are, as one list. A screen reader hears its name.
+ */
 function MenuPart({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="pb-1.5 [&:not(:has([data-setup-line]))]:hidden">
-      <h3 className="px-4 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h3>
+    <section aria-label={title} className="[&:not(:has([data-setup-line]))]:hidden">
       {children}
     </section>
   )
@@ -182,7 +184,7 @@ export function BoxMenu({
   const label = words ? `Session setup: ${words}` : 'Session setup'
 
   const right = (
-    <>
+    <div className="pt-1 pb-1.5">
       <MenuPart title="Agent">
         <ComposerControls at="agent" box={controls} onSaid={onSaid} />
       </MenuPart>
@@ -192,7 +194,7 @@ export function BoxMenu({
         {runOn}
         <ComposerControls at="context" box={controls} onSaid={onSaid} />
       </MenuPart>
-    </>
+    </div>
   )
   const leftColumn = left ? <ComposerControls at="project" box={controls} onSaid={onSaid} /> : null
   // Under the picks, which scroll without it, so it is in sight however many there are.

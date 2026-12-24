@@ -117,6 +117,34 @@ test("open: from the branch's checkout, the latest of the branch it goes into is
   }
 })
 
+test("open: from the branch's checkout, a branch origin lacks is pushed before the request opens, though main brought nothing: never pushed, or with a commit not pushed yet (#3093)", async () => {
+  const dir = await repo()
+  try {
+    const origin = `${dir}-origin.git`
+    await git(['init', '-q', '--bare', '-b', 'main', origin], dir)
+    await git(['remote', 'add', 'origin', origin], dir)
+    await git(['push', '-q', 'origin', 'agent-fix:main'], dir)
+    await git(['remote', 'set-head', 'origin', 'main'], dir)
+    await writeFile(join(dir, 'b.txt'), 'b\n')
+    await git(['add', '-A'], dir)
+    await git(['commit', '-q', '-m', 'fix'], dir)
+    const tipOn = (where: string): Promise<string> => git(['rev-parse', '--verify', '--quiet', 'refs/heads/agent-fix'], where).then(out => out.trim(), () => '')
+    assert.equal(await tipOn(origin), '', 'never pushed')
+    const first = fakeGh()
+    assert.equal((await openRequest(dir, { title: 'Fix it', gh: first.gh })).ok, true)
+    assert.equal(await tipOn(origin), await tipOn(dir), 'pushed before the request opened')
+    assert.equal(first.calls.filter(c => c[1] === 'create').length, 1)
+    // A commit made since, not pushed: pushed too.
+    await writeFile(join(dir, 'b.txt'), 'b, the fix\n')
+    await git(['commit', '-q', '-am', 'more'], dir)
+    await openRequest(dir, { title: 'Fix it', gh: fakeGh().gh })
+    assert.equal(await tipOn(origin), await tipOn(dir))
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+    await rm(`${dir}-origin.git`, { recursive: true, force: true })
+  }
+})
+
 test('open: a named base is the branch the request goes into; with none, gh is told none and the default branch takes it', async () => {
   const dir = await repo()
   try {
