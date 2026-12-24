@@ -1,0 +1,128 @@
+// What the reply row's check printed (`../src/replies.ts` writes each line), read back into the things the chat draws, each
+// on its own (`chat.scheduled`): who wrote, where, and their words, without what is written for the agent around them. A
+// thread's head, `New on your pull request #2618 (<url>):`, then one item a line, `- @suleimansh commented (<url>):` and the
+// comment's words under it; a thread's red checks and conflict together, as GitHub's. Under `On GitHub, you were handed these
+// and have not cleared them:`, the words an ended session is woken for, which it was handed before
+// (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: the chat says how many, no more, as the session's Owed on
+// GitHub list names them. A text read as no such thing is shown as it was printed.
+import type { UiScheduledItem, UiScheduledPlace } from '@openagt/ui/module'
+
+/** A thread's head: `New on your pull request #2618 (<url>):`, `On issue #7 (<url>), closed, since your last turn began:`, `You are called on issue #7 (<url>), "Title":`. */
+const THREAD = /^(?:New on|On|You are called on) (?:your )?(pull request|issue|discussion) #(\d+) \((\S+)\).*:$/
+
+/** The head of the comments the agent was handed and has not cleared, said again once it ended. */
+const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
+
+/**
+ * What the agent is told after commits someone pushed, how it reviews them; after a call in a discussion, how it answers
+ * there; and after words that do not call it, that they may not be for it. Its words are the agent's, not news.
+ */
+const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
+
+const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
+/** A new issue: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
+const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
+const WORDS = new RegExp(String.raw`^- @${LOGIN}(?:, who opened it,)? (commented|reviewed|requested changes|opened it) \((\S+)\):$`)
+const LINE_COMMENT = new RegExp(String.raw`^- @${LOGIN} on (.+?) \((\S+)\):$`)
+const PUSHED = new RegExp(String.raw`^- @${LOGIN} pushed ([0-9a-f]+) "(.*)" \((\S+)\)$`)
+const CHECK = /^- The check "(.+)" failed \((.+)\)\.$/
+const CHECKS = /^- The checks (.+) failed\.$/
+const CONFLICT = /^- It conflicts with (.+), which moved since\.$/
+/** A comment of the reminder, as its owed list has it on one line: `@x on #7: words (<url>)`, `@x on #7, a.ts line 3: …`, `@x reviewed #7: …`. */
+const OWED = new RegExp(String.raw`^- @${LOGIN} (on|reviewed|requested changes on|opened) #\d+(?:, (.+?))?: `)
+
+/** What a line comment's place says, `src/a.ts line 12`: the file by its name, and its line. */
+function lineCommentPlace(where: string, url: string): UiScheduledPlace {
+  const [, path, line] = /^(.+?)(?: line (\d+))?$/.exec(where)!
+  const file = path!.split('/').at(-1)!
+  return { label: line !== undefined ? `${file}:${line}` : file, url, path: path! }
+}
+
+const threadLabel = (kind: string, number: string): string => `${kind === 'pull request' ? 'PR' : kind} #${number}`
+
+/** A check by its name, a link to its page when it has one (GitHub may give none: `no link`). */
+const check = (name: string, url: string): string => (/^https?:\/\//.test(url) ? `[${name.replace(/[[\]]/g, '\\$&')}](${url})` : `"${name}"`)
+
+/**
+ * The things the reply row's check printed, `printed`: its thread heads, each with the items under it, and the new issues.
+ * Undefined when any of it is not such an item, the agent's own lines after commits aside: the text is then shown as printed.
+ */
+export function replyItems(printed: string): UiScheduledItem[] | undefined {
+  const items: UiScheduledItem[] = []
+  let thread: { label: string; url: string } | undefined
+  let reminder = false
+  // The words being read, line by line, until the next item.
+  let words: string[] | undefined
+  // In what the agent is told after commits, or after a discussion's call: no news until the next head.
+  let skipping = false
+  const close = (): void => {
+    const last = items.at(-1)
+    if (words !== undefined && last?.kind === 'words') last.body = words.join('\n').trim()
+    words = undefined
+  }
+  for (const line of printed.split('\n')) {
+    const head = THREAD.exec(line)
+    if (head) {
+      close()
+      ;[thread, reminder, skipping] = [{ label: threadLabel(head[1]!, head[2]!), url: head[3]! }, false, false]
+      continue
+    }
+    if (line === REMINDER) {
+      close()
+      ;[thread, reminder, skipping] = [undefined, true, false]
+      continue
+    }
+    if (skipping) continue
+    const issue = NEW_ISSUE.exec(line)
+    if (issue) {
+      close()
+      thread = undefined
+      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
+      continue
+    }
+    if (FOR_THE_AGENT.some(said => line.startsWith(said))) {
+      close()
+      skipping = true
+      continue
+    }
+    const item = reminder ? owedItem(line) : thread !== undefined ? threadItem(line, thread) : undefined
+    // What GitHub says of a thread in one message is one item: its lines go under the first.
+    const github = item?.kind === 'github' ? items.find((one): one is Extract<UiScheduledItem, { kind: 'github' }> => one.kind === 'github' && one.place.url === item.place.url) : undefined
+    if (item?.kind === 'github' && github !== undefined) {
+      close()
+      github.lines.push(...item.lines)
+      continue
+    }
+    if (item !== undefined) {
+      close()
+      items.push(item)
+      // Owed words, on their line and any after it, are not kept.
+      if (item.kind === 'words' || item.kind === 'owed') words = []
+      continue
+    }
+    if (words !== undefined) words.push(line)
+    else if (line.trim() !== '') return undefined
+  }
+  close()
+  return items.length > 0 ? items : undefined
+}
+
+/** One item's head line under a thread's head. */
+function threadItem(line: string, thread: { label: string; url: string }): UiScheduledItem | undefined {
+  const said = WORDS.exec(line)
+  if (said) return { kind: 'words', login: said[1]!, did: said[2] === 'opened it' ? 'opened' : said[2]!, place: { label: thread.label, url: said[3]! }, body: '' }
+  const onLine = LINE_COMMENT.exec(line)
+  if (onLine) return { kind: 'words', login: onLine[1]!, did: 'commented on', place: lineCommentPlace(onLine[2]!, onLine[3]!), body: '' }
+  const pushed = PUSHED.exec(line)
+  if (pushed) return { kind: 'pushed', login: pushed[1]!, place: thread, sha: pushed[2]!, headline: pushed[3]!, url: pushed[4]! }
+  const one = CHECK.exec(line)
+  if (one) return { kind: 'github', place: thread, lines: [{ what: 'check', text: `The check ${check(one[1]!, one[2]!)} failed.` }] }
+  const checks = CHECKS.exec(line)
+  if (checks) return { kind: 'github', place: thread, lines: [{ what: 'check', text: `The checks ${checks[1]!.replace(/"([^"]+)" \(([^)]+)\)/g, (_, name: string, url: string) => check(name, url))} failed.` }] }
+  const conflict = CONFLICT.exec(line)
+  if (conflict) return { kind: 'github', place: thread, lines: [{ what: 'conflict', text: `It conflicts with ${conflict[1]}, which moved since.` }] }
+  return undefined
+}
+
+/** A comment of the reminder, its words after it on the line. */
+const owedItem = (line: string): UiScheduledItem | undefined => (OWED.test(line) ? { kind: 'owed' } : undefined)

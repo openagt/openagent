@@ -810,7 +810,62 @@ export interface OptionPlaces {
     /** Its places in the projects `projectIds` (the one picked, or every project the module is on in). */
     list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpPlace[]>
   }
+  /**
+   * What the check of an automation of the module's printed, read into the things the chat draws, each on its own, in
+   * the scheduler's message that starts or goes on with a session of it, or that it hands one at work: github-auto-reply's
+   * `reply`, each comment and red check; Tickets' `update-tickets`, each issue that changed. The first module's that
+   * reads it; with none, the chat shows the lines as printed.
+   */
+  'chat.scheduled': {
+    /** The commands whose checks it reads, by name: `reply`. */
+    commands: readonly string[]
+    /** What the check printed, as the things it brought; none when it reads as none of them, and is shown as printed. */
+    read(printed: string, check: UiScheduledCheck): UiScheduledItem[] | undefined
+  }
 }
+
+/** Which check printed what a module reads (`chat.scheduled`), and whether the scheduler cut it. */
+export interface UiScheduledCheck {
+  /** The automation's row: its command, and the word after it when it has one (`triage quick`). */
+  row: string
+  /** The check printed more than the message holds: what the module is given ends after a whole line, and misses the rest. */
+  cut?: true
+}
+
+/** Where a thing the scheduler brought is: a pull request, an issue or a discussion by its number, or a file and its line; and its address. */
+export interface UiScheduledPlace {
+  label: string
+  url?: string
+  /** The whole path of a line comment's file, its label naming the file alone. */
+  path?: string
+}
+
+/** A line of what GitHub says of a thread: a check that failed, or a conflict. The text is Markdown, its links in it. */
+export interface UiScheduledLine {
+  what: 'check' | 'conflict'
+  text: string
+}
+
+/** One thing the scheduler's message brought, as the chat draws it ({@link OptionPlaces}' `chat.scheduled`). */
+export type UiScheduledItem =
+  /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
+  | { kind: 'words'; login: string; did: string; place: UiScheduledPlace; body: string }
+  /** A new issue: who opened it, and its title. */
+  | { kind: 'issue'; login: string; place: UiScheduledPlace; title: string }
+  /** Commits someone pushed to the agent's pull request. */
+  | { kind: 'pushed'; login: string; place: UiScheduledPlace; sha: string; headline: string; url: string }
+  /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, in one item. */
+  | { kind: 'github'; place: UiScheduledPlace; lines: UiScheduledLine[] }
+  /** An issue that changed: the issue, and its title. */
+  | { kind: 'changed'; place: UiScheduledPlace; title: string }
+  /** A pull request that merged: who merged it, when known, its title, and the titles of the tickets it closes. */
+  | { kind: 'merged'; login?: string; place: UiScheduledPlace; title: string; tickets: string[] }
+  /** The queue's entry the session works, as it is written, and how many more wait after it; `cut` when the check printed more than the message holds. */
+  | { kind: 'queued'; entry: string; more: number; cut?: true }
+  /** A list the check printed, its entries as written, under a line saying what the list is; `cut` when the check printed more than the message holds. */
+  | { kind: 'listed'; what: string; entries: string[]; cut?: true }
+  /** Words the agent was handed before and has not cleared, said again as its ended session is woken for them: no news. */
+  | { kind: 'owed' }
 
 /** A place the jump finds of a module's: a page of the module's in one project. */
 export interface UiJumpPlace {

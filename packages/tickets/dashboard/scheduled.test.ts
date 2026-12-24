@@ -1,0 +1,53 @@
+import type { RunEvent } from '@openagt/hooks'
+import type { UiScheduledCheck, UiScheduledItem } from '@openagt/ui/module'
+import { expect, test } from 'vitest'
+import { ticketsItems } from './scheduled.js'
+
+// The scheduler's texts as runs' logs have them, after the scheduler's opening sentence, which the dashboard takes off
+// before the module reads what the check printed (`chat.scheduled`), as `news` does here.
+const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
+const scheduler = { openagent: 'scheduler' as const, row: 'reply', for: 'suleimansh' }
+const driver = (event: Extract<RunEvent, { kind: 'driver' }>['event']): RunEvent => ({ kind: 'driver', event })
+const OPENING = /^The scheduler (?:starts|continues) this .*$/m
+const CUT = /\n\(cut: the check printed .*\)$/
+
+/** What the scheduler's message `e` brought, as the dashboard has the module read it. */
+function news(e: RunEvent): { items: UiScheduledItem[] } | undefined {
+  if (e.kind !== 'driver' || (e.event.type !== 'start' && e.event.type !== 'steered')) return undefined
+  const sent = e.event.type === 'steered' ? e.event.text : (e.event.found ?? e.event.prompt)
+  const opening = OPENING.exec(sent)
+  const printed = opening ? sent.slice(opening.index + opening[0].length) : sent
+  const by = e.event.by
+  const row = by !== undefined && 'openagent' in by ? (by as { row: string }).row : ''
+  const cut = CUT.test(printed)
+  const check: UiScheduledCheck = { row, ...(cut ? { cut: true as const } : {}) }
+  const items = ticketsItems(cut ? printed.replace(CUT, '') : printed, check)
+  return items !== undefined && items.length > 0 ? { items } : undefined
+}
+
+test("update-tickets' check: an issue that changed, a pull request that merged, who merged it, and the tickets it closes by their titles", () => {
+  const found = [
+    FOUND,
+    'An issue changed: #2637, "Frontend deploy sync" (https://github.com/o/r/issues/2637).',
+    'A pull request merged: #2650, "An open page stays put" (https://github.com/o/r/pull/2650), merged by @suleimansh.',
+    '- It closes the ticket "Frontend deploy sync" (tickets/2026-12-09_frontend-deploy-sync.md).',
+    'A pull request merged: #2652, "By a bot" (https://github.com/o/r/pull/2652).',
+    '- It closes the ticket "2026-12-01_gone.md" (tickets/2026-12-01_gone.md).',
+  ].join('\n')
+  expect(news(driver({ type: 'start', prompt: '/update-tickets', found, by: { openagent: 'scheduler', row: 'update-tickets' } }))?.items).toEqual([
+    { kind: 'changed', place: { label: 'issue #2637', url: 'https://github.com/o/r/issues/2637' }, title: 'Frontend deploy sync' },
+    { kind: 'merged', login: 'suleimansh', place: { label: 'PR #2650', url: 'https://github.com/o/r/pull/2650' }, title: 'An open page stays put', tickets: ['Frontend deploy sync'] },
+    { kind: 'merged', place: { label: 'PR #2652', url: 'https://github.com/o/r/pull/2652' }, title: 'By a bot', tickets: ['2026-12-01_gone.md'] },
+  ])
+})
+
+test("another automation's check that prints a list of texts: what the list is, by its row, then every entry; a list cut short says so", () => {
+  const of = (printed: string, row: string) => news(driver({ type: 'start', prompt: `/${row}`, found: `${FOUND}\n${printed}`, by: { openagent: 'scheduler', row } }))?.items
+  expect(of('[\n  "tickets/2026-12-20_safe-repo-list-emojis.md"\n]', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/2026-12-20_safe-repo-list-emojis.md'] }])
+  expect(of('["tickets/a.md", "tickets/b.md"]', 'triage quick')).toEqual([{ kind: 'listed', what: 'Quick wins and settled work to queue', entries: ['tickets/a.md', 'tickets/b.md'] }])
+  expect(of('["tickets/a.md"]', 'triage consensual')).toEqual([{ kind: 'listed', what: 'Consensual work to queue', entries: ['tickets/a.md'] }])
+  expect(of('[\n  "tickets/a.md",\n  "tickets/b.md",\n(cut: the check printed 9000 characters, these are the first 30; it asked what is new since 2026-12-20T10:00:00Z)', 'plan-tickets')).toEqual([{ kind: 'listed', what: 'Tickets that need a plan', entries: ['tickets/a.md', 'tickets/b.md'], cut: true }])
+  // No list of texts reads as the news it says, else as it was sent.
+  expect(of('[{"file":"a.md"}]', 'plan-tickets')).toBeUndefined()
+  expect(of('[]', 'plan-tickets')).toBeUndefined()
+})

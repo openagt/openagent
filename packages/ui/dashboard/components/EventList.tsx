@@ -2,7 +2,7 @@ import type { By, QuestionAnswered, RunEvent } from '@openagt/hooks'
 import { answeredQuestion, STOPPED_ACT } from '@openagt/hooks'
 import { foldScreenRows, formatRunEvent, isPerson, isPrompt, type LogWindow } from '../../src/client.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
-import { schedulerCommand, schedulerNews, schedulerPrinted } from '../lib/scheduler-message.js'
+import { schedulerCommand, schedulerNews, schedulerPrinted, type ScheduledReader } from '../lib/scheduler-message.js'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentStarts, subagentSteps, subagentWait } from '../lib/subagents.js'
 import { rowWords, type RowWords } from '../lib/row-words.js'
@@ -17,7 +17,7 @@ import { lastTurnEnded, stoppedWork, turnFolds, turnParts, turnWork, type TurnFo
 import { usePreferences } from '../lib/preferences.js'
 import { SubagentSteps } from './SubagentLine.js'
 import { answeredElsewhere, BackgroundLine, CallCards, Dots, LiveRow, ModuleMessage, StepPictureViewer, ToolCalls } from './ToolCalls.js'
-import { useViewsAt } from './Places.js'
+import { useOptionsAt, useViewsAt } from './Places.js'
 import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { PromptRail } from './PromptRail.js'
 import { railItems } from '../lib/prompt-rail.js'
@@ -127,6 +127,8 @@ interface ChatOfRows {
   acted: ReturnType<typeof whoActed>
   /** Who acted, when that is someone else than the session's person. */
   byOther: (by: By | undefined) => By | undefined
+  /** The modules that read what their automations' checks printed, for the scheduler's messages (`chat.scheduled`). */
+  scheduled: readonly ScheduledReader[]
   /** Where OpenAgent stopped the session to restart, by the row that shows its card (`restart-stop.ts`). */
   restarts: ReadonlyMap<RunEvent, RestartStop>
   /** What a screen's row opens: a live one's pane. */
@@ -149,7 +151,7 @@ function RowBody({ e, message, own, answer, answeredHere, footer, cards, steps, 
   if (answer) return <Answer {...answer} sent={sent} from={byOther(sentBy(e))} />
   if (answeredHere) return <Answer {...answeredHere} />
   if (own && message !== null) {
-    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
+    if (fromScheduler(e)) return <SchedulerMessage news={schedulerNews(e, chat.scheduled)} text={schedulerPrinted(e) ?? message} sent={sent} command={schedulerCommand(e)} projectId={chat.projectId} at={e.at} started={e === acted.scheduled} />
     return (
       <ModuleMessage text={message} at={e.at}>
         <Prompt text={message} at={e.at} sent={sent} attachments={e.kind === 'driver' && (e.event.type === 'start' || e.event.type === 'steered') ? attachmentsOf(e.event) : undefined} fresh={e === chat.sendingRow} from={byOther(sentBy(e))} />
@@ -469,6 +471,8 @@ export function EventList({
   // `answered`: a comment on a design, in its thread): what the agent said last in that part of the
   // turn says it again, and goes behind the part's line. Judged by the commands the part ran.
   const messageViews = useViewsAt('chat.message', projectId)
+  const scheduledOptions = useOptionsAt('chat.scheduled', projectId)
+  const scheduled = useMemo(() => scheduledOptions.map(({ option }) => option), [scheduledOptions])
   const saidElsewhere = new Set<RunEvent>()
   {
     let opener: { text: string; part: number } | undefined
@@ -583,6 +587,7 @@ export function EventList({
     sendingRow,
     acted,
     byOther,
+    scheduled,
     restarts: restarts.stops,
     openScreen: e => (onOpenScreen && screenRows.live.has(e) ? onOpenScreen : undefined),
     contexts,
