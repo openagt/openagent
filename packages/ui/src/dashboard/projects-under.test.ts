@@ -15,8 +15,8 @@ test("a session is under each project it has a copy of, found by the folder the 
   assert.deepEqual(projectsUnder(undefined, projects), [])
   const [listed, alone] = withProjectsUnder(
     [
-      { id: 's1', status: 'done', startedAt: '2026-11-24T00:00:00.000Z', updatedAt: '2026-11-24T00:00:00.000Z', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } },
-      { id: 's2', status: 'done', startedAt: '2026-11-24T00:00:00.000Z', updatedAt: '2026-11-24T00:00:00.000Z' },
+      { id: 's1', status: 'done', startedAt: '2026-11-24T00:00:00.000Z', promptedAt: '2026-11-24T00:00:00.000Z', updatedAt: '2026-11-24T00:00:00.000Z', options: { 'git-branches': { repos: [{ name: 'blog', from: '/w/blog' }] } } },
+      { id: 's2', status: 'done', startedAt: '2026-11-24T00:00:00.000Z', promptedAt: '2026-11-24T00:00:00.000Z', updatedAt: '2026-11-24T00:00:00.000Z' },
     ],
     projects,
   )

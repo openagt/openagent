@@ -141,7 +141,7 @@ function DrawnRow({
   /** When the sessions come from several projects, which one this is: the row's hover says it. */
   project?: string | undefined
   subtitle: string
-  /** How long ago it started, in a word ("2m"), at the row's end: the order the list is in by default. */
+  /** How long ago the date the list is ordered by was, its last prompt by default, in a word ("2m"), at the row's end. */
   age: string
   /** The agent that ran it, so the row can show whose session it was. */
   driver?: string | undefined
@@ -278,7 +278,7 @@ function DrawnRow({
               <left.Icon className="size-3 text-muted-foreground" />
             </RowMark>
           )}
-        {/* When it started, in a word: the list's own order, read down the rows' end. */}
+        {/* How long ago the date the list is ordered by was, in a word, read down the rows' end. */}
         <span aria-hidden className={AGE_WORD}>
           {age}
         </span>

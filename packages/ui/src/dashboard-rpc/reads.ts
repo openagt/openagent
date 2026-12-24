@@ -189,12 +189,12 @@ export function onOverview(): Promise<Overview> {
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
-/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), newest first, for the home rail: the newest `limit`, every one at work, and the ones the person pinned (`pinned`, by id). */
+/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), the last prompted first, for the home rail: the first `limit`, every one at work, and the ones the person pinned (`pinned`, by id). */
 export async function onRecentAgents(limit: number, pinned: string[] = []): Promise<RecentAgent[]> {
   return pooledRuns(limit, pinned)
 }
 
-/** Every run of every project and the sessions with no project, newest first, each in the few fields the jump finds it by and marks it with. */
+/** Every run of every project and the sessions with no project, the last prompted first, each in the few fields the jump finds it by and marks it with. */
 export async function onAllAgents(): Promise<FoundAgent[]> {
   return (await pooledRuns()).map(({ projectId, projectName, agent: { id, status, title, intent, branch, pr, prTitle, startedAt } }) => ({
     projectId,
@@ -203,7 +203,7 @@ export async function onAllAgents(): Promise<FoundAgent[]> {
   }))
 }
 
-/** The runs of every project, as each project's own list shows them: the newest `limit` every one at work and the `pinned` ones, or all of them. */
+/** The runs of every project, as each project's own list shows them: the `limit` last prompted, every one at work and the `pinned` ones, or all of them. */
 async function pooledRuns(limit?: number, pinned: string[] = []): Promise<RecentAgent[]> {
   return withProjects(projects =>
     buildRecentAgents(

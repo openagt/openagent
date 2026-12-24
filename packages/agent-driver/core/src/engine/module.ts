@@ -210,7 +210,8 @@ function carried(marked: RunCard | undefined, card: RunCard): RunCard {
 async function reopenedCard(leg: Leg, workspace: string, earlier: EarlierLeg, branchMadeAgain: boolean): Promise<RunCard> {
   const { here, mark } = leg
   await takeInbox(inboxPath(workspace))
-  const running: RunCard = { ...leg.card, status: 'running', turnStartedAt: here.clock(), caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
+  const now = here.clock()
+  const running: RunCard = { ...leg.card, status: 'running', turnStartedAt: now, promptedAt: now, caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
   delete running.endedAt
   // A level taken away by this resume is no longer the run's, for its readers either.
   if (mark.publish === undefined) delete running.caller?.['publish']

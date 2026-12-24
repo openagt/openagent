@@ -4,7 +4,7 @@ import { createElement, useContext, useEffect } from 'react'
 import { inPlace } from '@openagt/util-ui-elements'
 import { openMenu } from '@openagt/util-ui-elements/testing'
 import { phoneScreen } from './test-utils.js'
-import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, useSessions, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiSessionsProps, type UiView } from './module/index.js'
+import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, useSessions, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { HostServicesContext } from './lib/host-services.js'
 
@@ -129,8 +129,9 @@ function WaitingCard() {
 }
 
 /** The sidebar's list of sessions, as the logs module's (tested there): the shell's one read of them, the pinned ones over the others, a row each, saying what waits on it. */
-function SessionList({ open, hrefOf, onOpen }: UiSessionsProps) {
-  const { sessions } = useSessions()
+function SessionList() {
+  const { sessions, open } = useSessions()
+  const { agentHref, openAgent } = useModuleHost()
   const pins = usePinnedRuns()
   const waiting = useWaiting().all.items
   const part = (name: string, rows: typeof sessions) => (
@@ -139,10 +140,10 @@ function SessionList({ open, hrefOf, onOpen }: UiSessionsProps) {
         {rows.map(({ projectId, agent }) => (
           <li key={agent.id}>
             <a
-              href={hrefOf(projectId, agent.id)}
+              href={agentHref(projectId, agent.id)}
               aria-label={`${agentLabel(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
               aria-current={open?.agentId === agent.id ? 'page' : undefined}
-              onClick={inPlace(() => onOpen(projectId, agent.id))}
+              onClick={inPlace(() => openAgent(projectId, agent.id))}
             >
               {agentLabel(agent)}
             </a>
@@ -162,7 +163,7 @@ function SessionList({ open, hrefOf, onOpen }: UiSessionsProps) {
 }
 
 /** Its module, on in both projects of these tests and in the sessions with none. */
-const SESSION_LIST = { package: '@acme/sessions', url: moduleModule('__sessionList', { place: 'app.sessions', id: 'sessions', View: SessionList }), projects: ['app-abc', 'site-def'], sessions: true }
+const SESSION_LIST = { package: '@acme/sessions', url: moduleModule('__sessionList', { place: 'app.sidebar', id: 'sessions', View: SessionList }), projects: ['app-abc', 'site-def'], sessions: true }
 
 function answerShell(brought: unknown[]): void {
   const modules = [...brought, SESSION_LIST]

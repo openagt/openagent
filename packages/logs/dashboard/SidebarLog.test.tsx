@@ -1,4 +1,3 @@
-import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ScrollArea } from '@openagt/util-ui-elements'
@@ -51,7 +50,7 @@ afterEach(() => {
   updatePreferences.mockReset()
 })
 
-type Starting = ComponentProps<typeof SidebarLog>['starting']
+type Starting = SessionsRead['starting']
 
 /** The list as the shell draws it: the sessions of the project `scope` (`agents`), or every project's (`recentAgents`), with what waits on the person. */
 function List({
@@ -81,11 +80,11 @@ function List({
 }) {
   const sessions = scope === null ? (recentAgents ?? []) : agents.map(one => (one.under ? { projectId: 'session', projectName: '', agent: one } : { projectId: scope, projectName: scope, agent: one }))
   return (
-    <ModuleHostContext.Provider value={host}>
+    <ModuleHostContext.Provider value={{ ...host, openAgent: onOpen, agentHref: (inProject, id) => `/${inProject}/${id}` }}>
       <WaitingContext.Provider value={{ items: waiting, state: 'fresh', all: { items: waiting, whole: [] } }}>
-        <SessionsContext.Provider value={{ projectId: scope, sessions, state, reach: Infinity, readTo }}>
+        <SessionsContext.Provider value={{ projectId: scope, sessions, state, reach: Infinity, readTo, deleted: onDeleted, starting, open: projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null }}>
           <ScrollArea>
-            <SidebarLog open={projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null} starting={starting} hrefOf={(inProject, id) => `/${inProject}/${id}`} onOpen={onOpen} onDeleted={onDeleted} />
+            <SidebarLog />
           </ScrollArea>
         </SessionsContext.Provider>
       </WaitingContext.Provider>
@@ -93,11 +92,14 @@ function List({
   )
 }
 
+/** A run, prompted once, as it started, unless said otherwise. */
 function agent(over: Partial<AgentMeta> = {}): AgentMeta {
+  const startedAt = over.startedAt ?? '2026-07-19T16:05:44.756Z'
   return {
     status: 'running',
     id: 'run-1',
-    startedAt: '2026-07-19T16:05:44.756Z',
+    startedAt,
+    promptedAt: startedAt,
     updatedAt: '2026-07-19T16:06:21.000Z',
     intent: "replace 'Hello, world!' with 'Welcome!'",
     ...over,
@@ -133,6 +135,7 @@ describe('what waits on the person', () => {
 
   test('cut by state, one that waits on its question stands with what works, not with what is done, and no line says "Waiting on human"', () => {
     const agents = [agent({ id: 'a', title: 'Asks', status: 'waiting' }), agent({ id: 'b', title: 'Works' }), agent({ id: 'c', title: 'Ended', status: 'done' })]
+    preferences.current = { recentsGroup: 'state' }
     render(<List projectId="p1" scope="p1" agents={agents} />)
     expect([...document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')].map(line => line.textContent)).toEqual(['Working', 'Done'])
     expect(namesIn('log')).toEqual(['Works', 'Asks', 'Ended'])
@@ -630,30 +633,37 @@ describe('a log read ahead', () => {
 })
 
 describe('the order and the cut of the list', () => {
-  test('the list is in the order picked beside "Log": by creation unless picked otherwise, whatever order it was given in', async () => {
+  test('the list is in the order picked beside "Log": by the last prompt, in one list, unless picked otherwise', async () => {
     const agents = [
       // The server lists a run that holds a checkout first: an old one just answered.
       agent({ id: 'old', status: 'waiting', startedAt: '2026-10-18T10:00:00Z', updatedAt: '2026-10-20T09:00:00Z', title: 'Old question' }),
       agent({ id: 'new', status: 'done', startedAt: '2026-10-20T08:00:00Z', updatedAt: '2026-10-20T08:01:00Z', title: 'New work' }),
+      // Started first of all, and prompted last.
+      agent({ id: 'again', status: 'running', startedAt: '2026-10-17T08:00:00Z', promptedAt: '2026-10-20T08:30:00Z', updatedAt: '2026-10-17T08:00:00Z', title: 'Prompted again' }),
     ]
     const names = () => screen.getAllByRole('link', { name: / · / }).map(row => row.getAttribute('aria-label')!.split(' · ')[0])
-    preferences.current = { recentsGroup: 'none' }
     render(<List projectId="p1" scope="p1" agents={agents} selectedAgentId={null} />)
-    expect(names()).toEqual(['New work', 'Old question'])
+    expect(names()).toEqual(['Prompted again', 'New work', 'Old question'])
+    expect(document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')).toHaveLength(0)
     cleanup()
-    preferences.current = { recentsGroup: 'none', recentsSort: 'updated' }
+    preferences.current = { recentsSort: 'created' }
     render(<List projectId="p1" scope="p1" agents={agents} selectedAgentId={null} />)
-    expect(names()).toEqual(['Old question', 'New work'])
+    expect(names()).toEqual(['New work', 'Old question', 'Prompted again'])
+    cleanup()
+    preferences.current = { recentsSort: 'updated' }
+    render(<List projectId="p1" scope="p1" agents={agents} selectedAgentId={null} />)
+    expect(names()).toEqual(['Old question', 'New work', 'Prompted again'])
     await openMenu(screen.getByRole('button', { name: 'Sort and view' }))
     // The pick is said as a radio's, checked or not, not only drawn.
     expect((await screen.findAllByRole('menuitemradio')).map(item => [item.textContent, item.getAttribute('aria-checked')])).toEqual([
+      ['Last prompt', 'false'],
       ['Date created', 'false'],
       ['Last updated', 'true'],
       ['Name', 'false'],
       // One project's list has no projects to cut it by.
+      ['Nothing', 'true'],
       ['State', 'false'],
       ['Day', 'false'],
-      ['Nothing', 'true'],
     ])
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Name' }))
     expect(updatePreferences).toHaveBeenCalledWith({ recentsSort: 'name' })
@@ -677,7 +687,7 @@ describe('the order and the cut of the list', () => {
     expect(updatePreferences).toHaveBeenCalledWith({ recentsGroup: 'none' })
   })
 
-  test('cut by project, each project\'s runs stand under its line, those with no project under "No project"; cut by day, under the day they started', () => {
+  test('cut by project, each project\'s runs stand under its line, those with no project under "No project"; cut by day, under the day they were last prompted', () => {
     // A second apart, so the two of today are in a known order whatever the hour.
     const at = (daysAgo: number, secondsAgo = 0) => new Date(Date.now() - daysAgo * 86_400_000 - secondsAgo * 1000).toISOString()
     const recentAgents = [
@@ -686,7 +696,8 @@ describe('the order and the cut of the list', () => {
       { projectId: 'p1', projectName: 'shop', agent: agent({ id: 'c', status: 'done', title: 'Login', startedAt: at(1) }) },
     ]
     const lines = () => [...document.querySelector('[data-rail-part="log"] ul')!.children].map(item => (item.getAttribute('role') === 'presentation' ? `— ${item.textContent}` : item.firstElementChild!.getAttribute('aria-label')!.split(' · ')[0]))
-    // Cut by state until picked otherwise: what works over what is done.
+    // By state: what works over what is done.
+    preferences.current = { recentsGroup: 'state' }
     const working = recentAgents.map(one => (one.agent.id === 'c' ? { ...one, agent: { ...one.agent, status: 'running' as const } } : one))
     render(<List recentAgents={working} selectedAgentId={null} />)
     expect(lines()).toEqual(['— Working', 'Login', '— Done', 'Cart', 'Chat'])
@@ -900,6 +911,7 @@ describe('the Log a page at a time (#2980)', () => {
   })
 
   test('cut into groups, the 25 are counted across them in the order shown', () => {
+    preferences.current = { recentsGroup: 'state' }
     render(rail({ agents: runs(60, at => (at >= 40 ? { status: 'running' } : {})) }))
     expect(names()).toEqual([...first(60).slice(40), ...first(5)])
   })

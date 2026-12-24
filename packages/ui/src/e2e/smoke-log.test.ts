@@ -13,7 +13,10 @@ const { demo, flow, start, runIn } = smoke()
 
 const RUNS = 90
 
-/** Record that many ended runs in the demo's project, a minute apart: `Run 0` the newest. */
+/** The run prompted again after every other one had started. */
+const AGAIN = 60
+
+/** Record that many ended runs in the demo's project, a minute apart: `Run 0` the newest, and one of the older ones ({@link AGAIN}) prompted last. */
 async function recordRuns(to: Demo): Promise<void> {
   const home = process.env.XDG_CONFIG_HOME
   // Where the demo's dashboard keeps its records: its own home's.
@@ -21,7 +24,7 @@ async function recordRuns(to: Demo): Promise<void> {
   try {
     for (let at = 0; at < RUNS; at++) {
       const startedAt = new Date(Date.UTC(2026, 6, 19, 10) - at * 60_000).toISOString()
-      const card = { id: startedAt.replaceAll(/[:.]/g, '-'), startedAt, endedAt: startedAt, status: 'done', intent: `prompt ${at}`, title: `Run ${at}` }
+      const card = { id: startedAt.replaceAll(/[:.]/g, '-'), startedAt, promptedAt: at === AGAIN ? '2026-07-19T11:00:00.000Z' : startedAt, endedAt: startedAt, status: 'done', intent: `prompt ${at}`, title: `Run ${at}` }
       const written = await writeRun(to.project.cwd, card as Parameters<typeof writeRun>[1], [{ kind: 'ended', status: 'done' }])
       assert.ok(written.ok, `run ${at} is recorded`)
     }
@@ -72,7 +75,7 @@ test("the sidebar's Log shows its last 25 runs, and 25 more each time it is scro
 /** The addresses of the runs a list links to, once it is scrolled until it has `count` of them; no more come after. */
 async function linked(page: Page, list: string, count: number): Promise<string[]> {
   const runs = () => page.evaluate<string[]>(`[...new Set([...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('href')).filter(href => /T\\d\\d-\\d\\d-\\d\\d-\\d{3}Z(\\?all)?$/.test(href)))].sort()`)
-  for (let tries = 0; tries < 100 && (await runs()).length < count; tries++) {
+  for (let tries = 0; tries < 300 && (await runs()).length < count; tries++) {
     await page.evaluate(`document.querySelector('${list} [data-log-end]')?.scrollIntoView()`)
     await page.waitForTimeout(100)
   }
@@ -90,6 +93,11 @@ test('the Logs page lists the runs of the sidebar\'s Log, one project\'s and eve
       const inLog = await linked(page, '[data-rail-part="log"]', RUNS + 1)
       assert.equal(inLog.length, RUNS + 1, 'the Log has every run')
       assert.deepEqual(await linked(page, 'main', RUNS + 1), inLog, all ? "every project's" : "the project's")
+      // The run just started, then the old one prompted again, then the newest of the others.
+      for (const list of ['[data-rail-part="log"]', 'main']) {
+        const names = await page.evaluate<string[]>(`[...document.querySelectorAll('${list} a[href]')].map(link => link.getAttribute('aria-label') ?? link.textContent)`)
+        assert.deepEqual(names.flatMap(name => /^(ask which|Run \d+)/.exec(name)?.[0] ?? []).slice(0, 3), ['ask which', `Run ${AGAIN}`, 'Run 0'], list)
+      }
       assert.equal(await page.locator('[data-slot="sidebar"]').getByText('Waiting on human').count(), 0)
       for (const list of ['[data-rail-part="log"]', 'main']) assert.equal(await page.locator(`${list} [aria-label="Needs answer"], ${list} :text-is("Needs answer")`).count() > 0, true, `${list} marks what waits`)
     }
