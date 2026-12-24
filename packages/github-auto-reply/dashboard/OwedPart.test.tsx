@@ -4,7 +4,7 @@ import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import { OwedPart } from './OwedPart.js'
 
-// What a session's run owes on GitHub, as a part of its Activity panel (`chat.activity`).
+// What a session's run owes on GitHub, as a part of its Activity panel (`chat.part` at `activity`).
 
 afterEach(() => {
   cleanup()

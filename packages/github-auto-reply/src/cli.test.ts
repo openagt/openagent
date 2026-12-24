@@ -51,27 +51,30 @@ test('replies asks GitHub as the account the run was given, and a GitHub that ca
   }
 })
 
-test('issues lists the open issues opened since --since, as the account the run was given: [{ for, text }]; no --since is a usage error, a GitHub that cannot answer a git-host-failed refusal', async () => {
+test('replies --since lists the new issues an agent answers too, after the calls, as the account the run was given: one row answers both (#3024); with no --since, none is looked for', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-issues-'))
   try {
-    assert.equal((await run(dir, ['issues'])).code, 2)
     const asked: { args: string[]; env: Record<string, string> | undefined }[] = []
     const issue = (number: number, createdAt: string) => ({ number, title: `Issue ${number}`, url: `https://github.com/o/r/issues/${number}`, createdAt, body: 'It breaks.', author: { login: 'dani' }, authorAssociation: 'COLLABORATOR', comments: { nodes: [] } })
+    const issues = { data: { repository: { issues: { nodes: [issue(9, '2026-10-09T10:05:00Z'), issue(8, '2026-10-09T09:00:00Z')] } } } }
     const gh: GhRunner = async (args, _cwd, env) => {
       asked.push({ args, env })
-      return JSON.stringify({ data: { repository: { issues: { nodes: [issue(9, '2026-10-09T10:05:00Z'), issue(8, '2026-10-09T09:00:00Z')] } } } })
+      if (args.includes('-i')) return 'HTTP/2.0 200 OK\n\n[]'
+      if (args[1] !== 'graphql') return '[]'
+      return JSON.stringify(args.some(arg => arg.includes('issues(states: OPEN, first: 20')) ? issues : { data: { repository: {} } })
     }
-    const listed = await run(dir, ['issues', '--since', '2026-10-09T10:00:00Z'], { gh })
+    const listed = await run(dir, ['replies', '--since', '2026-10-09T10:00:00Z'], { gh })
     assert.deepEqual([listed.code, listed.out], [0, [{ for: 'https://github.com/o/r/issues/9', text: 'A new issue: #9, "Issue 9" (https://github.com/o/r/issues/9), opened by @dani, who can write to the project.', by: 'dani', guest: true }]])
-    assert.equal(asked[0]?.env?.['GH_CONFIG_DIR'], IN_A_RUN.GH_CONFIG_DIR, 'as the run’s account, never the person’s gh')
-    const failed = await run(dir, ['issues', '--since', '2026-10-09T10:00:00Z'], { gh: async () => { throw new Error('gh: not logged in') } })
-    assert.deepEqual([failed.code, failed.out], [1, { ok: false, reason: 'git-host-failed', detail: 'gh: not logged in' }])
+    assert.ok(asked.length > 0 && asked.every(one => one.env?.['GH_CONFIG_DIR'] === IN_A_RUN.GH_CONFIG_DIR), 'as the run’s account, never the person’s gh')
+    asked.length = 0
+    assert.deepEqual((await run(dir, ['replies'], { gh })).out, [])
+    assert.ok(!asked.some(one => one.args.some(arg => arg.includes('issues(states: OPEN, first: 20'))))
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
-test('answering lists the issues an answer-issue run is answering now, and answered the ones one answered, from the project\'s run records: none in a project with no runs', async () => {
+test('answering lists the issues a run is answering now, and answered the ones one answered, from the project\'s run records: none in a project with no runs', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'auto-reply-answering-'))
   try {
     const listed = await run(dir, ['answering'])

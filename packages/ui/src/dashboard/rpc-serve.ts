@@ -89,7 +89,7 @@ export function moduleCallOf(path: string): { pkg: string; name: string } | unde
 
 /**
  * The most a call's body may be, so a bad caller cannot make the daemon buffer without limit: room
- * for an image a module keeps, sent whole as base64 (`composer.images`), a third more than its bytes.
+ * for an image a module keeps, sent whole as base64 (`composer.attachments`), a third more than its bytes.
  */
 const BODY_LIMIT = 6 * 1024 * 1024
 

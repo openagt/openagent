@@ -227,7 +227,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     steer: thenListedAnew(async (run, line) => {
       if (line.kind === 'message') await refuseAttachments(line)
       const dir = placeOf(run.project)
-      const said = await intoInbox(dir, run.id, line, here, isAlive)
+      const said = await intoInbox(dir, run.id, [line], here, isAlive)
       // No process of the run works: the line waits, and a resume sends it.
       await waitFor(dir, run.id, said === 'taken' ? [] : said === 'idle' ? [line] : said.left, deps.spawnResume)
     }),
@@ -297,7 +297,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return runEvents(placeOf(run.project), run.id, signal)
     },
 
-    skillFile: file => readSkillFile(file),
+    kept: name => readSkillFile(name),
   }
 }
 
@@ -384,15 +384,15 @@ async function workingHere(dir: string, id: string, here: string, isAlive: (pid:
 }
 
 /**
- * Put `line` in the inbox of the run `id` of `dir` while a process of it works on `here`: `taken`
- * once it is there and the process still works; `idle` when none works, and nothing was written.
- * A run that ended while the line was on its way left it in an inbox nobody reads: what is there
+ * Put `lines` in the inbox of the run `id` of `dir` while a process of it works on `here`: `taken`
+ * once they are there and the process still works; `idle` when none works, and nothing was written.
+ * A run that ended while they were on their way left them in an inbox nobody reads: what is there
  * is taken back, `left`, for the caller to have wait for the run's next leg.
  */
-async function intoInbox(dir: string, id: string, line: InboxLine, here: string, isAlive: (pid: number) => boolean): Promise<'taken' | 'idle' | { left: InboxLine[] }> {
+async function intoInbox(dir: string, id: string, lines: readonly InboxLine[], here: string, isAlive: (pid: number) => boolean): Promise<'taken' | 'idle' | { left: InboxLine[] }> {
   if (!(await workingHere(dir, id, here, isAlive))) return 'idle'
   const inbox = inboxPath(await checkoutOf(dir, id))
-  await appendInbox(inbox, line)
+  for (const line of lines) await appendInbox(inbox, line)
   if (await workingHere(dir, id, here, isAlive)) return 'taken'
   return { left: await takeInbox(inbox) }
 }
@@ -411,14 +411,17 @@ async function waitFor(dir: string, id: string, lines: readonly InboxLine[], spa
 /**
  * Hand a message to the run `id` of `dir` while a process of it works on this computer, as a person's
  * Enter does: its agent reads it at its next step, in the turn under way (one the agent cannot take
- * now waits for the turn's end, and goes as the next prompt). Whether its inbox has it. When none
- * works, nothing is said to the run: what goes on with an ended run is its caller's. A run that ended
- * as the message came never gets it; whatever came with it waits for the run's next leg, as a person's does.
+ * now waits for the turn's end, and goes as the next prompt). With `now`, a command the agent waits
+ * on does not hold the message, as with a person's Send now: it goes on in the background. Whether
+ * its inbox has it. When none works, nothing is said to the run: what goes on with an ended run is
+ * its caller's. A run that ended as the message came never gets it; whatever came with it waits for
+ * the run's next leg, as a person's does.
  */
-export async function handWhileWorking(dir: string, id: string, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, deps: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> = {}): Promise<boolean> {
-  const said = await intoInbox(dir, id, message, deps.host ?? hostname(), deps.isAlive ?? isPidAlive)
+export async function handWhileWorking(dir: string, id: string, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, { now = false, ...deps }: Pick<LocalHostDeps, 'isAlive' | 'host' | 'spawnResume'> & { now?: boolean } = {}): Promise<boolean> {
+  const said = await intoInbox(dir, id, [message, ...(now ? [{ kind: 'now' as const }] : [])], deps.host ?? hostname(), deps.isAlive ?? isPidAlive)
   if (said === 'taken') return true
-  if (said !== 'idle') await waitFor(dir, id, said.left.filter(line => !(line.kind === 'message' && line.id === message.id)), deps.spawnResume)
+  // A Send now acts on a turn that runs: with none, it is done.
+  if (said !== 'idle') await waitFor(dir, id, said.left.filter(line => line.kind !== 'now' && !(line.kind === 'message' && line.id === message.id)), deps.spawnResume)
   return false
 }
 

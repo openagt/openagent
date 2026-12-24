@@ -10,7 +10,7 @@ import { PICKED_PROFILE, PROFILES } from '@openagt/hooks'
 import { rpcKind, type ModuleOn } from '@openagt/hooks/rpc'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS } from './installed.js'
-import { commands, installedSkills, installSkill, removeSkill, skillChoices, skillStanding, switchSkill, updateSkill } from './server.js'
+import { commands, installedSkills, installSkill, projectInstalled, removeSkill, skillChoices, skillStanding, switchSkill, updateSkill } from './server.js'
 import { commitFiles, skillsRepo } from './test-repo.js'
 
 // What the gear's Skills line picks from, and the commands the message box offers, as skills'
@@ -50,7 +50,7 @@ const MODULES: ModuleOn[] = [
 ]
 
 test('the reads only read; installing, updating, removing and switching act', () => {
-  for (const fn of [skillChoices, commands, installedSkills, skillStanding]) assert.equal(rpcKind(fn), 'read')
+  for (const fn of [skillChoices, commands, installedSkills, projectInstalled, skillStanding]) assert.equal(rpcKind(fn), 'read')
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
@@ -100,10 +100,25 @@ test("the skills installed on the computer, each with its default, are among wha
   await settings.set(INSTALLED_SKILLS, [style, notes])
   const host = rpcHost({ settings, project: async () => undefined })
   assert.deepEqual((await skillChoices(host, {})).installed, [{ name: 'style', on: true }, { name: 'notes', on: false }])
-  assert.deepEqual(await installedSkills(host, {}), { skills: [style, notes] })
+  assert.deepEqual(await installedSkills(host, {}), { skills: [{ ...style, differs: [] }, { ...notes, differs: [] }] })
   assert.deepEqual(await switchSkill(host, { name: 'notes', on: true }), { ok: true })
   assert.deepEqual(await switchSkill(host, { name: 'notes', on: 'yes' }), { ok: false, error: 'Name an installed skill, and say on or off.' })
   assert.equal((await settings.get(INSTALLED_SKILLS))[1]!.on, true)
+})
+
+test("switched in a project, an installed skill is the project's: its Skills tab and its Skills line have it, and Settings › Skills names the project (#3062)", async () => {
+  const settings = memorySettings()
+  const notes = { name: 'notes', description: 'Notes.', on: false, at: '2026-12-18T12:00:00.000Z' }
+  await settings.set(INSTALLED_SKILLS, [notes])
+  const shop = { id: 'shop', name: 'shop', dir: '/work/shop' }
+  const site = { id: 'site', name: 'site', dir: '/work/site' }
+  const at = (project?: typeof shop) => rpcHost({ settings, projects: async () => [shop, site], project: async () => project })
+  assert.deepEqual(await switchSkill(at(shop), { name: 'notes', on: true }), { ok: true })
+  assert.deepEqual(await installedSkills(at(), {}), { skills: [{ ...notes, differs: ['shop'] }] })
+  assert.deepEqual(await projectInstalled(at(shop), {}), { skills: [{ ...notes, on: true, everywhere: false }] })
+  assert.deepEqual(await projectInstalled(at(site), {}), { skills: [{ ...notes, on: false, everywhere: false }] })
+  assert.deepEqual((await skillChoices(at(shop), {})).installed, [{ name: 'notes', on: true }])
+  assert.deepEqual((await skillChoices(at(), {})).installed, [{ name: 'notes', on: false }], 'a session with no project, and a profile for any, have every project\'s')
 })
 
 test("installing takes no name of OpenAgent's own skills, a module's on or off or the branches skill, and asks whether every agent gets it", async () => {

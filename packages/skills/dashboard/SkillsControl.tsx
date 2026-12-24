@@ -35,7 +35,7 @@ import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js
 // ticked, tickable off: the run goes without it, so it gets none of its skills nor its steps; then
 // the skills installed on the computer, each ticked as it is on, tickable on and off (#2847); then
 // the project's own skills, all, none or each; all as the profile in force has them until a pick
-// here, an installed skill the profile names none of as its own default. Then the project's
+// here, an installed skill the profile names none of as its project has it. Then the project's
 // plugins and the skills in Settings. The picks are the run's options (`plugins.without`,
 // `skills.installed`, `skills.project`), which its record keeps, so a resume applies them again. In
 // the launcher they are the next run's alone: the run after starts from its profile's again. In a

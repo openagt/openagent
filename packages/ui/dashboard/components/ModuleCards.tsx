@@ -42,6 +42,8 @@ export function useModuleCards(projects: ProjectSummary[], all = false): Overvie
   // The first card that says it is of what needs the person is the one.
   let needsYouTaken = false
   const cards = views['overview.card'].flatMap((view): OverviewCard[] => {
+    // A notice stands under the card of what needs the person, and is none of the layout's.
+    if (view.notice) return []
     const View = view.View
     // A view of this computer's is about the computer: it is on every Overview, given every project shown.
     // So is a view of every project on the Overview of all: what it counts is each one's, whether its package is on there or not.
@@ -94,12 +96,13 @@ export function useModuleCards(projects: ProjectSummary[], all = false): Overvie
   return [...cards, ...held]
 }
 
-/** The modules' notices (`overview.notice`), each in its slot, given the projects shown that have its package: news of this computer, such as a coding agent's newer version. */
+/** The modules' notices (`overview.card` with `notice`), each in its slot, given the projects shown that have its package: news of this computer, such as a disk almost full. */
 export function OverviewNotices({ projects }: { projects: ProjectSummary[] }) {
   const { views } = useMountedModules()
   return (
     <>
-      {views['overview.notice'].map(view => {
+      {views['overview.card'].map(view => {
+        if (!view.notice) return null
         const View = view.View
         const having = view.computer ? projectsHaving(projects.map(project => project.id), projects) : projectsHaving(view.projects, projects)
         if (having.length === 0 && !view.computer) return null

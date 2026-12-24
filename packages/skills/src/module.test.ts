@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url'
 import { CLI_BIN_DIR, nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/hooks'
 import { fakeRun } from '@openagt/hooks/testing'
-import { INSTALLED_SKILLS } from './installed.js'
+import { INSTALLED_SKILLS, PROJECT_SWITCHES } from './installed.js'
 import { skillsModule } from './module.js'
 
 const git = nodeGitRunner()
@@ -116,7 +116,7 @@ test("the skills of the run's copies of other repositories are linked beside the
   }
 })
 
-test("the skills installed on the computer are linked beside the modules' as the run's picks say over each one's default; a module's skill of a name, and the project's own, win", async () => {
+test("the skills installed on the computer are linked beside the modules' as the run's picks say over each one's default in its project; a module's skill of a name, and the project's own, win", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-installed-module-')))
   const repo = join(base, 'repo')
   const installed = join(base, 'installed')
@@ -127,7 +127,7 @@ test("the skills installed on the computer are linked beside the modules' as the
     await writeFile(join(repo, '.agents', 'skills', 'deploy', 'SKILL.md'), "---\nname: deploy\n---\nThe project's own.\n")
     await git(['add', '-A'], repo)
     await commit(repo, 'init')
-    for (const name of ['style', 'notes', 'deploy', 'queue']) {
+    for (const name of ['style', 'notes', 'tone', 'plain', 'deploy', 'queue']) {
       await mkdir(join(installed, name), { recursive: true })
       await writeFile(join(installed, name, 'SKILL.md'), `---\nname: ${name}\ndescription: The installed ${name}.\n---\n`)
     }
@@ -136,11 +136,15 @@ test("the skills installed on the computer are linked beside the modules' as the
     const ctx = fakeRun({ project: { id: 'shop', name: 'shop', dir: repo }, workspace: checkout, options: { skills: { installed: { notes: true, style: false } } }, skills: [{ name: 'queue', dir: queue, command: 'queue' }] })
     const skill = (name: string, on: boolean) => ({ name, description: `The installed ${name}.`, on, at: '2026-12-18T12:00:00.000Z' })
     // `gone` is listed, its folder is not there: nothing is linked for it.
-    await ctx.settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false), skill('deploy', true), skill('queue', true), skill('gone', true)])
+    await ctx.settings.set(INSTALLED_SKILLS, [skill('style', true), skill('notes', false), skill('tone', false), skill('plain', true), skill('deploy', true), skill('queue', true), skill('gone', true)])
+    // The project's own switches: over each one's default, under the run's picks.
+    await ctx.settings.set(PROJECT_SWITCHES, { tone: true, plain: false, notes: false }, ctx.project)
     await skillsModule({ installed }).hooks['run.step']![0]!.run(ctx)
     const text = (dir: string, name: string) => readFile(join(checkout, dir, name, 'SKILL.md'), 'utf8').catch(() => undefined)
     for (const dir of HARNESS_SKILL_DIRS) {
-      assert.match((await text(dir, 'notes')) ?? '', /The installed notes/, `${dir}: off by default, on by the run's pick`)
+      assert.match((await text(dir, 'tone')) ?? '', /The installed tone/, `${dir}: off by default, on in the project`)
+      assert.equal(await text(dir, 'plain'), undefined, `${dir}: on by default, off in the project`)
+      assert.match((await text(dir, 'notes')) ?? '', /The installed notes/, `${dir}: off by default and in the project, on by the run's pick`)
       assert.equal(await text(dir, 'style'), undefined, `${dir}: on by default, off by the run's pick`)
       assert.equal(await text(dir, 'gone'), undefined)
       assert.doesNotMatch((await text(dir, 'queue')) ?? '', /The installed queue/, `${dir}: the module's skill of the name wins`)

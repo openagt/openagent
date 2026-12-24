@@ -38,7 +38,10 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  * accounts' notifications instead (`unheard.ts`, #2758, #2770).
  *
  * A run that works is not waited on: what comes on its thread is handed to it at once (#3841), a
- * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. The run is told, as
+ * message in its turn under way, as a person's Enter is, and gets its 👀 once the run has it. A comment
+ * it owes is read at once too, as a person's Send now is: a command the agent waits on goes on in the
+ * background (#3056: two comments had 👀 and no 🚀 for up to 9 minutes, their agent in a `sleep 580`).
+ * What nobody waits on, a red check say, is read once that command ended. The run is told, as
  * it starts, that OpenAgent brings it these, so it never reads GitHub for them too and answers
  * twice. Each comment it is handed goes on its owed list (`owed.ts`), which its page shows: a
  * reply of its account clears one, or the agent does; a run that ends with one open is woken for
@@ -143,11 +146,9 @@ import { COMMENT_MARK, accountLogins, accountsRoot, and, branchesWorked, calledA
  *   it replies to (GitHub has one level of them), and the run started for a call is told to answer
  *   in that thread, where its writer reads it (vikejs/vike#3869: `@brillout-agent answer`, a
  *   maintainer's reply to a question). A discussion closed or marked answered is said so.
- * - on a new issue a run of the answer-issue row answered (#2588, `issues.ts`), the comments of
- *   whoever opened it too, maintainer or not, as its caller's: the run may have asked them a
- *   question, and their answer reaches it while it works and wakes it once it ended. They may be a
- *   note to self too: as a caller's next words, they get their 👀 and are owed, and the run is told
- *   it may leave one not for it. Anyone else's still counts as above.
+ * - with `since`, a new issue someone who can write to the project opened, with no call: a new run for
+ *   it, as a call of whoever opened it (#2588, `issues.ts`). What they write there next reaches that run
+ *   as every maintainer's word on an issue a run works on does, below.
  * - on every thread an agent takes part in, open or closed, every maintainer's word that goes to no
  *   caller's run (#3037), told it may be left when it is not for the run. On an issue it goes to the
  *   last run that works on it, whatever started it (Start work on its ticket, the work queue, a call):
@@ -588,8 +589,6 @@ export interface Thread {
   pushed: Came[]
   /** What agents wrote there, posted with OpenAgent's mark: what clears what a run owes, and the notes of the other agents a run woken there is told. */
   replies: Reply[]
-  /** An issue's comments by whoever opened it, maintainer or not: what reaches the run that answered the new issue, which may have asked them a question (#2588). */
-  reporter: Came[]
   /** The issues a pull request closes, by their addresses: its runs work on them. */
   closes?: string[]
   /** Who works on an issue, as the project's plugins say (`issue.workers`): a run's id or a branch, the one working on it now first. Its runs work on the issue. */
@@ -751,7 +750,7 @@ function closedOf(thread: Thread | undefined, node: Node): Thread | undefined {
 
 function issueOf(issue: Node, agents: readonly string[]): Thread | undefined {
   if (!known(issue)) return undefined
-  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...ownOf(issue, agents, [issue.url]), ...threadWords(issue, agents), broken: [], pushed: [], reporter: reporterWords(issue, agents) }
+  return { kind: 'issue', number: issue.number, url: issue.url, title: text(issue['title']) ?? '', ...ownOf(issue, agents, [issue.url]), ...threadWords(issue, agents), broken: [], pushed: [] }
 }
 
 /** What a thread is when one of OpenAgent's accounts, `agents`, opened it itself, at `addresses`. */
@@ -760,21 +759,6 @@ function ownOf(thread: Node, agents: readonly string[], addresses: string[]): Pi
   const body = text(thread['body']) ?? ''
   const account = agents.find(agent => openedBy(agent, author(thread), body))
   return at !== undefined && account !== undefined ? { own: { account, at, addresses, text: body } } : {}
-}
-
-/** The comments of an issue by whoever it is of ({@link issueOpener}), whoever they are, none an agent's: their answers to what the run that answered the issue asked. */
-function reporterWords(issue: Node & { number: number }, agents: readonly string[]): Came[] {
-  const whose = issueOpener(issue, agents)
-  if (whose === undefined) return []
-  const opener = whose.login.toLowerCase()
-  const role = whose.reported ? 'who reported it' : 'who opened it'
-  return nodes(issue['comments']).flatMap(comment => {
-    const body = text(comment['body'])?.trim()
-    const at = writtenAt(comment, 'createdAt')
-    const url = text(comment['url'])
-    if (!body || !at || author(comment)?.toLowerCase() !== opener || body.includes(AGENT_MARK) || body.includes(COMMENT_MARK)) return []
-    return [{ at, line: `@${login(comment)}, ${role}, commented (${url}):\n${body}`, short: `@${login(comment)} on #${issue.number}: ${body}`, body, ...(url !== undefined ? { url } : {}), ...seen(comment), ...by(comment) }]
-  })
 }
 
 /**
@@ -795,7 +779,7 @@ function discussionOf(discussion: Node, agents: readonly string[], repository: s
     for (const words of [comment, ...nodes(comment['replies'])]) hear(said, agents, words, writtenAt(words, 'createdAt'), `@${login(words)} commented (${words['url']})`, `@${login(words)} on #${number}`, thread)
   }
   const closed = discussion['closed'] === true ? 'closed' : discussion['isAnswered'] === true ? 'answered' : undefined
-  return { kind: 'discussion', number, url, title: text(discussion['title']) ?? '', ...(closed !== undefined ? { closed } : {}), ...ownOf(discussion, agents, [url, discussion.url]), ...said, broken: [], pushed: [], reporter: [] }
+  return { kind: 'discussion', number, url, title: text(discussion['title']) ?? '', ...(closed !== undefined ? { closed } : {}), ...ownOf(discussion, agents, [url, discussion.url]), ...said, broken: [], pushed: [] }
 }
 
 /**
@@ -836,7 +820,7 @@ function pullRequestOf(pr: Node, called: readonly string[], agents: readonly str
   const opener = author(pr)?.toLowerCase()
   const outsider = !MAINTAINERS.has(String(pr['authorAssociation'])) && !agents.some(agent => agent.toLowerCase() === opener)
   const closes = nodes(pr['closingIssuesReferences']).flatMap(issue => (text(issue['url']) !== undefined ? [text(issue['url'])!] : []))
-  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...ownOf(pr, called, [pr.url]), ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, reporter: [], ...(closes.length > 0 ? { closes } : {}) }
+  return { kind: 'pull request', number: pr.number, url: pr.url, title: text(pr['title']) ?? '', ...(another ? { fork: true as const, ...(from !== undefined && owner ? { head: { repo: from, owner, branch: pr['headRefName'], ...editable } } : {}) } : { branch: pr['headRefName'] }), ...opened, ...ownOf(pr, called, [pr.url]), ...(outsider ? { outsider: true as const } : {}), ...said, broken, pushed, ...(closes.length > 0 ? { closes } : {}) }
 }
 
 /**
@@ -1015,8 +999,6 @@ export interface Ran {
   endedAt?: string
   host?: string
   as?: string
-  /** Started by the answer-issue row, for a new issue: whoever opened it talks to it. */
-  answering?: true
 }
 
 /** A run as the check reads it: its card, and for one that works here, the branches it worked on since it started. */
@@ -1040,17 +1022,13 @@ export function ran(card: ReadRun): Ran {
     ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
     ...(typeof host === 'string' ? { host } : {}),
     ...(typeof as === 'string' ? { as } : {}),
-    ...(card.intent !== undefined && ANSWER_ISSUE.test(card.intent) ? { answering: true as const } : {}),
   }
 }
 
 /** The skill whose scheduler row checks for replies (`/reply`), and so that row's name. */
 export const REPLY = 'reply'
 
-/** The prompt of a run the answer-issue row started. */
-export const ANSWER_ISSUE = /^\/answer-issue(?!\S)/
-
-/** Each thing once: a maintainer who opened an issue says the same words as its caller and as its reporter. */
+/** Each thing once: words that call several agents are a call of each, and a run that works as more than one of them is told them once. */
 const once = (came: Came[]): Came[] => came.filter((c, i) => came.findIndex(other => keyOf(other) === keyOf(c) || (c.seen !== undefined && wordOf(other) === wordOf(c))) === i)
 
 /** Oldest first, and only what came after `since`. ISO times compare as text only in one shape: GitHub's have no fraction, a record's do. */
@@ -1328,7 +1306,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
       const to = inbox?.(keyOf(c)).to
       return to === undefined ? undefined : runs.find(run => run.id === to)
     }
-    const waitedFor = [...thread.calls, ...thread.talk, ...thread.reporter].flatMap(c => waitsFor(c) ?? [])
+    const waitedFor = [...thread.calls, ...thread.talk].flatMap(c => waitsFor(c) ?? [])
     for (const run of new Set([...its, ...waitedFor])) {
       if (run.host !== host || (!run.running && run.endedAt === undefined)) continue
       const mine = own && run === owner
@@ -1361,10 +1339,7 @@ export function answersFor(threads: Thread[], cards: readonly ReadRun[], host: s
           })
       // On its own pull request every word, but those of whoever called another account there, merged or closed too: the discussion goes
       // on after a merge, as with whoever opened a pull request (vikejs/vike#3860). A closed thread has no red check, conflict or push (`closedOf`).
-      // The run that answered a new issue may have asked whoever opened it a question: their words reach it, maintainer
-      // or not, while it works and once it ended, as its caller's do (#2588).
-      const reporter = run === last && run.for === thread.url && run.answering ? thread.reporter : []
-      const more = mine ? [...talk.filter(c => (waitsFor(c) !== undefined ? waitsFor(c) === run : talkingTo(c).length === 0 || talkingTo(c).includes(run))), ...thread.pushed] : [...followUps, ...reporter]
+      const more = mine ? [...talk.filter(c => (waitsFor(c) !== undefined ? waitsFor(c) === run : talkingTo(c).length === 0 || talkingTo(c).includes(run))), ...thread.pushed] : followUps
       // A red check or a conflict is handed once, also one there before its window began: it may have ended with it there (#2885).
       const broken = mine ? thread.broken : []
       const all = oldestFirst([...[...calls, ...more].filter(isNew), ...broken]).filter(c => !had?.keys.includes(keyOf(c)))
@@ -1805,51 +1780,15 @@ export function workingArgs(id: string): string[] {
   return ['api', 'graphql', '-f', `query=mutation { addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId } }`]
 }
 
-/** The gh command line of 👀 of whoever runs it on each of the words `seen`, and 🚀 on each of `working`, by GitHub's ids, in one call: OpenAgent saw them, and an agent works on these. */
-export function seenWorkingArgs(seen: string[], working: string[]): string[] {
-  const reactions = [
-    ...seen.map((id, i) => `e${i}: addReaction(input: { subjectId: ${JSON.stringify(id)}, content: EYES }) { clientMutationId }`),
-    ...working.map((id, i) => `r${i}: addReaction(input: { subjectId: ${JSON.stringify(id)}, content: ROCKET }) { clientMutationId }`),
-  ]
-  return ['api', 'graphql', '-f', `query=mutation { ${reactions.join(' ')} }`]
-}
-
 /** An issue's address on its git host: the host, the repository's owner and name, and its number. */
 const ISSUE_URL = /^https:\/\/([^/]+)\/([^/]+)\/([^/]+)\/issues\/(\d+)$/
 
-/** The gh command line that reads whoever opened the issue at `url`, its address, its text, and its comments, each with its id, words and writer, and who reads them. None for another address. */
-export function issueCommentsArgs(url: string): string[] | undefined {
+/** The gh command line of the 👀 of whoever runs it on the issue at `url`, its address. None for another address. */
+export function issueEyesArgs(url: string): string[] | undefined {
   const issue = ISSUE_URL.exec(url)
   if (issue === null) return undefined
   const [, host, owner, repo, number] = issue
-  const query = 'query($owner: String!, $name: String!, $number: Int!) { viewer { login } repository(owner: $owner, name: $name) { issue(number: $number) { author { login } body comments(first: 100) { nodes { id body author { login } } } } } }'
-  return ['api', '--hostname', host!, 'graphql', '-f', `owner=${owner}`, '-f', `name=${repo}`, '-F', `number=${number}`, '-f', `query=${query}`]
-}
-
-/**
- * The ids of the comments whoever the issue is of ({@link issueOpener}, `agents` OpenAgent's accounts) wrote in it, of GitHub's answer to {@link issueCommentsArgs}: all of
- * them, `seen`, and those an agent works on, `working`: none they wrote to someone other than the account that reads
- * them ({@link toSomeoneElse}).
- */
-export function openerComments(output: unknown, people: readonly string[] = [], agents: readonly string[] = []): { seen: string[]; working: string[] } {
-  const data = (output as { data?: { viewer?: { login?: string } | null; repository?: { issue?: unknown } } } | null)?.data
-  const issue = (data?.repository?.issue ?? null) as ({ comments?: { nodes?: unknown } } & Record<string, unknown>) | null
-  const opener = issue === null ? undefined : issueOpener(issue, agents)?.login
-  const comments = issue?.comments?.nodes
-  if (opener === undefined || !Array.isArray(comments)) return { seen: [], working: [] }
-  const its = comments.flatMap(comment => {
-    const { id, body, author } = (comment ?? {}) as { id?: unknown; body?: unknown; author?: { login?: unknown } | null }
-    return typeof id === 'string' && typeof author?.login === 'string' && author.login.toLowerCase() === opener.toLowerCase() ? [{ id, body: String(body ?? '') }] : []
-  })
-  return { seen: its.map(one => one.id), working: its.filter(one => !toSomeoneElse(one.body, data?.viewer?.login, people)).map(one => one.id) }
-}
-
-/** The gh command line of a reaction of whoever runs it on the issue at `url`, its address: 👀 (`eyes`) or 🚀 (`rocket`). None for another address. */
-export function issueReactionArgs(url: string, content: 'eyes' | 'rocket'): string[] | undefined {
-  const issue = ISSUE_URL.exec(url)
-  if (issue === null) return undefined
-  const [, host, owner, repo, number] = issue
-  return ['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', `content=${content}`]
+  return ['api', '--hostname', host!, '-X', 'POST', `repos/${owner}/${repo}/issues/${number}/reactions`, '-f', 'content=eyes']
 }
 
 /** The `gh` arguments that take the 👀 of whoever runs them back off the words `ids`: a call they took and could not start a run for. */
@@ -1937,8 +1876,8 @@ export async function listReplies(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own, and naming it calls nobody. */
     people?: () => Promise<readonly string[]>
-    /** Hand a message to a run while it works: whether it has it. */
-    hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
+    /** Hand a message to a run while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
+    hand?: (run: RunCard, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
     /** Where a run keeps what it owes, by its id. */
     owed?: (run: string) => string
     /** Whether the agent of an ended run did anything (a tool call) since `since`, ISO 8601: undefined when that cannot be read. */
@@ -1976,7 +1915,7 @@ export async function listReplies(
       return { ...card, worked: await (deps.worked ?? workedOn)(card, typeof folder === 'string' ? folder : undefined).catch(() => []) }
     }),
   )
-  const hand = deps.hand ?? ((run, message) => handWhileWorking(dirOf(run.id), run.id, message))
+  const hand = deps.hand ?? ((run, message, now) => handWhileWorking(dirOf(run.id), run.id, message, { now }))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
   const acted = deps.acted ?? ((run: RunCard, since: string) => actedSince(dirOf(run.id), run.id, since))
   const owedForOf = deps.owedFor ?? ((thread, account) => owedForPath(repo, thread, account))
@@ -2087,9 +2026,7 @@ export async function listReplies(
   const working = workingOn(threads, cards, host)
   // Every comment there is in the inbox before anything is decided of it.
   const words = new Map(threads.flatMap(thread => {
-    const heard = [...thread.calls, ...thread.talk]
-    const others = thread.reporter.filter(came => !heard.some(one => wordOf(one) === wordOf(came)))
-    return [...heard, ...others].flatMap(came => (came.seen !== undefined ? [[keyOf(came), { came, thread }] as const] : []))
+    return [...thread.calls, ...thread.talk].flatMap(came => (came.seen !== undefined ? [[keyOf(came), { came, thread }] as const] : []))
   }))
   const wordAt = ({ came, thread }: { came: Came; thread: Thread }): Word => ({ id: came.seen!, at: came.at, on: thread.url, ...(came.url !== undefined ? { url: came.url } : {}), ...(came.by !== undefined ? { by: came.by } : {}) })
   const first = looked.inbox === undefined
@@ -2137,7 +2074,8 @@ export async function listReplies(
     const card = cards.find(one => one.id === answer.run)
     // OpenAgent's scheduler hands them, by the reply row whose check this is, for whoever wrote them: the run's log says so.
     const message = { kind: 'message' as const, text: answer.text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(answer.by !== undefined ? { for: answer.by } : {}) } }
-    if (card === undefined || !(await hand(card, message).catch(() => false))) {
+    // Whoever wrote a comment waits for its 🚀, which its agent puts once it read it: no command it waits on holds that (#3056).
+    if (card === undefined || !(await hand(card, message, answer.owed !== undefined).catch(() => false))) {
       for (const key of answer.keys ?? []) inbox.hold(key, `Session ${answer.run} could not be handed it`)
       continue
     }

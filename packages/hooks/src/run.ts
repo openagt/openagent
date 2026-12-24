@@ -142,8 +142,9 @@ export interface SkillsOptions {
   project?: 'all' | 'none' | string[]
   /**
    * The skills installed on the computer (Settings › Skills) the run gets or goes without, by
-   * name: `true` on, `false` off. Absent, its profile's; a skill neither names follows its own
-   * default, picked as it was installed. A named skill the computer does not have is not there.
+   * name: `true` on, `false` off. Absent, its profile's; a skill neither names follows its project's
+   * switch, else its own default, picked as it was installed. A named skill the computer does not
+   * have is not there.
    */
   installed?: Record<string, boolean>
 }
@@ -630,6 +631,6 @@ export interface RunHost {
    * does not have. A run that ended is followed still: a resume brings it more.
    */
   events?(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent>
-  /** What the `SKILL.md` a run's log names `file` says (`ListedSkill.file`), as it was for the run; none when it is not kept here. None for a host that keeps none. */
-  skillFile?(file: string): Promise<string | undefined>
+  /** The text a run's log names `name` (`GivenItem.kept`), as it was for the run; none when it is not kept here. None for a host that keeps none. */
+  kept?(name: string): Promise<string | undefined>
 }

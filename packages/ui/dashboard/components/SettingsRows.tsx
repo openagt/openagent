@@ -85,6 +85,22 @@ export function SettingsRow({
   )
 }
 
+/** A press in a row's note, a finger's 44 on a phone. */
+export const NOTE_PRESS = 'focus-ring relative rounded-sm text-foreground underline decoration-foreground/35 underline-offset-3 hover:decoration-foreground max-md:after:absolute max-md:after:-inset-x-2 max-md:after:-inset-y-3'
+
+/** The note of a project's row that is the other way than every project's (`everywhere`): what differs, and Reset, which has it follow again. */
+export function DiffersNote({ label, everywhere, onReset }: { label: string; everywhere: boolean; onReset: () => void }) {
+  return (
+    <>
+      <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-warning" />
+      {everywhere ? 'On in every project, off here' : 'Off in every project, on here'}
+      <button type="button" aria-label={`Reset ${label}`} className={NOTE_PRESS} onClick={onReset}>
+        Reset
+      </button>
+    </>
+  )
+}
+
 /**
  * Things listed in an entry (folders, skills): rows on the dialog's inset with no card and no rule,
  * 24 apart (44 from row to row with one line, 64 with two), each lit by a fill its own padding

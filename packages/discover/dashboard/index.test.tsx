@@ -37,7 +37,7 @@ test('the module adds one page, with no row, and one card of the Overview, a thi
   const views = discover.hooks['ui.view'] ?? []
   expect(views.map(view => `${view.place} ${view.id}`)).toEqual(['app.page discover', 'overview.card tips'])
   expect(views[0]?.place === 'app.page' && views[0].unlisted).toBe(true)
-  expect(views[1]?.place === 'overview.card' && [views[1].width, views[1].order]).toEqual(['1/3', 8])
+  expect(views[1]).toMatchObject({ width: '1/3', order: 8 })
 })
 
 describe('the card', () => {

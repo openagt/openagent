@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, type Loaded, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, ListedServer, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
+import { type CliIo, type Loaded, type LoadedServer, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
 // What Claude Code says on its `stream-json` output, read: one JSON object per line, turned into the
@@ -100,7 +100,7 @@ function loadedIn(said: unknown): Omit<Loaded, 'servers'> | undefined {
 }
 
 /** The MCP servers the CLI answered it has, the ones switched off left out; none for a refusal. */
-function serversIn(said: unknown): ListedServer[] {
+function serversIn(said: unknown): LoadedServer[] {
   const { mcpServers } = (said ?? {}) as { mcpServers?: unknown }
   return (Array.isArray(mcpServers) ? mcpServers : []).flatMap(({ name, status }) =>
     typeof name !== 'string' || status === 'disabled' ? [] : [{ name, ...(status === 'needs-auth' ? { without: 'login' as const } : status === 'failed' ? { without: 'connection' as const } : {}) }],
@@ -216,7 +216,7 @@ export class StreamJsonParser {
   private sayLoaded: ((loaded: Loaded, sessionId: string | undefined) => DriverEvent) | undefined
   /** What the CLI answered it loaded, and its MCP servers. */
   private loaded: Omit<Loaded, 'servers'> | undefined
-  private servers: ListedServer[] = []
+  private servers: LoadedServer[] = []
   /** Whether the CLI was asked for its MCP servers. */
   private askedServers = false
   /** The question the agent asked with AskUserQuestion, which the turn was stopped on. */

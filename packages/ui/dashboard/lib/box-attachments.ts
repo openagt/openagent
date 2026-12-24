@@ -3,24 +3,27 @@ import type { ModuleHost, OptionPlaces } from '../module/index.js'
 import { useOptionsAt } from '../components/Places.js'
 import { keepDraftAttachments, keptDraftAttachments } from './draft-handoff.js'
 import { isKeptFile, keptFileName } from './attachments.js'
+import { formatBytes } from '../../src/format-bytes.js'
 import { isUnreachable } from './rpc.js'
 
 // What a message goes with: the images and the files dropped, pasted or picked into the box, each
-// kept as soon as it is in the box by the module that keeps its kind (`composer.images`,
-// `composer.files`), and named in the message by the name it was kept under. An image the agent
+// kept as soon as it is in the box by the module that keeps its kind (`composer.attachments`),
+// and named in the message by the name it was kept under. An image the agent
 // reads goes as an image; any other file, a PDF, a Zip, a picture of a kind it does not read, as a
 // file. The box shows each at once, an image from the file itself while it goes, a file by its name
 // and size. With no module that keeps files, a box takes images only; with none for images either, nothing.
 
-/** Where a box's images are kept: the first module's `composer.images`, with its host. */
+type Attachments = OptionPlaces['composer.attachments']
+
+/** Where a box's images are kept: the first module's of `composer.attachments` that keeps images, with its host. */
 export interface ImageStore {
-  option: OptionPlaces['composer.images']
+  option: Attachments & Required<Pick<Attachments, 'images'>>
   host: ModuleHost
 }
 
-/** Where a box's files are kept: the first module's `composer.files`, with its host. */
+/** Where a box's files are kept: the first module's of `composer.attachments` that keeps files, with its host. */
 export interface FileStore {
-  option: OptionPlaces['composer.files']
+  option: Attachments
   host: ModuleHost
 }
 
@@ -32,12 +35,12 @@ export interface AttachmentStores {
 
 /** The images' keeper, wherever a box is drawn; none when no module keeps them. */
 export function useImageStore(): ImageStore | undefined {
-  return useOptionsAt('composer.images', undefined)[0]
+  return useOptionsAt('composer.attachments', undefined).find((store): store is typeof store & ImageStore => store.option.images !== undefined)
 }
 
 /** The files' keeper, wherever a box is drawn; none when no module keeps them. */
 export function useFileStore(): FileStore | undefined {
-  return useOptionsAt('composer.files', undefined)[0]
+  return useOptionsAt('composer.attachments', undefined).find(store => store.option.images === undefined)
 }
 
 /** An image or a file in the box. */
@@ -56,7 +59,7 @@ export interface BoxAttachment {
 
 /** Whether `file` is an image the store keeps. */
 export function isBoxImage(file: File, store: ImageStore): boolean {
-  return store.option.types.includes(file.type)
+  return store.option.images.types.includes(file.type)
 }
 
 /**
@@ -175,7 +178,7 @@ function keepFailed(what: 'image' | 'file', err: unknown): { error: string } {
 
 /** Keep `file` in `store` as it is: answers the name it was kept under, or why it was not. One past the store's bound is refused before it goes. */
 async function keepBoxFile(file: File, store: FileStore): Promise<{ name: string } | { error: string }> {
-  if (file.size > store.option.maxBytes) return { error: `The file is larger than ${store.option.maxSize}` }
+  if (file.size > store.option.maxBytes) return { error: `The file is larger than ${formatBytes(store.option.maxBytes)}` }
   if (file.size === 0) return { error: 'The file is empty' }
   try {
     const kept = await store.option.keep(store.host, { name: file.name, data: file })
@@ -191,38 +194,29 @@ async function keepBoxFile(file: File, store: FileStore): Promise<{ name: string
  * kind it does not keep at all is refused. A keep refused says why, in the store's words.
  */
 async function keepBoxImage(file: File, store: ImageStore): Promise<{ name: string } | { error: string }> {
-  if (!isBoxImage(file, store)) return { error: `${file.type.replace('image/', '').toUpperCase() || 'This file'} is not an image the agent reads: ${store.option.kinds}` }
-  let fitted: { type: string; data: string }
+  if (!isBoxImage(file, store)) return { error: `${file.type.replace('image/', '').toUpperCase() || 'This file'} is not an image the agent reads: ${store.option.images.kinds}` }
+  let fitted: Blob
   try {
     fitted = await fit(file, store.option)
   } catch {
     return { error: 'The image could not be read' }
   }
   try {
-    const kept = await store.option.keep(store.host, fitted)
+    const kept = await store.option.keep(store.host, { name: file.name, data: fitted })
     return kept.ok ? { name: kept.name } : { error: kept.error }
   } catch (err) {
     return keepFailed('image', err)
   }
 }
 
-/** The file's bytes as base64, the way a call carries them. */
-async function base64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let text = ''
-  for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
-  return btoa(text)
-}
-
 /**
  * The image as the store keeps it: as it is when it fits its bounds (its bytes, its edges), else
  * drawn smaller until it does, a PNG while that fits and a JPEG past it.
  */
-async function fit(file: File, { maxBytes, maxEdge }: Pick<ImageStore['option'], 'maxBytes' | 'maxEdge'>): Promise<{ type: string; data: string }> {
-  const type = file.type
+async function fit(file: File, { maxBytes, images: { maxEdge } }: ImageStore['option']): Promise<Blob> {
   if (file.size <= maxBytes) {
     const size = await pixels(file).catch(() => undefined)
-    if (size === undefined || Math.max(size.width, size.height) <= maxEdge) return { type, data: await base64(file) }
+    if (size === undefined || Math.max(size.width, size.height) <= maxEdge) return file
   }
   const bitmap = await createImageBitmap(file)
   let scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height))
@@ -233,7 +227,7 @@ async function fit(file: File, { maxBytes, maxEdge }: Pick<ImageStore['option'],
     canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     for (const [as, quality] of [['image/png', undefined], ['image/jpeg', 0.9]] as const) {
       const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, as, quality))
-      if (blob && blob.size <= maxBytes) return { type: as, data: await base64(blob) }
+      if (blob && blob.size <= maxBytes) return blob
     }
     scale *= 0.75
   }

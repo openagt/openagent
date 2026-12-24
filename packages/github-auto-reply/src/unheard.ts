@@ -47,7 +47,7 @@ import { owe, readOwed, updateOwed } from './owed.js'
  * log names it first as it was opened (`opener.ts`; #3033: `gh pr create` from a clone in `/tmp` is
  * on no record). Every word of
  * OpenAgent's people there reaches it, as `replies.ts` hands a project's run its callers' next words:
- * at once while it works, a resume once it ended, in its own project, going on with this plugin
+ * at once while it works, whatever command its agent waits on (#3056), a resume once it ended, in its own project, going on with this plugin
  * wherever that is switched off. Each gets the account's 👀 once the session has it, and is owed:
  * the 👀 says an agent was prompted, and whether to answer is the agent's (#2770). Words that do not
  * call it may be people talking to each other: the run is told it may leave them, clearing them.
@@ -168,8 +168,8 @@ export interface UnheardDeps {
   notReady: (account: string) => Promise<string | undefined>
   /** Start the session: resolves once its run took it, throws when it did not. */
   start: (start: UnheardStart) => Promise<void>
-  /** Hand a message to a run while it works: whether it has it. */
-  hand: (run: PlacedRun, message: Extract<InboxLine, { kind: 'message' }> & { id: string }) => Promise<boolean>
+  /** Hand a message to a run while it works, to be read `now` or once the command its agent waits on ended: whether it has it. */
+  hand: (run: PlacedRun, message: Extract<InboxLine, { kind: 'message' }> & { id: string }, now: boolean) => Promise<boolean>
   /** Resume an ended run where it is kept with `text`, for `by`: whether its run took it (a run still held by a process does not); throws when its process refused it. */
   resume: (run: PlacedRun, text: string, by: string | undefined) => Promise<boolean>
   /** Where a run keeps what it owes; and where what a run started for a thread, as an account, will owe waits. */
@@ -527,7 +527,7 @@ async function hear(account: string, gh: GhRunner, on: Heard, words: Word[], bef
   const whose = its.length > 0 ? its : words
   const by = whose.every(word => sameLogin(word.by, whose[0]!.by)) ? whose[0]!.by : undefined
   const message = { kind: 'message' as const, text, id: `github-${randomUUID()}`, by: { openagent: 'scheduler' as const, row: REPLY, ...(by !== undefined ? { for: by } : {}) } }
-  const went = await (session.card.status === 'running' ? deps.hand(session, message) : deps.resume(session, text, by)).catch((err: unknown) => {
+  const went = await (session.card.status === 'running' ? deps.hand(session, message, its.length > 0) : deps.resume(session, text, by)).catch((err: unknown) => {
     log(`[github-auto-reply] the words on ${on.url} did not reach session ${session.card.id} as @${account}: ${err instanceof Error ? err.message : String(err)}`)
     return false
   })

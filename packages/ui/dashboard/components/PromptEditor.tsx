@@ -15,8 +15,7 @@ import { ScrollArea } from './ui/scroll-area.js'
 import type { SuggestionItem } from './prompt-editor/SuggestionList.js'
 // The same entry the Commands button renders: the `/` menu is the other face of that one list,
 // so it reads the shape rather than restating it structurally.
-import type { CommandEntry } from './CommandsMenu.js'
-import type { OfferedPrompt } from '../lib/use-prompts.js'
+import type { MenuEntry } from '../lib/use-menu-entries.js'
 import { pressed } from '../lib/shortcut.js'
 
 // The rich prompt editor (#470): a Tiptap surface that replaces the plain textarea. `/` opens
@@ -61,10 +60,8 @@ interface PromptEditorProps {
   projects: ProjectSummary[]
   /** The current project's files, repo-relative, for the `#` picker (#504). */
   files?: string[]
-  /** The project's commands: each loads as `/<name> `, for the person to add an argument or send. */
-  commands: CommandEntry[]
-  /** The saved prompts the box offers (#626, #1025, #2394), each loaded verbatim from the `/` menu (#722). */
-  prompts?: readonly OfferedPrompt[]
+  /** What the `/` menu offers, each loaded verbatim: the project's commands, for the person to add an argument or send, and the saved prompts (#626, #722, #1025, #2394). */
+  entries?: readonly MenuEntry[]
   /** Open the panel that saves what the box holds, from the `/` menu's "Save prompt…" (#722). Omit
    *  where there is no panel, which also drops the item. */
   onSavePrompt?: () => void
@@ -135,13 +132,13 @@ function applyTemplate(editor: Editor, text: string, caret: Caret = 'end'): void
 /** The `/` menu's item that opens the panel saving what the box holds. */
 const SAVE_PROMPT = 'save-prompt'
 
-/** A saved prompt's item in the `/` menu: the module that offers it, and its id there. */
-function promptItemId(prompt: OfferedPrompt): string {
-  return `prompt:${prompt.package}:${prompt.id}`
+/** An entry's item in the `/` menu: the option that offers it, and its id there. */
+function itemId(entry: MenuEntry): string {
+  return `${entry.from}:${entry.id}`
 }
 
 export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(function PromptEditor(
-  { onChange, onSubmit, onLoaded, onMentionProject, onMentionFile, onMentionRemoved, projects, files = [], commands, prompts = [], onSavePrompt, disabled = false, placeholder = 'Describe what to do…', label = 'Prompt', initialText, initialFocus = true, replacedText, autoFocus = false, sent = [] },
+  { onChange, onSubmit, onLoaded, onMentionProject, onMentionFile, onMentionRemoved, projects, files = [], entries = [], onSavePrompt, disabled = false, placeholder = 'Describe what to do…', label = 'Prompt', initialText, initialFocus = true, replacedText, autoFocus = false, sent = [] },
   ref,
 ) {
   // The box takes the keyboard as it opens (`autoFocus`, the text it opens with) only while nobody
@@ -156,8 +153,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   // Refs so the once-built suggestion closures always see the latest props/editor.
   const projectsRef = useRef(projects)
   const filesRef = useRef(files)
-  const commandsRef = useRef(commands)
-  const promptsRef = useRef(prompts)
+  const entriesRef = useRef(entries)
   const onSavePromptRef = useRef(onSavePrompt)
   const onLoadedRef = useRef(onLoaded)
   const onMentionProjectRef = useRef(onMentionProject)
@@ -170,8 +166,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   useEffect(() => {
     projectsRef.current = projects
     filesRef.current = files
-    commandsRef.current = commands
-    promptsRef.current = prompts
+    entriesRef.current = entries
     onSavePromptRef.current = onSavePrompt
     onLoadedRef.current = onLoaded
     onMentionProjectRef.current = onMentionProject
@@ -220,16 +215,6 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
     syncMentions(ed)
     onChangeRef.current(ed.storage.markdown.getMarkdown())
     return replaced
-  }
-
-  // What a `/` menu item loads, and what the form's note calls it: a command as `/<name> `, for the
-  // person to add an argument or send; a saved prompt, the person's own (#626) or the project's
-  // (#1025), verbatim.
-  const loadedBy = (id: string): { label: string; text: string } | undefined => {
-    const command = commandsRef.current.find(c => `command:${c.name}` === id)
-    if (command) return { label: `/${command.name}`, text: `/${command.name} ` }
-    const prompt = promptsRef.current.find(p => promptItemId(p) === id)
-    return prompt && { label: prompt.label, text: prompt.text }
   }
 
   // The editor, for the key handler, whose closure is built before useEditor answers.
@@ -296,20 +281,17 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
         items: query => {
           const q = query.toLowerCase()
           // A command typed in full: nothing is left to pick, so the menu closes.
-          if (commandsRef.current.some(c => c.name === q)) return []
-          const commandItems: SuggestionItem[] = commandsRef.current
-            .filter(c => c.name.includes(q))
-            .map(c => ({ id: `command:${c.name}`, label: `/${c.name}`, group: 'Commands', ...(c.description ? { title: c.description } : {}) }))
-          // The saved prompts (#626, #1025) load verbatim, each hinted with whose it is.
-          const promptItems: SuggestionItem[] = promptsRef.current
-            .filter(p => p.label.toLowerCase().includes(q))
-            .map(p => ({ id: promptItemId(p), label: p.label, hint: p.group, group: 'Saved prompts' }))
+          if (entriesRef.current.some(entry => entry.label === `/${q}`)) return []
+          // The commands, then the saved prompts (#626, #1025), each of these hinted with whose it is.
+          const found = entriesRef.current.filter(entry => entry.label.toLowerCase().includes(q))
+          const itemOf = (entry: MenuEntry): SuggestionItem => ({ id: itemId(entry), label: entry.label, ...(entry.description ? { title: entry.description } : {}), ...(entry.group !== undefined ? { hint: entry.group, group: 'Saved prompts' } : { group: 'Commands' }) })
+          const items = [...found.filter(entry => entry.group === undefined), ...found.filter(entry => entry.group !== undefined)].map(itemOf)
           // "Save prompt…" to capture the current prompt (#722), only where the panel that saves it exists.
           const saveItem: SuggestionItem[] =
             onSavePromptRef.current && 'save prompt'.includes(q)
               ? [{ id: SAVE_PROMPT, label: 'Save prompt…', hint: 'save the current prompt', group: 'Saved prompts' }]
               : []
-          return [...commandItems, ...promptItems, ...saveItem]
+          return [...items, ...saveItem]
         },
         onSelect: (item, { editor: ed, range }) => {
           if (item.id === SAVE_PROMPT) {
@@ -318,12 +300,12 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
             onSavePromptRef.current?.()
             return
           }
-          const loaded = loadedBy(item.id)
-          if (!loaded) return
+          const picked = entriesRef.current.find(entry => itemId(entry) === item.id)
+          if (!picked) return
           // Drop the `/query` trigger first so it does not count as a replaced draft.
           ed.chain().focus().deleteRange(range).run()
-          const replaced = loadTemplateInto(ed, loaded.text)
-          onLoadedRef.current?.(loaded.label, replaced)
+          const replaced = loadTemplateInto(ed, picked.text)
+          onLoadedRef.current?.(picked.label, replaced)
         },
       }),
       // `@` — references: the registered projects, by name.
