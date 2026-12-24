@@ -332,8 +332,6 @@ export { WorkRow } from '../components/WorkRow.js'
 export { ActivityPart, EnvironmentRow, prTone, repoPath } from '../components/EnvironmentRow.js'
 /** For a read of what a pick for every next run decides (the profile picked under the box): read again the moment one is saved, which its control tells. */
 export { nextRunAgain, tellNextRunPicked } from '../lib/next-run-picked.js'
-/** Keep the page's entry while something typed would be lost by leaving it: Back asks first, and so does the browser on a reload. */
-export { holdEntry } from '../lib/use-route.js'
 // The projects the shell lists, and the word a module that changes the list sends it (the projects module's).
 export { useProjects, projectsChanged, type ProjectsChange } from '../lib/shell-projects.js'
 export { useProjectColor } from '../lib/project-colors.js'
