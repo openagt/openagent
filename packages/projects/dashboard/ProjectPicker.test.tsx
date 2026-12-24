@@ -149,7 +149,7 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test("a repository's address typed into the search is offered to add, unless a project or repo has it; picked, it is cloned at once, and is a project", async () => {
-    addFromAddress.mockResolvedValue({ ok: true, alreadyActivated: false, path: '/home/me/projects/shop' })
+    addFromAddress.mockResolvedValue({ ok: true, path: '/home/me/projects/shop' })
     const { onPick, rerender } = renderPicker()
     await openMenu(trigger())
     await screen.findByRole('option', { name: /vike/ })
@@ -161,18 +161,15 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(options()).toEqual(['Add github.com/ada/shopCloned to this computer, as a project'])
     fireEvent.click(screen.getByRole('option', { name: /Add github.com\/ada\/shop/ }))
     await waitFor(() => expect(addFromAddress).toHaveBeenCalledWith('https://github.com/ada/shop'))
-    await screen.findByText('Project added')
-    expect(screen.getByTitle('/home/me/projects/shop')).toBeTruthy()
+    expect(screen.getByRole('dialog', { name: 'Add project' }).textContent).toContain('Cloning the repository…')
     rerender({ projects: [ALPHA, { id: 'shop-5', path: '/home/me/projects/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }] })
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('shop-5'))
-    // Picked, it still says it was added, until Done.
-    expect(screen.getAllByRole('status').map(status => status.textContent)).toContain('Project added')
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    // Picked, nothing says so over its page (#3086).
     expect(screen.queryByRole('dialog', { name: 'Add project' })).toBeNull()
   })
 
   test("another module's repos follow the ones on this computer, under its own heading; one only at an address is listed once, by its folder where this computer has it; picked, it is cloned the way a typed address is", async () => {
-    addFromAddress.mockResolvedValue({ ok: true, alreadyActivated: false, path: '/home/me/projects/bati' })
+    addFromAddress.mockResolvedValue({ ok: true, path: '/home/me/projects/bati' })
     const hosted: UiWhereRepo[] = [
       { address: 'github.com/octo-agent/shop', label: 'octo-agent/shop', private: true, why: '@octo-agent' },
       { address: 'github.com/vikejs/bati', label: 'vikejs/bati', detail: 'Scaffolder', why: 'vikejs' },
@@ -190,7 +187,6 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(options()).toEqual(['vikejs/batiNot on this computer·vikejs'])
     fireEvent.click(screen.getByRole('option', { name: /vikejs\/bati/ }))
     await waitFor(() => expect(addFromAddress).toHaveBeenCalledWith('github.com/vikejs/bati'))
-    await screen.findByText('Project added')
   })
 
   test("a module's repos that could not all be read are said so, under the repos that are listed, and one whose read fails says it in its own words", async () => {
@@ -299,24 +295,23 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test('a repo picked is made a project at once, with no question first (#2848), and once the projects have it, its page opens', async () => {
-    addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
+    addProject.mockResolvedValue({ ok: true, path: VIKE.path })
     const { onPick, rerender } = renderPicker()
     await openMenu(trigger())
     fireEvent.click(await screen.findByRole('option', { name: /vike/ }))
     await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
-    await screen.findByText('Project added')
     expect(onPick).not.toHaveBeenCalled()
     rerender({ projects: [ALPHA, { id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }] })
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('vike-9'))
   })
 
   test('a project added is picked once the projects read again have it, after its panel has gone too, unless another was picked meanwhile', async () => {
-    addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
+    addProject.mockResolvedValue({ ok: true, path: VIKE.path })
     const VIKE_PROJECT = { id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }
     const { onPick, rerender } = renderPicker()
     await openMenu(trigger())
     fireEvent.click(await screen.findByRole('option', { name: /vike/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Add project' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Add project' })).toBeNull()
     rerender({ projects: [ALPHA, VIKE_PROJECT] })
     await waitFor(() => expect(onPick).toHaveBeenCalledWith('vike-9'))
@@ -325,7 +320,8 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     const second = renderPicker()
     await openMenu(trigger())
     fireEvent.click(await screen.findByRole('option', { name: /vike/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Add project' }), { key: 'Escape' })
+    await waitFor(() => expect(addProject).toHaveBeenCalledTimes(2))
     second.rerender({ picked: 'alpha-1' })
     second.rerender({ picked: 'alpha-1', projects: [ALPHA, VIKE_PROJECT] })
     await new Promise(resolve => setTimeout(resolve, 50))
@@ -343,18 +339,14 @@ describe('ProjectList, the left column of the box\'s menu', () => {
     expect(onPick).not.toHaveBeenCalled()
   })
 
-  test('the panel closed, by Escape or Done, gives focus back where the box\'s menu does; a repo picked shuts the menu first', async () => {
-    addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
+  test('the panel closed by Escape gives focus back where the box\'s menu does; a repo picked shuts the menu first', async () => {
+    addProject.mockResolvedValue({ ok: true, path: NOTES.path })
     renderPicker()
     await openMenu(trigger())
     fireEvent.click(await screen.findByRole('option', { name: /notes/ }))
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
-    fireEvent.keyDown(await screen.findByText('Project added'), { key: 'Escape' })
+    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Add project' }), { key: 'Escape' })
     expect(screen.queryByRole('dialog', { name: 'Add project' })).toBeNull()
-    expect(document.activeElement).toBe(trigger())
-    await openMenu(trigger())
-    fireEvent.click(await screen.findByRole('option', { name: /notes/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Done' }))
     expect(document.activeElement).toBe(trigger())
   })
 
@@ -378,15 +370,14 @@ describe('ProjectList, the left column of the box\'s menu', () => {
   })
 
   test('"Add a project…" shuts the menu and opens the rail\'s dialog; a folder picked there is made a project', async () => {
-    addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
+    addProject.mockResolvedValue({ ok: true, path: NOTES.path })
     renderPicker()
     fireEvent.click(screen.getByRole('button', { name: 'Add a project…' }))
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
     const dialog = within(await screen.findByRole('dialog', { name: 'Add a project' }))
     fireEvent.click(dialog.getByRole('option', { name: /^Folder on this computer/ }))
     fireEvent.click(await dialog.findByRole('option', { name: /notes/ }))
-    await screen.findByText('Project added')
-    expect(addProject).toHaveBeenCalledWith(NOTES.path)
+    await waitFor(() => expect(addProject).toHaveBeenCalledWith(NOTES.path))
   })
 
   test('a project picked shuts the menu', async () => {
@@ -437,6 +428,8 @@ describe('SidebarProject', () => {
     return { onAdded, rerender: (listed: ProjectSummary[]) => view.rerender(ui(listed)) }
   }
   const dialog = () => within(screen.getByRole('dialog', { name: 'Add a project' }))
+  /** What "Add your first project" opens. */
+  const First = (projectsUi.hooks['ui.action']!.find(action => action.place === 'attention.fix') as unknown as { Dialog: (props: { onDone: () => void }) => ReactElement }).Dialog
 
   test("the rail's + opens a dialog: where a project starts from, and a search over the repos that could be one", async () => {
     renderAdd()
@@ -489,8 +482,8 @@ describe('SidebarProject', () => {
     expect((await dialog().findByRole('combobox', { name: 'Folder' }) as HTMLInputElement).value).toBe('~/oss/')
   })
 
-  test('a repo picked there is added at once, and once it is a project, it is the one shown', async () => {
-    addProject.mockResolvedValue({ ok: true, alreadyActivated: false })
+  test('a repo picked there is added at once, and once it is a project, it is the one shown, with no dialog left (#3086)', async () => {
+    addProject.mockResolvedValue({ ok: true, path: VIKE.path })
     const { onAdded, rerender } = renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
     fireEvent.click(await dialog().findByRole('option', { name: 'oss' }))
@@ -498,14 +491,33 @@ describe('SidebarProject', () => {
     await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
     rerender([ALPHA, { id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }])
     await waitFor(() => expect(onAdded).toHaveBeenCalledWith('vike-9'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  test("a first project's own page opens once it is added (#3086)", async () => {
+    addProject.mockResolvedValue({ ok: true, path: VIKE.path })
+    const onDone = vi.fn()
+    const openProject = vi.fn()
+    const ui = (listed: ProjectSummary[]) => (
+      <ShellProjectsContext.Provider value={listed}>
+        <First onDone={onDone} />
+      </ShellProjectsContext.Provider>
+    )
+    const view = renderWithHost(ui([]), { ...fakeHost('@openagt/projects'), openProject }, modulesWith())
+    fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
+    fireEvent.click(await dialog().findByRole('option', { name: 'oss' }))
+    fireEvent.click(await dialog().findByRole('option', { name: /vike/ }))
+    await waitFor(() => expect(addProject).toHaveBeenCalledWith(VIKE.path))
+    expect(openProject).not.toHaveBeenCalled()
+    view.rerender(ui([{ id: 'vike-9', path: VIKE.path, addedAt: '2026-01-01T00:00:00.000Z', name: 'vike' }]))
+    await waitFor(() => expect(openProject).toHaveBeenCalledWith('vike-9'))
+    expect(onDone).toHaveBeenCalled()
   })
 
   test('for a first project, the dialog says what adding one does where it starts, before anything is picked; the rail\'s does not', async () => {
     renderAdd()
     expect(dialog().queryByText(/makes no commit on your branch/)).toBeNull()
     cleanup()
-    const fix = (projectsUi.hooks['ui.action'] ?? []).find(action => action.place === 'attention.fix')!
-    const First = (fix as unknown as { Dialog: (props: { onDone: () => void }) => ReactElement }).Dialog
     renderWithHost(<First onDone={() => {}} />, fakeHost('@openagt/projects'), modulesWith())
     expect(dialog().getByText(/makes no commit on your branch/)).toBeTruthy()
     fireEvent.click(dialog().getByRole('option', { name: /^Folder on this computer/ }))
@@ -513,7 +525,7 @@ describe('SidebarProject', () => {
   })
 
   test('New project makes one from a name, and shows it', async () => {
-    newProject.mockResolvedValue({ ok: true, alreadyActivated: false, path: '/home/me/projects/my-app' })
+    newProject.mockResolvedValue({ ok: true, path: '/home/me/projects/my-app' })
     const { onAdded, rerender } = renderAdd()
     fireEvent.click(dialog().getByRole('option', { name: /^New project/ }))
     fireEvent.change(dialog().getByLabelText(/Its name/), { target: { value: 'my-app' } })

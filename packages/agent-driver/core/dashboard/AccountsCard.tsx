@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Check, Copy, Info, MoreHorizontal, Plus } from 'lucide-react'
-import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, tellNextRunPicked, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Button, HEADING_PRESS_CLASS, isUnreachable, useAskOn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FocusHome, GaugeFace, Input, Panel, PanelGroup, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, useModuleHost, useOpenAgentDown, usePerson, usePolled, type ModuleHost } from '@openagt/ui/module'
 import { ClaudeLogo, CodexLogo } from './logos.js'
 import { server, useAgentStates } from './reads.js'
 import { InstallAgent } from './setup.js'
@@ -12,8 +12,9 @@ import { accountWindows } from './accounts.js'
 // limit, adding one: the command's own sign-in, which goes on by itself while the card follows it,
 // in a dialog the "Add" at the card's title opens (his pick over a sign-in unfolding inside the card).
 // A row looks as the Overview's other cards' do: the agent's mark, who, where it comes from, and how
-// full it is in rings. Pressing it opens what can be done with it: putting it first, removing it,
-// logging out.
+// full it is in rings. Pressing it opens what can be done with it: renaming it, removing it,
+// logging out. Which one a session starts on is picked beside its coding agent: under the message
+// box, and for every session in the Default profile.
 
 /** How often the order and the limits are asked again. */
 const LIST_EVERY_MS = 30_000
@@ -75,6 +76,8 @@ interface Account {
   limitedUntil?: number
   /** When that limit was hit. */
   limitedAt?: number
+  /** Its agent refused it, rather than a limit keeping it out: what the agent said. */
+  refused?: string
   /** Who its login is at the agent's service, where the agent keeps that. */
   signedInAs?: { name?: string; email?: string; plan?: string }
   /** On a machine shared by a team: whose it is, in words ("@brillout's"), whether it is the caller's, and whether its owner shares it. */
@@ -203,10 +206,16 @@ function AccountFacts({ agent, account, reads, reading, now, place, inUse, next 
         )}
       </Fact>
       {windows.length > 0 && <Fact name="Read">{reads?.at !== undefined ? `${moment(reads.at, now)}, by its last run` : 'Now'}</Fact>}
-      {isLimited(account, now) && (
+      {isLimited(account, now) && account.refused === undefined && (
         <Fact name="Limit">
           <span className="text-warning">{`Resets ${moment(account.limitedUntil!, now)}`}</span>
           {account.limitedAt !== undefined && <span className="text-muted-foreground">{`, hit ${moment(account.limitedAt, now)}`}</span>}
+        </Fact>
+      )}
+      {isLimited(account, now) && account.refused !== undefined && (
+        <Fact name="Refused">
+          <span className="block text-warning">{account.refused}</span>
+          <span className="text-muted-foreground">{`Kept out until ${moment(account.limitedUntil!, now)}`}</span>
         </Fact>
       )}
       {place.of > 1 && <Fact name="Order">{[`${ordinal(place.at)} of ${place.of}`, inUse ? 'in use' : next ? 'next in line' : undefined].filter(Boolean).join(' · ')}</Fact>}
@@ -519,7 +528,7 @@ function AccountRow({
             <span className="min-w-0 truncate font-medium">{shown}</span>
             {inUse && <span className="shrink-0 text-xs text-success">in use</span>}
           </span>
-          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `limited, resets in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
+          <span className={cn('mt-1 block truncate text-xs', limited || out || full !== undefined ? 'text-warning' : 'text-muted-foreground')}>{out ? 'signed out: sign in again' : limited ? `${account.refused !== undefined ? 'refused, tried again' : 'limited, resets'} in ${timeUntil(account.limitedUntil!, now)}` : (full ?? source(account))}</span>
         </span>
         <MoreHorizontal className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden />
         {reading ? (
@@ -574,11 +583,6 @@ function AccountRow({
                 {out && (
                   <Button variant="secondary" size="sm" disabled={busy} aria-label={`Sign in to ${shown} again`} onClick={event => onSignInAgain(event.currentTarget)}>
                     Sign in again
-                  </Button>
-                )}
-                {place.at > 0 && (
-                  <Button variant="ghost" size="sm" disabled={busy} aria-label={`Use ${shown} first`} onClick={() => onPress(['use-first', agent.id, account.name])}>
-                    Use first
                   </Button>
                 )}
                 {/* On a machine shared by a team, the owner lets everyone's runs use it, or stops. */}
@@ -824,8 +828,6 @@ export function AccountsCard({ quiet = false }: { /** No press of the card is th
       .runComputerCommand(args, COMMAND)
       .then(answer => {
         if (!answer.ok) setFailed(answer.error)
-        // The account runs take first may be another now: the launcher offers its models (#2523).
-        else tellNextRunPicked()
         // A renamed account's usage goes by its new name.
         return Promise.all([reload(), reloadUsage()])
       })

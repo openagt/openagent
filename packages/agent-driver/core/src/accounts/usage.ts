@@ -7,7 +7,8 @@ import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/hooks'
 // How full each account is, now where it can be known: the agent reads it where it can
 // (`RunAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it
 // cannot read says what its last run saw. An account a limit keeps out is read since the limit, and
-// one whose reading has room is freed on the list: its limit went early (a bigger plan).
+// one whose reading has room is freed on the list: its limit went early (a bigger plan). One its
+// agent refused is freed so only when the person asks to check again.
 
 /** How full one account is, as `usage` answers: its windows shortest first. `at` when this is what its last run saw rather than a reading now. */
 export interface AccountUsage {
@@ -34,7 +35,8 @@ async function accountUsage(logins: AgentLogins, account: AgentAccount, wiring: 
   const since = !limited ? undefined : recheck ? asked : (account.limitedAt ?? asked)
   const live = await logins.usage(account, wiring.env, since).catch(() => undefined)
   const now = wiring.now()
-  if (live && limited && readingHasRoom(live, now)) markFree(account.name, wiring.path(logins.list))
+  // One its agent refused is freed by a reading only when the person asked to check again: room in its windows says nothing of its plan, but they may have just paid.
+  if (live && limited && (recheck || account.refused === undefined) && readingHasRoom(live, now)) markFree(account.name, wiring.path(logins.list))
   if (live) return { name: account.name, windows: shown(live, now) }
   return { name: account.name, windows: shown(account.windows ?? [], now), ...(account.windowsAt !== undefined ? { at: account.windowsAt } : {}) }
 }

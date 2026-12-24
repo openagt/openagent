@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { writeFileWhole } from '@openagt/store-filesystem'
 import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
+import { fromDiaryLine } from './reads/run-events.js'
+import type { AnyDiaryLine } from './record.js'
 import { RunImages } from './run-images.js'
 
 /**
@@ -207,8 +209,8 @@ export class FileSessionLog implements SessionLog {
   private async writeLoaded(event: LoadedEvent): Promise<void> {
     if (this.loaded === undefined) {
       const last = (await readFile(this.diaryPath, 'utf8')).split('\n').filter(one => one.startsWith('{"kind":"loaded"')).at(-1)
-      const { kind: _kind, at: _at, ...was } = last !== undefined ? (JSON.parse(last) as Record<string, unknown>) : {}
-      if (last !== undefined) this.loaded = { type: 'loaded', ...was } as LoadedEvent
+      const was = last !== undefined ? fromDiaryLine(JSON.parse(last) as AnyDiaryLine) : undefined
+      if (was?.kind === 'driver' && was.event.type === 'loaded') this.loaded = was.event
     }
     const now = this.loaded === undefined ? event : withKnownTexts(event, this.loaded)
     if (this.loaded !== undefined && JSON.stringify(now) === JSON.stringify(this.loaded)) return

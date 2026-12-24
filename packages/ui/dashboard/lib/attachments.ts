@@ -1,7 +1,7 @@
 // What a message goes with, as the dashboard carries it: one list of the names its images and its
 // files were kept under, in the order they went into the box. The two read apart by their names:
-// an image's is its hash and its kind (`<sha256>.png`, `composer.images`), a file's its hash and its
-// own name (`<sha256>/report.pdf`, `composer.files`). A message, a Start and a run's log name the
+// an image's is its hash and its kind (`<sha256>.png`), a file's its hash and its
+// own name (`<sha256>/report.pdf`). A message, a Start and a run's log name the
 // two apart (`images`, `files`): split there, and joined again as they are read.
 
 /** Whether the kept name `name` is a file's, not an image's. */

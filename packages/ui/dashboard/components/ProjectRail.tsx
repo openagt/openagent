@@ -25,9 +25,11 @@ import { ScrollArea } from './ui/scroll-area.js'
 // sidebar's first column, a press per project. Home, a house (Rom's, agreed 12-02), is every project:
 // the Overview and the sessions with no project, as Discord's Direct Messages are; its press opens
 // the Overview, `/`, from any page (his #2506). A project's press shows that project on every page, its sessions in the column
-// beside the rail. Under the projects, "Add a project" (the projects module's, `sidebar.project`); at
-// the foot, the presses modules put there (`rail.press`: a report of a bug, #2768), Search, Settings (the one press) and the person's menu. The bar on the left is a picked
-// project's or Home's alone (his ask, 12-01): Settings shown, its press is only filled.
+// beside the rail. Over the projects, under Home's line, "Add a project" (the projects module's,
+// `sidebar.project`; at their top, Rom's #3010, where it stays however many there are); at the foot,
+// the presses modules put there (`rail.press`: a report of a bug, #2768), Search, Settings (the one
+// press) and the person's menu. The bar on the left is a picked project's or Home's alone (his ask,
+// 12-01): Settings shown, its press is only filled.
 // With the sidebar hidden the rail stays, and the pointer on Home or a project brings that one's
 // column out over the page (his idea, 12-02, pick A), and on the gear Settings' list: then its presses
 // have no tooltips, which would only cover the column, whose head already names what the press is.
@@ -59,6 +61,7 @@ export function ProjectRail({
   onHome,
   projectHref,
   onProject,
+  onAdded,
   onSettings,
   settingsShown = false,
   tips = true,
@@ -78,6 +81,8 @@ export function ProjectRail({
   onHome: () => void
   projectHref: (projectId: string) => string
   onProject: (projectId: string) => void
+  /** A project was added by the rail's "Add a project": show its own page (#3086). */
+  onAdded: (projectId: string) => void
   /** Open Settings: on a project's pages, at that project's own. */
   onSettings: (entry?: string, item?: string) => void
   /** Settings is the page shown: its press is lit, and no project's. */
@@ -98,7 +103,8 @@ export function ProjectRail({
   const settingsHref = useSettingsHref()
   return (
     <nav aria-label="Projects" className="flex h-full w-16 shrink-0 flex-col items-center border-r border-sidebar-border">
-      <ScrollArea quiet className="min-h-0 w-full flex-1">
+      {/* While more projects are below, the last in view fades out above the foot, as Settings does above its own: a square cut by a straight line looked broken (Rom's #3066). */}
+      <ScrollArea quiet className="min-h-0 w-full flex-1 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-8 after:bg-gradient-to-t after:from-sidebar after:opacity-0 data-[overflow-y-end]:after:opacity-100">
         <div className="flex flex-col items-center gap-2 pt-3 pb-2">
           <RailPress label="Home: every project" name="Home" lit={!pending && !settingsShown && scope === null} href={homeHref} onClick={onHome} tip={tips} onPoint={onPoint && (() => onPoint(null))}>
             <span className="flex size-10 items-center justify-center rounded-lg bg-muted text-foreground">
@@ -106,6 +112,7 @@ export function ProjectRail({
             </span>
           </RailPress>
           <span aria-hidden className="my-0.5 h-0.5 w-7 rounded-full bg-sidebar-border" />
+          <SidebarProject onAdded={onAdded} />
           {projects.map(project => {
             const name = label(project.id, project.name)
             const count = counts.get(project.id) ?? 0
@@ -136,7 +143,6 @@ export function ProjectRail({
               </RailPress>
             )
           })}
-          <SidebarProject onAdded={onProject} />
         </div>
       </ScrollArea>
       {/* Search and Settings over the person, as Rom drew them (11-27): the one Settings press. */}

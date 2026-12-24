@@ -3,11 +3,13 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunCard } from '@openagt/agent-driver'
+import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
 import type { GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, MAYBE_NOT_FOR_YOU } from './replies.js'
+import { Inbox, type KeptInbox } from './inbox.js'
 import { readOwed } from './owed.js'
-import { lookUnheard, sessionsLinked, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
+import { sessionsLinked } from './opener.js'
+import { lookUnheard, unheardPrompt, type PlacedRun, type UnheardDeps, type UnheardStart } from './unheard.js'
 
 // What people write to an agent account on a repository no project here reads (#2758, #2770): heard by
 // the account's notifications, a session with no project started for a ping, every word on a thread a
@@ -39,6 +41,8 @@ interface World {
   reviews?: unknown[]
   /** A discussion, as GitHub's GraphQL API answers it; none: GitHub has it no more. */
   discussion?: unknown
+  /** GitHub refuses every 👀. */
+  refuses?: boolean
   /** The 👀 already on words, as `takenElsewhere` answers them: `<id> <login>`. */
   eyes?: { id: string; login: string }[]
 }
@@ -49,8 +53,9 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
   /** Where the run `id` kept at `home` owes, in this test's folder. */
   const owedOf = (id: string, home = HOME) => join(dir, encodeURIComponent(home), `${id}.github-owed.json`)
   const asked: { as: string; args: string[] }[] = []
+  const put = new Set<string>()
   const started: UnheardStart[] = []
-  const handed: { run: string; home: string; text: string }[] = []
+  const handed: { run: string; home: string; text: string; now: boolean }[] = []
   const resumed: { run: string; home: string; text: string; by?: string }[] = []
   let now = Date.parse(START)
   const ghAs = async (login: string): Promise<GhRunner> => async args => {
@@ -68,9 +73,13 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
       if (world.discussion === undefined) throw new Error('gh: Could not resolve to a Discussion with the number of 1.')
       return JSON.stringify({ data: { repository: { discussion: world.discussion } } })
     }
+    // The 👀 on words, as the readers ask.
+    if (query?.includes('on Reactable { reactionGroups')) return JSON.stringify({ data: { nodes: [...query.matchAll(/"([^"]+)"/g)].map(([, id]) => ({ id, reactionGroups: [{ content: 'EYES', createdAt: put.has(id!) ? '2026-12-12T10:00:40Z' : null }] })) } })
     if (query?.includes('reactions(content: EYES')) {
       return JSON.stringify({ data: { nodes: (world.eyes ?? []).map(eye => ({ id: eye.id, author: { login: 'brillout' }, createdAt: '2026-12-12T10:00:30Z', reactions: { nodes: [{ user: { login: eye.login }, createdAt: '2026-12-12T10:00:40Z' }] } })) } })
     }
+    if (query?.includes('addReaction') && world.refuses) throw new Error('gh: HTTP 502')
+    if (query?.includes('addReaction')) for (const [, id] of query.matchAll(/subjectId: "([^"]+)"/g)) put.add(id!)
     if (query?.includes('addReaction') || query?.includes('removeReaction')) return '{}'
     throw new Error(`not faked: ${args.join(' ')}`)
   }
@@ -81,10 +90,12 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     ghAs,
     calledAs: async (_writer, named) => named,
     runs: async () => [],
+    diary: async () => [],
+    dashboard: async () => 'https://box.example',
     host: 'this-box',
     notReady: async () => undefined,
     start: async start => void started.push(start),
-    hand: async (run, message) => (handed.push({ run: run.card.id, home: run.home, text: message.text }), true),
+    hand: async (run, message, now) => (handed.push({ run: run.card.id, home: run.home, text: message.text, now }), true),
     resume: async (run, text, by) => (resumed.push({ run: run.card.id, home: run.home, text, ...(by !== undefined ? { by } : {}) }), true),
     owed: run => owedOf(run.card.id, run.home),
     owedFor: (thread, account) => join(dir, `for ${encodeURIComponent(thread)} ${account}.github-owed.json`),
@@ -99,7 +110,7 @@ async function fixture(world: World, over: Partial<UnheardDeps> = {}) {
     await lookUnheard(deps)
   }
   const eyed = () => asked.filter(one => one.args.some(arg => arg.includes('addReaction'))).map(one => ({ as: one.as, ids: [...one.args.join(' ').matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]) }))
-  return { at: (iso: string) => void (now = Date.parse(iso)), dir, owedOf, deps, asked, started, handed, resumed, looks, eyed, again: () => lookUnheard(deps), done: () => rm(dir, { recursive: true, force: true }) }
+  return { put, at: (iso: string) => void (now = Date.parse(iso)), dir, owedOf, deps, asked, started, handed, resumed, looks, eyed, again: () => lookUnheard(deps), done: () => rm(dir, { recursive: true, force: true }) }
 }
 
 const PING = { notifications: [notification('nitedani/slopzero', 2)], thread: words('I_2', 'nitedani', 'An issue.', '2026-12-12T09:00:00Z', THREAD), comments: [words('C1', 'brillout', '@brillout-agent make a PR')] }
@@ -128,7 +139,11 @@ test('the session is told where the repository is, to clone it, push to its fork
   assert.match(prompt, /gh repo clone nitedani\/slopzero/)
   assert.match(prompt, /`github fork`, then push again/)
   assert.match(prompt, /`github comment 2 --body "<text>"`, run inside your clone, never with `gh`/)
-  assert.match(unheardPrompt({ repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' }, 'a', 'b'), /gh pr checkout 5/)
+  const pull = { repo: 'o/r', number: 5, url: 'https://github.com/o/r/pull/5', kind: 'pull request' as const }
+  assert.match(unheardPrompt(pull, 'a', 'b'), /gh pr checkout 5/)
+  const lost = unheardPrompt(pull, 'a', 'b', 'opened')
+  assert.match(lost, /^@a wrote on GitHub, on your pull request o\/r#5 [^]*you take over its work/)
+  assert.doesNotMatch(lost, /called you|the call|Closes/)
 })
 
 test("a ping in the thread's own text counts as one in a comment", async () => {
@@ -214,7 +229,7 @@ test('a session that cannot start now puts no 👀, and the call is heard again 
     await f.looks()
     assert.deepEqual(f.started, [])
     assert.deepEqual(f.eyed(), [])
-    assert.match(lines.join('\n'), /no session for @brillout's call on .* as @brillout-agent: Claude Code is logged out\./)
+    assert.match(lines.join('\n'), /no session for @brillout's words on .* as @brillout-agent: Claude Code is logged out\./)
     // Half an hour on, GitHub is still asked for what changed since before that call.
     f.at('2026-12-12T10:30:00Z')
     await f.again()
@@ -243,7 +258,7 @@ test("a call whose run did not take it is no call heard: its 👀 is taken back,
     const unseen = f.asked.filter(one => one.args.some(arg => arg.includes('removeReaction')))
     assert.deepEqual(unseen.map(one => ({ as: one.as, ids: [...one.args.join(' ').matchAll(/subjectId: "([^"]+)"/g)].map(m => m[1]) })), [{ as: 'brillout-agent', ids: ['C1'] }])
     assert.deepEqual(await readOwed(f.deps.owedFor(THREAD, 'brillout-agent')), [])
-    assert.match(lines.join('\n'), /no session for @brillout's call on .* as @brillout-agent: the run's process ended before it took the run/)
+    assert.match(lines.join('\n'), /no session for @brillout's words on .* as @brillout-agent: the run's process ended before it took the run/)
     refuses = false
     await f.again()
     assert.equal(f.started.length, 1)
@@ -263,7 +278,7 @@ test("the caller's next words reach the thread's session: handed while it works,
   try {
     await f.looks()
     assert.deepEqual(f.started, [])
-    assert.equal(f.handed.length, 1)
+    assert.deepEqual(f.handed.map(one => one.now), [true], 'read now, whatever command the agent waits on (#3056)')
     assert.equal(
       f.handed[0]!.text,
       [`On nitedani/slopzero#2 (${THREAD}):`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C2):\nWithout tests`, `- @brillout commented on nitedani/slopzero#2 (${THREAD}#issuecomment-C3):\n@brillout-agent and the docs`, '', MAYBE_NOT_FOR_YOU].join('\n'),
@@ -283,7 +298,7 @@ test('words written to a person, beginning with @ and them, get their 👀 at on
   const ended = await fixture(world, { runs: async () => [session('done')] })
   try {
     await working.looks()
-    assert.deepEqual(working.handed.map(one => one.text), [[`On nitedani/slopzero#2 (${THREAD}):`, line, '', ADDRESSED_TO_OTHERS].join('\n')])
+    assert.deepEqual(working.handed.map(({ text, now }) => ({ text, now })), [{ text: [`On nitedani/slopzero#2 (${THREAD}):`, line, '', ADDRESSED_TO_OTHERS].join('\n'), now: false }], 'nobody waits for its answer: a command the agent waits on goes on')
     assert.deepEqual([working.eyed(), await readOwed(working.owedOf('s1'))], [[{ as: 'brillout-agent', ids: ['C2'] }], []])
     await ended.looks()
     assert.deepEqual([ended.resumed, ended.eyed()], [[], [{ as: 'brillout-agent', ids: ['C2'] }]])
@@ -354,8 +369,8 @@ test("what the watcher heard is kept by GitHub's ids, per account, in its file",
   const f = await fixture(PING)
   try {
     await f.looks()
-    const kept = JSON.parse(await readFile(f.deps.keptAt, 'utf8')) as { accounts: Record<string, { heard: string[] }> }
-    assert.deepEqual(kept.accounts['brillout-agent']?.heard, ['C1'])
+    const kept = JSON.parse(await readFile(f.deps.keptAt, 'utf8')) as { accounts: Record<string, { inbox: KeptInbox }> }
+    assert.deepEqual(kept.accounts['brillout-agent']?.inbox.rows.map(row => [row.id, row.on, row.run, row.eyes]), [['C1', THREAD, `for ${THREAD}`, true]])
   } finally {
     await f.done()
   }
@@ -386,6 +401,144 @@ test("#2770: on a pull request a session of a project opened in a repository no 
   }
 })
 
+test("#3033: a pull request its session opened with gh, on no record and linked by no comment, is the session's whose log named it first as it was opened: words there reach it", async () => {
+  const opened = Date.parse('2026-12-12T09:00:00Z')
+  const at = (seconds: number) => new Date(opened + seconds * 1000).toISOString()
+  const run = (id: string, over: Partial<RunCard> = {}) => session('done', { id, startedAt: at(-3600), endedAt: at(1800), caller: { host: 'this-box', gitAccount: 'brillout-agent' }, ...over }, VIKE_APP)
+  const output = (seconds: number, text: string) => ({ kind: 'output', id: 't1', text, at: at(seconds) })
+  const logs: Record<string, AnyDiaryLine[]> = {
+    // As #3033's: the address gh printed cut off, then read off GitHub's list.
+    opener: [{ kind: 'action', label: 'Bash', detail: 'gh pr create -R brillout/release-me', at: at(-2) }, output(3, `{"number":59,"url":"${PR}"}`)],
+    // Named it later; told it by a person; named another, `/pull/590`; and ended before it was opened.
+    later: [output(60, PR)],
+    told: [{ kind: 'steered', id: 'm1', text: `Look at ${PR}`, at: at(1) }],
+    another: [output(1, `${PR}0`)],
+    ended: [output(1, PR)],
+  }
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const heard = async (names: string[], thread = PULL.thread) => {
+    const f = await fixture({ ...PULL, thread, lines: [line] }, { runs: async () => names.map(id => run(id, id === 'ended' ? { endedAt: at(-1800) } : {})), diary: async ({ card }) => logs[card.id]! })
+    try {
+      await f.looks()
+      return { resumed: f.resumed.map(({ run, home }) => ({ run, home })), started: f.started.length }
+    } finally {
+      await f.done()
+    }
+  }
+  assert.deepEqual(await heard(Object.keys(logs)), { resumed: [{ run: 'opener', home: VIKE_APP }], started: 0 })
+  assert.deepEqual(await heard(['told', 'another', 'ended']), { resumed: [], started: 1 }, 'none of them opened it: a new one')
+  assert.deepEqual(await heard(['opener'], { ...PULL.thread, user: { login: 'nitedani' } }), { resumed: [], started: 0 }, "someone else's pull request is no session's for being named, and words there that call nobody are talk")
+  logs['opener'] = [output(90, PR)]
+  assert.deepEqual(await heard(['opener']), { resumed: [], started: 1 }, 'named over a minute after it was opened: read, not opened')
+})
+
+test("#3035: words on a pull request of the account's whose session is not found start a session that takes it over, a call or not: each 👀'd and owed, tried again when it cannot start", async () => {
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const aside = words('C1', 'brillout', "@suleimansh I'll let you merge this", '2026-12-12T10:00:20Z', `${PR}#issuecomment-1`)
+  let refuses = true
+  const f = await fixture({ ...PULL, comments: [aside], lines: [line] })
+  const start = f.deps.start
+  f.deps.start = async one => {
+    if (refuses) throw new Error("the run's process ended before it took the run")
+    await start(one)
+  }
+  try {
+    await f.looks()
+    assert.deepEqual(f.started, [])
+    assert.deepEqual(await readOwed(f.deps.owedFor(PR, 'brillout-agent')), [])
+    refuses = false
+    f.asked.length = 0
+    await f.again()
+    const attached = [`- @brillout commented on brillout/release-me#59 (${PR}#issuecomment-1):\n@suleimansh I'll let you merge this`, `- @brillout commented on src/index.ts line 3 of brillout/release-me#59 (${PR}#discussion_r1):\nWrong place`, '', MAYBE_NOT_FOR_YOU, '', ADDRESSED_TO_OTHERS].join('\n')
+    assert.deepEqual(f.started, [{ for: PR, account: 'brillout-agent', by: 'brillout', prompt: unheardPrompt({ repo: 'brillout/release-me', number: 59, url: PR, kind: 'pull request' }, 'brillout', 'brillout-agent', 'opened'), attached }])
+    assert.deepEqual([...new Set(f.eyed().flatMap(one => one.ids))].sort(), ['C1', 'PRRC_1'])
+    assert.deepEqual((await readOwed(f.deps.owedFor(PR, 'brillout-agent'))).map(owed => owed.id), ['PRRC_1'], 'what is written to a person is owed nothing')
+    await f.again()
+    assert.equal(f.started.length, 1, 'heard once')
+  } finally {
+    await f.done()
+  }
+})
+
+test("#3035: a pull request of the account's its text links to a session: words reach that session while its record does not name it yet, are left to another machine's, and start one when it is gone from this one", async () => {
+  const id = '2026-12-12T08-00-00-000Z'
+  const line = { ...words('PRRC_1', 'brillout', 'Wrong place', '2026-12-12T10:00:30Z', `${PR}#discussion_r1`), path: 'src/index.ts', line: 3 }
+  const heard = async (dashboard: string, runs: PlacedRun[]) => {
+    const f = await fixture({ ...PULL, thread: { ...PULL.thread, body: `<img alt="Claude Code"> · [@brillout's session](${dashboard}/vike-app/${id})\n\nA change.` }, lines: [line] }, { runs: async () => runs })
+    try {
+      await f.looks()
+      return { handed: f.handed.map(({ run }) => run), started: f.started.length, eyed: f.eyed().length }
+    } finally {
+      await f.done()
+    }
+  }
+  const working = session('running', { id, caller: { host: 'this-box', gitAccount: 'brillout-agent' } }, VIKE_APP)
+  assert.deepEqual(await heard('https://box.example', [working]), { handed: [id], started: 0, eyed: 1 })
+  assert.deepEqual(await heard('https://other.example', []), { handed: [], started: 0, eyed: 0 })
+  assert.deepEqual((await heard('https://box.example', [])).started, 1)
+})
+
+test("words written to a person alone start no session on a pull request of the account's whose session is not found: they get their 👀 and wait for what does", async () => {
+  const world: World = { ...PULL, comments: [words('C1', 'brillout', "@suleimansh I'll let you merge this", '2026-12-12T10:00:20Z', `${PR}#issuecomment-1`)] }
+  const f = await fixture(world)
+  try {
+    await f.looks()
+    assert.equal(f.started.length, 0)
+    assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['C1'] }])
+    world.comments = [words('C2', 'brillout', 'Shorter please', '2026-12-12T10:01:30Z', `${PR}#issuecomment-2`)]
+    f.at('2026-12-12T10:02:00.000Z')
+    await f.again()
+    assert.match(f.started[0]!.attached, /I'll let you merge this[^]*Shorter please/)
+  } finally {
+    await f.done()
+  }
+})
+
+test("#3035: an issue or a discussion the account opened itself is heard as its pull request is: its session by its log, else a new one; a report it posted for a person is that person's", async () => {
+  const at = '2026-12-12T09:00:03Z'
+  const heard = async (world: World, log: string) => {
+    const run = session('done', { id: 'opener', startedAt: '2026-12-12T08:00:00Z', endedAt: '2026-12-12T09:30:00Z', caller: { host: 'this-box', gitAccount: 'brillout-agent' } }, VIKE_APP)
+    const f = await fixture(world, { runs: async () => [run], diary: async () => [{ kind: 'output', id: 't1', text: log, at }] })
+    try {
+      await f.looks()
+      return [...f.resumed.map(({ run }) => run), ...f.started.map(start => start.prompt.split('. ')[0])]
+    } finally {
+      await f.done()
+    }
+  }
+  const opened = (body: string): World => ({ ...PING, thread: words('I_2', 'brillout-agent', body, '2026-12-12T09:00:00Z', THREAD), comments: [words('C1', 'brillout', 'Do the second one')] })
+  assert.deepEqual(await heard(opened('Left over.'), THREAD), ['opener'])
+  assert.deepEqual(await heard(opened('Left over.'), 'nothing'), [`@brillout wrote on GitHub, on your issue nitedani/slopzero#2 (${THREAD}), on a repository that is no project here`])
+  assert.deepEqual(await heard(opened("_Reported by Rom (@brillout), from OpenAgent's dashboard._"), THREAD), [])
+  // An organization's discussion has two addresses: GitHub answers whoever opens it with the organization's.
+  const org = 'https://github.com/orgs/dani-rom/discussions/1'
+  const discussion = talk(said('D_1', 'brillout-agent', 'A quota bar.', '2026-12-12T09:00:00Z', org), [{ ...said('DC_1', 'brillout', 'Shorter please'), replies: { nodes: [] } }])
+  assert.deepEqual(await heard(discussion, org), ['opener'])
+  assert.deepEqual(await heard(discussion, 'nothing'), [`@brillout wrote on GitHub, on your discussion dani-rom/agent-tools#1 (${TALK}), on a repository that is no project here`])
+})
+
+test("a thread whose session could not be looked for is not taken as having none: its words are read again at the next look", async () => {
+  const f = await fixture(PING)
+  const ghAs = f.deps.ghAs
+  let down = true
+  f.deps.ghAs = async login => {
+    const gh = await ghAs(login)
+    return async (args, cwd) => {
+      if (down && /\/comments\?per_page=100$/.test(args[1] ?? '')) throw new Error('gh: HTTP 502')
+      return gh(args, cwd)
+    }
+  }
+  try {
+    await f.looks()
+    assert.deepEqual([f.started, f.eyed()], [[], []])
+    down = false
+    await f.again()
+    assert.equal(f.started.length, 1)
+  } finally {
+    await f.done()
+  }
+})
+
 test("a session that commented on a thread, its comment linking it, is the thread's: words there reach it; a run naming no account worked as the account runs use", async () => {
   const mine = { ...words('C0', 'brillout-agent', '<img alt="Claude Code"> (opus-5-5) · [@brillout\'s session](https://box.example/vike-app/2026-12-12T08-00-00-000Z)\n\nRelated: vike-app#30.\n\n<!-- openagent -->', '2026-12-12T09:30:00Z') }
   const run: PlacedRun = { card: { id: '2026-12-12T08-00-00-000Z', startedAt: '2026-12-12T08:00:00.000Z', status: 'running', caller: { host: 'this-box' } }, home: VIKE_APP }
@@ -400,10 +553,11 @@ test("a session that commented on a thread, its comment linking it, is the threa
   }
 })
 
-test("the runs a comment of OpenAgent's names as its writer: its first line's session link, none for a comment of a person's", () => {
-  assert.deepEqual(sessionsLinked("x · [Ticket](https://b/openagent/tickets/2026-12-13_a.md) · [@rom's session](https://b/openagent/2026-12-13T13-28-55-673Z)\n\nHi\n\n<!-- openagent -->"), ['2026-12-13T13-28-55-673Z'])
-  assert.deepEqual(sessionsLinked('x · [session](https://b/session/2026-12-13T13-28-55-673Z)\n\n<!-- openagent -->'), ['2026-12-13T13-28-55-673Z'])
-  assert.deepEqual(sessionsLinked('See https://b/openagent/2026-12-13T13-28-55-673Z'), [])
+test("the runs a comment or a pull request of OpenAgent's names as its writer: its first line's session link, no other", () => {
+  const run = '2026-12-13T13-28-55-673Z'
+  assert.deepEqual(sessionsLinked(`x · [Ticket](https://b/openagent/tickets/2026-12-13_a.md) · [@rom's session](https://b/openagent/${run})\n\nHi\n\n<!-- openagent -->`), [{ run, url: `https://b/openagent/${run}` }])
+  assert.deepEqual(sessionsLinked(`x · [session](https://b/session/${run})\n\nA pull request.`), [{ run, url: `https://b/session/${run}` }])
+  assert.deepEqual(sessionsLinked(`See https://b/openagent/${run}\n\n[session](https://b/openagent/${run})`), [])
 })
 
 const TALK = 'https://github.com/dani-rom/agent-tools/discussions/1'
@@ -453,7 +607,7 @@ test("the next words in a discussion reach its session: the one started for it, 
     try {
       await f.looks()
       assert.deepEqual(f.started, [])
-      assert.deepEqual(f.handed, [{ run: id, home: HOME, text: [`On dani-rom/agent-tools#1 (${TALK}):`, `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_3):\nShorter please`, '', MAYBE_NOT_FOR_YOU].join('\n') }])
+      assert.deepEqual(f.handed, [{ run: id, home: HOME, text: [`On dani-rom/agent-tools#1 (${TALK}):`, `- @brillout commented on dani-rom/agent-tools#1 (${TALK}#discussioncomment-DC_3):\nShorter please`, '', MAYBE_NOT_FOR_YOU].join('\n'), now: true }])
       assert.deepEqual(f.eyed(), [{ as: 'brillout-agent', ids: ['DC_3'] }])
     } finally {
       await f.done()
@@ -487,4 +641,128 @@ test("a session started for a discussion is told how to read it, which gh has no
   assert.match(prompt, /`gh api --paginate repos\/dani-rom\/agent-tools\/discussions\/1\/comments --jq /)
   assert.match(prompt, /`github comment 1 --reply-to <that comment's address> --body "<text>"`; a call in the discussion's own text, with no --reply-to\. Run it inside your clone, never post with `gh`/)
   assert.doesNotMatch(prompt, /gh issue view|Closes #/)
+})
+
+/** The account's own comment on the thread, its first line linking the session that wrote it on the dashboard at `dashboard`. */
+const wrote = (dashboard: string, at = '2026-12-12T09:30:00Z') => words('C0', 'brillout-agent', `<img alt="Claude Code"> · [@brillout's session](${dashboard}/vike-app/2026-12-12T08-00-00-000Z)\n\nRelated.\n\n<!-- openagent -->`, at)
+
+test('a word on an open thread the account only wrote on, its session not found, starts one that takes it over; not on a closed one, nor where another computer has it (#3037)', async () => {
+  const talk = words('C1', 'brillout', 'Why?')
+  for (const [dashboard, state, started] of [['https://box.example', 'open', 1], ['https://box.example', 'closed', 0], ['https://other.example', 'open', 0]] as const) {
+    const f = await fixture({ ...PING, thread: { ...PING.thread, state }, comments: [talk], history: [wrote(dashboard), talk] })
+    try {
+      await f.looks()
+      assert.deepEqual([f.started.length, new Set(f.eyed().flatMap(one => one.ids)).size], [started, started], `${dashboard} ${state}`)
+      if (started === 1) assert.match(f.started[0]!.prompt, /^@brillout wrote on GitHub, on the issue nitedani\/slopzero#2 [^]*You, @brillout-agent, wrote there, in a session that is not found/)
+    } finally {
+      await f.done()
+    }
+  }
+})
+
+/** The words of every account's inbox still to be settled, each with why. */
+const unsettled = async (path: string): Promise<[string, string | undefined, boolean][]> =>
+  Object.values((JSON.parse(await readFile(path, 'utf8')) as { accounts: Record<string, { inbox: KeptInbox }> }).accounts).flatMap(one => new Inbox(one.inbox).unsettled().map((row): [string, string | undefined, boolean] => [row.id, row.why, row.late === true]))
+
+test("a word on a thread GitHub lists minutes late is heard as soon as it is listed, once", async () => {
+  const talk = words('C1', 'brillout', 'Why?')
+  const world: World = { ...PING, notifications: [], comments: [talk], history: [wrote('https://box.example'), talk] }
+  const f = await fixture(world, { runs: async () => [session('running')] })
+  try {
+    // GitHub did not list the thread as the word was written, nor for the looks after.
+    await f.looks()
+    f.at('2026-12-12T10:04:00Z')
+    await f.again()
+    world.notifications = [{ ...notification('nitedani/slopzero', 2), updated_at: '2026-12-12T10:00:30Z' }]
+    f.at('2026-12-12T10:07:00Z')
+    await f.again()
+    assert.deepEqual([f.handed.length, [...f.put], await unsettled(f.deps.keptAt)], [1, ['C1'], []])
+    // Settled: the thread is read no more until it changes.
+    f.asked.length = 0
+    f.at('2026-12-12T10:08:00Z')
+    await f.again()
+    assert.deepEqual([f.handed.length, f.asked.map(one => one.args[1]?.split('?')[0])], [1, ['notifications']])
+  } finally {
+    await f.done()
+  }
+})
+
+test("a word its session cannot be handed is tried again at each look, missed after a minute, said once in the log, and handed once it can be", async () => {
+  const lines: string[] = []
+  const talk = words('C1', 'brillout', 'Why?')
+  let takes = false
+  const handed: string[] = []
+  const world: World = { ...PING, notifications: [{ ...notification('nitedani/slopzero', 2), updated_at: '2026-12-12T10:00:30Z' }], comments: [talk], history: [wrote('https://box.example'), talk] }
+  const f = await fixture(world, { runs: async () => [session('running')], hand: async (_run, message) => takes && (handed.push(message.text), true), log: line => void lines.push(line) })
+  try {
+    await f.looks()
+    assert.deepEqual(await unsettled(f.deps.keptAt), [['C1', 'Session s1 could not be handed it', false]])
+    for (const at of ['2026-12-12T10:02:00Z', '2026-12-12T10:03:00Z']) {
+      f.at(at)
+      await f.again()
+    }
+    assert.deepEqual(await unsettled(f.deps.keptAt), [['C1', 'Session s1 could not be handed it', true]])
+    assert.deepEqual(lines, [`[github-auto-reply] MISSED: ${THREAD}#issuecomment-C1 by @brillout: Session s1 could not be handed it`])
+    takes = true
+    f.at('2026-12-12T10:04:00Z')
+    await f.again()
+    assert.deepEqual([handed.length, [...f.put], await unsettled(f.deps.keptAt)], [1, ['C1'], []])
+  } finally {
+    await f.done()
+  }
+})
+
+test('a 👀 GitHub refused is put again at the next look, with nothing handed twice; what rightly reaches no agent is in the log once, with why, and is not missed', async () => {
+  const lines: string[] = []
+  const talk = words('C1', 'brillout', 'Without tests')
+  const world: World = { ...PING, comments: [talk], refuses: true }
+  const refused = await fixture(world, { runs: async () => [session('running')], log: line => void lines.push(line) })
+  const nobody = await fixture({ ...PING, comments: [talk] }, { log: line => void lines.push(line) })
+  try {
+    await refused.looks()
+    assert.deepEqual(lines, ['[github-auto-reply] no 👀 could be put on C1: gh: HTTP 502'])
+    assert.equal(refused.put.size, 0)
+    world.refuses = false
+    refused.at('2026-12-12T10:02:00Z')
+    await refused.again()
+    assert.deepEqual([refused.handed.length, [...refused.put]], [1, ['C1']])
+    lines.length = 0
+    await nobody.looks()
+    for (const at of ['2026-12-12T10:06:30Z', '2026-12-12T10:12:30Z']) {
+      nobody.at(at)
+      await nobody.again()
+    }
+    assert.deepEqual([nobody.started, nobody.eyed(), await unsettled(nobody.deps.keptAt)], [[], [], []])
+    assert.deepEqual(lines, [`[github-auto-reply] ${THREAD}#issuecomment-C1 by @brillout reaches no agent: @brillout-agent wrote nothing there, and it does not call it`])
+  } finally {
+    await refused.done()
+    await nobody.done()
+  }
+})
+
+test("a thread GitHub does not answer holds no other: the rest are heard, and it is read again at the next look", async () => {
+  const lines: string[] = []
+  const f = await fixture({ ...PING, notifications: [notification('gone/gone', 1), notification('nitedani/slopzero', 2)] }, { log: line => void lines.push(line) })
+  const { ghAs } = f.deps
+  let gone = true
+  f.deps.ghAs = async login => {
+    const gh = await ghAs(login)
+    return async (args, cwd) => {
+      if (gone && args[1]?.startsWith('repos/gone/')) throw new Error('gh: HTTP 502')
+      return gh(args, cwd)
+    }
+  }
+  try {
+    await f.looks()
+    assert.equal(f.started.length, 1)
+    assert.deepEqual(lines, ['[github-auto-reply] gone/gone#1 could not be read as @brillout-agent: gh: HTTP 502'])
+    gone = false
+    f.at('2026-12-12T10:02:00Z')
+    await f.again()
+    assert.ok(f.asked.filter(one => one.args[1]?.startsWith('repos/gone/gone/issues/1')).length > 0, 'what it could not read is read')
+    assert.deepEqual(await unsettled(f.deps.keptAt), [])
+    assert.equal(f.started.length, 1, 'the call heard is heard once')
+  } finally {
+    await f.done()
+  }
 })

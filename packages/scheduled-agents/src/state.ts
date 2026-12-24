@@ -112,10 +112,9 @@ export interface State {
 }
 
 /**
- * A person's pick of how a scheduled command's runs end on their machine: their pull request opened
- * for review, or set to merge by itself once its checks pass. A run told to merge sets it so only
- * at low uncertainty, 1 or less after the work, with or without a ticket; any other it opens
- * for review, and `github open --merge` holds that line too.
+ * A person's pick of how a scheduled command's runs end on their machine: their pull request opened,
+ * or every one set to merge by itself once its checks pass, unreviewed. Opened, it merges by itself
+ * only where a skill of the run allows it: what the scheduler knows nothing of.
  */
 export type PublishPick = Extract<Publish, 'pr' | 'merge'>
 
@@ -321,7 +320,7 @@ export function withPacePicked(state: State, command: string, pace: { work: true
 
 /**
  * How far a run of a scheduled command publishes on this machine: none for a row whose skill says how
- * its runs finish; else what a person picked here, else a pull request for review. The state is a
+ * its runs finish; else what a person picked here, else a pull request. The state is a
  * file a person may edit: a word that is no pick is no pick.
  */
 export function publishInForce(state: State, command: Pick<ScheduledCommand, 'name' | 'finishes'>): PublishPick | undefined {
@@ -353,7 +352,7 @@ export function agentInForce(state: State, command: Pick<ScheduledCommand, 'name
 /**
  * The model the command names for a run of it on this machine, given the agent it is on: the one a
  * person picked here for that agent; else the one its skill names for that agent
- * ({@link ScheduledCommand.model}). None: the run starts on the person's own pick for that agent,
+ * ({@link ScheduledCommand.model}). None: the run starts on the person's Default profile's for that agent,
  * as their sessions do. A pick made for another agent is no pick: the agent a command runs on can
  * change without a person's doing, when its skill comes to name one or reaches another agent's folder.
  */
@@ -366,7 +365,7 @@ export function modelInForce(state: State, command: Pick<ScheduledCommand, 'name
 /**
  * The effort a person picked here for a run of a command, given the agent it is on and the model
  * the command names for it ({@link modelInForce}); none where they picked none for that model of
- * that agent: the run then thinks as hard as the person's own pick says, with their own model, else
+ * that agent: the run then thinks as hard as the person's Default profile says, with its own model, else
  * as its model does by default. The state is a file a person may edit: a pick that is not one is none.
  */
 export function effortInForce(state: State, command: string, agent: AgentName, model: string | undefined): string | undefined {

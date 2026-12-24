@@ -36,8 +36,9 @@ describe('the chat says a row in its own words', () => {
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, and OpenAgent went on with another Claude account.' })
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude', true) } })).toEqual({ said: 'Claude refused the account, and OpenAgent went on with another Claude account.' })
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } })).toEqual({ said: 'The usage limit has room again, and the agent went on where it stopped.' })
-    expect([restartedPrompt([]), restartedPrompt([], true), switchedAccountPrompt('Codex'), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
+    expect([restartedPrompt([]), restartedPrompt([], true), switchedAccountPrompt('Codex'), switchedAccountPrompt('Codex', true), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
     expect(isOpenAgentsPrompt('A usage limit stopped you. Why?')).toBe(false)
     expect(rowWords({ kind: 'error', headline: 'gh is not logged in', detail: 'run gh auth login' })).toEqual({
       said: 'gh is not logged in',

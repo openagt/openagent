@@ -351,7 +351,7 @@ test('a row may say a run takes the first of what its check lists, or all of it:
 
 test('a row may say in one line how its runs finish, for runs that publish nothing a person picks; publish is no key of a row', () => {
   assert.equal(read('plan-tickets', skill('plan-tickets', 'schedule:\n  when: npx queue\n  finishes: Only updates tickets. It never opens a pull request.\n')).commands[0]?.finishes, 'Only updates tickets. It never opens a pull request.')
-  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request for review, or merges as its person picks')
+  assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.finishes, undefined, 'a row that says nothing opens a pull request, or merges as its person picks')
   for (const line of ['""', '"two\\nlines"', 'true']) assert.equal(read('a', skill('a', `schedule:\n  when: npx queue\n  finishes: ${line}\n`)).unreadable[0]?.reason, 'finishes is one line of text', line)
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n  publish: merge\n')).unreadable[0]?.reason, 'unknown key publish')
 })
@@ -360,4 +360,12 @@ test('a row may let its check run more often than the minute\'s tick, in seconds
   const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n')).commands
   assert.deepEqual(row?.checkEvery, { ms: 15_000, text: '15s' })
   assert.equal(read('a', skill('a', 'schedule:\n  when: npx queue\n')).commands[0]?.checkEvery, undefined, 'a row that says nothing is checked once a minute')
+})
+
+test('a row checked between ticks may name a command whose every print has it checked at once', () => {
+  const [row] = read('reply', skill('reply', 'schedule:\n  each: true\n  when: npx replies\n  check-every: 15s\n  signal: npx replies signal\n')).commands
+  assert.equal(row?.signal, 'npx replies signal')
+  const refused = (frontMatter: string): string | undefined => read('a', skill('a', frontMatter)).unreadable[0]?.reason
+  assert.equal(refused('schedule:\n  when: npx queue\n  signal: npx queue signal\n'), 'signal has the check run at once, and needs check-every, how often it runs without one')
+  assert.equal(refused('schedule:\n  when: npx queue\n  check-every: 15s\n  signal: true\n'), 'signal is a shell command line')
 })

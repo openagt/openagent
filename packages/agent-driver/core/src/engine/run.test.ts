@@ -374,7 +374,7 @@ test('a bare command run for a thread on the git host that its thread gives no n
         }).start(opts),
     }
     const handed = '- @rom opened (https://github.com/o/r/issues/7):\nPossible to re-use these?'
-    const run = await runCommand(repo, { prompt: '/answer-issue', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, modules: testModules() })
+    const run = await runCommand(repo, { prompt: '/reply', attached: handed, for: 'github.com/o/r/issues/7', driver, now: () => NOW, modules: testModules() })
     assert.equal(run.status, 'done')
     assert.equal(asked.length, 2, 'named from the thread, then from its report')
     assert.ok(asked[0]!.includes(`--------\n${handed}\n--------`))

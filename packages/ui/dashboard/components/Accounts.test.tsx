@@ -20,16 +20,17 @@ describe('the Accounts page', () => {
 
   test("it draws the modules' parts; with none, the rest of the page", async () => {
     const part = {
-      place: 'accounts.section' as const,
+      place: 'settings.section' as const,
+      in: 'accounts' as const,
       id: 'accounts',
-      label: 'Accounts',
+      title: 'Accounts',
       package: 'an-accounts-module',
       projects: [],
       computer: true as const,
       View: () => <p>The module's part</p>,
     }
     const { unmount } = render(
-      <ModulesContext.Provider value={mountedOf({ views: { 'accounts.section': [part] } })}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'settings.section': [part] } })}>
         <AccountsList />
       </ModulesContext.Provider>,
     )

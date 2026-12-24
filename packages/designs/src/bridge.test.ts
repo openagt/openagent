@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
-import { resolveChromePath } from '@openagt/browser'
+import { resolveChromePath } from '@openagt/util-chrome'
 import { boardSays, handOf, MAX_STATE, MAX_WORDS, pickedElement, withBridge } from './bridge.js'
 
 test('the bridge goes first in the head, after the doctype, so the page keeps its mode and its scripts find designs.state', () => {

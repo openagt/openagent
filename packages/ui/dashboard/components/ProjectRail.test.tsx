@@ -13,7 +13,7 @@ import { Bug } from 'lucide-react'
 
 vi.mock('./PersonMenu.js', () => ({ PersonMenu: () => <button type="button">the person</button> }))
 vi.mock('../rpc/update.js', () => ({ updateChanges: vi.fn(async () => []) }))
-vi.mock('./SidebarProject.js', () => ({ SidebarProject: () => <button type="button">Add a project</button> }))
+vi.mock('./SidebarProject.js', () => ({ SidebarProject: ({ onAdded }: { onAdded: (projectId: string) => void }) => <button type="button" onClick={() => onAdded('new-3')}>Add a project</button> }))
 
 afterEach(cleanup)
 
@@ -32,6 +32,7 @@ function renderRail(over: Partial<Parameters<typeof ProjectRail>[0]> = {}) {
     onHome: vi.fn(),
     projectHref: (id: string) => `/${id}`,
     onProject: vi.fn(),
+    onAdded: vi.fn(),
     onSettings: vi.fn(),
     ...over,
   }
@@ -55,6 +56,13 @@ describe('ProjectRail', () => {
     fireEvent.click(links[0]!)
     expect(onProject).toHaveBeenCalledWith('site-2')
     expect(onHome).toHaveBeenCalled()
+  })
+
+  test('a project added from the rail is not picked as a press is, which keeps the page: its own page is asked for (#3086)', () => {
+    const { rail, onProject, onAdded } = renderRail()
+    fireEvent.click(rail.getByRole('button', { name: 'Add a project' }))
+    expect(onAdded).toHaveBeenCalledWith('new-3')
+    expect(onProject).not.toHaveBeenCalled()
   })
 
   test('a project with a picture shows it in place of its letters', () => {
@@ -115,9 +123,10 @@ describe('ProjectRail', () => {
     expect(rail.getByRole('link', { name: 'Settings' }).querySelector('.w-1')).toBeNull()
   })
 
-  test('Add a project under the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
-    const { rail, onSettings } = renderRail({ scope: 'app-1' })
-    expect(rail.getByRole('button', { name: 'Add a project' })).toBeTruthy()
+  test('Add a project between Home and the projects; at the foot Search, Settings and the person: Settings opens a project\'s own on its pages', () => {
+    const { onSettings, rail } = renderRail({ scope: 'app-1' })
+    const top = [...screen.getByRole('navigation', { name: 'Projects' }).querySelectorAll('a, button')].slice(0, 4)
+    expect(top.map(press => press.getAttribute('aria-label') ?? press.textContent)).toEqual(['Home: every project', 'Add a project', 'app', 'my-site'])
     const foot = [...screen.getByRole('navigation', { name: 'Projects' }).querySelectorAll('a, button')].slice(-3)
     expect(foot.map(press => press.getAttribute('aria-label') ?? press.textContent)).toEqual(['Search', 'Settings', 'the person'])
     fireEvent.click(rail.getByRole('link', { name: 'Settings' }))
@@ -174,7 +183,7 @@ describe("ProjectRail's presses of modules (`rail.press`)", () => {
     render(
       <ModulesContext.Provider value={mountedOf({ views: { 'rail.press': presses } })}>
         <TooltipProvider>
-          <ProjectRail projects={[APP]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onSettings={vi.fn()} />
+          <ProjectRail projects={[APP]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onAdded={vi.fn()} onSettings={vi.fn()} />
         </TooltipProvider>
       </ModulesContext.Provider>,
     )
@@ -211,7 +220,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     render(
       <UpdateNoticeContext.Provider value={notice}>
         <TooltipProvider>
-          <ProjectRail projects={[]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onSettings={onSettings} />
+          <ProjectRail projects={[]} scope={null} pending={false} waiting={[]} workingIn={new Set()} homeHref="/" onHome={vi.fn()} projectHref={id => `/${id}`} onProject={vi.fn()} onAdded={vi.fn()} onSettings={onSettings} />
         </TooltipProvider>
       </UpdateNoticeContext.Provider>,
     )

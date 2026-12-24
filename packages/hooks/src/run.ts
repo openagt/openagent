@@ -62,6 +62,17 @@ export function contextCapOf(pick: ContextPick | undefined): number | undefined 
   return typeof pick === 'number' ? pick : undefined
 }
 
+/**
+ * A coding agent's options over the ones under them, a session's over its profile's: the model, the
+ * effort and the account are one agent's own, so naming an agent takes none of them from under it,
+ * but the account where it is the same agent. The rest goes field by field.
+ */
+export function agentOver(own: AgentDriverOptions, under: AgentDriverOptions): AgentDriverOptions {
+  if (own.driver === undefined) return { ...under, ...own }
+  const { driver, model: _model, effort: _effort, account, ...rest } = under
+  return { ...rest, ...(account !== undefined && driver === own.driver ? { account } : {}), ...own }
+}
+
 /** How far a run takes its work when its agent finishes: a commit, its branch pushed, its pull request, or the request set to merge once its checks pass. */
 export const PUBLISH_LEVELS = ['commit', 'branch', 'pr', 'merge'] as const
 export type Publish = (typeof PUBLISH_LEVELS)[number]
@@ -94,6 +105,8 @@ export interface AgentDriverOptions {
   effort?: string
   /** How much conversation the session holds before its agent compacts it ({@link contextCapOf}): tokens, or the model's full window; {@link DEFAULT_CONTEXT_CAP} when absent. */
   context?: ContextPick
+  /** The account of the coding agent's the run starts on, by its name, the next one with room taking over at its limit; the first with room when absent, or when this computer has none by that name. */
+  account?: string
   /** The Claude accounts the run's turns take, in order, as the Accounts page names them; every one of the computer's when none of them is on it. */
   claude?: string[]
   /** The Codex accounts, the same way. */
@@ -102,7 +115,7 @@ export interface AgentDriverOptions {
 
 /** github's slice: the account the run works as, and the branch its pull request goes into. */
 export interface GithubOptions {
-  /** One of OpenAgent's own GitHub accounts, by its login; the computer's pick when absent. */
+  /** One of OpenAgent's own GitHub accounts, by its login; the first OpenAgent has when absent. */
   account?: string
   /**
    * The thread on GitHub whose call started the run, by its address: its `account` is the one that
@@ -142,8 +155,9 @@ export interface SkillsOptions {
   project?: 'all' | 'none' | string[]
   /**
    * The skills installed on the computer (Settings › Skills) the run gets or goes without, by
-   * name: `true` on, `false` off. Absent, its profile's; a skill neither names follows its own
-   * default, picked as it was installed. A named skill the computer does not have is not there.
+   * name: `true` on, `false` off. Absent, its profile's; a skill neither names follows its project's
+   * switch, else its own default, picked as it was installed. A named skill the computer does not
+   * have is not there.
    */
   installed?: Record<string, boolean>
 }
@@ -630,4 +644,6 @@ export interface RunHost {
    * does not have. A run that ended is followed still: a resume brings it more.
    */
   events?(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent>
+  /** The text a run's log names `name` (`GivenItem.kept`), as it was for the run; none when it is not kept here. None for a host that keeps none. */
+  kept?(name: string): Promise<string | undefined>
 }

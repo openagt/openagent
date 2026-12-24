@@ -22,30 +22,6 @@ import type { GhRunner } from './gh.js'
  */
 export const COMMENT_MARK = '<!-- openagent -->'
 
-/** A line `Ticket: tickets/<file>` of a comment's text, `<file>` its group. */
-const TICKET_LINE = /^\s*Ticket:\s+tickets\/(\S+?\.md)\s*$/gim
-
-/**
- * The tickets a comment names with its lines `Ticket: tickets/<file>`, which its first line links
- * to their pages, as a pull request's links the tickets it closes: an agent that answered a new
- * issue with a ticket made names it so (#2588). A comment closes none, so its `Closes` lines link nothing.
- */
-export function ticketsOfComment(body: string): Set<string> {
-  const named = new Set<string>()
-  for (const [, file] of body.matchAll(TICKET_LINE)) named.add(file!)
-  return named
-}
-
-/**
- * `body` without its lines `Ticket: tickets/<file>` for the tickets of `linked` (their pages, by file), which its first line
- * links: whoever opened the issue cannot open a ticket's path, and the link says it once. The whole
- * `body` when nothing else is left.
- */
-export function withoutTicketLines(body: string, linked: ReadonlyMap<string, string>): string {
-  const left = body.replace(TICKET_LINE, (line, file: string) => (linked.has(file) ? '' : line)).replace(/\n{3,}/g, '\n\n').trim()
-  return left === '' ? body : left
-}
-
 /** Where the agent's runner put its log: its run record is beside it. */
 export const DIARY_ENV = 'AGENT_DIARY'
 
@@ -88,29 +64,33 @@ export function projectUrl(base: string, projectAddress: string): string {
   return `${base}/${encodeURIComponent(projectAddress)}`
 }
 
-/** What a first line links to on the dashboard: each ticket a pull request closes, by its file, with its plan's ratings when it has them, and the session that wrote it. */
+/** What a first line links to on the dashboard: the session that wrote it. */
 export interface Links {
-  tickets?: readonly { file: string; url: string; effort?: number | undefined; uncertainty?: number | undefined }[] | undefined
   session?: string | undefined
 }
 
 /**
  * The first line of a comment or a pull request, for what `writer` says: the logo, then in
  * parentheses the model (a Claude model without its `claude-` prefix) and the effort, each when it
- * is said; the 🤖 line for no coding agent with a logo. With `links`, then each ticket it closes,
- * "Ticket" linking its page on the dashboard, followed by its plan's effort and uncertainty
- * (`(effort=1, uncertainty=1)`) when it rates them (#2642), and who started the run that wrote it, a link to its session there when it is known:
+ * is said; the 🤖 line for no coding agent with a logo. Then who started the run that wrote it, with `links` a link to its session on the dashboard when it is known:
  * "Agent session" for an automation's, "@login's session", "a person's session", or "session" when who started it is not.
  */
 export function bylineOf(writer: Writer | undefined, links: Links = {}): string {
   const started = writer?.started
-  const origin = started === undefined ? undefined : 'automation' in started ? 'Agent session' : started.login !== undefined ? `@${started.login}'s session` : 'a person\'s session'
-  const linked = (links.tickets ?? []).map(ticket => {
-    const rated = [ticket.effort !== undefined ? `effort=${ticket.effort}` : undefined, ticket.uncertainty !== undefined ? `uncertainty=${ticket.uncertainty}` : undefined].filter(part => part !== undefined)
-    return rated.length > 0 ? `[Ticket](${ticket.url}) (${rated.join(', ')})` : `[Ticket](${ticket.url})`
-  })
-  const said = links.session !== undefined ? `[${origin ?? 'session'}](${links.session})` : origin
-  return [agentOf(writer), ...linked, ...(said !== undefined ? [said] : [])].join(' · ')
+  const said = links.session !== undefined ? sessionLink(started, links.session) : sessionOf(started)
+  return [agentOf(writer), ...(said !== undefined ? [said] : [])].join(' · ')
+}
+
+/** Whose session it is, as a first line says it; nothing when who started it is not known. */
+function sessionOf(started: StartedBy | undefined): string | undefined {
+  if (started === undefined) return undefined
+  if ('automation' in started) return 'Agent session'
+  return started.login !== undefined ? `@${started.login}'s session` : "a person's session"
+}
+
+/** The link to the session at `url`, by who started it. */
+function sessionLink(started: StartedBy | undefined, url: string): string {
+  return `[${sessionOf(started) ?? 'session'}](${url})`
 }
 
 /** The coding agent's logo, then its model and its effort in parentheses, each when it is said; the 🤖 line for no coding agent with a logo. */

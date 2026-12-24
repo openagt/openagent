@@ -37,9 +37,12 @@ export function seenLine(seen: Seen): string {
   return [`Page \`${oneLine(seen.page, 200)}\``, version && `OpenAgent ${version}`, oneLine(seen.browser, 80), oneLine(seen.window, 20)].filter(part => part !== '').join(' · ')
 }
 
-/** Who reported it, in words: none when nothing is known of them. */
+/**
+ * Who reported it, in words: none when nothing is known of them. The issue check reads the username back from it
+ * (`reportedBy` in @openagt/github-auto-reply, #2973), so a name has no `@`: only the username can be read as one.
+ */
 export function reporterLine(reporter: Reporter): string | undefined {
-  const name = reporter.name === undefined ? '' : oneLine(reporter.name, 60)
+  const name = reporter.name === undefined ? '' : oneLine(reporter.name.replaceAll('@', ''), 60)
   const login = reporter.login === undefined ? '' : `@${reporter.login}`
   const who = name && login ? `${name} (${login})` : name || login
   return who ? `_Reported by ${who}, from OpenAgent's dashboard._` : undefined

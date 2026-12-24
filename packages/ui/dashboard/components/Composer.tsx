@@ -5,13 +5,14 @@ import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { useActiveProjectId } from '../lib/preferences.js'
 import { useLoaded } from '../lib/use-async.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 import { Button } from './ui/button.js'
 import { cn } from '../lib/utils.js'
 import { onProjects } from '../rpc/projects.js'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 import { CommandsMenu } from './CommandsMenu.js'
 import { ModuleSlot } from './ModulePageView.js'
-import { usePrompts } from '../lib/use-prompts.js'
+import { useMenuEntries } from '../lib/use-menu-entries.js'
 import { IN_BOX } from '../lib/in-box.js'
 import { shortcut, typedInto, useModHeld } from '../lib/shortcut.js'
 import type { SessionSetup } from './SessionSetup.js'
@@ -22,7 +23,6 @@ import { selectHost, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
 import { keepDraft, keptDraft, onKeptDraft, takePendingDraft } from '../lib/draft-handoff.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { useIsMobile } from '../lib/use-mobile.js'
-import { readyCommands, useCommands } from '../lib/use-commands.js'
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipsPastBox } from './ui/tooltip.js'
 import { rowClass, rowLeftClass } from './ui/row-item.js'
 import { Skeleton } from './ui/skeleton.js'
@@ -182,13 +182,12 @@ export const Composer = forwardRef<ComposerHandle, {
   const textArea = useRef<HTMLDivElement>(null)
   // The registered projects for the `@` picker: the same list the launcher reads, the shell's own read of them.
   const projects = useLoaded<ProjectSummary[]>(onProjects, [], [], { remember: 'projects' })
+  const label = useProjectLabel()
 
   const activeProjectId = useActiveProjectId() // the project whose commands the `/` list offers
-  // The saved prompts the modules offer the box (#2394).
-  const prompts = usePrompts(activeProjectId)
-  const savePrompt = prompts.saver ? () => setSavingPrompt(true) : undefined
-  // The commands the modules offer the box (#2394).
-  const commands = useCommands(activeProjectId)
+  // The commands and the saved prompts the modules offer the box (#2394).
+  const menu = useMenuEntries(activeProjectId)
+  const savePrompt = menu.saver ? () => setSavingPrompt(true) : undefined
   // A session with no project runs in a folder of its own.
   const noProject = activeProjectId === SESSIONS_ID
   // The hosts beside this computer the project's modules bring, and the one picked: none for a session with no project.
@@ -361,8 +360,8 @@ export const Composer = forwardRef<ComposerHandle, {
       {...(removeContext ? { onMentionRemoved: (path: string) => (setInText(was => withOut(was, path)), removeContext(path)) } : {})}
       projects={projects}
       files={files}
-      commands={readyCommands(commands)}
-      prompts={prompts.list}
+      // An agent started now has none that waits to reach the branch it starts from.
+      entries={menu.list.filter(entry => entry.waiting === undefined)}
       // The `/` menu's "Save prompt…" opens the panel that saves what the box holds.
       {...(savePrompt ? { onSavePrompt: savePrompt } : {})}
       // A session's box takes what is typed next while a message goes: the message has left it.
@@ -380,15 +379,15 @@ export const Composer = forwardRef<ComposerHandle, {
   // `+` is also where anything goes with the message, as Claude Code on the web's: files or photos from this
   // computer (the images and files the modules keep), and a file of the project (its `#` menu).
   const fileInput = useRef<HTMLInputElement>(null)
-  const projectName = projects.find(project => project.id === activeProjectId)?.name
+  const activeProject = projects.find(project => project.id === activeProjectId)
+  const projectName = activeProject && label(activeProject.id, activeProject.name)
   const commandsEl = (
     <CommandsMenu
-      commands={commands}
-      prompts={prompts.list}
+      entries={menu.list}
       busy={busy}
       onLoad={loadFromMenu}
       onNew={savePrompt}
-      onDelete={prompt => void prompts.remove(prompt)}
+      onDelete={entry => void menu.remove(entry)}
       onAddFiles={takesFiles ? () => fileInput.current?.click() : undefined}
       onAddFile={addContext && files.length > 0 ? { project: projectName ?? 'this project', add: () => setTimeout(() => editorRef.current?.type('#'), 0) } : undefined}
     />
@@ -559,15 +558,17 @@ export const Composer = forwardRef<ComposerHandle, {
           </div>
 
           {/* How it runs, under the box (his pick A, 2026-11-27): the one button at the left, on the box's own edge, and in a
-              session, at the right, its pull requests or the step that waits, then how full its context is. */}
+              session, at the right, its pull requests, on as many lines as they need (#3034), or the step that waits, then how full its context is. */}
           <TooltipsPastBox value={surface}>
-            <div className={cn('relative mt-1', rowClass)}>
-              <div className={rowLeftClass}>
-                {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} text={textArea} />}
-                {ranOn}
+            <div className="relative mt-1 flex items-end gap-2">
+              <div className={rowClass}>
+                <div className={rowLeftClass}>
+                  {controlBox && <BoxMenu setup={setup ?? NO_SETUP} controls={controlBox} busy={busy} runOn={runOnEl} box={surface} text={textArea} />}
+                  {ranOn}
+                </div>
+                {rowEnd}
               </div>
-              {rowEnd}
-              {sessionContext && <span className="flex shrink-0 items-center">{sessionContext}</span>}
+              {sessionContext && <span className="flex h-8 shrink-0 items-center">{sessionContext}</span>}
             </div>
           </TooltipsPastBox>
         </div>
@@ -575,14 +576,14 @@ export const Composer = forwardRef<ComposerHandle, {
         {notesSlot ? createPortal(notesEl, notesSlot) : notesUnder ? notesEl : <div className="absolute inset-x-0 bottom-full z-10">{notesEl}</div>}
       </div>
 
-      {savingPrompt && prompts.saver && activeProjectId !== null && (
-        <ModuleSlot package={prompts.saver.package} label="Save prompt dialog">
-          <prompts.saver.View
+      {savingPrompt && menu.saver && activeProjectId !== null && (
+        <ModuleSlot package={menu.saver.package} label="Save prompt dialog">
+          <menu.saver.Save
             projectId={activeProjectId}
             text={prompt}
             onDone={saved => {
               setSavingPrompt(false)
-              if (saved) prompts.reload()
+              if (saved) menu.reload()
               editorRef.current?.focus()
             }}
           />

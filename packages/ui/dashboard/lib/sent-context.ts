@@ -1,4 +1,4 @@
-import { splitParts, type DriverEvent, type RunEvent, type ToldPart } from '@openagt/hooks'
+import { splitParts, type DriverEvent, type GivenItem, type RunEvent, type ToldPart } from '@openagt/hooks'
 import { isPrompt, type LogWindow } from '../../src/client.js'
 import { isOpenAgentsPrompt } from './row-words.js'
 import { fromScheduler } from './who-acted.js'
@@ -10,17 +10,16 @@ import { fromScheduler } from './who-acted.js'
 export type LoadedEvent = Extract<DriverEvent, { type: 'loaded' }>
 
 /** What came, what is not as it was, and what went, each by its name; a thing that went is as it was. */
-export interface Changed<Thing> {
-  added: Thing[]
-  changed: Thing[]
-  gone: Thing[]
+export interface Changed {
+  added: GivenItem[]
+  changed: GivenItem[]
+  gone: GivenItem[]
 }
 
 /** How what an agent loaded differs from what it had the turn before. */
 export interface ContextChange {
-  files: Changed<LoadedEvent['files'][number]>
-  servers: Changed<LoadedEvent['servers'][number]>
-  skills: Changed<LoadedEvent['skills'][number]>
+  /** The groups of what it was given in which something did, each by its label. */
+  given: ({ label: string } & Changed)[]
   /** OpenAgent's words in its system prompt, when they changed: as they are now, empty when they went. */
   system?: string
 }
@@ -104,25 +103,25 @@ export function sentPrompt(e: RunEvent, context: MessageContext | undefined): Se
 
 /**
  * How `now` differs from `was`; nothing when it does not. A text only one of them has (a file's, a server's
- * instructions, a skill's description) is one that was not read yet, and no change.
+ * instructions, a skill's description) is one that was not read yet, and no change. Nor is what is under a thing (its
+ * `items`: a skill's `SKILL.md`), or a text only named (`kept`): the agent has it only once it uses the thing.
  */
 function contextChange(was: LoadedEvent, now: LoadedEvent): ContextChange | undefined {
-  const files = changed(was.files, now.files, file => file.path, (a, b) => a.only?.join('\n') === b.only?.join('\n') && sameText(a.text, b.text))
-  const servers = changed(was.servers, now.servers, server => server.name, (a, b) => a.without === b.without && sameText(a.instructions, b.instructions))
-  const skills = changed(was.skills, now.skills, skill => skill.name, (a, b) => sameText(a.description, b.description))
+  const labels = new Set([...now.given, ...was.given].map(group => group.label))
+  const itemsOf = (loaded: LoadedEvent, label: string): readonly GivenItem[] => loaded.given.find(group => group.label === label)?.items ?? []
+  const given = [...labels].map(label => ({ label, ...changed(itemsOf(was, label), itemsOf(now, label)) })).filter(({ added, changed, gone }) => added.length + changed.length + gone.length > 0)
   const system = (was.system ?? '') !== (now.system ?? '') ? (now.system ?? '') : undefined
-  const any = system !== undefined || [files, servers, skills].some(({ added, changed, gone }) => added.length + changed.length + gone.length > 0)
-  return any ? { files, servers, skills, ...(system !== undefined ? { system } : {}) } : undefined
+  return given.length > 0 || system !== undefined ? { given, ...(system !== undefined ? { system } : {}) } : undefined
 }
 
-const sameText = (a: string | undefined, b: string | undefined): boolean => a === undefined || b === undefined || a === b
+const sameItem = (a: GivenItem, b: GivenItem): boolean => a.note === b.note && (a.text === undefined || b.text === undefined || a.text === b.text)
 
-function changed<Thing>(was: readonly Thing[], now: readonly Thing[], nameOf: (thing: Thing) => string, same: (a: Thing, b: Thing) => boolean): Changed<Thing> {
-  const before = new Map(was.map(thing => [nameOf(thing), thing]))
-  const names = new Set(now.map(nameOf))
+function changed(was: readonly GivenItem[], now: readonly GivenItem[]): Changed {
+  const before = new Map(was.map(item => [item.name, item]))
+  const names = new Set(now.map(item => item.name))
   return {
-    added: now.filter(thing => !before.has(nameOf(thing))),
-    changed: now.filter(thing => before.has(nameOf(thing)) && !same(before.get(nameOf(thing))!, thing)),
-    gone: was.filter(thing => !names.has(nameOf(thing))),
+    added: now.filter(item => !before.has(item.name)),
+    changed: now.filter(item => before.has(item.name) && !sameItem(before.get(item.name)!, item)),
+    gone: was.filter(item => !names.has(item.name)),
   }
 }

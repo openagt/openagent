@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { anyOwner } from '@openagt/hooks'
+import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle } from 'lucide-react'
 import {
   checkOpenAgentUpdate,
@@ -20,7 +21,8 @@ import { formatAge, formatClock, formatDateTime, formatElapsed, formatRelative }
 import { useAction } from '../lib/use-action.js'
 import { useNow } from '../lib/use-now.js'
 import { useTeam } from '../lib/team.js'
-import { useMountedModules } from '../lib/use-modules.js'
+import { useMountedModules, useSettingsParts } from '../lib/use-modules.js'
+import { useProjects } from '../lib/shell-projects.js'
 import { useUpdateNotice } from '../lib/update-notice.js'
 import { cn } from '../lib/utils.js'
 import { Button } from './ui/button.js'
@@ -29,7 +31,8 @@ import { Input } from './ui/input.js'
 import { Section } from './ui/section.js'
 import { Commit } from './Commit.js'
 import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
-import { ModuleSlot } from './ModulePageView.js'
+import { ModuleSlot, projectsHaving } from './ModulePageView.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
@@ -46,7 +49,7 @@ import { ModuleSlot } from './ModulePageView.js'
 // main (#2855), such as a pull request's to try it, and main again, each an update at once. Update now and
 // Try again are the owners' alone: a teammate is offered Check again in their place, and the card
 // says who updates (#2859), so an update out with no way to take it does not read as a bug. Last, what
-// else is kept up to date on this computer: the modules' parts (`settings.updates`, #2755), the
+// else is kept up to date on this computer: the modules' parts (`settings.section` in `updates`, #2755), the
 // coding agents' versions and their updates.
 
 /** How often the page asks while an update goes, and while none does. */
@@ -139,11 +142,13 @@ export function UpdateSettings() {
   )
 }
 
-/** What the modules keep up to date on this computer, each in its part (`settings.updates`), in their order. */
+/** What the modules keep up to date on this computer, each in its part (`settings.section` in `updates`), in their order. */
 function ModuleUpdates() {
-  return useMountedModules().views['settings.updates'].map(part => (
-    <ModuleSlot key={`${part.package} ${part.id}`} package={part.package} label={part.label}>
-      <part.View />
+  const projects = useProjects()
+  const label = useProjectLabel()
+  return useSettingsParts(useMountedModules(), UPDATES_SETTINGS).map(part => (
+    <ModuleSlot key={`${part.package} ${part.id}`} package={part.package} label={part.title}>
+      <part.View projects={projectsHaving(part.projects, projects, label)} />
     </ModuleSlot>
   ))
 }

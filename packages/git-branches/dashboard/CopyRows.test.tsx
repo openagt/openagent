@@ -5,7 +5,7 @@ import { fakeHost, mountedOf, renderWithHost, type MountedAction } from '@openag
 import type { Handoff } from './calls.js'
 import { COPIES_WORKING_MS, CopyRows } from './CopyRows.js'
 
-// The session's copies of repos in the panel of its work (`chat.work`): a row per copy that holds
+// The session's copies of repos in the panel of its work (`chat.part` at `work`): a row per copy that holds
 // work, read off the copy's own branch, with the next steps the modules offer for that copy.
 
 const worked: Handoff = {

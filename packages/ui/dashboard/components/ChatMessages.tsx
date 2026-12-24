@@ -1,4 +1,4 @@
-import type { By, ChoiceRequest, KeptImage, QuestionAnswered } from '@openagt/hooks'
+import type { By, ChoiceRequest, GivenItem, KeptImage, QuestionAnswered } from '@openagt/hooks'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, ListTodo, PencilLine, TriangleAlert } from 'lucide-react'
 import { byOpenAgent, whoWords } from '../../src/client.js'
@@ -11,11 +11,12 @@ import type { NewsItem, SchedulerNews } from '../lib/scheduler-message.js'
 import { pathsIn, useFileNames } from '../lib/use-file-names.js'
 import { inPlace } from '../lib/in-place.js'
 import { capitalized, cn } from '../lib/utils.js'
+import { onKept } from '../rpc/reads.js'
 import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
 import { GitHubMark } from './TeamSignIn.js'
-import { Caret, OpenChevron } from './ToolCalls.js'
+import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
 import { Dialog } from './ui/dialog.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
@@ -369,7 +370,7 @@ function Panel({ foot, children }: { foot?: ReactNode; children: ReactNode }) {
 /**
  * What the agent was sent with a message ({@link SentText}) at a glance, under the message: what each file says and each
  * description folded, in a box that scrolls. With the whole context, "See entire context", a bar at the box's foot,
- * opens all of it in a popup, with nothing to fold.
+ * opens all of it in a popup, with nothing folded but the texts read only as they are opened (each skill's `SKILL.md`).
  */
 function SentPanel({ sent, label }: { sent: SentPrompt; label: string }) {
   const [whole, setWhole] = useState(false)
@@ -397,19 +398,15 @@ function SentPanel({ sent, label }: { sent: SentPrompt; label: string }) {
 }
 
 /** What changed in the agent's context since the message before, under the message: each thing that was added, changed or went, and no other. */
-function ChangePanel({ change: { files, servers, skills, system } }: { change: ContextChange }) {
+function ChangePanel({ change: { given, system } }: { change: ContextChange }) {
   return (
     <Panel>
       <div className="divide-y divide-border">
-        <ChangedPart label="Files" things={files}>
-          {(file, how) => <ListedPath key={file.path} file={file} how={how} />}
-        </ChangedPart>
-        <ChangedPart label="MCP servers" things={servers}>
-          {({ name, without, instructions }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : instructions} note={how !== 'gone' && without !== undefined ? `${how}, ${WITHOUT[without]}` : how} />}
-        </ChangedPart>
-        <ChangedPart label="Skills" things={skills}>
-          {({ name, description }, how) => <Described key={name} name={name} description={how === 'gone' ? undefined : description} note={how} />}
-        </ChangedPart>
+        {given.map(({ label, ...things }) => (
+          <SentPart key={label} label={label}>
+            <ul className="flex flex-col gap-1">{(['added', 'changed', 'gone'] as const).flatMap(how => things[how].map(item => <Given key={item.name} item={item} how={how} />))}</ul>
+          </SentPart>
+        ))}
         {system !== undefined && (
           <SentPart label="System prompt" note={system === '' ? "OpenAgent's words in it are gone" : "OpenAgent's words in it, as they are now"}>
             {system !== '' && <SentWords text={system} />}
@@ -420,26 +417,15 @@ function ChangePanel({ change: { files, servers, skills, system } }: { change: C
   )
 }
 
-/** One kind of thing of which some changed, each said with how; nothing when none did. */
-function ChangedPart<Thing>({ label, things, children }: { label: string; things: Changed<Thing>; children: (thing: Thing, how: keyof Changed<Thing>) => ReactNode }) {
-  const said = (['added', 'changed', 'gone'] as const).flatMap(how => things[how].map(thing => children(thing, how)))
-  if (said.length === 0) return null
-  return (
-    <SentPart label={label}>
-      <ul className="flex flex-col gap-1">{said}</ul>
-    </SentPart>
-  )
-}
-
-/** Why a server gives the agent no tools. */
-const WITHOUT = { login: 'not connected: it needs a login', connection: 'it failed to connect' }
-
-/** Whether all the agent was given stands open with nothing to fold, as in the popup of all of it. */
+/** Whether all the agent was given stands open, with nothing folded but the texts read only as they are opened, as in the popup of all of it. */
 const Unfolded = createContext(false)
 
-/** A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line, in a box of its own, a press anywhere on the line opening it. */
-function Listed({ line, children }: { line: ReactNode; children?: ReactNode }) {
-  const unfolded = useContext(Unfolded)
+/**
+ * A thing the agent was given, on a line of its own; what it says (`children`), when that is known, is folded under the line,
+ * in a box of its own, a press anywhere on the line opening it. `folds`: in the popup too.
+ */
+function Listed({ line, folds = false, children }: { line: ReactNode; folds?: boolean; children?: ReactNode }) {
+  const unfolded = useContext(Unfolded) && !folds
   const [open, setOpen] = useState(false)
   const opens = children !== undefined && !unfolded
   return (
@@ -491,7 +477,7 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
           </SentPart>
         </SentCategory>
       )}
-      {loaded.files.length + loaded.servers.length + loaded.skills.length > 0 && (
+      {loaded.given.some(group => group.items.length > 0) && (
         <SentCategory name="Additional context">
           <LoadedParts loaded={loaded} />
         </SentCategory>
@@ -500,74 +486,78 @@ function SentText({ sent: { words, injected, loaded }, label }: { sent: SentProm
   )
 }
 
-/** All the agent has beside its prompts, as its program said: the instruction files, each with when it reads it, its MCP servers, and the skills. What a file says and each description are folded under their own line. */
-function LoadedParts({ loaded: { files, servers, skills } }: { loaded: LoadedEvent }) {
-  return (
-    <>
-      {files.length > 0 && (
-        <SentPart label="Files">
-          <ul className="flex flex-col gap-1">
-            {files.map(file => (
-              <ListedPath key={file.path} file={file} />
-            ))}
-          </ul>
-        </SentPart>
-      )}
-      {servers.length > 0 && (
-        <SentPart label="MCP servers" {...(servers.some(server => server.instructions !== undefined) ? { note: 'agent always reads the following MCP descriptions' } : {})}>
-          <ul className="flex flex-col gap-1">
-            {servers.map(({ name, without, instructions }) => (
-              <Described key={name} name={name} description={instructions} note={without && WITHOUT[without]} />
-            ))}
-          </ul>
-        </SentPart>
-      )}
-      {skills.length > 0 && (
-        <SentPart label="Skills" note="agent always reads the following skill descriptions">
-          <ul className="flex flex-col gap-1">
-            {skills.map(({ name, description }) => (
-              <Described key={name} name={name} description={description} />
-            ))}
-          </ul>
-        </SentPart>
-      )}
-    </>
-  )
-}
-
-/** An instruction file, with when the agent reads it, over what it says. `how`: what became of it, in a list of changes. */
-function ListedPath({ file: { path, only, text }, how }: { file: LoadedEvent['files'][number]; how?: keyof Changed<never> }) {
-  const line = (
-    <>
-      <Code>{path}</Code>
-      <span className="text-muted-foreground">
-        {' ('}
-        {how !== undefined && how}
-        {how !== undefined && how !== 'gone' && ', '}
-        {how !== 'gone' && (only === undefined ? 'agent always reads it' : `agent reads it only if working ${only.every(place => place.endsWith('/')) ? 'inside' : 'on'} `)}
-        {how !== 'gone' &&
-          only?.map((place, at) => (
-            <Fragment key={place}>
-              {at > 0 && ' or '}
-              <Code>{place}</Code>
-            </Fragment>
+/** All the agent has beside its prompts, group by group, as its program said. What each thing says is folded under its own line. */
+function LoadedParts({ loaded: { given } }: { loaded: LoadedEvent }) {
+  return given
+    .filter(({ items }) => items.length > 0)
+    .map(({ label, note, items }) => (
+      <SentPart key={label} label={label} {...(note !== undefined ? { note } : {})}>
+        <ul className="flex flex-col gap-1">
+          {items.map(item => (
+            <Given key={item.name} item={item} />
           ))}
-        )
-      </span>
-    </>
-  )
-  return <Listed line={line}>{how !== 'gone' && text !== undefined ? <SentWords text={text.trim()} /> : undefined}</Listed>
+        </ul>
+      </SentPart>
+    ))
 }
 
-/** A skill or an MCP server: its name, over its description, when it has one. `note`: what is wrong with it. */
-function Described({ name, description, note }: { name: string; description: string | undefined; note?: string | undefined }) {
+/**
+ * A thing the agent was given, with its note, over what it says and what is under it. A text only named (`kept`) is folded in
+ * the popup too: it is none of what the agent has until it uses the thing, and long. `how`: what became of the thing, in a
+ * list of changes; one that went has nothing more to say.
+ */
+function Given({ item: { name, note, text, kept, items }, how }: { item: GivenItem; how?: keyof Changed }) {
+  const said = how === 'gone' ? how : [how, note].filter(words => words !== undefined).join(', ')
   const line = (
     <>
       <Code>{name}</Code>
-      {note !== undefined && <span className="text-muted-foreground"> ({note})</span>}
+      {said !== '' && (
+        <span className="text-muted-foreground">
+          {' ('}
+          {said.split('`').map((words, at) => (at % 2 === 1 ? <Code key={at}>{words}</Code> : words))})
+        </span>
+      )}
     </>
   )
-  return <Listed line={line}>{description !== undefined ? <div className="wrap-anywhere whitespace-pre-wrap">{description}</div> : undefined}</Listed>
+  if (how === 'gone' || (text === undefined && kept === undefined && items === undefined)) return <Listed line={line} />
+  return (
+    <Listed line={line} folds={kept !== undefined}>
+      {/* A file's words stand as in the file, by its name's extension; any other thing's are prose. */}
+      {text !== undefined && (/\.\w+$/.test(name) ? <SentWords text={text.trim()} /> : <div className="wrap-anywhere whitespace-pre-wrap">{text}</div>)}
+      {kept !== undefined && <KeptText name={name} kept={kept} />}
+      {items !== undefined && (
+        <ul className="flex flex-col gap-1 not-first:mt-2">
+          {items.map(under => (
+            <Given key={under.name} item={under} />
+          ))}
+        </ul>
+      )}
+    </Listed>
+  )
+}
+
+/** The text the run's log kept as `kept`, that of the thing `name`, whole, as it was for the run: the page is sent it only now that it is opened. */
+function KeptText({ name, kept }: { name: string; kept: string }) {
+  const { projectId, agentId } = useContext(CallRun) ?? {}
+  const [read, setRead] = useState<{ text: string | null } | 'failed'>()
+  useEffect(() => {
+    if (projectId === undefined || agentId === undefined) return
+    let gone = false
+    onKept(projectId, agentId, kept).then(
+      text => void (gone || setRead({ text })),
+      () => void (gone || setRead('failed')),
+    )
+    return () => void (gone = true)
+  }, [projectId, agentId, kept])
+  if (read === undefined) {
+    return (
+      <div role="status" aria-label={`Loading ${name}`} className="flex h-5 items-center">
+        <Dots />
+      </div>
+    )
+  }
+  if (read === 'failed') return <div className="text-danger">Could not load it.</div>
+  return read.text === null ? <div className="text-muted-foreground">Not on this computer.</div> : <SentWords text={read.text.trim()} />
 }
 
 /** One of the categories of what the agent was given: its name on a band, and room between it and the one before. */

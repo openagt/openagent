@@ -105,11 +105,11 @@ export interface RunAgent {
   readonly accounts?: AgentLogins
   /**
    * The models it offers, by its own names, as it lists them on the account its runs take first:
-   * `caller`'s, the one their launcher picked, on a machine shared by a team. Asked once for each
+   * `account`, where a session is to start on that one, among `caller`'s on a machine shared by a team. Asked once for each
    * account, as its picker would, and again with `fresh` (a new version can offer other models).
    * Rejects where it cannot say, with the error's `code` `ENOENT` where its program is not on this computer.
    */
-  models?(opts?: { fresh?: boolean; caller?: TeamCaller }): Promise<DriverModel[]>
+  models?(opts?: { fresh?: boolean; caller?: TeamCaller; account?: string }): Promise<DriverModel[]>
   /**
    * The models its program ships with, before an account's own list is fetched (Codex's bundled
    * catalog), in its own order: a picker greys out the ones {@link models} does not offer on the
@@ -292,32 +292,21 @@ export interface ReadyPrompt {
   cancel(): void
 }
 
-/** A skill an agent's program lists to it: its name, and the line the agent decides to use it by, when the program says it. */
-export interface ListedSkill {
-  name: string
-  description?: string
-}
-
 /**
- * An instruction file of an agent's, by the path a person reads (`AGENTS.md`, `~/.claude/CLAUDE.md`). `only`: the folder
- * (`web/`) or the globs (`*.css`) it is for, when the agent reads it only once it works there; none for one it always reads.
- * `text`: what it says, unless it is empty or could not be read.
+ * One thing an agent was given, as a session's page lists it: a file, an MCP server, a skill, or whatever else its driver
+ * names. The driver says all of it in words, so a page draws it knowing nothing of what it is.
  */
-export interface ListedFile {
-  path: string
-  only?: string[]
+export interface GivenItem {
+  /** What it is called: `AGENTS.md`, `deploy`. */
+  name: string
+  /** More on it, said after its name: when the agent reads it, or what is wrong with it. A name in it is in backticks (`web/`). */
+  note?: string
+  /** What it says, which opens under it. */
   text?: string
-}
-
-/**
- * An MCP server an agent's program has: its name; why it gives the agent no tools, when it does not: it needs the
- * person's login, or it failed to connect; and what the agent always reads of the server's own `instructions`, when it
- * has some and the program keeps them.
- */
-export interface ListedServer {
-  name: string
-  without?: 'login' | 'connection'
-  instructions?: string
+  /** The name its text is kept under instead, where the log only names it: read as it is opened (`RunHost.kept`). */
+  kept?: string
+  /** What is under it, which opens with it: a skill's `SKILL.md`. */
+  items?: GivenItem[]
 }
 
 /** Per-prompt overrides. */
@@ -681,13 +670,12 @@ export type DriverEvent =
   /** A prompt was sent; the agent's loop is starting. `attached` is the text the caller handed over with it ({@link DriverPromptOptions.attached}), `attachedParts` who told each part of it, `added` the sentence the caller put after it ({@link DriverPromptOptions.added}) `images` the images it went with ({@link DriverPromptOptions.images}) and `files` the files ({@link DriverPromptOptions.files}): the agent got all of it. `by` is who it is from ({@link DriverPromptOptions.by}), and `found` what the scheduler's check found that started the run, the start of `attached` ({@link DriverPromptOptions.found}). */
   | { type: 'start'; prompt: string; attached?: string; attachedParts?: PartLength[]; found?: string; added?: string; images?: string[]; files?: string[]; by?: By }
   /**
-   * What the agent reads beside its prompt, as its own program says it loaded it for the conversation (#2820):
-   * `files`, the instruction files, with the project's other ones, which the agent reads only if it works where they
-   * apply; `servers`, its MCP servers; `skills`, the skills it lists to the agent; and `system`, the caller's own words in
-   * its system prompt. Said by each process that keeps a log once its agent is at work, and again as its
-   * turn ends, an MCP server having maybe connected between; the log keeps it when it changed.
+   * What the agent was given beside its prompt, as its own program says it loaded it for the conversation (#2820):
+   * `given`, group by group (its files, its MCP servers, its skills), each under its `label`, with a `note` on all of the
+   * group; and `system`, the caller's own words in its system prompt. Said by each process that keeps a log once its agent
+   * is at work, and again as its turn ends, an MCP server having maybe connected between; the log keeps it when it changed.
    */
-  | { type: 'loaded'; files: ListedFile[]; servers: ListedServer[]; skills: ListedSkill[]; system?: string }
+  | { type: 'loaded'; given: { label: string; note?: string; items: GivenItem[] }[]; system?: string }
   /**
    * The agent announced its session id, at the start of the turn (#1322). `result` repeats it,
    * but a turn that never settles — a manual Stop, an error, a kill — used to take the id down
@@ -1023,6 +1011,8 @@ export interface AgentAccount {
   limitedUntil?: number
   /** When that limit was hit, epoch milliseconds: a reading of how full it is from before then says nothing of it. */
   limitedAt?: number
+  /** Its agent refused it rather than a limit keeping it out, as it said why ("Claude Code can't use your Claude subscription…"): kept out the same, until `limitedUntil`, and no reading of how full it is frees it sooner. */
+  refused?: string
   /** Its windows as the last turn on it said them. */
   windows?: DriverRateWindow[]
   /** When those were said, epoch milliseconds. */
@@ -1037,6 +1027,8 @@ export interface AgentAccount {
 export interface AccountReading {
   /** Whether the account's limit is what stopped the turn. */
   limited: boolean
+  /** The agent refused the account itself, no limit (its plan ended, a payment is past due, its sign-in was refused): what it said. */
+  refused?: string
   /** When that limit frees, epoch ms, when the agent said. */
   resetsAt?: number
   /** The account's windows as the turn said them. */

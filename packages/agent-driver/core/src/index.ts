@@ -5,7 +5,7 @@ export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyO
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'
 // What an adapter package builds its driver with: the event stream, the framing and stop
 // signals, and reading a file back (the log and the end of a turn are exported above).
-export { conversationLines, loadedEvents, withInstructions, type Loaded } from './loaded.js'
+export { conversationLines, loadedEvents, withInstructions, type Loaded, type LoadedServer } from './loaded.js'
 export { makeEmit, promptExtras, promptSent, startEvent, type PromptExtras, combineFraming, combineSignals, readWorkspaceFile, oneLine, cutOutput, callArgument, lineCount, patchSize, hunkLines, OUTPUT_MAX } from './session-support.js'
 export { ConversationGoneError, continuingTurn } from './gone.js'
 export { readyPrompt } from './ready-prompt.js'
@@ -85,14 +85,14 @@ export { Told } from './engine/told.js'
 // the limits, and the next free one taking over a turn at a usage limit.
 export {
   accountsPath,
-  accountsOfRun,
+  accountsFor,
+  preferredFirst,
   hasAddedAccount,
   readAccounts,
   changeAccounts,
   addAccount,
   removeAccount,
   renameAccount,
-  useFirst,
   isLimited,
   usableAccounts,
   pickAccount,
@@ -104,6 +104,8 @@ export {
 export { accountRotation, UsageLimitError, type AccountsOption } from './accounts/rotation.js'
 export { removeAdded } from './accounts/login.js'
 export { loginWiring, type LoginWiring } from './accounts/wiring.js'
-export { summaryOf, standing, workingCard, runEvents, inFolder, type SummaryAt } from './reads/run-reads.js'
+export { summaryOf, standing, workingCard, wholeDiary, runEvents, inFolder, type SummaryAt } from './reads/run-reads.js'
+export { actedSince } from './engine/diary-end.js'
 export { fromDiaryLine, eventsOf } from './reads/run-events.js'
-export { pickedFor } from './agent-picks.js'
+export { defaultsFor } from './profile-agent.js'
+export { handedDownSettings } from './engine/profile.js'

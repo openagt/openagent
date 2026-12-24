@@ -1,4 +1,4 @@
-import type { RunEvent } from '@openagt/hooks'
+import type { GivenItem, RunEvent } from '@openagt/hooks'
 import type { UiCallProps } from '@openagt/hooks/ui'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -20,6 +20,8 @@ const shownText = (el: Element): string | null => {
 const live = (): string | null => shownText(screen.getByRole('status'))
 
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
+const onKept = vi.hoisted(() => vi.fn())
+vi.mock('../rpc/reads.js', async original => ({ ...(await original<object>()), onKept }))
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], onNamesRuns: async () => true }))
 
 const { EventList } = await import('./EventList.js')
@@ -755,7 +757,19 @@ describe('EventList, the session being set up', () => {
     expect(container.querySelector('pre')).toBeNull()
   })
 
-  const loaded: RunEvent = { kind: 'driver', event: { type: 'loaded', files: [{ path: 'AGENTS.md', text: '# Shop\n\nBe brief.\n' }, { path: '~/.claude/CLAUDE.md' }, { path: 'web/CLAUDE.md', only: ['web/'], text: 'No frames.' }, { path: '.claude/rules/sql.md', only: ['db/**', '*.sql'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', instructions: 'Search first.' }, { name: 'linear', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' } }
+  const loadedOf = ({ files = [], servers = [], skills = [], system }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[]; system?: string }): RunEvent => ({
+    kind: 'driver',
+    event: {
+      type: 'loaded',
+      given: [{ label: 'Files', items: files }, { label: 'MCP servers', note: 'agent always reads the following MCP descriptions', items: servers }, { label: 'Skills', note: 'agent always reads the following skill descriptions', items: skills }],
+      ...(system !== undefined ? { system } : {}),
+    },
+  })
+  const ALWAYS = 'agent always reads it'
+  const files = [{ name: 'AGENTS.md', note: ALWAYS, text: '# Shop\n\nBe brief.\n' }, { name: '~/.claude/CLAUDE.md', note: ALWAYS }, { name: 'web/CLAUDE.md', note: 'agent reads it only if working inside `web/`', text: 'No frames.' }, { name: '.claude/rules/sql.md', note: 'agent reads it only if working on `db/**` or `*.sql`' }]
+  const LOGIN = 'not connected: it needs a login'
+  const db = { name: 'db', note: 'it failed to connect' }
+  const loaded = loadedOf({ files, servers: [{ name: 'chrome-devtools' }, { name: 'docs', text: 'Search first.' }, { name: 'linear', note: LOGIN }, db], skills: [{ name: 'branches', text: 'Where your work goes.' }, { name: 'init' }], system: 'Give every wait a time limit.' })
   const FILES = [
     'AGENTS.md (agent always reads it)',
     '~/.claude/CLAUDE.md (agent always reads it)',
@@ -809,6 +823,46 @@ describe('EventList, the session being set up', () => {
     expect(listed('Files')).toEqual(FILES)
   })
 
+  test("a skill opens to its SKILL.md too, folded under its description, in the popup as well: read as it is opened, and one this computer does not have, or that could not be read, says so (#3053)", async () => {
+    const items = (kept: string) => [{ name: 'SKILL.md', note: 'agent reads it only when it uses the skill', kept }]
+    const withFiles = loadedOf({ skills: [{ name: 'branches', text: 'Where your work goes.', items: items('a.md') }, { name: 'init' }, { name: 'plan', items: items('b.md') }, { name: 'queue', items: items('c.md') }] })
+    onKept.mockImplementation(async (_project: string, _agent: string, kept: string) => {
+      if (kept === 'c.md') throw new Error('offline')
+      return kept === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
+    })
+    render(
+      <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
+        <EventList events={[prompt, withFiles, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />
+      </CallRun.Provider>,
+    )
+    openSent()
+    const panel = screen.getByRole('region', { name: 'Skills' })
+    const press = (name: string | RegExp, root = panel) => fireEvent.click(within(root).getByRole('button', { name }))
+    const FOLDED = 'SKILL.md (agent reads it only when it uses the skill)'
+    const named = /^SKILL\.md/
+    press('branches')
+    const file = within(panel).getByRole('button', { name: named })
+    expect(file.getAttribute('aria-expanded')).toBe('false')
+    expect(file.closest('ul')!.previousElementSibling!.textContent).toBe('Where your work goes.')
+    expect(onKept).not.toHaveBeenCalled()
+    fireEvent.click(file)
+    await waitFor(() => expect(panel.querySelector('pre')?.textContent).toBe('---\nname: branches\n---\n\n# Branches'))
+    expect(onKept.mock.calls).toEqual([['p1', 'run-1', 'a.md']])
+    press('branches')
+    for (const [skill, words] of [['plan', 'Not on this computer.'], ['queue', 'Could not load it.']] as const) {
+      press(skill)
+      press(named)
+      expect(await within(panel).findByText(words)).toBeTruthy()
+      press(skill)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'See entire context' }))
+    const popup = await screen.findByRole('dialog', { name: 'Entire context' })
+    expect(within(popup).getAllByRole('button').map(button => button.getAttribute('aria-label') ?? button.textContent).sort()).toEqual(['Close', FOLDED, FOLDED, FOLDED])
+    expect(popup.textContent).not.toContain('# Branches')
+    fireEvent.click(within(popup).getAllByRole('button', { name: named })[0]!)
+    expect(await within(popup).findByText(/# Branches/)).toBeTruthy()
+  })
+
   test('"Sent prompt", the time and the copy are one line, shown under the pointer, and for as long as its panel is open (#2925)', () => {
     const at = '2026-09-25T10:04:05.000Z'
     render(<EventList events={[{ ...prompt, at }, loaded, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
@@ -836,7 +890,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test('under an answer, too: a context that changed, and all of it when a fresh conversation starts with the answer', () => {
-    const has = (...skills: string[]): RunEvent => ({ kind: 'driver', event: { type: 'loaded', files: [], servers: [], skills: skills.map(name => ({ name })) } })
+    const has = (...skills: string[]): RunEvent => loadedOf({ skills: skills.map(name => ({ name })) })
     const answer = { kind: 'driver', event: { type: 'start', prompt: continuationPrompt('Which way?', 'Left') } } as RunEvent
     const row = () => screen.getByRole('group', { name: 'Your answer' }).closest('[data-message-id]') as HTMLElement
     const lines = () => within(row()).getAllByRole('button').map(button => button.textContent)
@@ -864,8 +918,7 @@ describe('EventList, the session being set up', () => {
   })
 
   test('"Context changed" is on the message whose turn it changed for, and lists only what was added, changed or gone', () => {
-    const was = loaded.kind === 'driver' && loaded.event.type === 'loaded' ? loaded.event : undefined
-    const now: RunEvent = { kind: 'driver', event: { ...was!, files: [...was!.files.slice(0, 3), { path: 'api/CLAUDE.md', only: ['api/'] }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', without: 'login' }, { name: 'db', without: 'connection' }], skills: [{ name: 'branches', description: 'Where the work goes.' }, { name: 'init' }, { name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' } }
+    const now = loadedOf({ files: [...files.slice(0, 3), { name: 'api/CLAUDE.md', note: 'agent reads it only if working inside `api/`' }], servers: [{ name: 'chrome-devtools' }, { name: 'docs', note: LOGIN }, db], skills: [{ name: 'branches', text: 'Where the work goes.' }, { name: 'init' }, { name: 'deploy', text: 'Deploy the shop.' }], system: 'Be brief.' })
     render(<EventList events={[prompt, loaded, said, { kind: 'driver', event: { type: 'start', prompt: 'And this one' } }, now, said]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     const message = screen.getByText('And this one').closest('[data-message-id]') as HTMLElement
     expect(within(message).queryByRole('button', { name: 'Sent prompt' })).toBeNull()
@@ -884,7 +937,7 @@ describe('EventList, the session being set up', () => {
       said,
       { kind: 'driver', event: { type: 'steered', text: 'And this one?', id: 'm1', images: [other] } },
     ]
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     render(<EventList events={events} working queued={[{ id: 'm2', text: 'And a third', attachments: [shot] }]} setup={{ workspace: '/w', branch: 'agent-1' }} stick={false} />)
     // One still waiting is a bubble as a sent one is: its images stand over it too.
     const rows = screen.getAllByRole('list', { name: 'Images' })
@@ -907,7 +960,7 @@ describe('EventList, the session being set up', () => {
       { kind: 'driver', event: { type: 'output', id: 't2', text: '', images: [{ name: shot, path: '/tmp/shots/page.png' }] } },
       { kind: 'driver', event: { type: 'text', text: 'Here: ![logo](logo.svg) ![chart](/w/chart.png)', images: [{ name: logo, path: 'logo.svg' }, { name: chart, path: '/w/chart.png' }] } },
     ]
-    card = { ...card, modules: { ...card.modules, renders: [...card.modules.renders, MARKDOWN_RENDER], options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    card = { ...card, modules: { ...card.modules, renders: [...card.modules.renders, MARKDOWN_RENDER], options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     const opened: string[] = []
     const { container } = render(
       <OpenFile.Provider value={path => opened.push(path)}>
@@ -1890,7 +1943,7 @@ describe('EventList finished turns', () => {
   test("the images its steps read or made are the agent's own: not at its line, nor under their row, but in their step once it is opened", () => {
     const chart = `${'c'.repeat(64)}.png`
     const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     render(<EventList events={[...turn.slice(0, 3), made, ...turn.slice(3)]} stick={false} />)
     expect(screen.queryByRole('button', { name: 'Open chart.png' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Worked for 2m 11s' }))
@@ -1904,7 +1957,7 @@ describe('EventList finished turns', () => {
   test('a picture of its steps someone has open stays open when the turn ends and its steps fold behind its line', async () => {
     const chart = `${'c'.repeat(64)}.png`
     const made: RunEvent = { kind: 'driver', event: { type: 'output', id: 'one', text: 'done', images: [{ name: chart, path: 'chart.png' }] }, at: at(11) }
-    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.images': [imageStore()] } } }
+    card = { ...card, modules: { ...card.modules, options: { ...card.modules.options, 'composer.attachments': [imageStore()] } } }
     const events = [...turn.slice(0, 3), made, ...turn.slice(3, 6)]
     const { rerender } = render(<EventList events={events} working stick={false} />)
     fireEvent.click(screen.getByRole('button', { name: /echo one/ }))

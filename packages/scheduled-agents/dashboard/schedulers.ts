@@ -12,14 +12,14 @@ import { MAX_COUNT, dueFrom, paceInForce, parseInterval, parseTimeOfDay, takesTi
 
 /** How a row's runs may end, as a person picks it, in the order offered, with its label: the default first. */
 export const PUBLISH_LABELS: Readonly<Record<PublishPick, string>> = {
-  pr: 'Open a pull request for review',
-  merge: 'Merge PRs with low uncertainty',
+  pr: 'Open a pull request',
+  merge: 'Merge every PR',
 }
 
 /** What each choice means, under its label. */
 export const PUBLISH_DETAILS: Readonly<Record<PublishPick, string>> = {
-  pr: 'The default: you always merge it yourself.',
-  merge: 'Merges once its checks pass, only at uncertainty 1 or less after the work; anything else opens for review.',
+  pr: 'The default. It merges on its own only where a skill of the run allows it.',
+  merge: 'Every pull request merges on its own once its checks pass, unreviewed.',
 }
 
 export const PUBLISH_PICKS = Object.keys(PUBLISH_LABELS) as PublishPick[]
@@ -39,7 +39,7 @@ export interface SchedulerCommand {
   on: boolean
   /** While it is on: when it was switched on, ISO, and who did, where that was kept. */
   switchedOn?: { at: string; by?: SwitchedOnBy }
-  /** How a run of the command ends on this machine: the pick made here, else a pull request for review. None of the row's while it {@link finishes} its own way. */
+  /** How a run of the command ends on this machine: the pick made here, else a pull request. None of the row's while it {@link finishes} its own way. */
   publish: PublishPick
   /** How its runs end, in its skill's one line, for a row that offers no choice (`Only updates tickets. It never opens a pull request.`). */
   finishes?: string
@@ -93,7 +93,7 @@ export function agentOf(command: Pick<SchedulerCommand, 'home' | 'runsOn'>): Age
 /**
  * The model a row names for its runs on this machine, given the agent they are on: the one picked
  * here for that agent; else the one its skill names for that agent. None: they start on the
- * person's own pick for that agent, as their sessions do. The same rule the scheduler follows.
+ * person's Default profile's for that agent, as their sessions do. The same rule the scheduler follows.
  * `agent` may be one being tried in the panel: the pick, made for the agent the runs are on now,
  * does not go with another.
  */
@@ -282,7 +282,7 @@ export function schedulerRow(project: UiProject, output: unknown): SchedulerRow 
       ...(typeof row['checkEvery'] === 'string' ? { checkEvery: row['checkEvery'] } : {}),
       on: isTime(switches[command]),
       ...(isTime(switches[command]) ? { switchedOn: { at: switches[command], ...byOf(switchedBy[command]) } } : {}),
-      // Until a person picks, a pull request for review: the same rule the scheduler follows.
+      // Until a person picks, a pull request: the same rule the scheduler follows.
       publish: isPick(picked) ? picked : DEFAULT_PUBLISH,
       ...(typeof row['finishes'] === 'string' && row['finishes'].trim() !== '' ? { finishes: row['finishes'].trim() } : {}),
       ...(isPace(paces[command]) ? { pace: paces[command] as PacePick } : {}),

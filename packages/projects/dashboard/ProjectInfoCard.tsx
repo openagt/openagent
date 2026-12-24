@@ -16,6 +16,7 @@ import {
   useLoaded,
   useModuleHost,
   usePolled,
+  useProjectLabel,
   useProjects,
   type ProjectSummary,
   type UiCardProps,
@@ -122,7 +123,8 @@ function Description({ project, read, known, mayChange, writeHref, onWrite }: { 
 /** One project's row: its mark and name (a link to its page), what it is, and its facts. */
 function ProjectRow({ project, read, known, mayChange, checkouts }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; checkouts: Checkouts | undefined }) {
   const host = useModuleHost()
-  const name = project.label ?? project.name
+  const label = useProjectLabel()
+  const name = project.label ?? label(project.id, project.name)
   const facts: ReactNode[] = [
     project.remote ? <Repository address={project.remote} /> : 'Local only',
     project.repos && project.repos.length > 0 && <AddedRepos repos={project.repos} />,

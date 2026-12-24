@@ -1,30 +1,25 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { GearMenu, fakeHost, gear, hoverTooltip, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
-import { ProfileControl } from './ProfileControl.js'
+import { EditDefaults, ProfileControl } from './ProfileControl.js'
 
 // The gear's Profile line, drawn in the shell's gear, its module's calls as a test answers them.
 
 const DEFAULT = { id: 'default', name: 'Default', options: {} }
 const REVIEWER = { id: 'reviewer', name: 'Reviewer', options: { skills: { project: 'none' } } }
-let picked = 'default'
-const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
-  if (name === 'profiles') return { ok: true, output: { profiles: [DEFAULT, REVIEWER], picked } }
-  if (name === 'pickProfile') return (picked = (input as { id: string }).id), { ok: true, output: { ok: true } }
+const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => {
+  if (name === 'profiles') return { ok: true, output: [DEFAULT, REVIEWER] }
   return { ok: false, error: `no ${name} here` }
 })
 const host = fakeHost('@openagt/profiles', { callComputer })
 const say = vi.fn()
 
 function draw(props: Partial<UiComposerControlProps>) {
-  const all: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options: {}, onChange: () => {}, busy: false, say, ...props }
+  const all: UiComposerControlProps = { in: 'launcher', projectId: 'p1', options: {}, defaults: {}, onChange: () => {}, busy: false, say, ...props }
   return renderWithHost(<GearMenu lines={<ProfileControl {...all} />} />, host)
 }
 
-beforeEach(() => {
-  picked = 'default'
-})
 afterEach(() => {
   cleanup()
   forgetRemembered()
@@ -35,19 +30,26 @@ afterEach(() => {
 })
 
 describe("the launcher's Profile line", () => {
-  test('the profile every next run is on, by name, said for the gear\'s hover; its list ticks it; another picked is saved for every next run and said back; "Manage profiles…" opens Settings › Agent profiles', async () => {
-    draw({})
+  test('Default until another is picked for this session, by name, said for the gear\'s hover; its list ticks it; nothing is saved for a later one (#3072); "Manage profiles…" opens Settings › Agent profiles', async () => {
+    const onChange = vi.fn()
+    const { rerender } = draw({ options: { publish: 'pr' }, onChange })
     expect((await setupLine('Profile')).textContent).toBe('Profile: Default')
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Default' })
     await openSetupLine('Profile')
     const row = (name: RegExp) => screen.getByRole('menuitem', { name })
+    expect(screen.getByText('Profile for this session')).toBeTruthy()
     // The tick at the row's end, on the picked one alone.
     expect(row(/^Default/).lastElementChild!.querySelector('.lucide-check')).not.toBeNull()
     expect(row(/^Reviewer/).querySelector('.lucide-check')).toBeNull()
     fireEvent.click(row(/^Reviewer/))
-    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('pickProfile', { id: 'reviewer' }))
+    expect(onChange).toHaveBeenLastCalledWith({ publish: 'pr', profiles: { profile: 'reviewer' } })
+    expect(callComputer.mock.calls.every(([name]) => name === 'profiles')).toBe(true)
+    rerender(<GearMenu lines={<ProfileControl in="launcher" projectId="p1" options={{ publish: 'pr', profiles: { profile: 'reviewer' } }} defaults={{}} onChange={onChange} busy={false} say={say} />} />)
     await waitFor(async () => expect((await setupLine('Profile')).textContent).toBe('Profile: Reviewer'))
     expect(say).toHaveBeenLastCalledWith({ words: 'Profile Reviewer' })
+    await openSetupLine('Profile')
+    fireEvent.click(row(/^Default/))
+    expect(onChange).toHaveBeenLastCalledWith({ publish: 'pr' })
     await openSetupLine('Profile')
     const manage = screen.getByRole('menuitem', { name: 'Manage profiles…' })
     expect(manage.getAttribute('href')).toBe('/settings/profiles')
@@ -84,8 +86,16 @@ describe("a session's Profile line, said and not offered", () => {
   })
 })
 
-test("in a profile's editor it draws nothing: a profile is on no profile", async () => {
+test("among a profile's rows it draws nothing: a profile is on no profile", async () => {
   const { container } = renderWithHost(<ProfileControl in="profile" options={{}} onChange={() => {}} busy={false} say={say} />, host)
   expect(container.textContent).toBe('')
   expect(callComputer).not.toHaveBeenCalled()
+})
+
+test('"Edit default choice" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072)', () => {
+  renderWithHost(<EditDefaults />, host)
+  const link = screen.getByRole('link', { name: 'Edit default choice (opens in a new tab)' })
+  expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/profiles#default', '_blank'])
+  fireEvent.click(link)
+  expect(host.openSettings).not.toHaveBeenCalled()
 })

@@ -31,20 +31,18 @@ export const SAMPLE_CALLS: AgentCalls = {
 }
 
 /**
- * A module that keeps the images a message goes with (`composer.images`), as agent-driver's does:
+ * A module that keeps the images a message goes with (`composer.attachments`), as agent-driver's does:
  * `keep` stands in for its server part, and a kept image is shown from `/_images/<name>`.
  */
-export function imageStore(keep: MountedOption<'composer.images'>['keep'] = async () => ({ ok: false, error: 'not kept' })): MountedOption<'composer.images'> {
+export function imageStore(keep: MountedOption<'composer.attachments'>['keep'] = async () => ({ ok: false, error: 'not kept' })): MountedOption<'composer.attachments'> {
   return {
-    place: 'composer.images',
+    place: 'composer.attachments',
     id: 'images',
     package: '@acme/images',
     projects: [],
     computer: true,
-    types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'],
-    kinds: 'PNG, JPEG, GIF or WebP',
+    images: { types: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], kinds: 'PNG, JPEG, GIF or WebP', maxEdge: 8000 },
     maxBytes: 3.75 * 1024 * 1024,
-    maxEdge: 8000,
     perMessage: 20,
     keep,
     src: name => `/_images/${name}`,
@@ -52,18 +50,17 @@ export function imageStore(keep: MountedOption<'composer.images'>['keep'] = asyn
 }
 
 /**
- * A module that keeps the files a message goes with (`composer.files`), as agent-driver's does:
+ * A module that keeps the files a message goes with (`composer.attachments`), as agent-driver's does:
  * `keep` stands in for its route, and a kept file downloads from `/_files/<name>`.
  */
-export function fileStore(keep: MountedOption<'composer.files'>['keep'] = async () => ({ ok: false, error: 'not kept' }), maxBytes = 100 * 1024 * 1024): MountedOption<'composer.files'> {
+export function fileStore(keep: MountedOption<'composer.attachments'>['keep'] = async () => ({ ok: false, error: 'not kept' }), maxBytes = 100 * 1024 * 1024): MountedOption<'composer.attachments'> {
   return {
-    place: 'composer.files',
+    place: 'composer.attachments',
     id: 'files',
     package: '@acme/files',
     projects: [],
     computer: true,
     maxBytes,
-    maxSize: `${maxBytes / (1024 * 1024)} MB`,
     perMessage: 20,
     keep,
     src: name => `/_files/${name}`,

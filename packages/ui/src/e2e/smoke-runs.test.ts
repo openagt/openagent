@@ -39,6 +39,19 @@ test("a finished session's composer reads its coding account from the saved card
   }, { callsEach: true })
 })
 
+test("a skill of a run's \"Sent prompt\" opens to what its SKILL.md said, kept with the run (#3053)", needsChrome, async () => {
+  await flow('skill-file', async page => {
+    await start(page, 'add a sitemap')
+    await runIn('add a sitemap', ['done'])
+    await page.getByRole('button', { name: 'Sent prompt' }).click()
+    const skills = page.getByRole('region', { name: 'Skills' })
+    await skills.getByRole('button', { name: 'deploy' }).click()
+    await skills.getByText('Deploy the shop to its server, when the person asks to ship it.').waitFor()
+    await skills.getByRole('button', { name: /^SKILL\.md/ }).click()
+    await skills.getByText('Build the shop, then copy the build to its server.').waitFor()
+  })
+})
+
 test("a run's question is answered on its page, and the run goes on with the answer", needsChrome, async () => {
   await flow('answer', async page => {
     await start(page, 'ask about the footer colour')

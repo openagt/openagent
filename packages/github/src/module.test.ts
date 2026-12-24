@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
-import { fakeApp, fakeRun } from '@openagt/hooks/testing'
+import { COMPUTER, PROFILES, RunOrder, chainStore, settingsIn, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
+import { fakeApp, fakeRun, memoryStore } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COPY_READY_ENV } from '@openagt/git-branches'
-import { copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
+import { MERGES_WATCHED, copyRequestsWaiting, githubModule, requestsWaiting, type GithubDeps } from './module.js'
 import { ADD_ACCOUNT } from './ids.js'
 import { NO_ACCOUNT } from './working-account.js'
 import { prStates, type GitHostRequest } from './pulls.js'
@@ -47,6 +47,7 @@ test("it works as the run's account first of all, and reads the pull request bac
       [RunOrder.ACCOUNTS, "work as the run's account"],
       [RunOrder.WORKSPACE + 50, "push to the account's fork where it cannot write to the project, from its checkout and its copies of repos"],
       [RunOrder.CONTEXT, 'tell the agent to name the humans in its commits'],
+      [RunOrder.CONTEXT, 'tell the agent to open what it posts with its header'],
       [RunOrder.RUN - 1, 'note when the agent starts'],
       [RunOrder.RECORD - 10, 'read the pull request back'],
     ],
@@ -101,6 +102,20 @@ test("a run on GitHub works as the account picked for it, else the one runs use:
   assert.deepEqual(unpicked.env, { GH_TOKEN: 'octo-token' })
   assert.deepEqual(unpicked.facts.github, { pr: PR_12, account: 'octo' }, 'the facts it had are kept')
   assert.deepEqual(asked, ['/projects/shop octo-agent, commits in /projects/shop', '/projects/shop (the account runs use), commits in /projects/shop'])
+})
+
+test("with no account picked for it, a run works as the Default profile's; one that cannot be used here gives way to the account runs use, where one picked for it is refused", async () => {
+  const step = accountStep([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo')
+  const store = chainStore([memoryStore()])
+  const onDefault = async (account: string) => {
+    await settingsIn(store).set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
+    const run = fakeRun({ project: SHOP, store })
+    await step.run(run)
+    return run.facts.github
+  }
+  assert.deepEqual(await onDefault('octo-agent'), { account: 'octo-agent' })
+  assert.deepEqual(await onDefault('gone'), { account: 'octo' })
+  await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { github: { account: 'gone' } } })), /works as @gone on GitHub, and it cannot be used here/)
 })
 
 test('a session with no project works as its account whatever its repos, and with none: the one picked, else the one runs use; a project that is not on GitHub works as no account', async () => {
@@ -573,7 +588,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
       mkdirSync(join(dir, 'openagent-github', login), { recursive: true })
       writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
     }
-    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [], runsFor: {} } }))
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [] } }))
     const step = accountStep([SHOP.dir], { 'dani-bot': 'dani-token', 'suleiman-bot': 'suleiman-token' }, 'dani-bot')
     const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, owners: ['nitedani'] }
     const run = fakeRun({ project: SHOP, options: { caller } })
@@ -600,7 +615,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
       writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
     }
     // As on experiment: nothing shared with the team.
-    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [], runsFor: {} } }))
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [] } }))
     const step = accountStep([SHOP.dir], { 'brillout-agent': 'brillout-token', 'suleimansh-agent': 'suleimansh-token' }, 'suleimansh-agent')
     const rom = { login: 'brillout', name: 'Rom', owner: false, owners: ['suleimansh'] }
     const called = fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'Suleimansh-Agent', calledOn: 'https://github.com/o/r/issues/2671' } } })
@@ -711,7 +726,7 @@ test("the requests the agent noted as it opened them from a clone outside its se
   }
 })
 
-test("a request seen merged since the app started has its tickets closed at once, GitHub's auto-merge's too, as Merge PR closes them; one merged before is update-tickets' (#2810)", async () => {
+test("a request seen merged since the app started is told to the plugins at once, GitHub's auto-merge's too, as Merge PR tells them; one merged before is not, by this listener (#2810)", async () => {
   let listener: ((dir: string, request: GitHostRequest) => void) | undefined
   const closed: [string, number][] = []
   const lifecycle = githubModule({
@@ -719,7 +734,7 @@ test("a request seen merged since the app started has its tickets closed at once
       listener = told
       return () => void (listener = undefined)
     },
-    closeTickets: async (dir, number) => void closed.push([dir, number]),
+    tellMerged: async (dir, number) => void closed.push([dir, number]),
     now: () => Date.parse('2026-12-14T17:40:00Z'),
   }).hooks['app.lifecycle']!
   const merged = (number: number, mergedAt?: string): GitHostRequest => ({ number, url: `https://github.com/o/r/pull/${number}`, state: 'merged', title: 'T', draft: false, branch: 'agent-x', head: 'abc', createdAt: '2026-12-14T17:00:00Z', ...(mergedAt !== undefined ? { mergedAt } : {}) })
@@ -732,4 +747,54 @@ test("a request seen merged since the app started has its tickets closed at once
   assert.deepEqual(closed, [['/projects/openagent/.branches/agent-x', 2811]])
   await lifecycle.stopping!()
   assert.equal(listener, undefined, 'stopped with the app')
+})
+
+test('the pull requests merged while the app was off are told as it starts, from the time it kept as it stopped; the first start tells none', async () => {
+  const store = chainStore([memoryStore()])
+  const closed: [string, number][] = []
+  const asked: [string, string][] = []
+  let clock = Date.parse('2026-12-24T10:00:00Z')
+  const module = (merged: { number: number; mergedAt?: string }[] | Error) =>
+    githubModule({
+      merges: () => () => {},
+      onGithub: async dir => dir === SHOP.dir,
+      mergedSince: async (dir, since) => {
+        asked.push([dir, since])
+        if (merged instanceof Error) throw merged
+        return merged
+      },
+      tellMerged: async (dir, number) => void closed.push([dir, number]),
+      now: () => clock,
+    }).hooks['app.lifecycle']!
+  const app = fakeApp({ store, projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
+  const until = async () => JSON.parse((await store.read(COMPUTER, MERGES_WATCHED)) ?? '{}').until as string | undefined
+  const settled = () => new Promise(resolve => setTimeout(resolve, 10))
+
+  // The first start: nothing was watched before it, so nothing is told, and it watches from now on.
+  const first = module([{ number: 1, mergedAt: '2026-12-20T00:00:00Z' }])
+  await first.started!(app)
+  await settled()
+  assert.deepEqual([closed, asked, await until()], [[], [], '2026-12-24T10:00:00.000Z'])
+  clock = Date.parse('2026-12-24T11:00:00Z')
+  await first.stopping!()
+  assert.equal(await until(), '2026-12-24T11:00:00.000Z', 'kept as it stopped')
+
+  // Off for a night: #7 merged meanwhile; #8 merged after it started again, which the listener tells.
+  clock = Date.parse('2026-12-25T08:00:00Z')
+  const second = module([{ number: 8, mergedAt: '2026-12-25T08:00:05Z' }, { number: 7, mergedAt: '2026-12-25T02:00:00Z' }])
+  await second.started!(app)
+  await settled()
+  assert.deepEqual(asked, [[SHOP.dir, '2026-12-24T11:00:00.000Z']], 'asked of the projects on GitHub, since it stopped')
+  assert.deepEqual(closed, [[SHOP.dir, 7]])
+  assert.equal(await until(), '2026-12-25T08:00:00.000Z')
+  await second.stopping!()
+
+  // GitHub cannot answer: the time stays, even as the app stops, so the next start tells them.
+  const kept = await until()
+  clock = Date.parse('2026-12-26T08:00:00Z')
+  const third = module(new Error('gh: HTTP 502'))
+  await third.started!(app)
+  await settled()
+  await third.stopping!()
+  assert.equal(await until(), kept)
 })

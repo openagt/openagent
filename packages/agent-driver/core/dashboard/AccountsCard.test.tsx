@@ -76,7 +76,7 @@ describe('AccountsCard', () => {
     localStorage.clear()
   })
 
-  test('says how full each account is as Settings does, by its longest window, with a press on all but the first', async () => {
+  test('says how full each account is as Settings does, by its longest window, and its place in the order; which one sessions start on is the Default profile\'s to say, not a press here (#3072)', async () => {
     renderCard(listed([{ name: 'Work', own: false, limitedUntil: Date.now() + 3 * HOUR }, { name: 'This computer', who: 'Ada', own: true, computer: 'Mac' }, { name: 'Spare', own: false }, { name: 'Old', own: false }], [{ name: 'This computer', who: 'Ada C', own: true }]), {
       claude: [
         { name: 'Work', windows: [{ window: 'five_hour', percentUsed: 100 }] },
@@ -100,20 +100,34 @@ describe('AccountsCard', () => {
     expect(within(screen.getByRole('region', { name: 'Claude Code' })).getByText('in use').closest('li')!.textContent).toContain('Ada')
     // A row says where it comes from; its presses are behind it.
     expect(screen.getByRole('button', { name: 'Details of Ada' }).textContent).toContain('login on Mac')
-    expect(screen.queryByRole('button', { name: 'Use Spare first' })).toBeNull()
     await openRow('Spare')
     // Opened, it says everything known of it: its place in the order among them.
     const facts = (name: string) => Object.fromEntries([...screen.getByRole('button', { name: `Details of ${name}` }).closest('li')!.querySelectorAll('dl > div')].map(fact => [fact.querySelector('dt')!.textContent, fact.querySelector('dd')!.textContent]))
     expect(facts('Spare')).toMatchObject({ Usage: 'Not used yet', Order: '3rd of 4 · next in line' })
-    expect(screen.getByRole('button', { name: 'Use Spare first' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /first$/ })).toBeNull()
     await openRow('Old')
     // What its last run saw, said with when.
     expect(facts('Old')).toMatchObject({ Usage: '40% of 5 hours', Read: expect.stringMatching(/, by its last run$/) })
     await openRow('Work')
     expect(facts('Work')).toMatchObject({ From: 'Added', Limit: expect.stringMatching(/^Resets /), Order: '1st of 4' })
-    expect(screen.queryByRole('button', { name: 'Use Work first' })).toBeNull()
     await openRow('Ada')
     expect(facts('Ada')).toMatchObject({ From: 'Your Claude login on Mac', Order: '2nd of 4 · in use' })
+  })
+
+  test('an account Claude Code refused says so, and why, where a limit would say when it resets', async () => {
+    const refused = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due"
+    renderCard(listed([{ name: 'Dani_4', own: false, limitedUntil: Date.now() + 5 * HOUR, refused }, { name: 'Dani', own: false }]), {
+      claude: [
+        { name: 'Dani_4', windows: [{ window: 'five_hour', percentUsed: 3 }] },
+        { name: 'Dani', windows: [{ window: 'five_hour', percentUsed: 20 }] },
+      ],
+      codex: [],
+    })
+    expect(await screen.findByText('refused, tried again in 5 h')).toBeTruthy()
+    await openRow('Dani_4')
+    const fact = [...screen.getByRole('button', { name: 'Details of Dani_4' }).closest('li')!.querySelectorAll('dl > div')].map(one => [one.querySelector('dt')!.textContent, one.querySelector('dd')!.textContent] as const)
+    expect(fact.find(([name]) => name === 'Refused')?.[1]?.startsWith(`${refused}Kept out until `)).toBe(true)
+    expect(fact.some(([name]) => name === 'Limit')).toBe(false)
   })
 
   test('an answer an earlier version of the card kept in the browser still draws', async () => {
@@ -226,31 +240,17 @@ describe('AccountsCard', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add an account' })))
   })
 
-  test("calls the person's own login who it is, and the press still names it as the command knows it", async () => {
-    const run = renderCard(listed([{ name: 'Work', own: false }, { name: 'This computer', who: 'Ada', own: true }]))
+  test("calls the person's own login who it is, not what the command calls it", async () => {
+    renderCard(listed([{ name: 'Work', own: false }, { name: 'This computer', who: 'Ada', own: true }]))
     await openRow('Ada')
-    fireEvent.click(screen.getByRole('button', { name: 'Use Ada first' }))
     expect(screen.queryByText('This computer')).toBeNull()
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['use-first', 'claude', 'This computer'], 'account-rotation'))
-  })
-
-  test('the press runs the command and shows the new order', async () => {
-    let first = 'Work'
-    const run = renderCard(args => {
-      if (args[0] === 'use-first') first = args[2]!
-      const accounts = ['Work', 'Spare'].sort(a => (a === first ? -1 : 1)).map(name => ({ name, own: false }))
-      return { ok: true, output: { claude: accounts, codex: [] } }
-    })
-    await openRow('Spare')
-    fireEvent.click(screen.getByRole('button', { name: 'Use Spare first' }))
-    await waitFor(() => expect(run).toHaveBeenCalledWith(['use-first', 'claude', 'Spare'], 'account-rotation'))
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Details of / })[0]!.getAttribute('aria-label')).toBe('Details of Spare'))
   })
 
   test("says the command's refusal, of the read and of the press", async () => {
     renderCard(args => (args[0] === 'list' ? { ok: true, output: { claude: [{ name: 'A', own: true }, { name: 'B', own: false }], codex: [] } } : { ok: false, error: 'There is no claude account named B.' }))
     await openRow('B')
-    fireEvent.click(screen.getByRole('button', { name: 'Use B first' }))
+    fireEvent.click(screen.getByRole('button', { name: "Remove B's account" }))
+    fireEvent.click(within(screen.getByRole('group', { name: "Remove B's account" })).getByRole('button', { name: 'Remove' }))
     expect(await screen.findByText('There is no claude account named B.')).toBeTruthy()
     cleanup()
     forgetRemembered()
@@ -505,7 +505,7 @@ describe('AccountsCard', () => {
     fireEvent.click(remove)
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' })))
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^(Use first|Remove)$/))
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Remove'))
   })
 
   test('Log out of the person\'s own login first says the terminal goes with it, and only the second press runs it', async () => {

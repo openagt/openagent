@@ -1,6 +1,6 @@
 import { hostname } from 'node:os'
 import { callerFromEnv, type AgentLogins, type LoginWho } from '@openagt/hooks'
-import { OWN_NAME, preferredAccount, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
+import { OWN_NAME, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
 import { addingNow, type AddingNow } from './adding.js'
 import type { LoginWiring } from './wiring.js'
 
@@ -14,13 +14,14 @@ export type ListedAccount = ShownAccount & { who?: string; signedOut?: true; com
  * A list's accounts as `list` says them. The person's own says the computer it is a login on, who
  * it is while it goes by no name they gave it, as `who`, and `signedOut` when the agent has no login
  * of theirs: runs skip it then. Each one signed in says who it is at the agent's service, as
- * `signedInAs`, where the agent keeps that. Commands still take its `name`.
+ * `signedInAs`, where the agent keeps that. Commands still take its `name`. `first` is the account
+ * the person's sessions start on, so the first of the list, where they picked one.
  */
-export async function listed(logins: AgentLogins, wiring: LoginWiring): Promise<ListedAccount[]> {
+export async function listed(logins: AgentLogins, wiring: LoginWiring, first?: string): Promise<ListedAccount[]> {
   const path = wiring.path(logins.list)
   const caller = callerFromEnv(wiring.env)
   const added = readAccounts(path)
-  const accounts = preferredFirst(shownAccounts(added, caller), preferredAccount(path, caller))
+  const accounts = preferredFirst(shownAccounts(added, caller), first)
   const there = logins.ownLoginThere(wiring.env)
   const unnamed = (a: ShownAccount): boolean => a.name === OWN_NAME
   const computer = hostname().replace(/\.local$/i, '')
@@ -48,9 +49,10 @@ export interface Listing {
   notInstalled: string[]
 }
 
-export async function listing(wiring: LoginWiring): Promise<Listing> {
+/** `first`: the account the person's sessions start on, by the list it is on. */
+export async function listing(wiring: LoginWiring, first: Readonly<Record<string, string>> = {}): Promise<Listing> {
   const all = await wiring.logins()
-  const [lists, installed] = await Promise.all([Promise.all(all.map(logins => listed(logins, wiring))), Promise.all(all.map(logins => logins.installed()))])
+  const [lists, installed] = await Promise.all([Promise.all(all.map(logins => listed(logins, wiring, first[logins.list]))), Promise.all(all.map(logins => logins.installed()))])
   return { ...Object.fromEntries(all.map((logins, at) => [logins.list, lists[at]!])), notInstalled: all.filter((_, at) => !installed[at]).map(logins => logins.list) }
 }
 

@@ -20,8 +20,8 @@ const hint = 'text-xs text-muted-foreground'
 /** A field typed into or picked from, on a phone: a finger's 44, as the form's presses. */
 export const PHONE_FIELD = 'max-md:h-11'
 
-/** The choice that follows the person, of a model, a level or an account: a run its row names none for starts on their own pick for its agent, with its effort, as their sessions do, on whichever of its accounts has room. */
-export const YOUR_PICK = 'Your pick for new sessions'
+/** The choice that follows the person, of a model, a level or an account: a run its row names none for starts on what their Default profile picks for its agent, as their sessions do, the next account with room taking over at a limit. */
+export const AS_DEFAULT = 'As your Default profile'
 
 /**
  * A form's foot: where it is kept, then its presses. It stays in view at the window's foot (on a phone,
@@ -413,8 +413,7 @@ export function AgentsFields({ name, draft, asSaid, start, where, each = false, 
 
 /**
  * "When it finishes": what a run does with its work. Two choices, each with what it means: its pull
- * request opened for review, the default, or set to merge by itself, which a run does only at low
- * uncertainty. A row whose skill says how its runs finish has no choice: its one line, as the skill says it.
+ * request opened, the default, or every one set to merge by itself once its checks pass. A row whose skill says how its runs finish has no choice: its one line, as the skill says it.
  */
 export function PublishField({ finishes, pick, disabled, onChange }: { /** The skill's line, for a row with no choice. */ finishes: string | undefined; pick: PublishPick; disabled: boolean; onChange: (next: PublishPick) => void }) {
   const id = useId()
@@ -437,16 +436,16 @@ export function PublishField({ finishes, pick, disabled, onChange }: { /** The s
   )
 }
 
-/** The model a row's runs start on, while a person picks: the one that follows from its skill and the person's own pick (`skill`), or a model's id. */
+/** The model a row's runs start on, while a person picks: the one that follows from its skill and the person's Default profile (`skill`), or a model's id. */
 export type ModelDraft = 'skill' | (string & {})
 
 /** What a row's runs are on, while a person picks: the coding agent, the model, how hard it thinks and the account; `skill` for each but the agent is no pick of the row's, and follows. */
 export interface RunsOnDraft {
   agent: AgentName
   model: ModelDraft
-  /** A level of the model, as the agent names it; `skill` for the person's own pick. */
+  /** A level of the model, as the agent names it; `skill` for the person's Default profile's. */
   effort: 'skill' | (string & {})
-  /** One of the agent's accounts on this computer, by its name; `skill` for whichever has room. */
+  /** One of the agent's accounts on this computer, by its name; `skill` for the one their Default profile starts on, else whichever has room. */
   account: 'skill' | (string & {})
 }
 
@@ -457,7 +456,8 @@ function PickLine({ id, label, items, value, disabled, width, onChange }: { id: 
       <Label htmlFor={id} className="w-16">
         {label}
       </Label>
-      <Select items={items} value={value} disabled={disabled} onValueChange={next => onChange(next as string)}>
+      {/* The select says `null` by itself when the pick leaves the list, as a model does when another agent is picked: nobody picked that. */}
+      <Select items={items} value={value} disabled={disabled} onValueChange={next => next !== null && onChange(next as string)}>
         <SelectTrigger id={id} className={cn(width, PHONE_FIELD)}>
           <SelectValue />
         </SelectTrigger>
@@ -483,10 +483,10 @@ function withPicked(first: string, offered: readonly { value: string; label: str
  * start on, how hard it thinks, and the account of the agent's they start on. An agent whose own
  * skills folder does not hold the row's skill cannot run it, and is offered greyed with why. The
  * models are the picked agent's own list; the first choice is the one that follows when nobody
- * picks: what the skill names, else the person's own pick for that agent, as their sessions start
- * on. The levels are the model's own, so a level is offered only once the row names a model; the
- * first follows the person's own pick. The accounts are the agent's on this computer; the first
- * leaves it to whichever has room. Picking another agent starts the rest from their first choice,
+ * picks: what the skill names, else what the person's Default profile picks for that agent, as
+ * their sessions start on. The levels are the model's own, so a level is offered only once the row names a model; the
+ * first follows the Default profile. The accounts are the agent's on this computer; the first
+ * follows it too, else is whichever has room. Picking another agent starts the rest from their first choice,
  * and another model its level: each is one agent's, a level one model's.
  */
 export function RunsOnFields({
@@ -510,14 +510,14 @@ export function RunsOnFields({
   const lists = agents.find(a => a.value === agent)
   const listed = lists?.models ?? []
   const skillsModel = agent === command.skillModelAgent ? command.skillModel : undefined
-  const follows = skillsModel !== undefined ? `As the skill says (${modelLabel(agents, agent, skillsModel)})` : YOUR_PICK
+  const follows = skillsModel !== undefined ? `As the skill says (${modelLabel(agents, agent, skillsModel)})` : AS_DEFAULT
   const unable = AGENTS.filter(a => !command.able.includes(a))
   // A model picked before that the agent does not list, or has not listed yet, is still the pick.
   const models = withPicked(follows, listed, model)
   // The model the runs start on, where the row names one: the levels are its own.
   const named = model !== 'skill' ? model : skillsModel
-  const levels = withPicked(YOUR_PICK, modelEfforts(agents, agent, named).map(level => ({ value: level, label: effortLabel(level) })), effort)
-  const owned = withPicked(YOUR_PICK, (accounts[agent] ?? []).map(name => ({ value: name, label: name })), account)
+  const levels = withPicked(AS_DEFAULT, modelEfforts(agents, agent, named).map(level => ({ value: level, label: effortLabel(level) })), effort)
+  const owned = withPicked(AS_DEFAULT, (accounts[agent] ?? []).map(name => ({ value: name, label: name })), account)
   return (
     // `min-w-0`: a fieldset is as wide as its widest field by default, and on a phone the model's would carry the
     // whole part, its notes too, past the form's edge and out from under its foot.

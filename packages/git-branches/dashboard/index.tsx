@@ -1,10 +1,10 @@
 // git-branches' UI part: the package's `./dashboard` export. The project's row in the panel of a
-// session's work above its message box (`chat.work`): the run's branch, while it works whether its
+// session's work above its message box (`chat.part` at `work`): the run's branch, while it works whether its
 // checkout holds changes and "Committing…" while the agent does what its Commit press asked, once
 // it has ended what its branch holds, and its next steps there (`chat.handoff`): Commit, Publish
 // branch, Merge on this machine, a copy's work brought back to its folder, and uncommitted work
-// discarded; a row per copy of a repo the session holds work in after it (`chat.work`), and each
-// copy by the repository it is a copy of in the Activity panel's Environment (`chat.environment`);
+// discarded; a row per copy of a repo the session holds work in after it (there too), and each
+// copy by the repository it is a copy of in the Activity panel's Environment (`chat.part` at `environment`);
 // Remove worktree in the session's menu (`chat.menu`); under the box (`composer.control` at
 // `context`), after the project, the repos a session works with, each copied into its folder, and
 // the branch a run starts from, as Claude Code on the web has them; the Auto menu's Commit and Publish branch
@@ -54,9 +54,9 @@ export default defineUiModule({
   name: 'git-branches',
   hooks: {
     'ui.view': [
-      { place: 'chat.work', id: 'project', order: 10, View: ProjectRow },
-      { place: 'chat.work', id: 'copies', order: 20, View: CopyRows },
-      { place: 'chat.environment', id: 'copies', order: 20, View: CopyRepos },
+      { place: 'chat.part', at: 'work', id: 'project', order: 10, View: ProjectRow },
+      { place: 'chat.part', at: 'work', id: 'copies', order: 20, View: CopyRows },
+      { place: 'chat.part', at: 'environment', id: 'copies', order: 20, View: CopyRepos },
       { place: 'composer.control', id: 'repos', at: 'context', order: 20, View: ReposControl },
       { place: 'composer.control', id: 'start-from', at: 'context', order: 30, View: StartControl },
     ],

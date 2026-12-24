@@ -1,20 +1,19 @@
 import { nodeGitRunner, originGit, originMainRefreshing, OWN_SKILL } from '@openagt/git-branches'
-import { PICKED_PROFILE, PROFILES, isSkillName, profileOf, type PluginsOptions, type Profile, type SkillsOptions } from '@openagt/hooks'
+import { isSkillName } from '@openagt/hooks'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import type { UiCommand } from '@openagt/hooks/ui'
 import { parseSkillAddress } from './fetch-skill.js'
-import { INSTALLED_SKILLS, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type Updated } from './installed.js'
+import { INSTALLED_SKILLS, installedIn, installSkill as install, removeSkill as remove, switchSkill as switchOn, updateSkill as update, type Installed, type InstalledSkill, type ProjectInstalledSkill, type Updated } from './installed.js'
 import { projectSkillNames } from './left-out.js'
 import { skillsOn, startBranch } from './on-branch.js'
 import { readProjectSkills } from './project-skills.js'
 import { standingOf, type SkillStanding } from './standing.js'
 
 // skills' server part (`@openagt/hooks/rpc`), in the project it is called in: what Settings ›
-// Skills lists and does, what the gear's Skills line under the message box picks from, and the
-// commands the box offers. It installs skills on the computer (#2847), never in a project: a
-// project's own skills it only reads.
+// Skills and a project's own Skills tab list and do, what the gear's Skills line under the message
+// box picks from, and the commands the box offers. It installs skills on the computer (#2847), never
+// in a project: a project's own skills it only reads.
 
-export type { Installed, InstalledSkill, Updated } from './installed.js'
+export type { Installed, InstalledSkill, ProjectInstalledSkill, Updated } from './installed.js'
 export type { SkillStanding } from './standing.js'
 
 /**
@@ -34,7 +33,7 @@ export interface PluginChoice {
   skills: string[]
 }
 
-/** An installed skill, as the Skills line picks from it: its name, and whether every run gets it by default. */
+/** An installed skill, as the Skills line picks from it: its name, and whether the project's runs get it by default. */
 export interface InstalledChoice {
   name: string
   on: boolean
@@ -48,10 +47,8 @@ export interface SkillChoices {
   plugins: PluginChoice[]
   /** The project's own skills, by name, as a run's checkout has them; none with no project. */
   project: string[]
-  /** The skills installed on the computer, each with its default. */
+  /** The skills installed on the computer, each with its default in the project. */
   installed: InstalledChoice[]
-  /** What the profile in force has of the skills: the one named, else the one picked for every next run, else Default. */
-  profile: { without?: string[]; project?: SkillsOptions['project']; installed?: SkillsOptions['installed'] }
 }
 
 /**
@@ -69,34 +66,39 @@ async function launcherMain(host: RpcHost): Promise<string | undefined> {
  * What a session in the project picks from in the Skills line: the plugins on there that give its
  * runs something, the core modules' skills, and the project's own skills; with no project (a
  * session with none), the plugins every project has; with `every` (a profile's
- * editor, for any project), every plugin that gives runs something, off or on. And what the
- * profile in force has of them: `profile`, the one a session's record names, else the one picked
- * for every next run on this computer, else Default.
+ * editor, for any project), every plugin that gives runs something, off or on.
  */
-export const skillChoices = read(async (host: RpcHost, input: { profile?: string; every?: boolean }): Promise<SkillChoices> => {
+export const skillChoices = read(async (host: RpcHost, input: { every?: boolean }): Promise<SkillChoices> => {
   const project = await host.project()
-  const [modules, own, saved, picked, installed] = await Promise.all([
+  const [modules, own, installed] = await Promise.all([
     host.modulesOn({ every: input.every === true }),
     project ? launcherMain(host).then(ref => projectSkillNames(host.root, undefined, ref)) : [],
-    host.settings.get(PROFILES).catch((): Profile[] => []),
-    host.settings.get(PICKED_PROFILE).catch(() => undefined),
-    host.settings.get(INSTALLED_SKILLS).catch((): InstalledSkill[] => []),
+    installedIn(project, host.settings).catch((): ProjectInstalledSkill[] => []),
   ])
-  const options = profileOf(saved, typeof input.profile === 'string' ? input.profile : picked).options
-  const without: PluginsOptions['without'] = options.plugins?.without
-  const projectPick = options.skills?.project
-  const installedPick = options.skills?.installed
   return {
     core: modules.filter(module => !module.plugin).flatMap(module => module.skills),
     plugins: modules.filter(module => module.plugin && (module.skills.length > 0 || module.steps)).map(module => ({ name: module.name, label: module.label, skills: module.skills })),
     project: own,
     installed: installed.map(({ name, on }) => ({ name, on })),
-    profile: { ...(without !== undefined ? { without } : {}), ...(projectPick !== undefined ? { project: projectPick } : {}), ...(installedPick !== undefined ? { installed: installedPick } : {}) },
   }
 })
 
+/** An installed skill, as every project has it, and the projects that differ (#3062). */
+export interface ListedSkill extends InstalledSkill {
+  /** The projects that have it the other way, by their ids. */
+  differs: string[]
+}
+
 /** The skills installed on the computer, as Settings › Skills lists them. */
-export const installedSkills = read(async (host: RpcHost, _input: object): Promise<{ skills: InstalledSkill[] }> => ({ skills: await host.settings.get(INSTALLED_SKILLS) }))
+export const installedSkills = read(async (host: RpcHost, _input: object): Promise<{ skills: ListedSkill[] }> => {
+  const [installed, projects] = await Promise.all([host.settings.get(INSTALLED_SKILLS), host.projects()])
+  const there = await Promise.all(projects.map(async project => ({ id: project.id, skills: await installedIn(project, host.settings).catch(() => []) })))
+  const differs = (name: string): string[] => there.filter(({ skills }) => skills.some(skill => skill.name === name && skill.on !== skill.everywhere)).map(({ id }) => id)
+  return { skills: installed.map(skill => ({ ...skill, differs: differs(skill.name) })) }
+})
+
+/** The skills installed on the computer as the project the call is in has them: what its Skills tab lists. */
+export const projectInstalled = read(async (host: RpcHost, _input: object): Promise<{ skills: ProjectInstalledSkill[] }> => ({ skills: await installedIn(await host.project(), host.settings) }))
 
 /** The names no installed skill takes: every module's skill, on or off, and the branches skill every checkout has. */
 async function reservedNames(host: RpcHost): Promise<string[]> {
@@ -162,18 +164,25 @@ export const removeSkill = act(async (host: RpcHost, { name }: { name?: unknown 
   return { ok: true }
 })
 
-/** Switch whether every run gets an installed skill by default. */
+/** Switch whether runs get an installed skill by default: those of the project the call is in, or with none, of every project that has no switch of its own. */
 export const switchSkill = act(async (host: RpcHost, { name, on }: { name?: unknown; on?: unknown }): Promise<{ ok: true } | { ok: false; error: string }> => {
   if (!isSkillName(name) || typeof on !== 'boolean') return { ok: false, error: 'Name an installed skill, and say on or off.' }
-  return switchOn(name, on, host.settings)
+  return switchOn(name, on, host.settings, await host.project())
 })
 
+/** A project's command skill: what is typed after the slash, what it does, and the branch it has yet to reach when a run started now would not have it. */
+export interface ProjectCommand {
+  name: string
+  description?: string
+  waiting?: string
+}
+
 /** The command skills available to a new session, read from origin's main when there is one. */
-export const commands = read(async (host: RpcHost, _input: object): Promise<UiCommand[]> => {
+export const commands = read(async (host: RpcHost, _input: object): Promise<ProjectCommand[]> => {
   if (!(await host.project())) return []
   const ref = await launcherMain(host)
   const skills = await readProjectSkills(host.root, ref)
-  const listed = skills.filter(skill => skill.command).map(({ name, description }): UiCommand => ({ name, ...(description !== undefined ? { description } : {}) }))
+  const listed = skills.filter(skill => skill.command).map(({ name, description }): ProjectCommand => ({ name, ...(description !== undefined ? { description } : {}) }))
   if (ref !== undefined || listed.length === 0) return listed
   const start = await startBranch(host.root)
   if (!start) return listed

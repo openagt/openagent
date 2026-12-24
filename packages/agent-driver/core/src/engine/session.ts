@@ -368,7 +368,7 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
  * A bare command is named later, from its agent's report (`fromReport`); but one run for a thread on
  * the git host (`/reply`), handed what was written there, is named after that as it starts, and
  * from its report only when that gave no name: an issue of one short line and two images (#2689)
- * gave none, and the run kept its command ("/answer-issue"). So is one started for a task that is
+ * gave none, and the run kept its command as its name. So is one started for a task that is
  * known (`run --task`: the queue entry `/work-queue` was handed), after that task, and one started
  * for items that are known (`run --item`: the tickets `/plan-tickets` was handed), after its command and them.
  *

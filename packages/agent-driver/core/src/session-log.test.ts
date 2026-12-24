@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { appendFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FileSessionLog, diaryLine } from './session-log.js'
 import { fromDiaryLine } from './reads/run-events.js'
-import type { DriverEvent } from '@openagt/hooks'
+import type { DriverEvent, GivenItem } from '@openagt/hooks'
 import type { AnyDiaryLine } from './record.js'
 
 const kinds = async (log: FileSessionLog): Promise<string[]> =>
@@ -195,12 +195,12 @@ test('while a turn goes on, each reading of how full the conversation is goes on
   }
 })
 
-test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a file's text or a skill's description that could not be read", async () => {
+test("a server's text that comes late in a turn is kept once, and no change on a later turn, whose process has it late again; nor is a file's text, or a skill's description or SKILL.md, that could not be read", async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-late-'))
   try {
-    const skill = { name: 'deploy', description: 'Deploy the shop.' }
-    const file = { path: 'AGENTS.md', text: 'Be brief.' }
-    const said = (servers: object[], skills: object[] = [skill], files: object[] = [file]) => ({ type: 'loaded', files, servers, skills }) as Extract<DriverEvent, { type: 'loaded' }>
+    const skill = { name: 'deploy', text: 'Deploy the shop.', items: [{ name: 'SKILL.md', kept: 'a.md' }] }
+    const file = { name: 'AGENTS.md', text: 'Be brief.' }
+    const said = (servers: GivenItem[], skills: GivenItem[] = [skill], files: GivenItem[] = [file]): DriverEvent => ({ type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] })
     const log = new FileSessionLog(dir, { id: 'r1' })
     await log.open()
     const loaded = async () => {
@@ -208,14 +208,33 @@ test("a server's text that comes late in a turn is kept once, and no change on a
       return (await readFile(log.diaryPath, 'utf8')).split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(line => line.kind === 'loaded')
     }
     for (let turn = 0; turn < 3; turn++) {
-      await log.record(said([{ name: 'docs' }], ...(turn === 0 ? [] : [[{ name: 'deploy' }], [{ path: 'AGENTS.md' }]])))
-      await log.record(said([{ name: 'docs', instructions: 'Search first.' }]))
+      await log.record(said([{ name: 'docs' }], ...(turn === 0 ? [] : [[{ name: 'deploy' }], [{ name: 'AGENTS.md' }]])))
+      await log.record(said([{ name: 'docs', text: 'Search first.' }]))
     }
-    assert.deepEqual((await loaded()).map(line => line.servers[0].instructions), [undefined, 'Search first.'])
+    assert.deepEqual((await loaded()).map(line => line.given[1].items[0].text), [undefined, 'Search first.'])
     // Another text is a change, and so is a server that gives the agent nothing any more: it keeps no text.
-    await log.record(said([{ name: 'docs', instructions: 'Search twice.' }]))
-    await log.record(said([{ name: 'docs', without: 'login' }]))
-    assert.deepEqual((await loaded()).slice(2).map(line => line.servers), [[{ name: 'docs', instructions: 'Search twice.' }], [{ name: 'docs', without: 'login' }]])
+    await log.record(said([{ name: 'docs', text: 'Search twice.' }]))
+    await log.record(said([{ name: 'docs', note: 'not connected' }]))
+    assert.deepEqual((await loaded()).slice(2).map(line => line.given[1].items), [[{ name: 'docs', text: 'Search twice.' }], [{ name: 'docs', note: 'not connected' }]])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('what an agent loaded, as a log wrote it before it had one shape, reads as nothing, and a later leg says it anew', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-old-'))
+  try {
+    const first = new FileSessionLog(dir, { id: 'r1' })
+    await first.open()
+    await first.settled()
+    const old = { kind: 'loaded', files: [{ path: 'AGENTS.md' }], servers: [], skills: [], at: '2026-12-01T00:00:00.000Z' }
+    await appendFile(first.diaryPath, JSON.stringify(old) + '\n')
+    assert.equal(fromDiaryLine(old), undefined)
+    const second = new FileSessionLog(dir, first.card, true)
+    await second.open()
+    await second.record({ type: 'loaded', given: [{ label: 'Files', items: [{ name: 'AGENTS.md' }] }] })
+    await second.settled()
+    assert.deepEqual(await kinds(second), ['loaded', 'loaded'])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -224,7 +243,10 @@ test("a server's text that comes late in a turn is kept once, and no change on a
 test('what the agent loaded is a line of the diary once, and again only when it changed, though each process says it, a later leg of the run too', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'session-log-loaded-'))
   try {
-    const loaded = { type: 'loaded' as const, files: [{ path: 'AGENTS.md' }], servers: [], skills: [{ name: 'deploy', description: 'Deploy the shop.' }], system: 'Be brief.' }
+    const files = { label: 'Files', items: [{ name: 'AGENTS.md' }] }
+    const skills = { label: 'Skills', items: [{ name: 'deploy', text: 'Deploy the shop.' }] }
+    const loaded = { type: 'loaded' as const, given: [files, skills], system: 'Be brief.' }
+    const more = { ...loaded, given: [{ ...files, items: [...files.items, { name: 'web/AGENTS.md', note: 'agent reads it only if working inside `web/`' }] }, skills] }
     const first = new FileSessionLog(dir, { id: 'r1' })
     await first.open()
     await first.record({ type: 'start', prompt: 'go' })
@@ -238,12 +260,12 @@ test('what the agent loaded is a line of the diary once, and again only when it 
     await second.record(loaded)
     await second.settled()
     assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start'])
-    await second.record({ ...loaded, files: [{ path: 'AGENTS.md' }, { path: 'web/AGENTS.md', only: ['web/'] }] })
+    await second.record(more)
     await second.settled()
     assert.deepEqual(await kinds(second), ['start', 'loaded', 'start', 'start', 'loaded'])
     const line = JSON.parse((await readFile(second.diaryPath, 'utf8')).trim().split('\n').at(-1)!) as AnyDiaryLine
     assert.match(String(line['at']), /^\d{4}-/)
-    assert.deepEqual(fromDiaryLine(line), { kind: 'driver', event: { ...loaded, files: [{ path: 'AGENTS.md' }, { path: 'web/AGENTS.md', only: ['web/'] }] }, at: line['at'] })
+    assert.deepEqual(fromDiaryLine(line), { kind: 'driver', event: more, at: line['at'] })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

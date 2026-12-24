@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { createRef } from 'react'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Editor } from '@tiptap/core'
+import type { ProjectSummary } from '../../src/index.js'
+import { projectLabels, ProjectLabelsContext } from '../lib/project-labels.js'
 import { PromptEditor, type PromptDraft, type PromptEditorHandle } from './PromptEditor.js'
 
 // The real Tiptap editor (no mock): what's under test is the keyboard seam itself — which
@@ -12,7 +14,7 @@ afterEach(cleanup)
 async function renderEditor() {
   const onSubmit = vi.fn()
   const onChange = vi.fn()
-  render(<PromptEditor onChange={onChange} onSubmit={onSubmit} projects={[]} commands={[]} />)
+  render(<PromptEditor onChange={onChange} onSubmit={onSubmit} projects={[]} />)
   // immediatelyRender: false — the contenteditable appears a tick after mount.
   const box = await waitFor(() => {
     const el = document.querySelector('[role="textbox"]')
@@ -23,7 +25,7 @@ async function renderEditor() {
 }
 
 test('with autoFocus the box takes the caret as soon as it exists; without, it leaves the focus where it is', async () => {
-  const editor = (autoFocus: boolean) => <PromptEditor key={String(autoFocus)} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} autoFocus={autoFocus} />
+  const editor = (autoFocus: boolean) => <PromptEditor key={String(autoFocus)} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} autoFocus={autoFocus} />
   const { rerender } = render(editor(false))
   await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
   // Long past the moment Tiptap would focus a box made with autoFocus.
@@ -37,7 +39,7 @@ test('a box opened with autoFocus leaves the keyboard to a control that took it 
   render(
     <>
       <button type="button">Left</button>
-      <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} autoFocus />
+      <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} autoFocus />
     </>,
   )
   const question = document.querySelector('button')!
@@ -49,7 +51,7 @@ test('a box opened with autoFocus leaves the keyboard to a control that took it 
 })
 
 test('a text the box opens with takes the caret, unless it is told not to', async () => {
-  const editor = (initialFocus: boolean) => <PromptEditor key={String(initialFocus)} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} initialText="a kept draft" initialFocus={initialFocus} />
+  const editor = (initialFocus: boolean) => <PromptEditor key={String(initialFocus)} onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} initialText="a kept draft" initialFocus={initialFocus} />
   const { rerender } = render(editor(false))
   await waitFor(() => expect(document.querySelector('[role="textbox"]')?.textContent).toBe('a kept draft'))
   await act(() => new Promise(resolve => setTimeout(resolve, 100)))
@@ -60,7 +62,7 @@ test('a text the box opens with takes the caret, unless it is told not to', asyn
 })
 
 test('a text the box opens with over a draft: one undo brings the draft back', async () => {
-  render(<PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} initialText="the handed prompt" replacedText="my own draft" />)
+  render(<PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} initialText="the handed prompt" replacedText="my own draft" />)
   const box = await waitFor(() => {
     const el = document.querySelector<HTMLElement>('[role="textbox"]')
     if (el?.textContent !== 'the handed prompt') throw new Error('not seeded yet')
@@ -73,16 +75,16 @@ test('a text the box opens with over a draft: one undo brings the draft back', a
 })
 
 test('the box is called what it takes: a prompt unless told otherwise', async () => {
-  const { rerender } = render(<PromptEditor key="a" onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} />)
+  const { rerender } = render(<PromptEditor key="a" onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} />)
   await waitFor(() => expect(document.querySelector('[role="textbox"]')?.getAttribute('aria-label')).toBe('Prompt'))
-  rerender(<PromptEditor key="b" onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} label="Message" />)
+  rerender(<PromptEditor key="b" onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} label="Message" />)
   await waitFor(() => expect(document.querySelector('[role="textbox"]')?.getAttribute('aria-label')).toBe('Message'))
 })
 
 describe('Enter sends the prompt (#1510)', () => {
   test('switching the editor off and on again is no edit: no change is told', async () => {
     const onChange = vi.fn()
-    const editor = (disabled: boolean) => <PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} commands={[]} disabled={disabled} />
+    const editor = (disabled: boolean) => <PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} disabled={disabled} />
     const { rerender } = render(editor(false))
     await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
     onChange.mockClear()
@@ -138,7 +140,7 @@ describe('the `/` menu closes once a command is in the box', () => {
         onChange={vi.fn()}
         onSubmit={vi.fn()}
         projects={[]}
-        commands={[{ name: 'research' }, { name: 'readability' }]}
+        entries={['research', 'readability'].map(name => ({ id: name, label: `/${name}`, text: `/${name} `, from: '@acme/skills/commands' }))}
       />,
     )
     const box = await waitFor(() => {
@@ -172,12 +174,31 @@ describe('the `/` menu closes once a command is in the box', () => {
   })
 })
 
+test('two projects of one name are told apart in the `@` menu and in the text, and a mention deleted takes its own project out of the Context (#3080)', async () => {
+  const projects = ['brillout', 'openagt'].map((owner): ProjectSummary => ({ id: owner, name: 'skills', path: `/repos/${owner}`, remote: `github.com/${owner}/skills`, addedAt: '2026-01-01T00:00:00.000Z' }))
+  const ref = createRef<PromptEditorHandle>()
+  const [onChange, onMentionProject, onMentionRemoved] = [vi.fn(), vi.fn(), vi.fn()]
+  render(
+    <ProjectLabelsContext.Provider value={projectLabels(projects)}>
+      <PromptEditor ref={ref} onChange={onChange} onSubmit={vi.fn()} projects={projects} onMentionProject={onMentionProject} onMentionRemoved={onMentionRemoved} />
+    </ProjectLabelsContext.Provider>,
+  )
+  await waitFor(() => expect(document.querySelector('[role="textbox"]')).toBeTruthy())
+  act(() => void ref.current!.loadTemplate('@ski'))
+  expect(await screen.findByText('@brillout/skills')).toBeTruthy()
+  fireEvent.mouseDown(screen.getByText('@openagt/skills'))
+  expect(onMentionProject).toHaveBeenCalledWith('/repos/openagt')
+  expect(String(onChange.mock.lastCall![0]).trim()).toBe('@openagt/skills')
+  act(() => void ref.current!.clear())
+  expect(onMentionRemoved.mock.calls).toEqual([['/repos/openagt']])
+})
+
 describe('words given back after the draft (append)', () => {
   async function renderDraft() {
     const ref = createRef<PromptEditorHandle>()
     const onChange = vi.fn()
     const onMentionRemoved = vi.fn()
-    render(<PromptEditor ref={ref} onChange={onChange} onSubmit={vi.fn()} onMentionRemoved={onMentionRemoved} projects={[]} commands={[]} />)
+    render(<PromptEditor ref={ref} onChange={onChange} onSubmit={vi.fn()} onMentionRemoved={onMentionRemoved} projects={[]} />)
     const box = await waitFor(() => {
       const el = document.querySelector('[role="textbox"]')
       if (!el) throw new Error('editor not mounted yet')
@@ -262,7 +283,7 @@ describe('words given back after the draft (append)', () => {
 describe('what the box sends is the text as typed', () => {
   async function renderBox() {
     const onChange = vi.fn()
-    render(<PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} commands={[]} />)
+    render(<PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} />)
     const box = await waitFor(() => {
       const el = document.querySelector('[role="textbox"]')
       if (!el) throw new Error('editor not mounted yet')
@@ -297,7 +318,7 @@ describe('what the box sends is the text as typed', () => {
 describe('the way out of a quote (#2538)', () => {
   async function renderQuote() {
     const onChange = vi.fn()
-    render(<PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} commands={[]} />)
+    render(<PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} />)
     const box = await waitFor(() => {
       const el = document.querySelector('[role="textbox"]')
       if (!el) throw new Error('editor not mounted yet')
@@ -332,7 +353,7 @@ describe('the way out of a quote (#2538)', () => {
 
 describe('the placeholder is drawn on the empty line, where the first typed character will be', () => {
   async function renderBox(placeholder?: string) {
-    const box = (words?: string) => <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} commands={[]} {...(words !== undefined ? { placeholder: words } : {})} />
+    const box = (words?: string) => <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} {...(words !== undefined ? { placeholder: words } : {})} />
     const { rerender } = render(box(placeholder))
     const el = await waitFor(() => {
       const found = document.querySelector('[role="textbox"]')

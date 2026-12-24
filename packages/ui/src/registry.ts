@@ -2,7 +2,6 @@ import { accentOf, isCodeFont, isDocumentFont, isFont, type Accent, type CodeFon
 import { sanitizeOverviewLayouts, type OverviewLayouts } from './overview-layout.js'
 import { dirname, join } from 'node:path'
 import { isRunId } from './agent-id.js'
-import { isPublishPick, type PublishPick } from './publish-levels.js'
 import { nodeFs } from './node-fs.js'
 
 /**
@@ -19,8 +18,6 @@ import { nodeFs } from './node-fs.js'
  * own default below.
  */
 export interface Preferences {
-  /** How far a run started from the dashboard publishes its work: `nothing`, or the level handed to the run, `commit`, `branch`, `pr` or `merge`. The launcher's menu shows it and writes it. Absent = none saved: the daemon decides where a Start goes. */
-  publish?: PublishPick
   /**
    * How the sidebar orders its list of runs: `created` (newest started first), `updated` (the one
    * that last did something first, as Claude Code's list does by default) or `name`. **Absent =
@@ -175,8 +172,6 @@ function sanitizePreferences(value: unknown): Preferences {
   for (const key of PREFERENCE_KEYS) {
     if (typeof input[key] === 'boolean') preferences[key] = input[key] as boolean
   }
-  // `publish` is constrained to the picks the launcher's menu lists.
-  if (isPublishPick(input['publish'])) preferences.publish = input['publish']
   // `editor` (#727) is a free-form CLI name, trimmed and length-capped so junk / a huge string
   // never lands in the file. A blank string is "no choice" (fall back to env / `code`), so dropped.
   if (typeof input['editor'] === 'string' && input['editor'].trim())

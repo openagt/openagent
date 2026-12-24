@@ -187,7 +187,7 @@ describe("the session's repos", () => {
 })
 
 describe('the control', () => {
-  const props = (box: 'launcher' | 'session' | 'profile', options: RunOptions, onChange = vi.fn()) => ({ in: box, projectId: 'p', options, onChange, busy: false, say: () => {} })
+  const props = (box: 'launcher' | 'session' | 'profile', options: RunOptions, onChange = vi.fn(), defaults: RunOptions = {}) => ({ in: box, projectId: 'p', options, defaults, onChange, busy: false, say: () => {} })
 
   test("the launcher's pick is written to git-branches' slice, its other picks kept, and the slice goes when it holds nothing", async () => {
     onRepos.mockResolvedValue({ repos: [{ path: '/home/me/notes', name: 'notes' }], ...READ })
@@ -197,6 +197,23 @@ describe('the control', () => {
     fireEvent.click(await screen.findByRole('option', { name: /notes/ }))
     expect(onChange).toHaveBeenLastCalledWith({ publish: 'commit', 'git-branches': { base: 'dev', repos: [{ name: 'notes', from: '/home/me/notes' }] } })
     expect(withRepos({ 'git-branches': { repos: [{ name: 'notes', from: '/home/me/notes' }] }, publish: 'commit' }, [])).toEqual({ publish: 'commit' })
+  })
+
+  test("a session starts with its profile's repos until others are picked for it: none at all is a pick over them, and nothing is drawn before they are known (#3072)", async () => {
+    onRepos.mockResolvedValue({ repos: [], ...READ })
+    const defaults = { 'git-branches': { repos: [{ name: 'vike', from: '/home/me/oss/vike' }] } }
+    const onChange = vi.fn()
+    render(<ReposControl {...props('launcher', {}, onChange, defaults)} />)
+    expect(context().getAttribute('aria-label')).toBe('Repos: 1 repo')
+    await openMenu(context())
+    fireEvent.click(await screen.findByRole('option', { name: /vike/ }))
+    expect(onChange).toHaveBeenLastCalledWith({ 'git-branches': { repos: [] } })
+    cleanup()
+    render(<ReposControl {...props('launcher', { 'git-branches': { repos: [] } }, onChange, defaults)} />)
+    expect(context().textContent).toBe('Repos')
+    cleanup()
+    const unread = render(<ReposControl in="launcher" projectId="p" options={{}} onChange={onChange} busy={false} say={() => {}} />)
+    expect(unread.container.textContent).toBe('')
   })
 
   test("a profile's editor picks them the same way; a session counts the ones its next message goes with", async () => {

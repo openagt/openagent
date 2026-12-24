@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { changedSince, commitToRelease, isReleaseWorkflow, listed, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
-import { hasTrust, isReleaseTrust, npmEnv, parseTrustList } from './release-init.mjs'
+import { hasTrust, isReleaseTrust, npmEnv, parseTrustList, waitForRelease } from './release-init.mjs'
 import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
 const write = (path, text) => {
@@ -229,6 +229,40 @@ test('what npm lists a few minutes after publishing it is waited for, then what 
   clock = 0
   assert.deepEqual(await waitUntil(['a'], async () => true, { sleep, now }), [])
   assert.equal(clock, 0)
+})
+
+test('release:init waits only until the packages it connected are published, however long the release run is', async () => {
+  const minutes = count => count * 60_000
+  /** A run that ends at `endsAt`, and packages published at `publishedAt`: what is left, and when the wait ended. */
+  const wait = async ({ publishedAt, endsAt, fails = false }) => {
+    let clock = 0
+    const left = await waitForRelease(Object.keys(publishedAt), {
+      published: async name => clock >= publishedAt[name],
+      runEnded: () => {
+        if (clock < endsAt) return false
+        if (fails) throw new Error('The release failed')
+        return true
+      },
+      sleep: async ms => void (clock += ms),
+      now: () => clock,
+    })
+    return { left, clock }
+  }
+
+  // The run goes on for 12 minutes more
+  assert.deepEqual(await wait({ publishedAt: { a: minutes(2), b: minutes(3) }, endsAt: minutes(15) }), { left: [], clock: minutes(3) })
+  // It waits longer than npm may take to list a version while the run goes on, such as behind another release
+  assert.deepEqual(await wait({ publishedAt: { a: minutes(25) }, endsAt: minutes(30) }), { left: [], clock: minutes(25) })
+  // npm shows the package after the run ended
+  assert.deepEqual(await wait({ publishedAt: { a: minutes(18) }, endsAt: minutes(15) }), { left: [], clock: minutes(18) })
+
+  const never = await wait({ publishedAt: { a: minutes(2), b: Infinity }, endsAt: minutes(15) })
+  assert.deepEqual(never.left, ['b'])
+  assert.ok(never.clock > minutes(24) && never.clock <= minutes(26))
+
+  await assert.rejects(wait({ publishedAt: { a: Infinity }, endsAt: minutes(5), fails: true }), /The release failed/)
+  // Published before the run failed: the connection is in use
+  assert.deepEqual((await wait({ publishedAt: { a: minutes(2) }, endsAt: minutes(5), fails: true })).left, [])
 })
 
 test('a request to npm that fails counts as not listed yet, and the log says why', async t => {

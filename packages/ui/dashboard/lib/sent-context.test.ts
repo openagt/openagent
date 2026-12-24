@@ -1,27 +1,36 @@
 import { describe, expect, test } from 'vitest'
-import { restartedPrompt, type RunEvent } from '@openagt/hooks'
+import { restartedPrompt, type GivenItem, type RunEvent } from '@openagt/hooks'
 import { messageContexts, sentPrompt, type LoadedEvent } from './sent-context.js'
 
 const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
-const loaded = (fields: Partial<LoadedEvent> = {}): RunEvent => ({ kind: 'driver', event: { type: 'loaded', files: [], servers: [{ name: 'docs', instructions: 'Search first.' }], skills: [{ name: 'deploy', description: 'Deploy.' }], ...fields } })
+const DOCS = { name: 'docs', text: 'Search first.' }
+const loaded = ({ files = [], servers = [DOCS], skills = [{ name: 'deploy', text: 'Deploy.' }] }: { files?: GivenItem[]; servers?: GivenItem[]; skills?: GivenItem[] } = {}): RunEvent => ({ kind: 'driver', event: { type: 'loaded', given: [{ label: 'Files', items: files }, { label: 'MCP servers', items: servers }, { label: 'Skills', items: skills }] } })
 const conversation = (sessionId: string): RunEvent => ({ kind: 'session-update', sessionId })
 const none = { added: [], changed: [], gone: [] }
 
 describe('the context of each message', () => {
   test("a file's text, a server's or a skill's description that only one of two turns has is no change; another text is one", () => {
     const later = prompt('two')
-    const file = (text?: string) => ({ path: 'AGENTS.md', ...(text !== undefined ? { text } : {}) })
+    const file = (text?: string) => ({ name: 'AGENTS.md', ...(text !== undefined ? { text } : {}) })
     const full = loaded({ files: [file('Be brief.')] })
     const late = loaded({ files: [file()], servers: [{ name: 'docs' }], skills: [{ name: 'deploy' }] })
     for (const events of [[prompt('one'), full, later, late], [prompt('one'), late, later, full]]) expect(messageContexts(events).get(later)).toEqual({ first: false })
-    expect(messageContexts([prompt('one'), full, later, loaded({ files: [file('Be thorough.')] })]).get(later)?.change?.files).toEqual({ ...none, changed: [file('Be thorough.')] })
+    expect(messageContexts([prompt('one'), full, later, loaded({ files: [file('Be thorough.')] })]).get(later)?.change?.given).toContainEqual({ label: 'Files', ...none, changed: [file('Be thorough.')] })
+  })
+
+  test("a skill's SKILL.md that says something else is no change: the agent has it only once it uses the skill", () => {
+    const later = prompt('two')
+    const skill = (kept: string, text: string) => ({ name: 'deploy', text, items: [{ name: 'SKILL.md', kept }] })
+    const deploy = (kept: string, text = 'Deploy.') => loaded({ skills: [skill(kept, text)] })
+    expect(messageContexts([prompt('one'), deploy('a.md'), later, deploy('b.md')]).get(later)).toEqual({ first: false })
+    expect(messageContexts([prompt('one'), deploy('a.md'), later, deploy('b.md', 'Ship.')]).get(later)?.change?.given).toEqual([{ label: 'Skills', ...none, changed: [skill('b.md', 'Ship.')] }])
   })
 
   test('a change OpenAgent restarted into counts for the message whose work went on, and is not said again', () => {
     const [one, two, three] = [prompt('one'), prompt('two'), prompt('three')]
     const gone = loaded({ servers: [] })
     const contexts = messageContexts([one, loaded(), two, loaded(), prompt(restartedPrompt([])), gone, three, gone])
-    expect(contexts.get(two)).toEqual({ first: false, change: { files: none, skills: none, servers: { ...none, gone: [{ name: 'docs', instructions: 'Search first.' }] } } })
+    expect(contexts.get(two)).toEqual({ first: false, change: { given: [{ label: 'MCP servers', ...none, gone: [DOCS] }] } })
     expect(contexts.get(three)).toEqual({ first: false })
   })
 
@@ -48,6 +57,6 @@ describe('the context of each message', () => {
   test('in the end of a log, the first message is a later one, read against what was loaded before it', () => {
     const two = prompt('two')
     expect(messageContexts([two, loaded()], { from: 100, earlier: [loaded()] }).get(two)).toEqual({ first: false })
-    expect(messageContexts([two, loaded({ skills: [] })], { from: 100, earlier: [loaded()] }).get(two)?.change?.skills.gone.map(skill => skill.name)).toEqual(['deploy'])
+    expect(messageContexts([two, loaded({ skills: [] })], { from: 100, earlier: [loaded()] }).get(two)?.change?.given.map(({ label, gone }) => [label, gone.map(item => item.name)])).toEqual([['Skills', ['deploy']]])
   })
 })

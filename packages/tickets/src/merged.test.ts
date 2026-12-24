@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import { runCli } from './cli.js'
-import { closeLeftTickets, closeMergedTickets, linkClosedTickets, namedInBody, ticketsClosedBy } from './merged.js'
+import { closeLeftTickets, closeMergedTickets, namedInBody, ticketsClosedBy } from './merged.js'
 import type { Ticket } from './tickets.js'
 
 // The tickets a pull request closes close the moment it merges, not at the next update from the
@@ -28,11 +28,8 @@ test("a merged request closes the tickets whose PR: line links it, and the ones 
   ]
   const body = 'Fixes the URLs.\n\nCloses tickets/2026-12-03_named.md\nCloses #4'
   assert.deepEqual(ticketsClosedBy(tickets, { ...PR, body }), ['2026-12-03_clean-event-urls-without-random-suffix.md', '2026-12-03_bare.md', '2026-12-03_named.md'])
-  const linked = linkClosedTickets(body, new Map([['2026-12-03_named.md', 'https://box.ts.net/p/tickets/2026-12-03_named.md']]))
-  assert.equal(linked, 'Fixes the URLs.\n\nCloses [tickets/2026-12-03_named.md](https://box.ts.net/p/tickets/2026-12-03_named.md)\nCloses #4')
-  assert.deepEqual(namedInBody(linked), new Set(['2026-12-03_named.md']), 'a linked path closes its ticket too (#2933)')
-  assert.equal(linkClosedTickets(linked, new Map([['2026-12-03_named.md', 'https://other']])), linked, 'linked once')
-  assert.equal(linkClosedTickets(body, new Map()), body, 'a ticket with no page stays as it is')
+  const linked = 'Fixes the URLs.\n\nCloses [tickets/2026-12-03_named.md](https://box.ts.net/p/tickets/2026-12-03_named.md)\nCloses #4'
+  assert.deepEqual(namedInBody(linked), new Set(['2026-12-03_named.md']), 'a linked path closes its ticket too (#2933), as the tickets skill writes it (#3003)')
   assert.deepEqual(ticketsClosedBy(tickets, { number: 12, url: 'https://github.com/suleimansh/ticket-platform/pull/12' }), ['2026-12-03_other-pr.md'])
 })
 

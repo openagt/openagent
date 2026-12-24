@@ -6,11 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
-import { PICKED_PROFILE, PROFILES } from '@openagt/hooks'
 import { rpcKind, type ModuleOn } from '@openagt/hooks/rpc'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS } from './installed.js'
-import { commands, installedSkills, installSkill, removeSkill, skillChoices, skillStanding, switchSkill, updateSkill } from './server.js'
+import { commands, installedSkills, installSkill, projectInstalled, removeSkill, skillChoices, skillStanding, switchSkill, updateSkill } from './server.js'
 import { commitFiles, skillsRepo } from './test-repo.js'
 
 // What the gear's Skills line picks from, and the commands the message box offers, as skills'
@@ -50,7 +49,7 @@ const MODULES: ModuleOn[] = [
 ]
 
 test('the reads only read; installing, updating, removing and switching act', () => {
-  for (const fn of [skillChoices, commands, installedSkills, skillStanding]) assert.equal(rpcKind(fn), 'read')
+  for (const fn of [skillChoices, commands, installedSkills, projectInstalled, skillStanding]) assert.equal(rpcKind(fn), 'read')
   for (const fn of [installSkill, updateSkill, removeSkill, switchSkill]) assert.equal(rpcKind(fn), 'act')
 })
 
@@ -65,7 +64,7 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
     const asked: unknown[] = []
     const host = rpcHost({ root, modulesOn: async opts => (asked.push(opts), MODULES) })
     const choices = await skillChoices(host, {})
-    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }], project: ['plan', 'style'], installed: [], profile: {} })
+    assert.deepEqual(choices, { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'notify', label: 'Notify', skills: [] }], project: ['plan', 'style'], installed: [] })
     // A profile's editor asks for every plugin, off ones too.
     await skillChoices(host, { every: true })
     assert.deepEqual(asked, [{ every: false }, { every: true }])
@@ -76,23 +75,6 @@ test("a session picks from the plugins on that give its runs a skill or a step; 
   }
 })
 
-test('what the profile in force has of the skills: the one named, else the one picked for every next run, else Default', async () => {
-  const settings = memorySettings()
-  await settings.set(PROFILES, [
-    { id: 'quiet', name: 'Quiet', options: { skills: { project: 'none' } } },
-    { id: 'lean', name: 'Lean', options: { plugins: { without: ['ask'] } } },
-    { id: 'styled', name: 'Styled', options: { skills: { installed: { style: false } } } },
-  ])
-  const host = rpcHost({ settings, project: async () => undefined })
-  assert.deepEqual((await skillChoices(host, {})).profile, {}, 'Default, as built in')
-  await settings.set(PICKED_PROFILE, 'lean')
-  assert.deepEqual((await skillChoices(host, {})).profile, { without: ['ask'] })
-  assert.deepEqual((await skillChoices(host, { profile: 'quiet' })).profile, { project: 'none' })
-  assert.deepEqual((await skillChoices(host, { profile: 'default' })).profile, {})
-  assert.deepEqual((await skillChoices(host, { profile: 'gone' })).profile, {}, 'a profile not here is Default')
-  assert.deepEqual((await skillChoices(host, { profile: 'styled' })).profile, { installed: { style: false } })
-})
-
 test("the skills installed on the computer, each with its default, are among what the Skills line picks from, and what the page lists", async () => {
   const settings = memorySettings()
   const style = { name: 'style', description: 'How to write.', on: true, source: { address: 'https://github.com/me/skills/tree/main/style', commit: 'a'.repeat(40) }, at: '2026-12-18T12:00:00.000Z' }
@@ -100,10 +82,25 @@ test("the skills installed on the computer, each with its default, are among wha
   await settings.set(INSTALLED_SKILLS, [style, notes])
   const host = rpcHost({ settings, project: async () => undefined })
   assert.deepEqual((await skillChoices(host, {})).installed, [{ name: 'style', on: true }, { name: 'notes', on: false }])
-  assert.deepEqual(await installedSkills(host, {}), { skills: [style, notes] })
+  assert.deepEqual(await installedSkills(host, {}), { skills: [{ ...style, differs: [] }, { ...notes, differs: [] }] })
   assert.deepEqual(await switchSkill(host, { name: 'notes', on: true }), { ok: true })
   assert.deepEqual(await switchSkill(host, { name: 'notes', on: 'yes' }), { ok: false, error: 'Name an installed skill, and say on or off.' })
   assert.equal((await settings.get(INSTALLED_SKILLS))[1]!.on, true)
+})
+
+test("switched in a project, an installed skill is the project's: its Skills tab and its Skills line have it, and Settings › Skills names the project (#3062)", async () => {
+  const settings = memorySettings()
+  const notes = { name: 'notes', description: 'Notes.', on: false, at: '2026-12-18T12:00:00.000Z' }
+  await settings.set(INSTALLED_SKILLS, [notes])
+  const shop = { id: 'shop', name: 'shop', dir: '/work/shop' }
+  const site = { id: 'site', name: 'site', dir: '/work/site' }
+  const at = (project?: typeof shop) => rpcHost({ settings, projects: async () => [shop, site], project: async () => project })
+  assert.deepEqual(await switchSkill(at(shop), { name: 'notes', on: true }), { ok: true })
+  assert.deepEqual(await installedSkills(at(), {}), { skills: [{ ...notes, differs: ['shop'] }] })
+  assert.deepEqual(await projectInstalled(at(shop), {}), { skills: [{ ...notes, on: true, everywhere: false }] })
+  assert.deepEqual(await projectInstalled(at(site), {}), { skills: [{ ...notes, on: false, everywhere: false }] })
+  assert.deepEqual((await skillChoices(at(shop), {})).installed, [{ name: 'notes', on: true }])
+  assert.deepEqual((await skillChoices(at(), {})).installed, [{ name: 'notes', on: false }], 'a session with no project, and a profile for any, have every project\'s')
 })
 
 test("installing takes no name of OpenAgent's own skills, a module's on or off or the branches skill, and asks whether every agent gets it", async () => {

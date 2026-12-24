@@ -6,11 +6,11 @@ import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession } from '../fake.js'
 import { findRun } from '../record-store.js'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, type RunContext, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
-import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, startResume, startRun } from './runner.js'
+import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, runProject, startResume, startRun } from './runner.js'
 import { isPidAlive, lockHolder, runStderrPath } from './run-lock.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { handDownAgents, removeRepo, testRepo } from './test-repo.js'
@@ -300,8 +300,36 @@ test("a run goes without the plugins its profile leaves out, where the session p
   }
 })
 
+test("a run starts with its profile's context and repos, Default's for what its profile leaves out, and they stay on its record; what the session picked goes over them, no repo at all too (#3072)", async () => {
+  const [repo, notes, blog] = [await testRepo(), await testRepo(), await testRepo()]
+  try {
+    const store = memoryStore()
+    const from = (folder: string, name: string) => ({ name, from: folder })
+    await settingsIn(chainStore([store])).set(PROFILES, [
+      // A repo this computer has not is no reason not to start: it goes without; the project's own is its checkout.
+      { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'scripted', context: 'full' }, 'git-branches': { repos: [from(notes, 'notes'), from('/nowhere/gone', 'gone'), from(repo, 'own')] } } },
+      { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
+    ])
+    const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-1' }) }
+    const modules = testModules({ store, also: [{ name: 'scripted', hooks: { 'run.agent': [scripted] } }] })
+    const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
+      const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, { modules })
+      const { context, repos } = runnerMark((await findRun(repo, id))!) ?? {}
+      return [context, repos?.map(one => one.name) ?? []]
+    }
+    assert.deepEqual(await run({}), ['full', ['notes']])
+    assert.deepEqual(await run({ profile: 'blog' }), ['full', ['blog']])
+    assert.deepEqual(await run({ context: 200_000, repos: [] }), [200_000, []])
+    assert.deepEqual(await run({ repos: [from(blog, 'blog')] }), ['full', ['blog']])
+  } finally {
+    await Promise.all([repo, notes, blog].map(removeRepo))
+  }
+})
+
 test('a spawned run is told its tool, and its model only when it has one', () => {
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', model: 'opus' }), ['run', '/work-queue', '--id', 'r1', '--model', 'opus'])
+  // No repo at all is said: the ones of its profile are left out.
+  assert.deepEqual(runArgs({ id: 'r1', prompt: 'x', repos: [] }), ['run', 'x', '--id', 'r1', '--repos='])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', driver: 'codex' }), ['run', '/work-queue', '--id', 'r1', '--driver', 'codex'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/reply', for: 'https://x/issues/5', row: 'reply', calledBy: 'rom' }), ['run', '/reply', '--id', 'r1', '--for', 'https://x/issues/5', '--row', 'reply', '--called-by', 'rom'])
   assert.deepEqual(runArgs({ id: 'r1', prompt: '/work-queue', prBase: 'login-page' }), ['run', '/work-queue', '--id', 'r1', '--pr-base', 'login-page'])

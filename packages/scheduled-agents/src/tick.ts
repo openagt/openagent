@@ -196,6 +196,8 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
   const on = lastRunValue(switchedOn ?? neverStartedSince(now))
   const checked = await deps.check(command.when, since, on).catch((err): CheckResult => ({ ok: false, stdout: '', stderr: String(err) }))
   if (!checked.ok) return { outcome: `check failed: ${checkFailure(checked.stderr)}` }
+  // What a check that went well says on stderr is for the log: a comment it hands no run, and why (#3037).
+  for (const line of checked.stderr.split('\n')) if (line.trim() !== '') deps.log?.(`[scheduler] ${command.name}: ${line.trim()}`)
   if (!isDue(checked.stdout)) return { outcome: 'not due' }
   return { now, found: { stdout: checked.stdout, lastRun: since } }
 }
@@ -208,11 +210,11 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
  */
 async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
   // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
-  // the person's own pick for that agent. The effort is the one picked here for that model, else the person's own, which goes
-  // with their model: an effort is a level of one model. The account is the one picked here, else whichever has room.
+  // the person's Default profile's for that agent. The effort is the one picked here for that model, else that profile's, which goes
+  // with its model: an effort is a level of one model. The account is the one picked here, else that profile's, else whichever has room.
   // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
-  // brillout's is brillout's session): on their own picks and accounts, its record and its commits theirs.
-  // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's picks and accounts.
+  // brillout's is brillout's session): on their own Default profile and accounts, its record and its commits theirs.
+  // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's Default profile and accounts.
   const whose = item?.start.by
   const caller = whose !== undefined ? await deps.callerOf?.(whose, item?.start.guest === true).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)
@@ -369,7 +371,7 @@ async function mayStart(deps: TickDeps, agent: AgentName, model: string | undefi
   const accounts = only === undefined ? all : all.filter(a => a.name === only)
   if (only !== undefined && accounts.length === 0 && all.length > 0) return { reason: `its account ${only} is not one of ${AGENT_LABELS[agent]}'s on this computer: pick another in its row's Edit` }
   const free = accounts.filter(a => !isLimited(a, now))
-  if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} free again in ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
+  if (accounts.length > 0 && free.length === 0) return { reason: `quota: ${accounts.length === 1 ? `${accounts[0]!.name} is` : `every ${AGENT_LABELS[agent]} account is`} at its limit (${accounts.map(a => `${a.name} ${a.refused !== undefined ? `refused, tried again in` : 'free again in'} ${freesIn(a.limitedUntil!, now)}`).join('; ')})` }
   const room = (await deps.limit?.({ agent, ...(model !== undefined ? { model } : {}), accounts: free, now })) ?? {}
   if ('reason' in room) return { reason: `quota: ${room.reason}` }
   // Several accounts, or an added one alone (a project's own one): the run is told which, the one a limit named, else the first free one, as a person's run takes it. The person's own login alone is named to no run.

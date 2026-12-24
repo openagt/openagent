@@ -1,5 +1,5 @@
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
+import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, profileOptions, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
 
 /**
  * The profile a run is on (#2394): a name and a saved set of run options, kept with the person (the
@@ -17,11 +17,19 @@ export function profileNamed(env: NodeJS.ProcessEnv = process.env): string | und
   return id === DEFAULT_PROFILE ? undefined : id
 }
 
-/** The profile `id` names, as `settings` keep it, or Default when it names none, or none of them; a store that cannot be read has only Default. */
+/**
+ * The profile `id` names, as `settings` keep it, or Default when it names none, or none of them; a
+ * store that cannot be read has only Default. Its options are what a run on it starts with, Default's
+ * for what it leaves unset, but for Default's GitHub account: the github module reads it itself, as
+ * it gives way where this computer no longer has it, and one a profile of its own names does not.
+ */
 export async function runProfile(id: string | undefined, settings: Settings, log: (line: string) => void = () => {}): Promise<Profile> {
-  const profile = profileOf(await settings.get(PROFILES).catch((): Profile[] => []), id)
+  const saved = await settings.get(PROFILES).catch((): Profile[] => [])
+  const profile = profileOf(saved, id)
   if (id !== undefined && profile.id !== id) log(`[agent-runner] no profile ${id} on this computer: the run is on Default`)
-  return profile
+  const { github: _github, ...options } = profileOptions(saved, profile.id)
+  const account = profile.id === DEFAULT_PROFILE ? undefined : profile.options.github?.account
+  return { ...profile, options: { ...options, ...(account !== undefined ? { github: { account } } : {}) } }
 }
 
 /** The settings of the distribution handed down to this process, as read last, by the file they were read off. */

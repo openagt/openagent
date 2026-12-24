@@ -3,6 +3,7 @@ import type { ProjectSummary } from '../../src/index.js'
 import { ModuleHostContext, moduleHost, type UiProject } from '../module/index.js'
 import type { MountedView } from '../lib/use-modules.js'
 import { useHostServices } from '../lib/host-services.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 
 /** A module's piece that throws shows this instead of taking the whole dashboard down. */
 class ModuleBoundary extends Component<{ label: string; children: ReactNode }, { error: string | null }> {
@@ -37,20 +38,21 @@ export function ModuleSlot({ package: pkg, label, children }: { package: string;
   )
 }
 
-/** The projects a module's piece is given: of the projects handed in (every registered one, or the picked one alone), the ones that have its package, by id and name, each with its repository's address. Empty when none has it: the Overview then draws no card. */
-export function projectsHaving(ids: readonly string[], projects: readonly ProjectSummary[]): UiProject[] {
+/** The projects a module's piece is given: of the projects handed in (every registered one, or the picked one alone), the ones that have its package, by id and by the name the dashboard shows (`label`, {@link useProjectLabel}'s), each with its repository's address. Empty when none has it: the Overview then draws no card. */
+export function projectsHaving(ids: readonly string[], projects: readonly ProjectSummary[], label: (projectId: string, name: string) => string): UiProject[] {
   return ids.flatMap(id => {
     const project = projects.find(p => p.id === id)
-    return project ? [{ id: project.id, name: project.name, ...(project.remote !== undefined ? { remote: project.remote } : {}) }] : []
+    return project ? [{ id: project.id, name: label(project.id, project.name), ...(project.remote !== undefined ? { remote: project.remote } : {}) }] : []
   })
 }
 
 /** One module page in the main pane (#1774): the page, given the projects that have its package and the picked one, in its slot. */
 export function ModulePageView({ page, projects, projectId, path }: { page: MountedView<'app.page'>; projects: ProjectSummary[]; projectId: string | null; path: string[] }) {
   const Page = page.View
+  const label = useProjectLabel()
   return (
     <ModuleSlot key={page.id} package={page.package} label={`${page.label} page`}>
-      <Page projects={projectsHaving(page.projects, projects)} projectId={projectId} path={path} />
+      <Page projects={projectsHaving(page.projects, projects, label)} projectId={projectId} path={path} />
     </ModuleSlot>
   )
 }

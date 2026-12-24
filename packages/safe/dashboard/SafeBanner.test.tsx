@@ -36,7 +36,7 @@ test('it says how many critical warnings there are, and opens Settings › Safe,
   const bar = await screen.findByRole('alert')
   // Its words in full, their markdown drawn by the module that draws it, here none.
   expect(within(bar).getByTitle('2 critical warnings: your agents can access your personal accounts.')).toBeTruthy()
-  expect(shown).toHaveBeenLastCalledWith(true)
+  await waitFor(() => expect(shown).toHaveBeenLastCalledWith(true))
   expect(within(bar).queryAllByRole('button')).toHaveLength(0)
   // A link to the entry: a Ctrl+click is the browser's, a new tab; a plain click opens it here.
   const press = within(bar).getByRole('link', { name: 'See how to fix it' })

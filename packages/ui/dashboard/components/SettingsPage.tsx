@@ -3,7 +3,7 @@ import { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, U
 import { AccountsSettings } from './Accounts.js'
 import { ArrowLeft, ArrowUpCircle, Blocks, Keyboard, KeyRound, Palette, Users } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
-import { DEFAULT_ORDER, useMountedModules, type MountedView } from '../lib/use-modules.js'
+import { DEFAULT_ORDER, useMountedModules, type MountedSettingsEntry } from '../lib/use-modules.js'
 
 import { useIsMobile } from '../lib/use-mobile.js'
 import { AppearanceSettings } from './AppearanceSettings.js'
@@ -24,7 +24,6 @@ import { navRowClass } from './ui/nav-row.js'
 import { cn } from '../lib/utils.js'
 import { inPlace } from '../lib/in-place.js'
 import { useSettingsHref } from '../lib/host-services.js'
-import { useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { SettingsFootContext } from './SettingsRows.js'
 
@@ -32,7 +31,7 @@ import { SettingsFootContext } from './SettingsRows.js'
 // column beside it holds Settings' list in place of the sessions; the rest of the window is the
 // entry picked. Its address is its own (`/settings/<entry>`, and for a project's entry
 // `/settings/<entry>/<project>`, #2638), not the page it was opened from's: "←" at the top of the
-// list, Esc and Back go back to that page, or to the Overview when Settings was opened from a link;
+// list and Back go back to that page, or to the Overview when Settings was opened from a link;
 // a press on the rail goes where it goes.
 //
 // The list has two parts. First, with no title: the dashboard's own entries (how it looks, the
@@ -91,10 +90,12 @@ export interface SettingsProps {
  * the jump lists them.
  */
 export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: ProjectSummary) => Entry[] } {
-  const mounted = useMountedModules().views['settings.section']
+  const sections = useMountedModules().views['settings.section']
   const label = useProjectLabel()
   return useMemo(() => {
-    const moduleEntry = (section: MountedView<'settings.section'>, project: ProjectSummary | null): Entry => {
+    // A part of one of the dashboard's own entries is drawn in it.
+    const mounted = sections.filter((section): section is MountedSettingsEntry => section.in === undefined)
+    const moduleEntry = (section: MountedSettingsEntry, project: ProjectSummary | null): Entry => {
       const Body = section.View
       return {
         id: section.id,
@@ -104,7 +105,7 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
         body: ({ projects, item }) => (
           <ModuleSlot package={section.package} label={`${section.title} settings`}>
             {/* A project's entry is drawn for its project; the person's, for every project that has its package (Skills lists each one's own). The item a link opens it at is the project, so it is the person's entries' alone. */}
-            <Body projects={project ? projectsHaving([project.id], [project]) : projectsHaving(section.projects, projects)} {...(!project && item !== undefined ? { item } : {})} />
+            <Body projects={project ? projectsHaving([project.id], [project], label) : projectsHaving(section.projects, projects, label)} {...(!project && item !== undefined ? { item } : {})} />
           </ModuleSlot>
         ),
       }
@@ -120,7 +121,7 @@ export function useSettingsEntries(): { yours: Entry[]; tabsOf: (project: Projec
           ...mounted.filter(section => section.person !== true && (section.computer ? section.project === true : section.projects.includes(project.id))).map(section => moduleEntry(section, project)),
         ].sort(byOrder),
     }
-  }, [mounted, label])
+  }, [sections, label])
 }
 
 /** What both of Settings' parts read: its entries, the project shown and its tabs, the entry shown. */
@@ -234,8 +235,6 @@ export function SettingsMain(props: SettingsProps) {
     if (!phone && entry === '') onEntry(current.id)
     else if (shownId !== undefined && entry === current.id && openItem !== shownId) onEntry(entry, shownId)
   }, [phone, entry, current.id, openItem, shownId, onEntry])
-  // Esc leaves Settings, as its "←" does: not while a popup over it takes the key, nor while a field is typed in.
-  useShortcut('leaveSettings', onClose)
 
   const tabBar = project && (
     <nav aria-label={`${label(project.id, project.name)} settings`} className={cn('scrollbar-none flex min-w-0 items-stretch gap-1 overflow-x-auto', phone ? 'h-10 px-2 shadow-[inset_0_-1px_0_var(--color-border)]' : 'h-11')}>

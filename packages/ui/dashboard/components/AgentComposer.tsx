@@ -7,6 +7,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 import { sendMessage } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
 import { keepSentPick, sentOptions, useNextOptions, useRecordedOptions } from '../lib/next-options.js'
+import { useSessionDefaults } from '../lib/session-defaults.js'
 import { useStop } from '../lib/use-stop.js'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments } from '../lib/draft-handoff.js'
 import { splitAttachments } from '../lib/attachments.js'
@@ -184,7 +185,8 @@ export function AgentComposer({
   const [next, setNext] = useNextOptions(projectId, agentId)
   // The record as the box shows it: with the model and the effort a message sent picked, until the record takes them.
   const kept = useRecordedOptions(projectId, agentId, options)
-  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? kept ?? {}, recorded: kept ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
+  const defaults = useSessionDefaults(options?.profiles?.profile)
+  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? kept ?? {}, defaults: defaults?.options, recorded: kept ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
   }, [picked, recorded])

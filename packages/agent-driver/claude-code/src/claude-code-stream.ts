@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { type CliIo, type Loaded, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
-import type { AccountReading, BackgroundTask, ListedServer, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
+import { type CliIo, type Loaded, type LoadedServer, type SteeredMessage, toolQuestions, cutOutput, callArgument, lineCount, patchSize, oneLine } from '@openagt/agent-driver'
+import type { AccountReading, BackgroundTask, Question, DriverEvent, FileChange, DriverRateLimit, DriverRateWindow, DriverTurn, DriverUsage, SeenImage } from '@openagt/hooks'
 import { userContent } from './claude-code-content.js'
 
 // What Claude Code says on its `stream-json` output, read: one JSON object per line, turned into the
@@ -100,7 +100,7 @@ function loadedIn(said: unknown): Omit<Loaded, 'servers'> | undefined {
 }
 
 /** The MCP servers the CLI answered it has, the ones switched off left out; none for a refusal. */
-function serversIn(said: unknown): ListedServer[] {
+function serversIn(said: unknown): LoadedServer[] {
   const { mcpServers } = (said ?? {}) as { mcpServers?: unknown }
   return (Array.isArray(mcpServers) ? mcpServers : []).flatMap(({ name, status }) =>
     typeof name !== 'string' || status === 'disabled' ? [] : [{ name, ...(status === 'needs-auth' ? { without: 'login' as const } : status === 'failed' ? { without: 'connection' as const } : {}) }],
@@ -202,6 +202,8 @@ export class StreamJsonParser {
   private readonly saidBy = new Set<string>()
   /** The agent's message is the CLI's own "You've hit your limit" (`error: "rate_limit"`): the account's limit stopped the turn. */
   private stoppedByLimit = false
+  /** Claude Code refused the account itself (its plan ended, a payment is past due), the agent's message's `error` said ({@link REFUSALS}): what it said. */
+  private refused: string | undefined
   /** A rate-limit line said `rejected`: a turn that failed after it failed on the account's limit. When it frees, where said. */
   private rejected: { resetsAt?: number } | undefined
   /** The account's windows as this turn's last rate-limit line said them. */
@@ -214,7 +216,7 @@ export class StreamJsonParser {
   private sayLoaded: ((loaded: Loaded, sessionId: string | undefined) => DriverEvent) | undefined
   /** What the CLI answered it loaded, and its MCP servers. */
   private loaded: Omit<Loaded, 'servers'> | undefined
-  private servers: ListedServer[] = []
+  private servers: LoadedServer[] = []
   /** Whether the CLI was asked for its MCP servers. */
   private askedServers = false
   /** The question the agent asked with AskUserQuestion, which the turn was stopped on. */
@@ -447,6 +449,7 @@ export class StreamJsonParser {
   accountReading(failed: boolean): AccountReading {
     return {
       limited: this.stoppedByLimit || (failed && this.rejected !== undefined),
+      ...(this.refused !== undefined ? { refused: this.refused } : {}),
       ...(this.rejected?.resetsAt !== undefined ? { resetsAt: this.rejected.resetsAt } : {}),
       ...(this.windows ? { windows: this.windows } : {}),
       ...(this.sessionId !== undefined ? { sessionId: this.sessionId } : {}),
@@ -532,6 +535,7 @@ export class StreamJsonParser {
       this.stoppedByLimit = true
       this.rejected = { ...this.rejected, ...limitFrees(obj) }
     }
+    if (type === 'assistant' && REFUSALS.has(obj['error'] as string)) this.refused = resultText((obj['message'] as Record<string, unknown> | undefined)?.['content']).trim() || String(obj['error'])
     if (type === 'assistant') return [...announced, ...this.handleAssistant(obj)]
     // A user line the CLI repeats is one it read: a message handed over while the turn ran landed
     // here. The CLI repeats its own lines too (the prompt, a background task's note): not the person's.
@@ -895,6 +899,14 @@ function parseRateLimit(obj: Record<string, unknown>): DriverRateLimit | undefin
   const windows = rateWindows(info['unifiedWindows'])
   return { status, window, resetsAt: resetsAt * 1000, ...(windows.length > 0 ? { windows } : {}) }
 }
+
+/**
+ * The `error` of the agent's message when Claude Code refuses the account itself, no limit: its plan
+ * ended or a payment is past due ("Claude Code can't use your Claude subscription…", the API's 403
+ * `oauth_not_allowed_for_organization`), as a real turn on such an account said it (#3015). The
+ * kind, not the words, which Claude Code rewords.
+ */
+const REFUSALS = new Set(['oauth_org_not_allowed'])
 
 /** When the limit an agent's "You've hit your limit" message is about frees, where the message's `apiErrorParams` say. */
 function limitFrees(obj: Record<string, unknown>): { resetsAt?: number } {

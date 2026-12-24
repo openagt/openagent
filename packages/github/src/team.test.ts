@@ -3,13 +3,14 @@ import { test } from 'node:test'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { TeamCaller } from '@openagt/hooks'
-import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount, useForRuns } from './accounts.js'
+import { PROFILES, settingsAs, type TeamCaller } from '@openagt/hooks'
+import { memorySettings } from '@openagt/hooks/testing'
+import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, addingFor, calledAs, loginsFor, mayForget, ownLoginsFor, peopleLogins, runsLoginFor, shareAs, teamLogin, useForRunsAs } from './team.js'
+import { accountsFor, addingFor, calledAs, defaultLogin, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
-// team owner's; shared or not by its owner; each person's runs on their own pick.
+// team owner's; shared or not by its owner; each person's sessions on their own Default profile's.
 
 const DANI: TeamCaller = { login: 'nitedani', owner: true, first: true, owners: ['nitedani'] }
 const SULEIMAN: TeamCaller = { login: 'suleimansh', owner: false, owners: ['nitedani'] }
@@ -21,7 +22,7 @@ function withPicks(body: (path: string) => void): () => void {
     try {
       const path = join(dir, 'openagent-github.json')
       // `old-bot` was there before Team mode: the team owner's.
-      writeFileSync(path, JSON.stringify({ runs: { 'github.com': 'old-bot' }, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [], runsFor: {} } }))
+      writeFileSync(path, JSON.stringify({ runs: { 'github.com': 'old-bot' }, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [] } }))
       body(path)
     } finally {
       rmSync(dir, { recursive: true, force: true })
@@ -44,7 +45,7 @@ test('a person works as their accounts, then the shared ones; never another’s'
 test('made an owner, a teammate works as the computer’s own accounts too, their runs still on the one they added; one an owner added may be the computer’s', withPicks(path => {
   const made: TeamCaller = { login: 'suleimansh', owner: true, owners: ['nitedani', 'suleimansh'] }
   assert.deepEqual(loginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
-  assert.equal(runsLoginFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), 'suleiman-bot')
+  assert.equal(teamLogin(made, undefined, ['old-bot', 'dani-bot', 'suleiman-bot'], path), 'suleiman-bot')
   assert.deepEqual(ownLoginsFor(made, ['old-bot', 'dani-bot', 'suleiman-bot'], path), ['suleiman-bot', 'old-bot'])
   assert.deepEqual([mayForget(made, 'old-bot', path), mayForget(made, 'dani-bot', path)], [true, false])
   writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, 'utf8')) as object), runs: {} }))
@@ -60,21 +61,22 @@ test('a person’s own accounts are the ones they added, never one someone else 
   assert.deepEqual(ownLoginsFor(undefined, LOGINS, path), LOGINS)
 }))
 
-test('each person picks the account their runs use; the machine’s own pick is untouched', withPicks(path => {
-  assert.equal(runsLoginFor(SULEIMAN, LOGINS, path), 'suleiman-bot')
+test('each person’s sessions work as the account their Default profile names, while it is theirs or shared; with none named, as the first of theirs', withPicks(path => {
+  assert.equal(teamLogin(SULEIMAN, undefined, LOGINS, path), 'suleiman-bot')
   shareAs(DANI, 'dani-bot', true, path)
-  useForRunsAs(SULEIMAN, 'dani-bot', LOGINS, path)
-  assert.equal(runsLoginFor(SULEIMAN, LOGINS, path), 'dani-bot')
-  assert.equal(runsLoginFor(DANI, LOGINS, path), 'dani-bot')
-  assert.throws(() => useForRunsAs(DANI, 'suleiman-bot', LOGINS, path), /not your GitHub account/)
-  // Stopped sharing, it is no longer theirs to run as: their own takes over.
-  shareAs(DANI, 'dani-bot', false, path)
-  assert.equal(runsLoginFor(SULEIMAN, LOGINS, path), 'suleiman-bot')
-  // The pick every runner of one person uses, and the team's word, live side by side in the file.
-  useForRuns('dani-bot', LOGINS.map(login => ({ login, ok: true })), path)
-  const file = JSON.parse(readFileSync(path, 'utf8')) as { runs: Record<string, string>; team: { runsFor: Record<string, string> } }
-  assert.deepEqual([file.runs['github.com'], file.team.runsFor['suleimansh']], ['dani-bot', 'dani-bot'])
+  assert.equal(teamLogin(SULEIMAN, undefined, LOGINS, path), 'suleiman-bot', 'their own before a shared one')
+  assert.equal(teamLogin(SULEIMAN, 'dani-bot', LOGINS, path), 'dani-bot')
+  assert.throws(() => teamLogin(DANI, 'suleiman-bot', LOGINS, path), /not your GitHub account/)
 }))
+
+test('the account the Default profile names is each person’s own', async () => {
+  const settings = memorySettings()
+  assert.equal(await defaultLogin(settings), undefined)
+  await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account: 'dani-bot' } } }])
+  await settingsAs(settings, SULEIMAN).set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account: 'suleiman-bot' } } }])
+  assert.equal(await defaultLogin(settings), 'dani-bot')
+  assert.equal(await defaultLogin(settings, SULEIMAN), 'suleiman-bot')
+})
 
 test('the list a person sees: theirs and the shared ones, whose, and their runs’ one', withPicks(path => {
   const read = { accounts: LOGINS.map(login => ({ login, ok: true, runs: login === 'old-bot', avatar: '' })) } as unknown as GithubAccounts
@@ -89,7 +91,6 @@ test('the list a person sees: theirs and the shared ones, whose, and their runs�
 
 test('an account forgotten takes its team word with it; a login started for a person is theirs', withPicks(path => {
   shareAs(DANI, 'dani-bot', true, path)
-  useForRunsAs(SULEIMAN, 'dani-bot', LOGINS, path)
   const root = mkdtempSync(join(tmpdir(), 'github-root-'))
   try {
     forgetAccount(root, 'dani-bot', path)
@@ -97,7 +98,7 @@ test('an account forgotten takes its team word with it; a login started for a pe
     rmSync(root, { recursive: true, force: true })
   }
   const team = readTeamPicks(path)
-  assert.deepEqual([team.owners['dani-bot'], team.shared, team.runsFor['suleimansh']], [undefined, [], undefined])
+  assert.deepEqual([team.owners['dani-bot'], team.shared], [undefined, []])
   addingFor(SULEIMAN, path)
   assert.equal(readTeamPicks(path).adding, 'suleimansh')
   addingFor(undefined, path)
@@ -128,7 +129,7 @@ test('what has no person behind it works as no teammate’s own account: the own
   assert.equal(runs('old-bot', 'dani-bot'), 'dani-bot')
 }))
 
-test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their runs’ pick among several, else none, the project’s agent; someone on no team has none of their own', async () => {
+test('a run someone called for on GitHub works as the account their call named, on a team a teammate’s, else the agent account they added, their Default profile’s among several, else none, the project’s agent; someone on no team has none of their own', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'github-called-'))
   try {
     const root = join(dir, 'accounts')
@@ -137,14 +138,14 @@ test('a run someone called for on GitHub works as the account their call named, 
       writeFileSync(join(root, login, 'hosts.yml'), 'github.com:\n')
     }
     const picks = join(dir, 'openagent-github.json')
-    writeFileSync(picks, JSON.stringify({ runs: {}, team: { owners: { 'nitedani-agent': 'nitedani', 'brillout-agent': 'brillout', 'brillout-agent-2': 'brillout', 'shared-agent': 'nitedani', 'left-agent': 'gone' }, shared: ['shared-agent'], runsFor: { brillout: 'brillout-agent-2' } } }))
+    writeFileSync(picks, JSON.stringify({ runs: {}, team: { owners: { 'nitedani-agent': 'nitedani', 'brillout-agent': 'brillout', 'brillout-agent-2': 'brillout', 'shared-agent': 'nitedani', 'left-agent': 'gone' }, shared: ['shared-agent'] } }))
     const team = join(dir, 'openagent-team.json')
-    const where = { team, root, picks }
+    const where = { team, root, picks, picked: async (caller: TeamCaller) => (caller.login.toLowerCase() === 'brillout' ? 'brillout-agent-2' : undefined) }
     // Team mode off: the run works as the account runs use.
     assert.equal(await calledAs('brillout', where), undefined)
     assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', 'the account their call named')
     writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z' }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
-    assert.equal(await calledAs('Brillout', where), 'brillout-agent-2', 'the one picked for their runs')
+    assert.equal(await calledAs('Brillout', where), 'brillout-agent-2', 'the one their Default profile names')
     assert.equal(await calledAs('nitedani', where), 'nitedani-agent')
     assert.equal(await calledAs('brillout', { ...where, named: 'brillout-agent' }), 'brillout-agent', 'the one of theirs their call named')
     assert.equal(await calledAs('brillout', { ...where, named: 'nitedani-agent' }), 'nitedani-agent', "a teammate's named: theirs, in a run of the caller's")

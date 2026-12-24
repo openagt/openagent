@@ -1,6 +1,6 @@
 import { GitPullRequest } from 'lucide-react'
 import type { PullRequestCheck } from '@openagt/hooks'
-import { PR_MARKS, cn, prStateOf, useModuleHost, usePolled, type UiChatLabelsProps, type UiRunProps } from '@openagt/ui/module'
+import { PR_MARKS, cn, partPrs, prStateOf, useModuleHost, usePolled, type UiChatPartProps, type UiRunProps } from '@openagt/ui/module'
 import { ChecksMark } from './ChecksMark.js'
 import { server } from './calls.js'
 
@@ -8,15 +8,15 @@ import { server } from './calls.js'
 const EVERY_MS = 15_000
 
 /**
- * The run's pull requests, at the right of the row under its message box (`chat.labels`), each as the
- * shell's list of runs marks it (`prs`): the state its row in the sidebar, its title bar and its
+ * The run's pull requests, at the right of the row under its message box (`chat.part` at `labels`), each as the
+ * shell's list of runs marks it: the state its row in the sidebar, its title bar and its
  * Changes rows show, so a merge pressed here turns all four at once. While the page shows, its
  * requests are read again at GitHub, its copies' too, with their open ones' checks, which the list then marks them by.
  */
-export function RunPrs({ projectId, agentId, working, prs }: UiChatLabelsProps) {
+export function RunPrs({ projectId, agentId, working, ...prs }: UiChatPartProps) {
   const host = useModuleHost()
   usePolled(() => server(host).runPrs(projectId, { agentId }), [], EVERY_MS, [projectId, agentId])
-  return <RunPrLabels prs={prs} run={{ projectId, agentId, working }} />
+  return <RunPrLabels prs={partPrs(prs)} run={{ projectId, agentId, working }} />
 }
 
 /**
@@ -28,11 +28,12 @@ export function RunPrs({ projectId, agentId, working, prs }: UiChatLabelsProps) 
  * branch opened a request for each, and all of them are its work. A state not read yet is a plain mark.
  * Its address (`data-pr-url`) is the one its row of the session's work has: the card the label opens
  * on the message box shows that row, its own.
+ * Each label is an item of the row itself (`contents`), so many of them go on in its next lines.
  */
 export function RunPrLabels({ prs, run }: { prs: readonly { number: number; url: string; state?: string | undefined; checks?: readonly PullRequestCheck[] | undefined; conflictsWith?: string | undefined }[]; run?: UiRunProps }) {
   if (prs.length === 0) return null
   return (
-    <span className="flex shrink-0 items-center gap-1.5">
+    <span className="contents">
       {prs.map(pr => {
         const state = pr.state === undefined ? undefined : prStateOf(pr.state)
         const mark = state ? PR_MARKS[state] : undefined

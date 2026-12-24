@@ -34,6 +34,7 @@ test("a run's steps, in their order: its account, its project's repository, its 
       'projects: tell the agent where its repos are',
       'git-branches: tell the agent its projects',
       'github: tell the agent to name the humans in its commits',
+      'github: tell the agent to open what it posts with its header',
       'ask: ask the person',
       'github: note when the agent starts',
       'agent-driver: run the agent',

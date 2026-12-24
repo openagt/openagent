@@ -24,6 +24,19 @@ describe('a usage limit OpenAgent went on from on another account', () => {
     expect(words.size).toBe(1)
   })
 
+  test('an account Claude refused is said so: its message and error are no rows', () => {
+    const refusal = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due"
+    const events: RunEvent[] = [
+      { kind: 'driver', event: { type: 'text', text: refusal } },
+      { kind: 'driver', event: { type: 'error', message: refusal } },
+      { kind: 'driver', event: { type: 'notice', message: switchedNotice({ from: 'Dani_4', to: 'Dani', agent: 'Claude', freesIn: '5 h', refused: true }) } },
+      { kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude', true) } },
+    ]
+    const { hidden, words } = limitSwitches(events)
+    expect(hidden).toEqual(new Set(events.slice(0, 3)))
+    expect(words.get(events[3]!)).toEqual({ said: "Claude refused Dani_4's, went on with Dani's" })
+  })
+
   test('until the prompt is there, the line is on the notice', () => {
     const events = hitLimit()
     const { hidden, words } = limitSwitches(events)

@@ -8,14 +8,17 @@
 //    that exists. The release run of step 4 replaces it at once.
 // 3. `npm trust github` connects each package not connected yet to the release workflow.
 // 4. Once npm lists the placeholders, the release workflow runs: npm drops a new connection that
-//    publishes nothing within 2 days.
-//    Then every package must have been published by it.
+//    publishes nothing within 2 days. This ends once npm shows the packages of step 3 as published by
+//    it: the rest of the release takes minutes more, and goes on without it (#3029).
 //
 // npm asks for 2FA at the first call that needs it and offers to skip it for the next 5 minutes:
 // accept, and the rest of the run asks for nothing more. For that, every call is the same npm, run
 // directly, as from the terminal: one npm with `npm trust` is fetched once when the installed one is
 // older, rather than `pnpm dlx` at each call, and npm runs without what `pnpm run` adds to the
 // environment, with which npm tells the registry it is pnpm.
+//
+// npm asks for 2FA with a link to npmjs.com, which answers a browser not signed in there with a 404
+// rather than its sign-in page (https://github.com/npm/cli/issues/6242): the run says so first (#3027).
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -91,6 +94,24 @@ async function findNpm(dir) {
   return [process.execPath, join(dir, 'package', 'bin', 'npm-cli.js')]
 }
 
+/** How often the release run is asked whether it is over, while npm is asked for its packages. */
+const RUN_CHECK_MS = 60_000
+
+/**
+ * Waits until `published` is true for each of `packages`: as long as the release run goes on, then as
+ * long as npm may take to list what it published. The ones it stayed false for, none when all came true.
+ * `runEnded` says whether the run is over, and throws when it failed.
+ */
+export async function waitForRelease(packages, { published, runEnded, ...options }) {
+  let left = packages
+  let ended = false
+  while (left.length > 0 && !ended) {
+    ended = await runEnded()
+    left = await waitUntil(left, published, { ...options, timeoutMs: ended ? LISTING_TIMEOUT_MS : RUN_CHECK_MS })
+  }
+  return left
+}
+
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 async function main(scratch) {
@@ -103,7 +124,8 @@ async function main(scratch) {
   const npm = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { stdio: 'inherit', env }).status === 0
   const npmOutput = (...args) => spawnSync(npmCommand, [...npmPrefix, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env })
 
-  if (npmOutput('whoami').status !== 0) throw new Error('npm is not logged in: run `npm login`, then this again.')
+  const whoami = npmOutput('whoami')
+  if (whoami.status !== 0) throw new Error('npm is not logged in: run `npm login`, then this again.')
 
   // 1. What npm's registry says
   const status = new Map()
@@ -118,6 +140,10 @@ async function main(scratch) {
     return
   }
   console.log(`To connect to ${repo}'s ${RELEASE_WORKFLOW}: ${toConnect.map(pkg => pkg.name).join(', ')}`)
+  console.log(
+    `\nnpm asks for 2FA with a link. Before you open it, sign in to https://www.npmjs.com/login as ${whoami.stdout.trim()}, in the same browser:\n` +
+      `when you are not signed in there, the link shows "404 Route not found!".`,
+  )
 
   // 2. A first version for each missing package
   for (const pkg of missing) {
@@ -187,17 +213,31 @@ async function main(scratch) {
     run = runs.find(found => found.createdAt >= since)
   }
   if (!run) throw new Error(`The run of ${RELEASE_WORKFLOW} did not show up: see https://github.com/${repo}/actions`)
-  const watched = spawnSync('gh', ['run', 'watch', String(run.databaseId), '--repo', repo, '--exit-status'], { stdio: 'inherit' })
-  if (watched.status !== 0) {
-    throw new Error(`The release failed: https://github.com/${repo}/actions/runs/${run.databaseId}\nFix it and run this again within 2 days, before npm drops the new connections.`)
-  }
-
-  // npm's registry shows what was just published a few minutes after.
-  const notPublished = await waitUntil(packages, async pkg => await publishedByRelease(await packument(pkg.name), repo), { log: console.log })
+  const url = `https://github.com/${repo}/actions/runs/${run.databaseId}`
+  console.log(`\nWaiting for the release to publish ${toConnect.map(pkg => pkg.name).join(', ')}: ${url}`)
+  const notPublished = await waitForRelease(toConnect, {
+    published: async pkg => {
+      try {
+        return await publishedByRelease(await packument(pkg.name), repo)
+      } catch (error) {
+        console.log(`Asking npm for ${pkg.name} failed: ${error.message}`)
+        return false
+      }
+    },
+    runEnded: () => {
+      const { status, conclusion } = JSON.parse(
+        execFileSync('gh', ['run', 'view', String(run.databaseId), '--repo', repo, '--json', 'status,conclusion'], { encoding: 'utf8' }),
+      )
+      if (status !== 'completed') return false
+      if (conclusion !== 'success') throw new Error(`The release failed: ${url}\nFix it and run this again within 2 days, before npm drops the new connections.`)
+      return true
+    },
+    log: console.log,
+  })
   if (notPublished.length > 0) {
-    throw new Error(`Not published by ${RELEASE_WORKFLOW} after ${LISTING_TIMEOUT_MS / 60_000} minutes: ${notPublished.map(pkg => pkg.name).join(', ')}. Run this again within 2 days.`)
+    throw new Error(`Not published by ${RELEASE_WORKFLOW} ${LISTING_TIMEOUT_MS / 60_000} minutes after the release ended: ${notPublished.map(pkg => pkg.name).join(', ')}. Run this again within 2 days.`)
   }
-  console.log(`\nEvery package is published by ${RELEASE_WORKFLOW}.`)
+  console.log(`\nEvery package is published by ${RELEASE_WORKFLOW}. If the release still runs, it goes on by itself: ${url}`)
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

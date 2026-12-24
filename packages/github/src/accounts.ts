@@ -161,19 +161,18 @@ export function picksPath(env: NodeJS.ProcessEnv = process.env): string {
 interface PicksFile {
   /** The account runs use, by host. */
   runs: Record<string, string>
-  /** On a machine shared by a team: whose each account is, which are shared, and each person's own pick for runs. */
+  /** On a machine shared by a team: whose each account is, and which are shared. */
   team?: TeamPicks
 }
 
 /**
  * The team's word on the accounts (Team mode): who added each one, by GitHub username (one with
- * none is from before, every owner's), the ones their owners share, each person's pick for
- * their runs, and who the login under way is for.
+ * none is from before, every owner's), the ones their owners share, and who the login under way
+ * is for.
  */
 export interface TeamPicks {
   owners: Record<string, string>
   shared: string[]
-  runsFor: Record<string, string>
   adding?: string
   /** Every owner's GitHub username, as last told: an account one of them added may be the machine's. */
   teamOwners?: string[]
@@ -193,7 +192,6 @@ function readPicks(path: string): PicksFile {
             team: {
               owners: strings(team.owners),
               shared: Array.isArray(team.shared) ? team.shared.filter((login): login is string => typeof login === 'string') : [],
-              runsFor: strings(team.runsFor),
               ...(typeof team.adding === 'string' ? { adding: team.adding } : {}),
               ...(Array.isArray(team.teamOwners) ? { teamOwners: team.teamOwners.filter((login): login is string => typeof login === 'string') } : {}),
             },
@@ -208,13 +206,13 @@ function readPicks(path: string): PicksFile {
 
 /** The team's word on the accounts: none said yet is an empty one. */
 export function readTeamPicks(path: string = picksPath()): TeamPicks {
-  return readPicks(path).team ?? { owners: {}, shared: [], runsFor: {} }
+  return readPicks(path).team ?? { owners: {}, shared: [] }
 }
 
 /** Change the team's word on the accounts, the rest of the file as it is. */
 export function changeTeamPicks(change: (team: TeamPicks) => TeamPicks, path: string = picksPath()): TeamPicks {
   const picks = readPicks(path)
-  const team = change(picks.team ?? { owners: {}, shared: [], runsFor: {} })
+  const team = change(picks.team ?? { owners: {}, shared: [] })
   writePicks(path, { ...picks, team })
   return team
 }
@@ -318,8 +316,8 @@ export function ownAlone(login: string, path: string = picksPath()): void {
 }
 
 /**
- * The account runs use: the one picked, while OpenAgent still has it; else the first that is no
- * teammate's own (team.ts), kept as the pick from now on.
+ * The account runs use where no profile names one, and work with no session behind it: the first
+ * that is no teammate's own (team.ts), kept as such while OpenAgent has it.
  */
 export function runsAccount(accounts: readonly GhAccount[], path: string = picksPath()): string | undefined {
   const picks = readPicks(path)
@@ -338,13 +336,6 @@ export function runsAccountDir(env: NodeJS.ProcessEnv = process.env): { login: s
   const root = accountsRoot(env)
   const login = runsAccount(accountLogins(root).map(name => ({ login: name, ok: true })), picksPath(env))
   return login === undefined ? undefined : { login, dir: accountDir(root, login) }
-}
-
-/** Runs use `login` from now on: an account OpenAgent has. */
-export function useForRuns(login: string, accounts: readonly GhAccount[], path: string = picksPath()): void {
-  if (!accounts.some(a => a.login === login)) throw new Error(`OpenAgent has no GitHub account ${login}: add it in Settings › Accounts first`)
-  const picks = readPicks(path)
-  writePicks(path, { ...picks, runs: { ...picks.runs, [HOST]: login } })
 }
 
 /** A login in the browser, under way: the code the person types, and where. */
@@ -408,12 +399,11 @@ export function forgetAccount(root: string, login: string, path: string = picksP
   rmSync(accountDir(root, login), { recursive: true, force: true })
   const picks = readPicks(path)
   const runs = picks.runs[HOST] === login ? Object.fromEntries(Object.entries(picks.runs).filter(([host]) => host !== HOST)) : picks.runs
-  // On a machine shared by a team, nothing of it is kept: whose it was, its sharing, the picks that named it.
+  // On a machine shared by a team, nothing of it is kept: whose it was, its sharing.
   const team = picks.team && {
     ...picks.team,
     owners: Object.fromEntries(Object.entries(picks.team.owners).filter(([one]) => one !== login)),
     shared: picks.team.shared.filter(one => one !== login),
-    runsFor: Object.fromEntries(Object.entries(picks.team.runsFor).filter(([, one]) => one !== login)),
   }
   writePicks(path, { runs, ...(team ? { team } : {}) })
 }

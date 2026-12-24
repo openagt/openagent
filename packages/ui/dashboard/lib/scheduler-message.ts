@@ -25,7 +25,7 @@ export interface NewsPlace {
 export type NewsItem =
   /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
   | { kind: 'words'; login: string; did: string; place: NewsPlace; body: string }
-  /** A new issue, the answer-issue check's: who opened it, and its title. */
+  /** A new issue, as the reply check starts a run for it: who opened it, and its title. */
   | { kind: 'issue'; login: string; place: NewsPlace; title: string }
   /** Commits someone pushed to the agent's pull request. */
   | { kind: 'pushed'; login: string; place: NewsPlace; sha: string; headline: string; url: string }
@@ -69,7 +69,7 @@ const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
-/** A new issue, as the answer-issue check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
+/** A new issue, as the reply check says it: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.`, then the comments its opener wrote in it, each as under a thread's head. */
 const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
 /** What update-tickets' check says: `An issue changed: #2637, "Title" (<url>).`, `A pull request merged: #2650, "Title" (<url>), merged by @x.`, then `- It closes the ticket "Title" (tickets/<file>).` for each ticket it closes. */
 const CHANGED = /^An issue changed: #(\d+), "(.*)" \((\S+)\)\.$/
@@ -129,8 +129,8 @@ export function newsItems(text: string): NewsItem[] | undefined {
     const issue = NEW_ISSUE.exec(line)
     if (issue) {
       close()
-      thread = undefined
-      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
+      thread = { label: threadLabel('issue', issue[1]!), url: issue[3]! }
+      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: thread, title: issue[2]! })
       continue
     }
     const changed = CHANGED.exec(line)

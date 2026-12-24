@@ -29,7 +29,7 @@ import { server } from './reads.js'
 
 // What sessions leave running on this computer (#2608), shown rather than killed: a server started
 // to show a mock lives on after its turn, and a retry waiting in the background keeps its session
-// working. On a session's page, its Activity panel's part (`chat.activity`) lists the processes it
+// working. On a session's page, its Activity panel's part (`chat.part` at `activity`) lists the processes it
 // left running (what its agent waits on in the background is the Background tasks' already); the
 // Overview's card lists every session's, both kinds, an old one marked. Each with Open, where its
 // port can be opened from this browser, and Stop. Deleting a session stops what it left, the only
