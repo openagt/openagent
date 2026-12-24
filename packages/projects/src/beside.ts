@@ -7,7 +7,7 @@ import { thisComputersRepos } from './repos.js'
 // Project): every session of the project has a copy of each in its folder, as a repo ticked in the
 // launcher. What a copy is made from is a folder on this computer: here, at the run's start, each
 // address the project names is found as a folder (a project's, or a repo the look through this
-// computer found), or cloned to `~/projects/<its name>` as a project added by its address is.
+// computer found), or cloned into `~/projects` as a project added by its address is.
 // git-branches makes the copies, beside the ones picked for the run (`ProjectsFacts.beside`).
 
 /** What finding the folders works with; the real ones when absent. */
