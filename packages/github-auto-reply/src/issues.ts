@@ -38,7 +38,8 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * from no run of this machine (#2829), another agent's does. The comments its opener wrote in it get
  * their 👀 with it, or at the first look after they were written (#2886). Its run owes the issue and
  * those comments, as a call's run owes the call, but for a comment that begins with @ and a person,
- * which is for that person (#2597): its agent puts its 🚀 on each as it starts on it, and clears it.
+ * which is for that person (#2597): its agent puts its 🚀 on each as it starts on it, and clears it. So it is told each, with its
+ * address, as a call's run is (#3084: told the issue alone, #3080's put its 🚀 there and on neither comment).
  *
  * One GitHub call a look: the {@link ISSUES_LIMIT} issues opened last, a GraphQL read, which costs
  * the account it reads as a point of the 5000 it has an hour for everything. A look is every
@@ -123,7 +124,7 @@ export interface NewIssue {
   guest?: true
 }
 
-/** A comment whoever opened a new issue wrote in it: GitHub's id of it, its words, and, with its address, as its run owes it. */
+/** A comment whoever opened a new issue wrote in it: GitHub's id of it, its words, and, with its address, as its run is told it and owes it. */
 export interface OpenerComment {
   id: string
   body: string
@@ -356,6 +357,7 @@ export async function listNewIssues(
   }
   const kept = await Promise.all(candidates.map(async issue => !issue.reported || (issue.by !== undefined && (await mayWrite(issue.by)))))
   const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
+  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's.
   // Whoever opened it is its run's: its guest when they are none of this OpenAgent's people.
   const asked = new Map<string, Promise<string | undefined>>()
@@ -367,14 +369,16 @@ export async function listNewIssues(
       if (!asked.has(key)) asked.set(key, askCalledAs(by))
       const login = await asked.get(key)!
       const guest = !people.some(person => person.toLowerCase() === key)
-      return { issue: { ...issue, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments, call }
+      // One written to a person is that person's (#2597): the run is not told it, and owes nothing for it.
+      const itsOwn = comments.map(({ owed, ...comment }): OpenerComment => (owed !== undefined && !toSomeoneElse(comment.body, login ?? runsAs, people) ? { ...comment, owed } : comment))
+      const text = [issue.text, ...itsOwn.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : []))].join('\n')
+      return { issue: { ...issue, text, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments: itsOwn, call }
     }),
   )
   // Each gets its 👀 once, and the cache keeps whose it is first: the next look could not tell it from an agent's elsewhere, and
   // would leave the issue to that one. So none is put with no cache, or by an account not known. Its opener's comments get
   // theirs as the issue does, each once: one written after the issue's 👀, at the first look after it (#2886).
-  // Its run owes each as it gets its 👀, but a comment written to a person, which is that person's (#2597).
-  const runsAs = (deps.runsAs ?? (() => runsAccountDir()?.login))()
+  // Its run owes each as it gets its 👀, but a comment written to a person.
   const had = (looked.seen ?? []).filter(eye => told.some(({ issue }) => eye.startsWith(`${issue.for} `)))
   const heardBefore = (looked.heard ?? []).filter(id => told.some(({ comments }) => comments.some(comment => comment.id === id)))
   const unseen = told.flatMap(({ issue, comments, call }) => {
@@ -383,7 +387,7 @@ export async function listNewIssues(
     if (cache === undefined || as === undefined || put === undefined) return []
     const eyed = had.some(eye => eye.startsWith(`${issue.for} `))
     const unheard = comments.filter(comment => !heardBefore.includes(comment.id))
-    const owes = [...(eyed || call === undefined ? [] : [call]), ...unheard.flatMap(comment => (comment.owed !== undefined && !toSomeoneElse(comment.body, as, people) ? [comment.owed] : []))]
+    const owes = [...(eyed || call === undefined ? [] : [call]), ...unheard.flatMap(comment => (comment.owed !== undefined ? [comment.owed] : []))]
     return eyed && unheard.length === 0 ? [] : [{ issue, ...(eyed ? {} : { put, eye: eyeOf(issue.for, as) }), unheard: unheard.map(comment => comment.id), owes }]
   })
   const seen = [...had, ...unseen.flatMap(one => (one.eye !== undefined ? [one.eye] : []))]

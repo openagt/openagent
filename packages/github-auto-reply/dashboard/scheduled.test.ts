@@ -136,3 +136,13 @@ test('a session started for a new issue: who opened it, its number and its title
     { kind: 'issue', login: 'brillout', place: { label: 'issue #2636', url: 'https://github.com/openagt/openagent/issues/2636' }, title: 'Root project page URL' },
   ])
 })
+
+test('a session started for a new issue its opener added to: the issue, then each comment with its words (#3084)', () => {
+  const url = 'https://github.com/openagt/openagent/issues/3080'
+  const found = `${FOUND}\nA new issue: #3080, "Disambiguate repos" (${url}), opened by @brillout, who can write to the project.\n- @brillout commented (${url}#issuecomment-1):\nAlso bug:\n\n<img src="x" />\n- @brillout commented (${url}#issuecomment-2):\nSeparate PRs pls`
+  expect(news(started('/reply', found, { openagent: 'scheduler', row: 'reply' }))?.items).toEqual([
+    { kind: 'issue', login: 'brillout', place: { label: 'issue #3080', url }, title: 'Disambiguate repos' },
+    { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'issue #3080', url: `${url}#issuecomment-1` }, body: 'Also bug:\n\n<img src="x" />' },
+    { kind: 'words', login: 'brillout', did: 'commented', place: { label: 'issue #3080', url: `${url}#issuecomment-2` }, body: 'Separate PRs pls' },
+  ])
+})

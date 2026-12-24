@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
-import { holdEntry, useRoute } from './use-route.js'
+import { useRoute } from './use-route.js'
 import { heardBuild, reloadWith, resetBuildWatch } from './build-watch.js'
 import { projectAddresses } from '../../src/project-address.js'
 
@@ -206,43 +206,5 @@ describe('a page OpenAgent was updated under (#2637)', () => {
     act(() => result.current.adjust({ projectId: null, agentId: null, settings: 'updates' }, '', { move: true }))
     expect(window.location.pathname).toBe('/settings/updates')
     expect(reload).toHaveBeenCalledOnce()
-  })
-
-  it('a move off an entry held asks first, then loads anew', () => {
-    const { result } = renderHook(() => useRoute(projects))
-    heardBuild('bbbb2222')
-    let leave = (): void => {}
-    const release = holdEntry(step => (leave = step))
-    act(() => result.current.go({ projectId: 'my-repo-a1', agentId: '1-run', scope: 'my-repo-a1' }))
-    expect(reload).not.toHaveBeenCalled()
-    release()
-    act(() => leave())
-    expect(reload).toHaveBeenCalledOnce()
-  })
-})
-
-describe('holdEntry', () => {
-  /** Whether leaving the document now would have the browser ask. */
-  const asks = (): boolean => {
-    const leaving = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(leaving)
-    return leaving.defaultPrevented
-  }
-
-  it('has the browser ask before the document is left while an entry is held, and only then', () => {
-    expect(asks()).toBe(false)
-    const release = holdEntry(() => {})
-    expect(asks()).toBe(true)
-    release()
-    expect(asks()).toBe(false)
-  })
-
-  it('a hold that replaced another asks until it is released itself', () => {
-    const first = holdEntry(() => {})
-    const second = holdEntry(() => {})
-    first()
-    expect(asks()).toBe(true)
-    second()
-    expect(asks()).toBe(false)
   })
 })

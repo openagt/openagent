@@ -62,7 +62,8 @@ export function PanelGroup({ title, badge, count, action, bare = false, children
           and their cards at one height. On a phone, where a link is 44 tall to touch, the row is the link's height. */}
       <div className="mb-2 flex items-center gap-2 md:min-h-7">
         <Heading className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
-          <span id={heading} className="min-w-0 truncate">
+          {/* What a name too long is cut at stands 4 out on every side, room for the focus ring of a name that is a link. */}
+          <span id={heading} className="-m-1 min-w-0 truncate p-1">
             {title}
           </span>
           {/* A space, not only the gap, so a screen reader says the name, the badge and the count apart. */}

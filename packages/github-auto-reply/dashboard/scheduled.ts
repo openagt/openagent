@@ -20,7 +20,7 @@ const REMINDER = 'On GitHub, you were handed these and have not cleared them:'
 const FOR_THE_AGENT = ['Review the commits above on your own', 'Answer in the discussion, ', 'The words above that do not call you ']
 
 const LOGIN = String.raw`([\w-]+(?:\[bot\])?)`
-/** A new issue: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.` */
+/** A new issue: `A new issue: #2628, "Title" (<url>), opened by @brillout, who can write to the project.`, then the comments its opener wrote in it, each as under a thread's head. */
 const NEW_ISSUE = new RegExp(String.raw`^A new issue: #(\d+), "(.*)" \((\S+)\), opened by (?:@${LOGIN}|someone)(?:, .*)?\.$`)
 const WORDS = new RegExp(String.raw`^- @${LOGIN}(?:, who opened it,)? (commented|reviewed|requested changes|opened it) \((\S+)\):$`)
 const LINE_COMMENT = new RegExp(String.raw`^- @${LOGIN} on (.+?) \((\S+)\):$`)
@@ -76,8 +76,8 @@ export function replyItems(printed: string): UiScheduledItem[] | undefined {
     const issue = NEW_ISSUE.exec(line)
     if (issue) {
       close()
-      thread = undefined
-      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: { label: `issue #${issue[1]}`, url: issue[3]! }, title: issue[2]! })
+      thread = { label: threadLabel('issue', issue[1]!), url: issue[3]! }
+      items.push({ kind: 'issue', login: issue[4] ?? 'someone', place: thread, title: issue[2]! })
       continue
     }
     if (FOR_THE_AGENT.some(said => line.startsWith(said))) {
