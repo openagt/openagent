@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { GearMenu, fakeHost, gear, hoverTooltip, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
-import { ProfileControl } from './ProfileControl.js'
+import { GearMenu, InBoxMenu, fakeHost, gear, hoverTooltip, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
+import { EditDefaults, ProfileControl } from './ProfileControl.js'
 
 // The gear's Profile line, drawn in the shell's gear, its module's calls as a test answers them.
 
@@ -99,7 +99,22 @@ test('"Edit default choices" stands after the launcher\'s pick: a link to Defaul
   rerender(<GearMenu lines={<ProfileControl in="launcher" options={{}} onChange={() => {}} busy={false} say={say} />} />)
   const link = await screen.findByRole('link', { name: 'Edit default choices (opens in a new tab)' })
   expect((await setupLine('Agent profile')).contains(link)).toBe(true)
+})
+
+test('"Edit default choices" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072); a plain click shuts the menu, a Ctrl+click or a ⌘+click, which opens the tab behind the page, leaves it open (#3112)', () => {
+  renderWithHost(
+    <InBoxMenu>
+      <EditDefaults />
+    </InBoxMenu>,
+    host,
+  )
+  const open = () => screen.getByRole('button', { name: 'Box menu' }).getAttribute('aria-expanded')
+  const link = screen.getByRole('link', { name: 'Edit default choices (opens in a new tab)' })
   expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/agent-profiles#default', '_blank'])
+  fireEvent.click(link, { ctrlKey: true })
+  fireEvent.click(link, { metaKey: true })
+  expect(open()).toBe('true')
   fireEvent.click(link)
+  expect(open()).toBe('false')
   expect(host.openSettings).not.toHaveBeenCalled()
 })

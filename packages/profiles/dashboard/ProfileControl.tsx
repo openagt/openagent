@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ExternalLink, IdCard, Settings2 } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, useBoxMenu, useModuleHost, usePickClass, type UiComposerControlProps } from '@openagt/ui/module'
+import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuSeparator, SetupLine, SetupSaid, isPlainClick, useBoxMenu, useModuleHost, usePickClass, type UiComposerControlProps } from '@openagt/ui/module'
 import { DEFAULT_PROFILE, type RunOptions } from '@openagt/hooks'
 import { PROFILES_SETTINGS, useProfiles } from './calls.js'
 
@@ -80,14 +80,15 @@ function SessionProfile({ options, say }: UiComposerControlProps) {
  * "Edit default choices", right after the launcher's pick of the agent profile (Rom's pick B,
  * #3108): what is picked in the menu is for one session, and this is the way to what every session
  * starts with, Default in Settings › Agent profiles, at its heading there (#3072). In a tab of its
- * own, so the message being written and the picks made for its session stay as they are.
+ * own, so the message being written and the picks made for its session stay as they are. A plain click goes to that tab, and shuts
+ * the menu; a Ctrl+click (⌘ on a Mac) opens it behind the page, whose menu stays open (#3112).
  */
-function EditDefaults() {
+export function EditDefaults() {
   const host = useModuleHost()
   const menu = useBoxMenu()
   const pick = usePickClass()
   return (
-    <a href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`} target="_blank" rel="noreferrer" onClick={menu.close} title="What every session starts with, in Settings › Agent profiles" className={pick}>
+    <a href={`${host.settingsHref(PROFILES_SETTINGS)}#${DEFAULT_PROFILE}`} target="_blank" rel="noreferrer" onClick={event => isPlainClick(event) && menu.close()} title="What every session starts with, in Settings › Agent profiles" className={pick}>
       <span className="whitespace-nowrap">
         Edit default choices <span className="sr-only">(opens in a new tab)</span>
       </span>
