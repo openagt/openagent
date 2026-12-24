@@ -73,6 +73,11 @@ test("the reply skill knows nothing of tickets: how an agent uses an issue's tic
   assert.match(skill, /^On an issue, when the call asks for work on it, such as its fix or a pull request: when someone else works on it already \(a pull request not yours that closes it is open, or one of your skills says someone else holds it\), say so on the issue/m)
 })
 
+test("the reply skill's run waits for no checks of its pull request on the project's repository, which a red one wakes it for: waiting, it keeps its place from a new issue (#3090)", async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  assert.match(skill, /^Never wait for the checks of your pull request on the project's repository, not in the background either: [^\n]*end your turn[^\n]*OpenAgent wakes you when one turns red[^\n]*On another repository nothing wakes you for its checks/m)
+})
+
 test("the reply skill leaves the ratings to the uncertainty skill and Tickets: an answer on an issue neither fixes a quick win nor queues settled work on its own (#3024)", async () => {
   const reply = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.doesNotMatch(reply, /quick win|put on the agent queue/)
