@@ -11,7 +11,7 @@ import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
 import { LeaveQuote } from './prompt-editor/leave-quote.js'
 import { Placeholder, placeholderChanged } from './prompt-editor/placeholder.js'
 import { makeTrigger } from './prompt-editor/suggestion.js'
-import { ScrollArea } from './ui/scroll-area.js'
+import { ScrollArea } from '@openagt/util-ui-elements'
 import type { SuggestionItem } from './prompt-editor/SuggestionList.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 // The same entry the Commands button renders: the `/` menu is the other face of that one list,

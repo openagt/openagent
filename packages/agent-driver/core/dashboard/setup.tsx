@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Dialog, FixAction, useModuleHost, type UiActionAt, type UiActionResult } from '@openagt/ui/module'
+import { Dialog } from '@openagt/util-ui-elements'
+import { FixAction, useModuleHost, type UiActionAt, type UiActionResult } from '@openagt/ui/module'
 import type { AgentState } from '../src/server.js'
 import { agentOfItem } from '../src/attention-items.js'
 import { ConnectAgent, isAccountsList, useAddAccount, type AgentId } from './AccountsCard.js'

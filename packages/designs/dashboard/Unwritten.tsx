@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import { cn } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
 import type { Board } from '../src/design.js'
 import { GROUND } from './Dots.js'
 

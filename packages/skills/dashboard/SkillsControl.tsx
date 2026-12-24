@@ -1,32 +1,7 @@
 import { Fragment, useEffect } from 'react'
 import { Check, GraduationCap, Settings2 } from 'lucide-react'
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLinkItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  PLUGINS_SETTINGS,
-  SetupChip,
-  SetupLine,
-  SetupLoading,
-  SetupRow,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  inWords,
-  pluginsAgain,
-  useModuleHost,
-  usePolled,
-  type ModuleHost,
-  type UiComposerControlProps,
-} from '@openagt/ui/module'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuLinkItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { PLUGINS_SETTINGS, SetupChip, SetupLine, SetupLoading, SetupRow, inWords, pluginsAgain, useModuleHost, usePolled, type ModuleHost, type UiComposerControlProps } from '@openagt/ui/module'
 import type { RunOptions, SkillsOptions } from '@openagt/hooks'
 import { readSkillChoices, SKILLS_SETTINGS, type SkillChoices } from './calls.js'
 

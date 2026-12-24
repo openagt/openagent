@@ -8,7 +8,8 @@ import type { Taker } from '../src/server.js'
 import { QueuePage } from './QueuePage.js'
 import { NO_MODULES, fakeHost, renderWithHost, type FakeHost } from './test-host.js'
 import { workOnEntryPrompt } from '../src/module.js'
-import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { phoneScreen } from '../../ui/dashboard/test-utils.js'
 
 // The page rendered from nothing but this package: a host whose server part answers `entries` and
 // `taker`, which reads the scheduler's switch in the settings, and whose command takes the queue's

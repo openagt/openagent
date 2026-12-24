@@ -1,28 +1,7 @@
 import { useRef, useState } from 'react'
 import { Globe, Loader2, SquareTerminal } from 'lucide-react'
-import {
-  ActivityPart,
-  EnvironmentRow,
-  HoverDetails,
-  NO_PROJECT,
-  Panel,
-  PanelGroup,
-  PanelRow,
-  PartDescription,
-  StopTask,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  cn,
-  formatAge,
-  formatDateTime,
-  useModuleHost,
-  usePolled,
-  useProjects,
-  type ModuleHost,
-  type UiCardProps,
-  type UiRunProps,
-} from '@openagt/ui/module'
+import { cn, HoverDetails, Panel, PanelGroup, PanelRow, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { ActivityPart, EnvironmentRow, NO_PROJECT, PartDescription, StopTask, formatAge, formatDateTime, useModuleHost, usePolled, useProjects, type ModuleHost, type UiCardProps, type UiRunProps } from '@openagt/ui/module'
 import type { LeftProcess, LeftRun } from '../src/engine/left-running.js'
 import { isOld, keptRuns, openAddress, portsSaid, shortCommand } from './left-running.js'
 import { server } from './reads.js'

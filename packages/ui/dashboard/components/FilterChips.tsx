@@ -1,4 +1,4 @@
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 
 // A list told apart by one of its fields (how a run ended): a word for all and one per value the
 // list holds, each with how many rows it shows, as one segmented control whose picked segment is a

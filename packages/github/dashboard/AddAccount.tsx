@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { CircleAlert, Check, Loader2 } from 'lucide-react'
-import { Button, CopyButton, DIALOG_PRESSES_CLASS, Dialog, FixAction, Linked, NO_PROJECT, cn, useModuleHost, type FixVariant } from '@openagt/ui/module'
+import { Button, cn, CopyButton, Dialog, DIALOG_PRESSES_CLASS } from '@openagt/util-ui-elements'
+import { FixAction, Linked, NO_PROJECT, useModuleHost, type FixVariant } from '@openagt/ui/module'
 import { missingWords, server, useAccounts, type AccountsRead } from './calls.js'
 
 // Adding an account of OpenAgent's on GitHub, the same dialog wherever one is added (his pick

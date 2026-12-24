@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
-import { inPlace } from '../../lib/in-place.js'
+import { inPlace } from '@openagt/util-ui-elements'
 import { placeWhileDrawn } from '../../lib/place-while-drawn.js'
 import { nameInAddress } from '../../lib/use-route.js'
 

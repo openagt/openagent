@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { cn, inPlace, useModuleHost, usePolled, type ModuleHost, type UiMessageProps } from '@openagt/ui/module'
+import { cn, inPlace } from '@openagt/util-ui-elements'
+import { useModuleHost, usePolled, type ModuleHost, type UiMessageProps } from '@openagt/ui/module'
 import { sentAsk, type SentAsk } from '../src/ask.js'
 import { asksOf, type Asked, type Comment, type SeenComment } from '../src/thread.js'
 import { designsClient } from './lib/client.js'

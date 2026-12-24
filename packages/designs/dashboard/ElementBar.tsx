@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Italic, Link2, MessageSquarePlus, SlidersHorizontal, Underline } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, Input, MenuTick, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import type { Hand } from '../src/bridge.js'
 import { BORDERS, hasBorder, hasFill, hexOf, inTextStyle, TEXT_STYLES, textStyleName, withBorder, withProperty } from './lib/css.js'
 

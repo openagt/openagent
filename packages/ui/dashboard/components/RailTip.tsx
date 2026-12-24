@@ -1,5 +1,5 @@
 import type { ReactElement, ReactNode } from 'react'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 /**
  * The rail's tooltip, as Discord's rail names a server (his asks, 12-02): a box of its own, its name large,

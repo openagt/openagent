@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { ModuleHostContext, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { SchedulerCard, offWords } from './SchedulerCard.js'
 import { ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
-import { hiddenAtRest } from '../../ui/dashboard/test-controls.js'
+import { hiddenAtRest } from '@openagt/util-ui-elements/testing'
 
 const GEMSTACK = { id: 'p1', name: 'gemstack', remote: 'github.com/me/project' }
 const OTHER = { id: 'p2', name: 'other' }

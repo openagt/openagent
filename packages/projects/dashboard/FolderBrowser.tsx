@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { CornerLeftUp, Folder, FolderGit2, FolderOpen, X } from 'lucide-react'
-import { BACKDROP_CLASS, Button, cn, Combobox, DIALOG_POPUP_CLASS, MENU_ITEM_CLASS, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { BACKDROP_CLASS, Button, cn, Combobox, DIALOG_POPUP_CLASS, MENU_ITEM_CLASS } from '@openagt/util-ui-elements'
+import { useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import type { Browsed } from '../src/browse-folder.js'
 import { addFolderToSearch, browseFolder } from './calls.js'
 

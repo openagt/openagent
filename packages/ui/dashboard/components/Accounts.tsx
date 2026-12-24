@@ -1,5 +1,5 @@
 import { ACCOUNTS_SETTINGS } from '@openagt/hooks/ui'
-import { Skeleton } from './ui/skeleton.js'
+import { Skeleton } from '@openagt/util-ui-elements'
 import { SentenceShape, Slot } from './ui/slot.js'
 import { useMountedModules, useSettingsParts } from '../lib/use-modules.js'
 import { useProjects } from '../lib/shell-projects.js'

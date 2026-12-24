@@ -19,7 +19,7 @@
   "ui/dashboard/components/prompt-editor/SuggestionList.tsx": {
     "rounded": 1
   },
-  "ui/dashboard/components/ui/resizable.tsx": {
+  "util-ui-elements/src/resizable.tsx": {
     "group-aria-[orientation=horizontal]/handle:h-[3px]": 1
   }
 }

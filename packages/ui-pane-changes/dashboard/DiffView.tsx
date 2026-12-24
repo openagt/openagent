@@ -1,5 +1,6 @@
 import { ChevronsUpDown } from 'lucide-react'
-import { FilePicture, Pieces, Skeleton, cn, useHighlighted } from '@openagt/ui/module'
+import { cn, Skeleton } from '@openagt/util-ui-elements'
+import { FilePicture, Pieces, useHighlighted } from '@openagt/ui/module'
 import type { FileDiff } from '../src/diff.js'
 import { MAX_PREVIEW_LINES } from '../src/confined.js'
 

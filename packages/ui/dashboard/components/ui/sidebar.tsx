@@ -1,11 +1,7 @@
 'use client'
 import * as React from 'react'
 import { flushSync } from 'react-dom'
-import { useRender } from '@base-ui/react/use-render'
-
-import { cn } from '../../lib/utils.js'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from './sheet.js'
-import { useIsMobile } from '../../lib/use-mobile.js'
+import { cn, Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, useIsMobile } from '@openagt/util-ui-elements'
 import { pressed, useShortcut } from '../../lib/shortcut.js'
 
 // shadcn's "base" (Base UI, not Radix) Sidebar, ported to this repo (#314 rail, shared shell), and
@@ -151,75 +147,4 @@ function Sidebar({ side = 'left', className, children, ...props }: React.Compone
   )
 }
 
-function SidebarHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="sidebar-header" data-sidebar="header" className={cn('flex flex-col gap-2 p-2', className)} {...props} />
-  )
-}
-
-function SidebarFooter({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="sidebar-footer" data-sidebar="footer" className={cn('flex flex-col gap-2 p-2', className)} {...props} />
-  )
-}
-
-function SidebarContent({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="sidebar-content" data-sidebar="content" className={cn('flex min-h-0 flex-1 flex-col gap-2 overflow-auto', className)} {...props} />
-  )
-}
-
-function SidebarGroup({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="sidebar-group" data-sidebar="group" className={cn('relative flex w-full min-w-0 flex-col p-2', className)} {...props} />
-  )
-}
-
-function SidebarGroupLabel({
-  className,
-  render = <div />,
-  ...props
-}: React.ComponentProps<'div'> & { render?: useRender.RenderProp }) {
-  return useRender({
-    render,
-    props: {
-      'data-slot': 'sidebar-group-label',
-      'data-sidebar': 'group-label',
-      className: cn('text-muted-foreground flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium outline-hidden [&>svg]:size-4 [&>svg]:shrink-0', className),
-      ...props,
-    },
-  })
-}
-
-function SidebarGroupContent({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div data-slot="sidebar-group-content" data-sidebar="group-content" className={cn('w-full text-sm', className)} {...props} />
-  )
-}
-
-function SidebarMenu({ className, ...props }: React.ComponentProps<'ul'>) {
-  return (
-    <ul data-slot="sidebar-menu" data-sidebar="menu" className={cn('flex w-full min-w-0 flex-col gap-1', className)} {...props} />
-  )
-}
-
-function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>) {
-  return (
-    <li data-slot="sidebar-menu-item" data-sidebar="menu-item" className={cn('group/menu-item relative', className)} {...props} />
-  )
-}
-
-export {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarProvider,
-  useSidebar,
-  useOptionalSidebar,
-}
+export { Sidebar, SidebarProvider, useSidebar, useOptionalSidebar }

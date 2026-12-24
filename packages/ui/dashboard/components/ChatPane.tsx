@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { BoxNotes, ComposerShape } from './Composer.js'
 import { TopBar } from './Panes.js'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 
 // An agent's page, laid out as Claude Code on the web lays out a session: the chat fills the
 // page, its scroll bar at the page's edge from the page's top to its end. The top bar and the

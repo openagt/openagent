@@ -4,14 +4,15 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Bot, UserRound } from 'lucide-react'
 import type { ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
-import { hoverTooltip, linePress, loadingLines, openMenu, setupLine } from '../test-utils.js'
+import { DropdownMenuItem } from '@openagt/util-ui-elements'
+import { hoverTooltip, openMenu } from '@openagt/util-ui-elements/testing'
+import { linePress, loadingLines, setupLine } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { ShellProjectsContext } from '../lib/shell-projects.js'
 import type { UiComposerControlProps } from '../module/index.js'
 import { BoxMenu, useBoxMenu } from './BoxMenu.js'
 import type { ControlBox } from './Places.js'
 import { SetupLine, SetupLoading, SetupPress, SetupSaid } from './SessionSetup.js'
-import { DropdownMenuItem } from './ui/dropdown-menu.js'
 
 afterEach(() => {
   cleanup()

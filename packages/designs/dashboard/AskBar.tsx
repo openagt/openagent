@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowUp, ChevronRight, Loader2, MousePointerClick, X } from 'lucide-react'
-import { Button, Textarea, Tooltip, TooltipContent, TooltipTrigger, cn, useAction } from '@openagt/ui/module'
+import { Button, cn, Textarea, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { useAction } from '@openagt/ui/module'
 import type { AnswerPresses } from './AnswerActions.js'
 import { AskLine } from './AsksCard.js'
 import { sendsOnEnter, useGrowing, type Reach } from './CommentBox.js'

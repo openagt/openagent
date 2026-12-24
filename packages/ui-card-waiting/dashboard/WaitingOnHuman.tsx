@@ -1,5 +1,6 @@
 import { Coffee } from 'lucide-react'
-import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceShape, Slot, WaitingList, holdsBack, useModuleHost, useWaiting, type UiCardProps } from '@openagt/ui/module'
+import { Card, EmptyNote, PanelGroup } from '@openagt/util-ui-elements'
+import { FadeWhileStale, PartDescription, SentenceShape, Slot, WaitingList, holdsBack, useModuleHost, useWaiting, type UiCardProps } from '@openagt/ui/module'
 
 /**
  * What needs the person (#632/#1139): the things only a person can clear, as the shell read them

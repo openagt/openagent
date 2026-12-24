@@ -1,12 +1,7 @@
 import { createContext, useContext, useId, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select.js'
-import { cn } from '../lib/utils.js'
-import { inPlace } from '../lib/in-place.js'
+import { cn, inPlace, SavedMark, type SaveOutcome, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Skeleton, Switch, useSaved } from '@openagt/util-ui-elements'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import { Skeleton } from './ui/skeleton.js'
-import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
-import { Switch } from './ui/switch.js'
 
 // Settings' building blocks (#958): an entry's settings, a row, a row picked from a list. The
 // dashboard's own entries are made of them, and so is an entry a module brings (`@openagt/ui/module`

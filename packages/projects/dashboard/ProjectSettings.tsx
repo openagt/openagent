@@ -1,36 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Cloud, FolderGit2, Plus, Search, Trash2, X } from 'lucide-react'
-import {
-  Button,
-  cn,
-  Combobox,
-  Input,
-  MENU_BODY_CLASS,
-  MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
-  MenuMark,
-  PICKER_SEARCH_CLASS,
-  projectsChanged,
-  SavedMark,
-  ScrollArea,
-  Section,
-  SettingsItem,
-  SettingsItems,
-  SettingsRow,
-  SettingsSection,
-  Textarea,
-  useAction,
-  useLoaded,
-  useModuleHost,
-  usePickerSearch,
-  usePopupPosition,
-  useProjectColor,
-  useProjects,
-  useSaved,
-  type ProjectSummary,
-  type SaveOutcome,
-  type UiSettingsProps,
-} from '@openagt/ui/module'
+import { Button, cn, Combobox, Input, MENU_BODY_CLASS, MENU_ITEM_CLASS, MENU_POPUP_CLASS, MenuMark, PICKER_SEARCH_CLASS, SavedMark, type SaveOutcome, ScrollArea, Section, Textarea, usePickerSearch, usePopupPosition, useSaved } from '@openagt/util-ui-elements'
+import { projectsChanged, SettingsItem, SettingsItems, SettingsRow, SettingsSection, useAction, useLoaded, useModuleHost, useProjectColor, useProjects, type ProjectSummary, type UiSettingsProps } from '@openagt/ui/module'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
 import { PROJECT_COLORS, PROJECT_DESCRIPTION_MAX, PROJECT_LABEL_MAX, PROJECT_REPOS_MAX, projectColorOf, projectInitials, type ProjectColor } from '@openagt/hooks'
 import { typedRepository } from '@openagt/hooks/repository-address'

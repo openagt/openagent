@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
-import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 import type { AccountsRead } from './calls.js'
 import { AccountsSection } from './Accounts.js'
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ArrowUp, Bot, CirclePause, Clock, Ticket, type LucideIcon } from 'lucide-react'
-import { Button, ButtonLink, Card, Facts, LinkActions, PageLink, Panel, PanelGroup, PanelNote, Skeleton, Slot, cn, inPlace, runSaid, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
+import { Button, ButtonLink, Card, cn, Facts, inPlace, PageLink, Panel, PanelGroup, PanelNote, Skeleton } from '@openagt/util-ui-elements'
+import { LinkActions, Slot, runSaid, usePolled, useModuleHost, useOpenAgentDown, type UiCardProps, type UiProject, type ReadState } from '@openagt/ui/module'
 import { claimState, heldBack, holderAgent, hotLane, ticketLink, withHolder, type ClaimState, type HotLane } from '../src/module.js'
 import { holdingRun } from './lib/holding-run.js'
 import { listTickets } from './lib/list.js'

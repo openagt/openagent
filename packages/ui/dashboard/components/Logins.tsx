@@ -1,7 +1,5 @@
-import { cn } from '../lib/utils.js'
+import { Button, cn, CopyButton } from '@openagt/util-ui-elements'
 import { splitAtAddresses } from '../lib/web-address.js'
-import { Button } from './ui/button.js'
-import { CopyButton } from './ui/copy-button.js'
 
 // The pieces a press that fixes a login is drawn with, the same wherever a module draws one: a
 // package's logo, the command a press runs, the press with what it is doing and why it failed, and

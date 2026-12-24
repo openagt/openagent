@@ -6,12 +6,10 @@ import { usePolled } from '../lib/use-async.js'
 import { useAction } from '../lib/use-action.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { pluginsAgain, tellPluginsSwitched } from '../lib/plugins-switched.js'
-import { cn } from '../lib/utils.js'
-import { inPlace } from '../lib/in-place.js'
+import { cn, inPlace, type SaveOutcome } from '@openagt/util-ui-elements'
 import { useSettingsHref } from '../lib/host-services.js'
 import { ProjectMark } from './ProjectMark.js'
 import { NOTE_PRESS, SettingsRowShapes, ToggleRow } from './SettingsRows.js'
-import type { SaveOutcome } from './ui/saved.js'
 import { Slot } from './ui/slot.js'
 
 // Settings › Plugins (#2394): each plugin of the distribution with its Enabled switch. One kept per

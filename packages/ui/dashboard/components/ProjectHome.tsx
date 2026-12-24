@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { cn } from '../lib/utils.js'
+import { cn, useIsMobile } from '@openagt/util-ui-elements'
 import type { ProjectError, ProjectSummary } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { StartAgentForm } from './StartAgentForm.js'
@@ -9,7 +9,6 @@ import { TopBar } from './Panes.js'
 import { ProjectErrorLines } from './ProjectErrorLines.js'
 import { ProjectItemsLine } from './Attention.js'
 import type { StartPicks } from '../lib/started-from.js'
-import { useIsMobile } from '../lib/use-mobile.js'
 
 // The project home / launcher: the "New agent session" page. It is never consumed by an agent: starting
 // one appends an agent to the rail and adds that agent's own view (AgentView) alongside, and this

@@ -1,26 +1,6 @@
 import type { ReactNode } from 'react'
-import {
-  CopyButton,
-  Facts,
-  Panel,
-  PanelGroup,
-  PROJECT_SETTINGS,
-  ProjectMark,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  formatAge,
-  formatBytes,
-  formatDateTime,
-  inPlace,
-  useLoaded,
-  useModuleHost,
-  usePolled,
-  useProjectLabel,
-  useProjects,
-  type ProjectSummary,
-  type UiCardProps,
-} from '@openagt/ui/module'
+import { CopyButton, Facts, inPlace, Panel, PanelGroup, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { PROJECT_SETTINGS, ProjectMark, formatAge, formatBytes, formatDateTime, useLoaded, useModuleHost, usePolled, useProjectLabel, useProjects, type ProjectSummary, type UiCardProps } from '@openagt/ui/module'
 import type { ReadDescription } from '../src/about.js'
 import type { Checkouts } from '../src/checkouts.js'
 import { readAbout, readCheckouts, readIdentityRights } from './calls.js'

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import type { ActiveAgent } from '../../src/index.js'
-import { hiddenAtRest } from '../test-controls.js'
+import { hiddenAtRest } from '@openagt/util-ui-elements/testing'
 
 // The Overview's own layout: its cards on a grid, ordered, sized and hidden by the person's layout
 // for the page (#overview layouts). The cards are tested on their own; here they are stand-ins, the
@@ -10,7 +10,7 @@ vi.mock('../rpc/agents.js', () => ({ onNamesRuns: async () => true, onCodingAgen
 vi.mock('./OnboardingChecklist.js', () => ({ OnboardingChecklist: () => <div>onboarding</div> }))
 const modules = vi.hoisted(() => ({ gone: false }))
 vi.mock('./ModuleCards.js', async () => {
-  const { Section } = await import('./ui/section.js')
+  const { Section } = await import('@openagt/util-ui-elements')
   const { PartDescription } = await import('./PartDescription.js')
   // A package's card as packages draw them: a part with a link to its page at its heading's right, and the sentence that says what it is.
   const node = (
@@ -34,7 +34,7 @@ vi.mock('./ModuleCards.js', async () => {
 })
 // The screen's size, as the page reads it: a desktop's unless a test says a phone's.
 const screenSize = vi.hoisted(() => ({ phone: false }))
-vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone }))
+vi.mock('@openagt/util-ui-elements', async original => ({ ...(await original<typeof import('@openagt/util-ui-elements')>()), useIsMobile: () => screenSize.phone }))
 const prefs = vi.hoisted(() => ({ value: { onboardingDismissed: true } as Record<string, unknown>, loaded: true, updatePreferences: vi.fn() }))
 vi.mock('../lib/preferences.js', () => ({ usePreferences: () => prefs.value, usePreferencesLoaded: () => prefs.loaded, updatePreferences: prefs.updatePreferences }))
 

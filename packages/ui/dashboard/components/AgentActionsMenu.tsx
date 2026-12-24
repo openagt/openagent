@@ -3,10 +3,8 @@ import type { RunEvent } from '@openagt/hooks'
 import { sessionInfo } from '../../src/client.js'
 import { RevealedTitle } from './RevealedTitle.js'
 import { ChevronDown, Info } from 'lucide-react'
-import { buttonVariants } from './ui/button.js'
-import { cn } from '../lib/utils.js'
+import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@openagt/util-ui-elements'
 import { useSessionMenu } from './SessionMenu.js'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from './ui/dropdown-menu.js'
 
 // A session's menu, in its page's top bar: the session's name is its button, the name with a small ⌄,
 // opening to the session's details, which only its page has, then what its menu holds everywhere

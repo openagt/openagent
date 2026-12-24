@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { cn, useModuleHost } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
+import { useModuleHost } from '@openagt/ui/module'
 import { withBridge } from '../src/bridge.js'
 import { boundsOf, type Board, type Design } from '../src/design.js'
 import { thumbSide } from '../src/thumb-sides.js'

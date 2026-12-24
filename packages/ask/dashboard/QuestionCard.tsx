@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react'
-import { cn, isMobileScreen, MOD_KEY, pressed, Radio, RadioGroup, typedInto, useAction, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
+import { cn, isMobileScreen, Radio, RadioGroup, typedInto } from '@openagt/util-ui-elements'
+import { MOD_KEY, pressed, useAction, useModuleHost, useOpenAgentDown, type UiQuestion, type UiQuestionProps } from '@openagt/ui/module'
 import { sendAnswer, type Answer, type Answers } from './calls.js'
 
 /** The pick that is no option: the person's own words, typed in the "Other" row. */

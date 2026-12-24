@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { ArrowUp, Check, Ellipsis, Loader2, Sparkles, X } from 'lucide-react'
-import { Button, ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Textarea, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn, formatRelative, useAction } from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Textarea, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { ConfirmDialog, formatRelative, useAction } from '@openagt/ui/module'
 import { asksOf, owed, type Asked, type Reply, type SeenComment } from '../src/thread.js'
 import { AnswerActions, type AnswerPresses } from './AnswerActions.js'
 import { AGENT_CHIP, CHIP, sendsOnEnter, useGrowing, WriterMark } from './CommentBox.js'

@@ -1,5 +1,5 @@
 import { ArrowLeft, ChevronDown, Play, RotateCcw } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, MenuTick, Segmented, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, MenuTick, Segmented, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import type { Board } from '../src/design.js'
 import { ALONE_BAR_H } from './lib/play.js'
 import type { AloneSize } from './lib/states.js'

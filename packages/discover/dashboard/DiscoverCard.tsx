@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react'
-import { cn, PageLink, Panel, PanelGroup, PanelRow, PanelShape, Slot, useModuleHost, useProjects, type UiCardProps } from '@openagt/ui/module'
+import { cn, PageLink, Panel, PanelGroup, PanelRow } from '@openagt/util-ui-elements'
+import { PanelShape, Slot, useModuleHost, useProjects, type UiCardProps } from '@openagt/ui/module'
 import { useSeen } from './use-seen.js'
 import { useTips } from './tips.js'
 

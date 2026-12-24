@@ -1,27 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, FileCode, FileImage, FileText, History, Link2, Loader2, Share2 } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  inPlace,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  MenuTick,
-  SidebarCorner,
-  buttonVariants,
-  cn,
-  runsAgain,
-  typedInto,
-  useAction,
-  usePolled,
-  useModuleHost,
-  type ModuleAgent,
-} from '@openagt/ui/module'
+import { Badge, Button, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, inPlace, MenuTick, typedInto } from '@openagt/util-ui-elements'
+import { SidebarCorner, runsAgain, useAction, usePolled, useModuleHost, type ModuleAgent } from '@openagt/ui/module'
 import { boardShort, boardsOn, choicesOf, pageOf, pagesIn, statusWords, type CanvasPage, type DesignRead } from '../src/design.js'
 import { AsksCard } from './AsksCard.js'
 import { DesignCanvas } from './DesignCanvas.js'

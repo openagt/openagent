@@ -2,7 +2,7 @@ import { Code, FolderOpen } from 'lucide-react'
 import { sendOpenInApp } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
 import { PreferredEditorItems } from './PreferredEditorItems.js'
-import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from './ui/dropdown-menu.js'
+import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@openagt/util-ui-elements'
 
 /**
  * The project's folder and its editor, the first items of the project's menu (the project's name at

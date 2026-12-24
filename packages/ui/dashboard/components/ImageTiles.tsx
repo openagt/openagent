@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { FileText, FileX, ImageOff, Loader2, PanelRight, X } from 'lucide-react'
-import { cn } from '../lib/utils.js'
+import { BACKDROP_CLASS, cn } from '@openagt/util-ui-elements'
 import { formatBytes } from '../../src/format-bytes.js'
-import { BACKDROP_CLASS } from './ui/dialog.js'
 
 // The images a message goes with, as tiles: in a row above the box's text, and in the chat with
 // the message they went with; and the images a call of the agent's read or made, in the call opened. The whole image fits its tile, on a dark ground whatever the theme,

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
-import { CopyButton } from '@openagt/ui/module'
+import { CopyButton } from '@openagt/util-ui-elements'
 
 // A mermaid block as its diagram (#2394: `ui-renderer-mermaid`). The library is heavy, so it is
 // loaded the first time a diagram is drawn, never with the page. It draws with its strict security:

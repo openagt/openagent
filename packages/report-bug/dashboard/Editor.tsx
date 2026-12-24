@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { ArrowUpRight, Check, EyeOff, Pencil, Square, Type, Undo2, type LucideIcon } from 'lucide-react'
-import { AlertDialog, Button, cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { AlertDialog, Button, cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import { REPOSITORY } from '../src/repository.js'
 import { OWN, type Picture } from './capture.js'
 import { COLOURS, drawsSomething, NOTE, paint, type Mark, type Point, type Tool } from './marks.js'

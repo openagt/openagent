@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { ArrowUpRight, Circle, Hand, MessageCircle, MousePointer2, Pen, Slash, Sparkles, Square, StickyNote } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import type { ShapeKind } from '../src/thread.js'
 import type { Tool } from './lib/annotate.js'
 

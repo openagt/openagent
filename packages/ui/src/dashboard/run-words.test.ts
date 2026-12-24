@@ -22,7 +22,7 @@ const WORDED = new RegExp(`[sS]tatus\\s*===\\s*'(${STATES})'\\s*\\?\\s*'(?!(${ST
 const ALLOWED: Record<string, string> = {
   'ui/dashboard/lib/run-words.ts': 'the one table',
 
-  'ui/dashboard/components/ui/state.tsx': "where any piece of work stands (a queue entry, a ticket, a run), drawn as the look's cell: a run's state is mapped to one, its word and colour stay in the table",
+  'util-ui-elements/src/state.tsx': "where any piece of work stands (a queue entry, a ticket, a run), drawn as the look's cell: a run's state is mapped to one, its word and colour stay in the table",
 
   'tickets/dashboard/TicketBoard.tsx': "a ticket's stages, not a run's states: its Waiting is a ticket's that waits on something outside, the colour of its board column's dot",
 }
@@ -30,7 +30,8 @@ const ALLOWED: Record<string, string> = {
 function said(pattern: RegExp): Record<string, string[]> {
   const found: Record<string, string[]> = {}
   for (const name of readdirSync(PACKAGES)) {
-    const dir = join(PACKAGES, name, 'dashboard')
+    // The elements they are drawn with are a package of their own, all of it such code.
+    const dir = join(PACKAGES, name, name === 'util-ui-elements' ? 'src' : 'dashboard')
     if (!existsSync(dir)) continue
     for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
       if (!entry.isFile() || !/\.tsx?$/.test(entry.name) || entry.name.includes('.test.') || /node_modules|\/dist/.test(entry.parentPath)) continue

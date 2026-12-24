@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import { fakeHost, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
 
 /** Render `ui` as the dashboard draws the module, in a host whose every service is a spy; the module's own reads are mocked, so the host's `read` never answers. */
 const render = (ui: Parameters<typeof renderWithHost>[0]) => renderWithHost(ui, fakeHost('@openagt/ui-pane-changes'))

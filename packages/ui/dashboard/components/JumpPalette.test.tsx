@@ -11,7 +11,7 @@ vi.mock('../lib/rpc.js', () => ({
 
 const { JumpPalette, openJump } = await import('./JumpPalette.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
-const { Dialog } = await import('./ui/dialog.js')
+const { Dialog } = await import('@openagt/util-ui-elements')
 const { phoneScreen } = await import('../test-utils.js')
 
 const run = (id: string, fields: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z', ...fields }) as AgentMeta

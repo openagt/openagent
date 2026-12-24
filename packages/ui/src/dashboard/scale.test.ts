@@ -40,7 +40,8 @@ function utility(written: string): string {
 function offenders(): Record<string, Record<string, number>> {
   const found: Record<string, Record<string, number>> = {}
   for (const name of readdirSync(PACKAGES)) {
-    const dir = join(PACKAGES, name, 'dashboard')
+    // The elements they are drawn with are a package of their own, all of it such code.
+    const dir = join(PACKAGES, name, name === 'util-ui-elements' ? 'src' : 'dashboard')
     if (!existsSync(dir)) continue
     for (const entry of readdirSync(dir, { withFileTypes: true, recursive: true })) {
       if (!entry.isFile() || !entry.name.endsWith('.tsx') || entry.name.includes('.test.') || entry.parentPath.includes('node_modules')) continue

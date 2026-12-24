@@ -1,4 +1,5 @@
-import { Button, SettingsRow, SettingsRowShapes, SettingsSection, ToggleRow, useAction, useModuleHost } from '@openagt/ui/module'
+import { Button } from '@openagt/util-ui-elements'
+import { SettingsRow, SettingsRowShapes, SettingsSection, ToggleRow, useAction, useModuleHost } from '@openagt/ui/module'
 import type { Kind } from '../src/kinds.js'
 import { switchKind, useKinds } from './kinds.js'
 import { askPermission, useNotificationPermission, type Permission } from './permission.js'

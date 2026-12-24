@@ -6,7 +6,7 @@ import { formatClock, formatElapsed } from '../lib/format-date.js'
 import type { RowWords } from '../lib/row-words.js'
 import { useNow } from '../lib/use-now.js'
 import { OpenChevron } from './ToolCalls.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // The chat's lines that are no message: a rule where the session stopped, a row in the chat's own
 // words, a live screen's row, a finished turn's line, and the lines of the turn going on.

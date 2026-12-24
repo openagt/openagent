@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
+import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input } from '@openagt/util-ui-elements'
+import { PathStrip, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
 import { addFromAddress, addProject } from './calls.js'
 
 /** The dialog's title, as every dialog's. */

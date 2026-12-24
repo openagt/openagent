@@ -1,9 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import { cn } from '../lib/utils.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu.js'
-import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
+import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, SavedMark, type SaveOutcome, Tooltip, TooltipContent, TooltipTrigger, useSaved } from '@openagt/util-ui-elements'
 
 /** What the box's caller adds to its menu's "This session", after the modules' lines. */
 export interface SessionSetup {

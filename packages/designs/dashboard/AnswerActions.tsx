@@ -1,4 +1,5 @@
-import { cn, useAction } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
+import { useAction } from '@openagt/ui/module'
 import type { Asked } from '../src/thread.js'
 import type { Changed, Sent } from './lib/comments.js'
 

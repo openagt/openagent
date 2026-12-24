@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { cn, useModuleHost } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
+import { useModuleHost } from '@openagt/ui/module'
 import { boardSays, withBridge, type BoardSays, type CanvasAsks, type Hand, type PickedElement, type Rect } from '../src/bridge.js'
 import type { Board } from '../src/design.js'
 import { useBoardHtml, type BoardAt } from './lib/client.js'

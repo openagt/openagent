@@ -30,7 +30,7 @@ vi.mock('./StartAgentForm.js', async () => {
 })
 vi.mock('./Attention.js', () => ({ ProjectItemsLine: ({ projectId }: { projectId: string }) => (says.items ? <div>what {projectId} needs</div> : null) }))
 const screenSize = vi.hoisted(() => ({ phone: false }))
-vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone }))
+vi.mock('@openagt/util-ui-elements', async original => ({ ...(await original<typeof import('@openagt/util-ui-elements')>()), useIsMobile: () => screenSize.phone }))
 
 const { ProjectHome, ProjectHomeShape } = await import('./ProjectHome.js')
 

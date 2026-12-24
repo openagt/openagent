@@ -1,6 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react'
-import { cn } from '../../lib/utils.js'
-import { MENU_SURFACE_CLASS } from '../ui/dropdown-menu.js'
+import { cn, MENU_SURFACE_CLASS } from '@openagt/util-ui-elements'
 import { PathCut } from '../MiddleCut.js'
 
 // The floating command/reference menu (#470) the `/` and `@` triggers open. A shadcn-style

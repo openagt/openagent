@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { ChevronDown, MessageSquarePlus, Trash2 } from 'lucide-react'
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick, Tooltip, TooltipContent, TooltipTrigger, buttonVariants, cn } from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import { MARK_COLOURS, type DashStyle } from '../src/thread.js'
 
 // The small bars of the canvas's drawing, as claude.ai's canvas has them: over the toolbar while

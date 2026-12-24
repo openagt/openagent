@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Play } from 'lucide-react'
-import { configureFirst, hoverTooltip, openMenu } from '../test-utils.js'
+import { hoverTooltip, openMenu } from '@openagt/util-ui-elements/testing'
+import { configureFirst } from '../test-utils.js'
 
 const { StartAgentButton } = await import('./StartAgentButton.js')
 const { takePendingDraft } = await import('../lib/draft-handoff.js')

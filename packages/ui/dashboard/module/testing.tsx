@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, type RenderResult } from '@testing-library/react'
 import { useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { BoxMenu, BoxMenuContext } from '../components/BoxMenu.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
 import { vi, type Mock } from 'vitest'
 import { PaneHeaderContext } from '../components/PaneHeader.js'
 import { SidebarProvider, useSidebar } from '../components/ui/sidebar.js'
@@ -157,45 +158,6 @@ function PaneCard({ children }: { children: ReactNode }) {
       <PaneHeaderContext.Provider value={{ title, actions }}>{children}</PaneHeaderContext.Provider>
     </section>
   )
-}
-
-/**
- * Hover a tooltip trigger and hand back the tooltip it opens (#1149).
- *
- * Every hint in the dashboard is the custom tooltip now, so a test that used to read a `title`
- * attribute off an element has to hover like a user instead: Base UI opens on `mouseenter` +
- * a move, and portals the popup out of the trigger's subtree.
- */
-export async function hoverTooltip(trigger: Element): Promise<HTMLElement> {
-  // Re-fire the hover pair on every retry rather than once up front (#1398): a pair dispatched
-  // before the trigger's listeners are attached opens nothing, and a single findByRole then
-  // waits out its timeout on a tooltip that will never come ("Unable to find role=tooltip" on a
-  // loaded CI runner, fine locally). Repeating the events is idempotent for a hover.
-  return await waitFor(
-    () => {
-      fireEvent.mouseEnter(trigger)
-      fireEvent.mouseMove(trigger)
-      return screen.getByRole('tooltip')
-    },
-    { timeout: 5000 },
-  )
-}
-
-/**
- * Open a dropdown menu by its trigger and wait until the trigger reports it open (#1699).
- *
- * Clicked until it opens rather than once and hoped: these are Base UI menus, and a click landing
- * before the trigger's own handlers are live is silently a no-op — the trigger stays at
- * `aria-expanded="false"` and the search that follows then hunts for an item that was never
- * rendered. Rare enough to pass locally every time and still fail on a loaded CI runner. Retrying
- * is safe because the guard only ever clicks a shut menu, so it cannot toggle one back closed; a
- * menu that genuinely will not open still fails here, on the timeout.
- */
-export async function openMenu(trigger: Element): Promise<void> {
-  await waitFor(() => {
-    if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger)
-    if (trigger.getAttribute('aria-expanded') !== 'true') throw new Error('the menu did not open')
-  })
 }
 
 /** A box with no module's controls in it: its menu stays mounted shut, as a box with controls keeps it. */

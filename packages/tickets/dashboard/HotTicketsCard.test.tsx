@@ -5,7 +5,7 @@ import { mountedOf, type MountedModules } from '@openagt/ui/module/testing'
 import { HotTicketsCard } from './HotTicketsCard.js'
 import { priorityTone } from './lib/ticket-priority.js'
 import { fakeHost, renderWithHost, NO_MODULES, type Answers, type FakeHost } from './test-host.js'
-import { hiddenAtRest } from '../../ui/dashboard/test-controls.js'
+import { hiddenAtRest } from '@openagt/util-ui-elements/testing'
 
 // The card on the Overview, rendered from nothing but this package: a host answering the tickets
 // command and the project's runs, and, unless a test mounts one, no other module. Whether a row

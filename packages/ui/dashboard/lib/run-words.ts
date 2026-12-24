@@ -1,4 +1,4 @@
-import type { WorkState } from '../components/ui/state.js'
+import type { WorkState } from '@openagt/util-ui-elements'
 import { formatDuration } from './format-date.js'
 
 // A run's state as every place says it, the one table of them: its word, how a sentence says it

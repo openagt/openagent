@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Button, ConfirmDialog, Dialog, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
+import { Button, Dialog } from '@openagt/util-ui-elements'
+import { ConfirmDialog, useModuleHost, useOpenAgentDown, type ModuleCommandResult, type UiProject } from '@openagt/ui/module'
 import type { PublishPick } from '../src/state.js'
 import { MAX_AGENTS, OWN_AUTOMATIONS_DIR, type AgentName } from '../src/names.js'
 import { parseInterval, parseTimeOfDay } from '../src/pace.js'

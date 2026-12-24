@@ -1,11 +1,8 @@
 import { useState } from 'react'
 import type { WorkspaceDoc } from '../../src/index.js'
-import { Button } from './ui/button.js'
-import { cn } from '../lib/utils.js'
+import { Button, cn, ScrollArea, Skeleton } from '@openagt/util-ui-elements'
 import { Markdown } from './Markdown.js'
-import { ScrollArea } from './ui/scroll-area.js'
 import { PaneNote } from './PaneNote.js'
-import { Skeleton } from './ui/skeleton.js'
 import { Waiting } from './Waiting.js'
 
 // The surfaced documents (#319/#328): the PLAN/TODO the agent writes, rendered beside the agent.

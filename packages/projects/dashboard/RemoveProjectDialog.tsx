@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { CleanupReport } from '@openagt/hooks'
-import { AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
+import { AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '@openagt/util-ui-elements'
+import { projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
 import { removeProject } from './calls.js'
 
 const name = 'font-medium text-foreground'

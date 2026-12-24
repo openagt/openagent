@@ -1,10 +1,8 @@
 import type { EditorInfo } from '../rpc/preferences.js'
 import { usePreferences, updatePreferences } from '../lib/preferences.js'
 import { useDetectedEditors } from '../lib/editors.js'
-import { cn } from '../lib/utils.js'
+import { cn, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, OptionLabel } from '@openagt/util-ui-elements'
 import { Check } from 'lucide-react'
-import { OptionLabel } from './ui/option-label.js'
-import { DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem } from './ui/dropdown-menu.js'
 
 // The "Preferred editor" picker (#727), as one group both menus that offer it render: the project
 // home's ⋮ menu and a session's own menu (AgentActionsMenu). They showed the

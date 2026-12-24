@@ -1,25 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
-import {
-  ACCOUNTS_SETTINGS,
-  Button,
-  ButtonLink,
-  Card,
-  MAX_SPEND_OFFSET,
-  ModuleSlot,
-  PanelGroup,
-  Skeleton,
-  SavedMark,
-  Slot,
-  cn,
-  formatDuration,
-  formatResetDay,
-  formatResetTooltip,
-  useModuleHost,
-  useSaved,
-  useViewsAt,
-  type UiActionResult,
-  type UiCardProps,
-} from '@openagt/ui/module'
+import { Button, ButtonLink, Card, cn, PanelGroup, SavedMark, Skeleton, useSaved } from '@openagt/util-ui-elements'
+import { ACCOUNTS_SETTINGS, MAX_SPEND_OFFSET, ModuleSlot, Slot, formatDuration, formatResetDay, formatResetTooltip, useModuleHost, useViewsAt, type UiActionResult, type UiCardProps } from '@openagt/ui/module'
 import { QUOTA_WEEK_MS, boundaryFromResetsAt, type QuotaBoundary } from '../src/usage/quota-boundary.js'
 import { weekDays, quotaTone, limitPercent, projectedRange, paceDeviationMs, type QuotaTone } from './quota-bar.js'
 import { timeUntil } from './AgentAccounts.js'

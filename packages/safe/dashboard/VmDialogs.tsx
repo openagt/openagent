@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Check, CircleAlert, Loader2 } from 'lucide-react'
-import { Button, DIALOG_PRESSES_CLASS, Dialog, Input, Label, cn, isPlainClick, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Button, cn, Dialog, DIALOG_PRESSES_CLASS, Input, isPlainClick, Label } from '@openagt/util-ui-elements'
+import { useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { sizeAdvice, wrongSize, type VmSize } from '../src/size.js'
 import { server, type Pressed, type SetUpAsks, type Step, type VmRead } from './calls.js'

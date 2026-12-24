@@ -1,28 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Check, Copy, Folder, ImageIcon, ImageOff, Terminal, WrapText } from 'lucide-react'
-import {
-  Checkbox,
-  ColouredLines,
-  CopyButton,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  FileIcon,
-  FileLinks,
-  ImageFiles,
-  ImageViewer,
-  IssueLinks,
-  ModuleBlock,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  addressIn,
-  cn,
-  languageOfFence,
-  useHighlightedIn,
-  type UiMarkdownProps,
-} from '@openagt/ui/module'
+import { Checkbox, cn, CopyButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { ColouredLines, FileIcon, FileLinks, ImageFiles, ImageViewer, IssueLinks, ModuleBlock, addressIn, languageOfFence, useHighlightedIn, type UiMarkdownProps } from '@openagt/ui/module'
 import { asCsv, asHtml, tableImage, tableRows } from './table-copy.js'
 // OpenAgent's own marks of the coding agents, which a pull request's first line opens with: drawn
 // from these files, built into the module, never fetched from where the line points.

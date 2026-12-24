@@ -5,6 +5,8 @@
    (#1774). The token values are the page's (tokens.css, below): it defines them once, for
    everything on it. */
 @import './module/theme.css';
+/* The elements' own classes, in a package beside this one. */
+@source '../../util-ui-elements/src';
 
 /* The palette, light and dark: tokens.css, which the website reads too. */
 @import './tokens.css';

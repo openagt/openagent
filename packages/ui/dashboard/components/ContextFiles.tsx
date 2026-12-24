@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // The files picked into the agent Context (#661), listed like the repo rows but with an X to remove
 // instead of a checkbox. Files reach the Context two ways — a `#` mention in the prompt (#504) and

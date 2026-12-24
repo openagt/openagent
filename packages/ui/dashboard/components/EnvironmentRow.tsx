@@ -1,7 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { PullRequestState } from '@openagt/hooks'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
-import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/hover-card.js'
+import { HoverCard, HoverCardContent, HoverCardTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // The parts and rows of a session's Activity panel (ActivityPanel), which the modules draw theirs with too.
 

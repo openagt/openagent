@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Plus, Search } from 'lucide-react'
-import { Badge, Button, Empty, inPlace, FilterChips, Input, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
+import { Badge, Button, Empty, inPlace, Input } from '@openagt/util-ui-elements'
+import { FilterChips, Page, RowShapes, Slot, formatRelative, runsAgain, useAction, usePolled, useModuleHost, type UiProject } from '@openagt/ui/module'
 import { designsClient } from './lib/client.js'
 import { firstPage, madeOf, statusWords } from '../src/design.js'
 import { MiniDesign } from './MiniDesign.js'

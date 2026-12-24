@@ -1,23 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LockOpen, MoreHorizontal, Pencil } from 'lucide-react'
-import {
-  Badge,
-  InlineMarkdown,
-  MiddleCut,
-  Button,
-  ConfirmDialog,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  PriorityBadge,
-  cn,
-  inPlace,
-  useAction,
-  useModuleHost,
-  useOpenAgentDown,
-  PagePresses,
-} from '@openagt/ui/module'
+import { Badge, Button, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, inPlace, PriorityBadge } from '@openagt/util-ui-elements'
+import { InlineMarkdown, MiddleCut, ConfirmDialog, useAction, useModuleHost, useOpenAgentDown, PagePresses } from '@openagt/ui/module'
 import { claimState, heldBack } from '../src/module.js'
 import { TICKETS_DIR } from '../src/names.js'
 import type { WorkspaceTicketDetail } from './lib/types.js'

@@ -3,4 +3,5 @@
 @import '../tailwind.css';
 
 @source '../components';
+@source '../../../util-ui-elements/src';
 @source './previews.tsx';

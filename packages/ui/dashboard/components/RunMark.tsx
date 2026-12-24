@@ -1,5 +1,5 @@
 import { runCell } from '../lib/run-words.js'
-import { StateCell } from './ui/state.js'
+import { StateCell } from '@openagt/util-ui-elements'
 
 /**
  * A run's state as its mark: the one drawing of it, the look's hexagon in the state of work the run

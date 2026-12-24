@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { ArrowUp, CheckCircle2, ChevronRight } from 'lucide-react'
 import { noticeMark, noticeWords, openAgentWords, updatesOut, useUpdateNotice, type UpdateMarkKind, type UpdateNotice } from '../lib/update-notice.js'
-import { cn } from '../lib/utils.js'
-import { inPlace } from '../lib/in-place.js'
+import { cn, CountBubble, inPlace } from '@openagt/util-ui-elements'
 import { settingsPath } from '../lib/route.js'
 import { updateChanges, type UpdateChange } from '../rpc/update.js'
 import { attentionKey } from './Attention.js'
 import { Commit } from './Commit.js'
-import { CountBubble } from './ui/count-bubble.js'
 
 // An update on the rail's Settings gear (Rom asked for the notice to leave the chat; D2, Suleiman's
 // pick; `lib/update-notice.ts`): while it goes, a blue badge with an up arrow, bobbing gently; after,

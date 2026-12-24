@@ -1,4 +1,5 @@
-import { DiffStat, Facts } from '@openagt/ui/module'
+import { Facts } from '@openagt/util-ui-elements'
+import { DiffStat } from '@openagt/ui/module'
 import type { Handoff } from './calls.js'
 
 // What an ended session left on its branch, in a few words, in its row of the panel above its

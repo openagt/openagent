@@ -7,12 +7,9 @@ import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.j
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { ModuleSlot } from './ModulePageView.js'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
+import { Button, ButtonGroup, ButtonGroupSeparator, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@openagt/util-ui-elements'
 import { NOTE_CLASS, PrChecksAt, StepsInMenu, WorkRowPlace, type WorkRowPr } from './WorkRow.js'
-import { Button, buttonVariants } from './ui/button.js'
-import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import { cn } from '../lib/utils.js'
 import { prStateOf } from '../lib/pr-marks.js'
 
 // How the shell draws the places modules fill that are not pages of their own (#2394): the

@@ -8,7 +8,8 @@ import { forgetRemembered } from '../lib/use-async.js'
 
 import { ModulesContext, byMountOrder, mountedOf, type MountedModules, type MountedView } from '../lib/use-modules.js'
 import { CalendarClock, Database, FolderGit2, Globe, GraduationCap, Puzzle, Ticket, UserRound } from 'lucide-react'
-import { checked, choices, pick, showing } from '../test-controls.js'
+import { useIsMobile } from '@openagt/util-ui-elements'
+import { checked, choices, pick, showing } from '@openagt/util-ui-elements/testing'
 
 // The reads Settings makes, answered as an empty computer: no editors detected, no stored
 // preferences.
@@ -37,7 +38,6 @@ vi.mock('../rpc/reads.js', async importOriginal => ({
 }))
 
 import { SettingsList, SettingsMain, type SettingsProps } from './SettingsPage.js'
-import { useIsMobile } from '../lib/use-mobile.js'
 
 /** Settings as the shell lays it out: its list in the column, its entry in the main area; on a phone, the page alone. */
 function SettingsPage(props: SettingsProps) {

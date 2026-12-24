@@ -1,43 +1,7 @@
 import { useMemo, useState, type ComponentProps } from 'react'
 import { Check, ChevronDown, GitBranch, Search } from 'lucide-react'
-import {
-  Combobox,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-  NO_PROJECT,
-  useProjects,
-  MENU_BODY_CLASS,
-  MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
-  MENU_TRIGGER_OPEN_CLASS,
-  PICKER_SEARCH_CLASS,
-  MenuMark,
-  OptionLabel,
-  ScrollArea,
-  SetupLoading,
-  SetupRow,
-  SetupSaid,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  cn,
-  tellNextRunPicked,
-  useLoaded,
-  useModuleHost,
-  usePickClass,
-  usePickerSearch,
-  usePopupPosition,
-  type ProjectSummary,
-  type UiComposerControlProps,
-} from '@openagt/ui/module'
+import { cn, Combobox, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, MENU_BODY_CLASS, MENU_ITEM_CLASS, MENU_POPUP_CLASS, MENU_TRIGGER_OPEN_CLASS, MenuMark, OptionLabel, PICKER_SEARCH_CLASS, ScrollArea, Tooltip, TooltipContent, TooltipTrigger, usePickerSearch, usePopupPosition } from '@openagt/util-ui-elements'
+import { NO_PROJECT, useProjects, SetupLoading, SetupRow, SetupSaid, tellNextRunPicked, useLoaded, useModuleHost, usePickClass, type ProjectSummary, type UiComposerControlProps } from '@openagt/ui/module'
 import { server, type StartFrom, type StartPlaces } from './calls.js'
 import { reposIn, withRepos } from './ReposControl.js'
 import { folderName, type SessionRepo } from '../src/repo-names.js'

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Button, Input, Label, Textarea, useModuleHost } from '@openagt/ui/module'
+import { Button, Input, Label, Textarea } from '@openagt/util-ui-elements'
+import { useModuleHost } from '@openagt/ui/module'
 import { newTicketFile, topicsIn, writeTicketFile, type TicketFields } from '../src/ticket-file.js'
 import { listTickets, ticketsChanged } from './lib/list.js'
 import { focusTitleOnceShown } from './TicketHeader.js'

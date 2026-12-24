@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Bot, ChevronRight } from 'lucide-react'
-import { cn } from '../lib/utils.js'
+import { cn, Facts } from '@openagt/util-ui-elements'
 import { formatElapsed } from '../lib/format-date.js'
 import { runTone, runWord } from '../lib/run-words.js'
 import { anyModelName, useAgents } from '../lib/agents.js'
 import type { SubagentRow } from '../lib/subagents.js'
 import { OpenChevron, Seconds, StepIcon } from './ToolCalls.js'
-import { Facts } from './ui/panel.js'
 
 // A main agent's subagents in its chat, as T3 Code draws them: one row each, with a dot for how it
 // stands, what it is on or what it sent under its name, and how long it took. Several started

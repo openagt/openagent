@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { openMenu } from '../test-utils.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
 import { RunOnMenu, type ConnectionControl } from './RunOnMenu.js'
 
 afterEach(cleanup)

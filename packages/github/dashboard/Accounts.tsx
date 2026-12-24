@@ -1,24 +1,7 @@
 import { useState } from 'react'
 import { Loader2, MoreHorizontal, Plus } from 'lucide-react'
-import {
-  HEADING_PRESS_CLASS,
-  Button,
-  CopyButton,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  FocusHome,
-  NO_PROJECT,
-  Panel,
-  PanelGroup,
-  PanelRow,
-  PackageLogo,
-  Slot,
-  WordsShape,
-  cn,
-  useModuleHost,
-} from '@openagt/ui/module'
+import { Button, cn, CopyButton, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, HEADING_PRESS_CLASS, Panel, PanelGroup, PanelRow } from '@openagt/util-ui-elements'
+import { FocusHome, NO_PROJECT, PackageLogo, Slot, WordsShape, useModuleHost } from '@openagt/ui/module'
 import { AccountFix, useAddAccount } from './AddAccount.js'
 import { missingWords, server, useAccounts, type AccountsRead, type Pressed } from './calls.js'
 

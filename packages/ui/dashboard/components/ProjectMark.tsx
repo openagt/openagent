@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { projectInitials, type ProjectColor } from '@openagt/hooks'
 import { useProjectColor } from '../lib/project-colors.js'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 
 /**
  * A project's mark, a rounded square: its picture where it has one, else the first two letters of

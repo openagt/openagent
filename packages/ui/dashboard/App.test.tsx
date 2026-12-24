@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect } from 'react'
-import { openMenu, phoneScreen } from './test-utils.js'
+import { inPlace } from '@openagt/util-ui-elements'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { phoneScreen } from './test-utils.js'
 import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, useSessions, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiSessionsProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
-import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
 
 /** vitest's own, to open the page at another address. */
@@ -111,7 +112,7 @@ vi.mock('./components/AgentView.js', async importOriginal => {
 })
 
 const { App } = await import('./App.js')
-const { Dialog } = await import('./components/ui/dialog.js')
+const { Dialog } = await import('@openagt/util-ui-elements')
 
 const PROJECT = { id: 'app-abc', path: '/work/app', name: 'app', addedAt: '2026-01-01T00:00:00.000Z' }
 

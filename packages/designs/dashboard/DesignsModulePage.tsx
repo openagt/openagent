@@ -1,4 +1,5 @@
-import { Empty, Page, inPlace, useModuleHost, type UiPageProps } from '@openagt/ui/module'
+import { Empty, inPlace } from '@openagt/util-ui-elements'
+import { Page, useModuleHost, type UiPageProps } from '@openagt/ui/module'
 import { DesignsPage } from './DesignsPage.js'
 import { DesignPage } from './DesignPage.js'
 import { routeOf } from './lib/route.js'

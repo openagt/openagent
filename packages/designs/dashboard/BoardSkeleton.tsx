@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentProps } from 'react'
-import { cn } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
 
 // A board's place while its page is on its way (its file read, its frame loading): light, as a
 // board is, with the shape of a page on it, where the canvas drew a dark, empty box.

@@ -3,10 +3,9 @@ import { LogOut } from 'lucide-react'
 import type { Person } from '../rpc/person.js'
 import { usePerson } from '../lib/use-person.js'
 import { signOut, useTeam } from '../lib/team.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from './ui/dropdown-menu.js'
+import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@openagt/util-ui-elements'
 import { ThemeSubmenu } from './ThemeSubmenu.js'
 import { personLetters } from './PersonMark.js'
-import { cn } from '../lib/utils.js'
 
 // The foot of the projects' rail: the person at this dashboard, their picture, which opens their
 // menu: their whole name, the theme, and on a

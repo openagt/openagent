@@ -1,5 +1,6 @@
 import { useId, useState, type DragEvent, type ReactNode } from 'react'
-import { Badge, cn, inPlace, useModuleHost } from '@openagt/ui/module'
+import { Badge, cn, inPlace } from '@openagt/util-ui-elements'
+import { useModuleHost } from '@openagt/ui/module'
 import { QueuedMark, TicketStartActions, useQueuedAsk, workStart } from './TicketStartActions.js'
 import { Priority, StageWord } from './TicketMarks.js'
 import type { ListedTicket, RowsProps } from './TicketsPanel.js'

@@ -1,28 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ListTree, MoreVertical, Search, X } from 'lucide-react'
-import {
-  Button,
-  buttonVariants,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-  FileIcon,
-  PaneActions,
-  PaneNote,
-  RowShapes,
-  PaneTitle,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  cn,
-  formatBytes,
-  useModuleHost,
-  useNarrow,
-  usePolled,
-  Waiting,
-  type UiPaneProps,
-} from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { FileIcon, PaneActions, PaneNote, RowShapes, PaneTitle, formatBytes, useModuleHost, useNarrow, usePolled, Waiting, type UiPaneProps } from '@openagt/ui/module'
 import type { AgentTree } from '../src/tree.js'
 import { projectKey, treeKey } from './keys.js'
 import { readCopies, readProject, readTree } from './reads.js'

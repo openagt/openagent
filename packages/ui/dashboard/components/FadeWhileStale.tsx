@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type HTMLAttributes } from 'react'
 import { StaleReads } from '../lib/use-async.js'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 
 /** How long a part of the page shows what an earlier visit read at full strength: a fresh answer within it shows no fade, as a part faded and unfaded at once flickers. */
 export const FADE_AFTER_MS = 1000

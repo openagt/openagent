@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type MutableRefObject, type RefObject } from 'react'
-import { useMessageScroller } from './ui/message-scroller.js'
+import { useMessageScroller } from '@openagt/util-ui-elements'
 
 // How the chat scrolls, beside what the scroller does itself: it follows the agent's words until
 // the person scrolls away, keeps the reader's place as lines land above or the room under the rows

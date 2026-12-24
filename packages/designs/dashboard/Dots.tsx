@@ -1,5 +1,5 @@
 import { useId, type CSSProperties } from 'react'
-import { cn } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
 import type { View } from './lib/viewport.js'
 
 // The canvas's dots, React Flow's: a dot every 20 pixels of the canvas, 1px across at 100%, its gap and

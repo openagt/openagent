@@ -1,12 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { cn } from '../lib/utils.js'
+import { cn, MENU_SURFACE_CLASS, Tooltip, TooltipContent, TooltipTrigger, useMessageScroller } from '@openagt/util-ui-elements'
 import { formatAge, formatClock } from '../lib/format-date.js'
 import { JUMP_OFFSET, RAIL_MIN_ITEMS, currentItem, dashTop, dashesHeight, itemAt, plainText, plainWords, scrolledTo, turnInView, type RailItem } from '../lib/prompt-rail.js'
 import { SentBy } from './ChatMessages.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
-import { MENU_SURFACE_CLASS } from './ui/dropdown-menu.js'
-import { useMessageScroller } from './ui/message-scroller.js'
 
 // The jump list at the chat's left edge (#2503), as T3 Code's timeline minimap draws it: a dash per
 // message the person sent, the ones whose turn is in view a step brighter. The pointer over the

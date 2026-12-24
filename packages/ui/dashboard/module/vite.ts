@@ -15,7 +15,7 @@ import { compileStyles, type ModuleRules } from '../../src/dashboard/page-styles
 /**
  * The module's build: one browser module, `dist/dashboard/dashboard.js`, plus its class list
  * ({@link classList}), from which the dashboard draws its classes in the page's one sheet. React and
- * `@openagt/ui/module` stay bare imports: the dashboard's import map supplies its own running
+ * `@openagt/ui/module` and `@openagt/util-ui-elements` stay bare imports: the dashboard's import map supplies its own running
  * copies, so the module shares the page's React and components instead of bundling them.
  */
 export function moduleBuild(configUrl: string): UserConfig {
@@ -32,7 +32,7 @@ export function moduleBuild(configUrl: string): UserConfig {
         fileName: () => 'dashboard.js',
       },
       rollupOptions: {
-        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module'],
+        external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client', '@openagt/ui/module', '@openagt/util-ui-elements'],
       },
     },
   })
@@ -42,12 +42,12 @@ export function moduleBuild(configUrl: string): UserConfig {
 const VOCABULARY = fileURLToPath(new URL('./theme.css', import.meta.url))
 
 /**
- * The class names the source under `dir` draws with: what Tailwind's scanner finds there that the
+ * The class names the source under `dirs` draws with: what Tailwind's scanner finds there that the
  * vocabulary, or the build's own `rules`, gives a rule, sorted. A custom property's name is kept
  * too: it draws no rule of its own, but brings the theme's value with it.
  */
-export async function scanClasses(dir: string, rules: readonly ModuleRules[] = []): Promise<string[]> {
-  const candidates = new Scanner({ sources: [{ base: dir, pattern: '**/*', negated: false }] }).scan()
+export async function scanClasses(dirs: readonly string[], rules: readonly ModuleRules[] = []): Promise<string[]> {
+  const candidates = new Scanner({ sources: dirs.map(base => ({ base, pattern: '**/*', negated: false })) }).scan()
   const drawn = classNamesIn(await compileStyles(await readFile(VOCABULARY, 'utf8'), rules, candidates))
   return candidates.filter(name => name.startsWith('--') || drawn.has(name)).sort()
 }
@@ -69,7 +69,7 @@ function classList(dir: string): Plugin {
     async generateBundle() {
       const css = await readFile(join(dir, 'styles.css'), 'utf8').catch(() => undefined)
       const rules = css === undefined ? [] : [{ module: dir, css }]
-      this.emitFile({ type: 'asset', fileName: 'classes.txt', source: `${(await scanClasses(dir, rules)).join('\n')}\n` })
+      this.emitFile({ type: 'asset', fileName: 'classes.txt', source: `${(await scanClasses([dir], rules)).join('\n')}\n` })
       if (css !== undefined) this.emitFile({ type: 'asset', fileName: 'styles.css', source: css })
     },
   }

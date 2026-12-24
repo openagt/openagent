@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { UiMarkdownProps } from '@openagt/hooks/ui'
 import { blockRender, renderFor, useMountedModules } from '../lib/use-modules.js'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 import { ModuleSlot } from './ModulePageView.js'
 
 // A text in markdown, wherever the dashboard shows one (an agent's reply, a ticket, a file read as a

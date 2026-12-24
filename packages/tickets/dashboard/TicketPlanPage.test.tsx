@@ -5,7 +5,7 @@ import { planTicketPrompt, workOnTicketPrompt } from '../src/module.js'
 import { fakeHost, renderWithHost, type FakeHost } from './test-host.js'
 import { TicketPlanPage } from './TicketPlanPage.js'
 import { TicketDetailPage } from './TicketDetailPage.js'
-import { openMenu } from '../../ui/dashboard/test-utils.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
 
 afterEach(() => {
   cleanup()

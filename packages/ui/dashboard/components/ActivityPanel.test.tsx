@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { Laptop } from 'lucide-react'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 import type { UiChatPartProps } from '../module/index.js'
-import { openMenu } from '../module/testing.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
 import { COMPACTS_NEXT } from './ContextCaps.js'
 
 const stopTask = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ ok: true })))

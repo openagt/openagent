@@ -1,4 +1,5 @@
-import { FilePicture, Pieces, cn, useHighlighted } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
+import { FilePicture, Pieces, useHighlighted } from '@openagt/ui/module'
 import type { FileContent } from '../src/read.js'
 
 /** Said under a file cut at the pane's cap, rendered or not. */

@@ -3,9 +3,7 @@ import { useContext, useState, type ReactNode } from 'react'
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { useAction } from '../../lib/use-action.js'
 import { DaemonDown } from '../../lib/use-daemon-health.js'
-import { Button } from './button.js'
-import { cn } from '../../lib/utils.js'
-import { BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from './dialog.js'
+import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '@openagt/util-ui-elements'
 
 // A confirm-before-you-act dialog on Base UI's AlertDialog (#1032): for the one action that cannot
 // be taken back. The trigger is whatever the caller renders; confirming runs `onConfirm` through

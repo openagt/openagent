@@ -1,5 +1,6 @@
 import { Check, Loader2, X } from 'lucide-react'
-import { Button, cn, formatRelative } from '@openagt/ui/module'
+import { Button, cn } from '@openagt/util-ui-elements'
+import { formatRelative } from '@openagt/ui/module'
 import { AnswerActions, Quiet, type AnswerPresses } from './AnswerActions.js'
 import { askWords, canRethink, firstLine, type DesignAsk } from './lib/asks.js'
 import type { AskWork } from './lib/reach.js'

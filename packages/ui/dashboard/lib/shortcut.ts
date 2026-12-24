@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { type KeyPress, typedInto } from '@openagt/util-ui-elements'
 
 /** Whether the keyboard in front of the person is a Mac's, whose shortcuts are pressed with ⌘. */
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -51,14 +52,6 @@ export const SHORTCUTS = {
 
 export type ShortcutId = keyof typeof SHORTCUTS
 
-/** What a key handler is given, the DOM's event or React's. */
-type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'target'> & ({ isComposing: boolean } | { nativeEvent: { isComposing: boolean } })
-
-/** Whether the target is a field that takes typed text. */
-export function typedInto(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
-}
-
 /** Whether this key press is the shortcut `id`. A key pressed to compose a character is never one. */
 export function pressed(event: KeyPress, id: ShortcutId): boolean {
   const shortcut: Shortcut = SHORTCUTS[id]
@@ -70,12 +63,6 @@ export function pressed(event: KeyPress, id: ShortcutId): boolean {
   // A named key says Shift apart; a character's Shift is how it is typed.
   if (event.key.length > 1 && event.shiftKey !== (shortcut.shift ?? false)) return false
   return !event.metaKey && !event.ctrlKey && !event.altKey
-}
-
-/** The character a key press types, or none: a named key, a key held with ⌘, Ctrl or Alt, or one pressed to compose. */
-export function typedCharacter(event: KeyPress): string | undefined {
-  if ('nativeEvent' in event ? event.nativeEvent.isComposing : event.isComposing) return undefined
-  return event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey ? event.key : undefined
 }
 
 /** The arrows, as their caps write them. */

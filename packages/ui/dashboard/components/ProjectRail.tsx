@@ -2,9 +2,8 @@ import { useCallback, useRef, useState, type ReactElement, type ReactNode, type 
 import { House, Search, Settings } from 'lucide-react'
 import type { ActiveAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { useProjectLabel } from '../lib/project-labels.js'
-import { inPlace } from '../lib/in-place.js'
+import { cn, CountBubble, inPlace, ScrollArea, StateCell } from '@openagt/util-ui-elements'
 import { useSettingsHref } from '../lib/host-services.js'
-import { cn } from '../lib/utils.js'
 import { PersonMenu } from './PersonMenu.js'
 import { openJump } from './JumpPalette.js'
 import { shortcut } from '../lib/shortcut.js'
@@ -17,9 +16,6 @@ import { useViewsAt } from './Places.js'
 import type { MountedView } from '../lib/use-modules.js'
 import { UpdateMark, UpdateTip } from './UpdateMark.js'
 import { noticeMark, noticeWords, useUpdateNotice } from '../lib/update-notice.js'
-import { CountBubble } from './ui/count-bubble.js'
-import { StateCell } from './ui/state.js'
-import { ScrollArea } from './ui/scroll-area.js'
 
 // The projects' rail (Suleiman and Rom, 2026-11-27: "projects like Discord's servers"): the
 // sidebar's first column, a press per project. Home, a house (Rom's, agreed 12-02), is every project:

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { Button, Dialog, Input, Textarea, pressed, useLoaded, useModuleHost, type UiPromptSaveProps } from '@openagt/ui/module'
+import { Button, Dialog, Input, Textarea } from '@openagt/util-ui-elements'
+import { pressed, useLoaded, useModuleHost, type UiPromptSaveProps } from '@openagt/ui/module'
 import { LIMITS, type Whose } from '../src/saved.js'
 import { hasProject, save } from './calls.js'
 

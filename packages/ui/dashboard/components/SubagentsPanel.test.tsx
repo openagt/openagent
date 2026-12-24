@@ -1,12 +1,13 @@
 import type { RunEvent } from '@openagt/hooks'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { hoverTooltip } from '@openagt/util-ui-elements/testing'
 
 vi.mock('../rpc/agents.js', () => ({ onCodingAgents: () => new Promise(() => {}), onNamesRuns: () => new Promise(() => {}) }))
 
 const { SubagentsPanel } = await import('./SubagentsPanel.js')
 const { forgetReveals, revealSubagent } = await import('../lib/reveal.js')
-const { SAMPLE_CALLS, hoverTooltip, phoneScreen } = await import('../test-utils.js')
+const { SAMPLE_CALLS, phoneScreen } = await import('../test-utils.js')
 const { RunCalls } = await import('./ToolCalls.js')
 const { FocusHome } = await import('../lib/focus-home.js')
 const { PaneHeaderContext } = await import('./PaneHeader.js')

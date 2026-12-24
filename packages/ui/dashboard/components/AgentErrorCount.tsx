@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react'
 import type { RunEvent } from '@openagt/hooks'
 import { agentErrors, type AgentError } from '../../src/client.js'
 import { agentOutcome, currentAgentEvents } from '../lib/live-state.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // How many errors the agent reported, said in the session's header (#1500): the run page's action
 // bar, which stays put while the log scrolls. The errors themselves stay in the log, at the point in

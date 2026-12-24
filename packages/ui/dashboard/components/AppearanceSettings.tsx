@@ -4,10 +4,7 @@ import { Radio } from '@base-ui/react/radio'
 import { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, type Accent, type CodeFont, type DocumentFont, type Font } from '../../src/client.js'
 import { useDetectedEditors } from '../lib/editors.js'
 import { usePreferences, updatePreferences, themePreference, type ThemePreference } from '../lib/preferences.js'
-import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
-import { Section } from './ui/section.js'
-import { Segmented } from './ui/segmented.js'
-import { cn } from '../lib/utils.js'
+import { cn, SavedMark, type SaveOutcome, Section, Segmented, useSaved } from '@openagt/util-ui-elements'
 import { SettingsRow, SettingsSection, SettingsSelectRow, ToggleRow } from './SettingsRows.js'
 
 // Settings › Appearance: the theme, as three small pictures of the page; then the colours, the

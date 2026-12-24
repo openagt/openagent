@@ -1,42 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BookMarked, Check, ChevronDown, ChevronRight, Folder, ListTree, MoreVertical, Search } from 'lucide-react'
-import {
-  Button,
-  buttonVariants,
-  DiffStat,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  FileIcon,
-  MiddleCut,
-  PathCut,
-  treeRow,
-  Input,
-  PaneActions,
-  PaneNote,
-  RowShapes,
-  PaneTitle,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Slot,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  cn,
-  formatRelative,
-  useModuleHost,
-  useNarrow,
-  usePolled,
-  Waiting,
-  type UiPaneProps,
-  Facts,
-} from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Facts, Input, Popover, PopoverContent, PopoverTrigger, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { DiffStat, FileIcon, MiddleCut, PathCut, treeRow, PaneActions, PaneNote, RowShapes, PaneTitle, Slot, formatRelative, useModuleHost, useNarrow, usePolled, Waiting, type UiPaneProps } from '@openagt/ui/module'
 import type { AgentCommit, FileMark } from '../src/run.js'
 import type { RunChanges } from '../src/server.js'
 import type { FileDiff } from '../src/diff.js'

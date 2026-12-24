@@ -1,7 +1,6 @@
 import { Check, Laptop, Workflow, type LucideIcon } from 'lucide-react'
-import { OptionLabel } from './ui/option-label.js'
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, OptionLabel } from '@openagt/util-ui-elements'
 import { SetupLine } from './SessionSetup.js'
-import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel } from './ui/dropdown-menu.js'
 
 /**
  * Where the next run starts (#2394): this computer, or a host the project's modules bring (a CI

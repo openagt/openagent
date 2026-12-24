@@ -1,5 +1,6 @@
 import { Fragment } from 'react'
-import { CopyButton, splitAtAddresses } from '@openagt/ui/module'
+import { CopyButton } from '@openagt/util-ui-elements'
+import { splitAtAddresses } from '@openagt/ui/module'
 
 /** A sentence of the `scheduler` command, its `backticked` words set as code and a web address made a link: what a person types is shown as such, and where it sends them opens. */
 export function CodeWords({ text }: { text: string }) {

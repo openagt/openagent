@@ -5,7 +5,7 @@ import { pickIn } from '../../src/client.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { onIn } from './Places.js'
 import { SetupRow } from './SessionSetup.js'
-import { Segmented } from './ui/segmented.js'
+import { Segmented } from '@openagt/util-ui-elements'
 
 /** A level of the menu: its pick, and what the menu says of it. */
 export interface AutoLevel {

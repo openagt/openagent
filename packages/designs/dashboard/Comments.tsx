@@ -1,24 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Check, ChevronDown, MessageCircle, X } from 'lucide-react'
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  MenuTick,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  buttonVariants,
-  cn,
-  formatRelative,
-  useAction,
-} from '@openagt/ui/module'
+import { Button, buttonVariants, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { formatRelative, useAction } from '@openagt/ui/module'
 import { boardShort, type Design } from '../src/design.js'
 import { owed, type Comment, type SeenComment } from '../src/thread.js'
 import { WriterMark } from './CommentBox.js'

@@ -1,5 +1,6 @@
 import { Users } from 'lucide-react'
-import { Facts, PageLink, Panel, PanelGroup, PanelNote, PartDescription, PersonMark, PanelShape, RunMark, Slot, Tooltip, TooltipContent, TooltipTrigger, formatAge, formatDateTime, personName, personSaid, rpcClient, runWord, useModuleHost, usePolled, type UiCardProps, type ModuleHostPerson } from '@openagt/ui/module'
+import { Facts, PageLink, Panel, PanelGroup, PanelNote, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { PartDescription, PersonMark, PanelShape, RunMark, Slot, formatAge, formatDateTime, personName, personSaid, rpcClient, runWord, useModuleHost, usePolled, type UiCardProps, type ModuleHostPerson } from '@openagt/ui/module'
 import { membersOf, peopleWithRuns, type Member, type PersonActivity } from '../src/people.js'
 
 // The Overview's Members card: who worked in the projects shown in the last 30 days (on the

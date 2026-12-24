@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
-import { TooltipProvider } from './ui/tooltip.js'
+import { TooltipProvider } from '@openagt/util-ui-elements'
 import { ProjectRail, waitingByProject, workingInProjects } from './ProjectRail.js'
 import type { Attention } from '@openagt/hooks'
 import { UpdateNoticeContext, type UpdateNotice } from '../lib/update-notice.js'

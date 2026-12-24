@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { Dialog } from '../components/ui/dialog.js'
+import { Dialog } from '@openagt/util-ui-elements'
 import { workAroundVimiumEscape } from './vimium-escape.js'
 
 // What Vimium does with an Esc in a text field: the field loses the keyboard to nothing, and the page

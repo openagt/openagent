@@ -1,6 +1,5 @@
 import { PanelLeft } from 'lucide-react'
-import { Button } from './ui/button.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { Button, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import { useOptionalSidebar, useSidebar } from './ui/sidebar.js'
 import { shortcut } from '../lib/shortcut.js'
 

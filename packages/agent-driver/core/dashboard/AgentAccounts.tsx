@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, RefreshCw, UserRound } from 'lucide-react'
-import { Segmented, SetupRow, cn, inPlace, useBoxMenu } from '@openagt/ui/module'
+import { cn, inPlace, Segmented } from '@openagt/util-ui-elements'
+import { SetupRow, useBoxMenu } from '@openagt/ui/module'
 import { accountUse, runAccounts, takenAccount, type AccountsView, type AccountWindow } from './accounts.js'
 
 // The accounts of a coding agent, in the Account row of the menu under the message box and of a

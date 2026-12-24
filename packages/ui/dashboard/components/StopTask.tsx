@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { stopTask } from '../rpc/control.js'
-import { cn } from '../lib/utils.js'
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
+import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // The ■ on one task of a working run, as Claude Code on the web has it on each row of its
 // Background tasks: a command its agent left in the background, or a subagent. It stops that one

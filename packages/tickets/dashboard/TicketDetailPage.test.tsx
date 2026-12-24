@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { openMenu } from '../../ui/dashboard/test-utils.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
 import type { ReactElement } from 'react'
 import { forgetRemembered, type ModuleAgent } from '@openagt/ui/module'
 import { mountedOf, type MountedAction, type MountedModules } from '@openagt/ui/module/testing'

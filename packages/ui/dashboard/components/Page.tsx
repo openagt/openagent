@@ -4,8 +4,7 @@ import { PhoneBarActions, PhoneBarCount } from './PhoneBar.js'
 import { ShowSidebarButton, SidebarCorner } from './SidebarToggle.js'
 import { RowShapes } from './ui/slot.js'
 import { Waiting } from './Waiting.js'
-import { useIsMobile } from '../lib/use-mobile.js'
-import { cn } from '../lib/utils.js'
+import { cn, useIsMobile } from '@openagt/util-ui-elements'
 
 // A page of the dashboard that is no chat (a module's page: Logs, Queue, Tickets, Automations): its name, a line saying what it shows, and the page's own buttons at the end of
 // that row; under them, what the page shows. The page scrolls as a page (App), its header going up

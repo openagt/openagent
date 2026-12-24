@@ -1,4 +1,4 @@
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 import { Code } from './Code.js'
 import { MiddleCut } from './MiddleCut.js'
 

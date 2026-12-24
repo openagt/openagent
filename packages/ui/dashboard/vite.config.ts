@@ -104,7 +104,8 @@ function openagentDevDaemon(): Plugin {
 //
 // React ships as CommonJS, and a re-export of CommonJS (`export * from 'react'`) keeps none of its
 // names, so each React entry is generated: its names are read off the very package the build uses,
-// here, so an upgrade that adds a name can never leave it out. `@openagt/ui/module` is a real file.
+// here, so an upgrade that adds a name can never leave it out. `@openagt/ui/module` and
+// `@openagt/util-ui-elements`, the elements both draw with, are real files.
 
 const HOST_MODULES: Record<string, string> = {
   react: 'react',
@@ -114,6 +115,7 @@ const HOST_MODULES: Record<string, string> = {
 }
 const HOST_PREFIX = 'virtual:openagent-host:'
 const MODULE_API = fileURLToPath(new URL('./module/index.ts', import.meta.url))
+const UI_ELEMENTS = fileURLToPath(import.meta.resolve('@openagt/util-ui-elements'))
 
 function openagentHostModules(): Plugin {
   const require = createRequire(import.meta.url)
@@ -144,6 +146,7 @@ function openagentHostModules(): Plugin {
         const imports: Record<string, string> = {}
         for (const [spec, file] of Object.entries(HOST_MODULES)) imports[spec] = serving ? `/@id/${HOST_PREFIX}${spec}` : built(`host/${file}`)
         imports['@openagt/ui/module'] = serving ? `/@fs${MODULE_API}` : built('host/module')
+        imports['@openagt/util-ui-elements'] = serving ? `/@fs${UI_ELEMENTS}` : built('host/util-ui-elements')
         return [{ tag: 'script', attrs: { type: 'importmap' }, children: JSON.stringify({ imports }, null, 2), injectTo: 'head-prepend' }]
       },
     },
@@ -174,7 +177,7 @@ function openagentPreloadFont(): Plugin {
 
 /**
  * What the daemon compiles the page sheet from (src/dashboard/page-styles.ts), written into the
- * bundle: the dashboard's class list, `classes.txt`, and the vocabulary it was drawn with,
+ * bundle: the class list of the dashboard and its elements, `classes.txt`, and the vocabulary it was drawn with,
  * `vocabulary.css`; and the version of the two, which the page names its sheet by
  * (`import.meta.env.OPENAGENT_CLASSES`).
  */
@@ -185,7 +188,7 @@ function openagentClassList(): Plugin {
     name: 'openagent:class-list',
     async config() {
       vocabulary = await readFile(new URL('./module/theme.css', import.meta.url), 'utf8')
-      classes = `${(await scanClasses(fileURLToPath(new URL('.', import.meta.url)))).join('\n')}\n`
+      classes = `${(await scanClasses([new URL('.', import.meta.url), new URL('../../util-ui-elements/src', import.meta.url)].map(dir => fileURLToPath(dir)))).join('\n')}\n`
       return { define: { 'import.meta.env.OPENAGENT_CLASSES': JSON.stringify(dashboardStylesVersion(vocabulary, classes)) } }
     },
     generateBundle() {
@@ -214,6 +217,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         'host/module': MODULE_API,
+        'host/util-ui-elements': UI_ELEMENTS,
         ...Object.fromEntries(Object.entries(HOST_MODULES).map(([spec, file]) => [`host/${file}`, `${HOST_PREFIX}${spec}`])),
       },
       // The host entries are imported by name from outside the bundle, so their exports must survive.

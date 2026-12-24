@@ -4,7 +4,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { AgentDriverOptions, RunOptions } from '@openagt/hooks'
 import { SetupRows, forgetRemembered, type ModuleCallResult, type UiComposerControlProps, type UiComposerIn } from '@openagt/ui/module'
-import { fakeHost, loadingLines, openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { fakeHost, loadingLines, renderWithHost } from '@openagt/ui/module/testing'
 import { AgentControl, ModelWords } from './AgentMenu.js'
 
 afterEach(() => {

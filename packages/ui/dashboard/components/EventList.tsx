@@ -8,7 +8,7 @@ import { callSubagents, subagentEvents, subagentReport, subagentRows, subagentSt
 import { rowWords, type RowWords } from '../lib/row-words.js'
 import { limitSwitches } from '../lib/limit-switches.js'
 import { formatAge } from '../lib/format-date.js'
-import { cn } from '../lib/utils.js'
+import { cn, MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport } from '@openagt/util-ui-elements'
 import { AskedQuestion } from './AskedQuestion.js'
 import { AnsweredChoice } from './AnsweredChoice.js'
 import { blocksShownElsewhere, useMountedModules, withoutBlocks } from '../lib/use-modules.js'
@@ -50,14 +50,6 @@ import { FoldLine, Hovered, RowLine, ScreenRow, StoppedRule, StoppingLine, Worki
 import { restartStops, wentOnFrom, type RestartStop } from '../lib/restart-stop.js'
 import { RestartCard } from './RestartCard.js'
 import { FollowSent, Glide, KeepFollowing, OlderLines, OpenAtReply, SCROLL_KEYS, useEndKept, useGutterRead, usePlaceKept } from './ChatScroll.js'
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from './ui/message-scroller.js'
 
 // Presentational event log, shared by the live stream and past-run replay. Most events render as
 // their human-readable line (the same formatter the terminal uses, so a `driver` turn reads

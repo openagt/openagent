@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu.js'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@openagt/util-ui-elements'
 
 const updatePreferences = vi.hoisted(() => vi.fn())
 const usePreferences = vi.hoisted(() => vi.fn())

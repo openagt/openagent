@@ -3,11 +3,10 @@ import type { FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { agentLabel } from '../lib/agent-label.js'
 import { formatAge } from '../lib/format-date.js'
 import { runCell, runState } from '../lib/run-words.js'
-import { cn } from '../lib/utils.js'
+import { cn, StatePill } from '@openagt/util-ui-elements'
 import { ProjectMark } from './ProjectMark.js'
 import { RunMark } from './RunMark.js'
 import { KeyCaps } from './ShortcutList.js'
-import { StatePill } from './ui/state.js'
 
 // The jump's details (#2781): beside its lists, what the highlighted row is, from what its row was
 // built from, so moving the highlight reads nothing: a session's state, its project, branch and pull

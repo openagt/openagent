@@ -1,6 +1,7 @@
 import { GitPullRequest } from 'lucide-react'
 import type { PullRequestCheck } from '@openagt/hooks'
-import { PR_MARKS, cn, partPrs, prStateOf, useModuleHost, usePolled, type UiChatPartProps, type UiRunProps } from '@openagt/ui/module'
+import { cn } from '@openagt/util-ui-elements'
+import { PR_MARKS, partPrs, prStateOf, useModuleHost, usePolled, type UiChatPartProps, type UiRunProps } from '@openagt/ui/module'
 import { ChecksMark } from './ChecksMark.js'
 import { server } from './calls.js'
 

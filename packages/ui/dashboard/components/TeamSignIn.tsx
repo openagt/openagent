@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { CircleAlert, Loader2 } from 'lucide-react'
 import { anyOwner } from '@openagt/hooks'
-import { Button, buttonVariants } from './ui/button.js'
-import { cn } from '../lib/utils.js'
-import { CopyButton } from './ui/copy-button.js'
+import { Button, buttonVariants, cn, CopyButton } from '@openagt/util-ui-elements'
 import { useSignIn, type TeamState } from '../lib/team.js'
 
 // Signing in with GitHub (Team mode, src/team/team-gate.ts): the page a browser not signed in gets

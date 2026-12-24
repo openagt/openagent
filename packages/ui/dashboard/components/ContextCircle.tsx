@@ -1,5 +1,4 @@
-import { cn } from '../lib/utils.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
+import { cn, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // How full the session's context is, as the small circle Claude Code on the web has under its box:
 // a ring that fills as the conversation grows. The reading is the last model call's own (what it

@@ -1,26 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUpRight, ChevronDown } from 'lucide-react'
-import {
-  Badge,
-  Button,
-  ButtonLink,
-  inPlace,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  MenuTick,
-  PaneActions,
-  PaneNote,
-  PaneTitle,
-  RowShapes,
-  Waiting,
-  cn,
-  usePolled,
-  useModuleHost,
-  type UiPaneProps,
-} from '@openagt/ui/module'
+import { Badge, Button, ButtonLink, cn, DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger, inPlace, MenuTick } from '@openagt/util-ui-elements'
+import { PaneActions, PaneNote, PaneTitle, RowShapes, Waiting, usePolled, useModuleHost, type UiPaneProps } from '@openagt/ui/module'
 import { boardsOn, pageOf, pagesIn, statusWords, type Design, type DesignRead } from '../src/design.js'
 import { CommentsList, CommentsMenu, keeps, type Shown } from './Comments.js'
 import { useComments } from './lib/comments.js'

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { GearMenu, InBoxMenu, fakeHost, gear, hoverTooltip, loadingLines, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
+import { hoverTooltip } from '@openagt/util-ui-elements/testing'
+import { GearMenu, InBoxMenu, fakeHost, gear, loadingLines, openSetupLine, renderWithHost, setupLine } from '@openagt/ui/module/testing'
 import { EditDefaults, ProfileControl } from './ProfileControl.js'
 
 // The gear's Profile line, drawn in the shell's gear, its module's calls as a test answers them.

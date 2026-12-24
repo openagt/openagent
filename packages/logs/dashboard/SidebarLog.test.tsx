@@ -1,6 +1,8 @@
 import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { ScrollArea } from '@openagt/util-ui-elements'
+import { hoverTooltip, openMenu } from '@openagt/util-ui-elements/testing'
 import { projectLabels } from '@openagt/hooks'
 import type { AgentMeta, ListedSession, SessionsRead, WaitingItem } from '@openagt/ui/module'
 
@@ -32,8 +34,8 @@ vi.mock('../../ui/dashboard/rpc/agents.js', () => ({
 const sendDeleteAgent = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
 vi.mock('../../ui/dashboard/rpc/control.js', async original => ({ ...(await original<object>()), sendDeleteAgent }))
 
-const { ModuleHostContext, ScrollArea, forgetRemembered } = await import('@openagt/ui/module')
-const { ProjectLabelsContext, SessionsContext, WaitingContext, fakeHost, hoverTooltip, openMenu } = await import('@openagt/ui/module/testing')
+const { ModuleHostContext, forgetRemembered } = await import('@openagt/ui/module')
+const { ProjectLabelsContext, SessionsContext, WaitingContext, fakeHost } = await import('@openagt/ui/module/testing')
 const { SidebarLog } = await import('./SidebarLog.js')
 
 /** The git host's accounts behind the people of the rows. */

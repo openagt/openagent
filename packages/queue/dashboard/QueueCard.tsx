@@ -1,5 +1,6 @@
 import { FastForward, ListTodo, Play } from 'lucide-react'
-import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, PartDescription, Slot, StartAgentButton, useIsMobile, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
+import { PageLink, Panel, PanelGroup, PanelNote, PanelRow, useIsMobile } from '@openagt/util-ui-elements'
+import { PartDescription, Slot, StartAgentButton, useModuleHost, WordsShape, type FileNames, type UiCardProps } from '@openagt/ui/module'
 import { fanOutLabel, fanOutPress, unclaimedEntries, workOnEntryPrompt } from '../src/module.js'
 import { EntryTitle, entryView } from './entry.js'
 import { useQueueStarts, type QueueStarts } from './starts.js'

@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { DropdownMenuCheckboxItem, SetupLine, forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
-import { fakeHost, mountedOf, openMenu, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
+import { DropdownMenuCheckboxItem } from '@openagt/util-ui-elements'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { SetupLine, forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
+import { fakeHost, mountedOf, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
 import type { Profile } from './calls.js'
 import { ProfilesSettings } from './ProfilesSettings.js'
 

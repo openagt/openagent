@@ -1,8 +1,6 @@
 import { createContext, type ComponentType } from 'react'
 import { ArrowLeft, Blocks, Ellipsis, LayoutDashboard, Plus } from 'lucide-react'
-import { cn } from '../lib/utils.js'
-import { inPlace } from '../lib/in-place.js'
-import { Button } from './ui/button.js'
+import { Button, cn, inPlace } from '@openagt/util-ui-elements'
 import { useSidebar } from './ui/sidebar.js'
 
 /** Where a page's count is drawn while a {@link PhoneBar} names the page: beside that name. None where no bar is drawn. */

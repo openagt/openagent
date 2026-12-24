@@ -26,24 +26,7 @@ import {
   type TicketsLayout,
   type TicketsView,
 } from './lib/ticket-filter.js'
-import {
-  cn,
-  Button,
-  Checkbox,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  RangeSlider,
-  Segmented,
-  Separator,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  useIsMobile,
-} from '@openagt/ui/module'
+import { Button, Checkbox, cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuSeparator, DropdownMenuTrigger, Input, Popover, PopoverContent, PopoverTrigger, RangeSlider, Segmented, Separator, useIsMobile } from '@openagt/util-ui-elements'
 
 // The /tickets toolbar (#1144): search, faceted filters, sort, grouping — the page's whole viewing
 // state in one row. All state lives in the caller's TicketsView (mirrored to the URL there); this

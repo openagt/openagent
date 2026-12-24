@@ -1,4 +1,4 @@
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 import { agentOf, modelName, useAgents } from '../lib/agents.js'
 import { effortLabel } from '../lib/effort.js'
 import type { AgentSaid } from '../lib/agents.js'

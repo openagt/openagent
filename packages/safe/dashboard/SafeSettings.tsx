@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronRight, RefreshCw } from 'lucide-react'
-import { Badge, Button, FixPress, InlineMarkdown, Panel, PanelGroup, PanelRow, SavedSwitch, SettingsSection, Switch, cn, inPlace, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
+import { Badge, Button, cn, inPlace, Panel, PanelGroup, PanelRow, SavedSwitch, Switch } from '@openagt/util-ui-elements'
+import { FixPress, InlineMarkdown, SettingsSection, useAttentionFixes, useModuleHost, usePolled } from '@openagt/ui/module'
 import { VM_URL } from '../src/address.js'
 import { server, type VmRead, type Warning, type WarningsRead } from './calls.js'
 import { DeleteVmDialog, ResizeVmDialog, SetUpVmDialog } from './VmDialogs.js'

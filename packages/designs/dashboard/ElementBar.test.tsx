@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { openMenu } from '@openagt/ui/module/testing'
+import { openMenu } from '@openagt/util-ui-elements/testing'
 import type { Hand } from '../src/bridge.js'
 import { ElementBar } from './ElementBar.js'
 

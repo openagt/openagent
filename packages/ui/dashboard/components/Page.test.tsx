@@ -4,7 +4,7 @@ import { HeadlessPage, Page } from './Page.js'
 import { PhoneBarActions, PhoneBarCount } from './PhoneBar.js'
 
 const screenSize = vi.hoisted(() => ({ phone: false }))
-vi.mock('../lib/use-mobile.js', async original => ({ ...(await original<typeof import('../lib/use-mobile.js')>()), useIsMobile: () => screenSize.phone }))
+vi.mock('@openagt/util-ui-elements', async original => ({ ...(await original<typeof import('@openagt/util-ui-elements')>()), useIsMobile: () => screenSize.phone }))
 
 // A page that is no chat: its header (name, count, line, buttons, a bar of its own) over what it
 // shows, in the one column every such page has. On a wide screen the name shows; on a phone the

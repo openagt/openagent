@@ -10,11 +10,9 @@ import { usePin } from '../lib/pinned-runs.js'
 import { useSessionMenuFacts } from '../lib/session-menu-facts.js'
 import { describeSessionLink } from '../lib/session-link.js'
 import { PreferredEditorItems } from './PreferredEditorItems.js'
-import { cn } from '../lib/utils.js'
-import { Skeleton, useSkeleton } from './ui/skeleton.js'
+import { cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, Skeleton, useSkeleton } from '@openagt/util-ui-elements'
 import { ConfirmDialog } from './ui/confirm-dialog.js'
 import { useMenuActions } from './Places.js'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from './ui/dropdown-menu.js'
 
 /** Which session a menu is of, and what it says of it. */
 export interface SessionMenuOf {

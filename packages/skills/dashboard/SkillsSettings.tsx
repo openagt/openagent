@@ -1,27 +1,15 @@
 import { Fragment, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, GraduationCap } from 'lucide-react'
+import { AlertDialog, BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Facts, inPlace, Input, SavedSwitch, Section, Segmented, Textarea } from '@openagt/util-ui-elements'
 import {
-  AlertDialog,
-  BACKDROP_CLASS,
-  Button,
   Commit,
   ConfirmDialog,
-  DIALOG_POPUP_CLASS,
-  DIALOG_PRESSES_CLASS,
-  Facts,
-  Input,
-  SavedSwitch,
-  Section,
-  Segmented,
   SettingsItem,
   SettingsItems,
   SettingsRowShapes,
   SettingsSection,
   Slot,
-  Textarea,
-  cn,
   formatRelative,
-  inPlace,
   inWords,
   isUnreachable,
   useAction,

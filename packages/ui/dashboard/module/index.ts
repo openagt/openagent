@@ -249,17 +249,9 @@ export function useOpenAgentDown(): boolean {
 }
 
 // The dashboard's own building blocks, so a module looks like the rest of the page.
-export { Button, ButtonLink, buttonVariants, type ButtonLinkProps, type ButtonProps } from '../components/ui/button.js'
-export { CopyButton } from '../components/ui/copy-button.js'
-export { Card, CardHeader, CardTitle, CardContent, HEADING_PRESS_CLASS, PageLink } from '../components/ui/card.js'
-export { Skeleton, useSkeleton } from '../components/ui/skeleton.js'
 export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape, type SlotRead } from '../components/ui/slot.js'
 export { PartDescription } from '../components/PartDescription.js'
-export { Input } from '../components/ui/input.js'
-export { GaugeFace } from '../components/ui/gauge.js'
-export { capitalized, cn } from '../lib/utils.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'
-export { inPlace, isPlainClick } from '../lib/in-place.js'
 export { runWord, runSaid, runTone, runLineTone, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
 // What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
 export { waitingTone } from '../components/WaitingList.js'
@@ -270,59 +262,13 @@ export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from
 export { runsAgain } from '../lib/runs-changed.js'
 export { useKeptDraft } from '../lib/draft-handoff.js'
 export { FadeWhileStale } from '../components/FadeWhileStale.js'
-export { Badge } from '../components/ui/badge.js'
-export { Checkbox } from '../components/ui/checkbox.js'
-export { Switch } from '../components/ui/switch.js'
-export { Textarea } from '../components/ui/textarea.js'
-export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.js'
-export { Label } from '../components/ui/label.js'
-export { RadioGroup, RadioGroupItem, RadioGroupOption } from '../components/ui/radio-group.js'
-// A radio drawn as the module draws it (a whole row the radio): the same Base UI as the group's, so the group finds it.
-export { Radio } from '@base-ui/react/radio'
-export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.js'
-export { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover.js'
-export { HoverCard, HoverCardContent, HoverCardTrigger, HoverDetails, type HoverDetail } from '../components/ui/hover-card.js'
-export { RangeSlider } from '../components/ui/slider.js'
-export { Separator } from '../components/ui/separator.js'
 export { DiffStat } from '../components/DiffStat.js'
-export { ScrollArea } from '../components/ui/scroll-area.js'
-export { Tooltip, TooltipTrigger, TooltipContent } from '../components/ui/tooltip.js'
 export { RailTip } from '../components/RailTip.js'
-export {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuCheckboxItem,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLinkItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
-  MenuMark,
-  MenuTick,
-  MENU_BODY_CLASS,
-  MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
-  MENU_SURFACE_CLASS,
-  MENU_TRIGGER_OPEN_CLASS,
-  PICKER_SEARCH_CLASS,
-} from '../components/ui/dropdown-menu.js'
-// A searchable list in a popup, drawn as the module draws it: the same Base UI as the dashboard's pickers.
-export { Combobox } from '@base-ui/react/combobox'
-export { usePickerSearch } from '../components/ui/picker-search.js'
-export { POPUP_EDGE, usePopupPosition } from '../components/ui/popup-placement.js'
-export { OptionLabel } from '../components/ui/option-label.js'
 // A row of the one menu under the message box (`composer.control`), or of a profile's editor; the menu it is drawn in.
 export { PICK_CLASS as SETUP_PICK_CLASS, SetupChip, SetupLine, SetupLoading, SetupPress, SetupRow, SetupRows, SetupSaid, usePickClass, useRowSaves } from '../components/SessionSetup.js'
 export { useBoxMenu, type BoxMenuState } from '../components/BoxMenu.js'
 // The "When it finishes" row, the shell's own among them: how far a session takes its work, for a profile's editor.
 export { AutoMenu, autoPickIn, useAutoLevels, type AutoLevel } from '../components/AutoMenu.js'
-export { Segmented, segmentClass } from '../components/ui/segmented.js'
 // How much conversation a session holds: the caps a Context row offers, as a session's Context meter offers them.
 export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from '../components/ContextCaps.js'
 // A project's mark: its logo, else its two letters on its colour.
@@ -344,17 +290,9 @@ export { inWords } from '../lib/in-words.js'
 export { formatBytes } from '../../src/format-bytes.js'
 /** For a read of what the plugins give: read again the moment a plugin is switched in Settings. */
 export { pluginsAgain } from '../lib/plugins-switched.js'
-export { ContextMenu, ContextMenuTrigger } from '../components/ui/context-menu.js'
 export { PaneTitle, PaneActions } from '../components/PaneHeader.js'
 export { Page, PageColumn, PagePresses } from '../components/Page.js'
-export { Section } from '../components/ui/section.js'
 export { HashLink } from '../components/ui/hash-link.js'
-export { List, Row } from '../components/ui/list.js'
-export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelMore, PanelNote, PanelRow, StepNumber, type Fact } from '../components/ui/panel.js'
-export { PriorityBadge, StateCell, StatePill, type WorkState } from '../components/ui/state.js'
-export { Stepper } from '../components/ui/stepper.js'
-export { ComposedField, ComposedFieldFoot, ComposedFieldInput } from '../components/ui/composed-field.js'
-export { Empty } from '../components/ui/empty.js'
 export { SidebarCorner } from '../components/SidebarToggle.js'
 export { FilterChips, type FilterChip } from '../components/FilterChips.js'
 export { FileIcon } from '../components/FileIcon.js'
@@ -366,7 +304,6 @@ export { FileLinks, ImageFiles, IssueLinks } from '../lib/markdown-links.js'
 // An image large, over the page, with its name: what a click on an image in a text opens; and an image file as a pane shows it.
 export { FilePicture, ImageViewer } from '../components/ImageTiles.js'
 export { StartAgentButton, StartAgentPress, type StartMenuItem } from '../components/StartAgentButton.js'
-export { ButtonGroup, ButtonGroupSeparator } from '../components/ui/button-group.js'
 export { LinkActions, useLinkActions, type LinkActionOffer, type ProjectLinks, type LinkTargets } from '../components/LinkActions.js'
 export { PersonMark, SchedulerMark, personName } from '../components/PersonMark.js'
 export { waitingKey } from '../../src/client.js'
@@ -382,14 +319,11 @@ export { updatePreferences, usePreferences, usePreferencesLoaded } from '../lib/
 export type { AgentMeta, Preferences } from '../../src/index.js'
 export { agentLabel, awaitingName } from '../lib/agent-label.js'
 export { RevealedTitle } from '../components/RevealedTitle.js'
-export { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarMenu, SidebarMenuItem } from '../components/ui/sidebar.js'
 export { HOST_ICON } from '../components/RunOnMenu.js'
 export { hostOf, useRunHosts } from '../lib/run-hosts.js'
 export { usePeople, personSaid } from '../lib/use-people.js'
 export { runName } from '../../src/client.js'
 export { SettingsFoot, SettingsItem, SettingsItems, SettingsSection, SettingsRow, SettingsRowShapes, SettingsSelectRow, ToggleRow, type SettingsOption } from '../components/SettingsRows.js'
-// "✓ Saved", next to a control whose change was just stored: the settings rows and `SetupRows` draw it themselves, given their save.
-export { SAVED_MS, SavedMark, SavedSwitch, useSaved, type SaveOutcome } from '../components/ui/saved.js'
 export { Avatar } from '../components/PersonMenu.js'
 export { usePerson, personChanged } from '../lib/use-person.js'
 export { CommandLine, FixAction, Linked, PackageLogo, type FixVariant } from '../components/Logins.js'
@@ -401,9 +335,6 @@ export { PathStrip } from '../components/PathStrip.js'
 // A commit by its place under its branch (`main~3`), else its short hash, linked to its page.
 export { Commit } from '../components/Commit.js'
 
-export { Dialog, BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '../components/ui/dialog.js'
-// A question that is a dialog of its own, drawn as the module draws it: the same Base UI as the dashboard's confirmations.
-export { AlertDialog } from '@base-ui/react/alert-dialog'
 // The press that does an item's fix, as the dashboard's own needs-you list does it: its action, its page, or a settings section.
 export { FixPress, useAttentionFixes } from '../components/Attention.js'
 // A line across the window's top, as an `app.banner` draws it.
@@ -414,7 +345,6 @@ export { FocusHome } from '../lib/focus-home.js'
 export { MAX_SPEND_OFFSET } from '@openagt/hooks/ui'
 export { formatRelative, formatSince, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
 export { useNarrow } from '../lib/use-narrow.js'
-export { useIsMobile, useIsNarrow, isMobileScreen } from '../lib/use-mobile.js'
 export { Waiting } from '../components/Waiting.js'
 // A question as the chat draws it: the card of the module that asks, where it is on, else in words.
 export { AskedQuestion } from '../components/AskedQuestion.js'
@@ -425,4 +355,4 @@ export { isUnreachable, UNREACHABLE_SAID } from '../lib/rpc.js'
 export { useFileNames, pathsIn, type FileNames, type NamedFile } from '../lib/use-file-names.js'
 export { ConfirmDialog } from '../components/ui/confirm-dialog.js'
 // The dashboard's keys, as its keyboard shortcuts list names them: a module's are the same.
-export { overlayOpen, MOD_KEY, pressed, typedInto, type ShortcutId } from '../lib/shortcut.js'
+export { overlayOpen, MOD_KEY, pressed, type ShortcutId } from '../lib/shortcut.js'

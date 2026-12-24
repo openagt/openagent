@@ -1,6 +1,6 @@
 import { CalendarClock } from 'lucide-react'
 import { useState } from 'react'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 
 // A person's round mark, wherever a person is shown beside what they did: their picture from the
 // git host, else two letters of their name. The letters are there first, and stay until the picture

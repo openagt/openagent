@@ -1,6 +1,7 @@
 import { useRef, useState, type RefObject } from 'react'
 import { CheckCircle2, Loader2 } from 'lucide-react'
-import { Button, CommandLine, FocusHome, Section, forgetRemembered, useAction, useModuleHost, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Button, Section } from '@openagt/util-ui-elements'
+import { CommandLine, FocusHome, forgetRemembered, useAction, useModuleHost, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { AgentUpdate } from '../src/server.js'
 import { server } from './reads.js'
 

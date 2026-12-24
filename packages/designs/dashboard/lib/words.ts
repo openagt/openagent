@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react'
-import type { Badge } from '@openagt/ui/module'
+import type { Badge } from '@openagt/util-ui-elements'
 import type { Design, DesignRead } from '../../src/design.js'
 import { boardShort } from '../../src/design.js'
 

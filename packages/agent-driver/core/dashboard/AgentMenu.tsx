@@ -1,37 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
 import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type DriverEffort, type RunOptions } from '@openagt/hooks'
-import {
-  MenuTick,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  Facts,
-  PackageLogo,
-  Segmented,
-  SetupLine,
-  SetupLoading,
-  SetupRow,
-  SetupSaid,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  cn,
-  effortLabel,
-  segmentClass,
-  useModuleHost,
-  type UiComposerControlProps,
-  type UiSaidEntry,
-  ACCOUNTS_SETTINGS,
-  CapItems,
-  FULL_WINDOW,
-  fullWindowWords,
-} from '@openagt/ui/module'
+import { cn, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Facts, MenuTick, segmentClass, Segmented, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { PackageLogo, SetupLine, SetupLoading, SetupRow, SetupSaid, effortLabel, useModuleHost, type UiComposerControlProps, type UiSaidEntry, ACCOUNTS_SETTINGS, CapItems, FULL_WINDOW, fullWindowWords } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountsRow } from './AgentAccounts.js'
 import { accountUse, firstAccount, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'

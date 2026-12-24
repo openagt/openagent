@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
-import { checked } from '../../../ui/dashboard/test-controls.js'
+import { checked } from '@openagt/util-ui-elements/testing'
 import { AgentSettings } from './AgentSettings.js'
 
 // Settings › Coding agent: whether runs are named. The agent and model a session is on are its profile's (#3072).

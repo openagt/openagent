@@ -5,8 +5,7 @@ import { useMountedModules, type MountedAction } from '../lib/use-modules.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import { usePolled } from '../lib/use-async.js'
-import { Button, type ButtonProps } from './ui/button.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
+import { Button, type ButtonProps, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // The slot for the actions the installed modules offer on links (#1774 Q3). A page that shows
 // something as a link — a ticket, a plan to write — renders this beside it, and every module whose

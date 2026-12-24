@@ -1,20 +1,8 @@
 import type { MenuEntry } from '../lib/use-menu-entries.js'
 import { FileText, Paperclip, Plus, X } from 'lucide-react'
-import { cn } from '../lib/utils.js'
+import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, OptionLabel, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import { IN_BOX } from '../lib/in-box.js'
-import { buttonVariants } from './ui/button.js'
-import { OptionLabel } from './ui/option-label.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
 import { pressed } from '../lib/shortcut.js'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from './ui/dropdown-menu.js'
 
 // The visible face of what a project can be asked to do (#948, #1774): its commands, and the
 // prompts a person saved, all entries the modules at `composer.menu` offer (#2394). Loading used to

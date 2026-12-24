@@ -1,31 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Cloud, FolderGit2, Lock, Plus, Search, X } from 'lucide-react'
-import {
-  cn,
-  Combobox,
-  MENU_BODY_CLASS,
-  MENU_ITEM_CLASS,
-  MENU_POPUP_CLASS,
-  MENU_TRIGGER_OPEN_CLASS,
-  PICKER_SEARCH_CLASS,
-  MenuMark,
-  MiddleCut,
-  ModuleHostContext,
-  ScrollArea,
-  SetupLoading,
-  SetupRow,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  useLoaded,
-  useOptionsAt,
-  usePickClass,
-  usePickerSearch,
-  usePopupPosition,
-  useProjects,
-  type ProjectSummary,
-  type UiComposerControlProps,
-} from '@openagt/ui/module'
+import { cn, Combobox, MENU_BODY_CLASS, MENU_ITEM_CLASS, MENU_POPUP_CLASS, MENU_TRIGGER_OPEN_CLASS, MenuMark, PICKER_SEARCH_CLASS, ScrollArea, Tooltip, TooltipContent, TooltipTrigger, usePickerSearch, usePopupPosition } from '@openagt/util-ui-elements'
+import { MiddleCut, ModuleHostContext, SetupLoading, SetupRow, useLoaded, useOptionsAt, usePickClass, useProjects, type ProjectSummary, type UiComposerControlProps } from '@openagt/ui/module'
 import type { RunOptions } from '@openagt/hooks'
 import { folderName, nameRepos, type SessionRepo } from '../src/repo-names.js'
 

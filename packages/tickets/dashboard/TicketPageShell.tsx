@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { ChevronRight } from 'lucide-react'
-import { MiddleCut, PageColumn, SidebarCorner, Skeleton, cn, inPlace, useModuleHost } from '@openagt/ui/module'
+import { cn, inPlace, Skeleton } from '@openagt/util-ui-elements'
+import { MiddleCut, PageColumn, SidebarCorner, useModuleHost } from '@openagt/ui/module'
 
 // The frame every page under the tickets list sits in (#1144, #685): the breadcrumb back to the
 // list, then the page's own content, in the column every page has. A page under a list needs the

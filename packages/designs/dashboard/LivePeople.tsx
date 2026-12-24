@@ -1,4 +1,4 @@
-import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 import type { Present } from './lib/live.js'
 
 // The others on a design, as the canvas and its header draw them: each one's cursor where their

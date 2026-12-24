@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { forgetRemembered } from '@openagt/ui/module'
-import { openMenu, renderWithHost } from '@openagt/ui/module/testing'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+import { renderWithHost } from '@openagt/ui/module/testing'
 import { DesignsPane } from './DesignsPane.js'
 import { designsHost, listed } from './test-host.js'
 

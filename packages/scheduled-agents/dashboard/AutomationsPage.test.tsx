@@ -5,8 +5,8 @@ import { OpenAgentDown, fakeHost } from '@openagt/ui/module/testing'
 import { AutomationsPage } from './AutomationsPage.js'
 import { CodeWords } from './CodeWords.js'
 import { ANY_AGENT, ON_CLAUDE, STATUS, hostAnswering } from './fixtures.js'
-import { openMenu, phoneScreen } from '../../ui/dashboard/test-utils.js'
-import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, radio, radioNames, showing } from '../../ui/dashboard/test-controls.js'
+import { checked, choices, hiddenAtRest, offered, openList, openMenu, pick, queryRadio, radio, radioNames, showing } from '@openagt/util-ui-elements/testing'
+import { phoneScreen } from '../../ui/dashboard/test-utils.js'
 
 // The coding agents as each says itself, with its own list: what a row's agent and model are picked from, and named by.
 vi.mock('../../ui/dashboard/rpc/agents.js', () => ({

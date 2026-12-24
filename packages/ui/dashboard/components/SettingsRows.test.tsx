@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { SettingsItem, SettingsItems, SettingsSelectRow, ToggleRow, type SettingsOption } from './SettingsRows.js'
-import { choices, closeList, hiddenAtRest, offered, openList, pick, showing } from '../test-controls.js'
+import { choices, closeList, hiddenAtRest, offered, openList, pick, showing } from '@openagt/util-ui-elements/testing'
 
 afterEach(cleanup)
 

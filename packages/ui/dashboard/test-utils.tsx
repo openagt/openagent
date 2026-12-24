@@ -4,8 +4,8 @@ import { mountedOf, type Mounted, type MountedModules, type MountedOption } from
 import type { UiMarkdownProps, UiQuestionProps, UiRender } from './module/index.js'
 
 // The box's menu and its rows, a tooltip's hover and a menu's opening: the SDK's own test helpers, which a module's tests use too.
-import { openMenu } from './module/testing.js'
-export { hoverTooltip, openMenu, GearMenu, gear, loadingLines, setupLine, linePress, openSetupLine } from './module/testing.js'
+import { openMenu } from '@openagt/util-ui-elements/testing'
+export { GearMenu, gear, loadingLines, setupLine, linePress, openSetupLine } from './module/testing.js'
 
 /**
  * A coding agent's words for its calls (`RunAgent.calls`), as the chat's tests word theirs: Claude

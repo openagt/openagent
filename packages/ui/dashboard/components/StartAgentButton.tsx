@@ -2,17 +2,7 @@ import { useContext, useState, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
 import { stashPendingDraft } from '../lib/draft-handoff.js'
 import { DaemonDown } from '../lib/use-daemon-health.js'
-import { cn } from '../lib/utils.js'
-import { Button, buttonVariants } from './ui/button.js'
-import { ButtonGroup, ButtonGroupSeparator } from './ui/button-group.js'
-import { OptionLabel } from './ui/option-label.js'
-import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from './ui/dropdown-menu.js'
+import { Button, ButtonGroup, ButtonGroupSeparator, buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, OptionLabel, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
 
 // Every button in the dashboard that starts an agent (#1507): the click itself, and beside it the
 // chevron that opens the launcher with the same prompt instead of spending an agent on it.

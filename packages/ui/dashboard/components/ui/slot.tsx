@@ -1,9 +1,7 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { StaleReads, type ReadState } from '../../lib/use-async.js'
-import { cn } from '../../lib/utils.js'
-import { cardSurface } from './card.js'
+import { cardSurface, cn, Skeleton, useSkeleton } from '@openagt/util-ui-elements'
 import { FADE_AFTER_MS } from '../FadeWhileStale.js'
-import { Skeleton, useSkeleton } from './skeleton.js'
 
 /** What a {@link Slot} draws from: a read's value, what is known of it, and whether its last ask failed. */
 export interface SlotRead<T> {

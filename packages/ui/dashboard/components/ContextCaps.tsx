@@ -1,9 +1,7 @@
 import { ChevronDown } from 'lucide-react'
 import { DEFAULT_CONTEXT_CAP, capWords, capsUnder, holdsFullWindow, type ContextPick } from '@openagt/hooks'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick } from './ui/dropdown-menu.js'
+import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, MenuTick } from '@openagt/util-ui-elements'
 import { tokenWords } from './ContextCircle.js'
-import { buttonVariants } from './ui/button.js'
-import { cn } from '../lib/utils.js'
 
 // How much conversation a session holds (#2598): the caps a person picks among, the same in the
 // launcher's and the session's Context row (agent-driver's) and on a session's Context meter.

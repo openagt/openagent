@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GitPullRequestArrow } from 'lucide-react'
-import { MenuTick, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, SetupLine, SetupSaid, cn, nextRunAgain, useModuleHost, usePolled, type UiComposerControlProps } from '@openagt/ui/module'
+import { cn, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, MenuTick } from '@openagt/util-ui-elements'
+import { SetupLine, SetupSaid, nextRunAgain, useModuleHost, usePolled, type UiComposerControlProps } from '@openagt/ui/module'
 import type { RunOptions } from '@openagt/hooks'
 import { server } from './calls.js'
 

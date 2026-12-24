@@ -20,9 +20,8 @@ import { AutoMenu, autoCovers, autoPickIn, autoSaid, useAutoLevels } from './Aut
 import { Composer, type ComposerHandle } from './Composer.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { shortcut } from '../lib/shortcut.js'
-import { useIsMobile } from '../lib/use-mobile.js'
+import { cn, useIsMobile } from '@openagt/util-ui-elements'
 import { InlineMarkdown } from './Markdown.js'
-import { cn } from '../lib/utils.js'
 import { useAttention } from '../lib/use-attention.js'
 import { RunSetupSteps, attentionKey } from './Attention.js'
 

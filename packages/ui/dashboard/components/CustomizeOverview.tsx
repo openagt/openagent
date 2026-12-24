@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { ChevronLeft, ChevronRight, GripVertical, Plus, X } from 'lucide-react'
 import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
 import { updatePreferences } from '../lib/preferences.js'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 import type { OverviewCard } from './ModuleCards.js'
 import { FadeWhileStale } from './FadeWhileStale.js'
 

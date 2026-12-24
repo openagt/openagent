@@ -7,9 +7,7 @@ import { PaneToggles, TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
 import { inBackground, runCell, runWord } from '../lib/run-words.js'
 import { useNow } from '../lib/use-now.js'
-import { capitalized } from '../lib/utils.js'
-import { StatePill } from './ui/state.js'
-import { Button } from './ui/button.js'
+import { Button, capitalized, StatePill } from '@openagt/util-ui-elements'
 
 // One agent's top bar: on a phone a back arrow first, which goes to the page shown before; its name with a small ⌄, which is the session's menu (AgentActionsMenu), and
 // its state in a word on the state's soft fill; and at the end the count of what it could not get

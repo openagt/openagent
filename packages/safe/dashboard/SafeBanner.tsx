@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { ShieldAlert } from 'lucide-react'
-import { InlineMarkdown, TopStrip, inPlace, useAttentionFixes, useModuleHost } from '@openagt/ui/module'
+import { inPlace } from '@openagt/util-ui-elements'
+import { InlineMarkdown, TopStrip, useAttentionFixes, useModuleHost } from '@openagt/ui/module'
 import type { UiBannerProps } from '@openagt/hooks/ui'
 import { useBarWarnings } from './warnings.js'
 

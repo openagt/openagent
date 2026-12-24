@@ -1,21 +1,7 @@
 import { useEffect } from 'react'
 import { Github, Plus } from 'lucide-react'
-import {
-  MenuTick,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  NO_PROJECT,
-  PackageLogo,
-  SetupLine,
-  SetupLoading,
-  SetupPress,
-  SetupSaid,
-  useModuleHost,
-  usePolled,
-  type UiComposerControlProps,
-} from '@openagt/ui/module'
+import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, MenuTick } from '@openagt/util-ui-elements'
+import { NO_PROJECT, PackageLogo, SetupLine, SetupLoading, SetupPress, SetupSaid, useModuleHost, usePolled, type UiComposerControlProps } from '@openagt/ui/module'
 import type { RunOptions } from '@openagt/hooks'
 import { Avatar } from './Accounts.js'
 import { useAddAccount } from './AddAccount.js'

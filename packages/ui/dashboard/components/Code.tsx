@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { cn } from '../lib/utils.js'
+import { cn } from '@openagt/util-ui-elements'
 
 /** A name a program knows a thing by (a file, a skill, a package), on a faint strip. */
 export function Code({ title, className, children }: { title?: string; className?: string; children: ReactNode }) {

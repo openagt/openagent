@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Check } from 'lucide-react'
-import { buttonVariants, Card, cn, inPlace, Page, RowShapes, Slot, type UiPageProps } from '@openagt/ui/module'
+import { buttonVariants, Card, cn, inPlace } from '@openagt/util-ui-elements'
+import { Page, RowShapes, Slot, type UiPageProps } from '@openagt/ui/module'
 import { useSeen, type SeenRead } from './use-seen.js'
 import { useTips, type Tip } from './tips.js'
 

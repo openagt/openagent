@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, PageLink, Panel, PanelGroup, PartDescription, Skeleton, Slot, Tooltip, TooltipContent, TooltipTrigger, cn, formatAge, inPlace, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
+import { Button, cn, inPlace, PageLink, Panel, PanelGroup, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/util-ui-elements'
+import { PartDescription, Slot, formatAge, formatDateTime, useModuleHost, useOpenAgentDown, usePolled, type UiCardProps, type UiProject } from '@openagt/ui/module'
 import { CodeWords } from './CodeWords.js'
 import { cannotRun, checkFailed, heldBy, notAsked, readSchedulers, schedulersKey, rowTitle, schedulerStatus, schedulerStopped, startedNow, startsNext, unlistedWords, type Answered, type SchedulerCommand, type SchedulerRow } from './schedulers.js'
 

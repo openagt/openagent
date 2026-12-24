@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Avatar, Button, cn, Input, personChanged, SettingsRow, SettingsSection, useAction, useModuleHost, usePerson, useSaved } from '@openagt/ui/module'
+import { Button, cn, Input, useSaved } from '@openagt/util-ui-elements'
+import { Avatar, personChanged, SettingsRow, SettingsSection, useAction, useModuleHost, usePerson } from '@openagt/ui/module'
 import { copyFromGitHub, removePicture, saveName } from './calls.js'
 
 /**

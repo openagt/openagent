@@ -9,14 +9,12 @@ import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sen
 import { DaemonDown } from '../lib/use-daemon-health.js'
 import type { UiPromptCard, UiPromptCards } from '@openagt/hooks/ui'
 import { pathsIn, useFileNames } from '../lib/use-file-names.js'
-import { inPlace } from '../lib/in-place.js'
-import { capitalized, cn } from '../lib/utils.js'
+import { capitalized, cn, Dialog, inPlace } from '@openagt/util-ui-elements'
 import { onKept } from '../rpc/reads.js'
 import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
 import { Markdown } from './Markdown.js'
 import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
-import { Dialog } from './ui/dialog.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
 // (a press on the session, a Stop, an answer to a question), each a bubble on the right, and the

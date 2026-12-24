@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp, CornerDownRight, Globe, MousePointer2, RotateCw } from 'lucide-react'
-import { Button, Input, PaneNote, useModuleHost, type UiPaneProps } from '@openagt/ui/module'
+import { Button, Input } from '@openagt/util-ui-elements'
+import { PaneNote, useModuleHost, type UiPaneProps } from '@openagt/ui/module'
 import { KEPT_LINES } from '../src/console.js'
 import type { ScreenInput } from '../src/screen.js'
 import { ACTED, CONSOLE, CURSOR, FRAME, jpegSize, MAX_SELECTION, readActed, readConsoleLine, readCursor, readSelection, readState, SELECTED, STATE, streamReader, type ActedPoint, type ConsoleLevel, type ConsoleLine, type Cursor } from '../src/stream.js'

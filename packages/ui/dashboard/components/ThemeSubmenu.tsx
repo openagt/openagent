@@ -1,7 +1,6 @@
 import { Monitor, Sun, Moon, Check, type LucideIcon } from 'lucide-react'
 import { usePreferences, updatePreferences, themePreference, type ThemePreference } from '../lib/preferences.js'
-import { cn } from '../lib/utils.js'
-import { DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from './ui/dropdown-menu.js'
+import { cn, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@openagt/util-ui-elements'
 
 // The appearance control (#754), a row of the person's menu at the foot of the sidebar: "Theme",
 // with the theme that is on beside it, opening the three choices.

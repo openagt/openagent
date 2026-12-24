@@ -1,7 +1,5 @@
 import { ChevronLeft } from 'lucide-react'
-import { buttonVariants } from './ui/button.js'
-import { inPlace } from '../lib/in-place.js'
-import { cn } from '../lib/utils.js'
+import { buttonVariants, cn, inPlace } from '@openagt/util-ui-elements'
 import { Page } from './Page.js'
 
 // What a URL that no longer resolves renders (#784). Now that a session is a link you can bookmark

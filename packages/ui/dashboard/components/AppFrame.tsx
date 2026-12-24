@@ -3,7 +3,7 @@ import { usePreferences, usePreferencesLoaded, themePreference, resolvedDark } f
 import { keepLook } from '../lib/kept-look.js'
 import { applyAppearance } from '../lib/appearance.js'
 import { ErrorBoundary } from './ErrorBoundary.js'
-import { TooltipProvider } from './ui/tooltip.js'
+import { TooltipProvider } from '@openagt/util-ui-elements'
 
 // The dashboard's color theme (#725): system (default, follow the OS), light, or dark. The app is
 // client-only, so toggling the `.dark` class in an effect is fine. The page is first drawn in the

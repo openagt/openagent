@@ -1,5 +1,5 @@
 import { Logo } from './Logo.js'
-import { inPlace } from '../lib/in-place.js'
+import { inPlace } from '@openagt/util-ui-elements'
 
 // The mark and the wordmark are the way home (#909): clicking them goes to the Overview, at `href`: `/`, plus the picked project when there is one (#1513).
 //
