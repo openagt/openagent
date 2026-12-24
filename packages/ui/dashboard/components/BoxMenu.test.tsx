@@ -230,10 +230,10 @@ describe('the one button under the box', () => {
   })
 
   test('at the foot of the launcher\'s picks, what a module puts there: in their column, not under the projects (#3075), and after them on a phone\'s sheet too; a session\'s menu has none (#3072)', async () => {
-    const Foot = () => <a href="/settings/profiles#default">Edit default choice</a>
+    const Foot = () => <a href="/settings/profiles#default">Edit default choices</a>
     const modules = mountedOf({ views: { 'composer.control': [view('model', 'agent', ModelControl), view('project', 'project', ProjectsControl), view('defaults', 'foot', Foot)] } })
     const last = () => {
-      const link = screen.getByRole('link', { name: 'Edit default choice' })
+      const link = screen.getByRole('link', { name: 'Edit default choices' })
       expect(popup().contains(link)).toBe(true)
       return !(link.compareDocumentPosition(screen.getByText('the lines')) & Node.DOCUMENT_POSITION_FOLLOWING)
     }
@@ -241,13 +241,13 @@ describe('the one button under the box', () => {
     fireEvent.click(button())
     expect(last()).toBe(true)
     // What holds the picks and the link alone holds no project.
-    let column = screen.getByRole('link', { name: 'Edit default choice' }).parentElement!
+    let column = screen.getByRole('link', { name: 'Edit default choices' }).parentElement!
     while (!column.contains(screen.getByText('the lines'))) column = column.parentElement!
     expect(column.contains(screen.getByRole('button', { name: 'pick shop' }))).toBe(false)
     cleanup()
     renderMenu({ modules, lines: <span>the lines</span>, box: { in: 'session', agentId: 'a1' } })
     fireEvent.click(button())
-    expect(screen.queryByRole('link', { name: 'Edit default choice' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Edit default choices' })).toBeNull()
     cleanup()
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }))
     try {
