@@ -70,11 +70,9 @@ afterEach(() => {
 const section = (name: string) => screen.findByRole('region', { name })
 const nameOf = (part: HTMLElement) => within(part).getByLabelText('Name') as HTMLInputElement
 
-/** "New profile" pressed, once the profiles are read: before, it is there and takes no press. */
+/** "New profile" pressed: it stands under Default once the profiles are read. */
 async function newProfile(): Promise<HTMLElement> {
-  const press = await screen.findByRole('button', { name: 'New profile' })
-  await waitFor(() => expect((press as HTMLButtonElement).disabled).toBe(false))
-  fireEvent.click(press)
+  fireEvent.click(await screen.findByRole('button', { name: 'New profile' }))
   return section('New profile')
 }
 
@@ -92,7 +90,7 @@ describe('Settings › Agent profiles', () => {
   test('every profile stands open on the page, Default first, with no dialog and nothing to press to edit it (#3078); Default has no name to change, and is never removed', async () => {
     render()
     await section('Default')
-    expect(screen.getAllByRole('region').map(part => part.querySelector('h2, h3')?.textContent)).toEqual(['Default used unless you pick another', 'Reviewer'])
+    expect(screen.getAllByRole('region').map(part => part.querySelector('h2, h3')?.textContent)).toEqual(['Default', 'Reviewer'])
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull()
     const [first, reviewer] = [await section('Default'), await section('Reviewer')]
@@ -102,6 +100,16 @@ describe('Settings › Agent profiles', () => {
     expect(within(first).queryByRole('button', { name: 'Remove Default' })).toBeNull()
     expect(nameOf(reviewer).value).toBe('Reviewer')
     expect(within(reviewer).getByRole('button', { name: 'Remove Reviewer' })).toBeTruthy()
+  })
+
+  test('Default stands first wherever the list has it, then "New profile" and the profile being named, then the others (#3110)', async () => {
+    listed = [REVIEWER, DEFAULT]
+    render()
+    await newProfile()
+    const regions = screen.getAllByRole('region')
+    const press = screen.getByRole('button', { name: 'New profile' })
+    const marks = [...document.querySelectorAll('*')].flatMap(part => (regions.includes(part as HTMLElement) ? [part.querySelector('h2, h3')!.textContent] : part === press ? ['+'] : []))
+    expect(marks).toEqual(['Default', '+', 'New profile', 'Reviewer'])
   })
 
   test("a profile's heading is a link to it (#3078): a press names it in the address, with no step to go Back over", async () => {

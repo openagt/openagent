@@ -30,5 +30,5 @@ export function useProfiles(host: ModuleHost): { profiles: Profile[] | undefined
   return { profiles: value, state, failing, reload }
 }
 
-/** The page's address word: `/profiles`. */
-export const PROFILES_SETTINGS = 'profiles'
+/** The page's address word: `/settings/agent-profiles`. */
+export const PROFILES_SETTINGS = 'agent-profiles'
