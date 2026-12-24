@@ -1,4 +1,4 @@
-import type { OptionPlaces } from '@openagt/ui/module'
+import { UNREACHABLE_SAID, type OptionPlaces } from '@openagt/ui/module'
 import { FILE_MAX_BYTES, FILE_NAME_HEADER, FILES_PER_MESSAGE, FILES_ROUTE, fileAddress } from '../src/file-bounds.js'
 
 /**
@@ -14,7 +14,7 @@ export const files: { place: 'composer.attachments'; id: string } & OptionPlaces
   keep: async (_host, file) => {
     // A send that never reached OpenAgent says so, as a call that never did.
     const res = await fetch(FILES_ROUTE, { method: 'POST', headers: { [FILE_NAME_HEADER]: encodeURIComponent(file.name), 'content-type': 'application/octet-stream' }, body: file.data }).catch(() => undefined)
-    if (res === undefined) return { ok: false, error: 'The file could not be kept: is OpenAgent running?' }
+    if (res === undefined) return { ok: false, error: `The file could not be kept. ${UNREACHABLE_SAID}` }
     if (res.status === 401) return { ok: false, error: 'Sign in first.' }
     const answer = (await res.json().catch(() => undefined)) as { ok: true; name: string } | { ok: false; error: string } | undefined
     return answer ?? { ok: false, error: `The file could not be kept (${res.status})` }

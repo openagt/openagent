@@ -1,12 +1,9 @@
-import { NO_PROJECT, rpcClient, untilReached, type ModuleHost, type UiMenuEntry } from '@openagt/ui/module'
+import { NO_PROJECT, rpcClient, type ModuleHost, type UiMenuEntry } from '@openagt/ui/module'
 
 // The module's calls of its own server part (`../src/server.ts`), typed by it, in the project each
 // is about, or with none in {@link NO_PROJECT}: what is installed on the computer is no project's,
 // but whether a project's runs get it by default can be.
 // Each throws the reason a call failed, so a polled read keeps the last answer it had.
-// Update, Remove and a switch do the same done twice, so one that never reached OpenAgent (it
-// restarts for an update, for a few seconds) is made again until it does (#3097): the press is then
-// done once OpenAgent is back, in place of an error. Not an install, which done twice refuses the second.
 
 export type { Installed, InstalledChoice, ListedSkill, PluginChoice, ProjectInstalledSkill, SkillChoices, SkillStanding } from '../src/server.js'
 
@@ -38,10 +35,10 @@ export const readStanding = (host: ModuleHost, name: string) => server(host).ski
 export const sendInstall = (host: ModuleHost, ask: ({ address: string } | { text: string }) & { on: boolean }) => server(host).installSkill(NO_PROJECT, ask)
 
 /** Update an installed skill from where it came from: whether its files changed, and the branch, tag or commit they are from. */
-export const sendUpdate = (host: ModuleHost, name: string) => untilReached(() => server(host).updateSkill(NO_PROJECT, { name }))
+export const sendUpdate = (host: ModuleHost, name: string) => server(host).updateSkill(NO_PROJECT, { name })
 
 /** Remove an installed skill. */
-export const sendRemove = (host: ModuleHost, name: string) => untilReached(() => server(host).removeSkill(NO_PROJECT, { name }))
+export const sendRemove = (host: ModuleHost, name: string) => server(host).removeSkill(NO_PROJECT, { name })
 
 /** Switch whether runs get an installed skill by default: the project's, or with none, those of every project that has no switch of its own. */
-export const sendSwitch = (host: ModuleHost, name: string, on: boolean, projectId?: string) => untilReached(() => server(host).switchSkill(projectId ?? NO_PROJECT, { name, on }))
+export const sendSwitch = (host: ModuleHost, name: string, on: boolean, projectId?: string) => server(host).switchSkill(projectId ?? NO_PROJECT, { name, on })

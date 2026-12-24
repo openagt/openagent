@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { UNREACHABLE_SAID } from './rpc.js'
 import type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
 
 export type { SignInCode, SignInWait, TeamState } from '../../src/team/team-gate.js'
@@ -28,7 +29,7 @@ export async function teamCall<T>(path: string, body: Record<string, unknown> = 
     const answer = (await res.json().catch(() => ({ error: `OpenAgent answered ${res.status}` }))) as T | { error: string }
     return answer
   } catch {
-    return { error: 'OpenAgent did not answer.' }
+    return { error: UNREACHABLE_SAID }
   }
 }
 
