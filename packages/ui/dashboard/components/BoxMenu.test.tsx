@@ -265,6 +265,9 @@ describe('the one button under the box', () => {
     const agent = screen.getByRole('region', { name: 'Agent' })
     const session = screen.getByRole('region', { name: 'This session' })
     expect(within(agent).getByText('Model')).toBeTruthy()
+    // The two parts are named for a screen reader alone: no title is in sight over either (#3111).
+    expect(screen.queryByText('Agent')).toBeNull()
+    expect(screen.queryByText('This session')).toBeNull()
     expect([...session.querySelectorAll('[data-setup-line]')].map(row => row.getAttribute('data-setup-line'))).toEqual(['When it finishes', 'Runs on'])
   })
 })
