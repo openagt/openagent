@@ -56,8 +56,7 @@ export async function accountNamed(user: string | undefined, cwd: string, gh: Gh
 
 /**
  * One of OpenAgent's accounts, `user` when named, else the one runs use, with its token: how work
- * outside a run reaches GitHub's API as that account (a run on a GitHub Actions runner,
- * dispatched and read from here). Refused, in words for the person, when OpenAgent has no such
+ * outside a run reaches GitHub's API as that account. Refused, in words for the person, when OpenAgent has no such
  * account, or no token GitHub says is its own.
  */
 export async function accountToken(cwd: string, user: string | undefined, gh: GhRunner, env: NodeJS.ProcessEnv = process.env): Promise<{ login: string; token: string }> {
