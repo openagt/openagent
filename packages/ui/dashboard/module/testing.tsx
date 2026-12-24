@@ -229,14 +229,17 @@ export function InBoxMenu({ children }: { children: ReactNode }) {
 /** The button under the box, which opens its menu. */
 export const gear = (): HTMLElement => screen.getByRole('button', { name: /^Session setup/ })
 
+/** The names of the rows whose picks are still being read, in their order: each stands in its place with a loading icon. */
+export const loadingLines = (): (string | undefined)[] => [...document.querySelectorAll<HTMLElement>('[data-setup-line][aria-busy=true]')].map(row => row.dataset.setupLine)
+
 /**
- * Open the box's menu and hand back its row named `label` ("Agent profile", "When it finishes"): the
- * row's own words are its label, then its value ("Agent profile: Default").
+ * Open the box's menu and hand back its row named `label` ("Agent profile", "When it finishes"), once
+ * its picks are read: the row's own words are its label, then its value ("Agent profile: Default").
  */
 export async function setupLine(label: string): Promise<HTMLElement> {
   await openMenu(gear())
   return await waitFor(() => {
-    const line = [...document.querySelectorAll<HTMLElement>('[data-setup-line]')].find(row => row.dataset.setupLine === label && row.closest('[hidden]') === null)
+    const line = [...document.querySelectorAll<HTMLElement>('[data-setup-line]')].find(row => row.dataset.setupLine === label && row.getAttribute('aria-busy') !== 'true' && row.closest('[hidden]') === null)
     if (!line) throw new Error(`the box's menu has no "${label}" row`)
     return line
   })
