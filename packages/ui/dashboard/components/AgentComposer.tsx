@@ -7,6 +7,7 @@ import { Composer, type ComposerHandle } from './Composer.js'
 import { sendMessage } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
 import { useNextOptions } from '../lib/next-options.js'
+import { useSessionDefaults } from '../lib/session-defaults.js'
 import { useStop } from '../lib/use-stop.js'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments } from '../lib/draft-handoff.js'
 import { splitAttachments } from '../lib/attachments.js'
@@ -182,7 +183,8 @@ export function AgentComposer({
   // The session's controls: their options as its record keeps them, and what a control changed for the next message
   // (a repo to copy in, its Context, also from its Context meter), which goes with it and is dropped once it went.
   const [next, setNext] = useNextOptions(projectId, agentId)
-  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, recorded: options ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
+  const defaults = useSessionDefaults(options?.profiles?.profile)
+  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, defaults: defaults?.options, recorded: options ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
   }, [picked, recorded])

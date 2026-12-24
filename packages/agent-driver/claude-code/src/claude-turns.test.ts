@@ -4,7 +4,7 @@ import { Readable, Writable } from 'node:stream'
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type SpawnLike, type SpawnedProcess, accountRotation, addAccount, markLimited, OWN_NAME, renameAccount, readAccounts, usableAccounts, useFirst, removeAccount, UsageLimitError } from '@openagt/agent-driver'
+import { type SpawnLike, type SpawnedProcess, accountRotation, addAccount, markLimited, OWN_NAME, renameAccount, readAccounts, usableAccounts, removeAccount, UsageLimitError } from '@openagt/agent-driver'
 import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
 import { CLAUDE_TOKEN_ENV, claudeAccountsDir } from './claude-accounts.js'
 import { ClaudeCodeDriver } from './claude-code.js'
@@ -237,12 +237,11 @@ test("an added account's turn runs in its folder, linked to the person's convers
   const personal = join(home.env['HOME']!, '.claude')
   mkdirSync(join(personal, 'skills'), { recursive: true })
   writeFileSync(join(personal, 'settings.json'), '{}')
-  useFirst('Rom', path)
   const seen: Spawned[] = []
   const env = { ...home.env, [CLAUDE_TOKEN_ENV]: 'the-servers-own' }
-  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('done') }], seen), env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) }).start({ cwd: '/ws' })
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('done') }], seen), env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Rom', only: ['Dani', 'Rom'], now: () => NOW }) }).start({ cwd: '/ws' })
   assert.equal((await session.prompt('go')).text, 'done')
-  // Rom's, first but signed out, is passed over.
+  // Rom's, the one to start on but signed out, is passed over.
   assert.deepEqual(seen.map(on), [DANI])
   assert.equal(seen[0]!.env['CLAUDE_CONFIG_DIR'], folder)
   assert.equal(seen[0]!.env[CLAUDE_TOKEN_ENV], undefined, "the computer's own login is not the account's")
@@ -250,11 +249,10 @@ test("an added account's turn runs in its folder, linked to the person's convers
   assert.equal(existsSync(join(folder, 'CLAUDE.md')), false, 'nothing the person does not have')
 }))
 
-test('the models are asked on the account runs take first, in its folder: what a run there is given', withFile(async (path, home) => {
+test('the models are asked on the account a session starts on, in its folder: what a run there is given', withFile(async (path, home) => {
   const folder = home.add('Dani', DANI)
-  useFirst('Dani', path)
   const seen: Spawned[] = []
-  const models = await new ClaudeCodeDriver({ spawn: turns([{ lines: INITIALIZED }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).listModels()
+  const models = await new ClaudeCodeDriver({ spawn: turns([{ lines: INITIALIZED }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, prefer: 'Dani', now: () => NOW }) }).listModels()
   assert.deepEqual(models.map(m => m.name), ['Opus 5.5'])
   assert.equal(seen[0]!.env['CLAUDE_CONFIG_DIR'], folder)
 
@@ -286,7 +284,6 @@ test('the models of a login in the environment are asked in a folder of their ow
   assert.equal(there[0], true)
   assert.equal(existsSync(folder), false)
 
-  useFirst(OWN_NAME, path)
   const mine: Spawned[] = []
   await new ClaudeCodeDriver({ spawn: asked(mine), env: own, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).listModels()
   assert.equal(mine[0]!.env['CLAUDE_CONFIG_DIR'], own.CLAUDE_CONFIG_DIR)
@@ -294,7 +291,6 @@ test('the models of a login in the environment are asked in a folder of their ow
 
 test('the person\'s own login first and not there: a run takes the next account, and a limit there hands over past it; alone it is still tried', withFile(async (path, home) => {
   home.add('Dani', DANI)
-  useFirst('This computer', path)
   const rotation = accountRotation(claudeLogins(), { path, now: () => NOW, ownLoginThere: () => false })
   assert.equal(rotation.first(home.env)?.name, 'Dani')
   const seen: Spawned[] = []

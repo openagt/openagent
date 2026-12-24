@@ -43,7 +43,7 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/ui-card-waiting', for: 'computer' },
   // The person's name and picture, Settings › Profile.
   { package: '@openagt/user-info', for: 'computer' },
-  // The agent profiles: their page, the profile every next run is on, and Default.
+  // The agent profiles: their page, the one picked for a session, and Default, what every session starts with.
   { package: '@openagt/profiles', for: 'computer' },
   // safe, a beta plugin that starts off, kept per computer: Settings › Safe, Safe Mode,
   // the VM agents run in and the red bar across the top while something is critical (#2828). The

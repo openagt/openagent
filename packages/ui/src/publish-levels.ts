@@ -25,11 +25,12 @@ export function isPublishPick(value: unknown): value is PublishPick {
 }
 
 /**
- * The pick in force among the picks `offered`. Until a person saves one it is Commit, which pushes
- * nothing. A saved pick that is not offered falls back to the furthest offered short of it.
+ * The pick in force among the picks `offered`. Where neither the session nor its profile picks one
+ * it is Commit, which pushes nothing. A pick that is not offered falls back to the furthest offered
+ * short of it.
  */
-export function pickIn(saved: PublishPick | undefined, offered: readonly PublishPick[]): PublishPick {
-  const wanted = saved ?? 'commit'
+export function pickIn(picked: PublishPick | undefined, offered: readonly PublishPick[]): PublishPick {
+  const wanted = picked ?? 'commit'
   if (offered.includes(wanted)) return wanted
   const reach = PUBLISH_PICKS.indexOf(wanted)
   return [...offered].reverse().find(pick => PUBLISH_PICKS.indexOf(pick) <= reach) ?? 'nothing'

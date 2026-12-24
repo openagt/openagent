@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { COMPUTER, RunOrder, chainStore, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
+import { COMPUTER, PROFILES, RunOrder, chainStore, settingsIn, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
 import { fakeApp, fakeRun, memoryStore } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -102,6 +102,20 @@ test("a run on GitHub works as the account picked for it, else the one runs use:
   assert.deepEqual(unpicked.env, { GH_TOKEN: 'octo-token' })
   assert.deepEqual(unpicked.facts.github, { pr: PR_12, account: 'octo' }, 'the facts it had are kept')
   assert.deepEqual(asked, ['/projects/shop octo-agent, commits in /projects/shop', '/projects/shop (the account runs use), commits in /projects/shop'])
+})
+
+test("with no account picked for it, a run works as the Default profile's; one that cannot be used here gives way to the account runs use, where one picked for it is refused", async () => {
+  const step = accountStep([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo')
+  const store = chainStore([memoryStore()])
+  const onDefault = async (account: string) => {
+    await settingsIn(store).set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
+    const run = fakeRun({ project: SHOP, store })
+    await step.run(run)
+    return run.facts.github
+  }
+  assert.deepEqual(await onDefault('octo-agent'), { account: 'octo-agent' })
+  assert.deepEqual(await onDefault('gone'), { account: 'octo' })
+  await assert.rejects(async () => step.run(fakeRun({ project: SHOP, options: { github: { account: 'gone' } } })), /works as @gone on GitHub, and it cannot be used here/)
 })
 
 test('a session with no project works as its account whatever its repos, and with none: the one picked, else the one runs use; a project that is not on GitHub works as no account', async () => {
@@ -574,7 +588,7 @@ test('on a machine shared by a team, a run works as its person’s account or a 
       mkdirSync(join(dir, 'openagent-github', login), { recursive: true })
       writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
     }
-    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [], runsFor: {} } }))
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'dani-bot': 'nitedani', 'suleiman-bot': 'suleimansh' }, shared: [] } }))
     const step = accountStep([SHOP.dir], { 'dani-bot': 'dani-token', 'suleiman-bot': 'suleiman-token' }, 'dani-bot')
     const caller = { login: 'suleimansh', id: 7, name: 'Suleiman', owner: false, owners: ['nitedani'] }
     const run = fakeRun({ project: SHOP, options: { caller } })
@@ -601,7 +615,7 @@ test("on a machine shared by a team, a run started for a call on GitHub works as
       writeFileSync(join(dir, 'openagent-github', login, 'hosts.yml'), '')
     }
     // As on experiment: nothing shared with the team.
-    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [], runsFor: {} } }))
+    writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: { 'github.com': 'suleimansh-agent' }, team: { owners: { 'brillout-agent': 'brillout', 'suleimansh-agent': 'suleimansh' }, shared: [] } }))
     const step = accountStep([SHOP.dir], { 'brillout-agent': 'brillout-token', 'suleimansh-agent': 'suleimansh-token' }, 'suleimansh-agent')
     const rom = { login: 'brillout', name: 'Rom', owner: false, owners: ['suleimansh'] }
     const called = fakeRun({ project: SHOP, options: { caller: rom, github: { account: 'Suleimansh-Agent', calledOn: 'https://github.com/o/r/issues/2671' } } })

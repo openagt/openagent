@@ -159,9 +159,8 @@ test('sanitizePreferences reads only the current spellings', async () => {
   assert.deepEqual(await stored({ driver: 'claude-code', model: 'opus', nameRuns: false }), {}, "the coding agent's picks are agent-driver's settings")
   // The profile a run is on is the profiles module's setting now, no preference of the dashboard's.
   assert.deepEqual(await stored({ profile: 'reviewer', agent: 'reviewer' }), {})
-  assert.deepEqual(await stored({ publish: 'merge' }), { publish: 'merge' })
-  assert.deepEqual(await stored({ publish: 'nothing' }), { publish: 'nothing' })
-  assert.deepEqual(await stored({ publish: 'push' }), {}, 'a word the launcher\'s menu does not list is dropped')
+  // How far a run takes its work is the profile's too.
+  assert.deepEqual(await stored({ publish: 'merge' }), {})
 })
 
 test('the sidebar\'s order keeps only the orders it offers; the default, by creation, is stored as nothing', async () => {
@@ -199,11 +198,11 @@ test('a pin is put among the ones stored, whatever the page that sent it had; tw
 test('patchPreferences merges only the keys it is given (#1148)', async () => {
   // The dashboard used to send its whole cached object, so a tab that had been open since before
   // someone else's change wrote the old value back over it. A patch touches only what it names.
-  const fs = memFs({ [FILE]: JSON.stringify({ preferences: { theme: 'dark', publish: 'pr' } }) })
+  const fs = memFs({ [FILE]: JSON.stringify({ preferences: { theme: 'dark', editor: 'code' } }) })
 
   const stored = await patchPreferences({ showThinking: true }, ENV, fs)
 
-  assert.deepEqual(stored, { theme: 'dark', publish: 'pr', showThinking: true })
+  assert.deepEqual(stored, { theme: 'dark', editor: 'code', showThinking: true })
   assert.deepEqual(await readPreferences(ENV, fs), stored)
 })
 
@@ -219,15 +218,15 @@ test('a patched key still clears the way it always has (#1148)', async () => {
 test('patchPreferences sanitizes the merged result, not just the patch (#1148)', async () => {
   // The one rule, applied once to the merge: an unknown key never lands, and a value outside the
   // known set drops the key rather than being stored — the same answer `writePreferences` gives.
-  const fs = memFs({ [FILE]: JSON.stringify({ preferences: { theme: 'dark', publish: 'pr' } }) })
-  assert.deepEqual(await patchPreferences({ theme: 'moon', bogus: 3 } as never, ENV, fs), { publish: 'pr' })
+  const fs = memFs({ [FILE]: JSON.stringify({ preferences: { theme: 'dark', editor: 'code' } }) })
+  assert.deepEqual(await patchPreferences({ theme: 'moon', bogus: 3 } as never, ENV, fs), { editor: 'code' })
 })
 
 test('the preferences store exposes the patch the dashboard writes through (#1148)', async () => {
   const fs = memFs({ [FILE]: JSON.stringify({ preferences: { theme: 'dark' } }) })
   const store = registryPreferencesStore(ENV, fs)
 
-  assert.deepEqual(await store.patch!({ publish: 'pr' }), { theme: 'dark', publish: 'pr' })
+  assert.deepEqual(await store.patch!({ editor: 'code' }), { theme: 'dark', editor: 'code' })
 })
 
 test('readPreferences on a missing file, or one with no preferences block, is {}', async () => {
