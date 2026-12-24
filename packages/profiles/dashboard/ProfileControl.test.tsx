@@ -86,16 +86,16 @@ describe("a session's Profile line, said and not offered", () => {
   })
 })
 
-test("in a profile's editor it draws nothing: a profile is on no profile", async () => {
+test("among a profile's rows it draws nothing: a profile is on no profile", async () => {
   const { container } = renderWithHost(<ProfileControl in="profile" options={{}} onChange={() => {}} busy={false} say={say} />, host)
   expect(container.textContent).toBe('')
   expect(callComputer).not.toHaveBeenCalled()
 })
 
-test('"Edit default choice" is a link to Default\'s editor in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072)', () => {
+test('"Edit default choice" is a link to Default in Settings › Agent profiles, in a tab of its own, so the message and the picks stay where they are (#3072)', () => {
   renderWithHost(<EditDefaults />, host)
   const link = screen.getByRole('link', { name: 'Edit default choice (opens in a new tab)' })
-  expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/profiles/default', '_blank'])
+  expect([link.getAttribute('href'), link.getAttribute('target')]).toEqual(['/settings/profiles#default', '_blank'])
   fireEvent.click(link)
   expect(host.openSettings).not.toHaveBeenCalled()
 })

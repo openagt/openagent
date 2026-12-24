@@ -42,7 +42,7 @@ import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { usePinnedRuns } from './lib/pinned-runs.js'
 import { LOG_PAGE } from './lib/log-shown.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
-import { back, leaving, useRoute } from './lib/use-route.js'
+import { back, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
@@ -453,7 +453,7 @@ export function App() {
   const [settingsOver, setSettingsOver] = useState<string | null>(null)
   const showSettings = (entry = '', item?: string) => {
     const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
-    if (route.settings !== undefined) return leaving(() => adjust(next, '', { move: true }))
+    if (route.settings !== undefined) return adjust(next, '', { move: true })
     setSettingsOver(scope)
     navigate(next)
   }
