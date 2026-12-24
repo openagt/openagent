@@ -1,7 +1,10 @@
 import { strict as assert } from 'node:assert'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentSaved, DriverModel } from '@openagt/hooks'
-import { agentDefaults, inForce } from './in-force.js'
+import { agentDefaults, inForce, startsOn } from './in-force.js'
 import { testAgent } from './engine/run-test-support.js'
 
 // What a run is on where nothing is picked, and what a pick leaves to it.
@@ -39,4 +42,20 @@ test('a pick wins over them, and a model picked alone runs at its own level', as
   assert.deepEqual(inForce({ model: 'fable' }, defaults), { model: 'fable', effort: 'high' })
   assert.deepEqual(inForce({ effort: 'low' }, defaults), { model: 'opus', effort: 'low' })
   assert.deepEqual(inForce({ model: 'claude-haiku-4-5' }, defaults), { model: 'claude-haiku-4-5' })
+})
+
+test("a start is on what is picked, and for the rest on what the agent runs by itself; an agent that does not answer in time leaves the picks as they are", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'in-force-'))
+  try {
+    const claude = agent(async () => MODELS)
+    assert.deepEqual(await startsOn(claude, {}, dir), { model: 'opus', effort: 'medium' })
+    assert.deepEqual(await startsOn(claude, { model: 'fable' }, dir), { model: 'fable', effort: 'medium' })
+    // Both picked: the agent is not asked.
+    const unasked = agent(async () => Promise.reject(new Error('asked')))
+    assert.deepEqual(await startsOn(unasked, { model: 'fable', effort: 'low' }, dir), { model: 'fable', effort: 'low' })
+    const slow = agent(() => new Promise<DriverModel[]>(() => {}))
+    assert.deepEqual(await startsOn(slow, { effort: 'low' }, dir, 20), { effort: 'low' })
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })

@@ -56,6 +56,12 @@ export interface TickDeps {
   /** The person's own model and effort for runs on `agent`, as their sessions start on: what a run starts on where its command names no model. `caller`'s, for a run started for a teammate. */
   picked: (agent: AgentName, caller?: TeamCaller) => Promise<{ model?: string; effort?: string }>
   /**
+   * What a run on `agent` is on, given the model and the effort named for it: those, and for the
+   * part nobody named, what the agent runs where nothing is picked, the model the person's agent
+   * profile shows as picked. So a run's model is said at its start, never left to the account it starts on.
+   */
+  startsOn: (agent: AgentName, named: { model?: string; effort?: string }) => Promise<{ model?: string; effort?: string }>
+  /**
    * Whose a run is that the words of `login`, on the git host, started: on a machine shared by a
    * team, the teammate they are; the guest they are when the check says they are none of this
    * OpenAgent's people (`guest`). None for this computer's own person, whose runs are the machine's.
@@ -210,8 +216,8 @@ async function ask(deps: TickDeps, command: ScheduledCommand, byHand?: { late: (
  */
 async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: Asked, held: Readings, byHand?: { late: () => boolean }, item?: { start: StartItem; resumed: string[] }): Promise<Decided> {
   // The coding agent the run is on, and its model: this machine's picks, else what the command's skill is made for, else
-  // the person's Default profile's for that agent. The effort is the one picked here for that model, else that profile's, which goes
-  // with its model: an effort is a level of one model. The account is the one picked here, else that profile's, else whichever has room.
+  // the person's Default profile's for that agent, else the one the agent runs where nothing is picked. The effort is the one picked
+  // here for that model, else that profile's, which goes with its model, else the model's own: an effort is a level of one model. The account is the one picked here, else that profile's, else whichever has room.
   // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
   // brillout's is brillout's session): on their own Default profile and accounts, its record and its commits theirs.
   // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's Default profile and accounts.
@@ -220,8 +226,11 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   const agent = agentInForce(deps.state, command)
   const own = await deps.picked(agent, caller).catch(() => ({}) as { model?: string; effort?: string })
   const named = modelInForce(deps.state, command, agent)
-  const model = named ?? own.model
-  const effort = effortInForce(deps.state, command.name, agent, named) ?? (model === own.model ? own.effort : undefined)
+  const profiled = named ?? own.model
+  const hard = effortInForce(deps.state, command.name, agent, named) ?? (profiled === own.model ? own.effort : undefined)
+  // Where nobody named one, the model and the level the agent profile's page shows as picked (#3128).
+  const asNamed = { ...(profiled !== undefined ? { model: profiled } : {}), ...(hard !== undefined ? { effort: hard } : {}) }
+  const { model, effort } = await deps.startsOn(agent, asNamed).catch(() => asNamed)
   // An account picked here for the command that the teammate may not use is not their run's.
   const picked = accountInForce(deps.state, command.name, agent)
   const account = picked !== undefined && caller !== undefined && !(await accountsOf(deps, held, agent, caller)).some(a => a.name === picked) ? undefined : picked
