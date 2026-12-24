@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import type { AgentMeta } from '@openagt/ui/module'
+import type { AgentMeta, WaitingItem } from '@openagt/ui/module'
 import { firstRows, groupRuns, sortRuns } from './recents-sort.js'
 
 const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ agent: { id, status: 'done', startedAt, promptedAt, updatedAt, title } as AgentMeta })
@@ -41,10 +41,10 @@ describe('what the sidebar\'s list is cut by', () => {
     expect(cut(groupRuns(rows, 'none', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])
   })
 
-  test('by state, what works stands over what is done, a session waiting on its question with what works, each in the order; runs all alike are one list', () => {
+  test('by state, what waits on the person stands over what works, and that over what is done, each in the order; runs all alike are one list', () => {
     const standing = (id: string, status: AgentMeta['status']) => ({ agent: { ...row(id, '2026-10-20T08:00:00', '2026-10-20T08:00:00', id).agent, status } })
-    const mixed = [standing('a', 'done'), standing('b', 'running'), standing('c', 'failed'), standing('d', 'waiting'), standing('e', 'running')]
-    expect(cut(groupRuns(mixed, 'state', 'name', now))).toEqual([['Working', ['b', 'd', 'e']], ['Done', ['a', 'c']]])
+    const mixed = [standing('a', 'done'), standing('b', 'running'), standing('c', 'failed'), standing('d', 'waiting'), standing('e', 'running'), { ...standing('f', 'done'), need: { words: 'Needs merge' } as WaitingItem }]
+    expect(cut(groupRuns(mixed, 'state', 'name', now))).toEqual([['Waiting', ['d', 'f']], ['Working', ['b', 'e']], ['Done', ['a', 'c']]])
     expect(cut(groupRuns(rows, 'state', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])
   })
 

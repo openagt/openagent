@@ -11,14 +11,21 @@ describe('a run whose agent ended its turn and waits, idle, on commands in the b
     expect(runState({ status: 'running' }).state).toBe('running')
     expect(runState({ status: 'done', backgroundSince: '2026-12-14T18:10:00.000Z' }).state).toBe('done')
     // It goes on by itself: never in "Waiting on human".
-    expect(stateGroupOf('running')).toBe('Working')
+    expect(stateGroupOf({ status: 'running' })).toBe('Working')
   })
 })
 
 describe('a run paused for an OpenAgent update (#2452)', () => {
   test('says it is paused for the update, stands with the runs at work, and is neither stopped nor failed', () => {
     expect(runState({ status: 'paused' })).toEqual({ state: 'paused', word: 'paused for update' })
-    expect(stateGroupOf('paused')).toBe('Working')
-    expect(stateGroupOf('stopped')).toBe('Done')
+    expect(stateGroupOf({ status: 'paused' })).toBe('Working')
+    expect(stateGroupOf({ status: 'stopped' })).toBe('Done')
   })
+})
+
+test('a run waits in a list cut by state whenever its mark says it waits: on its question, or on anything else the person is needed for, at work or done (#3159)', () => {
+  expect(stateGroupOf({ status: 'waiting' })).toBe('Waiting')
+  expect(stateGroupOf({ status: 'done' }, { words: 'Needs merge' })).toBe('Waiting')
+  expect(stateGroupOf({ status: 'running' }, { words: 'Needs answer' })).toBe('Waiting')
+  expect(stateGroupOf({ status: 'done' })).toBe('Done')
 })

@@ -76,13 +76,14 @@ export function runState(run: { status: string; saving?: boolean | undefined; me
 }
 
 /** The groups a list of runs cut by state has, in their order. */
-export const STATE_GROUPS = ['Working', 'Done'] as const
+export const STATE_GROUPS = ['Waiting', 'Working', 'Done'] as const
 
 /**
- * The group of {@link STATE_GROUPS} a run of `status` stands in: one that failed or was stopped is
- * done too; one paused for an update goes on by itself. One that waits on its question is not done:
- * it stands with those at work, its mark saying it waits.
+ * The group of {@link STATE_GROUPS} a run stands in, given what waits on the person for it: one that
+ * waits by the rule of its mark ({@link runState}) is waiting, also when its agent is done or still
+ * at work; one that failed or was stopped is done too; one paused for an update goes on by itself.
  */
-export function stateGroupOf(status: string): (typeof STATE_GROUPS)[number] {
-  return status === 'running' || status === 'paused' || status === 'waiting' ? 'Working' : 'Done'
+export function stateGroupOf(run: { status: string }, need?: { words: string } | undefined): (typeof STATE_GROUPS)[number] {
+  if (runState(run, need).state === 'waiting') return 'Waiting'
+  return run.status === 'running' || run.status === 'paused' ? 'Working' : 'Done'
 }

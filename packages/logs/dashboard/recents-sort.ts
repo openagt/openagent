@@ -1,4 +1,4 @@
-import { STATE_GROUPS, agentLabel, formatDay, stateGroupOf, type AgentMeta, type Preferences } from '@openagt/ui/module'
+import { STATE_GROUPS, agentLabel, formatDay, stateGroupOf, type AgentMeta, type Preferences, type WaitingItem } from '@openagt/ui/module'
 
 /** An order the sidebar's list of runs offers. */
 export type RecentsSort = NonNullable<Preferences['recentsSort']>
@@ -47,16 +47,15 @@ export function sortRuns<R extends { agent: AgentMeta }>(rows: readonly R[], ord
 }
 
 /**
- * The ordered runs cut into the groups the person picked, each under its line: by state, what
- * works first, a session waiting on its question among it, then what is done, runs all alike
- * staying one list; by project, a project's runs together where its first stands, the runs with none under "No project"; by day,
+ * The ordered runs cut into the groups the person picked, each under its line: by state, what waits
+ * on the person first, then what works, then what is done, runs all alike staying one list; by project, a project's runs together where its first stands, the runs with none under "No project"; by day,
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.
  */
-export function groupRuns<R extends { agent: AgentMeta; project?: string }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
+export function groupRuns<R extends { agent: AgentMeta; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
   if (by === 'none' || (by === 'day' && order === 'name')) return [{ rows: [...rows] }]
   if (by === 'state') {
-    const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.agent.status) === label) })).filter(group => group.rows.length > 0)
+    const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.agent, row.need) === label) })).filter(group => group.rows.length > 0)
     return cut.length > 1 ? cut : [{ rows: [...rows] }]
   }
   const labelOf = (row: R) => (by === 'project' ? (row.project ?? NO_PROJECT_LABEL) : formatDay(dateOf(row.agent, order), now))
