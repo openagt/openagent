@@ -165,7 +165,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   /**
    * Tell the plugins of every pull request of the app's projects on GitHub merged after `from`, when the app last watched,
    * and before `to`, when it started watching again; then keep `to`. A project GitHub cannot answer for keeps the old time,
-   * so the next start tells them again: a plugin told twice closes nothing more (Tickets: a ticket already closed).
+   * so the next start tells them again: a plugin told twice closes nothing more.
    */
   const catchUp = async (app: AppContext, to: number, kept: { caughtUp: boolean }): Promise<void> => {
     const from = await watchedUntil(app)
@@ -192,8 +192,8 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
     name: 'github',
     hooks: {
       // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
-      // are told the moment a read here sees it (`pullRequest.merged`), as Merge PR tells them, and close what it closes (Tickets: its
-      // tickets). One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
+      // are told the moment a read here sees it (`pullRequest.merged`), as Merge PR tells them, and close what it closes.
+      // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
       // is not, or every pull request the first listing finds merged would be told again.
       'app.lifecycle': {
         started: app => {
