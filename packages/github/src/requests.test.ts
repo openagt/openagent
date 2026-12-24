@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { listRequests, openRequestOf, parseRequests, requestsArgs, sinceFilter } from './requests.js'
+import { listRequests, mergedSince, openRequestOf, parseRequests, requestsArgs, sinceFilter } from './requests.js'
 import type { GhRunner } from './gh.js'
 
 // One read for every question about pull requests: what is asked of gh, and what comes back.
@@ -56,4 +56,18 @@ test('a listing gh cannot answer throws, so none and could-not-tell never look a
     return JSON.stringify([row()])
   }
   assert.deepEqual(await openRequestOf('/repo', 'agent-x', one), { number: 7, url: 'https://github.com/o/r/pull/7' })
+})
+
+test('the requests merged since a time are searched by when they merged, to the second, however long ago they were opened', async () => {
+  const asked: string[][] = []
+  const gh = async (args: string[]) => {
+    asked.push(args)
+    return JSON.stringify([
+      { number: 9, url: 'https://github.com/o/r/pull/9', state: 'MERGED', createdAt: '2026-11-01T00:00:00Z', mergedAt: '2026-12-25T02:00:00Z' },
+      { number: 3, url: 'https://github.com/o/r/pull/3', state: 'MERGED', createdAt: '2026-12-24T09:00:00Z', mergedAt: '2026-12-24T10:59:59Z' },
+    ])
+  }
+  const merged = await mergedSince('/work/r', '2026-12-24T11:00:00.250Z', gh)
+  assert.deepEqual(asked[0]?.slice(0, 8), ['pr', 'list', '--state', 'merged', '--search', 'merged:>=2026-12-24T11:00:00Z', '--limit', '100'])
+  assert.deepEqual(merged.map(pr => [pr.number, pr.mergedAt]), [[9, '2026-12-25T02:00:00Z']], 'one gh answered from before the second is left out')
 })

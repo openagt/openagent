@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder, worktreePath } from '@openagt/git-branches'
-import { anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, worksInFolder, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { COMPUTER, anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, worksInFolder, type AppContext, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -16,7 +16,7 @@ import { ADD_ACCOUNT } from './ids.js'
 import { cliAnswer, githubAccounts, hostAccounts } from './host-accounts.js'
 import { keptPeople, type GitHubPerson } from './people.js'
 import type { GithubAccounts } from './cli.js'
-import { listRequests } from './requests.js'
+import { listRequests, mergedSince as mergedSinceOn } from './requests.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
 import { isRequestOf, openedNoteIn, readOpened } from './opened.js'
@@ -81,9 +81,34 @@ export interface GithubDeps {
   people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
   /** Who is told of each request a read here finds merged, with the folder it was read in ({@link onPrMerged}); the answer stops it. */
   merges?: (listener: (dir: string, request: GitHostRequest) => void) => () => void
-  /** Close the tickets of the project at `dir` that its merged request `number` closes. */
-  closeTickets?: (dir: string, number: number) => Promise<unknown>
+  /** Tell the plugins on in the project at `dir` that its pull request `number` merged, so each closes what it closes. */
+  tellMerged?: (dir: string, number: number) => Promise<unknown>
+  /** The pull requests of the project at `dir` merged at or after `since`, an ISO time, each with when it merged; throws where GitHub cannot say. */
+  mergedSince?: (dir: string, since: string) => Promise<{ number: number; mergedAt?: string }[]>
   now?: () => number
+}
+
+/**
+ * Where this computer's app keeps, in its own scope, until when it watched for merges: `{ "until": <ISO time> }`. The
+ * pull requests merged after it, while the app was off, are told when it starts again.
+ */
+export const MERGES_WATCHED = 'github/merges-watched.json'
+
+/** Until when this computer's app watched for merges, as it kept it; none before it first started. */
+async function watchedUntil(app: AppContext): Promise<number | undefined> {
+  const text = await app.store.read(COMPUTER, MERGES_WATCHED).catch(() => undefined)
+  if (text === undefined) return undefined
+  try {
+    const until = Date.parse((JSON.parse(text) as { until?: unknown }).until as string)
+    return Number.isNaN(until) ? undefined : until
+  } catch {
+    return undefined
+  }
+}
+
+/** Keep that this computer's app watched for merges until `at`. */
+async function keepWatched(app: AppContext, at: number): Promise<void> {
+  await app.store.save(COMPUTER, { [MERGES_WATCHED]: `${JSON.stringify({ until: new Date(at).toISOString() })}\n` })
 }
 
 /** Where a run's commits are made, and go as its account: its project's repository, or a session's own folder, with the copies of its repos. */
@@ -131,26 +156,61 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
     return requestsOpened(dir, { branches, since, ...(author !== undefined ? { author } : {}) }).catch(() => [])
   }
   const merges = deps.merges ?? onPrMerged
-  const closeTickets = deps.closeTickets ?? ((dir: string, number: number) => cliAnswer(['close-tickets', String(number)], dir))
+  const tellMerged = deps.tellMerged ?? ((dir: string, number: number) => cliAnswer(['merged', String(number)], dir))
+  const mergedSince = deps.mergedSince ?? ((dir: string, since: string) => mergedSinceOn(dir, since))
   const now = deps.now ?? Date.now
   let stopMerges: (() => void) | undefined
+  // The app the module was started in, and whether it told every merge made while it was off: only then is the time it stops kept.
+  let watching: { app: AppContext; caughtUp: boolean } | undefined
+  /**
+   * Tell the plugins of every pull request of the app's projects on GitHub merged after `from`, when the app last watched,
+   * and before `to`, when it started watching again; then keep `to`. A project GitHub cannot answer for keeps the old time,
+   * so the next start tells them again: a plugin told twice closes nothing more (Tickets: a ticket already closed).
+   */
+  const catchUp = async (app: AppContext, to: number, kept: { caughtUp: boolean }): Promise<void> => {
+    const from = await watchedUntil(app)
+    let told = true
+    if (from !== undefined) {
+      const projects = await app.projects().catch(() => undefined)
+      if (projects === undefined) return
+      for (const project of projects) {
+        if (!(await onGithub(project.dir))) continue
+        try {
+          for (const { number, mergedAt } of await mergedSince(project.dir, new Date(from).toISOString())) {
+            if (mergedAt === undefined || Date.parse(mergedAt) < to) await tellMerged(project.dir, number)
+          }
+        } catch {
+          told = false
+        }
+      }
+    }
+    if (!told) return
+    await keepWatched(app, to)
+    kept.caughtUp = true
+  }
   return defineModule({
     name: 'github',
     hooks: {
-      // A request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): its tickets
-      // close the moment a read here sees it, as Merge PR closes them, not at the next update-tickets (#2810). One merged before
-      // the app started is update-tickets' to see, or every request the first listing finds merged would be read again.
+      // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
+      // are told the moment a read here sees it (`pullRequest.merged`), as Merge PR tells them, and close what it closes (Tickets: its
+      // tickets). One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
+      // is not, or every pull request the first listing finds merged would be told again.
       'app.lifecycle': {
-        started: () => {
+        started: app => {
           const since = now()
           stopMerges?.()
-          stopMerges = merges((dir, request) => {
-            if (request.mergedAt !== undefined && Date.parse(request.mergedAt) >= since) void closeTickets(dir, request.number).catch(() => {})
+          stopMerges = merges((dir, pullRequest) => {
+            if (pullRequest.mergedAt !== undefined && Date.parse(pullRequest.mergedAt) >= since) void tellMerged(dir, pullRequest.number).catch(() => {})
           })
+          watching = { app, caughtUp: false }
+          void catchUp(app, since, watching).catch(() => {})
         },
-        stopping: () => {
+        stopping: async () => {
           stopMerges?.()
           stopMerges = undefined
+          const stopped = watching
+          watching = undefined
+          if (stopped?.caughtUp) await keepWatched(stopped.app, now()).catch(() => {})
         },
       },
       'account.access': {

@@ -34,3 +34,21 @@ test("the agents assigned to a project's issues are who claimed the tickets that
     await rm(root, { recursive: true, force: true, maxRetries: 10 })
   }
 })
+
+test('a pull request merged closes the tickets it closes, there and then (#3003)', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-plugin-')))
+  try {
+    const git = nodeGitRunner()
+    await git(['init', '-q', '-b', 'main'], root)
+    await git(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init'], root)
+    const project = { id: 'shop-1', name: 'shop', dir: root }
+    const tickets = join(await projectDataDir(root), 'tickets')
+    await writeFileWhole(join(tickets, '2026-12-23_fix.md'), '# Fix\n')
+    await writeFileWhole(join(tickets, '2026-12-23_other.md'), '# Other\n')
+    const pullRequest = { number: 7, url: 'https://github.com/o/r/pull/7', body: 'Closes tickets/2026-12-23_fix.md' }
+    assert.deepEqual(await plugin.hooks['pullRequest.merged']!({ project, pullRequest, openedBy: async () => false }), ['2026-12-23_fix.md'])
+    assert.deepEqual(await plugin.hooks['pullRequest.merged']!({ project, pullRequest, openedBy: async () => false }), [], 'closed already')
+  } finally {
+    await rm(root, { recursive: true, force: true, maxRetries: 10 })
+  }
+})
