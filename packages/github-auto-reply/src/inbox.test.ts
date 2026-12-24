@@ -107,7 +107,7 @@ async function fixture(world: World, session?: Partial<RunCard>, over: { log?: s
   const look = (at: string): Promise<Told[]> => {
     now = Date.parse(at)
     return listReplies(dir, {
-      gh, host: 'this-box', since: ON, now: () => now, cache, runs: async () => runs, working: async (_dir, card) => card, worked: async () => [], claims: async () => [],
+      gh, host: 'this-box', since: ON, now: () => now, cache, runs: async () => runs, working: async (_dir, card) => card, worked: async () => [], assignedAgents: async () => [],
       agents: () => ['octo-agent', 'other-agent'], people: async () => ['rom'], calledAs: async (_writer, named) => named, runsAs: () => 'octo-agent', dashboard: async () => HERE,
       diary: async () => [{ kind: 'output', id: 't', text: over.log ?? url, at: '2026-12-20T08:00:03Z' }],
       owed: run => join(dir, `${run}.json`), owedFor: () => join(dir, 'for.json'), acted: async () => true,
