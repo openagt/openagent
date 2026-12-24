@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { PICKED_GITHUB_ACCOUNT, PICKED_PROFILE, PROFILES, SCHEDULED_COMMANDS, START_FROM, profileOf, sessionsHome, worksInFolder, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
+import { SCHEDULED_COMMANDS, START_FROM, sessionsHome, worksInFolder, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
 import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
@@ -10,7 +10,7 @@ import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
 import { HOST, picksPath } from './accounts.js'
-import { accountsFor, addingFor, mayForget, shareAs, useForRunsAs } from './team.js'
+import { accountsFor, addingFor, mayForget, shareAs } from './team.js'
 import type { GithubAccounts } from './cli.js'
 import { accountsChanged, cliAnswer, githubAccounts } from './host-accounts.js'
 import { addOwner, readHosted, readOwners, removeOwner, type HostedRead } from './hosted.js'
@@ -20,7 +20,7 @@ import { projectId } from '@openagt/projects'
 
 // github's server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // OpenAgent's own GitHub accounts, for the Accounts page and every place that picks one: read,
-// picked for runs, forgotten, added by a login in the browser, and gh installed for them. A press
+// forgotten, added by a login in the browser, and gh installed for them. A press
 // runs this package's own command in this process, never one a page sent. The accounts are this
 // computer's and no project's: the dashboard calls these in no project of its own.
 
@@ -56,16 +56,6 @@ async function press(args: string[]): Promise<Pressed> {
   return done.ok ? { ok: true } : done
 }
 
-/** Runs use `login`, one of OpenAgent's own accounts, from now on. */
-export const useForRuns = act(async (host: RpcHost, { login }: { login: string }): Promise<Pressed> => {
-  // On a machine shared by a team, each person picks for their own runs.
-  if (host.caller) {
-    const all = (await githubAccounts()).accounts.map(account => account.login)
-    return teamPress(() => useForRunsAs(host.caller!, String(login), all, picksPath()))
-  }
-  return press(['use', String(login)])
-})
-
 /** On a machine shared by a team: whose an account is the caller's to share, or not. */
 export const share = act(async (host: RpcHost, { login, on }: { login: string; on: boolean }): Promise<Pressed> => {
   if (!host.caller) return { ok: false, error: 'Sharing is for a computer shared by a team.' }
@@ -85,12 +75,10 @@ function teamPress(change: () => void): Pressed {
 
 /**
  * Take an account off, on this computer: gh forgets it, and its token goes on working wherever
- * else it is. The account runs use is not taken off while there is another to pick first.
+ * else it is.
  */
 export const forget = act(async (host: RpcHost, { login }: { login: string }): Promise<Pressed> => {
   if (!mayForget(host.caller, String(login))) return { ok: false, error: `@${login} is someone else’s: only they take it off.` }
-  const { accounts } = accountsFor(await githubAccounts(), host.caller)
-  if (accounts.length > 1 && accounts.find(account => account.runs)?.login === login) return { ok: false, error: `Runs use @${login}: pick another account for runs first.` }
   return press(['forget', String(login)])
 })
 
@@ -122,24 +110,6 @@ export const addRepoOwner = act(async (host: RpcHost, { owner }: { owner: string
 
 /** Stop listing an owner's repositories. */
 export const removeRepoOwner = act(async (host: RpcHost, { owner }: { owner: string }): Promise<Pressed> => removeOwner(owner, host.caller))
-
-/**
- * The GitHub account the next run started on this computer works as where its options name none,
- * as its first step reads it (`module.ts`): its profile's (`profile`, else the one picked for every
- * next run) where that names one, else the one picked for every next run here; none for the
- * account runs use.
- */
-export const picked = read(async (host: RpcHost, input: { profile?: string }): Promise<{ login?: string }> => {
-  const id = typeof input?.profile === 'string' ? input.profile : await host.settings.get(PICKED_PROFILE)
-  const login = profileOf(await host.settings.get(PROFILES), id).options.github?.account ?? (await host.settings.get(PICKED_GITHUB_ACCOUNT))
-  return login !== undefined ? { login } : {}
-})
-
-/** Pick the GitHub account every next run on this computer works as: `login`, or none for the account runs use. */
-export const pick = act(async (host: RpcHost, { login }: { login?: string }): Promise<Pressed> => {
-  await host.settings.set(PICKED_GITHUB_ACCOUNT, PICKED_GITHUB_ACCOUNT.parse(login))
-  return { ok: true }
-})
 
 /** Whether the project the call is in is on GitHub; a session with no project may reach GitHub all the same. */
 export const where = read(async (host: RpcHost): Promise<{ project: boolean; github: boolean }> => {

@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { createElement, useContext, useEffect, useRef, useState } from 'react'
+import { createElement, useContext, useEffect } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
 import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
-import { holdEntry } from './lib/use-route.js'
 import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
 
@@ -41,9 +40,6 @@ vi.mock('./components/SettingsPage.js', async () => {
   const { projectsChanged } = await import('./lib/shell-projects.js')
   type Props = { entry: string; openItem?: string | undefined; scope: string | null; onEntry: (id: string) => void; onClose: () => void }
   function StandIn({ entry, openItem, scope, onEntry, onClose }: Props) {
-    // A change held as an entry holds one, and the question it asks before a step leaves it.
-    const [asked, setAsked] = useState<(() => void) | undefined>()
-    const release = useRef<() => void>(() => {})
     const host = useContext(HostServicesContext)
     return createElement(
       'div',
@@ -56,14 +52,6 @@ vi.mock('./components/SettingsPage.js', async () => {
       createElement('button', { onClick: onClose }, 'shut the dialog'),
       openItem !== undefined && createElement('button', { onClick: () => projectsChanged({ removed: openItem }) }, 'remove the project shown'),
       createElement('button', { onClick: () => host?.openSettings('agent') }, 'a link to Agent'),
-      createElement('button', { onClick: () => (release.current = holdEntry(step => setAsked(() => step))) }, 'hold a change'),
-      asked &&
-        createElement(
-          'div',
-          { role: 'alertdialog', 'aria-label': 'Leave without saving?' },
-          createElement('button', { onClick: () => setAsked(undefined) }, 'Cancel'),
-          createElement('button', { onClick: () => (release.current(), setAsked(undefined), asked()) }, 'Leave'),
-        ),
     )
   }
   const entries = { yours: ['Accounts', 'Appearance'].map(title => ({ id: title.toLowerCase(), title, icon: () => null })), tabsOf: () => [] }
@@ -76,10 +64,10 @@ vi.mock('./components/SettingsPage.js', async () => {
   }
 })
 // A project's launcher, stood in for: its press removes the project as the projects module's Remove project does, and another picks the project `app` in its box.
-// The rail's "Add a project" is a module's (the projects module's, tested there): none here.
+// The rail's "Add a project" is a module's (the projects module's, tested there): here a press that says the project `app` was added.
 vi.mock('./components/SidebarProject.js', async importOriginal => ({
   ...(await importOriginal<typeof import('./components/SidebarProject.js')>()),
-  SidebarProject: () => null,
+  SidebarProject: ({ onAdded }: { onAdded: (projectId: string) => void }) => createElement('button', { onClick: () => onAdded('app-abc') }, 'add app'),
 }))
 vi.mock('./components/ProjectHome.js', async importOriginal => {
   const { projectsChanged } = await import('./lib/shell-projects.js')
@@ -142,6 +130,7 @@ function WaitingCard() {
 function answerShell(modules: unknown[]): void {
   answers.clear()
   answers.set('onProjects', () => [PROJECT])
+  answers.set('onSessionDefaults', () => ({}))
   answers.set('onModules', () => modules)
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   answers.set('onRecentAgents', () => [])
@@ -409,26 +398,6 @@ describe('module pages in the shell (#1774)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'back to the list' }))
     await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/list?sort=new'))
     expect(window.history.length).toBe(entries)
-  })
-
-  test("a run a module opens while Settings holds a change asks first: Cancel keeps the change and Settings' address, Leave goes", async () => {
-    function OpensRun() {
-      const host = useModuleHost()
-      return createElement('button', { onClick: () => host.openAgent(PROJECT.id, '3-a') }, 'open a run')
-    }
-    answerShell([{ package: '@acme/overlay', url: moduleModule('__overlayOpensRun', { place: 'app.overlay', id: 'overlay', View: OpensRun }), projects: [], computer: true }])
-    window.history.replaceState(null, '', '/settings')
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'hold a change' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'open a run' }))
-    const asked = await screen.findByRole('alertdialog', { name: 'Leave without saving?' })
-    expect(window.location.pathname + window.location.search).toBe('/settings')
-    fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
-    expect(window.location.pathname + window.location.search).toBe('/settings')
-    // Still held: the next move asks again.
-    fireEvent.click(screen.getByRole('button', { name: 'open a run' }))
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave' }))
-    expect(window.location.pathname).toBe('/app/3-a')
   })
 
   test('a module\'s page gets a sidebar row and its own URL, where no project is selected', async () => {
@@ -1177,6 +1146,16 @@ describe('the project select (#1513)', () => {
     fireEvent.click(await screen.findByText('site ran'))
     expect(url()).toBe('/site/3-s')
     await waitFor(() => expect(document.title).toBe('(1) site ran · site — OpenAgent'))
+  })
+
+  test.each(['/site/logs', '/settings/agent', '/site/new'])("a project added from the rail opens its own page, not the page shown in it: from %s (#3086)", async from => {
+    answerTwo()
+    window.history.replaceState(null, '', from)
+    render(<App />)
+    await findShown(from.startsWith('/settings') ? 'All projects' : 'site')
+    fireEvent.click(screen.getByRole('button', { name: 'add app' }))
+    expect(url()).toBe('/app')
+    expect(await screen.findByText('card for app')).toBeTruthy()
   })
 
   test.each([

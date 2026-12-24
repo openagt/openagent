@@ -7,6 +7,9 @@ import { sessionsHome } from '@openagt/hooks'
 import { fakeHost } from '@openagt/hooks/testing'
 import { createProjectRuntime } from './daemon-runtime.js'
 import { SESSIONS_ID } from './project-address.js'
+import { handDownTestDistribution } from './test-distribution.js'
+
+handDownTestDistribution()
 
 // A session with no project: started on this computer's host with no project, in the sessions
 // home, which the daemon makes as it makes a project's folder.
@@ -29,17 +32,17 @@ test('a Start with no project goes to the host with none, its home made first, a
   await withConfigHome(async env => {
     const cwd = await realpath(await mkdtemp(join(tmpdir(), 'openagent-daemon-cwd-')))
     const host = fakeHost()
-    const runtime = createProjectRuntime({ cwd, env, host })
+    const runtime = createProjectRuntime({ cwd, env: { ...process.env, ...env }, host })
     try {
       assert.deepEqual(await runtime.onStart('Read the news', {}, SESSIONS_ID), { ok: true, agentId: 'run-1' })
-      assert.deepEqual(host.requests.map(request => [request.project, request.prompt, request.options]), [[undefined, 'Read the news', {}]])
+      assert.deepEqual(host.requests.map(request => [request.project, request.prompt, request.options]), [[undefined, 'Read the news', { publish: 'commit' }]])
       assert.equal((await stat(join(sessionsHome(env), '.openagent'))).isDirectory(), true, 'the home is made for it')
       // The level is for the copies the session has and the ones it brings in (Any projects): it goes as picked.
       assert.equal((await runtime.onStart('x', { publish: 'pr' }, SESSIONS_ID)).ok, true)
       assert.equal(host.requests[1]!.options.publish, 'pr')
       // The account picked for the session, or the computer's: the GitHub step works as it with no project too.
       assert.equal((await runtime.onStart('Open an issue', { options: { github: { account: 'octo-agent' } } }, SESSIONS_ID)).ok, true)
-      assert.deepEqual(host.requests[2]!.options, { github: { account: 'octo-agent' } })
+      assert.deepEqual(host.requests[2]!.options, { github: { account: 'octo-agent' }, publish: 'commit' })
     } finally {
       await rm(cwd, { recursive: true, force: true })
     }

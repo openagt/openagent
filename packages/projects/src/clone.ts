@@ -1,15 +1,16 @@
 import { execFile } from 'node:child_process'
 import { lstat, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { basename, dirname, join } from 'node:path'
-import { repositoryAddress, typedRepository, type GitAccess } from '@openagt/hooks'
+import { basename, join } from 'node:path'
+import { repositoryAddress, spellingOfRemote, typedRepository, type GitAccess } from '@openagt/hooks'
 
 /**
  * A project added by its repository's address, for a computer that does not have its folder: a
  * server that was just connected has no screen to pick a folder on and no folder to pick. The
  * repository is cloned into `~/projects/<its name>`, in the home of the user OpenAgent runs as,
- * and that folder is then added like any other. Nothing is asked about where: the page says
- * where it went.
+ * and that folder is then added like any other. Where another repository of that name is there
+ * already, its owner goes before its name (`~/projects/openagt-skills`, #3080). Nothing is asked
+ * about where: the page says where it went.
  *
  * git clones as one of OpenAgent's accounts at the repository's host (`access`, the account a
  * module gives through `account.access`), never with the
@@ -25,17 +26,26 @@ export interface CloneTarget {
   url: string
   /** The repository's one name on every machine: see `addressOfRemote`. */
   address: string
-  /** The folder it is cloned into. */
-  path: string
+  /**
+   * The folders it may be cloned into, in `~/projects`, the first one free taken: its name, then
+   * its name after as much of its address as tells it from another (`skills`, `openagt-skills`,
+   * `github.com-openagt-skills`). Side by side, never `openagt/skills`: a project may be in `openagt`.
+   */
+  paths: string[]
 }
 
 /**
- * Where what a person typed would be cloned to: `~/projects/<its name>`, in the home of the user
- * OpenAgent runs as. Undefined wherever {@link typedRepository} is.
+ * Where what a person typed would be cloned to, in the home of the user OpenAgent runs as.
+ * Undefined wherever {@link typedRepository} is.
  */
 export function cloneTarget(typed: string, home: string = homedir()): CloneTarget | undefined {
   const repository = typedRepository(typed)
-  return repository && { url: repository.url, address: repository.address, path: join(home, 'projects', repository.name) }
+  if (!repository) return undefined
+  const { url, address } = repository
+  // Its host, its owner, its name, in the letters typed.
+  const parts = spellingOfRemote(url)!.split('/')
+  const paths = parts.map((_, at) => join(home, 'projects', parts.slice(-1 - at).join('-')))
+  return { url, address, paths }
 }
 
 /** How a clone went: the folder the project is in, and whether it was cloned now or was already there. */
@@ -64,10 +74,10 @@ const SAID_EVERY_TIME = /^(Cloning into |Please make sure you have the correct a
 
 const NOT_AN_ADDRESS = "is not a repository's address. One looks like github.com/you/project."
 
-/** Where what a person typed would be cloned to, or why what they typed is no address. */
-export function cloneTargetOf(typed: string, home?: string): { ok: true; address: string; path: string } | { ok: false; error: string } {
-  const target = cloneTarget(typed, home)
-  return target ? { ok: true, address: target.address, path: target.path } : { ok: false, error: `"${typed.trim().slice(0, 80)}" ${NOT_AN_ADDRESS}` }
+/** The address of the repository a person typed, or why what they typed is none. */
+export function typedAddress(typed: string): { ok: true; address: string } | { ok: false; error: string } {
+  const target = cloneTarget(typed)
+  return target ? { ok: true, address: target.address } : { ok: false, error: `"${typed.trim().slice(0, 80)}" ${NOT_AN_ADDRESS}` }
 }
 
 export interface CloneOptions {
@@ -99,52 +109,66 @@ export function accountSettings(access: GitAccess | undefined): { config: [strin
   return { config, env }
 }
 
-/** The clones on their way, by the folder each ends in: a second ask for the same folder waits for the first. */
+/** The clones on their way, by the folder each would first go in: a second ask for the same folder waits for the first. */
 const cloning = new Map<string, Promise<Cloned>>()
 
 /**
- * Clone the repository a person typed the address of into `~/projects/<its name>`. A folder that
- * is already there and holds this very repository is taken as it is; one that holds anything
- * else is never written over, and is refused. The clone is made beside that folder and moved
- * there once it is whole: a clone that fails leaves nothing behind, and one on its way is no
- * folder a second ask could take for the project.
+ * Clone the repository a person typed the address of into the first of its folders
+ * ({@link CloneTarget.paths}) that is free. One that already holds this very repository is taken
+ * as it is; one that holds anything else is never written over. The clone is made beside those
+ * folders and moved there once it is whole: a clone that fails leaves nothing behind, and one on
+ * its way is no folder a second ask could take for the project.
  */
 export function cloneProject(typed: string, opts: CloneOptions = {}): Promise<Cloned> {
   const target = cloneTarget(typed, opts.home)
   if (!target) return Promise.resolve({ ok: false, error: `"${typed.trim().slice(0, 80)}" ${NOT_AN_ADDRESS}` })
-  const onItsWay = cloning.get(target.path)
-  // The same repository asked for twice: one clone, one answer. Another one of the same name is told once the first has landed.
+  const first = target.paths[0]!
+  const onItsWay = cloning.get(first)
+  // The same repository asked for twice: one clone, one answer. Another one of the same name finds that folder taken.
   if (onItsWay) return onItsWay.then(() => cloneProject(typed, opts))
-  const made = cloneTo(target, opts).finally(() => cloning.delete(target.path))
-  cloning.set(target.path, made)
+  const made = cloneTo(target, opts).finally(() => cloning.delete(first))
+  cloning.set(first, made)
   return made
 }
 
-async function cloneTo({ url, address, path }: CloneTarget, opts: CloneOptions): Promise<Cloned> {
-  const there = async (): Promise<Cloned | undefined> => {
-    if (!(await lstat(path).then(() => true, () => false))) return undefined
-    if ((await repositoryAddress(path)) === address) return { ok: true, path, cloned: false }
-    return { ok: false, error: `${path} is already there, and it is not ${address}. Move that folder away first, or add it as it is.` }
+/** Where the repository is on this computer (`here`), else the first of its folders that is free; none when each holds something else. */
+async function folderFor({ address, paths }: CloneTarget): Promise<{ path: string; here: boolean } | undefined> {
+  const free: string[] = []
+  for (const path of paths) {
+    if (!(await lstat(path).then(() => true, () => false))) free.push(path)
+    else if ((await repositoryAddress(path)) === address) return { path, here: true }
   }
-  const already = await there()
-  if (already) return already
+  return free[0] === undefined ? undefined : { path: free[0], here: false }
+}
+
+async function cloneTo(target: CloneTarget, opts: CloneOptions): Promise<Cloned> {
+  const { url, address, paths } = target
+  const noneFree: Cloned = { ok: false, error: `${address} has no folder to go in: ${paths.join(', ')} are there already, and hold something else. Move one away first.` }
+  const before = await folderFor(target)
+  if (!before) return noneFree
+  if (before.here) return { ok: true, path: before.path, cloned: false }
   const ssh = overSsh(url, address, opts)
   if (ssh) return ssh
-  const projects = dirname(path)
+  const projects = join(opts.home ?? homedir(), 'projects')
   await mkdir(projects, { recursive: true })
   // A name no repository has: one starts with a letter, a digit or an underscore.
-  const making = await mkdtemp(join(projects, `.${basename(path)}.cloning-`))
-  const said = await askGit(['clone', '--', url, making], opts, CLONE_TIMEOUT_MS)
-  if (said.ok) {
-    // Moved only where nothing is: a folder that came to be there meanwhile is not written over.
-    const landed = (await there()) ?? (await rename(making, path).then(() => undefined, (err: unknown) => (err instanceof Error ? err.message : String(err))))
-    if (landed === undefined) return { ok: true, path, cloned: true }
+  const making = await mkdtemp(join(projects, `.${basename(paths[0]!)}.cloning-`))
+  const dropped = async (answer: Cloned): Promise<Cloned> => {
     await rm(making, { recursive: true, force: true })
-    return typeof landed === 'string' ? { ok: false, error: `The clone could not be moved to ${path}: ${landed}` } : landed
+    return answer
   }
-  await rm(making, { recursive: true, force: true })
-  if (said.timedOut) return { ok: false, error: `Cloning ${address} took too long, and was stopped.` }
-  return { ok: false, error: gitRefusal(said.said, address, 'git could not clone it.') }
+  const said = await askGit(['clone', '--', url, making], opts, CLONE_TIMEOUT_MS)
+  if (!said.ok) return dropped({ ok: false, error: said.timedOut ? `Cloning ${address} took too long, and was stopped.` : gitRefusal(said.said, address, 'git could not clone it.') })
+  // Asked again: a folder that came to be there meanwhile is not written over.
+  const place = await folderFor(target)
+  if (!place) return dropped(noneFree)
+  if (place.here) return dropped({ ok: true, path: place.path, cloned: false })
+  try {
+    await rename(making, place.path)
+  } catch (err) {
+    return dropped({ ok: false, error: `The clone could not be moved to ${place.path}: ${err instanceof Error ? err.message : String(err)}` })
+  }
+  return { ok: true, path: place.path, cloned: true }
 }
 
 /**

@@ -3,21 +3,23 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { DropdownMenuCheckboxItem, SetupLine, forgetRemembered, type ModuleCallResult, type UiComposerControlProps } from '@openagt/ui/module'
 import { fakeHost, mountedOf, openMenu, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
+import type { Profile } from './calls.js'
 import { ProfilesSettings } from './ProfilesSettings.js'
 
 // Settings › Agent profiles, its module's calls as a test answers them, beside one other module whose
-// control of the message box leaves a plugin out: what a profile's editor draws and saves.
+// control of the message box leaves a plugin out: what a profile's rows draw and save.
 
-const DEFAULT = { id: 'default', name: 'Default', options: {} }
-const REVIEWER = { id: 'reviewer', name: 'Reviewer', options: { plugins: { without: ['logs'] } } }
+const DEFAULT: Profile = { id: 'default', name: 'Default', options: {} }
+const REVIEWER: Profile = { id: 'reviewer', name: 'Reviewer', options: { plugins: { without: ['logs'] } } }
 let listed = [DEFAULT, REVIEWER]
 let saved: ModuleCallResult | Promise<ModuleCallResult> = { ok: true, output: { ok: true, id: 'social' } }
-const callComputer = vi.fn(async (name: string, _input: object): Promise<ModuleCallResult> => {
-  if (name === 'profiles') return { ok: true, output: { profiles: listed, picked: 'default' } }
+const ANSWERS = async (name: string, _input: object): Promise<ModuleCallResult> => {
+  if (name === 'profiles') return { ok: true, output: listed }
   if (name === 'saveProfile') return saved
   if (name === 'removeProfile') return { ok: true, output: { ok: true } }
   return { ok: false, error: `no ${name} here` }
-})
+}
+const callComputer = vi.fn(ANSWERS)
 const sent = (name: string) => callComputer.mock.calls.filter(([called]) => called === name).map(([, input]) => input)
 const host = fakeHost('@openagt/profiles', { callComputer })
 
@@ -34,8 +36,22 @@ function LogsControl({ options, onChange, say }: UiComposerControlProps) {
     </SetupLine>
   )
 }
+/** One more module's line: the account runs work as, one press; Default's said where the profile picks none. */
+function AccountControl({ options, defaults, onChange, busy }: UiComposerControlProps) {
+  const under = defaults?.github?.account
+  return (
+    <button type="button" disabled={busy} onClick={() => onChange({ ...options, github: { account: 'octo' } })}>
+      {options.github?.account ?? (under !== undefined ? `${under}, as Default` : 'No account')}
+    </button>
+  )
+}
 const CONTROL: MountedView<'composer.control'> = { place: 'composer.control', id: 'logs', at: 'setup', View: LogsControl, package: '@acme/logs', module: 'logs', projects: ['p1'] }
-const MODULES = mountedOf({ views: { 'composer.control': [CONTROL] } })
+/** How far a run's work may go, as another module offers it: "When it finishes". */
+const level = (id: string, label: string) => ({ place: 'composer.auto' as const, id, label, package: '@acme/git', projects: ['p1'] })
+const MODULES = mountedOf({
+  views: { 'composer.control': [CONTROL, { ...CONTROL, id: 'accounts', View: AccountControl, package: '@acme/accounts', module: 'accounts' }] },
+  options: { 'composer.auto': [level('commit', 'Commit'), level('pr', 'Open PR')] },
+})
 const render = () => renderWithHost(<ProfilesSettings />, host, MODULES)
 
 beforeEach(() => {
@@ -47,175 +63,188 @@ afterEach(() => {
   forgetRemembered()
   localStorage.clear()
   callComputer.mockClear()
+  window.history.replaceState(null, '', '/')
 })
 
-/** "New profile", once the profiles are read: before, it is there and takes no press. */
-async function newProfilePress(): Promise<HTMLElement> {
+/** A profile's part of the page, once the profiles are read. */
+const section = (name: string) => screen.findByRole('region', { name })
+const nameOf = (part: HTMLElement) => within(part).getByLabelText('Name') as HTMLInputElement
+
+/** "New profile" pressed, once the profiles are read: before, it is there and takes no press. */
+async function newProfile(): Promise<HTMLElement> {
   const press = await screen.findByRole('button', { name: 'New profile' })
   await waitFor(() => expect((press as HTMLButtonElement).disabled).toBe(false))
-  return press
-}
-
-/** The profiles' rows, top to bottom, without what is said under one; `hidden`, also while a dialog over the page hides them. */
-async function profileRows(hidden = false): Promise<HTMLElement[]> {
-  const list = await screen.findByRole('list', { name: 'Agent profiles', hidden })
-  return within(list).getAllByRole('listitem', { hidden }).filter(item => item.parentElement === list && item.classList.contains('group/row'))
+  fireEvent.click(press)
+  return section('New profile')
 }
 
 describe('Settings › Agent profiles', () => {
   test("while the profiles are first read, rows' shapes stand where the profiles will, and the profiles take their place", async () => {
     let answer = () => {}
-    callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: { profiles: listed, picked: 'default' } }))))
+    callComputer.mockImplementationOnce(() => new Promise(resolve => (answer = () => resolve({ ok: true, output: listed }))))
     render()
     expect(screen.getByRole('status').textContent).toBe('Loading…')
     answer()
-    expect(await profileRows()).toHaveLength(2)
+    await section('Reviewer')
     expect(screen.queryByText('Loading…')).toBeNull()
   })
 
-  test('one row per profile, Default first and marked; under each, what its runs get, as the message box\'s controls say it; Default is never removed', async () => {
+  test('every profile stands open on the page, Default first, with no dialog and nothing to press to edit it (#3078); Default has no name to change, and is never removed', async () => {
     render()
-    const rows = await profileRows()
-    expect(rows.map(row => row.querySelector('.font-medium')?.firstChild?.textContent)).toEqual(['Default', 'Reviewer'])
-    expect(within(rows[0]!).getByText(/used unless you pick another/)).toBeTruthy()
-    const facts = (row: HTMLElement) => row.querySelector('.text-faint-foreground')?.textContent
-    await waitFor(() => expect([facts(rows[0]!), facts(rows[1]!)]).toEqual(['Every plugin', 'Without logs']))
-    expect(within(rows[0]!).queryByRole('button', { name: 'Remove Default' })).toBeNull()
-    expect(within(rows[1]!).getByRole('button', { name: 'Remove Reviewer' })).toBeTruthy()
+    await section('Default')
+    expect(screen.getAllByRole('region').map(part => part.querySelector('h2, h3')?.textContent)).toEqual(['Default used unless you pick another', 'Reviewer'])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Edit/ })).toBeNull()
+    const [first, reviewer] = [await section('Default'), await section('Reviewer')]
+    expect(within(first).getByRole('button', { name: 'Plugins' }).textContent).toBe('Every plugin')
+    expect(within(reviewer).getByRole('button', { name: 'Plugins' }).textContent).toBe('Without logs')
+    expect(within(first).queryByLabelText('Name')).toBeNull()
+    expect(within(first).queryByRole('button', { name: 'Remove Default' })).toBeNull()
+    expect(nameOf(reviewer).value).toBe('Reviewer')
+    expect(within(reviewer).getByRole('button', { name: 'Remove Reviewer' })).toBeTruthy()
   })
 
-  test("a profile's editor draws the message box's controls on its options, each a row of a form, its pick at the right: a pick there is the profile's, saved under its own id", async () => {
+  test("a profile's heading is a link to it (#3078): a press names it in the address, with no step to go Back over", async () => {
     render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Reviewer' }))
-    const editor = screen.getByRole('dialog', { name: 'Editing Reviewer' })
-    // The line is a row: what it sets, then its pick, which says its value and opens its list.
-    const pick = within(editor).getByRole('button', { name: 'Plugins' })
-    expect(pick.textContent).toBe('Without logs')
+    const link = within(await section('Reviewer')).getByRole('link', { name: 'Reviewer' })
+    expect(link.getAttribute('href')).toBe('#reviewer')
+    expect(document.getElementById('reviewer')!.contains(link)).toBe(true)
+    expect(screen.getByRole('link', { name: 'Default' }).getAttribute('href')).toBe('#default')
+    const steps = window.history.length
+    fireEvent.click(link)
+    expect([window.location.hash, window.history.length]).toEqual(['#reviewer', steps])
+  })
+
+  test("a pick shows at once and is saved at once, under the profile's own id, without its name", async () => {
+    let answer = (_outcome: ModuleCallResult) => {}
+    saved = new Promise(resolve => (answer = resolve))
+    render()
+    const reviewer = await section('Reviewer')
+    const pick = within(reviewer).getByRole('button', { name: 'Plugins' })
     expect(pick.closest('div')!.textContent).toBe('PluginsWithout logs')
     await openMenu(pick)
-    const tick = await screen.findByRole('menuitemcheckbox', { name: 'Plugin logs' })
-    expect(tick.getAttribute('aria-checked')).toBe('false')
-    fireEvent.click(tick)
-    await waitFor(() => expect(within(editor).getByText('Every plugin')).toBeTruthy())
-    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', name: 'Reviewer', options: { plugins: { without: [] } } }]))
-  })
-
-  test('a new profile: its name, typed at once; saved with what its controls picked, and the list read again', async () => {
-    render()
-    fireEvent.click(await newProfilePress())
-    const editor = screen.getByRole('dialog', { name: 'New profile' })
-    await waitFor(() => expect(document.activeElement).toBe(within(editor).getByLabelText('Name')))
-    fireEvent.change(within(editor).getByLabelText('Name'), { target: { value: 'Social Media' } })
-    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(sent('saveProfile')).toEqual([{ name: 'Social Media', options: {} }]))
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Plugin logs' }))
+    await waitFor(() => expect(pick.textContent).toBe('Every plugin'))
+    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', options: { plugins: { without: [] } } }]))
+    listed = [DEFAULT, { ...REVIEWER, options: { plugins: { without: [] } } }]
+    await act(async () => answer({ ok: true, output: { ok: true, id: 'reviewer' } }))
     await waitFor(() => expect(sent('profiles')).toHaveLength(2))
-    expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull()
+    expect(pick.textContent).toBe('Every plugin')
   })
 
-  test('after a new profile is saved, the focus goes to its row’s Edit once the list is read with it', async () => {
+  test('two picks in a row: the second goes once the first is saved, with both in it, and stays shown meanwhile', async () => {
+    const answers: ((outcome: ModuleCallResult) => void)[] = []
+    callComputer.mockImplementation(async (name: string) => (name === 'saveProfile' ? new Promise(resolve => answers.push(resolve)) : { ok: true, output: listed }))
+    try {
+      render()
+      const first = await section('Default')
+      fireEvent.click(within(first).getByRole('button', { name: 'No account' }))
+      await openMenu(within(first).getByRole('button', { name: 'Plugins' }))
+      fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Plugin logs' }))
+      await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'default', options: { github: { account: 'octo' } } }]))
+      listed = [{ ...DEFAULT, options: { github: { account: 'octo' } } }, REVIEWER]
+      await act(async () => answers[0]!({ ok: true, output: { ok: true, id: 'default' } }))
+      await waitFor(() => expect(sent('saveProfile')[1]).toEqual({ id: 'default', options: { github: { account: 'octo' }, plugins: { without: ['logs'] } } }))
+      expect(within(first).getByRole('button', { name: 'Plugins' }).textContent).toBe('Without logs')
+    } finally {
+      callComputer.mockImplementation(ANSWERS)
+    }
+  })
+
+  test('"When it finishes" is a row of every profile: Default\'s where the profile picks none, a pick saved at once and kept while another control changes the rest (#3072)', async () => {
+    listed = [{ ...DEFAULT, options: { publish: 'pr' } }, REVIEWER]
     render()
-    fireEvent.click(await newProfilePress())
-    fireEvent.change(within(screen.getByRole('dialog', { name: 'New profile' })).getByLabelText('Name'), { target: { value: 'Social' } })
+    const reviewer = await section('Reviewer')
+    const row = within(reviewer).getByRole('radiogroup', { name: 'When it finishes' })
+    const on = () => within(row).getAllByRole('radio').find(one => one.getAttribute('aria-checked') === 'true')?.textContent
+    expect(within(row).getAllByRole('radio').map(one => one.textContent)).toEqual(['Off', 'Commit', 'Open PR'])
+    expect(on()).toBe('Open PR')
+    listed = [listed[0]!, { ...REVIEWER, options: { ...REVIEWER.options, publish: 'commit' } }]
+    fireEvent.click(within(row).getByRole('radio', { name: 'Commit' }))
+    expect(on()).toBe('Commit')
+    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', options: { plugins: { without: ['logs'] }, publish: 'commit' } }]))
+    fireEvent.click(within(reviewer).getByRole('button', { name: 'No account' }))
+    await waitFor(() => expect(sent('saveProfile')[1]).toEqual({ id: 'reviewer', options: { plugins: { without: ['logs'] }, github: { account: 'octo' }, publish: 'commit' } }))
+  })
+
+  test('a control is given what Default has, beside what the profile picks itself; in Default, nothing stands under its own (#3072)', async () => {
+    listed = [{ ...DEFAULT, options: { github: { account: 'ada-agent' }, publish: 'pr' } }, REVIEWER]
+    render()
+    expect(within(await section('Default')).getByRole('button', { name: 'ada-agent' })).toBeTruthy()
+    expect(within(await section('Reviewer')).getByRole('button', { name: 'ada-agent, as Default' })).toBeTruthy()
+  })
+
+  test('a pick that could not be saved goes back to what is saved, and why is said under the rows', async () => {
+    saved = { ok: true, output: { ok: false, error: 'That profile is gone: make it again.' } }
+    render()
+    const reviewer = await section('Reviewer')
+    fireEvent.click(within(reviewer).getByRole('button', { name: 'No account' }))
+    expect(within(reviewer).getByRole('button', { name: 'octo' })).toBeTruthy()
+    expect((await within(reviewer).findByRole('alert')).textContent).toBe('That profile is gone: make it again.')
+    expect(await within(reviewer).findByRole('button', { name: 'No account' })).toBeTruthy()
+  })
+
+  test('a name is saved by its Save or Enter, alone; as it stands, Save has nothing to do', async () => {
+    render()
+    const reviewer = await section('Reviewer')
+    const save = within(reviewer).getByRole('button', { name: 'Save' })
+    fireEvent.click(save)
+    expect([save.getAttribute('aria-disabled'), sent('saveProfile')]).toEqual(['true', []])
+    fireEvent.change(nameOf(reviewer), { target: { value: 'Careful' } })
+    expect(save.getAttribute('aria-disabled')).toBeNull()
+    listed = [DEFAULT, { ...REVIEWER, name: 'Careful' }]
+    fireEvent.submit(nameOf(reviewer).form!)
+    await waitFor(() => expect(sent('saveProfile')).toEqual([{ id: 'reviewer', name: 'Careful' }]))
+    expect(nameOf(await section('Careful')).value).toBe('Careful')
+  })
+
+  test('a new profile: its name first, typed at once; saved, it stands among the others with its rows, and its heading has the focus', async () => {
+    render()
+    const made = await newProfile()
+    expect(document.activeElement).toBe(nameOf(made))
+    expect(within(made).queryByRole('button', { name: 'Plugins' })).toBeNull()
+    fireEvent.change(nameOf(made), { target: { value: 'Social' } })
     listed = [DEFAULT, REVIEWER, { id: 'social', name: 'Social', options: {} }]
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'New profile' })).getByRole('button', { name: 'Save' }))
-    const edit = await screen.findByRole('button', { name: 'Edit Social' })
-    await waitFor(() => expect(document.activeElement).toBe(edit))
+    fireEvent.click(within(made).getByRole('button', { name: 'Save' }))
+    const social = await section('Social')
+    expect(sent('saveProfile')).toEqual([{ name: 'Social' }])
+    expect(within(social).getByRole('button', { name: 'Plugins' })).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(within(social).getByRole('link', { name: 'Social' })))
+    expect(screen.queryByRole('region', { name: 'New profile' })).toBeNull()
   })
 
-  test('the editor is a form: Enter in the name saves; with no name, Save says what it needs under the field and saves nothing', async () => {
+  test('a new profile canceled leaves nothing, and the focus goes back to "New profile"; pressed again while one is named, it goes to that name', async () => {
     render()
-    fireEvent.click(await newProfilePress())
-    const editor = screen.getByRole('dialog', { name: 'New profile' })
-    const name = within(editor).getByLabelText('Name') as HTMLInputElement
-    fireEvent.click(within(editor).getByRole('button', { name: 'Save' }))
-    expect(name.getAttribute('aria-invalid')).toBe('true')
-    expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toBe('Give the profile a name.')
+    const made = await newProfile()
+    const press = screen.getByRole('button', { name: 'New profile' })
+    press.focus()
+    fireEvent.click(press)
+    expect(document.activeElement).toBe(nameOf(made))
+    fireEvent.click(within(made).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('region', { name: 'New profile' })).toBeNull()
+    expect(document.activeElement).toBe(press)
     expect(sent('saveProfile')).toEqual([])
-    fireEvent.change(name, { target: { value: 'Social media' } })
-    expect(name.getAttribute('aria-invalid')).toBe('false')
-    fireEvent.submit(name.form!)
-    await waitFor(() => expect(sent('saveProfile')).toEqual([expect.objectContaining({ name: 'Social media' })]))
   })
 
-  test('a name OpenAgent refuses marks the field with the refusal; a refusal of something else leaves the field alone; while it saves, the field and Save keep the focus, and Save sends nothing more', async () => {
+  test('a refused name marks the field and says why under it, until it is typed on; while it saves, the field and Save keep the focus, and Save sends nothing more', async () => {
     let refuse = (_outcome: ModuleCallResult) => {}
     saved = new Promise(resolve => (refuse = resolve))
     render()
-    fireEvent.click(await newProfilePress())
-    const editor = screen.getByRole('dialog', { name: 'New profile' })
-    const name = within(editor).getByLabelText('Name') as HTMLInputElement
+    const made = await newProfile()
+    const name = nameOf(made)
     fireEvent.change(name, { target: { value: 'Default!' } })
-    name.focus()
     fireEvent.submit(name.form!)
-    const save = (await within(editor).findByRole('button', { name: 'Saving…' })) as HTMLButtonElement
+    const save = (await within(made).findByRole('button', { name: 'Saving…' })) as HTMLButtonElement
     expect([name.disabled, name.readOnly, save.disabled, save.getAttribute('aria-disabled')]).toEqual([false, true, false, 'true'])
     fireEvent.click(save)
     expect(sent('saveProfile')).toHaveLength(1)
-    await act(async () => refuse({ ok: true, output: { ok: false, error: 'There is a profile Default already: pick another name.', field: 'name' } }))
+    await act(async () => refuse({ ok: true, output: { ok: false, error: 'There is a profile Default already: pick another name.' } }))
     await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'))
     expect(document.activeElement).toBe(name)
     expect(document.getElementById(name.getAttribute('aria-describedby')!)!.textContent).toBe('There is a profile Default already: pick another name.')
     fireEvent.change(name, { target: { value: 'Defaults' } })
     expect(name.getAttribute('aria-invalid')).toBe('false')
-    saved = { ok: true, output: { ok: false, error: 'That profile is gone: make it again.' } }
-    fireEvent.submit(name.form!)
-    await screen.findByText('That profile is gone: make it again.')
-    expect(name.getAttribute('aria-invalid')).toBe('false')
-  })
-
-  test('Cancel, Esc or the ✕ on an editor with something changed asks first: Cancel there keeps what was typed, Discard closes it; with nothing changed it closes at once', async () => {
-    render()
-    fireEvent.click(await newProfilePress())
-    const editor = screen.getByRole('dialog', { name: 'New profile' })
-    fireEvent.change(within(editor).getByLabelText('Name'), { target: { value: 'Reviewer two' } })
-    fireEvent.keyDown(within(editor).getByLabelText('Name'), { key: 'Escape' })
-    const asked = await screen.findByRole('alertdialog', { name: 'Discard the new profile?' })
-    fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-    expect((within(screen.getByRole('dialog', { name: 'New profile' })).getByLabelText('Name') as HTMLInputElement).value).toBe('Reviewer two')
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'New profile' })).getByRole('button', { name: 'Close' }))
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull())
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Reviewer' }))
-    fireEvent.keyDown(within(screen.getByRole('dialog', { name: 'Editing Reviewer' })).getByLabelText('Name'), { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.queryByRole('alertdialog')).toBeNull()
-    expect(sent('saveProfile')).toEqual([])
-  })
-
-  test('a reload with a name typed asks first; once discarded, nothing is held', async () => {
-    render()
-    fireEvent.click(await newProfilePress())
-    fireEvent.change(within(screen.getByRole('dialog', { name: 'New profile' })).getByLabelText('Name'), { target: { value: 'Backtest' } })
-    const reload = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(reload)
-    expect(reload.defaultPrevented).toBe(true)
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'New profile' })).getByRole('button', { name: 'Cancel' }))
-    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New profile' })).toBeNull())
-    const after = new Event('beforeunload', { cancelable: true })
-    window.dispatchEvent(after)
-    expect(after.defaultPrevented).toBe(false)
-  })
-
-  test("Default's name is not for editing: the editor says why", async () => {
-    render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Default' }))
-    expect(screen.queryByLabelText('Name')).toBeNull()
-    expect(screen.getByRole('dialog', { name: 'Editing Default' }).textContent).toMatch(/Default keeps its name/)
-  })
-
-  test('the editor is a dialog over the page: the profile’s row stays under it, and a click beside it closes nothing', async () => {
-    render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Reviewer' }))
-    const editor = screen.getByRole('dialog', { name: 'Editing Reviewer' })
-    expect((await profileRows(true)).some(row => row.textContent?.startsWith('Reviewer'))).toBe(true)
-    fireEvent.change(within(editor).getByLabelText('Name'), { target: { value: 'Reviewer two' } })
-    const backdrop = document.querySelector('.fixed.inset-0')!
-    for (const press of [fireEvent.pointerDown, fireEvent.mouseDown, fireEvent.pointerUp, fireEvent.mouseUp, fireEvent.click]) press(backdrop)
-    await new Promise(resolve => setTimeout(resolve, 50))
-    expect((within(screen.getByRole('dialog', { name: 'Editing Reviewer' })).getByLabelText('Name') as HTMLInputElement).value).toBe('Reviewer two')
+    expect(within(made).queryByRole('alert')).toBeNull()
   })
 
   test('removing a profile asks first, then removes it and reads the list again; the focus its press leaves goes to "New profile"', async () => {
@@ -224,7 +253,7 @@ describe('Settings › Agent profiles', () => {
     listed = [DEFAULT]
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(sent('removeProfile')).toEqual([{ id: 'reviewer' }]))
-    await waitFor(() => expect(screen.queryByText('Reviewer')).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Reviewer' })).toBeNull())
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'New profile' })))
   })
 })

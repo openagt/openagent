@@ -9,6 +9,7 @@ import { liveScreen } from './screens.js'
 import { errorMessage } from './error-message.js'
 import { projectId } from './project-id.js'
 import { distributionSettings, listProjects, projectRefAt } from './distribution-hooks.js'
+import { sessionDefaults } from './session-defaults.js'
 import { isPublishPick, pickWhere, publishLevelOf } from './publish-levels.js'
 import { worksInOf } from './works-in.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
@@ -19,8 +20,8 @@ import { readySessionsHome } from './sessions-home.js'
  * `openagent` was typed in is. Split from daemon.ts so that file reads as the daemon's lifecycle
  * (ports, boot, shutdown). The daemon runs no agent itself: a Start here goes to this computer's
  * host (`run.host`, #2394), the module of the distribution that gives it, and the run belongs to
- * that module: it names the run, and puts it on the picks made for every next run where the
- * Start's options name none. Adding and removing a project is the projects module's.
+ * that module: it names the run, and puts it on its profile's options where the Start's name
+ * none. Adding and removing a project is the projects module's.
  */
 
 /**
@@ -90,14 +91,14 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     if (refused !== undefined) return { ok: false, error: refused }
     const projectCwd = noProject ? await readySessionsHome(sessionsHome(env)) : await resolveProject(targetProjectId)
     if (!projectCwd) return { ok: false, error: `unknown project: ${targetProjectId}` }
-    // A session on this computer works in the project's own folder, or on a branch of its own (`works-in.ts`); on another host, on a branch.
+    // Where the Start picks no level it is the one of the profile it is on (#3072). A session on this computer works in the
+    // project's own folder, or on a branch of its own, as that level says (`works-in.ts`); on another host, on a branch.
+    // In the folder it is given no level; on a branch of its own, with none picked anywhere, it commits its work and pushes
+    // nothing. How far the project lets a pick go is its host's to say. With no project the level is for the session's copies of repos.
+    const picked = isPublishPick(options.publish) ? options.publish : (await sessionDefaults(options.options?.profiles?.profile, env)).publish
     const here = options.host === undefined || options.host === host.id
-    const place = (!noProject && here ? (await worksInOf(options.options ?? {}, options.publish, await distributionSettings(env)))?.place : undefined) ?? 'branch'
-    // With none saved, a run on a branch of its own commits its work and pushes nothing, and one in
-    // the project's folder leaves its changes there; how far the project lets a pick go is its host's to say. With no project the level is for the session's copies of
-    // repos: the pick as sent, none when there is none.
-    const picked = options.publish !== undefined && isPublishPick(options.publish) ? options.publish : undefined
-    const publish = noProject ? (picked !== undefined ? publishLevelOf(picked) : undefined) : publishLevelOf(pickWhere(picked, place))
+    const place = (!noProject && here ? (await worksInOf(options.options ?? {}, picked, await distributionSettings(env)))?.place : undefined) ?? 'branch'
+    const publish = publishLevelOf(pickWhere(picked, place))
     const project = noProject ? undefined : await projectRefAt(targetProjectId ?? homeId, projectCwd)
     // The host picked to run it, among the project's: one no module on in the project has refuses the Start.
     const runsOn = here ? host : (await otherHosts(project)).find(other => other.id === options.host)

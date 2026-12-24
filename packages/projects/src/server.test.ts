@@ -26,7 +26,7 @@ test('Add project adds the path, trimmed, tells the app, and refuses no path; Re
   })
   try {
     assert.deepEqual(await addProject(host, { path: '  ' }), { ok: false, error: 'a project path is required' })
-    assert.deepEqual(await addProject(host, { path: ` ${dir} ` }), { ok: true, alreadyActivated: false })
+    assert.deepEqual(await addProject(host, { path: ` ${dir} ` }), { ok: true, path: dir })
     const [record] = await host.settings.get(PROJECTS)
     assert.equal(record?.path, dir)
     assert.deepEqual(await removeProject(host, { projectId: '' }), { ok: false, error: 'a project id is required' })
@@ -48,7 +48,7 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
     assert.deepEqual(await newProject(host, { name: '../up' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
     assert.deepEqual(await newProject(host, { name: '.hidden' }), { ok: false, error: 'A name is letters, digits, dots, dashes and underscores, up to 100, not starting with a dot.' })
     const path = join(home, 'projects', 'my-app')
-    assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, alreadyActivated: false, path })
+    assert.deepEqual(await newProject(host, { name: ' my-app ' }), { ok: true, path })
     assert.equal((await host.settings.get(PROJECTS))[0]?.path, path)
     assert.equal(execFileSync('git', ['rev-list', '--count', 'HEAD'], { cwd: path, encoding: 'utf8' }).trim(), '1')
     assert.deepEqual(await newProject(host, { name: 'my-app' }), { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` })
@@ -62,6 +62,18 @@ test('New project makes an empty repository in ~/projects/<name> and adds it; a 
 test('what is no repository address is said so before anything is cloned', async () => {
   const host = computerRpcHost({ gitAccess: async () => assert.fail('no account is asked for what is no address') })
   assert.deepEqual(await addFromAddress(host, { address: 'not an address' }), { ok: false, error: '"not an address" is not a repository\'s address. One looks like github.com/you/project.' })
+})
+
+test('an address asked for while another repository of the same name is still cloning gets an answer of its own (#3080)', async () => {
+  const asked: string[] = []
+  // The clone never starts: whose account reads the repository is still being looked up.
+  const host = computerRpcHost({ gitAccess: (url: string) => (asked.push(url), new Promise(() => {})) })
+  const add = (address: string) => addFromAddress(host, { address, waitMs: 1 })
+  assert.deepEqual(await add('github.com/brillout/skills'), { waiting: true })
+  assert.deepEqual(await add('github.com/openagt/skills'), { waiting: true })
+  // The same repository again joins the first ask.
+  assert.deepEqual(await add('https://github.com/OpenAgt/skills.git'), { waiting: true })
+  assert.deepEqual(asked, ['https://github.com/brillout/skills', 'https://github.com/openagt/skills'])
 })
 
 test('Settings › Repos reads the folders searched; an add or a removal that names no folder, or one not there, is refused before the list is changed', async () => {

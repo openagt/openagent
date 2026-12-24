@@ -35,7 +35,6 @@ import { pluginsAgain } from './lib/plugins-switched.js'
 import { pageIn, useListedPages, useModules, ModulesContext, type ListedPage } from './lib/use-modules.js'
 import { HostServicesContext, useSteadyServices } from './lib/host-services.js'
 import { DAEMON_SERVICES } from './lib/daemon-services.js'
-import { startPicks } from './lib/use-start-agent.js'
 import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
@@ -43,7 +42,7 @@ import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { usePinnedRuns } from './lib/pinned-runs.js'
 import { LOG_PAGE } from './lib/log-shown.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
-import { back, leaving, useRoute } from './lib/use-route.js'
+import { back, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
 import { NEW_SEGMENT, projectAddresses, SESSIONS_ID } from '../src/project-address.js'
 import { startedAtFromAgentId } from '../src/agent-id.js'
@@ -145,7 +144,7 @@ export function App() {
   const pageWords = modulePages.map(page => page.id).join('\n')
   const addresses = useMemo(() => projectAddresses(projectIds ? projectIds.split('\n') : [], pageWords ? pageWords.split('\n') : []), [projectIds, pageWords])
   const addressesRead = projectsState !== 'unknown' && modulesLoaded
-  // How each project is named where it is listed: two clones called `shop` say which folder each is in.
+  // How each project is named where it is listed: two repositories called `skills` say whose each is.
   const labels = useMemo(() => projectLabels(projects), [projects])
   const { route, go: navigate, adjust } = useRoute(addresses)
   const { projectId, agentId } = route
@@ -454,7 +453,7 @@ export function App() {
   const [settingsOver, setSettingsOver] = useState<string | null>(null)
   const showSettings = (entry = '', item?: string) => {
     const next: Route = { projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }
-    if (route.settings !== undefined) return leaving(() => adjust(next, '', { move: true }))
+    if (route.settings !== undefined) return adjust(next, '', { move: true })
     setSettingsOver(scope)
     navigate(next)
   }
@@ -470,6 +469,9 @@ export function App() {
     go({ projectId: null, agentId: null, page: segment })
   }
 
+  /** A project's own page, whichever page is on: its Overview. */
+  const openProject = (inProject: string) => go({ projectId: null, agentId: null, scope: inProject })
+
   // The shell's services for modules (#1774): what a module page or a link action may ask of the
   // dashboard, none of it naming a skill. Bound to each module's package where its host is built.
   // The daemon's questions are the same on every page (`daemon-services.ts`); what navigates is
@@ -481,7 +483,7 @@ export function App() {
     openPage: (segment, path, inProject, options) => go(pageRoute(segment, path, inProject), options),
     adjustPage: (path, query) => adjust(path ? { ...route, pagePath: path } : route, query),
     pageHref: (segment, path, inProject) => hrefOf(pageRoute(segment, path, inProject)),
-    openProject: inProject => selectScope(inProject),
+    openProject,
     projectHref: inProject => hrefOf({ projectId: null, agentId: null, scope: inProject }),
     backToPage: (segment, path = [], inProject) =>
       back(
@@ -495,7 +497,7 @@ export function App() {
     settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
     startRun: async (inProject, prompt, opts) => {
       // Several started in a row (Start all) would edit one folder at once: each gets a branch of its own.
-      const result = await sendStart(inProject, prompt, { ...startPicks(preferences), ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) })
+      const result = await sendStart(inProject, prompt, { ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) })
       if (!result.ok) return result
       // A module starting several runs in a row asks not to land (#1818): the rail still learns of the run.
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)
@@ -668,7 +670,7 @@ export function App() {
             <StartAgentForm
               onOverview
               projectId={scope ?? SESSIONS_ID}
-              projectName={scope !== null ? (projects.find(one => one.id === scope)?.name ?? null) : null}
+              projectName={scope !== null ? (labels.get(scope) ?? null) : null}
               onAgentStarted={(intent, startedId, runsOn, picks) => agentStarted(scope ?? SESSIONS_ID, intent, startedId, runsOn, picks)}
               files={files}
               context={context}
@@ -879,6 +881,7 @@ export function App() {
           scopePending={scopePending}
           listLoaded={(column === null ? recentState : column === agentsOf ? agentsState : peekState) === 'fresh'}
           onScope={selectScope}
+          onProjectAdded={openProject}
           homeHref={columnHref({ projectId: null, agentId: null })}
           agents={railAgents}
           selectedAgentId={elsewhere ? null : agentId}

@@ -7,7 +7,7 @@ import { describedIn, type ReadDescription } from './about.js'
 import { checkoutsOf, type Checkouts } from './checkouts.js'
 import { addFolder, type AddResult } from './add.js'
 import { browseFolder as browse, expandHome, type Browsed } from './browse-folder.js'
-import { cloneProject, cloneTargetOf } from './clone.js'
+import { cloneProject, typedAddress } from './clone.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
 import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
 import { removeListed, type RemoveResult } from './remove.js'
@@ -58,21 +58,20 @@ export const browseFolder = read(async (_host: RpcComputerHost, { path }: { path
 
 /**
  * Add a project by its repository's address, for a computer that does not have its folder: the
- * repository is cloned into `~/projects/<its name>` as the account a module gives for its host
- * (`account.access`), and the folder is then added as {@link addProject} adds one. A folder
- * already there with this repository in it is added as it is. The clone is the module's own work,
+ * repository is cloned into `~/projects` (`clone.ts` says the folder) as the account a module gives
+ * for its host (`account.access`), and that folder is then added as {@link addProject} adds one. A
+ * folder already there with this repository in it is added as it is. The clone is the module's own work,
  * which goes on behind a call that answers `waiting`; the answer says where the project is.
  */
 export const addFromAddress = act(async (host: RpcComputerHost, { address, waitMs = WAIT_MS }: { address: string; waitMs?: number }): Promise<AddResult | Waiting> => {
   const typed = typeof address === 'string' ? address : ''
-  const target = cloneTargetOf(typed)
+  const target = typedAddress(typed)
   if (!target.ok) return target
-  return answerOf(`clone ${target.path}`, async (): Promise<AddResult> => {
+  return answerOf(`clone ${target.address}`, async (): Promise<AddResult> => {
     const access = await host.gitAccess(`https://${target.address}`)
     const cloned = await cloneProject(typed, access ? { access } : {})
     if (!cloned.ok) return cloned
-    const added = await addFolder(host, cloned.path)
-    return added.ok ? { ...added, path: cloned.path } : added
+    return addFolder(host, cloned.path)
   }, waitMs)
 })
 
@@ -90,8 +89,7 @@ export const newProject = act(async (host: RpcComputerHost, { name }: { name: st
   const path = join(homedir(), 'projects', trimmed)
   if (await isFolder(path)) return { ok: false, error: `A folder is already at ${path}: add it with "Folder on this computer".` }
   await mkdir(path, { recursive: true })
-  const added = await addFolder(host, path)
-  return added.ok ? { ...added, path } : added
+  return addFolder(host, path)
 })
 
 /**

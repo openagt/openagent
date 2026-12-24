@@ -5,10 +5,8 @@ import { isFolder, listProject, projectRefAt } from './list.js'
 import { repositoryOf } from './repository-of.js'
 import { notAProject } from './browse-folder.js'
 
-/** What adding a folder as a project did: added, or on the list already; or why not. */
-export type AddResult =
-  | { ok: true; alreadyActivated: boolean; /** For a project added by its repository's address: the folder it is in. */ path?: string }
-  | { ok: false; error: string }
+/** What adding a folder as a project did: it is on the list, now or already, by its folder `path`; or why not. */
+export type AddResult = { ok: true; path: string } | { ok: false; error: string }
 
 /** What adding a folder is given: the settings the list is kept in, and who is told of a project added. */
 export interface AddContext {
@@ -33,7 +31,7 @@ export async function addFolder(ctx: AddContext, path: string): Promise<AddResul
   if (!installed.ok) return { ok: false, error: installed.error }
   const listed = await listProject(ctx.settings, abs, new Date().toISOString())
   if (listed.added) await ctx.lifecycle.added(await projectRefAt(listed.record.id, abs))
-  return { ok: true, alreadyActivated: installed.alreadyActivated === true }
+  return { ok: true, path: listed.record.path }
 }
 
 /**

@@ -3,12 +3,12 @@ import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder, worktreePath } from '@openagt/git-branches'
-import { COMPUTER, anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, PICKED_GITHUB_ACCOUNT, RunOrder, runName, worksInFolder, type AppContext, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { COMPUTER, anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, RunOrder, runName, worksInFolder, type AppContext, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
-import { loginsFor, ownLoginsFor, teamLogin } from './team.js'
+import { defaultLogin, loginsFor, ownLoginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
 import { keptForksIn, needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
@@ -371,8 +371,8 @@ const GITHUB_BIN = fileURLToPath(new URL('../bin/github', import.meta.url))
 
 /**
  * The run works as one of OpenAgent's GitHub accounts, never the person's own login: the one
- * picked for it (`options.github.account`, its profile's among them), else the one picked for every
- * next run on this computer (`PICKED_GITHUB_ACCOUNT`), else the account runs use. What its
+ * picked for it (`options.github.account`, that of a profile picked for it among them), else the
+ * one the Default profile names, else the account runs use. What its
  * environment gets for it is the run's from here on, its agent's and its own git's, and its login
  * goes on its record. The repository that decides is the project's: a project on no GitHub
  * repository works as no account of this module's, and one picked an account there is refused. A
@@ -380,8 +380,8 @@ const GITHUB_BIN = fileURLToPath(new URL('../bin/github', import.meta.url))
  * no host, and it may reach GitHub all the same (a clone, a new repository, the person's pull
  * requests). With no account picked and none OpenAgent has, such a session goes on as no account:
  * it may need none. An account picked for the run that cannot be worked as is refused, rather than
- * run as someone else; the one picked for every next run that this computer no longer has gives
- * way to the account runs use.
+ * run as someone else; the Default profile's that this computer no longer has gives way to the
+ * account runs use.
  */
 async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise<boolean>, workAs: NonNullable<GithubDeps['workAs']>): Promise<void> {
   const picked = ctx.options.github?.account
@@ -392,7 +392,7 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
   // A session's own folder is made after its account is picked: gh is asked in the person's home folder.
   const dir = ctx.project?.dir ?? homedir()
   const commitsIn: CommitsIn = { ...(ctx.project ? { project: ctx.project.dir } : {}), session: ctx.id }
-  const kept = picked === undefined ? await ctx.settings.get(PICKED_GITHUB_ACCOUNT).catch(() => undefined) : undefined
+  const kept = picked === undefined ? await defaultLogin(ctx.settings) : undefined
   // On a machine shared by a team, the run works as an account of its person's, or a shared one (team.ts): never someone else's,
   // but the account a call on GitHub named, which may be another teammate's (`calledAs` chose it). A guest's run goes on as
   // the machine's own does.

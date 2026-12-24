@@ -13,6 +13,7 @@ export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean
 /** A registered project that has the module, as a place is given it. */
 export interface UiProject {
   id: string
+  /** Its name as the dashboard shows it: the one the person gave it, else its repository's, after its owner where another project has that name (`openagt/skills`). */
   name: string
   /**
    * Its repository's address, origin's, as `ProjectRef.remote` names it (`github.com/me/shop`):
@@ -450,11 +451,16 @@ export interface UiComposerControlProps {
   /** The coding account recorded for that session. */
   codingAccount?: string
   /**
-   * The options picked: the next run's in the launcher (the ones picked for that run alone: a pick
-   * made for every run is its module's setting, which its step reads where the run's options say
-   * nothing), the session's as its next message goes with them, the profile's in its editor.
+   * The options picked: the next run's in the launcher, for that run alone, the session's as its
+   * next message goes with them, the profile's in its editor.
    */
   options: RunOptions
+  /**
+   * What holds where `options` says nothing, so what the control shows as picked: in the launcher
+   * and in a session the options of the profile it is on, in a profile's editor Default's (none in
+   * Default's own). Absent until they are read.
+   */
+  defaults?: RunOptions
   /** In a session's box: its options as its record keeps them, which its next message can add to and not take back. */
   recorded?: RunOptions
   /** In the launcher: where the run these picks start would work, once read (its "When it finishes" decides it); none where it is not known (no project, another host). */
@@ -565,11 +571,12 @@ export interface ViewPlaces {
    * under the box opens: its left column (`project`: where the session works, the launcher's
    * only), or a part of its right column: "Agent" (`agent`: the coding agent, its model and effort),
    * then "This session", the session's setup (`setup`) and, after the shell's own lines there, what
-   * the run works with and starts from (`context`: its repos, its branch). Drawn in the launcher, in
-   * a session's box, and in a profile's editor (`agent` and `setup`), each as a row of a form
-   * (`SetupRows`).
+   * the run works with and starts from (`context`: its repos, its branch); or that column's
+   * foot (`foot`: where what every session starts with is edited, the launcher's only). Drawn in
+   * the launcher, in a session's box, and in a profile's editor (all but `project` and `foot`), each
+   * as a row of a form (`SetupRows`).
    */
-  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
+  'composer.control': { entry: { id: string; at: 'project' | 'agent' | 'setup' | 'context' | 'foot'; order?: number }; props: UiComposerControlProps }
   /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
   /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
@@ -837,8 +844,9 @@ export interface UiAddProjectProps {
   folder?: string
   /** The control that opened it, given focus back when it closes. */
   opener: RefObject<HTMLElement | null>
-  /** It is a project now: its folder on this computer. */
+  /** It is a project now: its folder on this computer. The dashboard's list may not have it yet. */
   onAdded: (path: string) => void
+  /** The person closed it, or the dashboard's list has the project added. */
   onClose: () => void
 }
 

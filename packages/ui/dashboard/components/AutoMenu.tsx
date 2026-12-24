@@ -28,17 +28,18 @@ const FOLDER: AutoLevel = { id: 'folder', label: 'Project’s folder', descripti
  * The levels the menu offers in the project `projectId` (`project`, as a place is given it; none
  * for a session with no project, or one not read yet), in order: Off, then each module's
  * (`composer.auto`) where it says it is offered. A session with no project is offered every level:
- * it publishes its copies of repos, wherever each is.
+ * it publishes its copies of repos, wherever each is; and so is a profile (no `projectId`), which is
+ * for any project.
  */
-export function useAutoLevels(projectId: string, project: UiProject | undefined): AutoLevel[] {
+export function useAutoLevels(projectId?: string, project?: UiProject): AutoLevel[] {
   const options = useMountedModules().options['composer.auto']
   const modules = options.filter(option => onIn(option, projectId) && (option.offered?.(project) ?? true)).map((option): AutoLevel => ({ id: option.id as PublishPick, label: option.label, description: option.description }))
   return [OFF, ...modules]
 }
 
-/** The pick in force among `levels` for a run that works in `place`: see {@link pickIn}. */
-export function autoPickIn(saved: PublishPick | undefined, levels: readonly AutoLevel[], place?: WorksIn): PublishPick {
-  return pickIn(saved, levels.map(level => level.id), place)
+/** The pick in force among `levels` for a run that works in `place`: the one picked, else Commit, else the furthest offered short of the picked one ({@link pickIn}). */
+export function autoPickIn(picked: PublishPick | undefined, levels: readonly AutoLevel[], place?: WorksIn): PublishPick {
+  return pickIn(picked, levels.map(level => level.id), place)
 }
 
 /** The levels where the project's own folder is offered, in a project's launcher on this computer: the folder in Off's place. */

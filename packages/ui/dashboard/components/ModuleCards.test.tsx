@@ -3,6 +3,7 @@ import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import type { ProjectSummary } from '../../src/index.js'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
+import { projectLabels, ProjectLabelsContext } from '../lib/project-labels.js'
 import { OverviewNotices, useModuleCards } from './ModuleCards.js'
 
 afterEach(cleanup)
@@ -67,6 +68,22 @@ test('a card of every project is given every project on the Overview of all, its
   drawn(two.slice(1), false)
   expect(screen.queryByText(/given/)).toBeNull()
   expect(screen.queryByText(/hot/)).toBeNull()
+})
+
+test('a card is given each project by the name the dashboard shows: two of one name each say whose they are (#3080)', async () => {
+  const two = [
+    { id: 'p1', name: 'skills', path: '/p1', remote: 'github.com/brillout/skills' },
+    { id: 'p2', name: 'skills', path: '/p2', remote: 'github.com/openagt/skills' },
+  ] as ProjectSummary[]
+  const hot: MountedView<'overview.card'> = { place: 'overview.card', package: '@x/tickets', projects: ['p1', 'p2'], id: 'hot', label: 'hot', View: ({ projects }) => <p>{projects.map(project => project.name).join(', ')}</p> }
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ProjectLabelsContext.Provider value={projectLabels(two)}>
+      <ModulesContext.Provider value={mountedOf({ views: { 'overview.card': [hot] } })}>{children}</ModulesContext.Provider>
+    </ProjectLabelsContext.Provider>
+  )
+  const { result } = renderHook(() => useModuleCards(two), { wrapper })
+  render(<>{result.current.map(one => <div key={one.id}>{one.node}</div>)}</>, { wrapper })
+  expect(await screen.findByText('brillout/skills, openagt/skills')).toBeTruthy()
 })
 
 test('a notice is no card of the layout: it is drawn among the notices, in their order, and no card is', async () => {

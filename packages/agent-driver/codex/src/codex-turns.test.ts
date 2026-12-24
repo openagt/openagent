@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { PassThrough, Readable } from 'node:stream'
-import { type SpawnLike, type SpawnedProcess, accountRotation, accountsPath, addAccount, OWN_NAME, renameAccount, readAccounts, useFirst, UsageLimitError } from '@openagt/agent-driver'
+import { type SpawnLike, type SpawnedProcess, accountRotation, accountsPath, addAccount, OWN_NAME, renameAccount, readAccounts, UsageLimitError } from '@openagt/agent-driver'
 import { switchedAccountPrompt, type DriverEvent } from '@openagt/hooks'
 import { codexAccountsDir } from './codex-accounts.js'
 import { CodexDriver } from './codex.js'
@@ -178,12 +178,11 @@ test('with every Codex account at its limit the turn ends, saying which frees fi
     assert.equal(readAccounts(accountsPath('codex', otherEnv)).some(a => a.limitedUntil !== undefined), false)
   }))
 
-test('Codex\'s models are asked from the home a turn on the account runs take first runs from: Codex fetches them for each login', () =>
+test('Codex\'s models are asked from the home a turn on the account a session starts on runs from: Codex fetches them for each login', () =>
   inDir(async dir => {
     const env = { HOME: join(dir, 'home'), XDG_CONFIG_HOME: join(dir, 'config'), XDG_STATE_HOME: join(dir, 'state') }
     const path = accountsPath('codex', env)
     addAccount('Dani', 'codex-dani', path)
-    useFirst('Dani', path)
     const folder = join(codexAccountsDir(env), 'codex-dani')
     await mkdir(folder, { recursive: true })
     const homes: (string | undefined)[] = []
@@ -202,15 +201,14 @@ test('Codex\'s models are asked from the home a turn on the account runs take fi
       }
       return proc
     }
-    const models = await new CodexDriver({ spawn, env, accounts: accountRotation(codexLogins(), { ownLoginThere: () => true, now: () => NOW }) }).listModels()
+    const models = await new CodexDriver({ spawn, env, accounts: accountRotation(codexLogins(), { ownLoginThere: () => true, prefer: 'Dani', now: () => NOW }) }).listModels()
     assert.deepEqual(models.map(m => m.name), ['GPT-6'])
     assert.equal(homes[0], join(folder, 'home'))
-    await new CodexDriver({ spawn, env, personal: { memory: true, connectors: true, skills: false }, accounts: accountRotation(codexLogins(), { ownLoginThere: () => true, now: () => NOW }) }).listModels()
+    await new CodexDriver({ spawn, env, personal: { memory: true, connectors: true, skills: false }, accounts: accountRotation(codexLogins(), { ownLoginThere: () => true, prefer: 'Dani', now: () => NOW }) }).listModels()
     assert.equal(homes[1], join(folder, 'plain'))
     assert.equal(await readlink(join(folder, 'plain', 'sessions')), join(env.XDG_STATE_HOME, 'agent-driver', 'codex-home', 'sessions'))
 
     // The person's own login, in their own home; and without accounts, whatever login Codex has.
-    useFirst(OWN_NAME, path)
     await new CodexDriver({ spawn, env, accounts: accountRotation(codexLogins(), { ownLoginThere: () => true, now: () => NOW }) }).listModels()
     await new CodexDriver({ spawn, env }).listModels()
     assert.deepEqual(homes.slice(2), [undefined, undefined])

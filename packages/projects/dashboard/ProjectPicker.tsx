@@ -126,13 +126,13 @@ export function ProjectDot({ project }: { project: ProjectSummary }) {
   return <span aria-hidden className={cn('h-2 w-2 shrink-0 rounded-full', project.errors?.some(e => !e.fixed) ? 'bg-danger' : 'bg-primary')} />
 }
 
-/** A project's name, after the folders that tell it from another of the same name, muted, so the names line up. */
+/** A project's name, after the owner or the folders that tell it from another of the same name, muted. */
 function ProjectName({ name, label }: { name: string; label: string }) {
-  const folders = label.endsWith(name) ? label.slice(0, -name.length) : ''
+  const before = label.endsWith(name) ? label.slice(0, -name.length) : ''
   return (
     <span className="block truncate">
-      {folders && <span className="text-muted-foreground">{folders}</span>}
-      {folders ? name : label}
+      {before && <span className="text-muted-foreground">{before}</span>}
+      {before ? name : label}
     </span>
   )
 }
@@ -247,8 +247,7 @@ export function useProjectChoices({ open, typed, none, picked, onPick, reposOnly
   const label = useProjectLabel()
   const [adding, setAdding] = useState<{ folder: string } | { address: string } | null>(null)
   // The folder just added, and what was picked then, until the projects read again have it: then it
-  // is picked, however late that is, unless another pick was made meanwhile, which stays. The panel
-  // says it was added until it closes itself or Done closes it, whether the pick came yet or not.
+  // is picked, however late that is, unless another pick was made meanwhile, which stays.
   const [added, setAdded] = useState<{ path: string; over: string | null } | null>(null)
   // Read again after a folder is added: the crawl has looked in it by then.
   const [folders, setFolders] = useState(0)
@@ -558,7 +557,7 @@ export function AddProjectDialog({
     const made = await newProject(host, name).catch(() => ({ ok: false as const, error: 'Could not reach the daemon.' }))
     if (!made.ok) return setMaking({ busy: false, error: made.error })
     projectsChanged({ added: true })
-    if (made.path) choices.madeProject(made.path)
+    choices.madeProject(made.path)
   }
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || choices.adding) return

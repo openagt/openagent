@@ -1,4 +1,4 @@
-import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
+import { accountsFor, accountsPath, freesIn, markLimited, noteWindows, pickAccount, preferredFirst, readAccounts, usableAccounts, withLogin } from './accounts.js'
 import { firstFree, stillLimited } from './recheck.js'
 import { switchedAccountPrompt, switchedNotice, type AccountRotation, type AccountTurn, type AgentAccount, type AgentLogins, type DriverTurn, type RotatedTurn, type TeamCaller } from '@openagt/hooks'
 
@@ -11,7 +11,7 @@ import { switchedAccountPrompt, switchedNotice, type AccountRotation, type Accou
 export interface AccountsOption {
   /** The file. Default the list's own {@link accountsPath} in the session's environment. */
   path?: string
-  /** The account to start on, by name: a scheduler's pick. Else the first free one. */
+  /** The account to start on, by name: the session's, its profile's or a scheduler's pick. Else the first free one. */
   prefer?: string
   /** The accounts this session may use, by name, in the file's order: a project's own few. All of them when unsaid, or when none of these is there any more. */
   only?: readonly string[]
@@ -67,7 +67,6 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     if (result.turn === undefined) throw result.failure
     return result.turn
   }
-  const prefer = on.option.prefer ?? preferredAccount(on.path, on.option.caller)
   const first = usable(readAccounts(on.path))
   if (first.length < 2) {
     // Which one it is on, for its record, as with two or more: the session's line says it, with how full it is (#2776).
@@ -84,7 +83,7 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const stillOut = (account: AgentAccount): Promise<boolean> => (hit.has(account.name) || !on.stillLimited ? Promise.resolve(true) : on.stillLimited(account))
   for (;;) {
     // The one the session is on, else the one it prefers, else the list's order.
-    const account = await firstFree(preferredFirst(preferredFirst(usable(readAccounts(on.path)), prefer), on.current.account), stillOut, now())
+    const account = await firstFree(preferredFirst(preferredFirst(usable(readAccounts(on.path)), on.option.prefer), on.current.account), stillOut, now())
     if (account === undefined) throw new UsageLimitError(allLimited(usable(readAccounts(on.path)), on.agent, now()))
     on.current.account = account.name
     // Which of them it is on, for its record: the session's line says it beside the model.
@@ -116,7 +115,7 @@ export function accountRotation(logins: Pick<AgentLogins, 'list' | 'service' | '
   const addedThere = (env: NodeJS.ProcessEnv) => (account: AgentAccount): boolean => logins.addedLoginThere?.(account, env) !== false
   return {
     // The one a session starts on, among the ones it may take: its person's and the shared ones, of the ones its profile names.
-    first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer ?? preferredAccount(path(env), option.caller)),
+    first: env => pickAccount(withLogin(usableAccounts(accountsFor(readAccounts(path(env)), option.caller), option.only), ownThere(env), addedThere(env)), (option.now ?? Date.now)(), option.prefer),
     turn: (env, on) => turnOnAccounts({ ...on, option, path: path(env), agent: logins.service, ownThere: ownThere(env), addedThere: addedThere(env), stillLimited: account => stillLimited(account, logins, env, (option.now ?? Date.now)(), path(env)) }),
   }
 }

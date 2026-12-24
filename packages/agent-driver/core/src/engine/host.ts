@@ -6,8 +6,7 @@ import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../r
 import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { pickedAgent } from '../agent-picks.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PICKED_PROFILE, isProfileId, type AgentPick, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
 import { dropInFolder, dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { listedRuns, liveCard, ownFolder, workedIn, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
@@ -15,7 +14,7 @@ import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
 import { takesRequests } from './git-host.js'
 import { isPidAlive, waitingPath } from './run-lock.js'
-import { profileLoginFor, detachResume, detachRun, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnRun } from './runner.js'
+import { ACCOUNT_ENV, profileLoginFor, detachResume, detachRun, GIT_ACCOUNT_ENV, readyToRun, spawnResume, spawnRun } from './runner.js'
 import type { RunRequest as AskedRun } from './run.js'
 import { nameHandOver } from './title.js'
 import { ReadyNaming } from './ready-naming.js'
@@ -49,7 +48,7 @@ export interface LocalHostDeps {
   host?: string
   /** How long a Stop waits for a run that is starting to name its process. */
   startingMs?: number
-  /** The settings a run's picks for every next run are read from: the distribution's. */
+  /** The settings a run's profile is read from: the distribution's. */
   settings?: () => Promise<Settings>
   /** Where a run's name is asked as it starts: the naming sessions this process keeps waiting. */
   naming?: Pick<ReadyNaming, 'names' | 'name' | 'prepare'>
@@ -191,7 +190,7 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
     // session that run will take is started now, while the person types, unless one already waits.
     async check({ project, options: given }) {
       const dir = placeOf(project)
-      const driver = (await withPicks(given, settings))['agent-driver']?.driver
+      const driver = (await onProfile(given, settings))['agent-driver']?.driver
       void (async () => {
         const agent = driver ?? (await firstAgent())
         if (agent !== undefined && (await namesRuns())) await naming().prepare(dir, agent)
@@ -203,9 +202,9 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       const given = await reachable(project, picked)
       refuse(project, given)
       await refuseAttachments({ images, files })
-      // A run whose options name no profile, or no coding agent, is on the ones picked for every next run on this computer.
+      // A run whose options name no coding agent is on its profile's.
       const dir = placeOf(project)
-      const options = await withDefaults(await withPicks(given, settings), dir, reads.agents)
+      const options = await withDefaults(await onProfile(given, settings), dir, reads.agents)
       const driver = options['agent-driver']?.driver
       // A run is refused before it spends a checkout when its coding agent cannot start, or the account it works as cannot be used here.
       const login = options.github?.account ?? (await loginFor(dir, options.profiles?.profile))
@@ -513,6 +512,8 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   }
   if (branches.branch !== undefined && branches.base !== undefined) throw new Error('A run given a branch to work on starts from no other.')
   if (options.github?.account !== undefined && !/^\S+$/.test(options.github.account)) throw new Error('An account is named by its login.')
+  const account = options['agent-driver']?.account
+  if (account !== undefined && (typeof account !== 'string' || !/^[^\0-\x1f]+$/.test(account))) throw new Error("A coding agent's account is named by its name.")
   // The branch a pull request goes into ends up on the run's command line: only a branch name goes there.
   if (options.github?.prBase !== undefined && !isBranchName(options.github.prBase)) throw new Error(`not a branch name: ${String(options.github.prBase)}`)
   const profile = options.profiles?.profile
@@ -536,21 +537,23 @@ function asked(options: RunOptions): Omit<AskedRun, 'prompt'> {
     ...(branches.base !== undefined ? { base: branches.base } : {}),
     ...(branches.branch !== undefined ? { branch: branches.branch } : {}),
     ...(branches.worksIn === 'folder' ? { inFolder: true as const } : {}),
-    ...(branches.repos !== undefined && branches.repos.length > 0 ? { repos: branches.repos } : {}),
+    ...(branches.repos !== undefined ? { repos: branches.repos } : {}),
     ...(branches.projects !== undefined && branches.projects.length > 0 ? { projects: branches.projects } : {}),
     ...(options.github?.prBase !== undefined ? { prBase: options.github.prBase } : {}),
   }
 }
 
-/** The picks the run's own process reads off its environment: the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
+/** The picks the run's own process reads off its environment: the coding agent's account it starts on, the account it works as, its profile, the plugins it goes without, the project's skills it gets and the installed ones. */
 function picks(options: RunOptions): Record<string, string> {
   const profile = options.profiles?.profile
   const without = options.plugins?.without
   const project = options.skills?.project
   const installed = options.skills?.installed
+  const account = options['agent-driver']?.account
   return {
     // On a machine shared by a team, who the run is for: the run keeps it on its record.
     ...callerEnv(options.caller),
+    ...(account !== undefined ? { [ACCOUNT_ENV]: account } : {}),
     ...(options.github?.account !== undefined ? { [GIT_ACCOUNT_ENV]: options.github.account } : {}),
     ...(profile !== undefined ? { [PROFILE_ENV]: profile } : {}),
     // Set, even to nothing: a session that goes without none of them, where its profile leaves some out.
@@ -565,20 +568,14 @@ function picks(options: RunOptions): Record<string, string> {
 let readyNaming: ReadyNaming | undefined
 
 /**
- * The run's options, on the picks made for every next run on this computer where they name none:
- * the profile picked (`PICKED_PROFILE`), and the coding agent with its model and effort: the run's
- * own where its options name an agent, else its profile's, else the one picked (`PICKED_AGENT`). A
- * store that cannot be read picks none.
+ * The run's options with its coding agent's part whole: what they pick over its profile's, or
+ * Default's where they name no profile. The run's own process takes the rest from the profile. A
+ * store that cannot be read has no profile.
  */
-async function withPicks(options: RunOptions, settings: () => Promise<Settings>): Promise<RunOptions> {
-  const read = await settings().catch(() => undefined)
-  const pickedProfile = options.profiles?.profile ?? (await read?.get(PICKED_PROFILE).catch(() => undefined))
-  const profiled = pickedProfile === undefined ? options : { ...options, profiles: { ...options.profiles, profile: pickedProfile } }
-  const asked = options['agent-driver'] ?? {}
-  if (asked.driver !== undefined || read === undefined) return profiled
-  const picked: AgentPick = await pickedAgent(read, pickedProfile).catch(() => ({}))
-  const agent = { ...(picked.driver !== undefined ? { driver: picked.driver } : {}), ...(picked.model !== undefined ? { model: picked.model } : {}), ...(picked.effort !== undefined ? { effort: picked.effort } : {}), ...(picked.context !== undefined ? { context: picked.context } : {}) }
-  return Object.keys(agent).length === 0 ? profiled : { ...profiled, 'agent-driver': { ...asked, ...agent } }
+async function onProfile(options: RunOptions, settings: () => Promise<Settings>): Promise<RunOptions> {
+  const saved = await settings().then(read => read.get(PROFILES)).catch((): Profile[] => [])
+  const agent = agentOver(options['agent-driver'] ?? {}, profileOptions(saved, options.profiles?.profile)['agent-driver'] ?? {})
+  return Object.keys(agent).length > 0 ? { ...options, 'agent-driver': agent } : options
 }
 
 /** How long a start waits on what the agent runs where nothing is picked: its list of models is kept, so only a start before the first answer waits. */

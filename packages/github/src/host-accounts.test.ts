@@ -44,7 +44,7 @@ test('on a machine shared by a team, a person has their accounts and the shared 
   const real = accountsWiring.read
   accountsWiring.read = async () => ({ accounts: [{ login: 'owner-bot', ok: true, runs: true }, { login: 'rom-bot', ok: true, runs: false }] }) as unknown as GithubAccounts
   accountsChanged()
-  writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'rom-bot': 'brillout' }, shared: [], runsFor: {} } }))
+  writeFileSync(join(dir, 'openagent-github.json'), JSON.stringify({ runs: {}, team: { owners: { 'rom-bot': 'brillout' }, shared: [] } }))
   try {
     readCallersWith(() => ({ login: 'brillout', owner: false, owners: ['suleimansh'] }))
     assert.deepEqual((await hostAccounts())[0]?.logins, ['rom-bot'])

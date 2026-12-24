@@ -1,8 +1,8 @@
 import type { Again } from './use-async.js'
 
-// A pick made for every next run (a module's setting, such as the profile picked under the message
-// box) changes what the box's other controls say of the next run: the skills a run on that profile
-// gets. The control that saves such a pick tells it here, and every read of what it decides listens,
+// A pick made for every next run of a project (a module's setting: the branch its runs start from)
+// changes what the box's other controls say of the next run: the branch its pull request goes into.
+// The control that saves such a pick tells it here, and every read of what it decides listens,
 // reading again the moment it is saved rather than at its next poll.
 
 const listeners = new Set<(change: number) => void>()

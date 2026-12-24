@@ -15,12 +15,8 @@ const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../s
 /** The names of the project's own skills, as a run started now gets them. */
 export const readProjectSkills = (host: ModuleHost, projectId: string) => server(host).projectSkills(projectId, {})
 
-/**
- * What the Skills line picks from in the project (none: a session with no project, or with `every`
- * a profile's editor), and what the profile in force has of it: `profile`, else the one picked for
- * every next run.
- */
-export const readSkillChoices = (host: ModuleHost, projectId: string | undefined, input: { profile?: string; every?: boolean }) => server(host).skillChoices(projectId ?? NO_PROJECT, input)
+/** What the Skills line picks from in the project (none: a session with no project, or with `every` a profile's editor). */
+export const readSkillChoices = (host: ModuleHost, projectId: string | undefined, input: { every?: boolean }) => server(host).skillChoices(projectId ?? NO_PROJECT, input)
 
 /** The commands the message box offers in the project. */
 export const menuCommands = async (host: Pick<ModuleHost, 'call'>, projectId: string): Promise<UiMenuEntry[]> =>

@@ -21,7 +21,7 @@ import { noteOpened, openedNoteBeside, openedNoteIn, readOpened } from './opened
 import { DIARY_ENV, bylineOf, replyToOf, writeComment, editComment, editedOf, writerOf, type Writer } from './comment.js'
 import { readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, useForRuns, workflowScopeCommand, type LoggingIn } from './accounts.js'
+import { HOST, accountDir, accountsRoot, asAccount, forgetAccount, ghState, gitConfig, installedAccounts, isGithubLogin, loginUnderWay, picksPath, stopLogin, readFacts, runEnv, runsAccount, settleAdded, startLogin, workflowScopeCommand, type LoggingIn } from './accounts.js'
 import { jobFiles, jobState, startJob, type JobState } from './job.js'
 import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 
@@ -60,7 +60,6 @@ ${helpRows([
   ['repos [--user <login>] [--owner <name>]', 'the repositories of <name>, a GitHub user or organization (default: the account itself), as the account <login> (default: the account runs use) sees them, its private ones too: { login, owner, repos: [{ address, url, private, pushedAt, description }] }, the newest pushed first, at most 300'],
   ['people <email>...', `the GitHub accounts behind the project's commit emails: [{ email, login, avatar }], one per email a commit of the repository's is signed with by an account, or that is GitHub's own address for one (at most 20 asked at once); any other email is left out`],
   ['accounts [--host <host>]', `OpenAgent's own GitHub accounts and the one its runs use: { host, name, requestWord, logo, tool, installed, install, accounts: [{ login, runs, ok, avatar, addWorkflowScope? }], loggingIn? }; a host other than github.com is refused (not-mine)`],
-  ['use <login>', `OpenAgent's runs use <login> from now on, one of its accounts`],
   ['login', 'add an account to OpenAgent, logged in in the browser: { code, url }, the code typed at url; gh waits on for the yes.'],
   ['stop-login', `give up the login under way: its gh stops waiting, nothing of it is kept. The account is OpenAgent's own: the person's gh, git and keychain stay as they are`],
   ['install', `put gh on this computer with no admin: Homebrew where it is, else GitHub's build into ~/.local/bin; answers once it started, and accounts says installing until it ended, then installFailed if it did`],
@@ -509,17 +508,6 @@ const COMMANDS: Record<string, Command<[Context]>> = {
     const { values } = parseCommandArgs(args, { host: { type: 'string' } }, 0)
     if (values.host !== undefined && values.host.toLowerCase() !== HOST) throw new Refused({ ok: false, reason: 'not-mine', host: values.host }, `this package answers for ${HOST}, not ${values.host}`)
     return { ok: true, ...(await accountsOf(ctx)) }
-  },
-
-  async use(args, { cwd, gh, env }) {
-    const login = parseCommandArgs(args, {}, 1).positionals[0]!
-    const accounts = await installedAccounts(accountsRoot(env), cwd, gh)
-    try {
-      useForRuns(login, accounts, picksPath(env))
-    } catch (err) {
-      throw new Refused({ ok: false, reason: 'no-account', login }, errorMessage(err))
-    }
-    return { ok: true, login }
   },
 
   async login(args, { cwd, gh, env, login }) {

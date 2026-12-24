@@ -32,6 +32,7 @@ import { Section } from './ui/section.js'
 import { Commit } from './Commit.js'
 import { SettingsRow, SettingsSection, ToggleRow } from './SettingsRows.js'
 import { ModuleSlot, projectsHaving } from './ModulePageView.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
@@ -144,9 +145,10 @@ export function UpdateSettings() {
 /** What the modules keep up to date on this computer, each in its part (`settings.section` in `updates`), in their order. */
 function ModuleUpdates() {
   const projects = useProjects()
+  const label = useProjectLabel()
   return useSettingsParts(useMountedModules(), UPDATES_SETTINGS).map(part => (
     <ModuleSlot key={`${part.package} ${part.id}`} package={part.package} label={part.title}>
-      <part.View projects={projectsHaving(part.projects, projects)} />
+      <part.View projects={projectsHaving(part.projects, projects, label)} />
     </ModuleSlot>
   ))
 }

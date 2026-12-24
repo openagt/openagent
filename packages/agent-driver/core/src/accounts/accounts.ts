@@ -1,5 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { configFile, writePrivate } from '../private-files.js'
 import { inTurnFor, ownsIt, whoseIs, type AgentAccount, type DriverRateWindow, type TeamCaller } from '@openagt/hooks'
 
@@ -96,65 +95,22 @@ export function removeAccount(name: string, path: string): AgentAccount[] {
 /**
  * The account named `name` under the name `to` (#2529): an added one, or the person's own, which
  * goes by who the agent knows them as until they give it one. Refused when `to` is empty or another
- * account has it. Where a person put it first (`preferredAccount`), it stays first under its new name.
+ * account has it.
  */
 export function renameAccount(name: string, to: string, path: string): AgentAccount[] {
   const said = to.trim()
-  const accounts = changeAccounts(accounts => {
+  return changeAccounts(accounts => {
     if (!accounts.some(a => a.name === name)) throw new Error(`There is no account named ${name}.`)
     const refused = nameRefused(said, accounts.filter(a => a.name !== name))
     if (refused) throw new Error(refused)
     return accounts.map(a => (a.name === name ? { ...a, name: said } : a))
   }, path)
-  const folder = dirname(path)
-  for (const file of readdirSafe(folder).filter(file => file.startsWith(`${basename(path)}.first-`))) {
-    const at = join(folder, file)
-    if (readFileSync(at, 'utf8') === name) writePrivate(at, said)
-  }
-  return accounts
-}
-
-/** A folder's names; none when it is not there. */
-function readdirSafe(folder: string): string[] {
-  try {
-    return readdirSync(folder)
-  } catch {
-    return []
-  }
-}
-
-/** The account named `name` first: the one runs try first from now on. */
-export function useFirst(name: string, path: string): AgentAccount[] {
-  return changeAccounts(accounts => preferredFirst(accounts, name), path)
-}
-
-/** On a team, each person's preferred account is saved beside the list, by their GitHub login. */
-function preferencePath(path: string, caller: TeamCaller): string {
-  return `${path}.first-${encodeURIComponent(caller.login.toLowerCase())}`
-}
-
-export function preferredAccount(path: string, caller: TeamCaller | undefined): string | undefined {
-  if (!caller) return undefined
-  try {
-    return readFileSync(preferencePath(path, caller), 'utf8') || undefined
-  } catch {
-    return undefined
-  }
 }
 
 /** Move a preferred account to the front of a list without changing the others' order. */
 export function preferredFirst<T extends { name: string }>(accounts: T[], prefer: string | undefined): T[] {
   const preferred = accounts.find(account => account.name === prefer)
   return preferred ? [preferred, ...accounts.filter(account => account !== preferred)] : accounts
-}
-
-/** Choose the first account for this person, or the machine's order when Team mode is off. */
-export function chooseFirst(name: string, path: string, caller: TeamCaller | undefined): AgentAccount[] | undefined {
-  const available = accountsFor(readAccounts(path), caller)
-  if (!available.some(account => account.name === name)) return undefined
-  if (!caller) return useFirst(name, path)
-  writePrivate(preferencePath(path, caller), name)
-  return preferredFirst(available, name)
 }
 
 /** Whether a limit keeps the account out now. */
@@ -263,11 +219,6 @@ export function shareAccount(name: string, shared: boolean, caller: TeamCaller, 
  */
 export function accountsFor(accounts: AgentAccount[], caller: TeamCaller | undefined): AgentAccount[] {
   return inTurnFor(caller, accounts, account => account)
-}
-
-/** The accounts of the list at `path` a run started for `caller` takes, in the order it tries them: the one they put first, then theirs, then the shared ones. */
-export function accountsOfRun(path: string, caller: TeamCaller): AgentAccount[] {
-  return preferredFirst(accountsFor(readAccounts(path), caller), preferredAccount(path, caller))
 }
 
 /** Whether the person added an account to `list` beside the login its agent keeps. */

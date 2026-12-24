@@ -109,7 +109,8 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       const line = errorMessage(err)
       throw new Refused({ ok: false, reason: 'not-a-repo', detail: line }, line)
     }) : undefined
-    const repos = named?.map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo))
+    // Said with no folder, the session has none of the repos its profile gives it.
+    const repos = values.repos !== undefined ? (named ?? []).map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo)) : undefined
     // The account at the git host picked for this session, by whoever started the run: in the environment ({@link GIT_ACCOUNT_ENV}).
     const gitAccount = process.env[GIT_ACCOUNT_ENV]?.trim() || undefined
     if (gitAccount !== undefined && values.resume !== undefined) throw new UsageError(`${GIT_ACCOUNT_ENV} is for a new run: a run continues as the account its record names`)

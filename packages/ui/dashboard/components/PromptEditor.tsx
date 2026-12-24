@@ -13,6 +13,7 @@ import { Placeholder, placeholderChanged } from './prompt-editor/placeholder.js'
 import { makeTrigger } from './prompt-editor/suggestion.js'
 import { ScrollArea } from './ui/scroll-area.js'
 import type { SuggestionItem } from './prompt-editor/SuggestionList.js'
+import { useProjectLabel } from '../lib/project-labels.js'
 // The same entry the Commands button renders: the `/` menu is the other face of that one list,
 // so it reads the shape rather than restating it structurally.
 import type { MenuEntry } from '../lib/use-menu-entries.js'
@@ -152,6 +153,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
 
   // Refs so the once-built suggestion closures always see the latest props/editor.
   const projectsRef = useRef(projects)
+  const labelOf = useProjectLabel()
+  const labelOfRef = useRef(labelOf)
   const filesRef = useRef(files)
   const entriesRef = useRef(entries)
   const onSavePromptRef = useRef(onSavePrompt)
@@ -165,6 +168,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
   const placeholderRef = useRef(placeholder)
   useEffect(() => {
     projectsRef.current = projects
+    labelOfRef.current = labelOf
     filesRef.current = files
     entriesRef.current = entries
     onSavePromptRef.current = onSavePrompt
@@ -195,7 +199,7 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
         onMentionRemovedRef.current?.(gone.slice(1))
       } else if (gone.startsWith('@')) {
         // A project chip carries its name; the Context holds its path.
-        const project = projectsRef.current.find(p => p.name === gone.slice(1))
+        const project = projectsRef.current.find(p => labelOfRef.current(p.id, p.name) === gone.slice(1))
         if (project) onMentionRemovedRef.current?.(project.path)
       }
     }
@@ -308,20 +312,22 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
           onLoadedRef.current?.(picked.label, replaced)
         },
       }),
-      // `@` — references: the registered projects, by name.
+      // `@` — references: the registered projects, each by the name the dashboard shows, which no two share.
       makeTrigger({
         char: '@',
         key: 'at',
         emptyNote: 'No projects to reference yet.',
         items: query =>
           projectsRef.current
+            .map(p => ({ id: p.id, name: labelOfRef.current(p.id, p.name) }))
             .filter(p => p.name.toLowerCase().includes(query))
             .slice(0, 8)
             .map(p => ({ id: `project:${p.id}`, label: `@${p.name}`, hint: 'project', group: 'Projects' })),
         onSelect: (item, { editor: ed, range }) => {
           const project = projectsRef.current.find(p => `project:${p.id}` === item.id)
           if (project) {
-            insertToken(ed, range, { kind: 'project', label: `@${project.name}`, text: `@${project.name}` })
+            const mention = `@${labelOfRef.current(project.id, project.name)}`
+            insertToken(ed, range, { kind: 'project', label: mention, text: mention })
             onMentionProjectRef.current?.(project.path)
           }
         },

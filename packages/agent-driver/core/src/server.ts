@@ -1,6 +1,6 @@
 import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rpc'
-import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT, type AgentPick } from '@openagt/hooks'
-import { pickedAgent, saveAgentPick, type AgentPickInput } from './agent-picks.js'
+import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT } from '@openagt/hooks'
+import { defaultFirst } from './profile-agent.js'
 import { codingAgents } from './agents.js'
 import { IMAGE_CALL_INPUT } from './image-bounds.js'
 import { keepImage as keepImageHere } from './images.js'
@@ -20,13 +20,13 @@ import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
 // agent-driver's server part (`@openagt/hooks/rpc`), called in no project, since what it reads is
-// this computer's (but for a run its usage limit stopped, read in its project): the coding agents with their models, the picks made for every next run, the
+// this computer's (but for a run its usage limit stopped, read in its project): the coding agents with their models, the
 // accounts each agent's runs take (what the command's reads answer: the accounts card changes them
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; the images a message box keeps for its message;
 // what sessions left running here, and a disk almost full (#2608).
 
-export type { AgentPickInput, AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
+export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -43,13 +43,14 @@ export interface AgentOffered {
 
 /**
  * The coding agents of the distribution, in its order, each with the models it offers on the
- * account its runs take first, and that account: on a machine shared by a team, the one the caller
- * picked (#2523).
+ * account a session takes first, and that account (#2523): for `driver`, the one picked for the
+ * session, `account`; on a machine shared by a team, one of the caller's.
  */
-export const agents = read(async (host: RpcComputerHost, _input: object): Promise<AgentOffered[]> =>
+export const agents = read(async (host: RpcComputerHost, input: { driver?: string; account?: string }): Promise<AgentOffered[]> =>
   Promise.all(
     (await codingAgents()).map(async agent => {
-      const [models, account] = await Promise.all([modelsOf(agent, host.caller ? { caller: host.caller } : {}), agent.accounts ? modelsAccountOf(agent.accounts, host.caller) : undefined])
+      const on = { ...(host.caller ? { caller: host.caller } : {}), ...(agent.id === input?.driver && typeof input.account === 'string' ? { account: input.account } : {}) }
+      const [models, account] = await Promise.all([modelsOf(agent, on), agent.accounts ? modelsAccountOf(agent.accounts, on) : undefined])
       return {
         id: agent.id,
         label: agent.label,
@@ -63,16 +64,6 @@ export const agents = read(async (host: RpcComputerHost, _input: object): Promis
 )
 
 /**
- * The coding agent, model and effort a run started on this computer is on where its options name
- * no agent, as its start reads them (`withPicks` in `engine/host.ts`): its profile's (`profile`,
- * else the one picked for every next run) where that names an agent, else the one picked for every
- * next run here: `picked`.
- */
-export const picked = read((host: RpcComputerHost, input: { profile?: string }): Promise<AgentPick> =>
-  pickedAgent(host.settings, typeof input?.profile === 'string' ? input.profile : undefined),
-)
-
-/**
  * What each coding agent runs where nothing is picked, by its id, in the project `projectId` or in
  * none: what its settings name, else what it recommends (`in-force.ts`), as a start reads it: `defaults`.
  */
@@ -83,9 +74,6 @@ export const defaults = read(async (host: RpcComputerHost, input: { projectId?: 
   return Object.fromEntries(await Promise.all((await codingAgents()).map(async agent => [agent.id, await agentDefaults(agent, { cwd, personal })] as const)))
 })
 
-/** Pick the coding agent, model and effort every next run on this computer is on: `pick`. */
-export const pick = act((host: RpcComputerHost, input: AgentPickInput): Promise<AgentPick> => saveAgentPick(host.settings, input))
-
 /** Whether each run started on this computer is named by a small model: `naming`. */
 export const naming = read((host: RpcComputerHost, _input: object): Promise<boolean> => host.settings.get(NAME_RUNS))
 
@@ -95,8 +83,8 @@ export const setNaming = act(async (host: RpcComputerHost, input: { on: boolean 
   return input.on === true
 })
 
-/** Each list's accounts in the order runs try them, never a login, and the lists whose agent is not installed: `list`. */
-export const list = read((host: RpcComputerHost, _input: object) => listing(wiringFor(host)))
+/** Each list's accounts in the order sessions try them, the Default profile's first, never a login, and the lists whose agent is not installed: `list`. */
+export const list = read(async (host: RpcComputerHost, _input: object) => listing(wiringFor(host), await defaultFirst(host.settings, await codingAgents())))
 
 /** How full each account is: the last reading at once, a new one taken behind it (`usageNow`), with `reading` while it is: `usage`. */
 export const usage = read((host: RpcComputerHost, _input: object) => usageNow(wiringFor(host), callerKey(host)))

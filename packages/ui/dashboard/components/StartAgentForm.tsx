@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CircleAlert, TriangleAlert } from 'lucide-react'
 import type { Attention, RunOptions } from '@openagt/hooks'
 import type { ProjectSummary, PublishPick } from '../../src/index.js'
 import { onStartCheck } from '../rpc/projects.js'
 import { useWorksIn } from '../lib/use-works-in.js'
-import { usePreferences, updatePreferences } from '../lib/preferences.js'
+import { usePreferences } from '../lib/preferences.js'
+import { useLauncherPicks } from '../lib/launcher-picks.js'
+import { useSessionDefaults } from '../lib/session-defaults.js'
 import { hostTarget, useRunHosts, useSelectedHost } from '../lib/run-hosts.js'
 import type { StartPicks } from '../lib/started-from.js'
-import { startPicks, useStartAgent } from '../lib/use-start-agent.js'
+import { useStartAgent } from '../lib/use-start-agent.js'
 import { useProjectLauncher } from '../lib/use-project-launcher.js'
 import { useLoaded } from '../lib/use-async.js'
 
@@ -48,9 +50,10 @@ import { RunSetupSteps, attentionKey } from './Attention.js'
 // by itself then (the Auto level): Off, or the project's own folder in its place where the session
 // can work there (#2963), then the levels the modules offer (`composer.auto`), then Open PR and
 // Merge on green where the project has a git host. The level goes with the Start; Off and the folder
-// send none. Until the person picks, the row shows the pick the daemon will start the run at: the
-// project's folder where it is offered, else Commit on a branch of its own, which pushes nothing.
-// Saved, so the pick holds for every next run. Every level from Commit on takes a branch of its own.
+// send none. Every level from Commit on takes a branch of its own.
+// Every pick is the session's alone (#3072). Where it picks nothing the menu shows what its profile
+// starts a session with, which is also what the daemon starts it with: the project's folder where
+// it is offered and the profile says no level, else Commit, which pushes nothing, where it says none.
 // With no project (`SESSIONS_ID`), the run starts in a folder of its own on this computer: the row
 // says "No project", and nothing about a repository is offered, no branch. It has no file Context:
 // it has no files of a project's to point at.
@@ -101,9 +104,10 @@ export function StartAgentForm({
   const preferences = usePreferences()
   const launcher = useProjectLauncher(projectId)
   const noProject = projectId === SESSIONS_ID
-  // What the modules' controls picked for the next run alone (`composer.control`), until it starts or another project is picked.
-  const [options, setOptions] = useState<RunOptions>({})
-  useEffect(() => setOptions({}), [projectId])
+  // What was picked for this session alone, and what its profile starts it with where nothing was.
+  const [{ options, publish }, setPicks] = useLauncherPicks(projectId)
+  const setOptions = useCallback((next: RunOptions) => setPicks({ options: next }), [setPicks])
+  const defaults = useSessionDefaults(options.profiles?.profile)
   // What the box holds, so another project picked takes the prompt along to its page.
   const typed = useRef('')
   const pickProject = (id: string) => {
@@ -121,7 +125,9 @@ export function StartAgentForm({
   const [fixed, setFixed] = useState(0)
   // Where the run would work, as the daemon will decide it: read again as a pick changes it. Not known yet (`undefined`), nothing
   // is asked about the run: what stops one on a branch of its own (no account to publish as) may not stop this one.
-  const worksIn = useWorksIn(noProject || host ? null : projectId, options, preferences.publish)
+  // The level that decides it: picked for this session, else its profile's.
+  const chosen = publish ?? defaults?.publish
+  const worksIn = useWorksIn(noProject || host ? null : projectId, options, chosen)
   const place = worksIn?.place
   // The project's own folder is the first pick of "When it finishes" where the session can have it: a project's, on this
   // computer, with nothing picked that takes a branch of its own (`why`). While that is read, as it is most often.
@@ -137,18 +143,19 @@ export function StartAgentForm({
   const autoProject = !noProject && launcher ? { id: projectId, name: projectName ?? projectId, ...(remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
   const moduleLevels = useAutoLevels(projectId, autoProject)
   const levels = folderOffered ? levelsWithFolder(moduleLevels) : moduleLevels
-  const publishPick = autoPickIn(preferences.publish, levels, place)
-  // Saved for every next session: a level from Commit on takes a branch of its own, the folder none (`works-in.ts`).
-  const pickPublish = (pick: PublishPick) => updatePreferences({ publish: pick })
+  const publishPick = autoPickIn(chosen, levels, place)
+  // This session's alone: a level from Commit on takes a branch of its own, the folder none (`works-in.ts`).
+  const pickPublish = (pick: PublishPick) => setPicks({ publish: pick })
 
   // Asked again at each change of the picks, and once what the modules said would stop the run is
   // fixed: the host's own check says what is still in the way. Not as the modules' word first comes
-  // in, which only found what stops it: the check was asked twice on every load.
+  // in, which only found what stops it: the check was asked twice on every load. Nor before what the
+  // session starts with is read, for the same reason: another default is another run to check.
   const runItems = (attention ?? []).filter(item => item.scope === 'run').length
   // The check's lines a module's item about the run says in its own words, with its press: said once, as the item ("Connect GitHub").
   const answered = new Set((attention ?? []).flatMap(item => (item.kind === 'setup' && item.scope === 'run' && item.problem !== undefined ? [item.problem] : [])))
   const fixes = useTimesFewer(runItems)
-  const readiness = useLoaded(host ? () => onStartCheck(projectId, options, host.id) : placed ? () => onStartCheck(projectId, asked) : null, null, [projectId, JSON.stringify(asked), placed, fixes, host?.id])
+  const readiness = useLoaded(defaults && (host || placed) ? () => (host ? onStartCheck(projectId, options, host.id) : onStartCheck(projectId, asked)) : null, null, [projectId, JSON.stringify(asked), JSON.stringify(defaults), placed, fixes, host?.id])
   // What the menu button's hover says of the form's own row with the menu shut; the modules' rows say theirs.
   const setupSaid = autoSaid(publishPick, levels)
 
@@ -156,13 +163,11 @@ export function StartAgentForm({
   // what goes on in its log's last row ("Starting Claude Code").
   const submit = async (text: string, { attachments }: { attachments: string[] }) => {
     setNote(null)
-    const { publish: _publish, ...unpublished } = startPicks(preferences)
     const result = await start(projectId, promptWithContext(text, noProject ? [] : [...context]), {
       ...splitAttachments(attachments),
       ...(Object.keys(options).length > 0 ? { options } : {}),
-      // A project's Start carries the saved pick alone, and the daemon holds it to what the project is offered; with no
-      // project the pick in force goes, for the repos it has.
-      ...(noProject ? { ...unpublished, publish: publishPick } : startPicks(preferences)),
+      // Picked for this session, else the daemon takes its profile's.
+      ...(publish !== undefined ? { publish } : {}),
       ...(host ? { host: host.id } : {}),
     })
     if (result) {
@@ -180,7 +185,7 @@ export function StartAgentForm({
           ...(attachments.length > 0 ? { attachments } : {}),
         }) // select the run we just started (#761)
       }).finally(() => composerRef.current?.clear())
-      setOptions({})
+      setPicks(null)
     } else setRefused(true)
   }
 
@@ -213,7 +218,7 @@ export function StartAgentForm({
         files={files}
         addContext={addContext}
         removeContext={removeContext}
-        controlBox={{ in: 'launcher', projectId, options, onChange: setOptions, worksIn: place, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
+        controlBox={{ in: 'launcher', projectId, options, defaults: defaults?.options, onChange: setOptions, worksIn: place, busy, pickProject: id => pickProject(id ?? SESSIONS_ID) }}
         // The form's row of the menu's "This session", after the modules': what becomes of the work.
         setup={{
           said: setupSaid,

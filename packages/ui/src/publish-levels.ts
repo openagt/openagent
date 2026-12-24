@@ -42,20 +42,20 @@ export function takesBranch(pick: PublishPick | undefined): boolean {
 
 /**
  * The pick a run starts at where it works. In the project's own folder: the folder. On a branch of
- * its own: the one saved, Commit until a person saves one, which pushes nothing; Off for the folder
- * saved where the folder is not offered.
+ * its own: the session's pick, else its profile's, else Commit, which pushes nothing; Off for the
+ * folder picked where the folder is not offered.
  */
-export function pickWhere(saved: PublishPick | undefined, place: WorksIn): PublishPick {
+export function pickWhere(picked: PublishPick | undefined, place: WorksIn): PublishPick {
   if (place === 'folder') return 'folder'
-  return saved === 'folder' ? 'nothing' : (saved ?? 'commit')
+  return picked === 'folder' ? 'nothing' : (picked ?? 'commit')
 }
 
 /**
  * The pick in force among the picks `offered`, for a run that works in `place` ({@link pickWhere}).
  * One that is not offered falls back to the furthest offered short of it.
  */
-export function pickIn(saved: PublishPick | undefined, offered: readonly PublishPick[], place: WorksIn = 'branch'): PublishPick {
-  const wanted = pickWhere(saved, place)
+export function pickIn(picked: PublishPick | undefined, offered: readonly PublishPick[], place: WorksIn = 'branch'): PublishPick {
+  const wanted = pickWhere(picked, place)
   if (offered.includes(wanted)) return wanted
   const reach = PUBLISH_PICKS.indexOf(wanted)
   return [...offered].reverse().find(pick => PUBLISH_PICKS.indexOf(pick) <= reach) ?? 'nothing'

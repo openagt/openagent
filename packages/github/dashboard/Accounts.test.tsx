@@ -25,7 +25,7 @@ const read = (over: Partial<AccountsRead> = {}): AccountsRead => ({
 })
 
 let accounts = read()
-const pressed = { useForRuns: vi.fn<(input: object) => unknown>(), forget: vi.fn<(input: object) => unknown>(), login: vi.fn<(input: object) => unknown>(), stopLogin: vi.fn<(input: object) => unknown>(), install: vi.fn<(input: object) => unknown>() }
+const pressed = { forget: vi.fn<(input: object) => unknown>(), login: vi.fn<(input: object) => unknown>(), stopLogin: vi.fn<(input: object) => unknown>(), install: vi.fn<(input: object) => unknown>() }
 const call = vi.fn(async (_projectId: string, name: string, input: object): Promise<ModuleCallResult> => {
   if (name === 'accounts') return { ok: true, output: accounts }
   const press = pressed[name as keyof typeof pressed]
@@ -37,7 +37,6 @@ const draw = () => renderWithHost(<AccountsSection />, host)
 
 beforeEach(() => {
   accounts = read()
-  pressed.useForRuns.mockReturnValue({ ok: true })
   pressed.forget.mockReturnValue({ ok: true })
   pressed.install.mockReturnValue({ ok: true })
   pressed.login.mockReturnValue({ ok: true, code: 'ABCD-1234', url: 'https://github.com/login/device' })
@@ -53,7 +52,7 @@ afterEach(() => {
 })
 
 describe('Git host accounts', () => {
-  test("OpenAgent's own accounts, the one runs use; another is used for runs with a press; one more is added from the part's title", async () => {
+  test("OpenAgent's own accounts; which one sessions work as is the Default profile's to say, not a press here (#3072); one more is added from the part's title", async () => {
     draw()
     const card = await screen.findByRole('region', { name: 'GitHub' })
     expect(within(card).queryByText('Connected')).toBeNull()
@@ -66,10 +65,9 @@ describe('Git host accounts', () => {
     // The press that adds one is at the part's title, and none in the card.
     expect(screen.getByRole('button', { name: 'Add a GitHub account' }).textContent).toBe('Add')
     expect(within(card).queryByRole('button', { name: /Add/ })).toBeNull()
-    expect(octo.textContent).toContain('Runs use this')
+    expect(card.textContent).not.toMatch(/runs use/i)
     await openMenu(within(card).getByRole('button', { name: 'More for @octo-agent' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Use for runs' }))
-    await waitFor(() => expect(pressed.useForRuns).toHaveBeenCalledWith({ login: 'octo-agent' }))
+    expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Remove'])
   })
 
   test('an account whose token lacks the workflow scope says so in a quiet line, its command behind Show command and a copy press; the others say nothing of it', async () => {
@@ -106,15 +104,14 @@ describe('Git host accounts', () => {
     expect(within(card).getByRole('listitem', { name: '@octo-agent' }).textContent).toMatch(/^O@octo-agent/)
   })
 
-  test('any account is removed from its ⋯, after a yes that says what it means: the one runs use leaves runs with none; the press spins, and a refusal is said', async () => {
+  test('any account is removed from its ⋯, after a yes that says what it means: the only one leaves sessions with none; the press spins, and a refusal is said', async () => {
     draw()
     const card = await screen.findByRole('region', { name: 'GitHub' })
     // The ⋯ is always there, not only on a hover.
     await openMenu(within(card).getByRole('button', { name: 'More for @octo' }))
-    expect(screen.queryByRole('menuitem', { name: 'Use for runs' })).toBeNull()
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     const asked = within(card).getByRole('group', { name: 'Remove @octo' })
-    expect(asked.textContent).toContain('Runs use @octo. Without it they have no GitHub account until you add one.')
+    expect(asked.textContent).toContain('OpenAgent forgets @octo. The login goes on working wherever else it is.')
     fireEvent.click(within(asked).getByRole('button', { name: 'Cancel' }))
     expect(within(card).queryByRole('group', { name: 'Remove @octo' })).toBeNull()
     expect(pressed.forget).not.toHaveBeenCalled()
@@ -137,6 +134,15 @@ describe('Git host accounts', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
     fireEvent.click(within(within(card).getByRole('group', { name: 'Remove @octo-agent' })).getByRole('button', { name: 'Remove' }))
     expect((await within(card).findByRole('alert')).textContent).toBe('gh could not forget it.')
+
+    cleanup()
+    forgetRemembered()
+    accounts = read({ accounts: [{ login: 'octo', runs: true, ok: true, avatar: '' }] })
+    draw()
+    const only = await screen.findByRole('region', { name: 'GitHub' })
+    await openMenu(within(only).getByRole('button', { name: 'More for @octo' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
+    expect(within(only).getByRole('group', { name: 'Remove @octo' }).textContent).toContain('Sessions work as @octo. Without it they have no GitHub account until you add one.')
   })
 
   test('Add, at the title, opens the dialog: it asks gh for a code, shows it with the page to type it at, and the card behind stays as it was', async () => {

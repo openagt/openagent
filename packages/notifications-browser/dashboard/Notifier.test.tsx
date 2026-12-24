@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import type { ActivityItem, ModuleCallResult, ModuleHost, ProjectionRead, ReadState, WaitingItem } from '@openagt/ui/module'
-import { fakeHost, renderWithHost } from '@openagt/ui/module/testing'
+import { fakeHost, ProjectLabelsContext, renderWithHost } from '@openagt/ui/module/testing'
 import type { Kinds } from '../src/kinds.js'
 
 // What waits on the person as the shell read it, a test's: the notifier reads the shell's read, never one of its own.
@@ -51,6 +51,19 @@ const render = (services: Partial<Omit<ModuleHost, 'package'>> = {}) => {
 }
 
 describe('the notifier', () => {
+  test('a notification names its project as the dashboard does: whose it is, where two have one name (#3080)', async () => {
+    const named = (
+      <ProjectLabelsContext.Provider value={new Map([['p', 'openagt/skills']])}>
+        <Notifier />
+      </ProjectLabelsContext.Provider>
+    )
+    const view = renderWithHost(named, fakeHost('@openagt/notifications-browser', { callComputer }))
+    await waitFor(() => expect(callComputer).toHaveBeenCalledWith('kinds', {}))
+    shell.all = { items: [question('r1')], whole: ['p'] }
+    view.rerender(<ProjectLabelsContext.Provider value={new Map([['p', 'openagt/skills']])}><Notifier /></ProjectLabelsContext.Provider>)
+    await waitFor(() => expect(made.map(each => each.title)).toEqual(['Waiting on human · openagt/skills']))
+  })
+
   test('what waits on the person is told once new, the first read being what already waited; a click opens the run', async () => {
     const { host, waiting } = render()
     waiting('fresh', [question('r1')])
