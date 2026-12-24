@@ -552,9 +552,6 @@ importers:
       '@openagt/projects':
         specifier: workspace:*
         version: link:../projects
-      '@openagt/tickets':
-        specifier: workspace:*
-        version: link:../tickets
     devDependencies:
       '@openagt/store-filesystem':
         specifier: workspace:*

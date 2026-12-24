@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { commandWrite, nodeDataFiles } from '@openagt/store-filesystem'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner, MergedPullRequest } from '@openagt/hooks'
 import { TICKETS_DIR } from './names.js'
 import { nodeTicketsFs, readTickets, type Ticket } from './tickets.js'
 import { lockOn, noteMerged } from './locks.js'
@@ -11,15 +11,8 @@ import { closeTicket } from './close.js'
 // pull request merged waited for the next update from the issue tracker (`update-tickets`), up to
 // its schedule's quarter of an hour, or a press on Update tickets, and said In review meanwhile:
 // ticket clean-event-urls-without-random-suffix of suleimansh/ticket-platform did after PR #11 was
-// merged from the session's page. The merge itself now closes them, as it brings the project's
-// folder up to main: the dashboard's Merge PR, an agent's `github merge`, a request opened merged.
-
-/** A pull request that merged: its number, its address, and its body, where the merge read it. */
-export interface MergedPullRequest {
-  number: number
-  url: string
-  body?: string
-}
+// merged from the session's page. The merge itself now closes them: its git host tells the
+// plugins a pull request merged (`pullRequest.merged`), and Tickets closes the tickets it closes.
 
 /** An address as it compares: no trailing slash, no fragment or query, in lower case. */
 function sameAddress(url: string): string {
