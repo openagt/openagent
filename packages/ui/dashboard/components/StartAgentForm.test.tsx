@@ -495,7 +495,7 @@ describe('StartAgentForm (#1774)', () => {
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Publish branch'))
-    expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch'])
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch']))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
   })
@@ -504,14 +504,14 @@ describe('StartAgentForm (#1774)', () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: false, remote: false })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Commit'))
-    expect(publishOptions()).toEqual(['Off', 'Commit'])
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
     cleanup()
     forgetRemembered()
     defaults.current = { default: { publish: 'merge' } }
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect((composerProps.current.controlBox as { defaults?: object }).defaults).toBeDefined())
     expect(autoPick()).toBe('Commit')
-    expect(publishOptions()).toEqual(['Off', 'Commit'])
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
   })
 
   test('what this page says goes with the Start, for the run\'s page until its record says it: the level, the controls\' picks', async () => {
