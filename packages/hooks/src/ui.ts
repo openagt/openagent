@@ -817,7 +817,62 @@ export interface OptionPlaces {
     /** Its places in the projects `projectIds` (the one picked, or every project the module is on in). */
     list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpPlace[]>
   }
+  /**
+   * The cards a prompt shows as in the chat, the message the agent was sent: github-auto-reply's `reply` automation's, each
+   * comment and red check a card; Tickets' `update-tickets`', each issue that changed. Each module says which prompts are
+   * its own; the first module's cards are shown, and with none the prompt shows as text. The chat asks for the prompts of
+   * automations: the message that starts a session, goes on with one, or is handed to one at work.
+   */
+  'chat.promptCards': {
+    /** The cards of `prompt`; none when it is not a prompt the module shows as cards, or reads as none of them. */
+    cards(prompt: UiPrompt): UiPromptCard[] | undefined
+  }
 }
+
+/** A prompt, the message the agent was sent, which a module may show as cards (`chat.promptCards`). */
+export interface UiPrompt {
+  /** What the agent was sent: for an automation's, what its shell line printed, without the scheduler's opening sentence. */
+  text: string
+  /** The automation that sent it, when one did: its name, and the word after it when it has one (`triage quick`). */
+  automation?: string
+  /** It was longer than the prompt holds: `text` ends after a whole line, and misses the rest. */
+  shortened?: true
+}
+
+/** Where a card points: a pull request, an issue or a discussion by its number, or a file and its line; and its address. */
+export interface UiPromptCardPlace {
+  label: string
+  url?: string
+  /** The whole path of a line comment's file, its label naming the file alone. */
+  path?: string
+}
+
+/** A line of what GitHub says of a thread: a check that failed, or a conflict. The text is Markdown, its links in it. */
+export interface UiPromptCardLine {
+  what: 'check' | 'conflict'
+  text: string
+}
+
+/** One card of an automation's prompt, as the chat draws it ({@link OptionPlaces}' `chat.promptCards`). */
+export type UiPromptCard =
+  /** Someone's words: a comment, a review, a line comment, the text of an issue that calls the agent. */
+  | { kind: 'comment'; login: string; did: string; place: UiPromptCardPlace; body: string }
+  /** A new issue: who opened it, and its title. */
+  | { kind: 'issue'; login: string; place: UiPromptCardPlace; title: string }
+  /** Commits someone pushed to the agent's pull request. */
+  | { kind: 'pushed'; login: string; place: UiPromptCardPlace; sha: string; headline: string; url: string }
+  /** What GitHub says of a thread, no person's: its red checks and its conflict, one line each, on one card. */
+  | { kind: 'github'; place: UiPromptCardPlace; lines: UiPromptCardLine[] }
+  /** An issue that changed: the issue, and its title. */
+  | { kind: 'changed'; place: UiPromptCardPlace; title: string }
+  /** A pull request that merged: who merged it, when known, its title, and the titles of the tickets it closes. */
+  | { kind: 'merged'; login?: string; place: UiPromptCardPlace; title: string; tickets: string[] }
+  /** The queue's entry the session works, as it is written, and how many more wait after it; `shortened` when the output was (how many wait is not known). */
+  | { kind: 'queued'; entry: string; more: number; shortened?: true }
+  /** A list the automation printed, its entries as written, under a line saying what the list is; `shortened` when the output was. */
+  | { kind: 'listed'; what: string; entries: string[]; shortened?: true }
+  /** Words the agent was handed before and has not cleared, said again as its ended session is woken for them: no card, the line under the prompt says how many. */
+  | { kind: 'owed' }
 
 /** A place the jump finds of a module's: a page of the module's in one project. */
 export interface UiJumpPlace {
