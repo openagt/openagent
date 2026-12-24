@@ -11,7 +11,7 @@ import { checked, choices, hiddenAtRest, offered, openList, pick, queryRadio, ra
 // The coding agents as each says itself, with its own list: what a row's agent and model are picked from, and named by.
 vi.mock('../../ui/dashboard/rpc/agents.js', () => ({
   onCodingAgents: vi.fn(async () => [
-    { id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'] }, { id: 'haiku', name: 'Haiku 5.5' }] } },
+    { id: 'claude-code', label: 'Claude Code', models: { models: [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'medium', 'high', 'xhigh', 'max'].map(id => ({ id })) }, { id: 'haiku', name: 'Haiku 5.5' }] } },
     { id: 'codex', label: 'Codex', models: { models: [{ id: 'gpt-5.5', name: 'GPT-5.5' }] } },
   ]),
 }))
