@@ -164,6 +164,11 @@ function restoreScroll(): void {
   })
 }
 
+/** Name a part of the page shown in its address (`#default`), in place of the part named before: no step to go Back over. */
+export function nameInAddress(id: string): void {
+  window.history.replaceState(window.history.state, '', `#${id}`)
+}
+
 const currentUrl = (): string => window.location.pathname + window.location.search
 
 /** The address shown: while an entry is held, its own, also in the moment the tab is on the way back to it. */

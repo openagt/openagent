@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import { inPlace } from '../../lib/in-place.js'
 import { placeWhileDrawn } from '../../lib/place-while-drawn.js'
+import { nameInAddress } from '../../lib/use-route.js'
 
 /**
  * The words of a heading as a link to it on its page (`#default`), to copy or to open in a new tab.
@@ -21,7 +22,7 @@ export function HashLink({ id, ref, children }: { id: string; ref?: Ref<HTMLAnch
         ref={ref}
         href={`#${id}`}
         onClick={inPlace(() => {
-          window.history.replaceState(window.history.state, '', `#${id}`)
+          nameInAddress(id)
           scroll()
         })}
         className="focus-ring rounded-sm hover:underline"
