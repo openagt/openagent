@@ -10,7 +10,7 @@ import { testAgent } from './engine/run-test-support.js'
 // What a run is on where nothing is picked, and what a pick leaves to it.
 
 const PERSONAL = { memory: true, connectors: true, skills: true }
-const LEVELS = ['low', 'medium', 'high']
+const LEVELS = [{ id: 'low' }, { id: 'medium' }, { id: 'high' }]
 const MODELS: DriverModel[] = [
   { id: 'fable', name: 'Fable 5.2', resolvedId: 'claude-fable-5-2', efforts: LEVELS, defaultEffort: 'medium' },
   { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: LEVELS, defaultEffort: 'medium', recommended: true },

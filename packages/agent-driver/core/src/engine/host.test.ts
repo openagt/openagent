@@ -173,7 +173,7 @@ test('a run whose options name no coding agent is on its profile\'s, Default\'s 
 test('a run with no model picked, or no effort, is started on what its agent runs then, as the launcher shows it; an agent that cannot say gets neither', async () => {
   const repo = await testRepo()
   try {
-    const claude = { ...testAgent('claude-code'), models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: ['low', 'high'], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: ['low'], defaultEffort: 'low' }] }
+    const claude = { ...testAgent('claude-code'), models: async () => [{ id: 'opus', name: 'Opus 5.5', efforts: [{ id: 'low' }, { id: 'high' }], defaultEffort: 'high', recommended: true as const }, { id: 'sonnet', name: 'Sonnet 5.5', efforts: [{ id: 'low' }], defaultEffort: 'low' }] }
     const codex = { ...testAgent('codex'), models: async () => Promise.reject(new Error('not logged in')) }
     const { host: here, runs } = host({ agents: async () => [claude, codex], settings: async () => memorySettings() })
     const project = projectAt(repo)

@@ -81,7 +81,7 @@ export function fakeRunHost(): RunHost {
   return localHost(FAKE_HOST)
 }
 
-const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max']
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'].map(id => ({ id }))
 const model = (id: string, name: string, more: Partial<DriverModel> = {}): DriverModel => ({ id, name, efforts: LEVELS, defaultEffort: 'medium', ...more })
 
 /** The models each scripted agent lists, as many and as named as a real one's. */

@@ -1,4 +1,4 @@
-import type { AgentCalls } from '@openagt/hooks'
+import type { AgentCalls, DriverEffort } from '@openagt/hooks'
 import { useLoaded } from './use-async.js'
 import { onCodingAgents, onNamesRuns, type AgentSaid } from '../rpc/agents.js'
 
@@ -11,7 +11,7 @@ export type { AgentSaid }
 
 /** The coding agents of the distribution, in its order; `undefined` until the daemon has answered. */
 export function useAgents(): AgentSaid[] | undefined {
-  return useLoaded<AgentSaid[] | undefined>(onCodingAgents, undefined, [], { remember: 'coding-agents', stored: true })
+  return useLoaded<AgentSaid[] | undefined>(onCodingAgents, undefined, [], { remember: 'agents-said', stored: true })
 }
 
 /** The agent a run's record names, by its id; none for one the distribution does not have. */
@@ -68,7 +68,7 @@ export interface CodingAgent {
   /** Its mark, as SVG markup in the text's colour. */
   logo?: string
   /** Its models, each with the levels of effort it takes, in the agent's order: none for a model that takes none. */
-  models: { value: string; label: string; efforts?: readonly string[] }[]
+  models: { value: string; label: string; efforts?: readonly DriverEffort[] }[]
   modelsNote?: string
 }
 
