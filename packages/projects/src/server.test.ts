@@ -64,6 +64,18 @@ test('what is no repository address is said so before anything is cloned', async
   assert.deepEqual(await addFromAddress(host, { address: 'not an address' }), { ok: false, error: '"not an address" is not a repository\'s address. One looks like github.com/you/project.' })
 })
 
+test('an address asked for while another repository of the same name is still cloning gets an answer of its own (#3080)', async () => {
+  const asked: string[] = []
+  // The clone never starts: whose account reads the repository is still being looked up.
+  const host = computerRpcHost({ gitAccess: (url: string) => (asked.push(url), new Promise(() => {})) })
+  const add = (address: string) => addFromAddress(host, { address, waitMs: 1 })
+  assert.deepEqual(await add('github.com/brillout/skills'), { waiting: true })
+  assert.deepEqual(await add('github.com/openagt/skills'), { waiting: true })
+  // The same repository again joins the first ask.
+  assert.deepEqual(await add('https://github.com/OpenAgt/skills.git'), { waiting: true })
+  assert.deepEqual(asked, ['https://github.com/brillout/skills', 'https://github.com/openagt/skills'])
+})
+
 test('Settings › Repos reads the folders searched; an add or a removal that names no folder, or one not there, is refused before the list is changed', async () => {
   const host = computerRpcHost()
   await host.settings.set(REPO_FOLDERS, ['/work/clients', '/work/oss'])
