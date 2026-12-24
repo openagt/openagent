@@ -292,7 +292,7 @@ describe("a profile's own skills, in its editor", () => {
     // The row says the same: what is picked, not how many skills that makes.
     expect(line.textContent).toBe('Without Readability · Every project skill')
     await openMenu(line)
-    expect(screen.getByText('Plugins, this profile')).toBeTruthy()
+    expect(screen.getByText('Plugins, this agent profile')).toBeTruthy()
     expect(['Ask', 'Readability', 'Notify'].map(checked)).toEqual(['true', 'false', 'true'])
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Readability' }))
     expect(onChange).toHaveBeenLastCalledWith({})

@@ -50,8 +50,8 @@ test("Save of a new profile's name keeps the keyboard while it waits and takes n
   await flow('waiting-save', async page => {
     const save = hold(page, `${encodeURIComponent('@openagt/profiles')}/saveProfile`)
     await page.goto(`${new URL(page.url()).origin}/settings/agent-profiles`)
-    await page.getByRole('button', { name: 'New profile' }).click()
-    const made = page.getByRole('region', { name: 'New profile' })
+    await page.getByRole('button', { name: 'New agent profile' }).click()
+    const made = page.getByRole('region', { name: 'New agent profile' })
     await made.getByRole('textbox', { name: 'Name' }).fill('Reviewer')
     await waits(page, save, () => made.getByRole('button', { name: 'Save' }).click(), /Saving…/)
   })

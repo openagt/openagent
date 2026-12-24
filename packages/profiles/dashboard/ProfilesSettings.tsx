@@ -25,7 +25,7 @@ import { removeProfile, saveProfile, useProfiles, type Profile, type ProfileChan
 
 // Settings › Agent profiles (#2394): a profile is a name and a saved set of run options, made once and used
 // in any project or none. Every profile stands open on the page, Default first (#3078), then
-// "New profile", then the others (#3110), each under a
+// "New agent profile", then the others (#3110), each under a
 // heading that is a link to it (`#default`): its name, and its run options as the message box's
 // controls draw them, every module's (`composer.control`, `in: 'profile'`), so a profile can set
 // whatever a module lets a run pick, and "When it finishes", the shell's own row there. Default is
@@ -54,7 +54,7 @@ export function ProfilesSettings() {
   const [adding, setAdding] = useState(false)
   const newProfile = useRef<HTMLButtonElement>(null)
   const newName = useRef<HTMLInputElement>(null)
-  // The profile just removed: once the list is read without it, its Remove press is gone with it, and the focus goes to "New profile".
+  // The profile just removed: once the list is read without it, its Remove press is gone with it, and the focus goes to "New agent profile".
   const removed = useRef<string | undefined>(undefined)
   // The profile just made: once the list is read with it, the focus goes to its heading.
   const made = useRef<string | undefined>(undefined)
@@ -108,7 +108,7 @@ export function ProfilesSettings() {
                 }}
               >
                 <Plus className="size-4" aria-hidden />
-                New profile
+                New agent profile
               </Button>
               {adding && (
                 <NewProfile
@@ -209,10 +209,10 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
   )
 }
 
-/** A new profile, under "New profile": its name first, ready to be typed. Saved, it stands among the others with all its rows. */
+/** A new profile, under "New agent profile": its name first, ready to be typed. Saved, it stands among the others with all its rows. */
 function NewProfile({ field, onSave, onCancel }: { field: Ref<HTMLInputElement>; onSave: (name: string) => Promise<ProfileSaved>; onCancel: () => void }) {
   return (
-    <PanelGroup bare title="New profile">
+    <PanelGroup bare title="New agent profile">
       <SetupRows className="bg-card">
         <NameRow name="" field={field} onSave={onSave} onCancel={onCancel} />
       </SetupRows>

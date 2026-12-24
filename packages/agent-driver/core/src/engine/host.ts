@@ -506,7 +506,7 @@ function refuse(project: ProjectRef | undefined, options: RunOptions): void {
   // The branch a pull request goes into ends up on the run's command line: only a branch name goes there.
   if (options.github?.prBase !== undefined && !isBranchName(options.github.prBase)) throw new Error(`not a branch name: ${String(options.github.prBase)}`)
   const profile = options.profiles?.profile
-  if (profile !== undefined && !isProfileId(profile)) throw new Error('A profile is named by its id.')
+  if (profile !== undefined && !isProfileId(profile)) throw new Error('An agent profile is named by its id.')
   const kept = options.skills?.project
   if (kept !== undefined && kept !== 'all' && kept !== 'none' && !kept.every(isSkillName)) throw new Error('Skills are named by their names.')
   const installed = options.skills?.installed

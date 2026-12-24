@@ -699,7 +699,7 @@ describe('the box', () => {
 
 describe('the rows around the box', () => {
   test("under the box one button, on the box's left edge, its menu holding the modules' controls and the caller's lines: none of them in the row", async () => {
-    renderWithRowControl({ setup: { said: 'Profile Default · 3 skills', lines: <span>a-line</span> } })
+    renderWithRowControl({ setup: { said: 'Agent profile Default · 3 skills', lines: <span>a-line</span> } })
     const under = box().nextElementSibling!
     expect(under.contains(gear())).toBe(true)
     expect(under.querySelector('button')).toBe(gear())
@@ -708,7 +708,7 @@ describe('the rows around the box', () => {
     expect(gear().parentElement!.className.split(' ')).toContain('h-6')
     expect(under.contains(screen.getByText('a-line'))).toBe(false)
     expect(under.contains(rowControl())).toBe(false)
-    expect((await hoverTooltip(gear())).textContent).toBe('Profile Default · 3 skills')
+    expect((await hoverTooltip(gear())).textContent).toBe('Agent profile Default · 3 skills')
     await openMenu(gear())
     expect(screen.getByRole('region', { name: 'This session' }).textContent).toContain('a-line')
   })
