@@ -798,6 +798,15 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     expect(sendDeleteAgent).toHaveBeenCalledWith('p1', 'b')
   })
 
+  test("deleting one that worked in the project's folder says its changes stay there, not that a branch does (#2963)", async () => {
+    const inFolder = { ...login, options: { 'git-branches': { worksIn: 'folder' as const } } }
+    render(rail({ agents: [cart, inFolder] }))
+    fireEvent.click(dots('Login'))
+    fireEvent.click(await screen.findByText('Delete session…'))
+    expect(await screen.findByText('What it changed in the project’s folder stays there.', { exact: false })).toBeTruthy()
+    expect(screen.queryByText('Its branch and any pull request stay in git.', { exact: false })).toBeNull()
+  })
+
   test('the menu holds its shape until what it says of the session is read, then has every item at once', async () => {
     let answer: (facts: Awaited<ReturnType<typeof onSessionMenu>>) => void = () => {}
     onSessionMenu.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
