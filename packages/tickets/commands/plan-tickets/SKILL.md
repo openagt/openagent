@@ -7,6 +7,7 @@ schedule:
   takes: all
   waits-for: when a ticket that is not waiting, claimed, in review or queued has no plan, or an outdated one
   when: |-
+    command -v queue >/dev/null || exit 0
     tickets list | jq --argjson q "$(queue)" '[.[] | select(((.planned | not) or .outdated) and .pr == null and (.waiting | not) and (.locked | not) and ((.file | rtrimstr(".md")) as $s | $q | any(contains($s)) | not)) | "tickets/\(.file)"]'
   finishes: Only updates tickets. It never opens a pull request.
 ---
