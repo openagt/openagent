@@ -15,7 +15,7 @@ import { checked, choices, pick, showing } from '../test-controls.js'
 const prefsRead = vi.hoisted(() => vi.fn(async (): Promise<Record<string, unknown>> => ({})))
 // What the page saves, one call per pick with the keys it changed. Answered as a daemon that could
 // not store it: the page then keeps showing the pick it was given, which is what the tests read.
-const prefsSaved = vi.hoisted(() => vi.fn(async (_patch: Record<string, unknown>) => ({ ok: false as const, error: 'failed to save preferences' })))
+const prefsSaved = vi.hoisted(() => vi.fn(async (_patch: Record<string, unknown>): Promise<{ ok: true; preferences: Record<string, unknown> } | { ok: false; error: string }> => ({ ok: false, error: 'failed to save preferences' })))
 vi.mock('../rpc/preferences.js', async importOriginal => ({
   ...(await importOriginal<typeof import('../rpc/preferences.js')>()),
   onPreferences: prefsRead,
@@ -144,6 +144,29 @@ describe('Settings › Appearance, its pictures and swatches', () => {
   })
 })
 
+test('every setting of Appearance says "Saved" beside it once it is stored, and nothing when it could not be (#3142)', async () => {
+  prefsRead.mockResolvedValueOnce({})
+  refreshPreferences()
+  open('appearance')
+  // A confirmation goes after a few seconds: each is looked for in its own line, the theme's heading or the setting's row, never counted.
+  const confirmed = (name: string) => screen.queryAllByRole('status').some(mark => mark.textContent === 'Saved' && mark.parentElement!.parentElement!.textContent!.startsWith(name))
+  const changes: [name: string, change: () => unknown][] = [
+    ['Theme', () => fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))],
+    ['Primary colour', () => fireEvent.click(screen.getByRole('radio', { name: 'Teal' }))],
+    ['Font', () => pick(select('Font'), 'Inter')],
+    ['Show what the coding agent thought', () => fireEvent.click(screen.getByRole('switch', { name: 'Show what the coding agent thought' }))],
+  ]
+  for (const [name, change] of changes) {
+    prefsSaved.mockImplementationOnce(async patch => ({ ok: true, preferences: patch }))
+    expect(confirmed(name), name).toBe(false)
+    await change()
+    await waitFor(() => expect(confirmed(name), name).toBe(true))
+  }
+  fireEvent.click(screen.getByRole('switch', { name: 'Keep finished turns open' }))
+  await waitFor(() => expect(saves()).toHaveLength(changes.length + 1))
+  expect(confirmed('Keep finished turns open')).toBe(false)
+})
+
 describe('Settings on and off rows', () => {
   const row = (label: string) => screen.getByRole('switch', { name: label })
 
@@ -214,7 +237,7 @@ describe('the Settings list', () => {
   const PROFILE: MountedView<'settings.section'> = { place: 'settings.section', id: 'profile', title: 'Profile', icon: UserRound, order: 10, View: () => <p>Your name and picture</p>, package: '@openagt/user-info', projects: [], computer: true }
   const MODULES = mounted([
     PROFILE,
-    { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 90, View: Given, package: '@openagt/host-claude-web', projects: [], computer: true },
+    { place: 'settings.section', id: 'claude-web', title: 'Claude web', icon: Globe, order: 90, View: Given, package: '@openagt/claude-web', projects: [], computer: true },
     { place: 'settings.section', id: 'repos', title: 'Repos', icon: FolderGit2, order: 50, View: () => <p>Where the repos are</p>, package: '@openagt/projects', projects: [], computer: true },
     {
       place: 'settings.section',

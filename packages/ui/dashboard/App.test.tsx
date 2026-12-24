@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement, useContext, useEffect } from 'react'
 import { openMenu, phoneScreen } from './test-utils.js'
-import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, useWaiting, type UiBannerProps, type UiCardProps, type UiPageProps, type UiView } from './module/index.js'
+import { WaitingList, defineUiModule, useModuleHost, useOpenAgentDown, usePinnedRuns, useSessions, useWaiting, agentLabel, type UiBannerProps, type UiCardProps, type UiPageProps, type UiSessionsProps, type UiView } from './module/index.js'
 import { forgetRemembered } from './lib/use-async.js'
 import { inPlace } from './lib/in-place.js'
 import { HostServicesContext } from './lib/host-services.js'
@@ -127,7 +127,44 @@ function WaitingCard() {
   return createElement(WaitingList, { items, onOpenAgent: useModuleHost().openAgent })
 }
 
-function answerShell(modules: unknown[]): void {
+/** The sidebar's list of sessions, as the logs module's (tested there): the shell's one read of them, the pinned ones over the others, a row each, saying what waits on it. */
+function SessionList({ open, hrefOf, onOpen }: UiSessionsProps) {
+  const { sessions } = useSessions()
+  const pins = usePinnedRuns()
+  const waiting = useWaiting().all.items
+  const part = (name: string, rows: typeof sessions) => (
+    <section data-rail-part={name}>
+      <ul>
+        {rows.map(({ projectId, agent }) => (
+          <li key={agent.id}>
+            <a
+              href={hrefOf(projectId, agent.id)}
+              aria-label={`${agentLabel(agent)} · ${waiting.find(item => item.run === agent.id && item.projectId === projectId)?.words ?? agent.status}`}
+              aria-current={open?.agentId === agent.id ? 'page' : undefined}
+              onClick={inPlace(() => onOpen(projectId, agent.id))}
+            >
+              {agentLabel(agent)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+  const isPinned = (id: string) => pins.includes(id)
+  const pinned = sessions.filter(({ agent }) => isPinned(agent.id))
+  return (
+    <>
+      {pinned.length > 0 && part('pinned', pinned)}
+      {part('log', sessions.filter(({ agent }) => !isPinned(agent.id)))}
+    </>
+  )
+}
+
+/** Its module, on in both projects of these tests and in the sessions with none. */
+const SESSION_LIST = { package: '@acme/sessions', url: moduleModule('__sessionList', { place: 'app.sessions', id: 'sessions', View: SessionList }), projects: ['app-abc', 'site-def'], sessions: true }
+
+function answerShell(brought: unknown[]): void {
+  const modules = [...brought, SESSION_LIST]
   answers.clear()
   answers.set('onProjects', () => [PROJECT])
   answers.set('onSessionDefaults', () => ({}))
@@ -255,7 +292,7 @@ describe('a session a message or an answer goes on with, sent from its page', ()
       agentView.standIn = props => createElement('button', { onClick: () => (props['onContinued'] as (intent: string) => void)('Call it Wayword') }, 'answer it')
       window.history.replaceState(null, '', `/${PROJECT.name}/${id}`)
       render(<App />)
-      const row = () => screen.queryByRole('link', { name: 'Pick a name · Needs answer' })
+      const row = () => screen.queryByRole('link', { name: 'pick a name · Needs answer' })
       await waitFor(() => expect(row()).toBeTruthy())
       fireEvent.click(screen.getByRole('button', { name: 'answer it' }))
       await waitFor(() => expect(row()).toBeNull())
@@ -1045,7 +1082,8 @@ describe('the project select (#1513)', () => {
       fireEvent.pointerOver(site.lastElementChild!, { relatedTarget: site })
       const column = await peeked()
       expect(await column.findByText('site ran')).toBeTruthy()
-      expect([column.getByText('site asks'), column.queryByText('app asks')]).toEqual([expect.anything(), null])
+      expect(column.queryByText('app ran')).toBeNull()
+      expect(column.getByRole('link', { name: /^Overview/ }).textContent).toBe('Overview1')
       expect(rail.getByRole('link', { name: /^app/ }).getAttribute('aria-current')).toBe('page')
       expect(column.getByRole('link', { name: /^Overview/ }).getAttribute('aria-current')).toBeNull()
       // The pointer in the column keeps it; onto the rail's other presses (Search), it goes, the rail being no part of it (his ask, 12-02).
@@ -1090,15 +1128,15 @@ describe('the project select (#1513)', () => {
     answerTwo()
     render(<App />)
     expect(await screen.findByText('card for app, site')).toBeTruthy()
-    // Listed on the Overview and in the sidebar's "Waiting on human".
-    await waitFor(() => expect(screen.getAllByText('app asks')).toHaveLength(2))
+    // Listed on the Overview alone: the sidebar has no "Waiting on human" of its own.
+    expect(await screen.findAllByText('app asks')).toHaveLength(1)
     expect(await screen.findByText('app works')).toBeTruthy()
     expect(await screen.findByText('app ran')).toBeTruthy()
 
     await pick('All projects', /site/)
     expect(url()).toBe('/site')
     expect(await screen.findByText('card for site')).toBeTruthy()
-    await waitFor(() => expect(screen.getAllByText('site asks')).toHaveLength(2))
+    expect(await screen.findAllByText('site asks')).toHaveLength(1)
     expect(screen.queryByText('app asks')).toBeNull()
     expect(screen.getByText('site works')).toBeTruthy()
     expect(screen.queryByText('app works')).toBeNull()
@@ -1298,18 +1336,17 @@ describe('the project select (#1513)', () => {
     expect(url()).toBe('/app/new')
   })
 
-  test("a project chosen in the box of every project's New agent session page is picked in the sidebar too: what waits there is that project's (#2865)", async () => {
+  test("a project chosen in the box of every project's New agent session page is picked in the sidebar too: its sessions are that project's (#2865)", async () => {
     answerTwo()
     window.history.replaceState(null, '', '/session')
     render(<App />)
     await findShown('All projects')
-    expect(await screen.findByText('site asks')).toBeTruthy()
+    expect(await screen.findByText('site ran')).toBeTruthy()
     fireEvent.click(await screen.findByText('pick app on the launcher'))
     expect(url()).toBe('/app/new')
     expect(await screen.findByText('the launcher of app')).toBeTruthy()
     expect(await findShown('app')).toBeTruthy()
-    await waitFor(() => expect(screen.queryByText('site asks')).toBeNull())
-    expect(screen.getByText('app asks')).toBeTruthy()
+    await waitFor(() => expect(screen.queryByText('site ran')).toBeNull())
   })
 
   test("every project picked over a project's New agent session page, from Home's column kept open, is every project's New agent session page (#2865)", async () => {
@@ -1389,7 +1426,7 @@ describe('the project select (#1513)', () => {
       return createElement('p', null, `tickets of ${projects.map(p => p.name).join(', ')}`)
     }
     const logs = (answers.get('onModules')!() as unknown[])[0]
-    answers.set('onModules', () => [logs, { package: '@acme/tickets', url: moduleModule('__ticketsModule', { place: 'app.page', id: 'tickets', label: 'Tickets', View: TicketsPage }), projects: [PROJECT.id] }])
+    answers.set('onModules', () => [logs, SESSION_LIST, { package: '@acme/tickets', url: moduleModule('__ticketsModule', { place: 'app.page', id: 'tickets', label: 'Tickets', View: TicketsPage }), projects: [PROJECT.id] }])
   }
 
   test('with a project picked the sidebar lists only the pages that project has; all projects lists every page', async () => {

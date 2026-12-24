@@ -115,7 +115,7 @@ describe('Settings › Agent profiles', () => {
   test('what an agent profile is stands under "New agent profile", as the description of that button (#3131)', async () => {
     render()
     const button = await screen.findByRole('button', { name: 'New agent profile' })
-    const about = screen.getByText('Create agent profiles so that you can choose between different sets of agent settings for each agent session.')
+    const about = screen.getByText('Create agent profiles so that you can choose between different sets of agent settings when starting a new agent session.')
     expect(button.getAttribute('aria-describedby')).toBe(about.id)
     expect(about.parentElement).toBe(button.parentElement)
   })
@@ -146,6 +146,26 @@ describe('Settings › Agent profiles', () => {
     await act(async () => answer({ ok: true, output: { ok: true, id: 'reviewer' } }))
     await waitFor(() => expect(sent('profiles')).toHaveLength(2))
     expect(pick.textContent).toBe('Every plugin')
+  })
+
+  test('a pick, "When it finishes" and a name each say "Saved" in their own row once they are stored, and nowhere else; one that could not be saved says nothing (#3142)', async () => {
+    render()
+    const reviewer = await section('Reviewer')
+    const confirmed = () => within(document.body).queryAllByText('Saved').map(mark => mark.closest('[data-setup-line]')?.getAttribute('data-setup-line'))
+    await openMenu(within(reviewer).getByRole('button', { name: 'Plugins' }))
+    expect(confirmed()).toEqual([])
+    // The list is drawn over the page, not in the row it was opened from.
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: 'Plugin logs' }))
+    await waitFor(() => expect(confirmed()).toEqual(['Plugins']))
+    fireEvent.click(within(reviewer).getByRole('radio', { name: 'Open PR' }))
+    await waitFor(() => expect(confirmed()).toEqual(['When it finishes']))
+    fireEvent.change(nameOf(reviewer), { target: { value: 'Careful' } })
+    fireEvent.click(within(reviewer).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(confirmed()).toEqual(['Name']))
+    saved = { ok: true, output: { ok: false, error: 'That agent profile is gone: make it again.' } }
+    fireEvent.click(within(reviewer).getByRole('radio', { name: 'Off' }))
+    await within(reviewer).findByRole('alert')
+    expect(confirmed()).toEqual([])
   })
 
   test('two picks in a row: the second goes once the first is saved, with both in it, and stays shown meanwhile', async () => {

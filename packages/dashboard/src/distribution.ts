@@ -58,22 +58,20 @@ const DISTRIBUTION: DashboardDistribution = [
   // discover, a plugin that starts on, kept per person: tips on what OpenAgent can do, on the
   // Overview and on a page.
   { package: '@openagt/discover', for: 'computer', on: true },
-  // report, a plugin that starts off, kept per person: a "Report a bug" press on the rail, whose
+  // report-bug, a plugin that starts off, kept per person: a "Report a bug" press on the rail, whose
   // panel posts a text and pictures or a video of the dashboard as an issue on openagt/openagent.
-  { package: '@openagt/report', for: 'computer' },
+  { package: '@openagt/report-bug', for: 'computer' },
   // ui-renderer-mermaid, a plugin that starts off, kept per person: a mermaid block drawn as its
   // diagram, a heavy library loaded only where there is one.
   { package: '@openagt/ui-renderer-mermaid', for: 'computer' },
-  // host-claude-web, a plugin that starts off: "Run on" offers Claude Code on the web beside this
-  // computer, in a project on GitHub, through the browser extension it brings.
-  { package: '@openagt/host-claude-web', for: 'computer' },
   // usage-limit, a beta plugin that starts off: where the runs automations start by
   // themselves stop, one line for every account of this computer, dragged on the Usage card. Off,
   // an automation takes an account until it is at its limit, as a person's run does.
   { package: '@openagt/usage-limit', for: 'computer' },
-  // The plugins kept per project: ask starts on, the others once a person switches them on, in every project or in one.
+  // The plugins kept per project: ask and logs start on, the others once a person switches them on, in every project or in one.
   { package: '@openagt/ask', on: true },
-  { package: '@openagt/logs' },
+  // logs: the sidebar's list of sessions and the Logs page, and the agents' look back at earlier runs.
+  { package: '@openagt/logs', on: true },
   { package: '@openagt/tickets' },
   // designs, in beta: the mocks and designs agents make, kept in the project's data on this
   // computer, with the Designs page and a Designs tab beside a session.
@@ -83,9 +81,6 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/scheduled-agents' },
   { package: '@openagt/discord' },
   { package: '@openagt/github-auto-reply' },
-  // host-github-actions: "Run on" offers GitHub Actions beside this computer, in a project on
-  // GitHub whose repository has the workflow it brings.
-  { package: '@openagt/host-github-actions' },
 ]
 
 export default DISTRIBUTION

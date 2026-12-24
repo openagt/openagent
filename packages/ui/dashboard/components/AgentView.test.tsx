@@ -7,11 +7,11 @@ import { questionCard } from '../test-utils.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import type { UiChatPartProps } from '../module/index.js'
 
-const onAgent = vi.fn(async () => [] as unknown)
-const onBridgeQuestion = vi.fn(async () => null as unknown)
-const onBridgeEvents = vi.fn(async () => [] as unknown)
-const onBridgeAnswer = vi.fn(async () => null as unknown)
-const onRunCheckout = vi.fn(async () => null as string | null)
+const onAgent = vi.hoisted(() => vi.fn(async () => [] as unknown))
+const onBridgeQuestion = vi.hoisted(() => vi.fn(async () => null as unknown))
+const onBridgeEvents = vi.hoisted(() => vi.fn(async () => [] as unknown))
+const onBridgeAnswer = vi.hoisted(() => vi.fn(async () => null as unknown))
+const onRunCheckout = vi.hoisted(() => vi.fn(async () => null as string | null))
 // The models each agent lists, with what one of them holds: the daemon's read, stubbed here so the
 // context circle has a window to measure against.
 vi.mock('../rpc/agents.js', () => ({
@@ -438,7 +438,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
 describe("a strip above the chat, a module's word on the run (#2394)", () => {
   const Notice = ({ agentId, working, host }: UiChatPartProps) => <span>notice {agentId} {String(working)} {host ?? 'here'}</span>
   const withNotice = (ui: ReactNode, projects = ['p1']) => {
-    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@openagt/host-github-actions', projects }] } })
+    const modules = mountedOf({ views: { 'chat.part': [{ place: 'chat.part', at: 'notice', id: 'actions-run', View: Notice, package: '@openagt/host-elsewhere', projects }] } })
     return <ModulesContext.Provider value={modules}>{ui}</ModulesContext.Provider>
   }
 

@@ -29,12 +29,14 @@ jobs:
   release:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    # One release at a time: two would compute the same version. GitHub keeps one run waiting and
-    # cancels the others, which loses nothing: the one kept looks at main once it starts. On the job,
-    # so that a run whose job is skipped cancels none.
+    # One release at a time: two would compute the same version. The others wait, and each looks at main
+    # once it starts: one that finds nothing newer to release ends in seconds. `queue: max`: by default
+    # GitHub keeps only the newest run waiting and cancels the others, the manual run `pnpm release:init`
+    # waits for too (#3146). On the job, so that a run whose job is skipped waits for none.
     concurrency:
       group: release
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v4
         with:

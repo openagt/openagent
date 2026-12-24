@@ -40,8 +40,8 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
   refused([{ module: defineModule({ name: 'github', hooks: {} }), on: true }], /github is a core module, always on/)
   refused([{ module: { name: 'notifications-command', plugin: { scope: 'machine' }, hooks: {} } as unknown as ModuleDefinition }], /notifications-command keeps its Enabled row nowhere/)
   refused([{ module: defineModule({ name: 'github', hooks: { 'run.step': [{ order: Number.NaN, name: 'account', run: () => {} }] } }) }], /github's step "account" stands at no order/)
-  refused([{ module: defineModule({ name: 'host-claude-web', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /host-claude-web's route "\/bridge" is no route's path/)
-  refused([{ module: defineModule({ name: 'host-claude-web', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /host-claude-web's route "\/_bridge\/start" is no route's path/)
+  refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/bridge', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/bridge" is no route's path/)
+  refused([{ module: defineModule({ name: 'bridge-elsewhere', hooks: { 'app.route': [{ path: '/_bridge/start', handle: () => {} }] } }) }], /bridge-elsewhere's route "\/_bridge\/start" is no route's path/)
   refused([{ module: defineModule({ name: 'safe', hooks: { 'cli.command': [{ name: '--vm', about: 'The VM.', run: async () => 0 }] } }) }], /safe's command "--vm" is no word of the openagent command/)
 })
 
@@ -282,16 +282,16 @@ test("the routes are the modules' on, a plugin's only while it is: a second rout
   const copy = { path: '/_copy', handle: () => {} }
   const hooks = hooksOf(
     [
-      { module: defineModule({ name: 'host-claude-web', plugin: { scope: 'computer' }, hooks: { 'app.route': [bridge] } }) },
+      { module: defineModule({ name: 'bridge-elsewhere', plugin: { scope: 'computer' }, hooks: { 'app.route': [bridge] } }) },
       { module: defineModule({ name: 'copycat', hooks: { 'app.route': [copied, copy] } }) },
     ],
     errors,
   )
   assert.deepEqual(await hooks.routes(), [copied, copy])
   assert.deepEqual(messages(errors), [])
-  await hooks.setEnabled('host-claude-web', true)
+  await hooks.setEnabled('bridge-elsewhere', true)
   assert.deepEqual(await hooks.routes(), [bridge, copy])
-  assert.deepEqual(messages(errors), ['copycat app.route: host-claude-web gives a route at /_bridge already'])
+  assert.deepEqual(messages(errors), ['copycat app.route: bridge-elsewhere gives a route at /_bridge already'])
 })
 
 test('git reaches a remote as the first module with an account for it says; one that throws is told and gone past', async () => {

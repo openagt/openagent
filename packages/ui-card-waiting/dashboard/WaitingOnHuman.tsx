@@ -4,7 +4,7 @@ import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceS
 /**
  * What needs the person (#632/#1139): the things only a person can clear, as the shell read them
  * (the picked project's, else every project's and the sessions' with no project, which is what the
- * sidebar lists and the page's line counts), as the modules say them, a question to answer, a pull request to merge, work never committed or
+ * page's line counts), as the modules say them, a question to answer, a pull request to merge, work never committed or
  * published. One list, newest first as the shell gives them: a row says what is needed first in
  * its line, so the kinds need no heading of their own. A row about a run opens it; a request no run
  * here opened opens on its git host. The rows stand in a card, and when nothing waits the card says so
@@ -15,7 +15,7 @@ import { Card, EmptyNote, FadeWhileStale, PanelGroup, PartDescription, SentenceS
 export function WaitingOnHuman(_: UiCardProps) {
   const host = useModuleHost()
   // Not cut down to the projects the card is given: a session with no project is of none of them,
-  // and its question was left out of the card while the sidebar and the page's count had it.
+  // and its question was left out of the card while the page's count had it.
   const { items: shown, state } = useWaiting()
   return (
     <FadeWhileStale stale={state === 'kept'} className="flex flex-col *:flex-1">

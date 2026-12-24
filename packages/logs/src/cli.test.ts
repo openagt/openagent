@@ -10,7 +10,7 @@ import { rpcKind } from '@openagt/hooks/rpc'
 import { rpcHost } from '@openagt/hooks/testing'
 import { runCli, DEFAULT_LIMIT } from './cli.js'
 import { COPIES_DIR, RUNS_DIR } from '@openagt/agent-driver'
-import { people as peopleRead, runs as runsRead } from './server.js'
+import { people as peopleRead } from './server.js'
 
 const git = nodeGitRunner()
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const
@@ -100,9 +100,6 @@ test('a session with no project that had a copy of the repo is listed among its 
     assert.deepEqual(all.json[1], { ...card(R0), intent: 'with copies', person: 'c@c', noProject: true })
     assert.deepEqual((await run(a!, ['show', R0])).json, { ...card(R0), intent: 'with copies', noProject: true, diary: [{ kind: 'said', text: 'Edited the README.' }] })
     assert.deepEqual((await run(a!, ['--branch', 'agent-r3'])).json.map((c: { id: string }) => c.id), [R3])
-    // The page's read has it too, with the repos it had copies of, by name.
-    const shown = await runsRead(rpcHost({ root: agents[0]! }), { limit: 5 })
-    assert.deepEqual(shown.find(run => run.id === R0), { ...card(R0), intent: 'with copies', person: 'c@c', noProject: true, copies: ['shop', 'site'] })
   } finally {
     await cleanup()
   }
@@ -119,7 +116,6 @@ test("another project's run that had a copy of the repo is that project's: neith
     const [a] = agents
     assert.deepEqual((await run(a!, [])).json.map((c: { id: string }) => c.id), [R3, R2, R1])
     assert.equal((await run(a!, ['show', R0])).code, 1)
-    assert.equal((await runsRead(rpcHost({ root: agents[0]! }), { limit: 5 })).some(run => run.id === R0), false)
   } finally {
     await cleanup()
   }
@@ -290,12 +286,10 @@ test("the server part, what the package's pages read, answers what the command p
   const { agents, cleanup } = await rig(1)
   const [a] = agents
   try {
-    assert.equal(rpcKind(runsRead), 'read')
     assert.equal(rpcKind(peopleRead), 'read')
     const host = rpcHost({ root: a! })
-    assert.deepEqual(await runsRead(host, { limit: 2 }), (await run(a!, ['--limit', '2'])).json)
     assert.deepEqual(await peopleRead(host, { days: 3650 }), (await run(a!, ['people', '--days', '3650'])).json)
-    for (const limit of [0, 1.5, '2']) await assert.rejects(runsRead(host, { limit } as { limit: number }), /limit is a whole number above 0/)
+    for (const days of [0, 1.5, '2']) await assert.rejects(peopleRead(host, { days } as { days: number }), /days is a whole number above 0/)
     await assert.rejects(peopleRead(host, { days: -1 }), /days is a whole number above 0/)
   } finally {
     await cleanup()

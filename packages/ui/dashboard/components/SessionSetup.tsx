@@ -1,8 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown, Loader2 } from 'lucide-react'
 import { cn } from '../lib/utils.js'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './ui/dropdown-menu.js'
+import { SavedMark, useSaved, type SaveOutcome } from './ui/saved.js'
 
 /** What the box's caller adds to its menu's "This session", after the modules' lines. */
 export interface SessionSetup {
@@ -23,16 +24,53 @@ type RowsLook = 'menu' | 'form'
 
 const Look = createContext<RowsLook>('menu')
 
+/** The saves of a form whose picks are stored as they are made ({@link SetupRows}). */
+export interface RowSaves {
+  /** Takes the save of a pick as it goes: once it is stored, the row the pick was made in says so. */
+  confirm: <T extends SaveOutcome>(save: Promise<T>) => Promise<T>
+  /** The row whose pick was just saved, by its label. */
+  saved: string | undefined
+  /** A row was pressed, or a choice in its list. */
+  onUse: (row: string) => void
+}
+
+const Saves = createContext<RowSaves | undefined>(undefined)
+
+/** A form's saves, for its {@link SetupRows}: a pick reaches the form without its row, which is the one last pressed. */
+export function useRowSaves(): RowSaves {
+  const used = useRef<string>(undefined)
+  const [row, setRow] = useState<string>()
+  const { saved, confirm } = useSaved()
+  return {
+    confirm: save => {
+      const at = used.current
+      return confirm(
+        save.then(outcome => {
+          setRow(at)
+          return outcome
+        }),
+      )
+    },
+    saved: saved ? row : undefined,
+    onUse: label => {
+      used.current = label
+    },
+  }
+}
+
 /**
  * The lines as the rows of a form (a profile's editor, his pick A of three, 2026-11-26): each what
  * it sets at the left and its pick at the right, which opens the line's own list; on a phone the
  * pick stands under its name. The same lines as the box's menu, so a module that draws its pick as
- * a line has its row here without a word of its own.
+ * a line has its row here without a word of its own. `saves`, where its picks are stored as they
+ * are made: each is confirmed in its row.
  */
-export function SetupRows({ children, className }: { children: ReactNode; className?: string }) {
+export function SetupRows({ saves, children, className }: { saves?: RowSaves; children: ReactNode; className?: string }) {
   return (
     <Look.Provider value="form">
-      <div className={cn('rounded-lg border border-border', className)}>{children}</div>
+      <Saves.Provider value={saves}>
+        <div className={cn('rounded-lg border border-border', className)}>{children}</div>
+      </Saves.Provider>
     </Look.Provider>
   )
 }
@@ -41,11 +79,13 @@ export function SetupRows({ children, className }: { children: ReactNode; classN
  * A row of the box's menu or of {@link SetupRows}: what it sets at the left, `children` at the right;
  * on a phone, under it. Its words read "Label: value" to a screen reader. `note`: one grey line
  * under its picks, of what they leave out (an account offered fewer models than its agent has).
+ * `loading`: its picks are still being read ({@link SetupLoading}).
  */
-export function SetupRow({ icon, label, children, note, className }: { icon?: ReactNode; label: string; children: ReactNode; note?: ReactNode; className?: string }) {
+export function SetupRow({ icon, label, children, note, className, loading }: { icon?: ReactNode; label: string; children: ReactNode; note?: ReactNode; className?: string; loading?: boolean }) {
+  const saves = useContext(Saves)
   if (useContext(Look) === 'menu')
     return (
-      <div data-setup-line={label} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
+      <div data-setup-line={label} aria-busy={loading} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
         <span className="text-sm text-muted-foreground">
           {label}
           <span className="sr-only">: </span>
@@ -55,14 +95,39 @@ export function SetupRow({ icon, label, children, note, className }: { icon?: Re
       </div>
     )
   return (
-    <div data-setup-line={label} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
+    // A press in the row's own list reaches it too: React hands it to the row the list was opened from.
+    <div data-setup-line={label} aria-busy={loading} onClickCapture={() => saves?.onUse(label)} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
       <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
         {icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4">{icon}</span>}
         {label}
+        {/* Beside the pick; on a phone, where the pick stands under it, beside the name. */}
+        {saves?.saved === label && <SavedMark className="ml-auto" />}
       </span>
       <span className="flex min-w-0 max-w-full shrink-0 items-center">{children}</span>
       {note !== undefined && <span className="w-full text-end text-xs text-muted-foreground max-md:text-start">{note}</span>}
     </div>
+  )
+}
+
+/** The loading icon of the menu: not drawn for the first 200ms of a wait, as a skeleton is not, so a menu read at once draws no flash. */
+export function LoadingIcon({ className }: { className?: string }) {
+  return (
+    <span className={cn('flex animate-skeleton-still items-center text-muted-foreground', className)}>
+      <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+      <span className="sr-only">Loading…</span>
+    </span>
+  )
+}
+
+/**
+ * A row whose picks are still being read (Rom's pick B, #3147): its name in its place, and a loading
+ * icon where its picks will stand, as tall as they are on one line, so no row moves as they come in.
+ */
+export function SetupLoading({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <SetupRow icon={icon} label={label} loading>
+      <LoadingIcon className="h-7 max-md:h-10" />
+    </SetupRow>
   )
 }
 

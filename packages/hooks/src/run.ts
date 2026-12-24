@@ -598,9 +598,9 @@ export interface RunFound {
 export const LOCAL_HOST = 'here'
 
 /**
- * Where runs live and are read: this computer by default; plugins add a GitHub Actions runner, a
- * cloud session. What a host refuses (a run that already ended, a coding agent
- * that cannot start) throws, its message in words for the person.
+ * Where runs live and are read: this computer by default; a plugin may add another, such as a CI
+ * runner. What a host refuses (a run that already ended, a coding agent that cannot start) throws,
+ * its message in words for the person.
  */
 /** What was done to a run from outside its agent, as its log keeps it (`RunEvent`'s `act`). */
 export interface RunAct {

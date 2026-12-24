@@ -14,9 +14,10 @@ afterEach(() => {
 })
 
 /** Settings' section on a server part that keeps what is switched. */
-function open() {
+function open({ refused }: { refused?: string } = {}) {
   let naming = true
   const callComputer = vi.fn(async (name: string, input: object): Promise<ModuleCallResult> => {
+    if (name === 'setNaming' && refused !== undefined) return { ok: false, error: refused }
     if (name === 'setNaming') naming = (input as { on: boolean }).on
     const output = { naming, setNaming: null }[name]
     return output === undefined ? { ok: false, error: `no ${name}` } : { ok: true, output }
@@ -34,11 +35,20 @@ describe('Settings › Coding agent', () => {
     expect(screen.queryAllByRole('combobox')).toEqual([])
     fireEvent.click(row())
     await waitFor(() => expect(checked(row())).toBe(false))
+    expect((await screen.findByRole('status')).textContent).toBe('Saved')
     fireEvent.click(screen.getByText('Name each run'))
     await waitFor(() => expect(checked(row())).toBe(true))
     expect(saves()).toEqual([
       ['setNaming', { on: false }],
       ['setNaming', { on: true }],
     ])
+  })
+
+  test('a switch that could not be saved says why, and stays as it was', async () => {
+    open({ refused: 'The settings could not be written.' })
+    const row = () => screen.getByRole('switch', { name: 'Name each run' })
+    fireEvent.click(row())
+    expect((await screen.findByRole('alert')).textContent).toBe('The settings could not be written.')
+    expect([checked(row()), screen.queryByRole('status')]).toEqual([true, null])
   })
 })

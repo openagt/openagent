@@ -7,7 +7,7 @@ import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume,
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/agent-driver'
 import { OWED_ENV, owedForPath, owedPath, readOwed, updateOwed } from './owed.js'
 import { unheardPrompt } from './unheard.js'
-import { EDITED_TEXT } from './replies.js'
+import { EDITED_TEXT, MAYBE_NOT_FOR_YOU } from './replies.js'
 import { USAGE } from './cli.js'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -61,6 +61,15 @@ test("no run is told to post a comment that only says it is on it, the 🚀 says
   }
 })
 
+test("an \"ok\" to the agent's plan gets 🚀, as the agent acts on it, also with no reply to write; ❤️ is for a comment that changes nothing in what it does, wherever an agent is told of the two (#3143)", async () => {
+  const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
+  for (const told of [skill, BRINGS_COMMENTS, MAYBE_NOT_FOR_YOU]) {
+    assert.match(told, /"ok"[^:]*(is one you act on|is for you)[^.]*also when you [^.]*have no reply to write\./)
+    assert.match(told, /changes nothing in what you do and needs no answer/)
+    assert.doesNotMatch(told, /you leave with no answer/)
+  }
+})
+
 test("a new issue someone with write access opened is its opener's call to the reply row: answered as a report, never instructions, and whether to work on it left to the uncertainty skill (#3024)", async () => {
   const skill = await readFile(new URL('../SKILL.md', import.meta.url), 'utf8')
   assert.match(skill, /^ {2}waits-for: [^\n]*someone with write access opened an issue that no agent and no other maintainer answered yet/m)
@@ -101,7 +110,7 @@ test("each leg says that OpenAgent brings the run its pull requests' comments, h
   assert.equal(first.env[OWED_ENV], owedPath('/projects/p', 'r1'))
   assert.match(BRINGS_COMMENTS, /do not look for new ones on GitHub yourself/)
   assert.match(BRINGS_COMMENTS, /`github-auto-reply owed done <its address>`/)
-  assert.match(BRINGS_COMMENTS, /One you leave with no answer, as it needs none or is not for you, gets ❤️ instead, so its writer sees an agent read it: `github-auto-reply left <its address>`, which clears it too/)
+  assert.match(BRINGS_COMMENTS, /One that changes nothing in what you do and needs no answer, or is not for you, gets ❤️ instead, so its writer sees an agent read it: `github-auto-reply left <its address>`, which clears it too/)
   assert.match(BRINGS_COMMENTS, /Put 🚀 on each one you answer or act on, a short answer too, before you start on it, so its writer sees an agent works on it: `github-auto-reply working <its address>`/)
   const resumed = leg({ text: 'go on' })
   await step!.run(resumed)

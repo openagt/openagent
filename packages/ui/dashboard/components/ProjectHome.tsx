@@ -21,7 +21,7 @@ import { useIsMobile } from '../lib/use-mobile.js'
 // and what would stop a run stands between the question and the box, lifting the question, never over
 // it (a new user's "Connect GitHub" hid "What should we build…"); on a phone the box is at the
 // bottom, in the thumb's reach, and the question in the middle of the room over it. What waits on
-// the person is not here: it is the sidebar's "Waiting on human" and the Overview. Starting a run
+// the person is not here: it is the Overview's "Waiting on human". Starting a run
 // carries the box to its place on the run's page (StartAgentForm). The project's Docs are not here:
 // they are the Docs pane (Panes), on this page as on an agent's.
 export function ProjectHome({

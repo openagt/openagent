@@ -382,6 +382,25 @@ export interface UiUsageLineProps {
   Bar: ComponentType<{ offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }>
 }
 
+// TODO/soon: remove
+/**
+ * What the sidebar's list of sessions is given (`app.sessions`): which session is open, the one just
+ * started, and where a row goes. The sessions themselves are the shell's read (`useSessions` of
+ * `@openagt/ui/module`), the same list a page of them draws.
+ */
+export interface UiSessionsProps {
+  /** The session whose page is shown, with the project it is in; none on any other page. */
+  open: { projectId: string; agentId: string } | null
+  /** The session just started, until its own row is in the list: what it was asked, the project it is in by its name, and whether its page is the one shown. */
+  starting: { projectId: string; agentId: string; intent: string; projectName?: string; open: boolean } | null
+  /** The address of a session's page: a row is a link, which also opens in a new tab. */
+  hrefOf(projectId: string, agentId: string): string
+  /** Open a session's page. */
+  onOpen(projectId: string, agentId: string): void
+  /** A session was deleted from its row. */
+  onDeleted(projectId: string, agentId: string): void
+}
+
 /** What the rail's "Add a project" press is given: what to do with the project it added. */
 export interface UiSidebarProjectProps {
   /** A repo was made a project: show it, by its id. */
@@ -502,6 +521,12 @@ export interface ViewPlaces {
     }
     props: UiPageProps
   }
+  /**
+   * The list of sessions in the sidebar, under its pages: the sessions of the project picked, where
+   * the module is on there, or with none picked every project's and those with no project. The first
+   * module's; with none, the sidebar lists no session.
+   */
+  'app.sessions': { entry: { id: string }; props: UiSessionsProps }
   /** Drawn over every page, for as long as the dashboard is open: a module of the computer's, such as the browser's notifier. */
   'app.overlay': { entry: { id: string }; props: Record<string, never> }
   /**

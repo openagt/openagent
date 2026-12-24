@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Plus } from 'lucide-react'
+import { Github, Plus } from 'lucide-react'
 import {
   MenuTick,
   DropdownMenuGroup,
@@ -9,6 +9,7 @@ import {
   NO_PROJECT,
   PackageLogo,
   SetupLine,
+  SetupLoading,
   SetupPress,
   SetupSaid,
   useModuleHost,
@@ -21,7 +22,8 @@ import { useAddAccount } from './AddAccount.js'
 import { server, useAccounts, type AccountsRead } from './calls.js'
 
 // The GitHub account a session pushes and opens its pull request with, a line of the gear's menu
-// under the message box (`composer.control` at `setup`). Drawn where the project is on GitHub, and
+// under the message box (`composer.control` at `setup`). Loading until it is known whether the
+// project is on GitHub, then drawn where it is, and
 // for a session with no project, which may reach GitHub all the same: a clone, a new repository,
 // the person's pull requests.
 //
@@ -45,11 +47,21 @@ function inForce({ accounts }: AccountsRead, login: string | undefined): string 
 
 export function AccountControl(props: UiComposerControlProps) {
   const host = useModuleHost()
-  const { accounts, reload } = useAccounts()
+  const { accounts, failing, reload } = useAccounts()
   // Whether the box's project is on GitHub: a session with no project may reach it too.
-  const where = usePolled(() => server(host).where(props.projectId ?? NO_PROJECT, {}), undefined, 60_000, [props.projectId], { remember: `github:where:${props.projectId ?? ''}` }).value
-  const shown = where?.github === true && accounts !== undefined
-  if (!shown) return <Silent say={props.say} />
+  const { value: where, failing: whereFailing } = usePolled(() => server(host).where(props.projectId ?? NO_PROJECT, {}), undefined, 60_000, [props.projectId], { remember: `github:where:${props.projectId ?? ''}` })
+  // What a session starts with is its record's: only a pick is over its profile's, once that is read.
+  const known = props.in === 'session' || props.defaults !== undefined
+  if (where?.github !== true || accounts === undefined || !known) {
+    const loading = where === undefined ? !whereFailing : where.github && (accounts !== undefined || !failing)
+    return (
+      <>
+        <Silent say={props.say} />
+        {/* Before its logo and its name are read. */}
+        {loading && <SetupLoading icon={<Github aria-hidden />} label="GitHub account" />}
+      </>
+    )
+  }
   if (props.in === 'session') return <SessionAccount accounts={accounts} account={props.options.github?.account} say={props.say} />
   return <PickedAccount {...props} accounts={accounts} onAdded={reload} />
 }
@@ -84,9 +96,7 @@ function PickedAccount({ in: box, accounts: read, options, defaults: under, onCh
   const account = editor ? (own ?? unpicked) : own !== undefined ? inForce(read, own) : unpicked
   const label = `${read.name} account`
   const said = account !== undefined ? `@${account}` : read.installed ? `no ${read.name} account` : `${read.tool} not installed`
-  const known = under !== undefined
-  useEffect(() => say(known ? { words: said, ...(account === undefined ? { warn: true } : {}) } : undefined), [say, said, account, known])
-  if (!known) return null
+  useEffect(() => say({ words: said, ...(account === undefined ? { warn: true } : {}) }), [say, said, account])
   if (account === undefined) {
     return (
       <>

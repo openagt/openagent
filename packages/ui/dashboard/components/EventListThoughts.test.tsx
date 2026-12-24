@@ -25,7 +25,7 @@ test('each thought is a step of its run where it was thought, among the calls ar
   // Off: no thought anywhere, and the two commands are one line (a chat with no coding agent's words for its calls says them as tools).
   expect(screen.getByRole('button', { name: 'Used 2 tools' })).toBeTruthy()
   expect(container.textContent).not.toContain('mktemp -d')
-  act(() => updatePreferences({ showThinking: true }))
+  act(() => void updatePreferences({ showThinking: true }))
   // On: still that one line, the thoughts inside it.
   expect(screen.queryByRole('button', { name: 'Thought' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Used 2 tools' }))
@@ -34,7 +34,7 @@ test('each thought is a step of its run where it was thought, among the calls ar
   expect(screen.getAllByRole('button', { name: 'Thought' }).map(row => row.firstElementChild!.nextElementSibling!.textContent)).toEqual(['First the folder, then the loop.', 'Now the table.'])
   fireEvent.click(screen.getAllByRole('button', { name: 'Thought' })[0]!)
   expect(screen.getByText(/More of it\./)).toBeTruthy()
-  act(() => updatePreferences({ showThinking: false }))
+  act(() => void updatePreferences({ showThinking: false }))
 })
 
 // T3 Code shows a turn the person stopped whole: its last words are no answer.
@@ -75,7 +75,7 @@ test('thoughts with no call yet are a row of the chat; opened, the row says "Tho
   // The command is going on: the chat's last row says it, and the thought before it is all of its run.
   const { container } = render(<EventList events={[driver({ type: 'start', prompt: 'go' }), { ...driver({ type: 'thought', text: 'Only the folder first.' }), at }, driver({ type: 'action', label: 'Bash', detail: 'ls', id: 'l1' })]} working stick={false} />)
   expect(screen.queryByRole('button', { name: 'Thought' })).toBeNull()
-  act(() => updatePreferences({ showThinking: true }))
+  act(() => void updatePreferences({ showThinking: true }))
   const row = screen.getByRole('button', { name: 'Thought' })
   const words = row.querySelector('.truncate')!
   expect(words.textContent).toBe('Only the folder first.')
@@ -85,5 +85,5 @@ test('thoughts with no call yet are a row of the chat; opened, the row says "Tho
   fireEvent.click(row)
   expect(words.textContent).toBe('Thought')
   expect(container.textContent!.split('Only the folder first.')).toHaveLength(2)
-  act(() => updatePreferences({ showThinking: false }))
+  act(() => void updatePreferences({ showThinking: false }))
 })

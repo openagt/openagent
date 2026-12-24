@@ -37,7 +37,7 @@ describe('preferences', () => {
 
     const { result } = renderHook(() => usePreferences())
     // The load is in flight; the person turns the agent's thinking on before it resolves.
-    act(() => updatePreferences({ showThinking: true }))
+    act(() => void updatePreferences({ showThinking: true }))
     expect(result.current.showThinking).toBe(true)
 
     // The load now resolves with the server's pre-toggle value; the toggle must win.
@@ -79,7 +79,7 @@ describe('preferences', () => {
 
     renderHook(() => usePreferences())
     await flush()
-    act(() => updatePreferences({ showThinking: true }))
+    act(() => void updatePreferences({ showThinking: true }))
 
     // Not `{ theme: 'dark', showThinking: true }`: sending the whole cached object is how a tab
     // opened before someone else changed the theme wrote the old theme back over it.
@@ -94,7 +94,7 @@ describe('preferences', () => {
 
     const { result } = renderHook(() => usePreferences())
     await flush()
-    act(() => updatePreferences({ showThinking: true }))
+    act(() => void updatePreferences({ showThinking: true }))
     await flush()
 
     expect(result.current).toEqual({ theme: 'light', showThinking: true })
@@ -110,8 +110,8 @@ describe('preferences', () => {
 
     const { result } = renderHook(() => usePreferences())
     await flush()
-    act(() => updatePreferences({ theme: 'dark' }))
-    act(() => updatePreferences({ theme: 'light' }))
+    act(() => void updatePreferences({ theme: 'dark' }))
+    act(() => void updatePreferences({ theme: 'light' }))
     await flush()
     expect(result.current.theme).toBe('light')
 
@@ -131,7 +131,7 @@ describe('preferences', () => {
 
     const { result } = renderHook(() => usePreferences())
     await flush()
-    act(() => updatePreferences({ theme: 'light' }))
+    act(() => void updatePreferences({ theme: 'light' }))
     await flush()
 
     expect(result.current.theme).toBe('light')
@@ -159,7 +159,7 @@ describe('preferences', () => {
 
     const { result } = renderHook(() => usePreferences())
     await flush()
-    act(() => updatePreferences({ theme: 'light' }))
+    act(() => void updatePreferences({ theme: 'light' }))
     // The read fires while the write is still out, and answers with the pre-write value.
     refreshPreferences()
     await flush()

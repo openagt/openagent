@@ -113,8 +113,8 @@ type Listed = RunCard & { person?: string }
 
 /**
  * A project's runs on this host, newest first, each as it stands: the ones with a folder, their
- * live card over their record, and the recorded ones. A record of a run another host ran (a GitHub
- * Actions runner, a cloud session) is that host's to list.
+ * live card over their record, and the recorded ones. A record of a run another host ran (a CI
+ * runner) is that host's to list.
  */
 export async function listedRuns(dir: string, project: string | undefined, wanted: RunsWanted, deps: RunReadsDeps): Promise<RunSummary[]> {
   const ids = wanted.ids ? new Set(wanted.ids) : undefined

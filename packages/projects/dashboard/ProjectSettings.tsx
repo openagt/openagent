@@ -11,6 +11,7 @@ import {
   MenuMark,
   PICKER_SEARCH_CLASS,
   projectsChanged,
+  SavedMark,
   ScrollArea,
   Section,
   SettingsItem,
@@ -25,7 +26,9 @@ import {
   usePopupPosition,
   useProjectColor,
   useProjects,
+  useSaved,
   type ProjectSummary,
+  type SaveOutcome,
   type UiSettingsProps,
 } from '@openagt/ui/module'
 import { RemoveProjectDialog } from './RemoveProjectDialog.js'
@@ -41,7 +44,7 @@ import { REPOS_SHOWN, useWhere } from './ProjectPicker.js'
 // name, in place of its repository's; its mark, a colour or a picture of theirs; and its repos
 // (Rom: "1 project can have multiple repos"): the project's own folder first, where the agent
 // starts, then the repos added beside it, a copy of each in every session of the project, as a
-// repo ticked under the launcher's box. Each change is saved as it is made, and the shell's list
+// repo ticked under the launcher's box. Each change is saved as it is made, which its row then says, and the shell's list
 // of projects is read again, so the sidebar shows it at once. On a machine shared by a team only
 // an owner changes it; a teammate sees it.
 
@@ -211,12 +214,15 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const project = { ...listed, ...saved }
   const [typed, setTyped] = useState<string | undefined>()
   const naming = useAction()
+  const named = useSaved()
   const [typedDescription, setTypedDescription] = useState<string | undefined>()
   const describing = useAction()
+  const described = useSaved()
   // What the Projects card says with no description written: the project's README, shown as the field's placeholder.
   const read = useLoaded(() => readAbout(host, [listed.id]).then(answer => answer.about[listed.id], () => undefined), undefined, [listed.id])
   const marking = useAction()
   const finding = useAction()
+  const marked = useSaved()
   // Where the picture "Automatically find" put came from, said under the row; gone with the next change of it.
   const [found, setFound] = useState<string | undefined>()
   const listing = useAction()
@@ -227,7 +233,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
   const color = useProjectColor(project)
 
   /** Save the change `make` gives, and show it at once: the shell reads its list again behind it. */
-  const saveMade = async (action: ReturnType<typeof useAction>, make: () => Promise<{ change: ProjectIdentity; shown: Saved } | { ok: false; error: string }>, fallback: string): Promise<boolean> => {
+  const saveMade = async (action: ReturnType<typeof useAction>, make: () => Promise<{ change: ProjectIdentity; shown: Saved } | { ok: false; error: string }>, fallback: string): Promise<SaveOutcome> => {
     let shown: Saved = {}
     const outcome = await action.run(async () => {
       const made = await make()
@@ -235,47 +241,49 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
       shown = made.shown
       return changeIdentity(host, listed.id, made.change)
     }, fallback)
-    if (!outcome.ok) return false
+    if (!outcome.ok) return outcome
     setSaved(was => ({ ...was, ...shown }))
     projectsChanged({ changed: listed.id })
-    return true
+    return outcome
   }
   const save = (action: ReturnType<typeof useAction>, change: ProjectIdentity, shown: Saved, fallback: string) => saveMade(action, async () => ({ change, shown }), fallback)
   const label = typed ?? project.label ?? ''
   const changedName = label.trim() !== (project.label ?? '')
   const saveName = () =>
-    void save(naming, { label: label.trim() || null }, { label: label.trim() || undefined }, 'Could not save the name.').then(ok => {
+    void named.confirm(save(naming, { label: label.trim() || null }, { label: label.trim() || undefined }, 'Could not save the name.')).then(({ ok }) => {
       if (ok) setTyped(undefined)
     })
   const description = typedDescription ?? project.description ?? ''
   const changedDescription = description.trim() !== (project.description ?? '')
   const saveDescription = () =>
-    void save(describing, { description: description.trim() || null }, { description: description.trim() || undefined }, 'Could not save the description.').then(ok => {
+    void described.confirm(save(describing, { description: description.trim() || null }, { description: description.trim() || undefined }, 'Could not save the description.')).then(({ ok }) => {
       if (ok) setTypedDescription(undefined)
     })
-  const pickColor = (picked: ProjectColor) => void save(marking, { color: picked }, { color: picked }, 'Could not save the colour.')
+  const pickColor = (picked: ProjectColor) => void marked.confirm(save(marking, { color: picked }, { color: picked }, 'Could not save the colour.'))
   const upload = async (picked: File | undefined) => {
     if (!picked) return
     setFound(undefined)
-    await saveMade(
-      marking,
-      async () => {
-        const logo = await pictureOf(picked).catch(() => undefined)
-        return logo === undefined ? { ok: false, error: 'That file is no picture this browser can read.' } : { change: { logo }, shown: { logo } }
-      },
-      'Could not save the picture.',
+    await marked.confirm(
+      saveMade(
+        marking,
+        async () => {
+          const logo = await pictureOf(picked).catch(() => undefined)
+          return logo === undefined ? { ok: false, error: 'That file is no picture this browser can read.' } : { change: { logo }, shown: { logo } }
+        },
+        'Could not save the picture.',
+      ),
     )
   }
   const removePicture = () => {
     setFound(undefined)
-    void save(marking, { logo: null }, { logo: undefined }, 'Could not remove the picture.')
+    void marked.confirm(save(marking, { logo: null }, { logo: undefined }, 'Could not remove the picture.'))
   }
   // The app's own icon in the project's folder, else its GitHub owner's picture (Rom's name, 12-02).
   const find = () => {
     setFound(undefined)
     marking.reset()
     let from: string | undefined
-    void saveMade(
+    const put = saveMade(
       finding,
       async () => {
         const picture = await firstPicture((await findPictures(host, listed.id)).pictures)
@@ -284,7 +292,8 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         return { change: { logo: picture.logo }, shown: { logo: picture.logo } }
       },
       'Could not find a picture.',
-    ).then(ok => ok && setFound(from))
+    )
+    void marked.confirm(put).then(({ ok }) => ok && setFound(from))
   }
   const pictureBusy = marking.busy || finding.busy
   const repos = project.repos ?? []
@@ -308,6 +317,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         <SettingsRow
           label="Name"
           labelFor="project-name"
+          saved={named.saved}
           description={project.label ? `Shown in place of ${project.name}, its repository’s name.` : 'Its repository’s name for now. Type another to show that instead.'}
           control={
             <div className="flex items-center gap-2">
@@ -320,6 +330,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                 onChange={event => {
                   setTyped(event.target.value)
                   naming.reset()
+                  named.reset()
                 }}
                 className="w-60 max-md:flex-1"
               />
@@ -340,6 +351,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
         <SettingsRow
           label="Description"
           labelFor="project-description"
+          saved={described.saved}
           description={
             project.description
               ? 'What the project is, on the Overview’s Projects card.'
@@ -360,6 +372,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                 onChange={event => {
                   setTypedDescription(event.target.value)
                   describing.reset()
+                  described.reset()
                 }}
                 className="flex-1"
               />
@@ -377,7 +390,8 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
           description={project.logo ? 'Its picture. Remove it for its first letters on a colour again.' : 'Its first letters on a colour, or a picture.'}
           stacked
           control={
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            // As wide as what it holds, so the mark stands under it, not at the page's right.
+            <div className="relative flex w-fit flex-wrap items-center gap-x-4 gap-y-3">
               {/* A picture is drawn alone (the rail's mark): its colour is kept for its letters, and picked again once it is removed. */}
               {!project.logo && (
               <div role="radiogroup" aria-label="Logo colour" className="flex items-center gap-1.5">
@@ -411,6 +425,7 @@ function ProjectIdentityForm({ project: listed }: { project: ProjectSummary }) {
                   </Button>
                 )}
               </div>
+              {marked.saved && <SavedMark under />}
             </div>
           }
         />

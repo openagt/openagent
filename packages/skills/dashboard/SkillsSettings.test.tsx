@@ -98,6 +98,7 @@ describe('the installed skills', () => {
     const call = render({ installed: [STYLE] })
     fireEvent.click(await screen.findByRole('switch', { name: 'human-parsable: every agent gets it by default' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'switchSkill', { name: 'human-parsable', on: false }))
+    expect(await screen.findByText('Saved')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Update' }))
     await waitFor(() => expect(call).toHaveBeenCalledWith('session', 'updateSkill', { name: 'human-parsable' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))

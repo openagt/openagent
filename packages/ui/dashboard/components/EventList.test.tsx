@@ -315,13 +315,13 @@ describe('EventList tool calls', () => {
   })
 
   test('for a person who turned the thinking off in Settings, a thought is no row and shows nowhere', () => {
-    act(() => updatePreferences({ showThinking: false }))
+    act(() => void updatePreferences({ showThinking: false }))
     render(<EventList events={[prompt, thought('plan it'), call('Bash', 'ls'), said('Done.'), thought('all good'), said('Bye.')]} stick={false} />)
     expect(screen.queryByText(/Thinking|Thought|plan it|all good/)).toBeNull()
     expect(ids()).toEqual(['turn:1', '1', '3', '5'])
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
     expect(screen.queryByText('plan it')).toBeNull()
-    act(() => updatePreferences({ showThinking: true }))
+    act(() => void updatePreferences({ showThinking: true }))
   })
 
   test('the turn that ended closes with a footer: the reply copied, and when it was said', async () => {
@@ -392,10 +392,10 @@ describe('EventList tool calls', () => {
     expect(live()).toBe('Now the docs.')
     expect(screen.getByRole('button', { name: 'Ran ls' })).toBeTruthy()
     // For a person who turned the thinking off, it is the plain "Thinking" it was.
-    act(() => updatePreferences({ showThinking: false }))
+    act(() => void updatePreferences({ showThinking: false }))
     rerender(<EventList events={[prompt, thinking]} thinking="Now the docs." working stick={false} />)
     expect(live()).toBe('Thinking')
-    act(() => updatePreferences({ showThinking: true }))
+    act(() => void updatePreferences({ showThinking: true }))
   })
 
   test('the tokens a turn wrote are no row and no words of the last row', () => {

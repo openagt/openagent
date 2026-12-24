@@ -12,6 +12,7 @@ import {
   MiddleCut,
   ModuleHostContext,
   ScrollArea,
+  SetupLoading,
   SetupRow,
   Tooltip,
   TooltipContent,
@@ -398,6 +399,6 @@ export function ReposControl({ in: box, projectId, options, defaults, recorded, 
   const own = projects.find(project => project.id === projectId)
   // A session's are its record's, its profile's among them since it started.
   const under = box === 'session' ? undefined : defaults
-  if (box !== 'session' && defaults === undefined) return null
+  if (box !== 'session' && defaults === undefined) return <SetupLoading icon={<FolderGit2 aria-hidden />} label="Repos" />
   return <ReposMenu picked={reposIn({ options, ...(under !== undefined ? { defaults: under } : {}) }, own?.path)} projects={projects} busy={busy} kept={kept} onChange={picked => onChange(withRepos(options, picked, under))} without={own?.path} project={own ? folderName(own.path) : undefined} />
 }

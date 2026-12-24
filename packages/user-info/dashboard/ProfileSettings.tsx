@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Avatar, Button, cn, Input, personChanged, SettingsRow, SettingsSection, useAction, useModuleHost, usePerson } from '@openagt/ui/module'
+import { Avatar, Button, cn, Input, personChanged, SettingsRow, SettingsSection, useAction, useModuleHost, usePerson, useSaved } from '@openagt/ui/module'
 import { copyFromGitHub, removePicture, saveName } from './calls.js'
 
 /**
@@ -19,8 +19,8 @@ export function ProfileSettings() {
   const removing = useAction()
   // What the last Sync did, said once it is done: a press that changed nothing still answers.
   const [synced, setSynced] = useState<string | undefined>()
-  // The name just saved, said until it is typed into again.
-  const [savedName, setSavedName] = useState(false)
+  const savedName = useSaved()
+  const savedPicture = useSaved()
   if (!person) return null
   // On a machine shared by a team: who signed in, as GitHub says, refreshed at each sign-in. Nothing to type here.
   if (person.team)
@@ -41,10 +41,7 @@ export function ProfileSettings() {
     personChanged()
   }
   const save = () =>
-    void saving.run(() => saveName(host, name), 'Could not save your name.').then(async outcome => {
-      await done(outcome)
-      setSavedName(outcome.ok)
-    })
+    void savedName.confirm(saving.run(() => saveName(host, name), 'Could not save your name.')).then(done)
   const sync = () => {
     setSynced(undefined)
     void syncing.run(() => copyFromGitHub(host, github), 'Could not read that GitHub profile.').then(async outcome => {
@@ -52,7 +49,7 @@ export function ProfileSettings() {
       if (outcome.ok) setSynced(outcome.value.changed ? `Name and picture copied from @${outcome.value.login}.` : `Already up to date with @${outcome.value.login}.`)
     })
   }
-  const remove = () => void removing.run(() => removePicture(host), 'Could not remove the picture.').then(done)
+  const remove = () => void savedPicture.confirm(removing.run(() => removePicture(host), 'Could not remove the picture.')).then(done)
   const changedName = name.trim() !== '' && (name.trim() !== person.name || !person.own)
   const nothingToSave = saving.busy || !changedName
 
@@ -67,6 +64,7 @@ export function ProfileSettings() {
         <SettingsRow
           label="Name"
           labelFor="profile-name"
+          saved={savedName.saved}
           description={person.own ? 'At the foot of the sidebar, and what the servers you join call you.' : 'Your git name for now. Save it, or type another, to keep one of your own.'}
           control={
             <div className="flex items-center gap-2">
@@ -77,7 +75,7 @@ export function ProfileSettings() {
                 onChange={event => {
                   setName(event.target.value)
                   saving.reset()
-                  setSavedName(false)
+                  savedName.reset()
                 }}
                 className="w-60 max-md:flex-1"
               />
@@ -89,15 +87,11 @@ export function ProfileSettings() {
           }
         />
         {saving.error && <p className="mt-2 text-xs text-danger">{saving.error}</p>}
-        {savedName && (
-          <p role="status" className="mt-2 text-xs text-muted-foreground">
-            Saved.
-          </p>
-        )}
       </form>
       <div>
         <SettingsRow
           label="Picture"
+          saved={savedPicture.saved}
           description={person.avatar ? (person.login ? `From @${person.login} on GitHub.` : 'Yours.') : 'None: your initials.'}
           control={
             <div className="flex items-center gap-2">

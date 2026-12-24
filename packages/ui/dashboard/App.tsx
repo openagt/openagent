@@ -5,7 +5,7 @@ import { onProjectFiles, onWaiting } from './rpc/reads.js'
 import { sendStart } from './rpc/control.js'
 import { onPlugins, type Plugins } from './rpc/plugins.js'
 import { onProjects } from './rpc/projects.js'
-import { AgentHistory, type PageEntry, type Peek } from './components/AgentHistory.js'
+import { AgentHistory, type PageEntry, type Peek, type StartedSession } from './components/AgentHistory.js'
 import { SidebarProvider } from './components/ui/sidebar.js'
 import { setSidebarHidden, useSidebarHidden, useSidebarWidth } from './lib/sidebar-width.js'
 import { ProjectHome, ProjectHomeShape } from './components/ProjectHome.js'
@@ -41,7 +41,7 @@ import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
 import { useAgents, useRecentAgents } from './lib/use-agents.js'
 import { usePinnedRuns } from './lib/pinned-runs.js'
-import { LOG_PAGE } from './lib/log-shown.js'
+import { SessionsContext, sessionsOf, type SessionsRead } from './lib/sessions.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
@@ -68,6 +68,9 @@ import { JumpPalette } from './components/JumpPalette.js'
 
 /** The projects' rail beside the sidebar's column (ProjectRail), in pixels: the sidebar is the column's width and this. */
 const RAIL_WIDTH = 64
+
+/** How many of the newest sessions are read before a list of them is scrolled. */
+const SESSIONS_READ = 50
 
 /** Stable, so `files` keeps one identity while no project is selected. */
 const EMPTY_FILES: string[] = []
@@ -296,7 +299,7 @@ export function App() {
   )
 
   // The cross-project "needs you" queue (#632): open PRs to review, questions to answer, work left
-  // on this machine. Polled here in the shell so the sidebar's badge and its "Waiting on human" and the
+  // on this machine. Polled here in the shell so the sidebar's badge, the marks of its sessions and the
   // Overview card share one poll. Read again the moment a run changes, as the sidebar
   // is, and every five seconds for what no run tells (a pull request on the git host, read no more
   // often for it, its listing being cached); while the daemon tells of every change, every fifteen:
@@ -349,18 +352,23 @@ export function App() {
   // The shared sidebar's recents when all projects show (#shared-shell): the rail pools every
   // project's sessions here.
   const allShow = scope === null && !scopePending
-  // A page more than the Log shows, so the next rows are there as it is scrolled to its end; the pinned ones are not in the Log.
+  // As many as the lists of sessions ask for as they are scrolled, the sidebar's and the page's each its own; the pinned ones over that.
   const pinnedRuns = usePinnedRuns()
-  const [recentShown, setRecentShown] = useState(LOG_PAGE)
-  const { recentAgents, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, recentShown + LOG_PAGE + pinnedRuns.length, pinnedRuns)
-  // What the rail lists, less the sessions deleted here, which a list read before still has: a pinned one, its pin gone, was seen in the Log until the next read.
-  const columnAgents = column === agentsOf ? agents : peekAgents
-  const railAgents = useMemo(() => (deletedRuns.size === 0 ? columnAgents : columnAgents.filter(agent => !deletedRuns.has(agent.id))), [columnAgents, deletedRuns])
-  const railRecents = useMemo(() => (deletedRuns.size === 0 ? recentAgents : recentAgents.filter(({ agent }) => !deletedRuns.has(agent.id))), [recentAgents, deletedRuns])
+  const [columnTo, readColumnTo] = useState(0)
+  const [pageTo, readPageTo] = useState(0)
+  const { recentAgents, reach, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, Math.max(SESSIONS_READ, columnTo, pageTo) + pinnedRuns.length, pinnedRuns)
+  // The sessions of the page, and of the sidebar's column, whose project may be another while it is out over the page. Both
+  // less the sessions deleted here, which a list read before still has: a pinned one, its pin gone, was seen in the Log until the next read.
+  const sessionsIn = (within: string | null, readTo: (count: number) => void): SessionsRead => {
+    const own = within === agentsOf ? { agents, state: agentsState } : { agents: peekAgents, state: peekState }
+    const read = within === null ? { sessions: recentAgents, state: recentState, reach } : { sessions: sessionsOf(within, labels.get(within) ?? '', own.agents), state: own.state, reach: Infinity }
+    return { ...read, projectId: within, sessions: deletedRuns.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !deletedRuns.has(agent.id)), readTo }
+  }
+  const pageSessions = useMemo(() => sessionsIn(scope, readPageTo), [scope, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
+  const columnSessions = useMemo(() => sessionsIn(column, readColumnTo), [column, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
   // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
-  // A session listed under the picked project is the sessions' own.
   const pageRuns = useMemo(
-    () => [...(agentsOf !== null ? agents.map(agent => (agent.under ? { projectId: SESSIONS_ID, projectName: '', agent } : { projectId: agentsOf, projectName: labels.get(agentsOf) ?? '', agent })) : []), ...recentAgents],
+    () => [...(agentsOf !== null ? sessionsOf(agentsOf, labels.get(agentsOf) ?? '', agents) : []), ...recentAgents],
     [agents, agentsOf, recentAgents, labels],
   )
 
@@ -382,6 +390,10 @@ export function App() {
     reload()
     reloadRecent()
   }
+
+  // The run just started, as the sidebar's list stands in for it: none for a run goes on with (its tick is the last start's).
+  const startedSession: StartedSession | null =
+    agentStart.tick > 0 && agentStart.id !== null && agentStart.projectId !== null ? { tick: agentStart.tick, intent: agentStart.intent, id: agentStart.id, projectId: agentStart.projectId, projectName: labels.get(agentStart.projectId) } : null
 
   /** The same, for the surfaces that start an agent inside the selected project. */
   const onAgentStarted = (intent: string, startedId: string, runsOn?: string, picks?: StartPicks) => agentStarted(projectId, intent, startedId, runsOn, picks)
@@ -805,6 +817,7 @@ export function App() {
     // all, so the link actions they offer reach any page that shows a link.
     <ModulesContext.Provider value={modules}>
     <WaitingContext.Provider value={waitingShown}>
+    <SessionsContext.Provider value={pageSessions}>
     <HostServicesContext.Provider value={hostServices}>
     <OpenProjectContext.Provider value={projectId}>
     <ProjectLabelsContext.Provider value={labels}>
@@ -880,24 +893,17 @@ export function App() {
           scope={column}
           picked={scope}
           scopePending={scopePending}
-          listLoaded={(column === null ? recentState : column === agentsOf ? agentsState : peekState) === 'fresh'}
           onScope={selectScope}
           onProjectAdded={openProject}
           homeHref={columnHref({ projectId: null, agentId: null })}
-          agents={railAgents}
+          sessions={columnSessions}
           selectedAgentId={elsewhere ? null : agentId}
           // A row of the column's list opens in that project, whichever page is showing.
-          onSelect={id => columnGo({ projectId: column ?? projectId, agentId: id })}
-          recentAgents={railRecents}
-          onSelectRecent={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
+          onOpenSession={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
           onDeleted={sessionDeleted}
-          onRecentShown={setRecentShown}
           projects={projects}
           onNewAgentInProject={newAgentInProject}
-          startTick={agentStart.tick}
-          startIntent={agentStart.intent}
-          startId={agentStart.id}
-          startProjectName={agentStart.projectId !== null ? labels.get(agentStart.projectId) : undefined}
+          started={startedSession}
           onDashboard={() => columnGo({ projectId: null, agentId: null })}
           onSettings={showSettings}
           // Settings' list in the column: Settings shown, and no project's column out over it; or its own out, from the gear.
@@ -1003,6 +1009,7 @@ export function App() {
     </ProjectLabelsContext.Provider>
     </OpenProjectContext.Provider>
     </HostServicesContext.Provider>
+    </SessionsContext.Provider>
     </WaitingContext.Provider>
     </ModulesContext.Provider>
   )
