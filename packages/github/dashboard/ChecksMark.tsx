@@ -10,8 +10,7 @@ import { server } from './calls.js'
 // all passed, a green check in a circle; one failed, a red x in one. No checks, no mark. Its hover
 // lists each check, how it stands and for how long, and a link to them on GitHub, which a click
 // on the mark opens too. With one failed, only the failed ones, how many passed, and who fixes it:
-// `/reply`, which hands a red check of the agent's own request to it by itself, else a press that
-// asks the session to, never while it works. A request that conflicts with the branch it goes into
+// a press that asks the session to, never while it works. A request that conflicts with the branch it goes into
 // (his pick A of the mock, 12-11): an amber circle with "!", which wins over its checks' mark (the
 // worst problem wins: conflict, failed, running, passed), its hover saying the conflict above them;
 // it is fixed as a red check is.
@@ -156,7 +155,7 @@ export function ChecksCard({ projectId, agentId, working, pr, sum }: UiPrChecksP
         })}
       </ul>
       {failed && (passed > 0 || going > 0) && <p className="text-xs text-muted-foreground">{[...(passed > 0 ? [`${passed} passed`] : []), ...(going > 0 ? [`${going} still running`] : [])].join(' · ')}</p>}
-      {(failed || conflict) && <FixPart projectId={projectId} agentId={agentId} working={working} url={pr.url} what={conflict && failed ? 'the conflict and the failed check' : conflict ? 'the conflict' : 'the failed check'} />}
+      {(failed || conflict) && <FixPart projectId={projectId} agentId={agentId} working={working} url={pr.url} />}
       <a
         href={failed && failedUrl !== undefined ? failedUrl : conflict ? pr.url : `${pr.url}/checks`}
         target="_blank"
@@ -174,19 +173,17 @@ export function ChecksCard({ projectId, agentId, working, pr, sum }: UiPrChecksP
 const HELP_MS = 3_000
 
 /**
- * Who fixes a conflict or a failed check (`what`). `/reply` on, on the agent's own request: it hands
- * it them by itself, and "Fixing…" once the session works. Else a press that goes on with the session
- * with the conflict and each failed check with the end of its log, in `/reply`'s words; no press
- * while the session works, which says "Fixing…" when the press here is what it works on. Never two fixes at once.
+ * Who fixes a conflict or a failed check: a press that goes on with the session with the
+ * conflict and each failed check with the end of its log; no press while the session works, which
+ * says "Fixing…" when the press here is what it works on. Never two fixes at once.
  */
-function FixPart({ projectId, agentId, working, url, what }: { projectId: string; agentId: string; working: boolean; url: string; what: string }) {
+function FixPart({ projectId, agentId, working, url }: { projectId: string; agentId: string; working: boolean; url: string }) {
   const host = useModuleHost()
   const { value: help, reload } = usePolled(() => server(host).checksHelp(projectId, { agentId, url }), undefined, HELP_MS, [projectId, agentId, url])
   const [pressing, setPressing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   if (help === undefined) return null
-  if (working) return help.reply || help.asked ? <Fixing /> : null
-  if (help.reply) return <p className="text-xs text-muted-foreground">The agent fixes it: /reply hands it {what}.</p>
+  if (working) return help.asked ? <Fixing /> : null
   const press = async () => {
     setPressing(true)
     setError(null)

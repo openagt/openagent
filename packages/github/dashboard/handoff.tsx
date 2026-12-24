@@ -5,8 +5,8 @@ import { server, type Carries, type PrHandoff } from './calls.js'
 // The pull request presses of an ended run's work, in the bar above its message box
 // (`chat.handoff`), for the run's own checkout and for each of its copies of repos (`repo`): Open
 // PR, with a draft under its arrow, the push that brings an open request the newer commits, and
-// its merge, after its fix while it has a conflict or a failed check that nothing hands the agent
-// yet (`/reply` does by itself where it is on). What the branch holds and the presses that keep the work on this machine or publish
+// its merge, after its fix while it has a conflict or a failed check that no press asked the
+// agent to fix yet. What the branch holds and the presses that keep the work on this machine or publish
 // its branch are git-branches'; Open PR comes before its Publish branch, which pushes the same
 // branch without a request.
 //
