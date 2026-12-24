@@ -243,7 +243,7 @@ test('isExpectedHost: only a loopback Host passes (DNS rebinding)', () => {
 })
 
 // The modules' routes (`app.route`, #2394): what a program of another origin calls a module on,
-// a browser extension's calls host-claude-web's bridge.
+// a browser extension's calls, say.
 test("a module's route answers its path and every path below it, after the dashboard's own, while the module is on (#2394)", async () => {
   const bundle = await fakeBundle()
   const answering = (name: string): AppRoute['handle'] => (req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end(`${name} ${req.url}`)
