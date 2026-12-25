@@ -113,12 +113,12 @@ interface Recents {
  * just started (`started`) is read every second until its row and its name are in, as a project's
  * own list reads it: the name is the first thing a person waits on. Only for a run just started:
  * one that never shows in that list is not read for again each time the list is shown. The `limit`
- * last prompted are read, every one at work and the ones the person pinned (`pinned`, by id); what was read stays while more are.
+ * last prompted are read, every one at work or waiting on an answer, and the `kept` ones, by id (pinned, or their work waiting on the person); what was read stays while more are.
  * `reach`: how many of the last prompted are in; Infinity once every one is.
  */
-export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }, limit: number, pinned: readonly string[]): { recentAgents: RecentAgent[]; reach: number; reload: () => Promise<void>; state: ReadState } {
+export function useRecentAgents(shown: boolean, started: { id: string | null; projectId: string | null; at: number }, limit: number, kept: readonly string[]): { recentAgents: RecentAgent[]; reach: number; reload: () => Promise<void>; state: ReadState } {
   const [pace, waitFor] = useStartPace(1000, useRunsPace(10_000))
-  const { value: read, reload, state } = usePolled<Recents>(shown ? () => onRecentAgents(limit, [...pinned]).then(agents => ({ limit, agents })) : null, NO_RECENTS, pace, [shown, limit, pinned.join()], { remember: 'recent-agents-v4', stored: true }, runsAgain(undefined))
+  const { value: read, reload, state } = usePolled<Recents>(shown ? () => onRecentAgents(limit, [...kept]).then(agents => ({ limit, agents })) : null, NO_RECENTS, pace, [shown, limit, kept.join()], { remember: 'recent-agents-v4', stored: true }, runsAgain(undefined))
   const recentAgents = read.agents
   const naming = useNamesRuns()
   const row = started.id === null ? undefined : recentAgents.find(recent => recent.agent.id === started.id && recent.projectId === started.projectId)

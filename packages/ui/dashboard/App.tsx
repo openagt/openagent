@@ -354,9 +354,12 @@ export function App() {
   const allShow = scope === null && !scopePending
   // As many as the lists of sessions ask for as they are scrolled, the sidebar's and the page's each its own; the pinned ones over that.
   const pinnedRuns = usePinnedRuns()
+  // Kept in the list however old: the pinned ones, and every one that waits on the person, so its Waiting has as many as the badge counts.
+  // In one order, whatever the items' own: the list is read anew only when another session waits.
+  const keptRuns = useMemo(() => [...new Set([...pinnedRuns, ...waitingPolled.items.flatMap(item => (item.scope === 'run' && item.run !== undefined ? [item.run] : []))])].sort(), [pinnedRuns, waitingPolled])
   const [columnTo, readColumnTo] = useState(0)
   const [pageTo, readPageTo] = useState(0)
-  const { recentAgents, reach, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, Math.max(SESSIONS_READ, columnTo, pageTo) + pinnedRuns.length, pinnedRuns)
+  const { recentAgents, reach, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, Math.max(SESSIONS_READ, columnTo, pageTo) + pinnedRuns.length, keptRuns)
   // The sessions of the page, and of the sidebar's column, whose project may be another while it is out over the page. Both
   // less the sessions deleted here, which a list read before still has: a pinned one, its pin gone, was seen in the Log until the next read.
   const sessionsIn = (within: string | null, readTo: (count: number) => void): ColumnSessions => {

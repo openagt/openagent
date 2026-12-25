@@ -76,12 +76,12 @@ export interface RecentAgentsDeps {
   agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
   /** The sessions with no project; none when absent. */
   sessions?: () => Promise<AgentMeta[]>
-  /** The runs the person pinned, by id: kept past the cut, however old. */
-  pinned?: readonly string[]
+  /** The runs kept past the cut, by id, however old: the pinned ones, and the ones whose work waits on the person. */
+  kept?: readonly string[]
 }
 
 /**
- * Every project's sessions, and the sessions with no project, pooled and sorted by their last prompt, newest first (the first `limit`, every one at work and every pinned one), so the shared sidebar (#shared-
+ * Every project's sessions, and the sessions with no project, pooled and sorted by their last prompt, newest first (the first `limit`, every one at work or waiting on an answer, and the `kept` ones), so the shared sidebar (#shared-
  * shell) can show recents on the home/Overview where no single project is selected. Each row carries
  * the project it belongs to, so selecting it jumps into that project's session. Forgiving — a project
  * whose agents cannot be read simply contributes nothing.
@@ -100,9 +100,9 @@ export async function buildRecentAgents(projects: ProjectSummary[], deps: Recent
   // One row per run (#1648): two checkouts of one repository share their archive, so every run
   // was listed once per checkout; the first project to list it keeps it.
   const seen = new Set<string>()
-  const pinned = new Set(deps.pinned)
-  // A run at work stays past the cut, however long ago it was prompted, and so does a pinned one: the list's Working and the sidebar's Pinned are read off these rows.
-  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running' || pinned.has(row.agent.id))
+  const kept = new Set(deps.kept)
+  // Past the cut, however long ago it was prompted, stays a run at work, one waiting on an answer, and a kept one: the lists' Working and Waiting, and the sidebar's Pinned, are read off these rows.
+  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running' || row.agent.status === 'waiting' || kept.has(row.agent.id))
 }
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
