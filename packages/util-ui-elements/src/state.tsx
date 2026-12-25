@@ -76,6 +76,19 @@ const SHAPE: Record<WorkState, ReactNode> = {
   idle: <polygon points={hexagon(5.6)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />,
 }
 
+/**
+ * That an agent works somewhere, on the corner of what it works in (a project's square): a solid blue
+ * cell that pulses. A session's own mark ({@link StateCell}), a line around its edge, is too fine to
+ * read on a picture (his ask, #3163).
+ */
+export function WorkingBadge() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden className={cn('size-3.5 shrink-0 overflow-visible motion-safe:animate-pulse', HUE.working)}>
+      {CELL}
+    </svg>
+  )
+}
+
 const PILL: Record<WorkState, string> = {
   working: 'bg-info/10 text-info',
   waiting: 'bg-warning/15 text-warning',
