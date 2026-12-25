@@ -126,7 +126,7 @@ describe('what waits on the person', () => {
     const colour = (words: string) => mark(words).querySelector('svg')!.getAttribute('class')
     expect(mark('Needs answer').getAttribute('data-state')).toBe('waiting')
     expect(colour('Needs answer')).toContain('text-warning')
-    expect(mark('Needs merge').getAttribute('data-state')).toBe('waiting')
+    expect(mark('Needs merge').getAttribute('data-state')).toBe('unlanded')
     expect(colour('Needs merge')).toContain('text-success')
     expect(screen.getByRole('link', { name: /^Pick a colour · Needs answer/ }).getAttribute('aria-current')).toBe('page')
   })
@@ -346,6 +346,9 @@ describe('the marks of a row', () => {
     expect(glyph('PR #14 merged')).toContain('text-merged')
     expect(glyph('PR #15 closed')).toContain('lucide-git-pull-request-closed')
     expect(glyph('PR #15 closed')).toContain('text-danger')
+    // Every one is done; the mark of the one merged is another than that of one closed.
+    const mark = (n: number) => [...document.querySelectorAll('[data-state]')][n]!.getAttribute('data-state')
+    expect([mark(2), mark(3)]).toEqual(['landed', 'done'])
     // A request whose state is not known has no mark, which would read as one more state; its number stays in the row's sentence.
     expect(screen.getAllByLabelText(/^PR #/)).toHaveLength(4)
     expect(screen.getByRole('link', { name: /PR #16$/ })).toBeTruthy()

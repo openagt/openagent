@@ -56,6 +56,6 @@ export function claimSaid(ticket: WorkspaceTicket): string {
  * runs holds it (pulsing while it works or waits), a still one for any other holder.
  */
 function ClaimMark({ ticket }: { ticket: WorkspaceTicket }) {
-  if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return <StateCell state="stopped" className="size-3" />
+  if (!ticket.lockedByAgent || ticket.holderStatus === undefined) return <StateCell state="idle" className="size-3" />
   return <RunMark status={ticket.holderStatus} className="size-3" />
 }
