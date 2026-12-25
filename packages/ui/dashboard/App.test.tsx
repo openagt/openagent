@@ -222,6 +222,19 @@ describe('the queue of what needs you', () => {
   })
 })
 
+describe("Home's list of sessions (#3168)", () => {
+  test('has a session whose work waits on the person, though it is older than the last prompted ones read', async () => {
+    const old = { projectId: PROJECT.id, projectName: 'app', agent: { id: 'old', status: 'done', startedAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:01:00.000Z', intent: 'add a footer' } }
+    answerShell([])
+    answers.set('onDashboard', () => null)
+    answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'run', run: 'old', words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
+    // As the daemon does: a run past the cut is there only when it is asked for.
+    answers.set('onRecentAgents', (_limit: unknown, kept: unknown) => ((kept as string[]).includes('old') ? [old] : []))
+    render(<App />)
+    expect(await screen.findByRole('link', { name: 'add a footer · Needs push' })).toBeTruthy()
+  })
+})
+
 describe('a session deleted from its page', () => {
   test('what waited on it leaves the sidebar at once, though a read of what waits still says it a moment longer', async () => {
     const id = '2026-12-03T23-10-00-000Z'
