@@ -118,8 +118,12 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     page.on('response', response => {
       if (/\/_rpc\/(onAgent|events|onAgentBefore)\b/.test(response.url()) && response.url().includes(RUN) === response.url().includes('events')) void response.text().then(body => sent.push(body), () => {})
     })
-    // Each batch of older lines is a moment on its way, so the wheel has come to rest when it lands.
+    // Each batch of older lines is a moment on its way, so the wheel has come to rest when it lands; the first waits until
+    // what stands on the page before it is read, however slow the machine.
+    let landFirst = () => {}
+    const firstLands = new Promise<void>(resolve => (landFirst = resolve))
     await page.route('**/_rpc/onAgentBefore', async route => {
+      await firstLands
       await new Promise(resolve => setTimeout(resolve, 700))
       await route.continue()
     })
@@ -148,6 +152,7 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     const before = await chat(page)
     const reading = before.inSight
     assert.ok(reading, 'a row is in sight')
+    landFirst()
     await moreRowsThan(page, before.rows)
     await page.waitForTimeout(300)
     const after = await chat(page)
@@ -156,8 +161,9 @@ test("a long session opens on its last turn, reads the turns before on a scroll 
     assert.ok(now !== null && Math.abs(now - reading.at) <= 2, `the row in sight stays where it was: ${reading.at}px under the top, then ${now}px`)
 
     // And so on, a batch at a time, up to the first prompt, where the mark goes.
-    for (let batches = 0; batches < 2 * TURNS && (await chat(page)).older; batches++) {
-      const { rows } = await chat(page)
+    for (let batches = 0; batches < 2 * TURNS; batches++) {
+      const { older, rows } = await chat(page)
+      if (!older) break
       await wheelUpTo(page, 300)
       await moreRowsThan(page, rows)
     }
