@@ -9,6 +9,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import { Token, type TokenSpec } from './prompt-editor/tokens.js'
 import { TypedBreak, TypedText } from './prompt-editor/as-typed.js'
 import { LeaveQuote } from './prompt-editor/leave-quote.js'
+import { Lists } from './prompt-editor/lists.js'
 import { Placeholder, placeholderChanged } from './prompt-editor/placeholder.js'
 import { makeTrigger } from './prompt-editor/suggestion.js'
 import { ScrollArea } from './ui/scroll-area.js'
@@ -46,7 +47,7 @@ export interface PromptEditorHandle {
 
 interface PromptEditorProps {
   onChange: (markdown: string) => void
-  /** Enter, and Cmd/Ctrl+Enter with `later` set (Claude Code's "queue for later"); Shift+Enter stays a line break (#1510). */
+  /** Enter, and Cmd/Ctrl+Enter with `later` set (Claude Code's "queue for later"); Shift+Enter stays a line break (#1510), or a list's next item (#3162). */
   onSubmit: (later?: boolean) => void
   /** A command or a saved prompt picked from the `/` menu. `replaced` says whether a typed draft
    *  was overwritten — undo brings it back, and the form's note says so. */
@@ -272,6 +273,8 @@ export const PromptEditor = forwardRef<PromptEditorHandle, PromptEditorProps>(fu
       TypedBreak,
       // Backspace on a quote's empty last line takes it out of the quote (#2538).
       LeaveQuote,
+      // Shift+Enter in a list starts its next item (#3162).
+      Lists,
       // The placeholder, on the empty line: in a quote, after its bar.
       Placeholder.configure({ words: () => placeholderRef.current }),
       // breaks:true keeps a single newline as a hard break, so a saved prompt's line-per-line
