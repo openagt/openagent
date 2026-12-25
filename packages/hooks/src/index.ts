@@ -122,7 +122,6 @@ export {
   type RunsWanted,
   type RunAct,
   type RunHost,
-  type RunFound,
   LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'

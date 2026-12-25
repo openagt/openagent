@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { scratchFolder } from '@openagt/git-branches'
-import { sessionsHome, type RunFound } from '@openagt/hooks'
+import { sessionsHome, type RunSummary } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
-import { memorySettings, rpcHost } from '@openagt/hooks/testing'
+import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
 import * as server from './server.js'
 
 const SETTINGS = memorySettings()
@@ -17,15 +17,15 @@ let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 /** The host for the project at `root` whose runs are known so. */
-const host = (runs: Record<string, RunFound> = {}): RpcHost =>
+const host = (runs: Record<string, Partial<RunSummary>> = {}): RpcHost =>
   rpcHost({
   settings: SETTINGS,
   root,
-  run: async id => runs[id],
+  runs: async wanted => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])),
   mergeCommit: async () => ({ pending: false }),
 })
 /** A call of function `name`, with an input as a page may send it: anything. */
-const read = (name: 'project' | 'tree' | 'content' | 'copies', input: Record<string, unknown>, runs?: Record<string, RunFound>) => server[name](host(runs), input as never)
+const read = (name: 'project' | 'tree' | 'content' | 'copies', input: Record<string, unknown>, runs?: Record<string, Partial<RunSummary>>) => server[name](host(runs), input as never)
 
 before(async () => {
   dir = await realpath(await mkdtemp(join(tmpdir(), 'files-server-')))
@@ -56,7 +56,7 @@ test('a run’s tree and files are its own checkout’s', async () => {
   const checkout = join(dir, 'wt')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
-  const runs = { 'run-x': { checkout, changedNothing: false } }
+  const runs = { 'run-x': { checkout } }
   assert.deepEqual(await read('tree', { agentId: 'run-x' }, runs), { source: 'checkout', files: ['a.txt', 'b.txt'] })
   assert.equal(((await read('content', { agentId: 'run-x', path: 'a.txt' }, runs)) as { text: string }).text, 'a', 'the run’s copy, not the person’s edit in the project folder')
 })

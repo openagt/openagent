@@ -16,6 +16,8 @@ import { pushFork } from './home.js'
  * after it pushed more, the branch first has the latest of the branch it goes into merged in, and
  * is pushed again, as the branches package's push does: a request is never born conflicting
  * (#2885), whether the agent pushed with it or with git. One that conflicts is opened nowhere.
+ * A branch pushed by address to a fork the checkout does not push to (`fork`) is opened as it is
+ * there: the checkout's own push would go to the project, which refuses it (#3121).
  */
 
 export interface OpenOptions {
@@ -95,7 +97,9 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
   const gh = opts.gh ?? nodeGhRunner()
   const branch = opts.branch ?? (await currentBranch(cwd, git))
   if (!branch) return { ok: false, reason: 'no-branch' }
-  const latest = await withLatest(cwd, branch, opts.base, git)
+  const pushesTo = await pushFork(cwd, git)
+  const elsewhere = opts.fork !== undefined && opts.fork.toLowerCase() !== pushesTo?.toLowerCase()
+  const latest = elsewhere ? undefined : await withLatest(cwd, branch, opts.base, git)
   if (latest !== undefined) return latest
 
   let request = await openRequestOf(cwd, branch, gh)
@@ -103,7 +107,7 @@ export async function openRequest(cwd: string, opts: OpenOptions): Promise<OpenO
   if (!request) {
     existing = false
     try {
-      const fork = opts.fork ?? (await pushFork(cwd, git))
+      const fork = opts.fork ?? pushesTo
       const args = ['pr', 'create', '--head', fork !== undefined ? `${fork.split('/')[0]}:${branch}` : branch, '--title', opts.title, '--body', opts.body ?? '']
       if (opts.base !== undefined) args.push('--base', opts.base)
       if (opts.draft && !opts.merge) args.push('--draft')

@@ -106,8 +106,13 @@ export async function resolveAgentPath(projectId: string, agentId?: string): Pro
   if (!cwd || !agentId) return cwd
   const at = await contextProject(projectId)
   if (!at) return cwd
-  const run: RunRef = { id: agentId, ...(at.project ? { project: at.project } : {}) }
-  return (await (await runHostOf(run)).find(run).catch(() => undefined))?.checkout ?? cwd
+  return (await checkoutOf({ id: agentId, ...(at.project ? { project: at.project } : {}) })) ?? cwd
+}
+
+/** The folder a run works in while it is there, as its host says it (`RunSummary.checkout`). */
+export async function checkoutOf(run: RunRef): Promise<string | undefined> {
+  const [found] = await (await runHostOf(run)).list(run.project, { ids: [run.id] }).catch(() => [])
+  return found?.checkout
 }
 
 /** Where the shell asks about runs: this computer's host and those beside it in a project. */
@@ -143,7 +148,7 @@ export function contextOtherHosts(project?: ProjectRef): Promise<RunHost[]> {
  */
 export async function runHostOf(run: RunRef): Promise<RunHost> {
   for (const host of await contextOtherHosts(run.project).catch(() => [])) {
-    if (await host.find(run).catch(() => undefined)) return host
+    if ((await host.list(run.project, { ids: [run.id] }).catch(() => [])).length > 0) return host
   }
   return contextHost()
 }

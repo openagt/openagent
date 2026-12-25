@@ -146,7 +146,7 @@ export function createProjectRuntime({ cwd, env, host, otherHosts = async () => 
     const projectCwd = await resolveProject(project)
     if (!projectCwd) return undefined
     const run = { id: agentId, ...(project === SESSIONS_ID ? {} : { project: { id: project, name: basename(projectCwd), dir: projectCwd } }) }
-    if ((await host.find(run).catch(() => undefined))?.checkout === undefined) return undefined
+    if ((await host.list(run.project, { ids: [agentId] }).catch(() => []))[0]?.checkout === undefined) return undefined
     const events = await readRunEvents(host, run).catch(() => undefined)
     return events ? liveScreen(events) : undefined
   }

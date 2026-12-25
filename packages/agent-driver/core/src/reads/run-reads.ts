@@ -1,10 +1,10 @@
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isInFolder, listSessionFolders, sessionFolder, sessionsHomeOf, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
-import { contextCapOf, worksInFolder, type WorksIn, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
+import { isInFolder, listSessionFolders, publishedBranch, sessionFolder, sessionsHomeOf, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
+import { contextCapOf, worksInFolder, type CopyPullRequest, type WorksIn, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
 import { isCommitId, isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
-import { findRun, keptRuns, readDiary } from '../record-store.js'
+import { findRun, findRuns, keptRuns, readDiary } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
 import { liveDir, readLiveDiary } from '../engine/live-card.js'
 import { lasting } from '../engine/records.js'
@@ -75,8 +75,22 @@ export function workedIn(card: Pick<Partial<RunCard>, 'caller'>): WorksIn {
  */
 export async function ownFolder(dir: string, id: string): Promise<RunFolder | undefined> {
   const folder = await folderOf(dir, id)
-  if (!folder || ((await sessionsHomeOf(dir)) === undefined && !(await isInFolder(dir, id)) && !(await stat(join(folder.path, '.git')).then(() => true, () => false)))) return undefined
+  if (!folder || ((await sessionsHomeOf(dir)) === undefined && !(await isInFolder(dir, id)) && !(await hasGit(folder)))) return undefined
   return folder
+}
+
+/** Whether a run's folder in a project has a `.git` of its own: one git read its branch in does. */
+async function hasGit(folder: RunFolder): Promise<boolean> {
+  return folder.branch !== undefined || stat(join(folder.path, '.git')).then(() => true, () => false)
+}
+
+/**
+ * The folder the work of the run of `card` is in while that is there (`RunSummary.checkout`), `folder` its own:
+ * the project's, `dir`, for a run that works there; else its checkout, or its session's folder in the sessions home (`sessions`).
+ */
+async function workFolder(dir: string, sessions: boolean, card: RunCard, folder: RunFolder | undefined): Promise<string | undefined> {
+  if (!sessions && workedIn(card) === 'folder') return dir
+  return folder && (sessions || (await hasGit(folder))) ? folder.path : undefined
 }
 
 /** A run's live card, in its folder while it works there; none when it has none, whatever tool wrote it. */
@@ -114,16 +128,17 @@ type Listed = RunCard & { person?: string }
 /**
  * A project's runs on this host, newest first, each as it stands: the ones with a folder, their
  * live card over their record, and the recorded ones. A record of a run another host ran (a CI
- * runner) is that host's to list.
+ * runner) is that host's to list. Asked for some by their ids, no other run is read: a session's
+ * page asks for its one run every few seconds, in a project that keeps hundreds.
  */
 export async function listedRuns(dir: string, project: string | undefined, wanted: RunsWanted, deps: RunReadsDeps): Promise<RunSummary[]> {
-  const ids = wanted.ids ? new Set(wanted.ids) : undefined
+  const ids = wanted.ids && [...new Set(wanted.ids)].filter(isRunId).sort()
   const since = wanted.since !== undefined ? Date.parse(wanted.since) : undefined
-  return (await everyRun(dir, project, deps)).filter(run => (!ids || ids.has(run.id)) && (since === undefined || Date.parse(run.startedAt) >= since))
+  return (await runsRead(dir, project, ids, deps)).filter(run => since === undefined || Date.parse(run.startedAt) >= since)
 }
 
 /**
- * The lists being read, per host, by the folder and the project they are of. A page asks a
+ * The lists being read, per host, by the folder and the project they are of, and the runs they name. A page asks a
  * project's runs a dozen times at once (its list, each module's rows of it, what waits on the
  * person), and each of them read every checkout and every card again: the session page's batch
  * made 7,000 file calls and 2,160 process checks, on the daemon's one thread.
@@ -135,38 +150,40 @@ export function runsChangedHere(deps: RunReadsDeps): void {
   reading.delete(deps)
 }
 
-/** Every run of `dir` ({@link readEveryRun}): a list asked while one of the same runs is being read is answered by that read. */
-function everyRun(dir: string, project: string | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
+/** The runs of `dir` ({@link readRuns}): a list asked while one of the same runs is being read is answered by that read. */
+function runsRead(dir: string, project: string | undefined, ids: readonly string[] | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
   const lists = reading.get(deps) ?? new Map<string, Promise<RunSummary[]>>()
   reading.set(deps, lists)
-  const key = JSON.stringify([dir, project])
+  const key = JSON.stringify([dir, project, ids])
   const being = lists.get(key)
   if (being) return being
-  const read = readEveryRun(dir, project, deps).finally(() => {
+  const read = readRuns(dir, project, ids, deps).finally(() => {
     if (lists.get(key) === read) lists.delete(key)
   })
   lists.set(key, read)
   return read
 }
 
-async function readEveryRun(dir: string, project: string | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
-  const folders = await runFolders(dir).catch((): RunFolder[] => [])
-  const [records, agents] = await Promise.all([keptRuns(dir, folders.map(folder => folder.id)), deps.agents().catch((): RunAgent[] => [])])
+/** Every run of `dir`, or the ones `ids` names alone. */
+async function readRuns(dir: string, project: string | undefined, ids: readonly string[] | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
+  const folders = ids ? (await Promise.all(ids.map(id => folderOf(dir, id)))).filter(folder => folder !== undefined) : await runFolders(dir).catch((): RunFolder[] => [])
+  const [records, agents] = await Promise.all([ids ? findRuns(dir, ids).catch((): Listed[] => []) : keptRuns(dir, folders.map(folder => folder.id)), deps.agents().catch((): RunAgent[] => [])])
   const byId = new Map<string, { card: Listed; folder?: RunFolder }>()
   for (const card of records) if (!otherHosts(card)) byId.set(card.id, { card })
   for (const folder of folders) {
-    const live = await liveCard(folder.path, folder.id)
-    if (!live) continue
     const recorded = byId.get(folder.id)?.card
-    byId.set(folder.id, { card: { ...standing(recorded, live)!, ...(recorded?.person !== undefined ? { person: recorded.person } : {}) }, folder })
+    const card = standing(recorded, await liveCard(folder.path, folder.id))
+    if (card) byId.set(folder.id, { card: { ...card, ...(recorded?.person !== undefined ? { person: recorded.person } : {}) }, folder })
   }
   const runs = [...byId.values()]
   // A run of this computer's that has no record yet is its project's git user's, as its record will be.
   const unkept = (card: Listed): boolean => card.person === undefined && card.caller?.['host'] === deps.here
   const person = runs.some(({ card }) => unkept(card)) ? await gitUserOf(dir) : undefined
-  return runs
-    .map(({ card, folder }) => summaryOf(unkept(card) && person !== undefined ? { ...card, person } : card, { project, folder, agents, deps }))
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+  const sessions = (await sessionsHomeOf(dir)) !== undefined
+  const summaries = await Promise.all(
+    runs.map(async ({ card, folder }) => summaryOf(unkept(card) && person !== undefined ? { ...card, person } : card, { project, branch: folder?.branch, checkout: await workFolder(dir, sessions, card, folder), agents, deps })),
+  )
+  return summaries.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
 }
 
 /** Whether a record is of a run another host ran: its record names that host. */
@@ -202,16 +219,17 @@ function pullRequests(value: unknown): PullRequest[] | undefined {
 }
 
 /** The pull requests of a run's copies, as its card keeps them, by the copy's name; what is no such request is left out. */
-function copyPullRequests(value: unknown): { repo: string; number: number; url: string; branch?: string }[] | undefined {
+export function copyPullRequests(value: unknown): CopyPullRequest[] | undefined {
   if (!Array.isArray(value)) return undefined
   const prs = value.flatMap(pr => (pr && typeof pr === 'object' && typeof pr.repo === 'string' && typeof pr.number === 'number' && typeof pr.url === 'string' ? [{ repo: pr.repo as string, number: pr.number as number, url: pr.url as string, ...(typeof pr.branch === 'string' ? { branch: pr.branch as string } : {}) }] : []))
   return prs.length > 0 ? prs : undefined
 }
 
-/** Where a summary is read: the project it is in, the run's folder while it has one, the coding agents, and the host. */
-export interface SummaryAt {
+/** Where a summary is read: the project it is in, the branch the run's own folder has out and the folder its work is in ({@link workFolder}) while it has them, the coding agents, and the host. */
+interface SummaryAt {
   project: string | undefined
-  folder?: RunFolder | undefined
+  branch: string | undefined
+  checkout: string | undefined
   agents: readonly RunAgent[]
   deps: Pick<RunReadsDeps, 'host' | 'here' | 'isAlive'>
 }
@@ -253,12 +271,12 @@ function runnerMarkOf(card: Listed): Record<string, unknown> {
   return mark !== null && typeof mark === 'object' && !Array.isArray(mark) ? (mark as Record<string, unknown>) : {}
 }
 
-export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
+function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const status: RunStatus = card.status === 'running' ? 'working' : card.status
   const computer = text(card, 'host')
   const options = card.caller?.['options']
   // The branch the checkout has out now: the agent renames its branch as it works, and its card learns the name at the end.
-  const branch = at.folder?.branch ?? card.branch
+  const branch = at.branch ?? card.branch
   const baseCommit = text(card, 'baseCommit')
   const landed = text(card, 'landed')
   const setAside = Array.isArray(card.caller?.['setAside']) ? (card.caller['setAside'] as unknown[]).filter(isCommitId) : []
@@ -267,8 +285,10 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const earlierPrs = pullRequests(card.caller?.['earlierPrs'])
   const copyPrs = copyPullRequests(card.caller?.['copyPrs'])
   const github: GithubFacts = account !== undefined ? { account } : {}
-  // The branch the run was told to start from, as the options it was started with name it.
-  const base = isOptions(options) ? options['git-branches']?.base : undefined
+  // The branch the run was told to start from, as the options it was started with name it: origin's, by the short name (`origin/develop`).
+  const told = isOptions(options) ? options['git-branches']?.base : undefined
+  const published = typeof told === 'string' ? publishedBranch(told) : undefined
+  const base = published !== undefined ? `origin/${published}` : told
   const facts: RunFacts = { ...(Object.keys(branches).length > 0 ? { 'git-branches': branches } : {}), ...(Object.keys(github).length > 0 ? { github } : {}) }
   const sessionId = text(card, 'sessionId')
   const workspace = text(card, 'workspace')
@@ -304,12 +324,13 @@ export function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     ...(typeof base === 'string' ? { base } : {}),
     ...(card.pr ? { pr: card.pr } : {}),
     ...(earlierPrs ? { earlierPrs } : {}),
-    ...(copyPrs?.length ? { copyPrs } : {}),
+    ...(copyPrs ? { copyPrs } : {}),
     ...(Object.keys(facts).length > 0 ? { facts } : {}),
     // A computer's name that is no name is none: a record is a file anyone with the project can write.
     ...(computer !== undefined && /^[A-Za-z0-9._-]{1,253}$/.test(computer) ? { computer } : {}),
     ...(typeof ticket === 'string' ? { ticket } : {}),
     ...(workspace !== undefined ? { workspace } : {}),
+    ...(at.checkout !== undefined ? { checkout: at.checkout } : {}),
     ...(sessionId !== undefined ? { session: { id: sessionId, ...(resume !== undefined ? { resume } : {}) } } : {}),
     // Ended clean while the process its card names is alive here: it is saving the run's record and
     // cleaning up its checkout, and a row that said "done" through that read as finished with nothing coming.

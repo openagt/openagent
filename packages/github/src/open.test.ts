@@ -160,6 +160,28 @@ test('open: a named base is the branch the request goes into; with none, gh is t
   }
 })
 
+test("open: a branch on a fork the checkout does not push to, named with --fork, is opened from there, and nothing is pushed to origin (#3121)", async () => {
+  const dir = await repo()
+  try {
+    const origin = `${dir}-origin.git`
+    await git(['init', '-q', '--bare', '-b', 'main', origin], dir)
+    await git(['remote', 'add', 'origin', origin], dir)
+    await git(['push', '-q', 'origin', 'agent-fix:main'], dir)
+    await git(['remote', 'set-head', 'origin', 'main'], dir)
+    await writeFile(join(dir, 'b.txt'), 'b\n')
+    await git(['add', '-A'], dir)
+    await git(['commit', '-q', '-m', 'fix'], dir)
+    const { gh, calls } = fakeGh()
+    assert.equal((await openRequest(dir, { title: 'Fix it', fork: 'octo-agent/r-1', gh })).ok, true)
+    const create = calls.find(c => c[1] === 'create')!
+    assert.equal(create[create.indexOf('--head') + 1], 'octo-agent:agent-fix')
+    assert.equal((await git(['branch', '--list', 'agent-fix'], origin)).trim(), '', 'origin has no such branch')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+    await rm(`${dir}-origin.git`, { recursive: true, force: true })
+  }
+})
+
 test("a branch pushed to a fork, origin's push address, is opened from that fork", async () => {
   const dir = await repo()
   try {

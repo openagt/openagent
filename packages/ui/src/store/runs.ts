@@ -153,16 +153,21 @@ const byIdDesc = (a: { id: string }, b: { id: string }): number => (a.id < b.id 
 
 /**
  * A project's runs, or the sessions with no project, newest first, as every host of it says them:
- * one row per run, the first host that has it keeping it. A host that cannot answer has none.
+ * each run once, the first host that has it keeping it. Throws where a host cannot answer.
  */
-export async function readRuns(hosts: RunHosts, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
-  const answers = await Promise.all((await hosts.of(project)).map(host => host.list(project, wanted).catch((): RunSummary[] => [])))
+export async function runsOf(hosts: readonly Pick<RunHost, 'list'>[], project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<RunSummary[]> {
+  const answers = await Promise.all(hosts.map(host => host.list(project, wanted)))
   const seen = new Set<string>()
   return answers
     .flat()
     .filter(run => !seen.has(run.id) && seen.add(run.id))
-    .map(run => metaOf(run, hosts.local))
     .sort(byIdDesc)
+}
+
+/** The same in the shell's page shape, one row per run. A host that cannot answer has none. */
+export async function readRuns(hosts: RunHosts, project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<AgentMeta[]> {
+  const asked = (await hosts.of(project)).map((host): Pick<RunHost, 'list'> => ({ list: (...of) => host.list(...of).catch((): RunSummary[] => []) }))
+  return (await runsOf(asked, project, wanted)).map(run => metaOf(run, hosts.local))
 }
 
 /** One run, as its host says it; none when no host has it. */

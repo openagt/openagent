@@ -271,7 +271,7 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
     expect([row().working, row().ended]).toEqual(['false', 'true'])
   })
 
-  test("an ended run that kept its checkout, as its host finds it, has its menu open that folder", async () => {
+  test("an ended run that kept its checkout, as its host says it, has its menu open that folder", async () => {
     onRunCheckout.mockResolvedValue('/w')
     render(view())
     await waitFor(() => expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('true'))

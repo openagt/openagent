@@ -2,17 +2,17 @@ import { pathToFileURL } from 'node:url'
 import { callerPerson, currentCaller } from '../team/caller.js'
 import { isRunId } from '../store/index.js'
 import { pullRequestsRead } from './pr-states.js'
-import { byField, type GitAccounts, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunFound, type RunQuestion, type InboxLine } from '@openagt/hooks'
+import { byField, type GitAccounts, type Hooks, type ProjectRef, type RunAct, type RunFacts, type RunQuestion, type RunSummary, type RunsWanted, type InboxLine } from '@openagt/hooks'
 import { isLive, rpcKind, type LiveRoom, type ModuleOn, type RpcComputerHost, type RpcFunction, type RpcHost } from '@openagt/hooks/rpc'
 import { somethingChanged } from './kept-reads.js'
 
 // The daemon's side of a module's server part (`@openagt/hooks/rpc`): the host a function is given
 // (the settings, the registered projects, OpenAgent's accounts at the git hosts, the modules'
 // accounts and the app's word to the modules; for a project's module, the project's folder and the
-// project, where its runs have their work, the questions they wait on, a line said to one, what a
+// project, its runs, the questions they wait on, a line said to one, what a
 // press did written down on one's record and in its log, how pull requests stand as the module read them,
 // and what the modules on give its runs) and the one way a function is
-// called. Where a run's work is, is its host's to say; what a module makes of it is its own.
+// called. What a run is, and where its work is, is its host's to say; what a module makes of it is its own.
 
 /** What {@link computerHost} reads through. */
 export interface ComputerHostDeps {
@@ -25,8 +25,8 @@ export interface ComputerHostDeps {
 export interface ServerHostDeps extends ComputerHostDeps {
   /** The project the call is in, as a hook is given it; none for a session with no project. */
   project: () => Promise<ProjectRef | undefined>
-  /** Where a run of the project has its work, as the run's host says it (`RunHost.find`). */
-  find: (agentId: string) => Promise<RunFound | undefined>
+  /** The project's runs, or the ones wanted, newest first, as its hosts list them; throws where one cannot. */
+  runs: (wanted?: RunsWanted) => Promise<RunSummary[]>
   /** The questions a run of the project still waits on, as its events say. */
   questions: (agentId: string) => Promise<RunQuestion[]>
   /** Say one line to a run of the project through its host; throws why it is not said. */
@@ -69,9 +69,10 @@ export function serverHost(root: string, app: AppOfHost, deps: ServerHostDeps): 
     root,
     project: deps.project,
     modulesOn: deps.modulesOn,
-    async run(agentId: string): Promise<RunFound | undefined> {
-      if (typeof agentId !== 'string' || !isRunId(agentId)) return undefined
-      return deps.find(agentId)
+    async runs(wanted: RunsWanted = {}): Promise<RunSummary[]> {
+      if (wanted.ids === undefined) return deps.runs(wanted)
+      const ids = wanted.ids.filter(id => typeof id === 'string' && isRunId(id))
+      return ids.length > 0 ? deps.runs({ ...wanted, ids }) : []
     },
     async questions(agentId: string): Promise<RunQuestion[]> {
       if (typeof agentId !== 'string' || !isRunId(agentId)) return []

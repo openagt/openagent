@@ -4,8 +4,9 @@ import { mkdtemp, rm, writeFile, unlink } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
+import type { RunSummary } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
-import { memorySettings, rpcHost } from '@openagt/hooks/testing'
+import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
 import { readAgentChanges as readChanges, readAgentCommitChanges as readCommitChanges, readAgentCommitFileDiff, readAgentCommits, readAgentFileDiff, resolveAgentWork, resolveCopyWork, type AgentChanges, type FileMark } from './run.js'
 
 const SETTINGS = memorySettings()
@@ -25,35 +26,34 @@ let dir: string
 let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
+/** What a test says of a run: its summary, with what its record keeps of its branch beside it, on this machine unless it names another. */
+type Said = Partial<Omit<RunSummary, 'pr'>> & { pr?: { number: number }; baseCommit?: string; landed?: string }
+const run = ({ pr, baseCommit, landed, ...said }: Said): RunSummary =>
+  runSummary({
+    ...said,
+    // A record keeps its request's address beside its number.
+    ...(pr ? { pr: { ...pr, url: `https://github.com/o/r/pull/${pr.number}` } } : {}),
+    facts: { 'git-branches': { ...(baseCommit !== undefined ? { baseCommit } : {}), ...(landed !== undefined ? { landed } : {}) } },
+  })
+
 /** The host for a run that has a checkout at `path`, and the record given, when one is. */
 const inCheckout = (path: string, record?: { baseCommit?: string }): RpcHost =>
   rpcHost({
   settings: SETTINGS,
   root,
-  run: async () => ({ checkout: path, ...(record ? { record } : {}), changedNothing: false }),
+  runs: async () => [run({ checkout: path, ...record })],
   mergeCommit: async () => ({ pending: false }),
 })
-
-/** The record less its request, which it keeps with its address. */
-const withoutPr = <T extends { pr?: unknown }>({ pr: _pr, ...rest }: T): Omit<T, 'pr'> => rest
 
 /** A pull request on a run's branch, as the git host answers it. */
 type Pr = { number: number; mergeCommit?: string } & Record<string, unknown>
 
-/**
- * The host for a run with no checkout, the given record, and the given pull requests on its
- * branch. "Changed nothing" is the run's host's to say, as this computer's says it: it ended `done`
- * or `failed` on this machine, with no pull request, and was not landed.
- */
-function deps(agent: { status?: string; host?: string; branch?: string; pr?: { number: number }; base?: string; baseCommit?: string; landed?: string }, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
+/** The host for a run with no checkout, the given record, and the given pull requests on its branch. */
+function deps(agent: Said, prs: { value?: Pr[]; pending?: boolean } = {}): RpcHost {
   return rpcHost({
     settings: SETTINGS,
     root,
-    run: async () => ({
-      // A record keeps its request's address beside its number.
-      record: { ...withoutPr(agent), ...(agent.pr ? { pr: { ...agent.pr, url: `https://github.com/o/r/pull/${agent.pr.number}` } } : {}) },
-      changedNothing: !agent.pr && agent.landed === undefined && (agent.status === 'done' || agent.status === 'failed' || agent.status === 'stopped') && agent.host === 'this-machine',
-    }),
+    runs: async () => [run(agent)],
     mergeCommit: async (_branch, number) => {
       if (prs.pending && prs.value === undefined) return { pending: true }
       const pr = prs.value?.find(pr => pr.number === number)
@@ -118,7 +118,7 @@ test("a run in the project's own folder shows what is not committed there, and n
   commit(path, 'the person’s commit', { 'a.txt': 'a2\n' })
   await writeFile(join(path, 'b.txt'), 'b\n')
   await writeFile(join(path, 'src/d.txt'), 'd2\n')
-  const host = rpcHost({ settings: SETTINGS, root: path, run: async () => ({ checkout: path, record: { options: { 'git-branches': { worksIn: 'folder' as const } } }, changedNothing: false }) })
+  const host = rpcHost({ settings: SETTINGS, root: path, runs: async () => [run({ checkout: path, options: { 'git-branches': { worksIn: 'folder' } } })] })
   const at = await resolveAgentWork(host, 'run-folder')
   assert.deepEqual(at, { source: 'folder', path })
   assert.deepEqual(await readAgentChanges(path, at), { source: 'folder', changes: { 'b.txt': { status: 'untracked', committed: false }, 'src/d.txt': { status: 'modified', committed: false } } })
@@ -195,7 +195,7 @@ test('a branch the default branch already contains (a true merge) reads its merg
 })
 
 /** A run that finished on this machine. */
-const endedHere = { status: 'done', host: 'this-machine' }
+const endedHere: Said = { status: 'done', computer: 'this-machine' }
 
 test('a run that finished here with no checkout, no branch and no pull request changed nothing', async () => {
   const at = await resolve(deps({ ...endedHere, branch: 'agent-committed-nothing' }))
@@ -203,13 +203,13 @@ test('a run that finished here with no checkout, no branch and no pull request c
   assert.deepEqual(await readAgentChanges(root, at), { source: 'unchanged', changes: {} })
   assert.equal(await readAgentFileDiff(root, at, 'a.txt'), null, 'nothing changed, so nothing diffs')
   // A run that failed here was ended by its own tool too: its branch went with its checkout only because it held nothing.
-  assert.deepEqual(await resolve(deps({ status: 'failed', host: 'this-machine', branch: 'agent-failed-before-work' })), at)
+  assert.deepEqual(await resolve(deps({ status: 'failed', computer: 'this-machine', branch: 'agent-failed-before-work' })), at)
 })
 
 test('no checkout, no branch and no merge commit on this machine: gone', async () => {
-  assert.deepEqual(await resolve(deps({ status: 'done', host: 'other-machine', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a run from another machine: its branch may just not be here')
-  for (const status of ['waiting']) {
-    assert.deepEqual(await resolve(deps({ status, host: 'this-machine', branch: 'agent-renamed-away' })), { source: 'gone' }, `a ${status} run: its record may not name its branch's last name`)
+  assert.deepEqual(await resolve(deps({ status: 'done', computer: 'other-machine', branch: 'agent-never-pushed' })), { source: 'gone' }, 'a run from another machine: its branch may just not be here')
+  for (const status of ['waiting'] as const) {
+    assert.deepEqual(await resolve(deps({ status, computer: 'this-machine', branch: 'agent-renamed-away' })), { source: 'gone' }, `a ${status} run: its record may not name its branch's last name`)
   }
   assert.deepEqual(await resolve(deps({ status: 'done' })), { source: 'gone' }, 'a run that names no machine')
   const unfetched = { value: [{ number: 7, url: 'u', state: 'MERGED', title: '', mergeCommit: 'f'.repeat(40) }] }
@@ -220,36 +220,35 @@ test('no checkout, no branch and no merge commit on this machine: gone', async (
 })
 
 test('a run starting here has changed nothing yet; one running elsewhere is pending', async () => {
-  const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, run: async () => undefined, mergeCommit: async () => ({ pending: false }) })
+  const unknown: RpcHost = rpcHost({ settings: SETTINGS, root, runs: async () => [], mergeCommit: async () => ({ pending: false }) })
   assert.deepEqual(await resolve(unknown), { source: 'starting' }, 'the page opened before the run wrote its record')
-  assert.deepEqual(await resolve(deps({ status: 'running', host: 'this-machine' })), { source: 'starting' }, 'recorded, its checkout not made yet')
-  assert.deepEqual(await resolve(deps({ status: 'running', host: 'other-machine', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
+  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'this-machine' })), { source: 'starting' }, 'recorded, its checkout not made yet')
+  assert.deepEqual(await resolve(deps({ status: 'working', computer: 'other-machine', branch: 'agent-not-here' })), { source: 'pending' }, 'running elsewhere, its branch not here yet')
   assert.deepEqual(await readAgentChanges(root, { source: 'starting' }), { source: 'starting', changes: {} })
 })
 
 test('a run whose record names a branch to start from that is not here is pending: it will fail on it, and a later read says so', async () => {
-  const recorded = (record: { status: string; host: string; base?: string }): RpcHost =>
-  rpcHost({ settings: SETTINGS, root, run: async () => ({ record, changedNothing: false }), mergeCommit: async () => ({ pending: false }) })
-  assert.deepEqual(await resolve(recorded({ status: 'running', host: 'this-machine', base: 'main' })), { source: 'starting' })
-  assert.deepEqual(await resolve(recorded({ status: 'running', host: 'this-machine', base: 'deleted-branch' })), { source: 'pending' })
-  assert.deepEqual(await resolve(recorded({ status: 'running', host: 'other-machine', base: 'main' })), { source: 'pending' }, 'starting elsewhere: that machine’s branch, not this one’s')
+  const recorded = (record: Said): RpcHost =>
+  rpcHost({ settings: SETTINGS, root, runs: async () => [run(record)], mergeCommit: async () => ({ pending: false }) })
+  assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'this-machine', base: 'main' })), { source: 'starting' })
+  assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'this-machine', base: 'deleted-branch' })), { source: 'pending' })
+  assert.deepEqual(await resolve(recorded({ status: 'working', computer: 'other-machine', base: 'main' })), { source: 'pending' }, 'starting elsewhere: that machine’s branch, not this one’s')
 })
 
 test('a checkout reclaimed since it was listed is no source: its branch is read, else pending, never an empty list or a start', async () => {
   const gone = join(dir, 'reclaimed-checkout')
-  const withGone = (record?: { status?: string; host?: string; branch?: string }): RpcHost =>
+  const withGone = (record: Said): RpcHost =>
   rpcHost({
     settings: SETTINGS,
     root,
-    run: async () => ({ checkout: gone, ...(record ? { record } : {}), changedNothing: false }),
+    runs: async () => [run({ checkout: gone, ...record })],
     mergeCommit: async () => ({ pending: false }),
   })
-  assert.deepEqual(await resolve(withGone()), { source: 'pending' }, 'no record yet')
-  assert.deepEqual(await resolve(withGone({ status: 'running', host: 'this-machine' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
+  assert.deepEqual(await resolve(withGone({ status: 'working', computer: 'this-machine' })), { source: 'pending' }, 'its record not caught up: it ended, it is not starting')
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD')
   commit(root, 'on main after', { 'after.txt': 'x\n' })
   git(root, 'branch', '-f', 'agent-reclaimed', 'HEAD~1')
-  assert.equal((await resolve(withGone({ status: 'running', host: 'this-machine', branch: 'agent-reclaimed' }))).source, 'branch', 'its branch, once named')
+  assert.equal((await resolve(withGone({ status: 'working', computer: 'this-machine', branch: 'agent-reclaimed' }))).source, 'branch', 'its branch, once named')
 })
 
 test('while the pull request is being looked up, the answer is pending', async () => {
@@ -277,7 +276,7 @@ test('a run started from another run’s branch is measured from the commit its 
 
   // On its branch, its checkout gone.
   git(root, 'worktree', 'remove', subPath)
-  const onBranch = await resolve(deps({ status: 'done', host: 'this-machine', branch: 'agent-subagent', baseCommit: start }))
+  const onBranch = await resolve(deps({ status: 'done', computer: 'this-machine', branch: 'agent-subagent', baseCommit: start }))
   assert.deepEqual(onBranch, { source: 'branch', branch: 'agent-subagent', ref: tip, base: start, merged: false })
   const branchRead = await readAgentChanges(root, onBranch)
   assert.deepEqual(branchRead.source === 'branch' && branchRead.changes, own)
@@ -289,7 +288,7 @@ test('a run started from another run’s branch is measured from the commit its 
   git(mainPath, 'merge', '-q', '--no-ff', '-m', 'Merge branch agent-subagent', 'agent-subagent')
   git(root, 'update-ref', 'refs/landed/run-sub', tip)
   git(root, 'branch', '-q', '-D', 'agent-subagent')
-  const landed = await resolve(deps({ status: 'done', host: 'this-machine', baseCommit: start, landed: tip }))
+  const landed = await resolve(deps({ status: 'done', computer: 'this-machine', baseCommit: start, landed: tip }))
   assert.deepEqual(landed, { source: 'landed', ref: tip, base: start })
   const landedRead = await readAgentChanges(root, landed)
   assert.equal(landedRead.source, 'landed')
@@ -300,10 +299,10 @@ test('a run started from another run’s branch is measured from the commit its 
   // The main agent's branch squashed and deleted later changes nothing: the kept ref holds the commit.
   git(root, 'worktree', 'remove', mainPath)
   git(root, 'branch', '-q', '-D', 'agent-main-agent')
-  assert.deepEqual(await readAgentChanges(root, await resolve(deps({ status: 'done', host: 'this-machine', baseCommit: start, landed: tip }))), landedRead)
+  assert.deepEqual(await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-machine', baseCommit: start, landed: tip }))), landedRead)
 
   // A landed run whose commit this machine does not have is gone, never "changed nothing".
-  assert.deepEqual(await resolve(deps({ status: 'done', host: 'this-machine', landed: '0'.repeat(40) })), { source: 'gone' })
+  assert.deepEqual(await resolve(deps({ status: 'done', computer: 'this-machine', landed: '0'.repeat(40) })), { source: 'gone' })
 })
 
 test('a run from the default branch whose record names its start: what it took in from the default branch is not marked, and its changes are still marked once the default branch has them', async () => {
@@ -322,11 +321,11 @@ test('a run from the default branch whose record names its start: what it took i
   // Merged into the default branch, its branch still here: measured from its start.
   git(root, 'worktree', 'remove', path)
   git(root, 'merge', '-q', '--ff-only', 'agent-started')
-  const merged = await readAgentChanges(root, await resolve(deps({ status: 'done', host: 'this-machine', branch: 'agent-started', baseCommit: start })))
+  const merged = await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-machine', branch: 'agent-started', baseCommit: start })))
   assert.equal(merged.source, 'branch')
   assert.ok(merged.source === 'branch' && merged.changes['own.txt'], 'what it changed is still read')
   // With no start on its record, nothing is left to mark once it is merged.
-  const unnamed = await readAgentChanges(root, await resolve(deps({ status: 'done', host: 'this-machine', branch: 'agent-started' })))
+  const unnamed = await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-machine', branch: 'agent-started' })))
   assert.deepEqual(unnamed.source === 'branch' && unnamed.changes, {})
   git(root, 'branch', '-q', '-D', 'agent-started')
 })
@@ -336,7 +335,7 @@ test('whether a run’s work is merged: not while the default branch lacks it, o
   const start = git(root, 'rev-parse', 'main')
   const path = join(dir, 'wt-waiting')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-waiting', path, 'main')
-  const run = { status: 'done', host: 'this-machine', branch: 'agent-waiting', baseCommit: start }
+  const run: Said = { status: 'done', computer: 'this-machine', branch: 'agent-waiting', baseCommit: start }
 
   // Nothing changed yet: nothing is merged, whatever the default branch holds.
   const idle = await readAgentChanges(root, await resolveAgentWork(inCheckout(path, { baseCommit: start }), 'run-waiting'))
@@ -372,7 +371,7 @@ test('whether a run’s work is merged: not while the default branch lacks it, o
   // Landed, its branch gone: merged by what it is.
   git(root, 'update-ref', 'refs/landed/run-waiting', tip)
   git(root, 'branch', '-q', '-D', 'agent-waiting')
-  const landed = await readAgentChanges(root, await resolve(deps({ status: 'done', host: 'this-machine', baseCommit: start, landed: tip })))
+  const landed = await readAgentChanges(root, await resolve(deps({ status: 'done', computer: 'this-machine', baseCommit: start, landed: tip })))
   assert.equal(landed.source === 'landed' && landed.merged, true)
 })
 
@@ -406,7 +405,7 @@ test('a run’s commits are listed newest first, uncommitted work in none; one c
   assert.equal(await readAgentCommitChanges(root, at, 'main'), null)
 
   // The same list once the checkout is gone, read from the branch; none for a run with nothing measured.
-  const onBranch = await resolve(deps({ status: 'done', host: 'this-machine', branch: 'agent-commits' }))
+  const onBranch = await resolve(deps({ status: 'done', computer: 'this-machine', branch: 'agent-commits' }))
   assert.deepEqual((await readAgentCommits(root, onBranch)).map(c => c.sha), [second, first])
   assert.deepEqual(await readAgentCommitChanges(root, onBranch, first), { 'b.txt': { status: 'added', committed: true } })
   assert.deepEqual(await readAgentCommits(root, { source: 'gone' }), [])

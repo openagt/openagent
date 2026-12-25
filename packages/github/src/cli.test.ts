@@ -49,6 +49,30 @@ test('no command: the usage; an unknown command, a bad flag: what was wrong and 
   assert.equal((await run('/r', ['requests', '--state', 'draft'])).code, 2)
 })
 
+test("fork: a session's checkout is pointed at the fork; any other clone is not, and the answer says where to push and how to open (#3121)", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'github-cli-fork-')))
+  try {
+    const clone = join(root, 'r')
+    const git = (cwd: string, ...args: string[]): string => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' })
+    git(root, 'init', '-q', '-b', 'main', clone)
+    git(clone, 'commit', '-q', '--allow-empty', '-m', 'first')
+    git(clone, 'remote', 'add', 'origin', 'https://github.com/o/r.git')
+    const gh: GhRunner = async args => (args[1] === 'repos/o/r' ? 'false\tmain\n' : args.includes('repos/o/r/forks') ? 'octo/r-1\n' : '')
+    const left = await run(clone, ['fork'], { gh })
+    assert.deepEqual(left.out, { ok: true, fork: 'octo/r-1', pushTo: 'https://github.com/octo/r-1.git' })
+    assert.match(left.err, /`git push https:\/\/github\.com\/octo\/r-1\.git <branch>`.*`github open --fork octo\/r-1`/)
+    assert.equal(git(clone, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/o/r.git')
+
+    const checkout = join(clone, '.branches', 'agent-x')
+    git(clone, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
+    const pointed = await run(checkout, ['fork'], { gh })
+    assert.deepEqual([pointed.out, pointed.err], [{ ok: true, fork: 'octo/r-1' }, ''])
+    assert.equal(git(checkout, 'remote', 'get-url', '--push', 'origin').trim(), 'https://github.com/octo/r-1.git')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 test('requests: the flags become one gh listing, the rows come back as requests, and a gh that cannot answer is a git-host-failed refusal', async () => {
   const asked: string[][] = []
   const gh: GhRunner = async args => {
@@ -601,6 +625,43 @@ test('comment --edit: the comment, by its url or its id, written anew, opened an
   assert.equal((await run('/r', ['comment', '--edit', '99'], { gh })).code, 2, '--body is required')
   assert.equal((await run('/r', ['comment', '--body', 'x'], { gh })).code, 2, 'neither a number nor --edit')
   assert.equal(asked.length, 2, 'a usage error asks GitHub nothing')
+})
+
+test('comment --attach: each picture is sent to GitHub, then shown where the text shows its file, else at the end; in a reply and an edit too; nothing is posted when one is refused', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'comment-attach-'))
+  try {
+    for (const file of ['menu.png', 'after.jpg', 'notes.txt']) await writeFile(join(dir, file), 'x')
+    await writeFile(join(dir, 'empty.png'), '')
+    const asked: string[][] = []
+    const answering = (upload: (name: string) => string): GhRunner =>
+      onIssues(async args => {
+        asked.push(args)
+        if (args[1] === 'repos/{owner}/{repo}') return '42\n'
+        if (args[1]!.startsWith('https://uploads.github.com/')) return upload(new URL(args[1]!).searchParams.get('name')!)
+        return JSON.stringify({ id: 99, url: 'https://github.com/o/r/pull/7#issuecomment-99' })
+      })
+    const gh = answering(name => `https://github.com/user-attachments/assets/${name}-id\n`)
+    const bodyOf = (args: string[]) => args.find(arg => arg.startsWith('body='))
+    const posted = await run(dir, ['comment', '7', '--body', 'Menu: ![The menu](menu.png), see [it](menu.png).', '--attach', './menu.png', '--attach', './after.jpg#After [new]'], { gh, env: {} })
+    assert.equal(posted.code, 0, posted.err)
+    assert.deepEqual(asked[1], ['api', 'https://uploads.github.com/user-attachments/assets?name=menu.png&content_type=image%2Fpng&repository_id=42', '-H', 'Content-Type: application/octet-stream', '--input', join(dir, 'menu.png'), '--jq', '.url'])
+    assert.equal(bodyOf(asked.at(-1)!), 'body=🤖 *automated*\n\nMenu: ![The menu](https://github.com/user-attachments/assets/menu.png-id), see [it](menu.png).\n\n![After \\[new\\]](https://github.com/user-attachments/assets/after.jpg-id)\n\n<!-- openagent -->')
+
+    for (const where of [['7', '--reply-to', '123'], ['--edit', '99']]) {
+      assert.equal((await run(dir, ['comment', ...where, '--body', 'Here.', '--attach', 'menu.png'], { gh, env: {} })).code, 0)
+      assert.match(bodyOf(asked.at(-1)!)!, /Here\.\n\n!\[menu\]\(https:\/\/github\.com\/user-attachments\/assets\/menu\.png-id\)/)
+    }
+
+    asked.length = 0
+    for (const wrong of ['notes.txt', 'missing.png', 'empty.png']) assert.equal((await run(dir, ['comment', '7', '--body', 'x', '--attach', wrong], { gh, env: {} })).code, 2, wrong)
+    assert.equal(asked.length, 0, 'a usage error asks GitHub nothing')
+
+    const refused = await run(dir, ['comment', '7', '--body', 'x', '--attach', 'menu.png'], { gh: answering(() => { throw new Error('gh: Not Found (HTTP 404)') }), env: {} })
+    assert.deepEqual(refused.out, { ok: false, reason: 'git-host-failed', detail: '"menu.png" could not be attached: attaching takes write access to the repository' })
+    assert.ok(!asked.some(args => bodyOf(args) !== undefined), 'nothing posted')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
 })
 
 test("comment in a project: the first line links the session that wrote it on the dashboard, as a pull request's does, a reply in a line comment's thread too", async () => {
