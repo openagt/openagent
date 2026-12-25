@@ -69,7 +69,7 @@ export interface StoryWorld {
    * projects module (`addProject`) the dashboard's Add-project dialog calls.
    */
   addProject(files?: Record<string, string>): Promise<StoryProject>
-  /** Start an agent through the same `sendStart` RPC the launcher calls; returns the agent id. */
+  /** Start an agent through the same `sendStart` RPC the launcher calls, on a branch of its own unless `options` says it works in the project's folder; returns the agent id. */
   startAgent(project: StoryProject, prompt: string, options?: StartAgentOptions): Promise<string>
   /** Poll `onAgents` until the agent reports one of `until`, failing after `timeoutMs`. */
   waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
@@ -178,7 +178,8 @@ export async function makeWorld(): Promise<StoryWorld> {
     },
 
     async startAgent(project, prompt, options = {}) {
-      const result = await rpc(sendStart)(project.id, prompt, options)
+      const branches = { worksIn: 'branch' as const, ...options.options?.['git-branches'] }
+      const result = await rpc(sendStart)(project.id, prompt, { ...options, options: { ...options.options, 'git-branches': branches } })
       if (!result.ok) throw new Error(`sendStart refused: ${result.error}`)
       started.push({ project, agentId: result.agentId })
       return result.agentId

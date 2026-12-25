@@ -136,3 +136,28 @@ test("on a machine shared by a team, who pressed Stop, sent a message or changed
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+test("a session in the project's folder is set to no level, nor moved there: every level, Commit on, is for a branch of its own (#2963)", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), 'openagent-control-')))
+  const previous = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = join(dir, 'cfg')
+  try {
+    await listTestProject(dir, '2026-11-19T00:00:00.000Z')
+    const said: unknown[] = []
+    const RUN = '2026-12-20T10-00-00-000Z'
+    const listed = { id: RUN, title: 'x', status: 'done', startedAt: '2026-12-20T10:00:00.000Z', options: { 'git-branches': { worksIn: 'folder' } } }
+    const host = { ...fakeHost(), find: async () => ({ changedNothing: false }), run: async () => listed, list: async () => [listed], steer: async (_run: RunRef, line: unknown) => void said.push(line) } as unknown as RunHost
+    provideTestContext({ host })
+    const refused = { ok: false, error: 'This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.' }
+    assert.deepEqual(await sendMessage(projectId(dir), 'publish it', RUN, 'pr'), refused)
+    assert.deepEqual(await sendMessage(projectId(dir), 'commit it', RUN, 'commit'), refused)
+    assert.deepEqual(await sendMessage(projectId(dir), 'move', RUN, 'folder'), { ok: false, error: 'unknown publish level' })
+    assert.equal(said.length, 0)
+    assert.deepEqual(await sendMessage(projectId(dir), 'go on', RUN), { ok: true })
+    assert.equal(said.length, 1)
+  } finally {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = previous
+    await rm(dir, { recursive: true, force: true })
+  }
+})

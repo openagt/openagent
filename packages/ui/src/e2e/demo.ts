@@ -238,7 +238,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     }
     if (options.seed) {
       for (const { prompt, until } of SEEDED) {
-        const started = await call<{ ok: true; agentId: string } | { ok: false; error: string }>('sendStart', id, prompt, {})
+        const started = await call<{ ok: true; agentId: string } | { ok: false; error: string }>('sendStart', id, prompt, { options: { 'git-branches': { worksIn: 'branch' } } })
         if (!started.ok) throw new Error(`could not start "${prompt}": ${started.error}`)
         await waitAgent(started.agentId, until)
       }

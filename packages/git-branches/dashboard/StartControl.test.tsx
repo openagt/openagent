@@ -72,6 +72,13 @@ describe("the launcher's start", () => {
     expect(trigger().textContent).toBe('feature/x')
   })
 
+  test('a session in the project’s folder starts from no branch: no chip, and nothing asked', async () => {
+    const { container } = renderWithHost(<StartControl in="launcher" projectId="p1" options={{}} onChange={() => {}} busy={false} say={() => {}} worksIn="folder" />, host)
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(container.textContent).toBe('')
+    expect(call).not.toHaveBeenCalled()
+  })
+
   test('nothing is read until the menu opens, and it is read again at each opening: no polling', async () => {
     await renderMenu()
     expect(onStartBranches).not.toHaveBeenCalled()

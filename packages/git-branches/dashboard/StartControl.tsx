@@ -29,12 +29,13 @@ export function StartControl(props: UiComposerControlProps) {
   return <LauncherStart {...props} />
 }
 
-/** The launcher's: "Branches" with repos copied into the session's folder, else the branch the project's runs start from. */
+/** The launcher's: "Branches" with repos copied into the session's folder, else the branch the project's runs start from; in the project's own folder a session is on the branch the folder has out, and starts from none. */
 function LauncherStart(props: UiComposerControlProps) {
   const own = useProjects().find(project => project.id === props.projectId)
   const repos = reposIn(props, own?.path)
-  if (repos.length > 0) return <BranchesMenu projectId={props.projectId} own={own} repos={repos} onRepos={picked => props.onChange(withRepos(props.options, picked, props.defaults))} busy={props.busy} />
-  return props.projectId !== undefined ? <StartFromMenu projectId={props.projectId} busy={props.busy} /> : null
+  const inFolder = props.worksIn === 'folder'
+  if (repos.length > 0) return <BranchesMenu projectId={props.projectId} inFolder={inFolder} own={own} repos={repos} onRepos={picked => props.onChange(withRepos(props.options, picked, props.defaults))} busy={props.busy} />
+  return props.projectId !== undefined && !inFolder ? <StartFromMenu projectId={props.projectId} busy={props.busy} /> : null
 }
 
 /** The value a project's start pick has in its menu: `main`, `local`, or `published:<branch>`. */
@@ -47,12 +48,12 @@ function pickValue(pick: StartFrom | undefined): string {
  * than one repo. The project's row picks as its own menu does, for every next run; a copy's goes
  * with this Start (`options['git-branches'].repos[].base`). Origin's branches are read as the menu opens.
  */
-function BranchesMenu({ projectId, own, repos, onRepos, busy }: { projectId?: string | undefined; /** The project the box is in. */ own: ProjectSummary | undefined; repos: readonly SessionRepo[]; onRepos: (repos: SessionRepo[]) => void; busy: boolean }) {
+function BranchesMenu({ projectId, inFolder, own, repos, onRepos, busy }: { projectId?: string | undefined; inFolder: boolean; /** The project the box is in. */ own: ProjectSummary | undefined; repos: readonly SessionRepo[]; onRepos: (repos: SessionRepo[]) => void; busy: boolean }) {
   const host = useModuleHost()
   const [open, setOpen] = useState(false)
   const [asked, setAsked] = useState(0)
   const projectName = own ? folderName(own.path) : undefined
-  const places = useLoaded<StartPlaces | null>(projectId !== undefined ? () => server(host).startPlaces(projectId, {}).catch(() => null) : null, null, [projectId, asked], { remember: `git-branches:start-places:${projectId ?? ''}` })
+  const places = useLoaded<StartPlaces | null>(projectId !== undefined && !inFolder ? () => server(host).startPlaces(projectId, {}).catch(() => null) : null, null, [projectId, inFolder, asked], { remember: `git-branches:start-places:${projectId ?? ''}` })
   const others = useLoaded<{ branches?: string[] } | null>(open && projectId !== undefined && places ? () => server(host).startBranches(projectId, {}).catch(() => ({})) : null, null, [open, projectId, places !== null])
   const pickProject = async (value: string) => {
     if (projectId === undefined) return

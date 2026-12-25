@@ -508,7 +508,8 @@ export function App() {
     openSettings: (entry, item) => showSettings(entry, item),
     settingsHref: (entry, item) => hrefOf({ projectId: null, agentId: null, settings: entry, ...(item ? { settingsItem: item } : {}) }),
     startRun: async (inProject, prompt, opts) => {
-      const result = await sendStart(inProject, prompt, opts?.title !== undefined ? { title: opts.title } : {})
+      // Several started in a row (Start all) would edit one folder at once: each gets a branch of its own.
+      const result = await sendStart(inProject, prompt, { ...(opts?.title !== undefined ? { title: opts.title } : {}), ...(opts?.land === false ? { options: { 'git-branches': { worksIn: 'branch' } } } : {}) })
       if (!result.ok) return result
       // A module starting several runs in a row asks not to land (#1818): the rail still learns of the run.
       if (opts?.land ?? true) agentStarted(inProject, prompt, result.agentId)

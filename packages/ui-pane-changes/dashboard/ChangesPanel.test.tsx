@@ -62,6 +62,19 @@ describe('ChangesPanel', () => {
     expect(screen.queryByText('README.md')).toBeNull()
   })
 
+  test('a run in the project’s folder lists what is not committed there, says the person’s own changes are among it, and names no branches', async () => {
+    readRun.mockResolvedValue({ source: 'folder', changes: { 'src/new.ts': changes['src/new.ts'] } })
+    render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)
+    expect(await screen.findByText('All that is not committed in the project’s folder, your own changes too.')).toBeTruthy()
+    await findRow(/new\.ts/)
+    expect(screen.queryByText(/not merged yet/)).toBeNull()
+    cleanup()
+    forgetRemembered()
+    readRun.mockResolvedValue({ source: 'folder', changes: {} })
+    render(<ChangesPanel projectId="p1" agentId="run-2" context={context} />)
+    expect(await screen.findByText('Nothing is changed in the project’s folder.')).toBeTruthy()
+  })
+
   test('every file’s diff shows, one under another; the first file is picked; a click on another picks it and scrolls to its diff', async () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
     render(<ChangesPanel projectId="p1" agentId="run-1" context={context} />)

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { UiProject } from '@openagt/hooks/ui'
 import { GearMenu, setupLine } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedOption } from '../lib/use-modules.js'
-import { AutoMenu, autoSaid, useAutoLevels, type AutoLevel } from './AutoMenu.js'
+import { AutoMenu, autoSaid, IN_FOLDER, levelsWithFolder, useAutoLevels, type AutoLevel } from './AutoMenu.js'
 
 afterEach(cleanup)
 
@@ -54,9 +54,24 @@ describe('AutoMenu', () => {
     expect(onPublish).toHaveBeenCalledWith('merge')
   })
 
-  test('with no project, a line under it says what the level is for', async () => {
-    renderMenu({ covers: 'For each copied repo it changed' })
-    expect((await setupLine('When it finishes')).textContent).toContain('For each copied repo it changed')
+  test("where the project's folder is offered it takes Off's place, first; a session in the folder has it alone", async () => {
+    renderMenu({ publish: 'folder', levels: levelsWithFolder(ALL) })
+    await setupLine('When it finishes')
+    expect(radios().map(radio => radio.textContent)).toEqual(['Project’s folder', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
+    expect(radios()[0]!.getAttribute('aria-checked')).toBe('true')
+    expect(autoSaid('folder', levelsWithFolder(ALL))).toBe('Project’s folder')
+    cleanup()
+    renderMenu({ publish: 'folder', levels: IN_FOLDER })
+    await setupLine('When it finishes')
+    expect(radios().map(radio => radio.textContent)).toEqual(['Project’s folder'])
+  })
+
+  test("a line under it says why the project's folder is not offered, and nothing is said where it is", async () => {
+    renderMenu({ note: 'Leaving out some of the project’s skills takes a branch of its own.' })
+    expect((await setupLine('When it finishes')).textContent).toContain('Leaving out some of the project’s skills takes a branch of its own.')
+    cleanup()
+    renderMenu()
+    expect((await setupLine('When it finishes')).textContent).not.toContain('branch of its own')
   })
 })
 

@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { ChevronDown, Loader2 } from 'lucide-react'
-import type { RunOptions } from '@openagt/hooks'
+import type { RunOptions, WorksIn } from '@openagt/hooks'
 import { moduleHost, type ActionPlace, type ActionPlaces, type ModuleHost, type OptionPlace, type UiActionResult, type UiChatPartAt, type UiChatPartProps, type UiComposerControlProps, type UiComposerIn, type UiControlSaid, type UiOffer, type UiPrChecksProps, type UiRunProps, type ViewPlace, type ViewPlaces } from '../module/index.js'
 import { DEFAULT_ORDER, useMountedModules, type MountedAction, type MountedOption, type MountedView } from '../lib/use-modules.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
@@ -94,6 +94,8 @@ export interface ControlBox {
   /** In a session's box: its options as its record keeps them, which the next message can add to. */
   recorded?: RunOptions | undefined
   onChange: (options: RunOptions) => void
+  /** In the launcher: where the session would work, once read; none where it is not known. */
+  worksIn?: WorksIn | undefined
   busy: boolean
   /** In the launcher: move it to another project, or none, taking what is typed along. */
   pickProject?: ((projectId: string | undefined) => void) | undefined
@@ -124,6 +126,7 @@ export function ComposerControls({ at, box, onSaid }: { at: ViewPlaces['composer
           ...(box.defaults !== undefined ? { defaults: box.defaults } : {}),
           ...(box.recorded !== undefined ? { recorded: box.recorded } : {}),
           onChange: box.onChange,
+          ...(box.worksIn ? { worksIn: box.worksIn } : {}),
           busy: box.busy,
           ...(box.pickProject ? { pickProject: box.pickProject } : {}),
           say: said => onSaid?.(key, said),

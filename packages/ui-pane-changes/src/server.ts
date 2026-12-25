@@ -46,6 +46,8 @@ export const run = read(async (host: RpcHost, input: { agentId: string; repo?: s
     const [found, at] = await Promise.all([host.run(agentId).catch(() => undefined), resolveAgentWork(host, agentId)])
     const changes = await readAgentChanges(host.root, at)
     if (!('changes' in changes)) return changes
+    // The project's own folder is shown against its last commit, so between no two branches.
+    if (changes.source === 'folder') return changes
     const [from, to] = await Promise.all([
       found?.record?.base ?? defaultBranchName(host.root),
       found?.record?.branch ?? (at.source === 'checkout' ? checkoutBranch(at.path) : at.source === 'branch' ? at.branch : undefined),

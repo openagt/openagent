@@ -365,6 +365,20 @@ test("a session of another machine, or of another account, is not this thread's 
   }
 })
 
+test("#2963: a session in a project's own folder is never the thread's: a call there starts a session of its own, and the folder's is neither handed to nor resumed", async () => {
+  const inFolder = { host: 'this-box', for: THREAD, gitAccount: 'brillout-agent', options: { 'git-branches': { worksIn: 'folder' } } }
+  for (const status of ['running', 'done'] as const) {
+    const f = await fixture(PING, { runs: async () => [session(status, { caller: inFolder })] })
+    try {
+      await f.looks()
+      assert.deepEqual([f.handed, f.resumed], [[], []], status)
+      assert.equal(f.started.length, 1, status)
+    } finally {
+      await f.done()
+    }
+  }
+})
+
 test("what the watcher heard is kept by GitHub's ids, per account, in its file", async () => {
   const f = await fixture(PING)
   try {

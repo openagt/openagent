@@ -14,6 +14,8 @@ import { HandoffSummary } from './HandoffSummary.js'
 // while the agent does what the Commit press asked. Once the run has ended its branch is read
 // (#799, #1023): what the branch holds, and its next steps (`chat.handoff`). The branch read is
 // branch-addressed, so it survives the checkout: a clean run's checkout is removed when it ends.
+// A run that worked in the project's own folder has no branch: its row says what is uncommitted
+// there, offers Commit, and goes once nothing is.
 
 /**
  * The project's row, while there is something to say: a pull request, in whatever state (a merged
@@ -36,7 +38,7 @@ export function ProjectRow(run: UiChatPartProps) {
   const { handoff, state } = saving && !kept ? { handoff: null, state: 'unknown' as const } : read
   const known = state !== 'unknown'
   // Over: there is no step left and no request to name. A run's request keeps its row, as a copy's does.
-  const over = ended && pr === undefined && (handoff?.landed === true || (handoff?.merged === true && !handoff?.pendingFiles?.length))
+  const over = ended && pr === undefined && (handoff?.landed === true || (handoff?.inFolder === true && !handoffSays(handoff)) || (handoff?.merged === true && !handoff?.pendingFiles?.length))
   // Once the row has something to say for this run it keeps it (`held`): a run makes its own last
   // commit while it cleans up, after its turn ends, and the branch read taken in between answers
   // for a branch that holds nothing, which used to hide the row for the seconds until the next

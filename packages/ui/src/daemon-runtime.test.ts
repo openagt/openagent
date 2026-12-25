@@ -41,10 +41,10 @@ test("onStart starts the run on this computer's host, in the project addressed, 
   const runtime = createProjectRuntime({ cwd: home, env, host })
   try {
     assert.deepEqual(await runtime.onStart('/work-queue', { options: { 'agent-driver': { driver: 'codex', model: 'gpt-5', effort: 'high' } } }), { ok: true, agentId: 'run-1' })
-    assert.deepEqual(lastStart(host), { dir: home, prompt: '/work-queue', options: { 'agent-driver': { driver: 'codex', model: 'gpt-5', effort: 'high' }, publish: 'commit' } })
+    assert.deepEqual(lastStart(host), { dir: home, prompt: '/work-queue', options: { 'agent-driver': { driver: 'codex', model: 'gpt-5', effort: 'high' }, 'git-branches': { worksIn: 'folder' } } })
     // No picks made: the host's own defaults apply, and the answer names the coding agent it is on.
     assert.deepEqual(await runtime.onStart('Read the docs', {}, record.id), { ok: true, agentId: 'run-2' })
-    assert.deepEqual(lastStart(host), { dir: other, prompt: 'Read the docs', options: { publish: 'commit' } })
+    assert.deepEqual(lastStart(host), { dir: other, prompt: 'Read the docs', options: { 'git-branches': { worksIn: 'folder' } } })
     assert.equal(host.requests[1]?.project?.id, record.id)
   } finally {
     await rm(home, { recursive: true, force: true })
@@ -101,7 +101,7 @@ test('a Start picked to run on another host goes to that host, one a module on i
     assert.deepEqual(askedIn, [home], "the hosts are the project's")
     // This computer's own host, by its id, is no other host's: its run's options name none.
     assert.deepEqual(await runtime.onStart('go', { host: host.id }), { ok: true, agentId: 'run-1' })
-    assert.deepEqual(lastStart(host).options, { publish: 'commit' })
+    assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } })
     assert.deepEqual(await runtime.onStart('go', { host: 'claude-web' }), { ok: false, error: 'No host claude-web is on in this project. Pick another place to run.' })
     assert.deepEqual(await runtime.onStart('go', { host: '../actions' }), { ok: false, error: 'A host is named by its id.' })
     assert.deepEqual(await runtime.onStart('go', { host: 'actions' }, SESSIONS_ID), { ok: false, error: 'A session with no project runs on this computer.' })
@@ -115,7 +115,7 @@ test('a Start picked to run on another host goes to that host, one a module on i
   }
 })
 
-test("a Start hands its host the Auto level picked, which goes as far as the project lets it there: with no pick the run commits, and with Off it is given no level", async () => {
+test("a Start hands its host the Auto level picked, which goes as far as the project lets it there: with no pick a run on a branch of its own commits, one in the project's folder is given no level, and so is one with Off picked", async () => {
   const home = await project()
   const env = { ...process.env, XDG_CONFIG_HOME: join(home, 'cfg') }
   await mkdir(env.XDG_CONFIG_HOME, { recursive: true })
@@ -126,9 +126,20 @@ test("a Start hands its host the Auto level picked, which goes as far as the pro
     execFileSync('git', ['init', '-q'], { cwd: home })
     assert.deepEqual(await runtime.onStart('Fix it', { publish: 'merge' }), { ok: true, agentId: 'run-1' })
     assert.equal(level(), 'merge', 'the pick, as the person made it')
-    // The daemon starts the run at the commit, which pushes nothing.
+    assert.equal(lastStart(host).options?.['git-branches'], undefined, 'what publishes takes a branch of its own, the place a run told nothing gets')
+    // No pick, here or in the profile: the run works in the project's folder and leaves its changes there; on a branch of its own it starts at the commit, which pushes nothing.
     await runtime.onStart('Fix it')
-    assert.equal(level(), 'commit', 'no pick: the commit')
+    assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } })
+    await runtime.onStart('Fix it', { options: { 'git-branches': { worksIn: 'branch' } } })
+    assert.deepEqual(lastStart(host).options, { publish: 'commit' })
+    // A level that publishes is never handed to a run in the project's folder: it would push the person's branch.
+    await runtime.onStart('Fix it', { publish: 'pr', options: { 'git-branches': { worksIn: 'folder' } } })
+    assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } })
+    // Commit takes a branch of its own; the project's folder saved is the folder, with no level.
+    await runtime.onStart('Fix it', { publish: 'commit' })
+    assert.deepEqual(lastStart(host).options, { publish: 'commit' })
+    await runtime.onStart('Fix it', { publish: 'folder' })
+    assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } })
     // Off is a pick: the run is given no level.
     await runtime.onStart('Fix it', { publish: 'nothing' })
     assert.equal(level(), undefined, 'Off: no level')
@@ -178,7 +189,7 @@ test("a Start hands the host its controls' run options as they are: the account 
     const { options } = lastStart(host)
     assert.deepEqual([options?.github, options?.plugins, options?.skills], [{ account: 'octo-agent', prBase: 'develop' }, { without: ['ask', 'tickets'] }, { project: ['deploy', 'lint'] }])
     await runtime.onStart('Fix it')
-    assert.deepEqual(lastStart(host).options, { publish: 'commit' }, "no pick: the run's own process reads its profile")
+    assert.deepEqual(lastStart(host).options, { 'git-branches': { worksIn: 'folder' } }, "no pick, here or in the profile: the run works in the project's folder, its own process reading its profile")
   } finally {
     await rm(home, { recursive: true, force: true })
   }

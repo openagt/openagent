@@ -178,7 +178,7 @@ function ProfileSection({ profile, defaults, onSave, onRemove, onRemoved, headin
         {!isDefault && <NameRow name={profile.name} onSave={name => saves.confirm(onSave({ id: profile.id, name }))} />}
         <ComposerControls at="agent" box={box} />
         <ComposerControls at="setup" box={box} />
-        <AutoMenu publish={autoPickIn(publish ?? publishUnder, levels)} levels={levels} onPublish={publish => void pick({ ...options, publish })} />
+        <AutoMenu publish={autoPickIn(publish ?? publishUnder, levels)} levels={levels} onPublish={publish => publish !== 'folder' && void pick({ ...options, publish })} />
         <ComposerControls at="context" box={box} />
       </SetupRows>
       {saving.error !== null && (

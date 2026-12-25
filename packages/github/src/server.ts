@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
-import { START_FROM, sessionsHome, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
-import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt } from '@openagt/git-branches'
+import { START_FROM, sessionsHome, worksInFolder, type CopyPullRequest, type PullRequest, type RunFound, type PullRequestRead, type PullRequestState } from '@openagt/hooks'
+import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, followMerge, localBranches, originGit, sessionCopies, sessionFolder, workAt, worktreePath } from '@openagt/git-branches'
 import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { pushAsAccount } from './publish.js'
@@ -422,14 +422,17 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   const copies = (record?.copyPrs ?? []).filter(pr => pr.url !== record?.pr?.url)
   const since = record?.startedAt
   const working = isWorking(record?.status) && since !== undefined
-  const checkout = working ? run?.checkout : undefined
+  // The project's own folder is no checkout of the run's: the branches it was on since are the person's. The run's log, and its notes, are in its own folder.
+  const inFolder = worksInFolder(record?.options)
+  const checkout = working && !inFolder ? run?.checkout : undefined
+  const notesIn = working && inFolder ? worktreePath(host.root, agentId) : checkout
   const branch = record?.branch
   const account = record?.options?.github?.account
   const [left, current, copiesOpened, noted] = await Promise.all([
     checkout !== undefined && since !== undefined ? branchesWorked(checkout, since, agentId).then(names => names.filter(name => name !== branch)) : [],
     checkout !== undefined && since !== undefined && branch !== undefined && !record?.pr ? branchRequest(host.root, branch, since) : undefined,
     working ? openedInCopies(agentId, since!, account) : [],
-    checkout !== undefined ? notedRequests(host.root, checkout, agentId) : { own: [], elsewhere: [] },
+    notesIn !== undefined ? notedRequests(host.root, notesIn, agentId) : { own: [], elsewhere: [] },
   ])
   const othersOpened = [...copiesOpened, ...noted.elsewhere]
   if (!record?.pr && !record?.earlierPrs?.length && copies.length === 0 && left.length === 0 && !current && othersOpened.length === 0 && noted.own.length === 0) return []
