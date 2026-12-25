@@ -352,6 +352,93 @@ describe('the way out of a quote (#2538)', () => {
   })
 })
 
+describe('a list is written with Shift+Enter (#3162)', () => {
+  async function renderBox() {
+    const onChange = vi.fn()
+    render(<PromptEditor onChange={onChange} onSubmit={vi.fn()} projects={[]} autoFocus />)
+    const box = await waitFor(() => {
+      const el = document.querySelector('[role="textbox"]')
+      if (!el) throw new Error('editor not mounted yet')
+      return el as HTMLElement & { editor: Editor }
+    })
+    // Typed a character at a time, as the browser hands them over: what a marker turns into is part of what is tested.
+    const type = (text: string) =>
+      act(() => {
+        for (const char of text) {
+          const { view } = box.editor
+          const { from, to } = view.state.selection
+          if (!view.someProp('handleTextInput', handle => handle(view, from, to, char, () => view.state.tr.insertText(char, from, to)))) view.dispatch(view.state.tr.insertText(char, from, to))
+        }
+      })
+    const newLine = () => void fireEvent.keyDown(box, { key: 'Enter', shiftKey: true })
+    const backspace = () => void fireEvent.keyDown(box, { key: 'Backspace' })
+    const items = () => [...box.querySelectorAll('li')].map(item => item.textContent)
+    return { box, type, newLine, backspace, items, sent: () => onChange.mock.calls.at(-1)![0] as string }
+  }
+
+  test('each Shift+Enter starts the next item, beside the one before and not within it', async () => {
+    const { box, type, newLine, items, sent } = await renderBox()
+    type('1. one')
+    newLine()
+    type('two')
+    newLine()
+    type('three')
+    expect(items()).toEqual(['one', 'two', 'three'])
+    expect(box.querySelectorAll('ol')).toHaveLength(1)
+    expect(sent()).toBe('1. one\n2. two\n3. three')
+  })
+
+  test('a number typed out of habit, where the list wrote it already, is not there twice; another number is kept as typed', async () => {
+    const { type, newLine, sent } = await renderBox()
+    type('1. one')
+    newLine()
+    type('2. two')
+    newLine()
+    type('7. three')
+    expect(sent()).toBe('1. one\n2. two\n3. 7. three')
+  })
+
+  test('a bullet list goes on the same way', async () => {
+    const { type, newLine, sent } = await renderBox()
+    type('- one')
+    newLine()
+    type('- two')
+    expect(sent()).toBe('- one\n- two')
+  })
+
+  test('a list starts under a line of words too, the number it starts with kept', async () => {
+    const { box, type, newLine, items, sent } = await renderBox()
+    type('Fix these:')
+    newLine()
+    type('3. one')
+    newLine()
+    type('two')
+    expect(box.querySelector(':scope > p')?.textContent).toBe('Fix these:')
+    expect(items()).toEqual(['one', 'two'])
+    expect(sent()).toBe('Fix these:\n\n3. one\n4. two')
+  })
+
+  test.each(['Shift+Enter', 'Backspace'])('%s on the empty last item leaves the list', async key => {
+    const { type, newLine, backspace, items, sent } = await renderBox()
+    type('1. one')
+    newLine()
+    if (key === 'Backspace') backspace()
+    else newLine()
+    type('and then')
+    expect(items()).toEqual(['one'])
+    expect(sent()).toBe('1. one\n\nand then')
+  })
+
+  test('Backspace right after a marker became a list gives the marker back as typed', async () => {
+    const { box, type, backspace } = await renderBox()
+    type('1. ')
+    expect(box.querySelector('ol')).toBeTruthy()
+    backspace()
+    expect(box.querySelector('ol')).toBeNull()
+    expect(box.textContent).toBe('1. ')
+  })
+})
+
 describe('the placeholder is drawn on the empty line, where the first typed character will be', () => {
   async function renderBox(placeholder?: string) {
     const box = (words?: string) => <PromptEditor onChange={vi.fn()} onSubmit={vi.fn()} projects={[]} {...(words !== undefined ? { placeholder: words } : {})} />
