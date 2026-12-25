@@ -30,7 +30,7 @@ afterEach(() => {
 })
 
 /** A run started `ago` ms ago, done unless said otherwise. */
-const run = (id: string, ago: number, over: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: at(now - ago), updatedAt: at(now - ago), ...over })
+const run = (id: string, ago: number, over: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: at(now - ago), promptedAt: at(now - ago), updatedAt: at(now - ago), ...over })
 /** Runs of the project p1. */
 const ofAlpha = (...agents: AgentMeta[]): ListedSession[] => agents.map(agent => ({ projectId: 'p1', projectName: 'alpha', agent }))
 const needs = (id: string, words: string, detail: string, mark: WaitingItem['mark']) => ({ kind: 'waiting', module: 'some', scope: 'run', run: id, id: `${mark}:${id}`, words, detail, mark, projectId: 'p1', projectName: 'alpha' }) as WaitingItem
@@ -39,7 +39,7 @@ const needs = (id: string, words: string, detail: string, mark: WaitingItem['mar
 const inShell = (sessions: ListedSession[], { waiting = [], ...read }: Partial<SessionsRead> & { waiting?: WaitingItem[] } = {}, drawn = <LogsPage />) => (
   <ModuleHostContext.Provider value={host}>
     <WaitingContext.Provider value={{ items: waiting, state: 'fresh', all: { items: waiting, whole: [] } }}>
-      <SessionsContext.Provider value={{ projectId: null, sessions, state: 'fresh', reach: Infinity, readTo: () => {}, ...read }}>{drawn}</SessionsContext.Provider>
+      <SessionsContext.Provider value={{ projectId: null, sessions, state: 'fresh', reach: Infinity, readTo: () => {}, open: null, starting: null, deleted: () => {}, ...read }}>{drawn}</SessionsContext.Provider>
     </WaitingContext.Provider>
   </ModuleHostContext.Provider>
 )
@@ -61,7 +61,7 @@ describe("the sidebar's Log and the page list the same sessions (#2996)", () => 
     { projectId: 'session', projectName: '', agent: run('s1', 4000, { title: 'Of no project' }) },
     { projectId: 'session', projectName: '', agent: run('s2', 5000, { title: 'With a copy', under: [{ id: 'p1', name: 'alpha' }] }) },
   ]
-  const sidebar = <SidebarLog open={null} starting={null} hrefOf={(projectId, id) => `/${projectId}/${id}`} onOpen={() => {}} onDeleted={() => {}} />
+  const sidebar = <SidebarLog />
   const linked = () => new Set(screen.getAllByRole('link').map(link => link.getAttribute('href')))
 
   test.each([
@@ -84,12 +84,20 @@ describe("the sidebar's Log and the page list the same sessions (#2996)", () => 
   })
 })
 
+test('a session stands at its last prompt, whoever sent it: an old one prompted again is first, under that day and at that time', () => {
+  const again = { ...run('r1', 3 * 24 * HOUR, { title: 'Prompted again' }), promptedAt: at(now) }
+  render(inShell(ofAlpha(run('r2', 24 * HOUR, { title: 'Started later' }), again)))
+  expect(screen.getAllByRole('heading', { level: 2 })[0]!.textContent).toBe('Today')
+  expect(screen.getAllByRole('listitem').map(item => within(item).getAllByRole('link')[0]!.textContent)).toEqual(['Prompted again', 'Started later'])
+  expect(row('Prompted again').textContent).toContain(new Date(at(now)).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))
+})
+
 test('the runs cut by day, each day with what its runs cost; a run by its name, what it was asked under the pointer, how long it took; a chip shows one status', () => {
   const page = inShell(
     ofAlpha(
       run('r1', 1000, { endedAt: at(now), title: 'Login page', intent: 'make the login page', cost: 0.5 }),
       run('r2', 2000, { status: 'failed', intent: 'break it', cost: 0.25 }),
-      { ...run('r3', 0, { intent: 'yesterday work', cost: 1 }), startedAt: at(noon - 24 * HOUR), endedAt: at(noon - 24 * HOUR + 120_000) },
+      { ...run('r3', 0, { intent: 'yesterday work', cost: 1 }), startedAt: at(noon - 24 * HOUR), promptedAt: at(noon - 24 * HOUR), endedAt: at(noon - 24 * HOUR + 120_000) },
     ),
   )
   const { unmount } = render(page)
@@ -144,26 +152,27 @@ test("each status is the sidebar's mark and word: a waiting run's hexagon is in 
   expect(row('Asks').textContent).toContain('Needs answer')
 })
 
-test("a run stands as its sidebar row does: one that waits on the person waits, in the words of its item, under a chip of its own first; one whose pull request merged is merged, also after it was stopped", () => {
+test("a run stands as its sidebar row does: one that waits on the person waits, in the words of its item, under a chip of its own first; one stopped is stopped, also when its pull request merged; done is one chip, merged or not (#3161)", () => {
   const open = { number: 50, url: 'https://example.com/pull/50' }
   const landed = { number: 51, url: 'https://example.com/pull/51' }
-  const runs = [run('r1', 41 * 60_000, { title: 'Open request', pr: open, prState: 'open' }), run('r2', 50 * 60_000, { status: 'stopped', title: 'Image paste', pr: landed, prState: 'merged' }), run('r3', 60 * 60_000, { title: 'Plain done', pr: { number: 49, url: 'u' }, prState: 'open' })]
+  const runs = [run('r1', 41 * 60_000, { title: 'Open request', pr: open, prState: 'open' }), run('r2', 50 * 60_000, { status: 'stopped', title: 'Image paste', pr: landed, prState: 'merged' }), run('r3', 60 * 60_000, { title: 'Plain done', pr: { number: 49, url: 'u' }, prState: 'open' }), run('r4', 70 * 60_000, { title: 'Merged work', pr: { number: 48, url: 'v' }, prState: 'merged' })]
   render(inShell(ofAlpha(...runs), { waiting: [needs('r1', 'Needs merge', '#50', 'pull-request')] }))
   // Its hexagon waits, and its line says what it needs, not that it is done, both in the colour of what it needs (a merge
   // green), as every list of what waits says it.
   expect(within(row('Open request')).getByText('Needs merge').className).toContain('text-success')
   expect(row('Open request').textContent).not.toMatch(/Done/)
   expect(row('Open request').querySelector('svg')!.getAttribute('class')).toContain('text-success')
-  // Stopped, its pull request merged later: the merge glyph, its number a link to the request.
-  expect(within(row('Image paste')).getByText('Merged')).toBeTruthy()
-  expect(row('Image paste').querySelector('svg.lucide-git-merge')).toBeTruthy()
+  // Stopped, its pull request merged later: stopped still, its number a link to the request.
+  expect(within(row('Image paste')).getByText(/^Stopped/)).toBeTruthy()
   expect(within(row('Image paste')).getByRole('link', { name: '#51' }).getAttribute('href')).toBe(landed.url)
-  expect(row('Image paste').textContent).not.toMatch(/Stopped/)
   // A request still open: the run is done.
   expect(within(row('Plain done')).getByText(/^Done/)).toBeTruthy()
+  // Merged: done too, its mark another.
+  expect(within(row('Merged work')).getByText(/^Done/)).toBeTruthy()
+  expect(row('Merged work').querySelector('svg')!.innerHTML).not.toBe(row('Plain done').querySelector('svg')!.innerHTML)
   // The chips: All, then what waits on the person, each with its count; a run under one chip only.
   const chips = screen.getAllByRole('button').filter(button => /^(All|Waiting|Done|Merged|Stopped)/.test(button.textContent ?? ''))
-  expect(chips.map(chip => chip.textContent)).toEqual(['All3', 'Waiting1', 'Done1', 'Merged1'])
+  expect(chips.map(chip => chip.textContent)).toEqual(['All4', 'Waiting1', 'Done2', 'Stopped1'])
   fireEvent.click(chips[1]!)
   expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'status=waiting')
   expect(screen.getAllByText('Open request').length).toBeGreaterThan(0)
@@ -247,13 +256,16 @@ test("a session with no project says so, names the projects it has copies of, an
 describe('scrolled to its end', () => {
   /** What watches the end of the page, while it does. */
   let watching: ((entries: { isIntersecting: boolean }[]) => void)[] = []
+  /** The element watched last. */
+  let watched: Element | undefined
   beforeEach(() => {
     watching = []
     vi.stubGlobal(
       'IntersectionObserver',
       class {
         constructor(private seen: (typeof watching)[number]) {}
-        observe() {
+        observe(element: Element) {
+          watched = element
           watching.push(this.seen)
         }
         disconnect() {
@@ -271,17 +283,32 @@ describe('scrolled to its end', () => {
     const readTo = vi.fn()
     const { rerender, unmount } = render(inShell(runs(50), { reach: 50, readTo }))
     expect([drawn(), readTo.mock.calls]).toEqual([50, [[50]]])
-    expect(screen.getByText('The newest 50 sessions on this computer, newest first, and older ones as you scroll.')).toBeTruthy()
+    expect(screen.getByText('The 50 sessions last prompted on this computer, and older ones as you scroll.')).toBeTruthy()
     toEnd()
     expect(readTo).toHaveBeenLastCalledWith(100)
     // They are not in yet: the end, still in view, asks for no more meanwhile.
     expect(watching).toHaveLength(0)
     rerender(inShell(runs(80), { reach: Infinity, readTo }))
     expect(drawn()).toBe(80)
-    expect(screen.getByText('Every session on this computer, newest first.')).toBeTruthy()
+    expect(screen.getByText('Every session on this computer, the last prompted first.')).toBeTruthy()
     expect(document.querySelector('[data-log-end]')).toBeNull()
     unmount()
     expect(readTo).toHaveBeenLastCalledWith(0)
+  })
+
+  test('read while its loading shape was seen, the shape stays a moment more: the end is watched once it is drawn', () => {
+    vi.useFakeTimers()
+    try {
+      const { rerender } = render(inShell([], { state: 'unknown', reach: 0 }))
+      act(() => void vi.advanceTimersByTime(250))
+      rerender(inShell(runs(50), { reach: 50 }))
+      expect(screen.queryAllByRole('link', { name: /^Run/ })).toHaveLength(0)
+      act(() => void vi.advanceTimersByTime(300))
+      expect([drawn(), watching.length]).toEqual([50, 1])
+      expect(watched).toBe(document.querySelector('[data-log-end]'))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   test('a status few runs have, or none read yet, is looked for in the older ones too, its chip staying meanwhile', () => {

@@ -15,13 +15,13 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { untilReached } from '../lib/rpc.js'
 import { Button } from './ui/button.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
-import { AutoMenu, autoCovers, autoSaid, useAutoLevels } from './AutoMenu.js'
+import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels } from './AutoMenu.js'
 import { isPublishPick, type PublishPick } from '../../src/client.js'
 import { useProjectLauncher } from '../lib/use-project-launcher.js'
 import { promptWithContext, type ContextSet } from '../lib/use-context-set.js'
 import { overlayOpen, pressed, shortcut } from '../lib/shortcut.js'
 import { useIsMobile } from '../lib/use-mobile.js'
-import type { RunOptions } from '@openagt/hooks'
+import { worksInFolder, type RunOptions } from '@openagt/hooks'
 import type { ControlBox } from './Places.js'
 
 /** Why the words a run never sent came back to the box: the person stopped it first, or it went on, or tried to, and ended without them. */
@@ -176,8 +176,11 @@ export function AgentComposer({
   const launcher = useProjectLauncher(projectId)
   // The levels offered, as the launcher's: every one with no project, the session's copies of repos being wherever each is.
   const autoProject = projectId !== SESSIONS_ID && launcher ? { id: projectId, name: projectId, ...(launcher.remote ? { remote: launcher.address ?? 'origin' } : {}) } : undefined
-  const levels = useAutoLevels(projectId, autoProject)
-  const recorded: PublishPick = isPublishPick(publish) ? publish : 'nothing'
+  const allLevels = useAutoLevels(projectId, autoProject)
+  // One in the project's own folder stays there, and has no branch to take its work further: the folder is its only pick.
+  const inFolder = worksInFolder(options)
+  const levels = inFolder ? IN_FOLDER : allLevels
+  const recorded: PublishPick = inFolder ? 'folder' : isPublishPick(publish) ? publish : 'nothing'
   const [picked, setPicked] = useState<PublishPick | null>(null)
   useEffect(() => setPicked(null), [agentId])
   // The session's controls: their options as its record keeps them, and what a control changed for the next message
@@ -347,7 +350,7 @@ export function AgentComposer({
           said: setupSaid,
           lines: (
             <>
-              <AutoMenu publish={picked ?? recorded} levels={levels} onPublish={pick => setPicked(pick === recorded ? null : pick)} covers={autoCovers(noProject)} />
+              <AutoMenu publish={picked ?? recorded} levels={levels} onPublish={pick => setPicked(pick === recorded ? null : pick)} />
             </>
           ),
         }}

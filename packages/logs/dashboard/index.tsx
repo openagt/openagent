@@ -12,7 +12,7 @@ export default defineUiModule({
   name: 'logs',
   hooks: {
     'ui.view': [
-      { place: 'app.sessions', id: 'sessions', View: SidebarLog },
+      { place: 'app.sidebar', id: 'sessions', View: SidebarLog },
       { place: 'app.page', id: 'logs', label: 'Logs', icon: ScrollText, View: LogsPage },
       { place: 'overview.card', id: 'members', label: 'Members', order: 45, width: '1/3', minWidth: '1/4', everyProject: true, View: MembersCard },
     ],

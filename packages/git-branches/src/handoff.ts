@@ -6,6 +6,8 @@ import { sessionFolder } from './sessions.js'
 import { parsePorcelain, readBranchStates } from './branch-state.js'
 import { copyStart } from './session-folder.js'
 import { isCopyName } from './repo-names.js'
+import { currentBranch } from './worktree.js'
+import { changedInFolder } from './in-folder.js'
 
 // What a finished session produced (#799), as its branch holds it: the commits, the files, where
 // the branch stands, the files its checkout left uncommitted. What the bar above the message box
@@ -75,6 +77,8 @@ export interface Handoff {
   pendingFiles?: string[]
   /** A session's copy of a repo with no remote: the folder it was copied from, where its work goes back to, and whether that folder has the branch already. */
   copiedFrom?: { path: string; hasBranch: boolean }
+  /** The session works in the project's own folder: `branch` is the one the folder has out, and `pendingFiles` is all that is uncommitted there, the person's own edits too. */
+  inFolder?: true
   /** The person discarded the work at the branch's last commit: it waits on them no more, and its steps are still there to take. */
   setAside?: true
 }
@@ -154,6 +158,16 @@ export async function workAt(root: string, agentId: string, run: RunFound | unde
   const [branch, start] = await Promise.all([git(['branch', '--show-current'], cwd).then(out => out.trim(), () => ''), copyStart(cwd, git)])
   if (!branch) return undefined
   return { cwd, branch, ...(start !== undefined ? { from: start } : {}), changedNothing: false, copy: true, ...setAside }
+}
+
+/**
+ * What the session `id`, which works in the project's own folder, has to hand off: the files it
+ * changed there that are still uncommitted (`changedInFolder`), and nothing of a branch, which is the person's.
+ */
+export async function readFolderHandoff(root: string, id: string, git: GitRunner = nodeGitRunner()): Promise<Handoff> {
+  const [branch, pendingFiles] = await Promise.all([currentBranch(root, git), changedInFolder(root, id, git)])
+  const nothing = { commits: [], files: [], insertions: 0, deletions: 0, empty: true, hasRemote: false, pushed: false, merged: false }
+  return { ...nothing, branch: branch ?? 'HEAD', exists: true, inFolder: true, pendingFiles }
 }
 
 /** The files a copy's folder holds uncommitted, by their paths; nothing where git cannot say. */

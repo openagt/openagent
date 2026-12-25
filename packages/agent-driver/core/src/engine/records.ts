@@ -62,6 +62,8 @@ export interface Lasting {
   publish?: Publish
   /** What this run's own branch started from (`run --base`): a branch of this clone, or origin's copy of one (`publishedBase`); origin's default branch when absent. */
   base?: string
+  /** The run works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
+  inFolder?: true
   /** The branch the run's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
   prBase?: string
   /** The account the run worked as at the git host, last time it ran. */
@@ -154,6 +156,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
   return {
     ...(isPublish(mark.publish) ? { publish: mark.publish } : {}),
     ...(typeof mark.base === 'string' ? { base: mark.base } : {}),
+    ...(mark.inFolder === true ? { inFolder: true as const } : {}),
     ...(typeof mark.prBase === 'string' ? { prBase: mark.prBase } : {}),
     ...(typeof mark.gitAccount === 'string' ? { gitAccount: mark.gitAccount } : {}),
     ...(typeof mark.baseCommit === 'string' ? { baseCommit: mark.baseCommit } : {}),
@@ -223,7 +226,7 @@ export function agentAsked(driver: string, model?: string, effort?: string): Age
  * session's picks over it; the profile's own picks are not in them.
  */
 export function markOptions(mark: Lasting): RunOptions {
-  const branches = { ...(mark.base !== undefined ? { base: mark.base } : {}), ...(mark.repos !== undefined ? { repos: mark.repos } : {}), ...(mark.projects !== undefined ? { projects: mark.projects } : {}) }
+  const branches = { ...(mark.inFolder ? { worksIn: 'folder' as const } : {}), ...(mark.base !== undefined ? { base: mark.base } : {}), ...(mark.repos !== undefined ? { repos: mark.repos } : {}), ...(mark.projects !== undefined ? { projects: mark.projects } : {}) }
   // A run the scheduler started for a call on the git host works as the account that call named: the github module lets it.
   const github = { ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}), ...(mark.gitAccount !== undefined ? { account: mark.gitAccount } : {}), ...(mark.for !== undefined ? { calledOn: mark.for } : {}) }
   const skills = { ...(mark.projectSkills !== undefined ? { project: mark.projectSkills } : {}), ...(mark.installedSkills !== undefined ? { installed: mark.installedSkills } : {}) }

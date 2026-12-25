@@ -1,3 +1,4 @@
+import { worksInFolder } from '@openagt/hooks'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, SlidersHorizontal } from 'lucide-react'
 import {
@@ -38,30 +39,32 @@ import {
   usePinnedRuns,
   usePreferences,
   usePreferencesLoaded,
+  useModuleHost,
   useSessions,
   type ListedSession,
   type MenuAt,
-  type UiSessionsProps,
+  type WaitingItem,
 } from '@openagt/ui/module'
 import { useGlide } from './glide.js'
 import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
 import { useStuckParts } from './rail-scroll.js'
-import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, firstRows, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from './recents-sort.js'
+import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, dateOf, firstRows, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from './recents-sort.js'
 import { SessionRow, type Showing } from './SessionRow.js'
 import { sessionKey, useNeeds, useProjectsOf, useSessionPeople } from './sessions.js'
 import { usePresses } from './unchanged.js'
 
-/** One row of the list: a session, by which key, and the project its row names, where the list is of several. */
-type Row = ListedSession & { key: string; project?: string }
+/** One row of the list: a session, by which key, what waits on the person for it, and the project its row names, where the list is of several. */
+type Row = ListedSession & { key: string; need: WaitingItem | undefined; project?: string }
 
 /**
- * The sidebar's list of sessions (`app.sessions`): the ones the person pinned, then the Log, every
+ * The sidebar's list of sessions, a part of the sidebar (`app.sidebar`): the ones the person pinned, then the Log, every
  * other one, a run each: its mark, its name, its age. The same sessions as the Logs page, which says
  * more of each: the shell reads them once for both (`useSessions`). What waits on the person stays in
- * its place, its mark saying so; the Overview lists what waits.
+ * its place, its mark saying so, and stands first when the list is cut by state; the Overview lists what waits.
  */
-export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSessionsProps) {
-  const { projectId: scope, sessions, state, readTo } = useSessions()
+export function SidebarLog() {
+  const host = useModuleHost()
+  const { projectId: scope, sessions, state, readTo, open, starting, deleted } = useSessions()
   // Every project's: each row names its own, and the list can be cut by them.
   const everyProject = scope === null
   // The rows travel between the list's parts.
@@ -69,18 +72,20 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
   useGlide(list)
   const preferences = usePreferences()
   // In the order the person picked from the button beside "Log" (`recents-sort.ts`).
-  const order = preferences.recentsSort ?? 'created'
-  const picked = preferences.recentsGroup ?? 'state'
-  const groupBy = picked === 'project' && !everyProject ? 'state' : picked
+  const order = preferences.recentsSort ?? 'prompted'
+  const picked = preferences.recentsGroup ?? 'none'
+  const groupBy = picked === 'project' && !everyProject ? 'none' : picked
   // What a row shows beside its name and its age, all off until asked for.
   const show: Showing = { person: preferences.recentsPerson === true, agent: preferences.recentsAgent === true }
 
   // A session with no project that has a copy of a project is listed under it: named by those projects,
   // and, cut by project, a row in each one's group. It opens on its own page all the same.
   const projectsOf = useProjectsOf()
+  const needs = useNeeds()
   const rows: Row[] = sortRuns(
     sessions.flatMap((session): Row[] => {
-      const row = { ...session, key: sessionKey(session.projectId, session.agent.id) }
+      const key = sessionKey(session.projectId, session.agent.id)
+      const row = { ...session, key, need: needs.get(key) }
       if (!everyProject) return [row]
       const projects = projectsOf(session)
       if (projects.length === 0) return [row]
@@ -100,12 +105,10 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
   const inOrder = groups.flatMap(group => group.rows)
   const { shown, more } = useLogShown(scope ?? 'every project', inOrder.findIndex(isOpen))
   const moreRows = inOrder.length > shown
-  const logEnd = useRef<HTMLDivElement>(null)
-  useEndReached(logEnd, shown, moreRows, more)
+  const logEnd = useEndReached(shown, moreRows, more)
   // A page more than the Log shows is read, so the next rows are there as it is scrolled to its end.
   useEffect(() => readTo(shown + LOG_PAGE), [shown, scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const needs = useNeeds()
   const personOf = useSessionPeople(sessions, 'sidebar:people')
   const codingAgents = useAgents()
   const namesRuns = useNamesRuns()
@@ -116,7 +119,7 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
     const row = rowOf.get(key)
     return row && ((...args: A) => press(row, ...args))
   }
-  const pressOf = usePresses(onRow(row => onOpen(row.projectId, row.agent.id)))
+  const pressOf = usePresses(onRow(row => host.openAgent(row.projectId, row.agent.id)))
   // An ended session's log is read before the click, so its page opens drawn. A working one's page reads no saved log.
   const nearOf = usePresses(onRow(row => void (row.agent.status !== 'running' && readAgentLogAhead(row.projectId, row.agent.id))))
   // The rows' one menu: the row it was last opened for, and where. Its row says the session as it stands now, while it is listed.
@@ -129,7 +132,7 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
 
   const renderRow = (row: Row, part: 'pinned' | 'log') => {
     const { agent } = row
-    const host = hostOf(agent.target)
+    const runsOn = hostOf(agent.target)
     return (
       <SessionRow
         menu={{ id: agent.id, open: menu?.open === true && menu.row.key === row.key }}
@@ -154,14 +157,14 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
         effort={agent.effort}
         base={agent.base}
         project={row.project}
-        subtitle={formatRelative(agent.startedAt)}
-        age={formatSince(agent.startedAt)}
+        subtitle={formatRelative(dateOf(agent, order))}
+        age={formatSince(dateOf(agent, order))}
         active={isOpen(row)}
-        host={host !== undefined ? { id: host, projectId: row.projectId } : undefined}
+        host={runsOn !== undefined ? { id: runsOn, projectId: row.projectId } : undefined}
         startedOn={agent.otherHost ? agent.host : undefined}
         prs={runPrs(agent)}
-        need={needs.get(sessionKey(row.projectId, agent.id))}
-        href={hrefOf(row.projectId, agent.id)}
+        need={row.need}
+        href={host.agentHref(row.projectId, agent.id)}
         onClick={pressOf(row.key)}
         onNear={nearOf(row.key)}
       />
@@ -214,7 +217,7 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
                   show={show}
                   active={starting.open}
                   standIn
-                  onClick={() => onOpen(starting.projectId, starting.agentId)}
+                  onClick={() => host.openAgent(starting.projectId, starting.agentId)}
                 />
               </SidebarMenuItem>
             )}
@@ -245,8 +248,9 @@ export function SidebarLog({ open, starting, hrefOf, onOpen, onDeleted }: UiSess
           projectId={menuRow.projectId}
           agentId={menuRow.agent.id}
           live={menuRow.agent.status === 'running'}
+          inFolder={worksInFolder(menuRow.agent.options)}
           name={agentLabel(menuRow.agent)?.trim() || menuRow.agent.id}
-          onDeleted={() => onDeleted(menuRow.projectId, menuRow.agent.id)}
+          onDeleted={() => deleted(menuRow.projectId, menuRow.agent.id)}
           at={menu.at}
           open={menu.open}
           opened={menu.opened}
@@ -276,8 +280,8 @@ function RailLabel({ part, stuck, children }: { /** Which part it names: it move
 /**
  * The button beside "Log", the list's one menu (his pick, after Claude Code's own beside its
  * "Recents"): its order, what its rows show beside a name and its age, and what it is cut by, each
- * kept in the person's preferences. By creation unless picked otherwise, so a run does not move
- * while a person talks to it; a row is its name and its age until more is asked for.
+ * kept in the person's preferences. By the last prompt and in one list unless
+ * picked otherwise; a row is its name and its age until more is asked for.
  */
 function LogViewMenu({ order, show, group, byProject }: { order: RecentsSort; show: Showing; group: RecentsGroup; /** The list is of several projects: it can be cut by them. */ byProject: boolean }) {
   // A list ordered by name has no days to cut it by, and one project's list no projects.

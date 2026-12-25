@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react'
 import type { AgentMeta, ProjectSummary, Waiting } from '../../src/index.js'
-import type { UiSessionsProps } from '../module/index.js'
-import type { SessionsRead } from '../lib/sessions.js'
+import type { ColumnSessions } from '../lib/sessions.js'
 import { inPlace } from '../lib/in-place.js'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -30,6 +29,7 @@ vi.mock('../rpc/control.js', async importOriginal => ({ ...(await importOriginal
 
 const { AgentHistory } = await import('./AgentHistory.js')
 const { useSessions } = await import('../lib/sessions.js')
+const { useModuleHost } = await import('../module/index.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
 type MountedAction<P extends import('@openagt/hooks/ui').ActionPlace> = import('../lib/use-modules.js').MountedAction<P>
 const { forgetRemembered } = await import('../lib/use-async.js')
@@ -45,6 +45,7 @@ function agent(over: Partial<AgentMeta> = {}): AgentMeta {
     status: 'running',
     id: 'run-1',
     startedAt: '2026-07-19T16:05:44.756Z',
+    promptedAt: '2026-07-19T16:05:44.756Z',
     updatedAt: '2026-07-19T16:06:21.000Z',
     intent: "replace 'Hello, world!' with 'Welcome!'",
     ...over,
@@ -52,10 +53,12 @@ function agent(over: Partial<AgentMeta> = {}): AgentMeta {
 }
 
 /** The sessions the shell read: the project `scope`'s, or every project's. */
-const read = (scope: string | null, ...agents: AgentMeta[]): SessionsRead => ({ projectId: scope, sessions: agents.map(one => ({ projectId: scope ?? 'p1', projectName: '', agent: one })), state: 'fresh', reach: Infinity, readTo: () => {} })
+const read = (scope: string | null, ...agents: AgentMeta[]): ColumnSessions => ({ projectId: scope, sessions: agents.map(one => ({ projectId: scope ?? 'p1', projectName: '', agent: one })), state: 'fresh', reach: Infinity, readTo: () => {}, deleted: () => {} })
 
 /** The module's list of sessions, stood in for (the logs module's, tested there): a row each, and the one of the session just started. */
-function SessionList({ open, starting, hrefOf, onOpen }: UiSessionsProps) {
+function SessionList() {
+  const { sessions, open, starting } = useSessions()
+  const { agentHref, openAgent } = useModuleHost()
   return (
     <div data-testid="sessions">
       {starting && (
@@ -63,8 +66,8 @@ function SessionList({ open, starting, hrefOf, onOpen }: UiSessionsProps) {
           {starting.intent}
         </button>
       )}
-      {useSessions().sessions.map(({ projectId, agent }) => (
-        <a key={agent.id} href={hrefOf(projectId, agent.id)} aria-current={open?.agentId === agent.id ? 'page' : undefined} onClick={inPlace(() => onOpen(projectId, agent.id))}>
+      {sessions.map(({ projectId, agent }) => (
+        <a key={agent.id} href={agentHref(projectId, agent.id)} aria-current={open?.agentId === agent.id ? 'page' : undefined} onClick={inPlace(() => openAgent(projectId, agent.id))}>
           {agent.intent}
         </a>
       ))}
@@ -72,7 +75,7 @@ function SessionList({ open, starting, hrefOf, onOpen }: UiSessionsProps) {
   )
 }
 /** That module, on in p1 and in no project of p2's. */
-const LISTS = mountedOf({ views: { 'app.sessions': [{ place: 'app.sessions', id: 'sessions', View: SessionList, package: '@openagt/logs', projects: ['p1'], sessions: true }] } })
+const LISTS = mountedOf({ views: { 'app.sidebar': [{ place: 'app.sidebar', id: 'sessions', View: SessionList, package: '@openagt/logs', projects: ['p1'], sessions: true }] } })
 
 // AgentHistory renders the shadcn <Sidebar>, which reads SidebarProvider context; wrap every render.
 const inShell = (ui: ReactElement, modules = LISTS) => (
@@ -82,7 +85,7 @@ const inShell = (ui: ReactElement, modules = LISTS) => (
 )
 const renderRail = (ui: ReactElement, modules = LISTS) => render(inShell(ui, modules))
 
-describe('the list of sessions, a module\'s (`app.sessions`)', () => {
+describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   test('is drawn under the pages where the module is on, given the sessions read and where the person is; a press on a row goes there', () => {
     const onOpenSession = vi.fn()
     renderRail(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', agent(), agent({ id: 'run-2', intent: 'another' }))} selectedAgentId="run-2" onOpenSession={onOpenSession} hrefOf={route => `/${route.projectId}/${route.agentId}`} />)

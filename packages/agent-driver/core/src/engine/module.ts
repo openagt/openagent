@@ -8,7 +8,7 @@ import { errorMessage, projectsOf, sessionFolder, liftSkillRules, skillLink } fr
 import { sessionsHome, defineModule, RunOrder, type AppContext, type ProjectCleanup, type ProjectRef, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
-import { localHost, type LocalHostDeps } from './host.js'
+import { checkoutOf, localHost, type LocalHostDeps } from './host.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from '../images-route.js'
 import { filesRoute } from '../files-route.js'
@@ -136,7 +136,8 @@ function endOf(ctx: RunContext): RunOutcome {
 
 /**
  * The session keeps the run's live record itself, the card and the diary under `.openagent/` in
- * the folder the run works in, in the run record's shape; this process adds its mark, the pid and
+ * the run's own folder ({@link checkoutOf}: the folder it works in, but for a run that works in the
+ * project's own, which is no run's), in the run record's shape; this process adds its mark, the pid and
  * the host. A continued run's diary is written there before the session opens, and goes on from
  * where it stopped.
  */
@@ -149,18 +150,19 @@ async function runAgent(ctx: RunContext): Promise<void> {
   if (branches?.baseCommit !== undefined) leg.mark = { ...leg.mark, baseCommit: branches.baseCommit }
   // The repos its project added beside the picked ones are the session's as much: on its mark, as one given later is.
   if (branches?.repos !== undefined) leg.mark = { ...leg.mark, repos: branches.repos }
-  leg.card = leg.earlier ? await reopenedCard(leg, workspace, leg.earlier, branches?.again === true) : await freshCard(leg, workspace, branches?.branch)
-  const dir = liveDir(workspace)
+  const own = await checkoutOf(leg.repo, leg.id)
+  leg.card = leg.earlier ? await reopenedCard(leg, workspace, own, leg.earlier, branches?.again === true) : await freshCard(leg, workspace, branches?.branch)
+  const dir = liveDir(own)
   if (leg.earlier) {
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, logDiaryFile(leg.id)), leg.earlier.diary.map(line => JSON.stringify(line) + '\n').join(''))
   }
   // A checkout with an untracked directory in it is a dirty tree, which the branches rule never reclaims.
-  await hideLiveDir(workspace).catch(() => {})
+  await hideLiveDir(own).catch(() => {})
   // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
   const session = sessionFolder(sessionsHome(), ctx.id)
   const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: projectsOf(ctx.env).length > 0 }
-  ctx.outcome = await sessionTurns(leg, workspace, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
+  ctx.outcome = await sessionTurns(leg, { workspace, own }, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
 }
 
 /**
@@ -207,10 +209,11 @@ function carried(marked: RunCard | undefined, card: RunCard): RunCard {
  * sees the run in flight, with this leg's mark and when it began. What the leg that ended left in the inbox it did
  * not take is never this leg's to send.
  */
-async function reopenedCard(leg: Leg, workspace: string, earlier: EarlierLeg, branchMadeAgain: boolean): Promise<RunCard> {
+async function reopenedCard(leg: Leg, workspace: string, own: string, earlier: EarlierLeg, branchMadeAgain: boolean): Promise<RunCard> {
   const { here, mark } = leg
-  await takeInbox(inboxPath(workspace))
-  const running: RunCard = { ...leg.card, status: 'running', turnStartedAt: here.clock(), caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
+  await takeInbox(inboxPath(own))
+  const now = here.clock()
+  const running: RunCard = { ...leg.card, status: 'running', turnStartedAt: now, promptedAt: now, caller: { ...leg.card.caller, runner: mark, pid: here.pid, host: here.host, ...forReaders(mark, agentAsked(leg.driver.id, leg.model, leg.effort)), workspace } }
   delete running.endedAt
   // A level taken away by this resume is no longer the run's, for its readers either.
   if (mark.publish === undefined) delete running.caller?.['publish']
@@ -245,8 +248,9 @@ async function saveRecord(ctx: RunContext): Promise<void> {
   if (live && ctx.workspace !== undefined) {
     await live.patch({ ...where, ...(keeps ? { caller: callerFacts } : {}) })
     await live.settled()
-    kept = await readLiveCard(ctx.workspace, leg.id)
-    diary = await readLiveDiary(ctx.workspace, leg.id)
+    const own = await checkoutOf(leg.repo, leg.id)
+    kept = await readLiveCard(own, leg.id)
+    diary = await readLiveDiary(own, leg.id)
   }
   const card = kept ?? { ...leg.card, status: end.status, endedAt: here.clock(), ...where, ...(keeps ? { caller: { ...leg.card.caller, ...callerFacts } } : {}) }
   const detail = detailOf(end)

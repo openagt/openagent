@@ -24,7 +24,6 @@ import {
   runState,
   useAgents,
   useRunHosts,
-  waitingTone,
   type AgentStatus,
   type MenuAt,
   type ModuleHostPerson,
@@ -149,7 +148,7 @@ function DrawnRow({
   /** When the sessions come from several projects, which one this is: the row's hover says it. */
   project?: string | undefined
   subtitle: string
-  /** How long ago it started, in a word ("2m"), at the row's end: the order the list is in by default. */
+  /** How long ago the date the list is ordered by was, its last prompt by default, in a word ("2m"), at the row's end. */
   age: string
   /** The agent that ran it, so the row can show whose session it was. */
   driver?: string | undefined
@@ -204,11 +203,8 @@ function DrawnRow({
   const waitedForName = useRef(false)
   if (naming) waitedForName.current = true
   // The mark: the state's hexagon, by the rule every row of a run reads (`runState`, the Logs page's
-  // too), and the word that names it. A run something waits on the person for waits, in the colour
-  // and the words of what it needs, as the Overview's "Waiting on human" says it. Its pull request
-  // merged is said by the request's own mark, beside it.
-  const { state: marked, word } = runState({ status, saving, backgroundSince }, need, now)
-  const tone = need ? waitingTone(need) : undefined
+  // too), and the word that names it. What merged is said by its requests' own marks, beside it.
+  const { state: marked, word } = runState({ status, saving, backgroundSince, prs }, need, now)
   const prWords = prs.map(pr => `#${pr.number}${pr.state ? ` ${PR_MARKS[pr.state].word}` : ''}`)
   const prSaid = prs.length > 0 ? `${prs.length === 1 ? 'PR' : 'PRs'} ${prWords.join(', ')}` : undefined
   // Work that never left the machine, in the words and icon of "Waiting on human", gray (his pick).
@@ -252,7 +248,7 @@ function DrawnRow({
       {/* The mark stands where a status word would, and carries that word for a reader who
           cannot see a colour. */}
       <span data-glide-new className="flex size-4 shrink-0 items-center justify-center">
-        <RunMark status={marked} label={word} className={tone} />
+        <RunMark status={marked} label={word} />
       </span>
       <span className="rail-title min-w-0 flex-1 truncate text-sm font-normal">
         {/* Nothing yet, and something coming: a bar where the name goes, rather than a blank row or
@@ -286,7 +282,7 @@ function DrawnRow({
               <left.Icon className="size-3 text-muted-foreground" />
             </RowMark>
           )}
-        {/* When it started, in a word: the list's own order, read down the rows' end. */}
+        {/* How long ago the date the list is ordered by was, in a word, read down the rows' end. */}
         <span aria-hidden className={AGE_WORD}>
           {age}
         </span>
@@ -351,7 +347,7 @@ function DrawnRow({
               {titleText}
             </span>
             <span data-card="state" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <RunMark status={marked} className={tone} />
+              <RunMark status={marked} />
               {capitalized(word)} · {subtitle}
             </span>
             {/* What it needs is about, whole: the question, the request to merge. Work left on this machine is a chip below. */}

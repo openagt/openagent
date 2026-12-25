@@ -89,6 +89,8 @@ export {
   type AgentDriverOptions,
   type GithubOptions,
   type GitBranchesOptions,
+  type WorksIn,
+  worksInFolder,
   type SkillsOptions,
   type PluginsOptions,
   type ProfilesOptions,

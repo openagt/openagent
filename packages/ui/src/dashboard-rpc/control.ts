@@ -1,7 +1,7 @@
 import { agentLockKey, noteOnRun, sayToRun, startedElsewhere, type SteerResult } from '../dashboard/run-inbox.js'
 export type { SteerResult }
 import { openInApp, type OpenTarget, type OpenResult } from '../dashboard/open-in-app.js'
-import { contextPreferences, contextStartAgent, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
+import { contextPreferences, contextRun, contextStartAgent, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
 import { runRefAt } from '../distribution-hooks.js'
 import { errorMessage } from '../error-message.js'
 import { isRunId } from '../store/index.js'
@@ -14,9 +14,9 @@ import type {
   StartAgentResult,
 } from '../dashboard/types.js'
 import type { Preferences } from '../registry.js'
-import { isPublishPick, pickedAct, type PublishPick } from '../publish-levels.js'
+import { isPublishPick, pickedAct, takesBranch, type PublishPick } from '../publish-levels.js'
 import { callerPerson } from '../team/caller.js'
-import { byField } from '@openagt/hooks'
+import { byField, worksInFolder } from '@openagt/hooks'
 
 // The write side behind the dashboard (#405, #1774). The daemon runs no agent, so every write here
 // reaches a run through its host (`run.host`, #2394), this computer's unless another host has the
@@ -63,7 +63,8 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   const files = sent?.files ?? []
   // A call that names how it is sent and no level passes the level as nothing.
   const level = publish ?? undefined
-  if (level !== undefined && !isPublishPick(level)) return { ok: false, error: 'unknown publish level' }
+  // Where a session works is its Start's: none moves into the project's folder, nor out of it.
+  if (level !== undefined && (!isPublishPick(level) || level === 'folder')) return { ok: false, error: 'unknown publish level' }
   const options = sent?.options
   // The session's options whole, as its box holds them: a level a session was started with (`publish`) goes too.
   if (options !== undefined && !isRunOptions(options)) return { ok: false, error: 'Options are one slice per module.' }
@@ -73,6 +74,8 @@ export async function sendMessage(projectId: string, text: string, agentId?: str
   if (!cwd || !agentId || !isRunId(agentId)) return { ok: false, error: 'unknown session' }
   const elsewhere = await startedElsewhere(projectId, agentId)
   if (elsewhere) return elsewhere
+  // Every level, Commit on, is for a run's own branch: one that works in the project's folder has only the person's.
+  if (takesBranch(level) && worksInFolder((await contextRun(projectId, agentId))?.options)) return { ok: false, error: 'This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.' }
   // Who sent it goes with it, and who changed the session's "When it finishes" with it goes in its log.
   const by = callerPerson()
   if (level !== undefined) await noteOnRun(projectId, cwd, agentId, { act: pickedAct(level), ...byField(by) })

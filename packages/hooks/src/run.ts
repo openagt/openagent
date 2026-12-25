@@ -127,8 +127,23 @@ export interface GithubOptions {
   prBase?: string
 }
 
+/** Where a run of a project works: the project's own folder, or a checkout and a branch of its own. */
+export type WorksIn = 'folder' | 'branch'
+
+/** Whether a run on these options works in the project's own folder ({@link GitBranchesOptions.worksIn}): it has no branch, and publishes nothing. */
+export function worksInFolder(options: RunOptions | undefined): boolean {
+  return options?.['git-branches']?.worksIn === 'folder'
+}
+
 /** git-branches' slice: where the run's own branch starts, or the branch it works on; and the repos it has as context. */
 export interface GitBranchesOptions {
+  /**
+   * Where the run works: `folder`, the project's own folder as it is, on the branch it has out,
+   * with the person's uncommitted edits and the files git ignores, no branch made and no commit
+   * asked for; else a checkout of its own, on a branch of its own, which the options below are
+   * about. Only a run started from the dashboard on a person's own computer is given the folder.
+   */
+  worksIn?: WorksIn
   /** A branch of this clone, or origin's copy of one; origin's default branch when absent. */
   base?: string
   /** A branch that exists, worked on in place of a fresh one: a person's pull request's. */
@@ -473,6 +488,8 @@ export interface RunSummary {
   host: string
   status: RunStatus
   startedAt: string
+  /** When its agent was last prompted, whoever or whatever sent it (a person, the scheduler, a module), a message it got while it worked too; its start, for a host that says none. */
+  promptedAt?: string
   endedAt?: string
   /** Its short name, once something named it. */
   title?: string
@@ -541,7 +558,7 @@ export interface RunsWanted {
  * request merged as, or the one it landed at).
  */
 export interface RunFound {
-  /** The run's own checkout while it has one, on this computer: an absolute path. */
+  /** The folder the run works in while it is there, on this computer, an absolute path: its own checkout, or the project's own folder, the person's too, for a run that works there ({@link worksInFolder}). */
   checkout?: string
   /** The run's record, when its host keeps one for it. */
   record?: {

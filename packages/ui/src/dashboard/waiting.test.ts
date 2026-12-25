@@ -94,6 +94,7 @@ const runningAgentMeta = (over: Partial<AgentMeta> = {}): AgentMeta => ({
   status: 'running',
   id: 'r1',
   startedAt: '2026-07-16T00:00:00Z',
+  promptedAt: '2026-07-16T00:00:00Z',
   updatedAt: '2026-07-16T00:00:00Z',
   ...over,
 })
@@ -346,6 +347,7 @@ const doneMeta = (over: Partial<AgentMeta> = {}): AgentMeta => ({
   status: 'done',
   id: 'r1',
   startedAt: '2026-07-16T00:00:00Z',
+  promptedAt: '2026-07-16T00:00:00Z',
   updatedAt: '2026-07-16T01:00:00Z',
   branch: 'agent-add-cart',
   intent: 'add the cart',
@@ -393,7 +395,7 @@ test("a session's own draft PR still reaches the queue; a hand-made draft does n
     { number: 10, title: 'my own wip', url: 'u10', isDraft: true, headRefName: 'feat/mine', createdAt: '2026-07-17T00:00:00Z' },
   ]
   // A draft is a run's when its head is the branch a run's record, or a run's checkout, names (#1774).
-  const recorded: AgentMeta = { id: 'x', status: 'done', startedAt: '2026-07-16T00:00:00Z', updatedAt: '2026-07-16T01:00:00Z', branch: 'agent-x' }
+  const recorded: AgentMeta = { id: 'x', status: 'done', startedAt: '2026-07-16T00:00:00Z', promptedAt: '2026-07-16T00:00:00Z', updatedAt: '2026-07-16T01:00:00Z', branch: 'agent-x' }
   const { items } = await build([project('a', '/a')], { prs, liveAgents: noAgents, agents: async () => [recorded] })
   assert.deepEqual(items.map(i => i.detail), ['#9'])
   const { items: live } = await build([project('a', '/a')], { prs, liveAgents: async () => [{ ...recorded, status: 'running' }], agents: async () => [] })

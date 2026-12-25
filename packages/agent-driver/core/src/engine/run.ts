@@ -83,6 +83,8 @@ export interface RunRequest {
   files?: string[]
   /** The branch the run's fresh branch starts from (`run --base`); origin's default branch when absent. */
   base?: string
+  /** The run works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
+  inFolder?: true
   /** The branch the run's pull request goes into (`run --pr-base`); the repository's default branch when absent. */
   prBase?: string
   /** The branch to work on (`run --branch`), one that exists, such as a person's pull request's; a fresh `agent-<id>` when absent. */

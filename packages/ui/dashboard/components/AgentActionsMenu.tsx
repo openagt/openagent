@@ -20,6 +20,7 @@ export function AgentActionsMenu({
   label,
   naming = false,
   retainedWorktree = false,
+  inFolder = false,
   onDeleted,
   details,
   resumeCommand,
@@ -34,6 +35,8 @@ export function AgentActionsMenu({
   /** The session's name is still coming (a run just started): when it arrives it comes in letter by letter. A name that was only slow to load comes in plain. */
   naming?: boolean
   retainedWorktree?: boolean
+  /** It works in the project's own folder: see {@link SessionMenuOf.inFolder}. */
+  inFolder?: boolean
   onDeleted?: (() => void) | undefined
   /** The session's details strip under the bar (its coding agent, its spend): the session's menu shows and hides it. */
   details?: { open: boolean; onToggle: () => void } | undefined
@@ -47,7 +50,7 @@ export function AgentActionsMenu({
   if (naming) waited.current.naming = true
   const name = label?.trim() || agentId
   const [open, setOpen] = useState(false)
-  const menu = useSessionMenu({ projectId, agentId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: retainedWorktree, onDeleted }, open)
+  const menu = useSessionMenu({ projectId, agentId, live, name, session: sessionInfo(events), resumeCommand, ownFolder: retainedWorktree, inFolder, onDeleted }, open)
 
   return (
     <>

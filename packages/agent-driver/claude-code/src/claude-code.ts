@@ -331,6 +331,8 @@ export class ClaudeCodeSession implements DriverSession {
     // the resumed transcript already carries its framing, so re-appending only duplicates it.
     if (resumeId) args.push('--resume', resumeId)
     else if (system) args.push('--append-system-prompt', system)
+    // Claude Code loads the skills of a folder it is given beside its own; its CLAUDE.md, it does not.
+    if (this.startOpts.skillsFolder !== undefined) args.push('--add-dir', this.startOpts.skillsFolder)
     // The model and the effort are the prompt's: a resumed conversation goes on with another as well as with its own.
     if (sent.model) args.push('--model', sent.model)
     // How hard the model may think (`claude --effort <level>`); the one its settings name, else its own, when none is given.

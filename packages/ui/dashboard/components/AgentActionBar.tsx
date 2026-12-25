@@ -5,7 +5,7 @@ import { AgentActionsMenu } from './AgentActionsMenu.js'
 import { AgentErrorCount } from './AgentErrorCount.js'
 import { PaneToggles, TopBar } from './Panes.js'
 import { ShowSidebarButton } from './SidebarToggle.js'
-import { inBackground, runCell, runWord } from '../lib/run-words.js'
+import { inBackground, runCell } from '../lib/run-words.js'
 import { useNow } from '../lib/use-now.js'
 import { capitalized } from '../lib/utils.js'
 import { StatePill } from './ui/state.js'
@@ -25,13 +25,14 @@ export function AgentActionBar({
   events,
   live = false,
   retainedWorktree = false,
+  inFolder = false,
   onDeleted,
   label,
   naming,
   expanded = false,
   onToggle,
   ready = true,
-  status,
+  stands,
   since,
   onBack,
   resumeCommand,
@@ -53,6 +54,8 @@ export function AgentActionBar({
   naming?: boolean | undefined
   /** True when this finished agent still has a worktree on disk (#737): its menu opens that folder. */
   retainedWorktree?: boolean
+  /** It works in the project's own folder: see `SessionMenuOf.inFolder`. */
+  inFolder?: boolean
   /** Told after this session is deleted, so the caller can leave it (#1032). Given only for a
    * finished run: absent, no delete is offered. */
   onDeleted?: (() => void) | undefined
@@ -66,8 +69,8 @@ export function AgentActionBar({
    * and a fact still on screen from the run before read as this one's.
    */
   ready?: boolean
-  /** The run's state as the run table names it (`shownStatus`), once it is known. */
-  status?: string | undefined
+  /** How the run stands, as every list says it (`runState`), once it is known. */
+  stands?: { state: string; word: string } | undefined
   /** In the background, since when its agent's turn ended on the commands it waits on there: the pill counts it, "In background · 19m". */
   since?: string | undefined
   /** Given, a phone's bar starts with a back arrow that calls it: a phone's session page has no bar of pages. */
@@ -95,15 +98,16 @@ export function AgentActionBar({
           label={label}
           {...(naming ? { naming } : {})}
           retainedWorktree={retainedWorktree}
+          inFolder={inFolder}
           onDeleted={onDeleted}
           {...(onToggle ? { details: { open: expanded, onToggle } } : {})}
           resumeCommand={resumeCommand}
         />
         {/* The run's state after its name on a desktop; a phone's bar keeps its width for the name, and
             the first screenful shows the state (the failed end, the commits and their press, the question): a screen reader still hears it here. */}
-        {status !== undefined && (
-          <StatePill state={runCell(status)} className="max-md:sr-only">
-            {since !== undefined ? <WaitedWords since={since} /> : capitalized(runWord(status))}
+        {stands !== undefined && (
+          <StatePill state={runCell(stands.state)} className="max-md:sr-only">
+            {since !== undefined ? <WaitedWords since={since} /> : capitalized(stands.word)}
           </StatePill>
         )}
         {/* The spacer grows but never shrinks (#1030), so a tight row takes its width from the name. */}

@@ -5,6 +5,7 @@ import { continuationPrompt, type RunEvent } from '@openagt/hooks'
 import { ModulesContext, mountedOf, type MountedView } from '../lib/use-modules.js'
 import { questionCard } from '../test-utils.js'
 import { forgetRemembered } from '../lib/use-async.js'
+import { WaitingContext } from '../lib/use-waiting.js'
 import type { UiChatPartProps } from '../module/index.js'
 
 const onAgent = vi.hoisted(() => vi.fn(async () => [] as unknown))
@@ -63,9 +64,10 @@ vi.mock('../lib/run-hosts.js', async importOriginal => ({
 // The frame around the feed is not under test: the bar and composer reach for session state of
 // their own, and the swap decision this file cares about is visible in the feed alone.
 vi.mock('./AgentActionBar.js', () => ({
-  AgentActionBar: ({ live, ready, retainedWorktree, status, onToggle }: { live?: boolean; ready?: boolean; retainedWorktree?: boolean; status?: string; onToggle?: () => void }) => (
+  AgentActionBar: ({ live, ready, retainedWorktree, stands, onToggle }: { live?: boolean; ready?: boolean; retainedWorktree?: boolean; stands?: { state: string; word: string }; onToggle?: () => void }) => (
     <>
-      <span data-testid="bar-status">{String(status)}</span>
+      <span data-testid="bar-status">{String(stands?.state)}</span>
+      <span data-testid="bar-word">{stands?.word}</span>
       <span data-testid="bar-frame" />
       <span data-testid="bar-live">{String(live)}</span>
       <button type="button" onClick={onToggle}>details</button>
@@ -307,20 +309,22 @@ describe('the bar shows its facts together (run switch)', () => {
     onAgent.mockReturnValue(new Promise(resolve => (log = resolve)))
     render(view({ card: { status: 'done', pr: { number: 14, url: 'https://github.com/o/r/pull/14' }, prState: 'merged' } }))
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
-    expect(screen.getByTestId('bar-status').textContent).toBe('merged')
-    // The log answers: still merged, never "done" in between.
+    expect(screen.getByTestId('bar-status').textContent).toBe('landed')
+    // The log answers: still so, never another in between.
     log(ARCHIVED)
     await waitFor(() => expect(screen.getByTestId('bar-ready').textContent).toBe('true'))
-    expect(screen.getByTestId('bar-status').textContent).toBe('merged')
+    expect(screen.getByTestId('bar-status').textContent).toBe('landed')
   })
 
-  test("its state is its current request's, the newest it opened: one merged before an open one is not", () => {
+  test("work still to push is said in the bar as in every list, not done; a new turn is working (#3161)", () => {
     onAgent.mockReturnValue(new Promise(() => {}))
-    const card = { status: 'done' as const, pr: { number: 2666, url: 'https://github.com/o/r/pull/2666' }, prState: 'merged' as const }
-    const { rerender } = render(view({ card: { ...card, earlierPrs: [{ number: 2668, url: 'https://github.com/o/r/pull/2668', state: 'open' }] } }))
-    expect(screen.getByTestId('bar-status').textContent).toBe('done')
-    rerender(view({ card: { ...card, earlierPrs: [{ number: 2668, url: 'https://github.com/o/r/pull/2668', state: 'merged' }] } }))
-    expect(screen.getByTestId('bar-status').textContent).toBe('merged')
+    const item = { kind: 'waiting' as const, scope: 'run' as const, projectId: 'p1', projectName: 'app', module: 'git-branches', run: 'run-1', words: 'Needs push', title: 't', mark: 'branch' as const }
+    const waiting = { items: [], state: 'fresh' as const, all: { items: [item], whole: ['p1'] } }
+    const { rerender } = render(<WaitingContext.Provider value={waiting}>{view({ card: { status: 'done' } })}</WaitingContext.Provider>)
+    expect(screen.getByTestId('bar-status').textContent).toBe('unlanded')
+    expect(screen.getByTestId('bar-word').textContent).toBe('Needs push')
+    rerender(<WaitingContext.Provider value={waiting}>{view({ live: true, card: { status: 'running' } })}</WaitingContext.Provider>)
+    expect(screen.getByTestId('bar-status').textContent).toBe('running')
   })
 
   test("an ended run with no merged request says how it ended from the first frame", () => {

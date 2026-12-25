@@ -1050,6 +1050,27 @@ test('the words a run is told, by their ids, for their 👀: a thread\'s text, a
   assert.deepEqual(seenArgs(['IC_1', 'PRR_1']), ['api', 'graphql', '-f', 'query=mutation { r0: addReaction(input: { subjectId: "IC_1", content: EYES }) { clientMutationId } r1: addReaction(input: { subjectId: "PRR_1", content: EYES }) { clientMutationId } }'])
 })
 
+test("a session in the project's own folder is never woken nor handed to from GitHub, and the branches that folder was on are not read as its: a call on its pull request starts a run of its own", async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'replies-folder-'))
+  try {
+    const gh: GhRunner = async args => {
+      if (args[1] === 'graphql' && args[3]!.startsWith('query=mutation')) return '{}'
+      return args[1] === 'graphql' ? JSON.stringify(answer([pr(1, { comments: { nodes: [comment('rom', '/agent Why?', AFTER)] } })])) : 'HTTP/2.0 200 OK\nEtag: W/"e1"\n\n[]'
+    }
+    const inFolder = { options: { 'git-branches': { worksIn: 'folder' } } }
+    const ended = card('r1', undefined, { pr: { number: 1, url: 'https://github.com/o/r/pull/1' }, caller: { host: 'this-box', runner: { host: 'this-box' }, ...inFolder } })
+    const { endedAt: _ended, ...going } = card('r2', undefined)
+    const working: RunCard = { ...going, status: 'running', caller: { host: 'this-box', runner: { host: 'this-box' }, workspace: dir, ...inFolder } }
+    const read: string[] = []
+    const handed: string[] = []
+    const told = await listReplies(dir, { gh, host: 'this-box', runs: async () => [ended, working], worked: async card => (read.push(card.id), ['b1']), hand: async run => (handed.push(run.id), true), cache: join(dir, 'look.json'), since: SINCE, agents: () => [], people: async () => [], calledAs: async () => undefined })
+    assert.deepEqual(who(told), ['new: https://github.com/o/r/pull/1'])
+    assert.deepEqual([read, handed], [[], []])
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('a look asks first whether anything changed, then reads every issue and pull request in one GitHub call, in the repository the working directory is in, and puts its 👀 on what it tells; nothing to continue and no time asks GitHub nothing; GitHub that cannot answer throws', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'replies-cache-'))
   try {

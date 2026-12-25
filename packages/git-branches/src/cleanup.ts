@@ -5,6 +5,7 @@ import { nodeGitRunner } from './git.js'
 import type { GitRunner, ProjectCleanup } from '@openagt/hooks'
 import { repositoryCheckouts, unexcludeFromGit } from './git-exclude.js'
 import { reclaimAgent, refusalLine } from './agent-checkout.js'
+import { dropInFolder } from './in-folder.js'
 import { reconcileBranchLinks } from './branch-links.js'
 import { OWN_SKILL, skillLinkPaths, type SkillLink } from './skill-links.js'
 import { worktreeDirEntries } from './worktree.js'
@@ -31,6 +32,11 @@ export async function cleanup(repo: string, git: GitRunner = nodeGitRunner()): P
   const removed: string[] = []
   const kept: ProjectCleanup['kept'] = []
   for (const { agentId, path } of await worktreeDirEntries(repo)) {
+    // A run that worked in the project's folder has no checkout: its own folder holds none of the project's work.
+    if (await dropInFolder(repo, agentId, 'unused')) {
+      removed.push(`${BRANCHES_DIR}/${basename(path)}`)
+      continue
+    }
     const outcome = await reclaimAgent(repo, agentId, git)
     const stayed = outcome.ok ? undefined : refusalLine(agentId, outcome)
     if (stayed === undefined) removed.push(`${BRANCHES_DIR}/${basename(path)}`)

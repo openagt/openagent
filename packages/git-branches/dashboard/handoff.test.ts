@@ -46,6 +46,13 @@ describe('nextSteps', () => {
     expect(offered({ ...worked, hasRemote: false })).toEqual(['merge'])
   })
 
+  test('a session in the project’s folder is offered Commit alone, for all that is uncommitted there: no discard, no push', () => {
+    const inFolder: Handoff = { ...worked, inFolder: true, branch: 'my/work', commits: [], files: [], empty: true, hasRemote: false }
+    expect(nextSteps({ ...inFolder, pendingFiles: ['a.ts', 'b.ts', 'c.ts'] })).toEqual({ commit: { note: '3 files changed in your folder.', title: 'a.ts\nb.ts\nc.ts', rank: 10 } })
+    expect(nextSteps({ ...inFolder, pendingFiles: ['a.ts'] }).commit?.note).toBe('1 file changed in your folder.')
+    expect(nextSteps({ ...inFolder, pendingFiles: [] })).toEqual({})
+  })
+
   test('work left uncommitted comes first: named, its commit asked of the agent, and its discard under the arrow, asked first', () => {
     const steps = nextSteps({ ...worked, commits: [], empty: true, pendingFiles: ['a.ts', 'b.ts', 'c.ts'] })
     expect(Object.keys(steps)).toEqual(['commit', 'discard'])

@@ -7,7 +7,7 @@ import type { AgentMeta } from '../store/index.js'
 const project = (id: string, path: string): ProjectSummary => ({ id, path, addedAt: '2026-01-01T00:00:00.000Z', name: id })
 
 const meta = (status: AgentMeta['status'], intent: string, updatedAt: string): AgentMeta =>
-  ({ version: 1, status, id: 'r', startedAt: updatedAt, updatedAt, intent }) as AgentMeta
+  ({ version: 1, status, id: 'r', startedAt: updatedAt, promptedAt: updatedAt, updatedAt, intent }) as AgentMeta
 
 test('buildOverview surfaces only running runs, most-recently-updated first', async () => {
   const metas: Record<string, AgentMeta> = {
@@ -55,7 +55,7 @@ test('buildOverview omits projects with no run, and one whose runs cannot be rea
 })
 
 const agent = (id: string, startedAt: string): AgentMeta =>
-  ({ version: 1, status: 'done', id, startedAt, updatedAt: startedAt }) as AgentMeta
+  ({ version: 1, status: 'done', id, startedAt, promptedAt: startedAt, updatedAt: startedAt }) as AgentMeta
 
 test('buildRecentAgents pools every project newest-first and tags each with its project', async () => {
   const agents: Record<string, AgentMeta[]> = {
@@ -97,6 +97,11 @@ test('buildRecentAgents keeps the newest runs up to the limit asked for, and eve
   assert.equal(recent[0]!.agent.id, 'r999')
   const all = await buildRecentAgents([project('alpha', '/a')], read)
   assert.equal(all.length, 1000)
+})
+
+test('buildRecentAgents orders by the last prompt, and cuts there: an old run prompted again is among the first', async () => {
+  const runs = [{ ...agent('old', '2026-01-01T00:00:00Z'), promptedAt: '2026-07-14T00:00:00Z' }, agent('new', '2026-07-13T00:00:00Z'), agent('mid', '2026-07-12T00:00:00Z')]
+  assert.deepEqual((await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs }, 2)).map(r => r.agent.id), ['old', 'new'])
 })
 
 test('buildRecentAgents keeps a run at work past the limit, however long ago it started', async () => {

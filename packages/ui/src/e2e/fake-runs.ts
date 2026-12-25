@@ -51,7 +51,7 @@ async function spawnRun(repo: string, run: SpawnedRun): Promise<void> {
   // A run its process cannot make: refused before it begins, as a run whose checkout cannot be made is.
   if (run.prompt.includes('refuse')) throw new Error('the project has no such command')
   if ((await sessionsHomeOf(repo)) !== undefined) throw new Error('The scripted runs are runs of a project: start this one in a project.')
-  detach(repo, ['run', run.id], { ...run.env, PROMPT: run.prompt, DRIVER: run.driver, MODEL: run.model, PUBLISH: run.publish, IMAGES: run.images?.join(','), FILES: run.files?.join('\n') })
+  detach(repo, ['run', run.id], { ...run.env, PROMPT: run.prompt, DRIVER: run.driver, MODEL: run.model, PUBLISH: run.publish, IN_FOLDER: run.inFolder ? '1' : undefined, IMAGES: run.images?.join(','), FILES: run.files?.join('\n') })
 }
 
 async function spawnResume(repo: string, given: SpawnedResume): Promise<void> {

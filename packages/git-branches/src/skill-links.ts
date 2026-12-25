@@ -83,20 +83,22 @@ export async function linkSkill(repo: string, checkout: string, skills: readonly
  * Link `skills` into a folder that is no checkout: a session's own folder, which has no project and
  * no git. The same links a checkout gets for each harness and each skill's package, without this
  * package's own skill, which is about branches, and with nothing to hide from a git that is not there.
+ * Or the own folder of a run that works in the project's (`in-folder.ts`), `beside` being the
+ * project's: a skill it has there itself, for a harness, gets no second one by its name.
  */
-export async function linkSkillsInFolder(folder: string, skills: readonly SkillLink[], git: GitRunner = nodeGitRunner()): Promise<void> {
-  await linkSkills(folder, folder, skills, git)
+export async function linkSkillsInFolder(folder: string, skills: readonly SkillLink[], git: GitRunner = nodeGitRunner(), beside?: string): Promise<void> {
+  await linkSkills(folder, folder, skills, git, undefined, beside)
 }
 
 /** Each of `skills` linked under `root` for every harness, each link hidden by `hide` when there is one. */
-async function linkSkills(repo: string, root: string, skills: readonly SkillLink[], git: GitRunner, hide?: (dir: string, name: string) => Promise<void>): Promise<void> {
+async function linkSkills(repo: string, root: string, skills: readonly SkillLink[], git: GitRunner, hide?: (dir: string, name: string) => Promise<void>, beside?: string): Promise<void> {
   const fs = nodeLinkFs()
   for (const skill of skills) {
     for (const dir of HARNESS_SKILL_DIRS) {
       try {
         const path = join(root, dir, skill.name)
         // The project's own copy, tracked or not, stays, and is not hidden: that would hide what a person adds there.
-        if (await entryExists(path)) continue
+        if (await entryExists(path) || (beside !== undefined && (await entryExists(join(beside, dir, skill.name))))) continue
         await fs.mkdir(join(root, dir))
         await hide?.(dir, skill.name).catch(() => {})
         await fs.symlinkDir(skill.dir, path)

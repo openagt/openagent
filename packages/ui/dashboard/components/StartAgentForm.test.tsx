@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as renderPage, renderHook, screen, waitFor, within } from '@testing-library/react'
 import type { ReactElement } from 'react'
+import { takesBranch } from '../../src/client.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import { MARKDOWN_RENDER } from '../test-utils.js'
 import { ModulesContext, mountedOf, type MountedAction, type MountedOption } from '../lib/use-modules.js'
@@ -16,7 +17,10 @@ const onStartCheck = vi.hoisted(() => vi.fn())
 const onProjects = vi.hoisted(() => vi.fn(async () => [] as unknown[]))
 // The hosts beside this computer the project's modules bring: none unless a test says.
 const onRunHosts = vi.hoisted(() => vi.fn(async () => [] as { id: string; label: string }[]))
-vi.mock('../rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onRunHosts }))
+// Where the session would work: on a branch of its own unless a test says.
+// Where a session would work: nothing to say unless a test gives it, as on a machine shared by a team; the project's folder is not offered then.
+const onWorksIn = vi.hoisted(() => vi.fn(async (..._args: unknown[]): Promise<unknown> => null))
+vi.mock('../rpc/projects.js', () => ({ onCommands, onStartCheck, onProjects, onRunHosts, onWorksIn }))
 
 /** What each profile starts a session with, Default's nothing unless a test says. */
 const defaults = vi.hoisted(() => ({ current: {} as Record<string, object> }))
@@ -129,6 +133,8 @@ afterEach(() => {
   onRunHosts.mockReset()
   onRunHosts.mockResolvedValue([])
   onAttention.mockResolvedValue({ items: [], whole: true })
+  onWorksIn.mockReset()
+  onWorksIn.mockResolvedValue(null)
   resetRunHostsForTest()
 })
 
@@ -353,7 +359,7 @@ describe('StartAgentForm (#1774)', () => {
     render(<StartAgentForm {...props} projectId="session" />)
     await waitFor(() => expect(gearSaid()).toBe('Commit'))
     expect(autoPick()).toBe('Commit')
-    expect(autoMenu().textContent).toContain('For each copied repo it changed')
+    expect(publishOptions()[0]).toBe('Off')
     fireEvent.click(screen.getByRole('radio', { name: 'Open PR' }))
     expect(gearSaid()).toBe('Open PR')
     // The level goes for the repos a module's control picks; with none, the host drops it.
@@ -374,17 +380,76 @@ describe('StartAgentForm (#1774)', () => {
     defaults.current = { default: { publish: 'merge' } }
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Merge on green'))
-    expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
+    // Off once it is read that the project's folder is not offered here.
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green']))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledTimes(2))
     expect(start).toHaveBeenLastCalledWith('p1', 'do the thing', {})
 
     fireEvent.click(screen.getByRole('radio', { name: 'Off' }))
-    expect(autoPick()).toBe('Off')
+    // Where the session works is read again for Off.
+    await waitFor(() => expect(autoPick()).toBe('Off'))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenLastCalledWith('p1', 'do the thing', { publish: 'nothing' }))
     await waitFor(() => expect(autoPick()).toBe('Merge on green'))
     expect(updatePreferences).not.toHaveBeenCalled()
+  })
+
+  test("where the project's folder is offered it is the first pick, in Off's place, and the one a session starts at with no pick and none in its profile; the check is asked for a session that works there; a level from Commit on takes a branch of its own; a pick goes with the Start (#3072)", async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onWorksIn.mockImplementation(async (_project, _options, publish) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
+    start.mockResolvedValue({ agentId: 'r1' })
+    render(<StartAgentForm {...props} />)
+    await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
+    expect(publishOptions()).toEqual(['Project’s folder', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
+    expect(gearSaid()).toBe('Project’s folder')
+    await waitFor(() => expect(onStartCheck).toHaveBeenLastCalledWith('p1', { 'git-branches': { worksIn: 'folder' } }))
+    expect(onStartCheck).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: string }).worksIn).toBe('folder'))
+    fireEvent.click(screen.getByText('submit-typed'))
+    await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
+
+    // Commit picked: the session works on a branch of its own, the folder still a press away.
+    fireEvent.click(screen.getByRole('radio', { name: 'Commit' }))
+    expect(autoPick()).toBe('Commit')
+    await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: string }).worksIn).toBe('branch'))
+    expect(publishOptions()[0]).toBe('Project’s folder')
+    fireEvent.click(screen.getByText('submit-typed'))
+    await waitFor(() => expect(start).toHaveBeenLastCalledWith('p1', 'do the thing', { publish: 'commit' }))
+    // The pick was that session's: the next starts in the folder again; picked back after another, the folder goes with the Start.
+    await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
+    fireEvent.click(screen.getByRole('radio', { name: 'Commit' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Project’s folder' }))
+    fireEvent.click(screen.getByText('submit-typed'))
+    await waitFor(() => expect(start).toHaveBeenLastCalledWith('p1', 'do the thing', { publish: 'folder' }))
+
+    // A profile at Off, where the folder is offered, starts in the folder.
+    cleanup()
+    forgetRemembered()
+    defaults.current = { default: { publish: 'nothing' } }
+    render(<StartAgentForm {...props} />)
+    await waitFor(() => expect(autoPick()).toBe('Project’s folder'))
+  })
+
+  test("where something picked takes a branch of its own, the project's folder is not offered and the row says why; Off is back in its place", async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    const why = 'Leaving out some of the project’s skills takes a branch of its own.'
+    onWorksIn.mockResolvedValue({ place: 'branch', why })
+    render(<StartAgentForm {...props} />)
+    await waitFor(() => expect(autoMenu().textContent).toContain(why))
+    expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
+    expect(autoPick()).toBe('Commit')
+  })
+
+  test('another session at work in the project’s folder is said above the box, with Commit, on a branch of its own, one press away for this session', async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    onWorksIn.mockResolvedValue({ place: 'folder', others: 1 })
+    start.mockResolvedValue({ agentId: 'r1' })
+    render(<StartAgentForm {...props} />)
+    expect(await screen.findByText('Another session is working in the project’s folder.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Commit on its own branch' }))
+    fireEvent.click(screen.getByText('submit-typed'))
+    await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', { publish: 'commit' }))
   })
 
   test("the controls are handed what the session's profile starts it with, another profile's once it is picked; nothing before it is read (#3072)", async () => {
@@ -406,7 +471,7 @@ describe('StartAgentForm (#1774)', () => {
     start.mockResolvedValue({ agentId: 'r1' })
     const { unmount } = render(<StartAgentForm {...props} />)
     pickOptions(ON_CODEX)
-    fireEvent.click(screen.getByRole('radio', { name: 'Off' }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Off' }))
     unmount()
     render(<StartAgentForm {...props} projectId="p2" />)
     fireEvent.click(screen.getByText('submit-typed'))
@@ -430,7 +495,7 @@ describe('StartAgentForm (#1774)', () => {
     start.mockResolvedValue({ agentId: 'r1' })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Publish branch'))
-    expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch'])
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit', 'Publish branch']))
     fireEvent.click(screen.getByText('submit-typed'))
     await waitFor(() => expect(start).toHaveBeenCalledWith('p1', 'do the thing', {}))
   })
@@ -439,14 +504,14 @@ describe('StartAgentForm (#1774)', () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: false, remote: false })
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect(autoPick()).toBe('Commit'))
-    expect(publishOptions()).toEqual(['Off', 'Commit'])
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
     cleanup()
     forgetRemembered()
     defaults.current = { default: { publish: 'merge' } }
     render(<StartAgentForm {...props} />)
     await waitFor(() => expect((composerProps.current.controlBox as { defaults?: object }).defaults).toBeDefined())
     expect(autoPick()).toBe('Commit')
-    expect(publishOptions()).toEqual(['Off', 'Commit'])
+    await waitFor(() => expect(publishOptions()).toEqual(['Off', 'Commit']))
   })
 
   test('what this page says goes with the Start, for the run\'s page until its record says it: the level, the controls\' picks', async () => {
@@ -603,6 +668,23 @@ describe('StartAgentForm (#1774)', () => {
     render(<StartAgentForm {...props} />)
     act(() => (composerProps.current.onPromptChange as (value: string) => void)('a'))
     expect(startReset).toHaveBeenCalledTimes(1)
+    startSays.error = null
+  })
+
+  test("a pick changed after a failed start drops the red line: a start on its own branch refused for want of an account, then the project's folder picked", async () => {
+    onCommands.mockResolvedValue(WITH_BRANCHES)
+    startReset.mockClear()
+    onWorksIn.mockImplementation(async (_project, _options, publish) => ({ place: takesBranch(publish as never) ? 'branch' : 'folder' }))
+    defaults.current = { default: { publish: 'pr' } }
+    const { rerender } = render(<StartAgentForm {...props} />)
+    await waitFor(() => expect((composerProps.current.controlBox as { worksIn?: string }).worksIn).toBe('branch'))
+    // The Start, refused.
+    startSays.error = 'OpenAgent has no GitHub account.'
+    rerender(<StartAgentForm {...props} />)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(startReset).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('radio', { name: 'Project’s folder' }))
+    await waitFor(() => expect(startReset).toHaveBeenCalled())
     startSays.error = null
   })
 

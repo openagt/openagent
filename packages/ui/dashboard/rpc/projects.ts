@@ -13,4 +13,5 @@ export type * from '../../src/dashboard-rpc/projects.js'
 export const onProjects = rpc<typeof impl.onProjects>('onProjects')
 export const onCommands = rpc<typeof impl.onCommands>('onCommands')
 export const onStartCheck = rpc<typeof impl.onStartCheck>('onStartCheck')
+export const onWorksIn = rpc<typeof impl.onWorksIn>('onWorksIn')
 export const onRunHosts = rpc<typeof impl.onRunHosts>('onRunHosts')

@@ -38,6 +38,14 @@ const LOST_FOCUS = `(() => {
 /** The options of a smoke story: skipped where the machine has no Chrome. */
 export const needsChrome = chrome ? {} : { skip: 'no Chrome on this machine' }
 
+/** "When it finishes" picked in the launcher's box menu, for the next session alone, the menu shut again: Commit takes a branch of its own. */
+export async function pickFinish(page: Page, level: string): Promise<void> {
+  await page.getByRole('button', { name: /^Session setup/ }).click()
+  await page.getByRole('radiogroup', { name: 'When it finishes' }).getByRole('radio', { name: level, exact: true }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('dialog', { name: 'Session setup' }).waitFor({ state: 'hidden' })
+}
+
 export interface Smoke {
   /** The demo of this file's stories. */
   demo(): Demo

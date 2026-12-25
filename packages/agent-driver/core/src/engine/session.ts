@@ -65,6 +65,14 @@ const COMMIT_OPENING = 'When you finish, if you changed any file, commit your wo
 const PUBLISH_OPENING = `${COMMIT_OPENING}, push your branch`
 
 /**
+ * Commit, in the project's own folder (`RunMark.inFolder`), where the person's uncommitted changes are
+ * too: only the run's own, as git-branches' Commit press asks it (`COMMIT_IN_FOLDER_ASK`). The
+ * dashboard hands such a run no level, every one taking a branch of its own there; one that is
+ * handed Commit all the same never commits the person's changes.
+ */
+export const IN_FOLDER_COMMIT_LINE = `${COMMIT_OPENING}, on the branch the folder is on: the changes you made, and none of the person's.`
+
+/**
  * How far each level takes the work, every level starting with the commit, a pull request into
  * `prBase` where one is named. The levels that open one name the command that does (`github open`,
  * the github skill's): an agent that opened its request with `gh pr create` left out the first line
@@ -124,13 +132,14 @@ export interface Copies {
  * One level holds for all the run works in (his pick, over a level per repo): a run with copies
  * of repos is told to take each one it changed as far, on the copy's own branch. A session with
  * no project and no copy is told so of each project it brings in; one that may bring in none has
- * nothing to publish, and gets no sentence.
+ * nothing to publish, and gets no sentence. A run in the project's own folder (`inFolder`) is told
+ * to commit only its own changes ({@link IN_FOLDER_COMMIT_LINE}).
  */
-export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies): string | undefined {
+export function addedLine(publish: Publish | undefined, prBase?: string, copies?: Copies, inFolder = false): string | undefined {
   if (publish === undefined) return undefined
   const folders = copies?.folders ?? []
   if (copies?.alone === true && folders.length === 0 && copies.bringsIn !== true) return undefined
-  const line = levelLine(publish, prBase)
+  const line = inFolder && publish === 'commit' ? IN_FOLDER_COMMIT_LINE : levelLine(publish, prBase)
   const each = `each copied repo you changed, on its own branch there: ${folders.join(', ')}.`
   const covered =
     copies?.alone === true && folders.length === 0 ? `${line} That is for each project you bring in and change, on its own branch there.` : folders.length === 0 ? line : copies?.alone === true ? `${line} That is for ${each}` : `${line} Do the same in ${each}`
@@ -182,7 +191,7 @@ function queued(line: PromptLine): Queued {
 }
 
 /**
- * The agent's session in `workspace`, from its start to the end of the last turn this process owes
+ * The agent's session in `workspace`, the run's own folder `own` holding its inbox, from its start to the end of the last turn this process owes
  * it, its live record kept in `dir`: how the run ended. A signal to stop asks the agent to end its
  * turn where it is; `leg.killed` ends its process tree at once. `asking` is how the run asks the
  * person, when it does. `given` is what the steps before had to tell the agent (`RunContext.context`),
@@ -190,11 +199,11 @@ function queued(line: PromptLine): Queued {
  * each part the conversation was not told yet ({@link Told}). `copies` is the copies of repos the
  * run has, which its publish sentence names.
  */
-export async function sessionTurns(leg: Leg, workspace: string, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
+export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: string; own: string }, dir: string, stopped: AbortSignal, env: Readonly<Record<string, string>>, asking?: RunAsking, given: readonly ToldPart[] = [], copies?: Copies): Promise<RunOutcome> {
   const { id: _id, status: _status, endedAt: _endedAt, ...startCard } = leg.card
   const continued = leg.earlier !== undefined
   const resumeSessionId = leg.earlier?.sessionId
-  const inbox = inboxPath(workspace)
+  const inbox = inboxPath(own)
   // What the conversation this leg goes on with was told already, kept as each message goes: each part goes once.
   const told = Told.from(leg.earlier?.diary ?? [], resumeSessionId)
   let end: RunOutcome = { status: 'done' }
@@ -203,6 +212,8 @@ export async function sessionTurns(leg: Leg, workspace: string, dir: string, sto
     driverSession = await leg.driver.start({
       onEvent: event => told.heard(event),
       cwd: workspace,
+      // The run's skills are linked in its own folder: the one its agent starts in, but for a run in the project's folder.
+      ...(own !== workspace ? { skillsFolder: own } : {}),
       env,
       system: BACKGROUND_WAITS,
       signal: leg.killed,
@@ -454,7 +465,7 @@ function publishLevel(
   // Said as things stand when it is sent: a message may have changed the level, or given the session more copies. Only
   // when the conversation was not told it last: a sentence it has goes again only once it changed.
   const added = (): { added?: string } => {
-    const now = addedLine(leg.mark.publish, leg.mark.prBase, copies) ?? (told.hasSentence() ? NO_LEVEL_LINE : undefined)
+    const now = addedLine(leg.mark.publish, leg.mark.prBase, copies, leg.mark.inFolder === true) ?? (told.hasSentence() ? NO_LEVEL_LINE : undefined)
     const line = told.newSentence(now)
     return line !== undefined ? { added: line } : {}
   }

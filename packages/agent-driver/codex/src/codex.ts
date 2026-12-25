@@ -291,6 +291,7 @@ export class CodexSession implements DriverSession {
       text: typeof text === 'string' ? promptSent(text, opts) : text.then(words => promptSent(words, opts)),
       ...(opts.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}),
       cwd: this.cwd,
+      ...(this.startOpts.skillsFolder !== undefined ? { skillsRoot: join(this.startOpts.skillsFolder, '.agents', 'skills') } : {}),
       sandbox: this.config.sandbox ?? 'workspace-write',
       ...(framing ? { framing } : {}),
       // The prompt's model: a resumed conversation goes on with another as well as with its own.

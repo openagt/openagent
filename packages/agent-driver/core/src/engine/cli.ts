@@ -41,6 +41,7 @@ ${helpRows([
   ['--base <ref>', `with --base, the run's branch starts from <ref> instead of origin's default branch; refs/remotes/origin/<branch> is that branch as origin has it, fetched first`],
   ['--pr-base <branch>', `with --pr-base, the --publish sentence names <branch> as the branch its pull request goes into, instead of origin's default branch`],
   ['--branch <name>', `with --branch, the run works on <name>, a branch that exists, such as a person's pull request's, instead of a fresh one`],
+  ['--in-folder', `with --in-folder, the run works in the project's own folder, on the branch it has out and beside what is uncommitted there, instead of a checkout and a branch of its own; nothing of the run is put among the project's files`],
   ['--for <thread>', `with --for, the run's record names what it was started for, a thread's address on the git host, so the next call there finds it`],
   ['--row <name>', `with --row, the run is a scheduler's row's, by its name: its log says the scheduler started it (on a resume, went on with it)`],
   ['--called-by <login>', `with --row, whose words on the git host called for the run, by their username: its log says the scheduler started it (went on with it) for their comment`],
@@ -99,6 +100,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     if (noProject) {
       const gitFlag = (['base', 'pr-base', 'branch'] as const).find(flag => values[flag] !== undefined)
       if (gitFlag !== undefined) throw new UsageError(`--${gitFlag} is for a run in a project: a session with no project has no git`)
+      if (values['in-folder']) throw new UsageError('--in-folder is for a run in a project: a session with no project works in a folder of its own')
     }
     // The repos a session has as context, in a project or with none, one folder per line, each copied into the session's folder;
     // after a tab, the branch of its origin its copy starts from.
@@ -170,6 +172,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(values.base !== undefined ? { base: values.base } : {}),
       ...(values['pr-base'] !== undefined ? { prBase: values['pr-base'].trim() } : {}),
       ...(values.branch !== undefined ? { branch: values.branch.trim() } : {}),
+      ...(values['in-folder'] ? { inFolder: true as const } : {}),
       ...(values.for !== undefined ? { for: values.for.trim() } : {}),
       ...(values.row !== undefined ? { row: values.row } : {}),
       ...(calledBy !== undefined ? { calledBy } : {}),

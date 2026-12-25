@@ -5,7 +5,7 @@ description: Where your work goes (a branch named agent-<name>), how to name it,
 
 # Branch management
 
-Your work goes on a branch named `agent-<name>`, unless whoever started you continued you on another. It stays on this machine until you are asked to push it.
+Your work goes on a branch named `agent-<name>`, unless whoever started you continued you on another, or had you work in the project's own folder (`"projectFolder": true`, below). It stays on this machine until you are asked to push it.
 
 ## The command
 
@@ -18,6 +18,13 @@ branches status
 ```
 
 It prints JSON; `branch` is the branch you are on.
+
+**`"projectFolder": true`.** You work in the project's own folder, as the person has it open: on the branch they have out, beside changes of theirs that are not committed. This goes over everything below:
+
+- Stay on that branch: create none and name none, whatever it is called.
+- Commit, push or open a pull request only when a message asks for it, and commit only what you changed. When asked for a pull request while on the project's main branch, create a branch first (`git switch -c agent-<name>`), and say that you left the folder on it.
+- Never `git stash`, `git reset --hard`, `git restore`, `git checkout -- <file>` or `git clean` what you did not write: it may be the person's only copy.
+- Before you finish, `"clean": false` is fine: your changes stay uncommitted, for the person to look at.
 
 **A branch starting with `agent-`.** Its checkout is your whole workspace: read and write only there, and in the other repositories you bring into your session (below). Dependency files and skill folders are links to the user's copies: never edit them. If something you need is outside your checkout, say so and stop.
 

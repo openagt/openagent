@@ -581,9 +581,11 @@ export function ChangesPanel({ projectId, agentId, activity, reveal, repo: opene
     if (runState === 'unknown' || commitsState === 'unknown' || !run || run.source === 'pending') return waiting
     if (run.source === 'gone') return line('This session’s changes are gone from this computer: its checkout was reclaimed and it left no branch or merged pull request here.')
   } else if (projectState === 'unknown') return waiting
-  if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId ? 'This session changed no files.' : 'Nothing is changed in the project’s folder.')
+  // A session that works in the project's own folder: what is uncommitted there, whoever changed it.
+  const inFolder = agentId !== undefined && run?.source === 'folder'
+  if (Object.keys(all).length === 0 && commits.length === 0) return line(agentId && !inFolder ? 'This session changed no files.' : 'Nothing is changed in the project’s folder.')
 
-  const caption = commit ? `${commit.short} ${commit.subject}` : agentId ? undefined : 'Changed in the project’s folder, not committed.'
+  const caption = commit ? `${commit.short} ${commit.subject}` : agentId ? (inFolder ? 'All that is not committed in the project’s folder, your own changes too.' : undefined) : 'Changed in the project’s folder, not committed.'
   // What stands where the diffs would be, when the list is empty.
   const nothing = commit ? (commitState !== 'unknown' ? 'This commit changed no files.' : undefined) : 'No change is left: the commits cancel out.'
   return (
