@@ -5,7 +5,7 @@ import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs
 import { hostname, tmpdir } from 'node:os'
 import { sendStop, sendMessage } from './control.js'
 import { callModule } from './module-calls.js'
-import { LISTED_INTENT_CHARS, onAgents, onSessionMenu, onWaiting } from './reads.js'
+import { onModuleAgents, onRun, onSessionMenu, onWaiting } from './reads.js'
 import { listTestProject } from '../test-projects.js'
 import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
 import { projectDataDir } from '@openagt/store-filesystem'
@@ -290,7 +290,7 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
     const recorded = join(await projectDataDir(ctx.dir), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     await writeFile(join(recorded, `${ctx.agentId}.json`), JSON.stringify({ id: ctx.agentId, startedAt: '2026-07-19T10:00:00.000Z', status: 'waiting' }))
-    const agents = (await onAgents(ctx.projectId)) as { id: string; status: string }[]
+    const agents = await onModuleAgents(ctx.projectId)
     const mine = agents.filter(agent => agent.id === ctx.agentId)
     assert.equal(mine.length, 1, 'still one row, not two')
     assert.equal(mine[0]?.status, 'running', 'and it reads as live, not as the recorded first leg')
@@ -300,25 +300,21 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
   }
 })
 
-test("a project's list sends each run as its row reads it, and the run open on the page whole: its prompt cut, without its options and resume command", async () => {
+test('the run a page opens is read whole, by its id: its prompt and its options; none for an id that is not there', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'elsewhere' }, { status: 'done' })
   try {
     const recorded = join(await projectDataDir(ctx.dir), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
-    const other = '2026-07-18T10-00-00-000Z'
+    const id = '2026-07-18T10-00-00-000Z'
     const prompt = 'Make the list smaller. '.repeat(40)
     const options = { 'git-branches': { base: 'dev' } }
-    const card = (id: string) => ({ id, startedAt: '2026-07-18T10:00:00.000Z', status: 'done', intent: prompt, caller: { options } })
-    await writeFile(join(recorded, `${other}.json`), JSON.stringify(card(other)))
-    const row = async (open?: string) => (await onAgents(ctx.projectId, open)).find(agent => agent.id === other)
-    const listed = await row()
-    assert.equal(listed?.intent, `${prompt.slice(0, LISTED_INTENT_CHARS)}…`)
-    assert.equal(listed?.resumeCommand, undefined)
-    assert.equal(listed?.options, undefined)
-    assert.equal(listed?.base, 'dev', 'what its row reads stays')
-    const open = await row(other)
-    assert.equal(open?.intent, prompt)
-    assert.deepEqual(open?.options, options)
+    await writeFile(join(recorded, `${id}.json`), JSON.stringify({ id, startedAt: '2026-07-18T10:00:00.000Z', status: 'done', intent: prompt, caller: { options } }))
+    const run = await onRun(ctx.projectId, id)
+    assert.equal(run?.intent, prompt)
+    assert.equal(run?.base, 'dev')
+    assert.deepEqual(run?.options, options)
+    assert.equal(await onRun(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
+    assert.equal(await onRun(ctx.projectId, '../card'), null)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })

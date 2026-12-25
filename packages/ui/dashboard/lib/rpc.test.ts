@@ -156,7 +156,7 @@ describe('a question the parts of a page each ask at once is asked once', () => 
     return { fetchMock, answerAll: () => answers.splice(0).forEach(answer => answer()) }
   }
   const projects = rpc<() => Promise<{ n: number; list: number[] }>>('onProjects')
-  const agents = rpc<(projectId: string) => Promise<{ n: number; list: number[] }>>('onAgents')
+  const agents = rpc<(projectId: string) => Promise<{ n: number; list: number[] }>>('onRun')
   const stop = rpc<(projectId: string, agentId: string) => Promise<unknown>>('sendStop')
   const repos = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/repos`)
   const addProject = rpc<(projectId: null, input: object) => Promise<unknown>>(`${encodeURIComponent('@openagt/projects')}/addProject`)

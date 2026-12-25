@@ -39,9 +39,9 @@ import { DAEMON_SERVICES } from './lib/daemon-services.js'
 import { stashPendingDraft } from './lib/draft-handoff.js'
 import { useLiveEvents } from './lib/use-live-events.js'
 import { CallDetailsOf } from './lib/call-details.js'
-import { useAgents, useRecentAgents } from './lib/use-agents.js'
+import { useRun } from './lib/use-run.js'
 import { usePinnedRuns } from './lib/pinned-runs.js'
-import { SessionsContext, sessionsOf, type ColumnSessions, type SessionsRead } from './lib/sessions.js'
+import { SessionsContext, type SessionsAt } from './lib/sessions.js'
 import { runsAgain, useRunsPace } from './lib/runs-changed.js'
 import { back, useRoute } from './lib/use-route.js'
 import { formatRoute, parseRoute, type Route } from './lib/route.js'
@@ -68,9 +68,6 @@ import { JumpPalette } from './components/JumpPalette.js'
 
 /** The projects' rail beside the sidebar's column (ProjectRail), in pixels: the sidebar is the column's width and this. */
 const RAIL_WIDTH = 64
-
-/** How many of the sessions last prompted are read before a list of them is scrolled. */
-const SESSIONS_READ = 50
 
 /** Stable, so `files` keeps one identity while no project is selected. */
 const EMPTY_FILES: string[] = []
@@ -103,7 +100,7 @@ interface StartedRun {
   runsOn?: string
   /** What the launcher said about the run as it started it. */
   picks?: StartPicks
-  /** A read list has had it: from then on, a list without it says it is gone. */
+  /** A read has had it: from then on, a read without it says it is gone. */
   listed?: true
 }
 
@@ -245,21 +242,13 @@ export function App() {
   // A just-started run: the Sessions rail shows an optimistic "starting…" row with the typed prompt
   // at once, before the run's tool writes its card, and its page says what the start said.
   const [agentStart, setAgentStart] = useState<StartedRun>(NO_RUN_STARTED)
-  // The agents of the project on screen, for its pages, or of the picked project, for the sidebar:
-  // the same project whenever both are set. Read once the projects are: before, the address names
-  // the project by its address, not by its id.
-  // Every two seconds on the project's own pages, where a run's status is watched; every ten beside
-  // the Overview or a module's page, whose rail only lists them (as every project's rail does).
-  // The list is the picked project's, on a session's page opened from it too, with that session's row whole.
-  const agentsOf = projectsState !== 'unknown' ? (scope ?? projectId) : null
-  const { agents, reload, state: agentsState } = useAgents(agentsOf, agentStart.id !== null && agentStart.projectId === agentsOf ? agentStart.id : null, projectId !== null ? 2000 : 10_000, agentId)
-  // The sessions of a project the column is out for, read while it is out: the last list this browser kept, at once.
-  const { agents: peekAgents, state: peekState } = useAgents(column !== null && column !== agentsOf ? column : null, null, 10_000)
+  // The session on the page, read once the projects are: before, the address names the project by its address, not by its id.
+  const { run: openRun, reload, state: runState } = useRun(projectsState !== 'unknown' ? projectId : null, agentId, agentId !== null && agentStart.id === agentId)
   useEffect(() => {
     const startedId = agentStart.id
-    if (startedId === null || agentStart.listed || !agents.some(agent => agent.id === startedId)) return
+    if (startedId === null || agentStart.listed || openRun?.id !== startedId) return
     setAgentStart(prev => (prev.id === startedId ? { ...prev, listed: true } : prev))
-  }, [agents, agentStart.id, agentStart.listed])
+  }, [openRun?.id, agentStart.id, agentStart.listed])
   // A module changed the list of projects (`projectsChanged`: the projects module's Add project
   // and Remove project): it is read again at once. A project removed while its page shows, while
   // every page shows it, or while Settings shows it, leaves for the Overview of every project, since it is gone.
@@ -349,30 +338,10 @@ export function App() {
   const preferences = usePreferences()
   const namesRuns = useNamesRuns()
 
-  // The shared sidebar's recents when all projects show (#shared-shell): the rail pools every
-  // project's sessions here.
-  const allShow = scope === null && !scopePending
-  // As many as the lists of sessions ask for as they are scrolled, the sidebar's and the page's each its own; the pinned ones over that.
-  const pinnedRuns = usePinnedRuns()
-  // Kept in the list however old: the pinned ones, and every one that waits on the person, so its Waiting has as many as the badge counts.
-  // In one order, whatever the items' own: the list is read anew only when another session waits.
-  const keptRuns = useMemo(() => [...new Set([...pinnedRuns, ...waitingPolled.items.flatMap(item => (item.scope === 'run' && item.run !== undefined ? [item.run] : []))])].sort(), [pinnedRuns, waitingPolled])
-  const [columnTo, readColumnTo] = useState(0)
-  const [pageTo, readPageTo] = useState(0)
-  const { recentAgents, reach, reload: reloadRecent, state: recentState } = useRecentAgents(allShow || (peeking && column === null), agentStart, Math.max(SESSIONS_READ, columnTo, pageTo) + pinnedRuns.length, keptRuns)
-  // The sessions of the page, and of the sidebar's column, whose project may be another while it is out over the page. Both
-  // less the sessions deleted here, which a list read before still has: a pinned one, its pin gone, was seen in the Log until the next read.
-  const sessionsIn = (within: string | null, readTo: (count: number) => void): ColumnSessions => {
-    const own = within === agentsOf ? { agents, state: agentsState } : { agents: peekAgents, state: peekState }
-    const read = within === null ? { sessions: recentAgents, state: recentState, reach } : { sessions: sessionsOf(within, labels.get(within) ?? '', own.agents), state: own.state, reach: Infinity }
-    return { ...read, projectId: within, sessions: deletedRuns.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !deletedRuns.has(agent.id)), readTo, deleted: (inProject, id) => sessionDeleted(inProject, id) }
-  }
-  const pageSessions = useMemo((): SessionsRead => ({ ...sessionsIn(scope, readPageTo), open: projectId !== null && agentId !== null ? { projectId, agentId } : null, starting: null }), [projectId, agentId, scope, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
-  const columnSessions = useMemo(() => sessionsIn(column, readColumnTo), [projectId, agentId, column, agentsOf, agents, agentsState, peekAgents, peekState, recentAgents, recentState, reach, labels, deletedRuns]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The runs this page has read, which the jump finds at once: the picked project's own list, and every project's newest.
-  const pageRuns = useMemo(
-    () => [...(agentsOf !== null ? sessionsOf(agentsOf, labels.get(agentsOf) ?? '', agents) : []), ...recentAgents],
-    [agents, agentsOf, recentAgents, labels],
+  // Where the person is among the sessions, for the page's lists of them; the sidebar's column says its own (`AgentHistory`).
+  const pageSessions = useMemo(
+    (): SessionsAt => ({ projectId: scope, open: projectId !== null && agentId !== null ? { projectId, agentId } : null, starting: null, gone: deletedRuns, deleted: (inProject, id) => sessionDeleted(inProject, id) }),
+    [projectId, agentId, scope, deletedRuns], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   // An agent just started in `inProject`, which is not always the selected one: the onboarding
@@ -389,9 +358,7 @@ export function App() {
     // Go to the run we just started — a real history entry, so Back returns to where you launched
     // from. Its row does not exist yet; the main pane shows it live on the strength of the id.
     go({ projectId: inProject, agentId: startedId })
-    // The new agent just appends to the rail; reload so its real row shows up quickly.
     reload()
-    reloadRecent()
   }
 
   // The run just started, as the sidebar's list stands in for it: none for a run goes on with (its tick is the last start's).
@@ -412,7 +379,6 @@ export function App() {
     const waited = waitingOn(waitingPolled, id)
     if (waited.length > 0) setWentOn(over => new Set([...over, ...waited]))
     reload()
-    reloadRecent()
   }
 
   // One of the project's sessions, or with none its launcher.
@@ -420,8 +386,8 @@ export function App() {
     go({ projectId, agentId: id })
   }
 
-  // A session deleted, from its page or its row in the sidebar: the rail is read again so the row is
-  // gone (#1032), and what waited on it with it; till then the rail leaves it out (`railAgents`). The daemon
+  // A session deleted, from its page or its row in the sidebar: the lists of sessions leave its row
+  // out at once (#1032, `gone`), and what waited on it goes with it. The daemon
   // took its pin off: the pins are read again. Its own page would point at a session that no longer
   // exists: it goes to the project's launcher.
   const sessionDeleted = (inProject: string, id: string) => {
@@ -429,7 +395,6 @@ export function App() {
     refreshPreferences()
     if (inProject === projectId && id === agentId) selectAgent(null)
     reload()
-    reloadRecent()
   }
 
   const selectProject = (id: string) => {
@@ -593,16 +558,10 @@ export function App() {
   // Route the main pane: the Overview dashboard when no project is selected (#471); else the
   // project home/launcher, a running agent's live output, or a finished agent's replay. Each live
   // run streams its own feed and is steered by its own id (#749).
-  // Until the project's own list is read, the row clicked in the all-projects list says who the
-  // agent is: without it a jump to another project's agent showed a page with no name, and its
-  // message box offered what an ended agent's does whatever the agent's state, for a moment.
-  const selectedAgent = agentId
-    ? (agents.find(agent => agent.id === agentId) ??
-      (agentsState === 'fresh' ? undefined : recentAgents.find(recent => recent.projectId === projectId && recent.agent.id === agentId)?.agent))
-    : undefined
-  // A session with no record in a list that was read: it was deleted, or never was here. The run
-  // just started is exempt only until a list has had it, the beat before its card lands.
-  const sessionGone = agentId !== null && !selectedAgent && agentsState === 'fresh' && agentsOf === projectId && (agentId !== agentStart.id || agentStart.listed === true)
+  const selectedAgent = openRun ?? undefined
+  // A session with no record once it was read: it was deleted, or never was here. The run
+  // just started is exempt only until a read has had it, the beat before its card lands.
+  const sessionGone = agentId !== null && !selectedAgent && runState === 'fresh' && (agentId !== agentStart.id || agentStart.listed === true)
   // Whether the selected run's coding agent started subagents, and what it leaves running in the
   // background now: they have the side panel's Background tasks tab, which says how many run.
   const subagentsOf = useMemo(() => callSubagents(events), [events])
@@ -899,7 +858,8 @@ export function App() {
           onScope={selectScope}
           onProjectAdded={openProject}
           homeHref={columnHref({ projectId: null, agentId: null })}
-          sessions={columnSessions}
+          gone={deletedRuns}
+          onDeleted={sessionDeleted}
           selectedAgentId={elsewhere ? null : agentId}
           // A row of the column's list opens in that project, whichever page is showing.
           onOpenSession={(inProject, id) => columnGo({ projectId: inProject, agentId: id })}
@@ -995,7 +955,6 @@ export function App() {
       ))}
       <JumpPalette
         waiting={waiting}
-        runs={pageRuns}
         pages={shownPages.map(barPage)}
         projects={projects}
         scope={scope}

@@ -4,7 +4,7 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Blocks, Cloud, FolderGit2, LayoutDashboard, Search, Settings, X } from 'lucide-react'
 import { spellingOfRemote, typedRepository } from '@openagt/hooks/repository-address'
-import type { AgentMeta, FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
+import type { FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { ModuleHostContext, moduleHost, type UiWhereRepo } from '../module/index.js'
@@ -122,11 +122,9 @@ function beside(list: HTMLElement, dir: -1 | 1): HTMLElement | undefined {
   return rows.reduce((best, row) => (Math.abs(middle(row) - at) < Math.abs(middle(best) - at) ? row : best))
 }
 
-export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefOf, go }: {
+export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go }: {
   /** What waits on the person, in its order. */
   waiting: readonly Waiting[]
-  /** The runs this page has read: the picked project's and every project's newest, newest first. */
-  runs: readonly { projectId: string; projectName: string; agent: AgentMeta }[]
   /** The pages of the dashboard and its modules that the sidebar lists, with the icon it gives each. */
   pages: readonly { segment: string; label: string; icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }> | undefined }[]
   projects: readonly ProjectSummary[]
@@ -158,13 +156,16 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     if (hereKey !== null) keepOpened(hereKey)
   }, [hereKey])
 
-  // Every run of every project, read at each opening; the last read is kept for the next.
+  // Every run of every project, the last prompted first: read as the page comes up, so the first opening has them at once, and again
+  // at each opening, the last read standing in meanwhile.
   // `before`: the runs the read before it had, which stay among the rest when it comes.
   const [read, setRead] = useState<{ runs: FoundAgent[]; for: string; before: ReadonlySet<string> } | null>(null)
   const typed = useRef(query)
   typed.current = query
+  const readOnce = useRef(false)
   useEffect(() => {
-    if (!open) return
+    if (!open && readOnce.current) return
+    readOnce.current = true
     let shown = true
     onAllAgents().then(
       all => shown && setRead(last => ({ runs: all, for: typed.current, before: new Set(last?.runs.map(run => runKey(run.projectId, run.agent.id))) })),
@@ -269,8 +270,8 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
 
   const groups = useMemo(() => {
     if (!open) return []
-    const pageRuns = runs.map(run => runPlace(run.projectId, run.projectName, run.agent))
-    const known = new Map(pageRuns.map(place => [place.key, place]))
+    const everyRun = (read?.runs ?? []).map(run => runPlace(run.projectId, run.projectName, run.agent))
+    const known = new Map(everyRun.map(place => [place.key, place]))
     const waitingRows = waiting.flatMap((item): Place[] => {
       if (item.run === undefined) return []
       const key = runKey(item.projectId, item.run)
@@ -289,11 +290,11 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     })
     // The runs last opened, then the newest, of the picked project (its sessions with no project too), not the one on the page;
     // one that waits on the person drawn as it waits.
-    recentAtOpening.current ??= (() => {
+    if (read !== null) recentAtOpening.current ??= (() => {
       const waits = new Map(waitingRows.map(place => [place.key, place]))
       const ours = (place: Place) => scope === null || place.to?.projectId === scope || place.to?.projectId === SESSIONS_ID
       const opened = readOpened().flatMap(key => known.get(key) ?? [])
-      const unique = new Map([...opened, ...pageRuns].filter(place => place.key !== hereKey && ours(place)).map(place => [place.key, place]))
+      const unique = new Map([...opened, ...everyRun].filter(place => place.key !== hereKey && ours(place)).map(place => [place.key, place]))
       return [...unique.values()].slice(0, RECENT_SHOWN).map((place, at) => ({ ...(waits.get(place.key) ?? place), hotkey: String(at) }))
     })()
     const pageRows: Place[] = [
@@ -363,16 +364,17 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       pasted === undefined || hasPasted || adder === undefined
         ? []
         : [{ key: `repo:pasted:${pasted.address}`, mark: iconMark(Cloud), name: repoName(spellingOfRemote(pasted.url) ?? pasted.address), also: [pasted.address], meta: ['Add as a project'], about: { kind: 'repo', name: repoName(spellingOfRemote(pasted.url) ?? pasted.address), address: pasted.address, icon: Cloud }, add: { address: query.trim() } }]
-    const readRows = (read?.runs ?? []).filter(run => scope === null || run.projectId === scope).map(run => runPlace(run.projectId, run.projectName, run.agent))
+    const inScope = new Set((read?.runs ?? []).filter(run => scope === null || run.projectId === scope || run.agent.under?.some(project => project.id === scope)).map(run => runKey(run.projectId, run.agent.id)))
+    const readRows = everyRun.filter(place => inScope.has(place.key))
     // What the read added while this was typed comes under what was shown; typed after it came, it is among the rest.
     const cameNow = read !== null && read.for === query
     const added = new Set(cameNow ? readRows.filter(place => !read.before.has(place.key)) : [])
     return jumpGroups<Place>(
       [
-        { label: RECENT, rows: recentAtOpening.current, limit: RECENT_SHOWN },
+        { label: RECENT, rows: recentAtOpening.current ?? [], limit: RECENT_SHOWN },
         { label: 'Projects', rows: projectRows, limit: 10 },
         { label: 'Waiting on human', rows: waitingRows, limit: 5 },
-        { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
+        { label: 'Sessions', rows: readRows.filter(place => !added.has(place)), later: [...added], limit: 20, typedOnly: true },
         { label: 'Pages', rows: pageRows, limit: 10 },
         { label: 'Settings', rows: settingsRows, limit: 10, typedOnly: true },
         ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
@@ -382,7 +384,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     )
     // The places are drawn from what the props say; `label` and `runPlace` read them too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, read, runs, waiting, pages, settings, projects, scope, hereKey, found, repos, adder])
+  }, [open, query, read, waiting, pages, settings, projects, scope, hereKey, found, repos, adder])
   const count = groups.reduce((sum, group) => sum + group.items.length, 0)
   // Two columns beyond a phone, the places' on the left (#2781). The one whose first group is first
   // (a project's key typed puts its group first) comes first in the list, so the highlight starts on
@@ -394,13 +396,6 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     return (first === 'places' ? (['places', 'sessions'] as const) : (['sessions', 'places'] as const)).map(name => ({ name, groups: groups.filter(group => of(group) === name) })).filter(column => column.groups.length > 0)
   }, [groups])
   const ordered = useMemo(() => columns.flatMap(column => column.groups), [columns])
-  // Every run read, for a project's details.
-  const allRuns = useMemo(() => {
-    const byKey = new Map<string, FoundAgent>()
-    for (const run of [...runs, ...(read?.runs ?? [])]) if (!byKey.has(runKey(run.projectId, run.agent.id))) byKey.set(runKey(run.projectId, run.agent.id), run)
-    return [...byKey.values()]
-  }, [runs, read])
-
   // A pick lands on its page, which puts the focus where it puts it; closed without one, the focus is back where it was.
   const picked = useRef(false)
   const marked = useRef<Place | undefined>(undefined)
@@ -598,7 +593,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
                 {/* On a wide screen, on the right, what the highlighted row is, on a grey of its own, apart from the lists; a screen reader has it in the row. */}
                 {highlighted !== undefined && count > 0 && (
                   <aside aria-hidden data-details className="hidden w-96 shrink-0 flex-col gap-4 overflow-y-auto border-l border-hairline bg-foreground/4 p-4 xl:flex">
-                    <JumpDetails about={highlighted.about} runs={allRuns} waiting={waiting} projectOf={projectOf} />
+                    <JumpDetails about={highlighted.about} runs={read?.runs ?? []} waiting={waiting} projectOf={projectOf} />
                   </aside>
                 )}
               </div>

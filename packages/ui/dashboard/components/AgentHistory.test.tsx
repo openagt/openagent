@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react'
-import type { AgentMeta, ProjectSummary, Waiting } from '../../src/index.js'
-import type { ColumnSessions } from '../lib/sessions.js'
+import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { inPlace } from '../lib/in-place.js'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -28,7 +27,7 @@ const sendOpenInApp = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })
 vi.mock('../rpc/control.js', async importOriginal => ({ ...(await importOriginal<object>()), sendOpenInApp }))
 
 const { AgentHistory } = await import('./AgentHistory.js')
-const { useSessions } = await import('../lib/sessions.js')
+const { useSessionsAt } = await import('../lib/sessions.js')
 const { useModuleHost } = await import('../module/index.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
 type MountedAction<P extends import('@openagt/hooks/ui').ActionPlace> = import('../lib/use-modules.js').MountedAction<P>
@@ -40,37 +39,25 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function agent(over: Partial<AgentMeta> = {}): AgentMeta {
-  return {
-    status: 'running',
-    id: 'run-1',
-    startedAt: '2026-07-19T16:05:44.756Z',
-    promptedAt: '2026-07-19T16:05:44.756Z',
-    updatedAt: '2026-07-19T16:06:21.000Z',
-    intent: "replace 'Hello, world!' with 'Welcome!'",
-    ...over,
-  }
-}
-
-/** The sessions the shell read: the project `scope`'s, or every project's. */
-const read = (scope: string | null, ...agents: AgentMeta[]): ColumnSessions => ({ projectId: scope, sessions: agents.map(one => ({ projectId: scope ?? 'p1', projectName: '', agent: one })), state: 'fresh', reach: Infinity, readTo: () => {}, deleted: () => {} })
-
-/** The module's list of sessions, stood in for (the logs module's, tested there): a row each, and the one of the session just started. */
+/** The module's list of sessions, stood in for (the logs module's, tested there): two sessions of p1, and the row of the session just started. */
 function SessionList() {
-  const { sessions, open, starting } = useSessions()
+  const { projectId, open, starting, gone, deleted } = useSessionsAt()
   const { agentHref, openAgent } = useModuleHost()
   return (
-    <div data-testid="sessions">
+    <div data-testid="sessions" data-project={projectId ?? 'every'}>
       {starting && (
         <button type="button" data-stand-in aria-current={starting.open ? 'page' : undefined}>
           {starting.intent}
         </button>
       )}
-      {sessions.map(({ projectId, agent }) => (
-        <a key={agent.id} href={agentHref(projectId, agent.id)} aria-current={open?.agentId === agent.id ? 'page' : undefined} onClick={inPlace(() => openAgent(projectId, agent.id))}>
-          {agent.intent}
+      {['run-1', 'run-2'].filter(id => !gone.has(id)).map(id => (
+        <a key={id} href={agentHref('p1', id)} aria-current={open?.agentId === id ? 'page' : undefined} onClick={inPlace(() => openAgent('p1', id))}>
+          {id}
         </a>
       ))}
+      <button type="button" onClick={() => deleted('p1', 'run-1')}>
+        delete run-1
+      </button>
     </div>
   )
 }
@@ -86,26 +73,33 @@ const inShell = (ui: ReactElement, modules = LISTS) => (
 const renderRail = (ui: ReactElement, modules = LISTS) => render(inShell(ui, modules))
 
 describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
-  test('is drawn under the pages where the module is on, given the sessions read and where the person is; a press on a row goes there', () => {
+  test('is drawn under the pages where the module is on, told where the person is and which sessions were deleted here; a press on a row goes there, a delete is told', () => {
     const onOpenSession = vi.fn()
-    renderRail(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', agent(), agent({ id: 'run-2', intent: 'another' }))} selectedAgentId="run-2" onOpenSession={onOpenSession} hrefOf={route => `/${route.projectId}/${route.agentId}`} />)
-    const row = screen.getByRole('link', { name: 'another' })
+    const onDeleted = vi.fn()
+    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId="run-2" onOpenSession={onOpenSession} onDeleted={onDeleted} hrefOf={route => `/${route.projectId}/${route.agentId}`} />)
+    expect(screen.getByTestId('sessions').dataset['project']).toBe('p1')
+    const row = screen.getByRole('link', { name: 'run-2' })
     expect([row.getAttribute('href'), row.getAttribute('aria-current')]).toEqual(['/p1/run-2', 'page'])
     fireEvent.click(row)
     expect(onOpenSession).toHaveBeenCalledWith('p1', 'run-2')
+    fireEvent.click(screen.getByRole('button', { name: 'delete run-1' }))
+    expect(onDeleted).toHaveBeenCalledWith('p1', 'run-1')
+    cleanup()
+    renderRail(<AgentHistory projectId="p1" scope="p1" gone={new Set(['run-1'])} selectedAgentId={null} />)
+    expect(screen.queryByRole('link', { name: 'run-1' })).toBeNull()
   })
 
   test('in a project where the module is off the sidebar lists no session; with every project shown it lists them, whichever have it', () => {
-    renderRail(<AgentHistory projectId={null} scope="p2" sessions={read('p2', agent())} selectedAgentId={null} />)
+    renderRail(<AgentHistory projectId={null} scope="p2" selectedAgentId={null} />)
     expect(screen.getByRole('link', { name: 'Overview' })).toBeTruthy()
     expect(screen.queryByTestId('sessions')).toBeNull()
     cleanup()
-    renderRail(<AgentHistory projectId={null} sessions={read(null, agent())} selectedAgentId={null} />)
-    expect(screen.getByTestId('sessions')).toBeTruthy()
+    renderRail(<AgentHistory projectId={null} selectedAgentId={null} />)
+    expect(screen.getByTestId('sessions').dataset['project']).toBe('every')
   })
 
   test("while the modules are on their way its room is held, and none of it is left once no module has one", () => {
-    const rail = <AgentHistory projectId={null} sessions={read(null, agent())} selectedAgentId={null} />
+    const rail = <AgentHistory projectId={null} selectedAgentId={null} />
     const { rerender } = renderRail(rail, mountedOf({ loaded: false }))
     expect(screen.getByRole('status').textContent).toBe('Loading…')
     rerender(inShell(rail, mountedOf()))
@@ -114,22 +108,22 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
 
   test('what waits on the person is no part of the sidebar: the Overview row carries its count', () => {
     const asks = (n: number): Waiting => ({ projectId: 'p1', projectName: 'p1', kind: 'waiting', module: 'ask', scope: 'run', run: `r${n}`, id: `r${n}:q`, words: 'Needs answer', title: `Run ${n}`, mark: 'question' })
-    renderRail(<AgentHistory projectId={null} sessions={read(null)} selectedAgentId={null} waiting={[1, 2, 3].map(asks)} />)
+    renderRail(<AgentHistory projectId={null} selectedAgentId={null} waiting={[1, 2, 3].map(asks)} />)
     expect(screen.getByRole('link', { name: /^Overview/ }).textContent).toBe('Overview3')
     expect([screen.queryByText('Waiting on human'), screen.queryByText('Run 1')]).toEqual([null, null])
   })
 
   test("everything under the column's head is one scroll: the pages and the list", () => {
-    renderRail(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', agent())} selectedAgentId={null} />)
+    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} />)
     const viewport = document.querySelector<HTMLElement>('[data-slot="sidebar-content"] [data-slot="scroll-area-viewport"]')!
-    for (const name of [/^New agent session/, /^Overview/, /Welcome/]) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
+    for (const name of [/^New agent session/, /^Overview/, 'run-1']) expect(viewport.contains(screen.getByRole('link', { name }))).toBe(true)
     // The column's head, with the project's name, and the projects' rail stay out of it.
     for (const outside of ['[data-slot="sidebar-header"]', 'nav[aria-label="Projects"]']) expect(viewport.contains(document.querySelector(outside)!)).toBe(false)
   })
 
   test('a nav item is a link to its page: a plain click goes there in place, a click of the middle button is the browser\'s, for a new tab', () => {
     const onPage = vi.fn()
-    renderRail(<AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId={null} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} hrefOf={route => `/${route.scope}/${route.page}`} />)
+    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} hrefOf={route => `/${route.scope}/${route.page}`} />)
     const logs = screen.getByRole('link', { name: 'Logs' })
     expect(logs.getAttribute('href')).toBe('/p1/logs')
     expect(fireEvent.click(logs, { button: 1 })).toBe(true)
@@ -139,114 +133,51 @@ describe('the list of sessions, a module\'s (`app.sidebar`)', () => {
   })
 
   test('while the modules\' pages are not known, what stands under them waits, then fades in at its place; known from the start, it is there at once', async () => {
-    const rail = (pages: { segment: string; label: string }[] | null) => <AgentHistory projectId="p1" scope="p1" sessions={read('p1', agent({ status: 'done' }))} selectedAgentId={null} pages={pages} />
+    const rail = (pages: { segment: string; label: string }[] | null) => <AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={pages} />
     const { rerender, unmount } = renderRail(rail(null))
-    expect([screen.queryByTestId('sessions'), screen.queryByRole('link', { name: /Welcome/ })]).toEqual([null, null])
+    expect([screen.queryByTestId('sessions'), screen.queryByRole('link', { name: 'run-1' })]).toEqual([null, null])
     rerender(inShell(rail([{ segment: 'logs', label: 'Logs' }])))
     expect((await screen.findByRole('link', { name: 'Logs' })).parentElement?.className).toContain('starting:opacity-0')
-    expect(await screen.findByRole('link', { name: /Welcome/ })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'run-1' })).toBeTruthy()
     unmount()
     renderRail(rail([{ segment: 'logs', label: 'Logs' }]))
     expect(screen.getByRole('link', { name: 'Logs' }).parentElement?.className).not.toContain('starting:opacity-0')
   })
 })
 
-describe('the row of a session just started, until its own lands', () => {
-  test('a session selected before its row lands highlights the starting row (#784)', () => {
-    // Start navigates to the run's id right away; its card, and so its row, arrives a beat
-    // later. The highlight belongs on the optimistic row standing in for it, not on the home row.
-    const { container, rerender } = renderRail(
-      <AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId={null} />,
-    )
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId="run-2" started={{ tick: 1, intent: 'add dark mode', id: 'run-2', projectId: 'p1' }} />))
-    const rows = [...container.querySelectorAll('a, button')]
-    const home = rows.find(row => row.textContent?.trim() === 'New agent session')
-    const starting = rows.find(row => row.hasAttribute('data-stand-in'))
-    expect(starting?.getAttribute('aria-current')).toBe('page')
-    expect(home?.getAttribute('aria-current')).toBe(null)
+describe('the row of a session just started, which its list draws until it has its own', () => {
+  const rail = (over: Partial<Parameters<typeof AgentHistory>[0]> = {}) => inShell(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} {...over} />)
+  const started = { tick: 1, intent: 'add dark mode', id: 'run-9', projectId: 'p1' }
+  const standIn = () => document.querySelector('[data-stand-in]')
+
+  test('a start has its row at once, marked as the page it opened; "New agent session" is not marked (#784)', () => {
+    const { rerender } = render(rail())
+    expect(standIn()).toBeNull()
+    rerender(rail({ selectedAgentId: 'run-9', started }))
+    expect([standIn()?.textContent, standIn()?.getAttribute('aria-current')]).toEqual(['add dark mode', 'page'])
+    expect(screen.getByRole('link', { name: /^New agent session/ }).getAttribute('aria-current')).toBeNull()
   })
 
-  test('the starting row retires when the run it stands in for lands, even if it never ran', () => {
-    // The agents list polls every 2s, so a session that starts and fails inside one interval is never
-    // once observed `running`. The stand-in used to wait for a running row to hand over to, so it
-    // sat beside the finished session's own row claiming a second session was starting, until a
-    // 20s deadline swept it. Landing is the handover, whatever status the agent landed in.
-    const { container, rerender } = renderRail(
-      <AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId={null} />,
-    )
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId={null} started={{ tick: 1, intent: 'hi', id: 'run-9', projectId: 'p1' }} />))
-    expect([...container.querySelectorAll('a, button')].some(row => row.hasAttribute('data-stand-in'))).toBe(true)
-
-    // The poll catches up: the agent is already over, and was never seen running.
-    rerender(inShell(<AgentHistory
-          projectId="p1" scope="p1"
-          sessions={read('p1', agent({ id: 'run-9', status: 'failed', intent: 'hi' }))}
-          selectedAgentId={null} started={{ tick: 1, intent: 'hi', id: 'run-9', projectId: 'p1' }}
-        />))
-    const rows = [...container.querySelectorAll('a, button')]
-    expect(rows.some(row => row.hasAttribute('data-stand-in'))).toBe(false)
-    expect(rows.some(row => row.textContent === 'hi')).toBe(true)
+  test('one deleted before its list had it leaves no row', () => {
+    const { rerender } = render(rail())
+    rerender(rail({ started }))
+    expect(standIn()).toBeTruthy()
+    rerender(rail({ started, gone: new Set(['run-9']) }))
+    expect(standIn()).toBeNull()
   })
 
-  test('the starting row survives a run that was already there when Start was clicked', () => {
-    // The guard against retiring the stand-in on the wrong evidence: an older session in the list
-    // is not the one being waited for, so its presence must not count as the handover.
-    const older = agent({ id: 'run-old', status: 'done', intent: 'earlier work' })
-    const { container, rerender } = renderRail(
-      <AgentHistory projectId="p1" scope="p1" sessions={read('p1', older)} selectedAgentId={null} />,
-    )
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', older)} selectedAgentId={null} started={{ tick: 1, intent: 'hi', id: 'run-new', projectId: 'p1' }} />))
-    expect([...container.querySelectorAll('a, button')].some(row => row.hasAttribute('data-stand-in'))).toBe(true)
-  })
-
-  test('a start while another agent works has its starting row at once, marked as the page it opened, until its own row lands', () => {
-    // Any run at work used to count as the one just started: with another agent working, the usual
-    // day, the new run had no row until its own landed seconds later, and nothing in the list was marked.
-    const atWork = agent({ id: 'run-old', status: 'running', intent: 'earlier work' })
-    const { container, rerender } = renderRail(
-      <AgentHistory projectId="p1" scope="p1" sessions={read('p1', atWork)} selectedAgentId={null} />,
-    )
-    const standIn = () => [...container.querySelectorAll('a, button')].find(row => row.hasAttribute('data-stand-in'))
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', atWork)} selectedAgentId="run-new" started={{ tick: 1, intent: 'hi', id: 'run-new', projectId: 'p1' }} />))
-    expect(standIn()?.getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('link', { name: 'earlier work' }).getAttribute('aria-current')).toBe(null)
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', agent({ id: 'run-new', intent: 'hi' }), atWork)} selectedAgentId="run-new" started={{ tick: 1, intent: 'hi', id: 'run-new', projectId: 'p1' }} />))
-    expect(standIn()).toBeUndefined()
-    expect(screen.getByRole('link', { name: 'hi' }).getAttribute('aria-current')).toBe('page')
-  })
-
-  test('the starting row of a start that brought no run goes after twenty seconds, while another agent works too', () => {
+  test('a start that brought no session has no row after twenty seconds', () => {
     vi.useFakeTimers()
     try {
-      const atWork = agent({ id: 'run-old', status: 'running', intent: 'earlier work' })
-      const { container, rerender } = renderRail(
-        <AgentHistory projectId="p1" scope="p1" sessions={read('p1', atWork)} selectedAgentId={null} />,
-      )
-      const standIn = () => [...container.querySelectorAll('a, button')].some(row => row.hasAttribute('data-stand-in'))
-      rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', atWork)} selectedAgentId={null} started={{ tick: 1, intent: 'hi', id: 'run-gone', projectId: 'p1' }} />))
-      expect(standIn()).toBe(true)
+      const { rerender } = render(rail())
+      rerender(rail({ started }))
       act(() => void vi.advanceTimersByTime(19_000))
-      expect(standIn()).toBe(true)
+      expect(standIn()).toBeTruthy()
       act(() => void vi.advanceTimersByTime(1_000))
-      // Not kept for the moment the other agent ends, to come up then for a run that never was.
-      expect(standIn()).toBe(false)
+      expect(standIn()).toBeNull()
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  test('a run the list already holds when its start comes back gets no starting row, running or ended', () => {
-    // A start takes seconds, and the list polls every 2s: the run's own row is often there
-    // before the start reports its id. That row is the run; a stand-in beside it would be a second one.
-    const running = agent({ id: 'run-7', status: 'running', intent: 'hi' })
-    const { container, rerender } = renderRail(
-      <AgentHistory projectId="p1" scope="p1" sessions={read('p1', running)} selectedAgentId={null} />,
-    )
-    const standIn = () => [...container.querySelectorAll('a, button')].some(row => row.hasAttribute('data-stand-in'))
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', running)} selectedAgentId="run-7" started={{ tick: 1, intent: 'hi', id: 'run-7', projectId: 'p1' }} />))
-    expect(standIn()).toBe(false)
-    rerender(inShell(<AgentHistory projectId="p1" scope="p1" sessions={read('p1', { ...running, status: 'done' })} selectedAgentId="run-7" started={{ tick: 1, intent: 'hi', id: 'run-7', projectId: 'p1' }} />))
-    expect(standIn()).toBe(false)
   })
 })
 
@@ -260,7 +191,7 @@ describe("the project's menu, its name at the column's head", () => {
     const actions = { 'project.menu': [github, remove] }
     renderRail(
       <ModulesContext.Provider value={mountedOf({ actions })}>
-        <AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId={null} />
+        <AgentHistory projectId="p1" scope="p1" selectedAgentId={null} />
       </ModulesContext.Provider>,
     )
     fireEvent.click(screen.getByRole('button', { name: "p1: the project's menu" }))
@@ -279,7 +210,7 @@ describe('AgentHistory New button (#new-button)', () => {
     renderRail(
       <AgentHistory
         projectId={null}
-        sessions={read(null)}
+       
         projects={[]}
         onNewAgentInProject={id => (started = id)}
         selectedAgentId={null}
@@ -295,7 +226,7 @@ describe('AgentHistory New button (#new-button)', () => {
     renderRail(
       <AgentHistory
         projectId={null}
-        sessions={read(null)}
+       
         projects={[proj('p1', 'alpha'), proj('p2', 'beta')]}
         onNewAgentInProject={id => (started = id)}
         selectedAgentId={null}
@@ -313,7 +244,7 @@ describe('AgentHistory New button (#new-button)', () => {
     renderRail(
       <AgentHistory
         projectId="p9" scope="p9"
-        sessions={read('SCOPE')}
+       
         projects={[proj('p1', 'alpha'), proj('p9', 'nine')]}
         onNewAgentInProject={id => (started = id)}
         selectedAgentId={null}
@@ -326,7 +257,7 @@ describe('AgentHistory New button (#new-button)', () => {
 
   test('with all projects showing, New opens a session with no project even on a project\'s own page', () => {
     let started: string | null = null
-    renderRail(<AgentHistory projectId="p2" sessions={read(null)} selectedAgentId={null} projects={[proj('p1', 'alpha'), proj('p2', 'beta')]} onNewAgentInProject={id => (started = id)} />)
+    renderRail(<AgentHistory projectId="p2" selectedAgentId={null} projects={[proj('p1', 'alpha'), proj('p2', 'beta')]} onNewAgentInProject={id => (started = id)} />)
     fireEvent.click(screen.getByRole('link', { name: 'New agent session' }))
     expect(started).toBe('session')
   })
@@ -342,7 +273,7 @@ describe('the rail marks the page that is open', () => {
   const current = () => [['Overview', screen.getByRole('link', { name: 'Overview' })], ['Logs', screen.getByRole('link', { name: 'Logs' })], ['Settings', gear()]].filter(([, row]) => (row as HTMLElement).getAttribute('aria-current') === 'page').map(([name]) => name)
 
   test('with no project, no page and no Settings open, the Overview row is the one marked', () => {
-    renderRail(<AgentHistory projectId={null} sessions={read(null)} selectedAgentId={null} pages={PAGES} />)
+    renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} />)
     expect(current()).toEqual(['Overview'])
     // Not marked is no attribute at all, on a row as on the gear.
     expect(screen.getByRole('link', { name: 'Logs' }).hasAttribute('aria-current')).toBe(false)
@@ -350,23 +281,23 @@ describe('the rail marks the page that is open', () => {
   })
 
   test('on a module\'s page its row is the one marked, and inside a project none is', () => {
-    const { unmount } = renderRail(<AgentHistory projectId={null} sessions={read(null)} selectedAgentId={null} pages={PAGES} activePage="logs" />)
+    const { unmount } = renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} activePage="logs" />)
     expect(current()).toEqual(['Logs'])
     unmount()
-    renderRail(<AgentHistory projectId="p1" scope="p1" sessions={read('p1')} selectedAgentId={null} pages={PAGES} />)
+    renderRail(<AgentHistory projectId="p1" scope="p1" selectedAgentId={null} pages={PAGES} />)
     expect(current()).toEqual([])
   })
 
   test('the gear opens Settings', async () => {
     const onSettings = vi.fn()
-    renderRail(<AgentHistory projectId={null} sessions={read(null)} selectedAgentId={null} pages={PAGES} onSettings={onSettings} />)
+    renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} onSettings={onSettings} />)
     fireEvent.click(gear())
     expect(onSettings).toHaveBeenCalledTimes(1)
   })
 
   test("a picked project's column links its own settings, last in the nav (#2640); with every project showing there is none", () => {
     const onSettings = vi.fn()
-    const { unmount } = renderRail(<AgentHistory projectId={null} scope="p1" sessions={read('p1')} selectedAgentId={null} pages={PAGES} onSettings={onSettings} />)
+    const { unmount } = renderRail(<AgentHistory projectId={null} scope="p1" selectedAgentId={null} pages={PAGES} onSettings={onSettings} />)
     const [link] = columnSettings()
     expect(link!.getAttribute('href')).toBe('/settings/project/p1')
     expect(link!.hasAttribute('aria-current')).toBe(false)
@@ -374,7 +305,7 @@ describe('the rail marks the page that is open', () => {
     fireEvent.click(link!)
     expect(onSettings).toHaveBeenCalledWith('project', 'p1')
     unmount()
-    renderRail(<AgentHistory projectId={null} sessions={read(null)} selectedAgentId={null} pages={PAGES} />)
+    renderRail(<AgentHistory projectId={null} selectedAgentId={null} pages={PAGES} />)
     expect(columnSettings()).toEqual([])
   })
 })
@@ -389,7 +320,7 @@ describe('AgentHistory on a phone', () => {
       const ui = (
         <SidebarProvider>
           <PagesBar pages={[]} activePage={null} overviewActive={false} overviewHref="/" onOverview={() => {}} pageHref={segment => `/${segment}`} onPage={() => {}} newHref="/new" newActive={false} onNew={() => {}} waiting={0} />
-          <AgentHistory projectId={null} scope="p1" sessions={read('p1', agent({ status: 'done' }))} selectedAgentId={null} onOpenSession={onOpenSession} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} />
+          <AgentHistory projectId={null} scope="p1" selectedAgentId={null} onOpenSession={onOpenSession} pages={[{ segment: 'logs', label: 'Logs' }]} onPage={onPage} />
         </SidebarProvider>
       )
       render(<ModulesContext.Provider value={LISTS}>{ui}</ModulesContext.Provider>)
@@ -402,16 +333,16 @@ describe('AgentHistory on a phone', () => {
 
       // An agent's row closes it too.
       fireEvent.click(screen.getByRole('button', { name: 'More' }))
-      fireEvent.click(await screen.findByText("replace 'Hello, world!' with 'Welcome!'"))
+      fireEvent.click(await screen.findByText('run-1'))
       expect(onOpenSession).toHaveBeenCalledWith('p1', 'run-1')
-      await waitFor(() => expect(screen.queryByText("replace 'Hello, world!' with 'Welcome!'")).toBeNull())
+      await waitFor(() => expect(screen.queryByText('run-1')).toBeNull())
     } finally {
       wide()
     }
   })
 
   test('on a wide screen the rail is a column, always there', () => {
-    renderRail(<AgentHistory projectId={null} scope="p1" sessions={read('p1')} selectedAgentId={null} pages={[{ segment: 'logs', label: 'Logs' }]} />)
+    renderRail(<AgentHistory projectId={null} scope="p1" selectedAgentId={null} pages={[{ segment: 'logs', label: 'Logs' }]} />)
     expect(screen.getByRole('link', { name: 'Logs' })).toBeTruthy()
   })
 })

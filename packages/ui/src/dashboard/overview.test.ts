@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { buildOverview, buildRecentAgents } from './overview.js'
+import { buildOverview, pooledRuns } from './overview.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
 
@@ -57,12 +57,12 @@ test('buildOverview omits projects with no run, and one whose runs cannot be rea
 const agent = (id: string, startedAt: string): AgentMeta =>
   ({ version: 1, status: 'done', id, startedAt, promptedAt: startedAt, updatedAt: startedAt }) as AgentMeta
 
-test('buildRecentAgents pools every project newest-first and tags each with its project', async () => {
+test('pooledRuns pools every project newest-first and tags each with its project', async () => {
   const agents: Record<string, AgentMeta[]> = {
     '/a': [agent('a2', '2026-07-13T12:00:00Z'), agent('a1', '2026-07-13T09:00:00Z')],
     '/b': [agent('b1', '2026-07-13T11:00:00Z')],
   }
-  const recent = await buildRecentAgents([project('alpha', '/a'), project('beta', '/b')], {
+  const recent = await pooledRuns([project('alpha', '/a'), project('beta', '/b')], {
     agents: async ({ path }) => agents[path] ?? [],
   })
   assert.deepEqual(
@@ -75,8 +75,8 @@ test('buildRecentAgents pools every project newest-first and tags each with its 
   )
 })
 
-test('buildRecentAgents pools the sessions with no project among the projects\' runs, tagged with the sessions\' id and no name', async () => {
-  const recent = await buildRecentAgents([project('alpha', '/a')], {
+test('pooledRuns pools the sessions with no project among the projects\' runs, tagged with the sessions\' id and no name', async () => {
+  const recent = await pooledRuns([project('alpha', '/a')], {
     agents: async () => [agent('a1', '2026-07-13T09:00:00Z')],
     sessions: async () => [agent('s1', '2026-07-13T10:00:00Z')],
   })
@@ -89,46 +89,13 @@ test('buildRecentAgents pools the sessions with no project among the projects\' 
   )
 })
 
-test('buildRecentAgents keeps the newest runs up to the limit asked for, and every run with none', async () => {
-  const runs = Array.from({ length: 1000 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
-  const read = { agents: async () => runs }
-  const recent = await buildRecentAgents([project('alpha', '/a')], read, 50)
-  assert.equal(recent.length, 50)
-  assert.equal(recent[0]!.agent.id, 'r999')
-  const all = await buildRecentAgents([project('alpha', '/a')], read)
-  assert.equal(all.length, 1000)
-})
-
-test('buildRecentAgents orders by the last prompt, and cuts there: an old run prompted again is among the first', async () => {
+test('pooledRuns orders by the last prompt: an old run prompted again is first', async () => {
   const runs = [{ ...agent('old', '2026-01-01T00:00:00Z'), promptedAt: '2026-07-14T00:00:00Z' }, agent('new', '2026-07-13T00:00:00Z'), agent('mid', '2026-07-12T00:00:00Z')]
-  assert.deepEqual((await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs }, 2)).map(r => r.agent.id), ['old', 'new'])
+  assert.deepEqual((await pooledRuns([project('alpha', '/a')], { agents: async () => runs })).map(r => r.agent.id), ['old', 'new', 'mid'])
 })
 
-test('buildRecentAgents keeps a run at work past the limit, however long ago it started', async () => {
-  const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
-  const working = { ...agent('s-early', '2025-12-31T00:00:00Z'), status: 'running' as const }
-  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, sessions: async () => [working] }, 30)
-  assert.equal(recent.length, 31)
-  assert.deepEqual(recent.at(-1), { projectId: 'session', projectName: '', agent: working })
-})
-
-test('buildRecentAgents keeps the runs asked for past the limit, in their place by their last prompt', async () => {
-  const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
-  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => runs, kept: ['r3', 'r39', 'gone'] }, 30)
-  assert.equal(recent.length, 31)
-  assert.equal(recent.at(-1)!.agent.id, 'r3')
-})
-
-test('buildRecentAgents keeps a run waiting on an answer past the limit, and no other ended one (#3168)', async () => {
-  const runs = Array.from({ length: 40 }, (_, at) => agent(`r${at}`, new Date(Date.UTC(2026, 0, 1, 0, at)).toISOString()))
-  const asks = { ...agent('asks', '2025-12-31T00:00:00Z'), status: 'waiting' as const }
-  const recent = await buildRecentAgents([project('alpha', '/a')], { agents: async () => [...runs, asks, agent('done', '2025-12-30T00:00:00Z')] }, 30)
-  assert.equal(recent.length, 31)
-  assert.equal(recent.at(-1)!.agent.id, 'asks')
-})
-
-test('buildRecentAgents tolerates a project whose runs cannot be read', async () => {
-  const recent = await buildRecentAgents([project('ok', '/ok'), project('bad', '/bad')], {
+test('pooledRuns tolerates a project whose runs cannot be read', async () => {
+  const recent = await pooledRuns([project('ok', '/ok'), project('bad', '/bad')], {
     agents: async ({ path }) => {
       if (path === '/bad') throw new Error('unreadable')
       return [agent('x', '2026-07-13T10:00:00Z')]
@@ -154,9 +121,9 @@ test('buildOverview lists a run at work on a host beside this computer\'s, and s
   )
 })
 
-test('buildRecentAgents lists a run once when two checkouts share its archive (#1648)', async () => {
+test('pooledRuns lists a run once when two checkouts share its archive (#1648)', async () => {
   const shared = [agent('r2', '2026-07-13T12:00:00Z'), agent('r1', '2026-07-13T09:00:00Z')]
-  const recent = await buildRecentAgents([project('alpha', '/a'), project('alpha-clone', '/a2')], {
+  const recent = await pooledRuns([project('alpha', '/a'), project('alpha-clone', '/a2')], {
     agents: async () => shared,
   })
   assert.deepEqual(
@@ -185,7 +152,7 @@ test('buildOverview lists the runs at work on this computer, and none another co
   )
 })
 
-test('buildRecentAgents reads the projects at once, not one after the other', async () => {
+test('pooledRuns reads the projects at once, not one after the other', async () => {
   let started = 0
   let release: () => void = () => {}
   const gate = new Promise<void>(resolve => (release = resolve))
@@ -195,7 +162,7 @@ test('buildRecentAgents reads the projects at once, not one after the other', as
     await gate
     return []
   }
-  const read = buildRecentAgents([project('alpha', '/a'), project('beta', '/b')], { agents })
+  const read = pooledRuns([project('alpha', '/a'), project('beta', '/b')], { agents })
   await Promise.race([read, new Promise((_, reject) => setTimeout(() => reject(new Error('the second project waited for the first')), 1000))])
   assert.equal(started, 2)
 })

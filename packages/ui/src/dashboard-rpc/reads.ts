@@ -5,7 +5,7 @@ import { moduleAgents, type ModuleAgent, type ModuleAgentsWanted } from '../dash
 import { sessionInfo, type SessionInfo } from '../agent-view.js'
 import { doingOf, readRun, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRunId } from '../store/index.js'
 import { readDocs, type WorkspaceDoc } from '../dashboard/docs.js'
-import { buildOverview, buildRecentAgents, type FoundAgent, type Overview, type RecentAgent } from '../dashboard/overview.js'
+import { buildOverview, pooledRuns, type FoundAgent, type Overview } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
 import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
@@ -29,22 +29,14 @@ async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>
   return build(projects)
 }
 
-/**
- * The project's runs, most-recent first (or `[]`), as its list shows them: each in what its row and
- * the search read, and the one open on the page (`open`) whole. A row's prompt is cut to its first
- * {@link LISTED_INTENT_CHARS} characters, and its resume command and options, which only its own page
- * reads, are left out: a list of a hundred runs was 183 KB, read again at each change of the runs.
- */
-export async function onAgents(projectId: string, open?: string): Promise<AgentMeta[]> {
-  return (await projectRuns(projectId)).map(agent => (agent.id === open ? agent : listed(agent)))
-}
-
-/** How much of a run's prompt its row in a list is sent: a row shows a line of it, the search finds a run by its start. */
-export const LISTED_INTENT_CHARS = 200
-
-/** A run as a list's row: without what only its own page reads. */
-function listed({ resumeCommand: _resume, options: _options, ...agent }: AgentMeta): AgentMeta {
-  return agent.intent && agent.intent.length > LISTED_INTENT_CHARS ? { ...agent, intent: `${agent.intent.slice(0, LISTED_INTENT_CHARS)}…` } : agent
+/** One session of a project, whole, as its page shows it; null for one that is not there. */
+export async function onRun(projectId: string, agentId: string): Promise<AgentMeta | null> {
+  const at = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
+  const run = at && (await readRun(contextHosts(), at.project, agentId))
+  if (!run) return null
+  const [row] = withPrStates([markOtherHost(run)])
+  if (at.project) return row!
+  return withProjectsUnder([row!], await contextProjects().list().catch(() => []))[0]!
 }
 
 /**
@@ -84,7 +76,7 @@ async function runRefOf(projectId: string, agentId: string): Promise<RunRef | un
 /**
  * A project's runs as a module sees them ({@link ModuleAgent}), only the ones it asks for: a card
  * shows a few of the hundreds a project keeps, and each run in the few fields a module reads, so
- * what the page reads for it is that much smaller. The same runs as {@link onAgents}.
+ * what the page reads for it is that much smaller.
  */
 export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
   return moduleAgents(await projectRuns(projectId), wanted)
@@ -189,35 +181,28 @@ export function onOverview(): Promise<Overview> {
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
-/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), the last prompted first, for the home rail: the first `limit`, every one at work or waiting on an answer, and the `kept` ones, by id (pinned, or their work waiting on the person). */
-export async function onRecentAgents(limit: number, kept: string[] = []): Promise<RecentAgent[]> {
-  return pooledRuns(limit, kept)
-}
-
 /** Every run of every project and the sessions with no project, the last prompted first, each in the few fields the jump finds it by and marks it with. */
 export async function onAllAgents(): Promise<FoundAgent[]> {
-  return (await pooledRuns()).map(({ projectId, projectName, agent: { id, status, title, intent, branch, pr, prTitle, startedAt } }) => ({
+  const all = await withProjects(projects => pooledRuns(projects, { agents: project => runRows({ id: project.id, name: project.name, dir: project.path }), sessions: sessionRows }))
+  return all.map(({ projectId, projectName, agent: { id, status, startedAt, title, intent, branch, pr, prTitle, prState, saving, backgroundSince, under } }) => ({
     projectId,
     projectName,
-    agent: { id, status, startedAt, ...(title !== undefined ? { title } : {}), ...(intent !== undefined ? { intent } : {}), ...(branch !== undefined ? { branch } : {}), ...(pr !== undefined ? { pr } : {}), ...(prTitle !== undefined ? { prTitle } : {}) },
+    agent: {
+      id,
+      status,
+      startedAt,
+      ...(title !== undefined ? { title } : {}),
+      ...(intent !== undefined ? { intent } : {}),
+      ...(branch !== undefined ? { branch } : {}),
+      ...(pr !== undefined ? { pr } : {}),
+      ...(prTitle !== undefined ? { prTitle } : {}),
+      ...(prState !== undefined ? { prState } : {}),
+      ...(saving !== undefined ? { saving } : {}),
+      ...(backgroundSince !== undefined ? { backgroundSince } : {}),
+      ...(under !== undefined ? { under } : {}),
+    },
   }))
 }
-
-/** The runs of every project, as each project's own list shows them: the `limit` last prompted, every one at work or waiting on an answer and the `kept` ones, or all of them. */
-async function pooledRuns(limit?: number, kept: string[] = []): Promise<RecentAgent[]> {
-  return withProjects(projects =>
-    buildRecentAgents(
-      projects,
-      {
-        agents: project => runRows({ id: project.id, name: project.name, dir: project.path }),
-        sessions: sessionRows,
-        kept,
-      },
-      limit,
-    ),
-  )
-}
-
 
 /**
  * What waits on the person, across the projects (#632, #2394): every module's `waiting` items of

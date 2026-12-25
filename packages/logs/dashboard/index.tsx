@@ -1,6 +1,6 @@
 // The logs' module for the dashboard: the package's `./dashboard` export. It draws the sessions: the
 // sidebar's list of them (Pinned and the Log), and one page, Logs, the same sessions with more said of
-// each, both from the one list the shell reads. And one Overview card, Members, of who starts runs in
+// each, both read by this module (`sessions.ts`). And one Overview card, Members, of who starts runs in
 // the projects shown (on the Overview of all, in every project, whether it has this package or not).
 import { ScrollText } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'

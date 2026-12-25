@@ -24,14 +24,14 @@ test('reads asked together are one request, named in its address; each is answer
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(stream.body))
   vi.stubGlobal('fetch', fetchMock)
   const projects = read('onProjects')()
-  const agents = read('onAgents')('p1')
+  const agents = read('onRun')('p1')
   const module = read('%40openagt%2Fgithub/home')('p1', {})
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
   const [url, init] = fetchMock.mock.calls[0]!
-  expect(url).toBe('/_rpc/_batch?onProjects&onAgents&%40openagt%2Fgithub/home')
+  expect(url).toBe('/_rpc/_batch?onProjects&onRun&%40openagt%2Fgithub/home')
   expect(JSON.parse(init!.body as string)).toEqual([
     ['onProjects', []],
-    ['onAgents', ['p1']],
+    ['onRun', ['p1']],
     ['%40openagt%2Fgithub/home', ['p1', {}]],
   ])
   // The second comes first: it is answered without waiting for the others.
@@ -47,7 +47,7 @@ test('reads asked together are one request, named in its address; each is answer
 
 test("a call's refusal is its own: it fails as it would have alone, and the others are answered", async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('0 500 3 {"error":"no such project"}\n1 200 4 {"ret":1}\n')))
-  const [failed, answered] = await Promise.allSettled([read('onAgents')('nope'), read('onProjects')()])
+  const [failed, answered] = await Promise.allSettled([read('onRun')('nope'), read('onProjects')()])
   expect(failed).toMatchObject({ status: 'rejected', reason: { message: 'no such project' } })
   expect(answered).toEqual({ status: 'fulfilled', value: 1 })
 })
@@ -56,15 +56,15 @@ test('a read asked alone, a call that changes something, and every call while th
   const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ret: null })))
   vi.stubGlobal('fetch', fetchMock)
   await read('onProjects')()
-  await Promise.all([read('sendStop')('p1', 'a1'), read('onAgents')('p1')])
+  await Promise.all([read('sendStop')('p1', 'a1'), read('onRun')('p1')])
   localStorage.setItem('openagent:calls-each', '1')
-  await Promise.all([read('onProjects')(), read('onAgents')('p1')])
-  expect(fetchMock.mock.calls.map(call => (call as unknown as [string])[0])).toEqual(['/_rpc/onProjects', '/_rpc/sendStop', '/_rpc/onAgents', '/_rpc/onProjects', '/_rpc/onAgents'])
+  await Promise.all([read('onProjects')(), read('onRun')('p1')])
+  expect(fetchMock.mock.calls.map(call => (call as unknown as [string])[0])).toEqual(['/_rpc/onProjects', '/_rpc/sendStop', '/_rpc/onRun', '/_rpc/onProjects', '/_rpc/onRun'])
 })
 
 test('a batch refused whole (signed out, say) answers each call as the request was', async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'Sign in first.' }), { status: 403 })))
-  const both = await Promise.allSettled([read('onAgents')('p1'), read('onProjects')()])
+  const both = await Promise.allSettled([read('onRun')('p1'), read('onProjects')()])
   expect(both).toMatchObject([
     { status: 'rejected', reason: { message: 'Sign in first.' } },
     { status: 'rejected', reason: { message: 'Sign in first.' } },
@@ -73,6 +73,6 @@ test('a batch refused whole (signed out, say) answers each call as the request w
 
 test("a gateway's 502 in OpenAgent's place, as it restarts for an update, is OpenAgent not answering, for each call of the batch", async () => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 502 })))
-  const both = await Promise.allSettled([read('onAgents')('p1'), read('onProjects')()])
+  const both = await Promise.allSettled([read('onRun')('p1'), read('onProjects')()])
   expect(both.map(one => one.status === 'rejected' && isUnreachable(one.reason))).toEqual([true, true])
 })

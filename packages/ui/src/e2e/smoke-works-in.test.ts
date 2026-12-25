@@ -40,7 +40,7 @@ test("a session started with nothing picked works in the project's folder, says 
     await page.getByText('Another session is working in the project’s folder.').waitFor({ state: 'detached' })
     await start(page, 'commit on a branch')
     const own = await runIn('commit on a branch', ['done'])
-    assert.match(own.branch ?? '', /^agent-/)
+    assert.match(own.name ?? '', /^agent-/)
     assert.equal(git('status', '--porcelain'), '', 'the folder is as it was')
   })
 })

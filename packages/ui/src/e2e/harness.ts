@@ -21,7 +21,7 @@ import { streamAgentEvents } from '../dashboard-rpc/events.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { sendSwitchPlugin } from '../dashboard-rpc/plugins.js'
 import { sendStart, sendStop } from '../dashboard-rpc/control.js'
-import { onAgents, onRunCheckout } from '../dashboard-rpc/reads.js'
+import { onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
 import type { StartAgentOptions } from '../dashboard/types.js'
 
 export { git } from './fixture.js'
@@ -71,7 +71,7 @@ export interface StoryWorld {
   addProject(files?: Record<string, string>): Promise<StoryProject>
   /** Start an agent through the same `sendStart` RPC the launcher calls, on a branch of its own unless `options` says it works in the project's folder; returns the agent id. */
   startAgent(project: StoryProject, prompt: string, options?: StartAgentOptions): Promise<string>
-  /** Poll `onAgents` until the agent reports one of `until`, failing after `timeoutMs`. */
+  /** Poll `onRun` until the agent reports one of `until`, failing after `timeoutMs`. */
   waitAgent(project: StoryProject, agentId: string, until: AgentStatus | AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /**
    * Wait until the run's tool has reclaimed the run's checkout. A run's card says `done` before
@@ -190,8 +190,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       let last: AgentMeta | undefined
       return waitFor(
         async () => {
-          const agents = await rpc(onAgents)(project.id)
-          last = agents.find(agent => agent.id === agentId)
+          last = (await rpc(onRun)(project.id, agentId)) ?? undefined
           return last && wanted.includes(last.status) ? last : undefined
         },
         `run ${agentId} to be ${wanted.join('/')} (last seen: ${JSON.stringify(last?.status)})`,
@@ -235,7 +234,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       // A run is its own process and outlives the story: one still working is stopped the way
       // the Stop button stops it, and waited out, so no git of its own runs under the `rm` below.
       for (const { project, agentId } of started) {
-        const working = async () => (await rpc(onAgents)(project.id)).find(agent => agent.id === agentId)?.status === 'running'
+        const working = async () => (await rpc(onRun)(project.id, agentId))?.status === 'running'
         if (!(await working())) continue
         await rpc(sendStop)(project.id, agentId)
         await waitFor(

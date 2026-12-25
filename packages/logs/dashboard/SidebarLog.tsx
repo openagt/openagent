@@ -1,4 +1,3 @@
-import { worksInFolder } from '@openagt/hooks'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, SlidersHorizontal } from 'lucide-react'
 import {
@@ -28,11 +27,9 @@ import {
   cn,
   formatRelative,
   formatSince,
-  hostOf,
   modelName,
-  readAgentLogAhead,
+  readSessionAhead,
   readSessionMenuAhead,
-  runPrs,
   updatePreferences,
   useAgents,
   useNamesRuns,
@@ -40,8 +37,7 @@ import {
   usePreferences,
   usePreferencesLoaded,
   useModuleHost,
-  useSessions,
-  type ListedSession,
+  useSessionsAt,
   type MenuAt,
   type WaitingItem,
 } from '@openagt/ui/module'
@@ -50,7 +46,7 @@ import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
 import { useStuckParts } from './rail-scroll.js'
 import { RECENTS_GROUP_LABELS, RECENTS_SORT_LABELS, dateOf, firstRows, groupRuns, sortRuns, type RecentsGroup, type RecentsSort } from './recents-sort.js'
 import { SessionRow, type Showing } from './SessionRow.js'
-import { sessionKey, useNeeds, useProjectsOf, useSessionPeople } from './sessions.js'
+import { sessionKey, useNeeds, useProjectsOf, useSessionList, useSessionPeople, type ListedSession } from './sessions.js'
 import { usePresses } from './unchanged.js'
 
 /** One row of the list: a session, by which key, what waits on the person for it, and the project its row names, where the list is of several. */
@@ -59,12 +55,15 @@ type Row = ListedSession & { key: string; need: WaitingItem | undefined; project
 /**
  * The sidebar's list of sessions, a part of the sidebar (`app.sidebar`): the ones the person pinned, then the Log, every
  * other one, a run each: its mark, its name, its age. The same sessions as the Logs page, which says
- * more of each: the shell reads them once for both (`useSessions`). What waits on the person stays in
+ * more of each. What waits on the person stays in
  * its place, its mark saying so, and stands first when the list is cut by state; the Overview lists what waits.
  */
 export function SidebarLog() {
   const host = useModuleHost()
-  const { projectId: scope, sessions, state, readTo, open, starting, deleted } = useSessions()
+  const { projectId: scope, open, starting, deleted } = useSessionsAt()
+  // A page more than the Log shows is read, so the next rows are there as it is scrolled to its end.
+  const [readTo, setReadTo] = useState(2 * LOG_PAGE)
+  const { sessions, state } = useSessionList('sidebar', readTo)
   // Every project's: each row names its own, and the list can be cut by them.
   const everyProject = scope === null
   // The rows travel between the list's parts.
@@ -94,6 +93,8 @@ export function SidebarLog() {
     }),
     order,
   )
+  // The run just started, until its own row is in.
+  const standsIn = starting !== null && !rows.some(row => row.agent.id === starting.agentId)
   const isOpen = (row: Row) => open !== null && row.agent.id === open.agentId && row.projectId === open.projectId
   // The ones the person pinned, in the order they pinned them, each once: cut by project, a session listed under two has two rows.
   const pins = usePinnedRuns()
@@ -106,8 +107,7 @@ export function SidebarLog() {
   const { shown, more } = useLogShown(scope ?? 'every project', inOrder.findIndex(isOpen))
   const moreRows = inOrder.length > shown
   const logEnd = useEndReached(shown, moreRows, more)
-  // A page more than the Log shows is read, so the next rows are there as it is scrolled to its end.
-  useEffect(() => readTo(shown + LOG_PAGE), [shown, scope]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setReadTo(shown + LOG_PAGE), [shown])
 
   const personOf = useSessionPeople(sessions, 'sidebar:people')
   const codingAgents = useAgents()
@@ -120,8 +120,8 @@ export function SidebarLog() {
     return row && ((...args: A) => press(row, ...args))
   }
   const pressOf = usePresses(onRow(row => host.openAgent(row.projectId, row.agent.id)))
-  // An ended session's log is read before the click, so its page opens drawn. A working one's page reads no saved log.
-  const nearOf = usePresses(onRow(row => void (row.agent.status !== 'running' && readAgentLogAhead(row.projectId, row.agent.id))))
+  // What a session's page shows first is read before the click, so it opens drawn.
+  const nearOf = usePresses(onRow(row => readSessionAhead(row.projectId, row.agent.id, row.agent.status !== 'running')))
   // The rows' one menu: the row it was last opened for, and where. Its row says the session as it stands now, while it is listed.
   const [menu, setMenu] = useState<{ row: Row; at: MenuAt; open: boolean; opened: number } | null>(null)
   const menuRow = menu && (rowOf.get(menu.row.key) ?? menu.row)
@@ -132,7 +132,6 @@ export function SidebarLog() {
 
   const renderRow = (row: Row, part: 'pinned' | 'log') => {
     const { agent } = row
-    const runsOn = hostOf(agent.target)
     return (
       <SessionRow
         menu={{ id: agent.id, open: menu?.open === true && menu.row.key === row.key }}
@@ -160,9 +159,8 @@ export function SidebarLog() {
         subtitle={formatRelative(dateOf(agent, order))}
         age={formatSince(dateOf(agent, order))}
         active={isOpen(row)}
-        host={runsOn !== undefined ? { id: runsOn, projectId: row.projectId } : undefined}
-        startedOn={agent.otherHost ? agent.host : undefined}
-        prs={runPrs(agent)}
+        startedOn={agent.elsewhere}
+        prs={agent.prs}
         need={row.need}
         href={host.agentHref(row.projectId, agent.id)}
         onClick={pressOf(row.key)}
@@ -200,8 +198,8 @@ export function SidebarLog() {
             and its fade, 32 + 16, so the label never covers the row it is about. */}
         <SidebarGroupContent className="[&_:is(a,button)]:scroll-mt-12">
           <SidebarMenu className="gap-0.5">
-            {/* A just-started run, before its run.json exists — highlighted while following it. */}
-            {starting && (
+            {/* A just-started run, until its own row is in the list — highlighted while following it. */}
+            {standsIn && (
               <SidebarMenuItem>
                 {/* Drawn as the run's own row will be a few seconds on (the same marks, not
                     dimmed), so that row taking its place changes nothing on screen. With naming
@@ -237,7 +235,7 @@ export function SidebarLog() {
           {moreRows && <div ref={logEnd} data-log-end aria-hidden />}
           {/* Nothing while the list is read: it takes a moment, and "No sessions yet." would not be true yet.
               With every session pinned, the Log is not left a heading over nothing. */}
-          {!starting && logged.length === 0 && (rows.length > 0 || state === 'fresh') && (
+          {!standsIn && logged.length === 0 && (rows.length > 0 || state === 'fresh') && (
             <p className="whitespace-nowrap px-2 py-1 text-sm text-muted-foreground">{rows.length > 0 ? 'No other sessions.' : 'No sessions yet.'}</p>
           )}
         </SidebarGroupContent>
@@ -248,7 +246,7 @@ export function SidebarLog() {
           projectId={menuRow.projectId}
           agentId={menuRow.agent.id}
           live={menuRow.agent.status === 'running'}
-          inFolder={worksInFolder(menuRow.agent.options)}
+          inFolder={menuRow.agent.inFolder === true}
           name={agentLabel(menuRow.agent)?.trim() || menuRow.agent.id}
           onDeleted={() => deleted(menuRow.projectId, menuRow.agent.id)}
           at={menu.at}

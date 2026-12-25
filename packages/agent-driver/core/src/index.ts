@@ -71,7 +71,7 @@ export { readRunLine } from './engine/run-line.js'
 export { acquireRunLock, isPidAlive, lockHolder, releaseRunLock, runLockPath, runStderrPath, waitingPath } from './engine/run-lock.js'
 export { gitHostEnv } from './engine/git-host.js'
 export { INBOX_FILE } from './engine/live-card.js'
-export { localHost, handWhileWorking, type LocalHostDeps } from './engine/host.js'
+export { listSessions, localHost, handWhileWorking, type LocalHostDeps } from './engine/host.js'
 export { ReadyNaming, type ReadyNamingDeps } from './engine/ready-naming.js'
 export { forgetStartedNames, nameStarted, withStartedNames } from './engine/started-names.js'
 // The environment a run is started with: a module's tool in the run names the run, its profile and its picks by it.

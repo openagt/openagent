@@ -9,7 +9,7 @@ import { mkdir } from 'node:fs/promises'
 import { after, before } from 'node:test'
 import { resolveChromePath } from '@openagt/util-chrome'
 import { chromium, type Browser, type Page } from 'playwright-core'
-import type { AgentMeta } from '../store/index.js'
+import type { ModuleAgent } from '../dashboard/module-agents.js'
 import { startDemo, type Demo } from './demo.js'
 
 const chrome = resolveChromePath()
@@ -59,12 +59,12 @@ export interface Smoke {
   /** Start a run from the launcher, as a person does. */
   start(page: Page, prompt: string): Promise<void>
   /** The project's runs, as the daemon lists them. */
-  runs(): Promise<AgentMeta[]>
+  runs(): Promise<ModuleAgent[]>
   /**
    * Wait until the run whose prompt this was is listed in one of `states`. The page shows a run's
    * first lines from its diary a moment before the list has the run.
    */
-  runIn(prompt: string, states: AgentMeta['status'][]): Promise<AgentMeta>
+  runIn(prompt: string, states: ModuleAgent['status'][]): Promise<ModuleAgent>
 }
 
 /** A demo and a browser for the stories of the file that calls this, stood up before them and taken down after. */
@@ -86,7 +86,7 @@ export function smoke(): Smoke {
     if (!demo) throw new Error('no demo: the stories run only once it is up')
     return demo
   }
-  const runs = (): Promise<AgentMeta[]> => theDemo().call<AgentMeta[]>('onAgents', theDemo().project.id)
+  const runs = (): Promise<ModuleAgent[]> => theDemo().call<ModuleAgent[]>('onModuleAgents', theDemo().project.id)
 
   return {
     demo: theDemo,
@@ -121,9 +121,9 @@ export function smoke(): Smoke {
 
     async runIn(prompt, states) {
       const deadline = Date.now() + 30_000
-      let last: AgentMeta | undefined
+      let last: ModuleAgent | undefined
       for (;;) {
-        last = (await runs()).find(agent => agent.intent === prompt)
+        last = (await runs()).find(agent => agent.ask === prompt)
         if (last && states.includes(last.status)) return last
         if (Date.now() > deadline) throw new Error(`the run "${prompt}" was not ${states.join('/')} (last seen: ${last?.status ?? 'not listed'})`)
         await new Promise(r => setTimeout(r, 200))
