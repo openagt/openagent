@@ -18,6 +18,7 @@ import { askName, givenName, NAME_FILE_ENV, TITLE_SYSTEM } from './title.js'
 function namingAgent(said: (prompt: string) => string = () => 'Fix flaky login test') {
   const starts: DriverStartOptions[] = []
   const asked: string[] = []
+  const models: (string | undefined)[] = []
   let readies = 0
   let cancelled = 0
   const driver: Driver = {
@@ -29,8 +30,9 @@ function namingAgent(said: (prompt: string) => string = () => 'Fix flaky login t
         id: `naming-${starts.length}`,
         cwd: opts.cwd,
         prompt: () => Promise.reject(new Error('a naming session is only asked ready')),
-        ready: () => {
+        ready: opts => {
           readies++
+          models.push(opts?.model)
           return readyPrompt(
             (words, stop) =>
               new Promise((resolve, reject) => {
@@ -50,7 +52,7 @@ function namingAgent(said: (prompt: string) => string = () => 'Fix flaky login t
       return session
     },
   }
-  return { driver, starts, asked, cancelled: () => cancelled, alive: () => readies - cancelled }
+  return { driver, starts, asked, models, cancelled: () => cancelled, alive: () => readies - cancelled }
 }
 
 const setupOf =
@@ -67,7 +69,7 @@ test('a run is named by the session waiting for it, and no naming process is lef
   assert.equal(agent.starts.length, 1, 'one session waits')
   assert.equal(agent.starts[0]!.system, TITLE_SYSTEM)
   assert.equal(agent.starts[0]!.noTools, true)
-  assert.equal(agent.starts[0]!.model, 'haiku')
+  assert.deepEqual(agent.models, ['haiku'], 'on the small model')
   await pool.prepare('/repo', 'claude-code')
   assert.equal(agent.starts.length, 1, 'never a second for the same setup')
 

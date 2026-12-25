@@ -137,7 +137,7 @@ function requests(seen: Seen): { method: unknown; params: unknown }[] {
 }
 
 /** Runs one turn on a Codex driver with `opts` against a fake server, and answers what the server saw. */
-async function spawnedWith(opts: ConstructorParameters<typeof CodexDriver>[0], start: { cwd?: string; system?: string; model?: string; effort?: string; noTools?: boolean; env?: Record<string, string> } = {}, sent: DriverPromptOptions = {}): Promise<Seen> {
+async function spawnedWith(opts: ConstructorParameters<typeof CodexDriver>[0], start: { cwd?: string; system?: string; noTools?: boolean; env?: Record<string, string> } = {}, sent: DriverPromptOptions = {}): Promise<Seen> {
   let seen: Seen | undefined
   const session = await new CodexDriver({ spawn: fakeAppServer({}, s => (seen = s)), ...opts }).start({ cwd: '/ws', ...start })
   await session.prompt('go', sent)
@@ -321,7 +321,7 @@ test('a session with nothing to do in its folder is started without what it woul
 })
 
 test('CodexDriver tells Codex how hard to think when the caller asked, and says nothing when it did not', async () => {
-  const asked = await spawnedWith({}, { cwd: '/ws', effort: 'xhigh' })
+  const asked = await spawnedWith({}, { cwd: '/ws' }, { effort: 'xhigh' })
   assert.deepEqual([...asked.args], ['app-server', '-c', 'model_reasoning_effort="xhigh"', '-c', 'features.default_mode_request_user_input=true'])
   const plain = await spawnedWith({}, { cwd: '/ws' })
   assert.ok(![...plain.args].some(arg => arg.includes('model_reasoning_effort')), 'Codex thinks as it does by default')
@@ -360,6 +360,18 @@ test('CodexDriver gives the framing as Codex\'s developer instructions, the prom
   assert.deepEqual((turn!.params as Record<string, unknown>)['input'], [{ type: 'text', text: 'do the thing', text_elements: [] }])
 })
 
+test("each prompt's turn runs on that prompt's model and effort: a resumed conversation goes on with another (#3004)", async () => {
+  const seen: Seen[] = []
+  const session = await new CodexDriver({ spawn: fakeAppServer({}, s => seen.push(s)) }).start({ cwd: '/ws' })
+  await session.prompt('build it', { model: 'gpt-5.5', effort: 'high' })
+  await session.prompt('go on', { resume: true, model: 'gpt-6-sol' })
+  const thread = (s: Seen) => requests(s)[2]!
+  assert.deepEqual([thread(seen[0]!).method, (thread(seen[0]!).params as { model?: string }).model], ['thread/start', 'gpt-5.5'])
+  assert.deepEqual([thread(seen[1]!).method, (thread(seen[1]!).params as { model?: string }).model], ['thread/resume', 'gpt-6-sol'])
+  const effort = (s: Seen) => [...s.args].filter(arg => arg.startsWith('model_reasoning_effort='))
+  assert.deepEqual(seen.map(effort), [['model_reasoning_effort="high"'], []], "the second at its model's own level")
+})
+
 test("CodexDriver names the folder of a session's skills before each conversation opens, a resumed one too", async () => {
   const seen: Seen[] = []
   const session = await new CodexDriver({ spawn: fakeAppServer({}, s => seen.push(s)) }).start({ cwd: '/ws', skillsFolder: '/ws/.branches/agent-r1' })
@@ -375,9 +387,9 @@ test("CodexDriver names the folder of a session's skills before each conversatio
 test('CodexDriver continues its conversation on a resume prompt, and only then', async () => {
   const seen: Seen[] = []
   const driver = new CodexDriver({ spawn: fakeAppServer({}, s => seen.push(s)) })
-  const session = await driver.start({ cwd: '/ws', system: 'FRAMING', model: 'gpt-5.5' })
-  await session.prompt('build it', { resume: true })
-  await session.prompt('and the tests?', { resume: true })
+  const session = await driver.start({ cwd: '/ws', system: 'FRAMING' })
+  await session.prompt('build it', { resume: true, model: 'gpt-5.5' })
+  await session.prompt('and the tests?', { resume: true, model: 'gpt-5.5' })
   await session.prompt('something new')
   const thread = (s: Seen) => requests(s)[2]!
   assert.deepEqual(thread(seen[0]!), { method: 'thread/start', params: { cwd: '/ws', approvalPolicy: 'never', sandbox: 'workspace-write', model: 'gpt-5.5', developerInstructions: 'FRAMING' } }, 'no turn yet: nothing to resume, a fresh conversation')
@@ -639,9 +651,9 @@ test("the model a Codex conversation runs on is said with its effort: the one Co
     const asked: string[] = []
     const app = fakeAppServer(server)
     const spawn: SpawnLike = (command, args, opts) => (args[0] === 'debug' ? (asked.push(args.join(' ')), fakeSpawn([CATALOG])(command, args, opts)) : app(command, args, opts))
-    const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', onEvent: e => events.push(e), ...(effort !== undefined ? { effort } : {}) })
-    await session.prompt('go')
-    await session.prompt('again', { resume: true })
+    const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+    await session.prompt('go', effort !== undefined ? { effort } : {})
+    await session.prompt('again', { resume: true, ...(effort !== undefined ? { effort } : {}) })
     // The list's answer comes on its own time, after the model was first said.
     for (let i = 0; i < 50 && server.reasoningEffort === undefined && effort === undefined && events.filter(e => e.type === 'model' && e.effort !== undefined).length < 2; i++) await new Promise(r => setTimeout(r, 10))
     return { models: events.filter(e => e.type === 'model'), asked }
@@ -661,8 +673,8 @@ test("CodexDriver caps a session's context where its model holds more, as Codex'
     const app = fakeAppServer({}, s => seen.push(s))
     const catalog = JSON.stringify({ models: [{ slug: 'gpt-big', display_name: 'GPT-Big', visibility: 'list', priority: 1, context_window: 1_000_000 }, { slug: 'gpt-5.6-terra', display_name: 'GPT-5.6-Terra', visibility: 'list', priority: 2, context_window: 272_000 }] })
     const spawn: SpawnLike = (command, args, opts) => (args[0] === 'debug' ? fakeSpawn([catalog])(command, args, opts) : app(command, args, opts))
-    const session = await new CodexDriver({ spawn }).start({ cwd: '/ws', ...(model !== undefined ? { model } : {}) })
-    for (const cap of caps) await session.prompt('go', cap !== undefined ? { contextCap: cap } : {})
+    const session = await new CodexDriver({ spawn }).start({ cwd: '/ws' })
+    for (const cap of caps) await session.prompt('go', { ...(model !== undefined ? { model } : {}), ...(cap !== undefined ? { contextCap: cap } : {}) })
     return seen.map(one => [...one.args].filter(arg => arg.startsWith('model_auto_compact_token_limit=')))
   }
   assert.deepEqual(await run('gpt-big', 500_000), [['model_auto_compact_token_limit=500000']])
@@ -862,8 +874,8 @@ test('a ready prompt opens the conversation at once and starts the turn only whe
     }) as typeof stdin.write
     return proc
   }
-  const session = await new CodexDriver({ spawn }).start({ cwd: '/empty', model: 'gpt-5.6-luna', system: 'You name coding sessions.', noTools: true })
-  const ready = session.ready!()
+  const session = await new CodexDriver({ spawn }).start({ cwd: '/empty', system: 'You name coding sessions.', noTools: true })
+  const ready = session.ready!({ model: 'gpt-5.6-luna' })
   for (let i = 0; i < 20 && !messages[0]?.some(m => m['method'] === 'thread/start'); i++) await new Promise(resolve => setTimeout(resolve, 5))
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.deepEqual(

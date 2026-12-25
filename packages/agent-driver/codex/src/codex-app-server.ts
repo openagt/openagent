@@ -292,6 +292,8 @@ export class CodexAppServerParser implements AgentCliParser {
   private interrupted = false
   /** The agent's sub agents, by their threads. */
   private readonly subThreads = new Map<string, SubThread>()
+  /** The commands the agent and its sub agents run now, by their items' ids, each as it wrote it. */
+  private readonly commands = new Map<string, string>()
   /** The MCP servers Codex started for the conversation, by name. */
   private readonly servers = new Map<string, LoadedServer>()
   /** What Codex loaded beside them, once it answered, and whether it was said. */
@@ -644,6 +646,12 @@ export class CodexAppServerParser implements AgentCliParser {
     }
   }
 
+  /** What the agent runs now and has not finished: its commands as it wrote them, and its sub agents at work, each by its name. */
+  running(): string[] {
+    const agents = [...this.subThreads.values()].filter(sub => sub.status === 'working').map(sub => (sub.name !== undefined ? `the sub agent ${sub.name}` : 'a sub agent'))
+    return [...this.commands.values(), ...agents]
+  }
+
   /** The sub agents that work now, as the work the agent waits on. */
   private working(): BackgroundTask[] {
     return [...this.subThreads].filter(([, sub]) => sub.status === 'working').map(([id, sub]) => ({ id, ...(sub.name !== undefined ? { description: sub.name } : {}), since: sub.since }))
@@ -715,6 +723,10 @@ export class CodexAppServerParser implements AgentCliParser {
     // Any other item is the agent using a tool: its kind, and what it did.
     if (NOT_TOOLS.has(type)) return []
     const id = item['id']
+    if (type === 'commandExecution' && typeof id === 'string') {
+      if (completed) this.commands.delete(id)
+      else if (typeof item['command'] === 'string') this.commands.set(id, item['command'])
+    }
     // A collab call is one or more subagents of the agent's own, said beside the call's own row.
     const collab = COLLAB_ITEMS.has(type) ? codexSubagents(item, completed) : []
     if (!completed) return [{ type: 'action', label: type, ...callArgument(codexArgument(item)), ...(typeof id === 'string' ? { id } : {}), ...by }, ...collab]

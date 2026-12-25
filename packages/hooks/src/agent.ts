@@ -155,7 +155,7 @@ export interface RunAgentOptions {
 
 /** One effort level of a model: how hard it may think. */
 export interface DriverEffort {
-  /** Its name, as its own agent takes it ({@link DriverStartOptions.effort}), e.g. `high`. */
+  /** Its name, as its own agent takes it ({@link DriverPromptOptions.effort}), e.g. `high`. */
   id: string
   /** What its agent says of it, in the agent's own words; absent when it says nothing. */
   description?: string
@@ -163,7 +163,7 @@ export interface DriverEffort {
 
 /** One model a coding agent offers. */
 export interface DriverModel {
-  /** What {@link DriverStartOptions.model} takes to run it, e.g. `opus` or `gpt-5.6-terra`. */
+  /** What {@link DriverPromptOptions.model} takes to run it, e.g. `opus` or `gpt-5.6-terra`. */
   id: string
   /** Its name as the agent shows it, e.g. `Opus 5.5`. */
   name: string
@@ -204,13 +204,6 @@ export interface DriverStartOptions {
    * framing, not a separate kind of agent). Maps to the agent's system prompt.
    */
   system?: string
-  /** Model id to pass through when the wrapped agent supports selecting one. */
-  model?: string
-  /**
-   * How hard the model may think, by the names the agent itself takes ({@link DriverModel.efforts}):
-   * `medium`, `high`, … A driver whose agent does not take one ignores it.
-   */
-  effort?: string
   /**
    * This session has nothing to do in its folder: it is asked one question and answers in words
    * (naming a run, agent-driver's `engine/title.ts`). An agent that can be started without its built-in
@@ -295,7 +288,7 @@ export interface DriverSession {
    * takes two (Claude Code), and in two where it takes four (Codex, whose conversation is opened
    * ahead too). Optional: a driver without it is only ever prompted the usual way.
    */
-  ready?(): ReadyPrompt
+  ready?(opts?: Pick<DriverPromptOptions, 'model' | 'effort'>): ReadyPrompt
   /** Tear the session down (kill the process, free resources). Idempotent. */
   dispose(): Promise<void>
 }
@@ -396,6 +389,28 @@ export interface DriverPromptOptions {
   files?: string[]
   /** Who the prompt is from: a person, or OpenAgent itself. The `start` event names them; the agent is told only what the caller hands over. */
   by?: By
+  /**
+   * The model this prompt's turn runs on, by an id the agent takes ({@link DriverModel.id}, or the
+   * full id it resolves to), when the agent can be told one; its own default when absent. Given
+   * with each prompt, as a session can go on with another model (a message sent with another
+   * pick): an inbox line goes with the one {@link onInboxLine} answers.
+   */
+  model?: string
+  /**
+   * How hard the model may think, by the names the agent itself takes ({@link DriverModel.efforts}):
+   * `medium`, `high`, … Given with each prompt, as {@link model} is. A driver whose agent does not
+   * take one ignores it.
+   */
+  effort?: string
+  /**
+   * Whether a message read from the inbox while the turn runs needs a turn of its own: it changes
+   * what a turn runs with, its {@link model} or its {@link effort}, which a turn keeps to its end.
+   * Such a message, sent to be read now, is not handed to the agent: the turn is ended where it is,
+   * as the person's Stop ends it (the work it left in the background ends with it, and the
+   * session's log says what that was), and the message is the next prompt, the line
+   * {@link onInboxLine} is handed. One sent for later waits for the turn's end, as any does.
+   */
+  ownTurn?: (line: Extract<PromptLine, { kind: 'message' }>) => boolean
   /**
    * The most tokens of conversation the session holds from this prompt on: its agent compacts it
    * there, as its CLI allows (`AgentDriverOptions.context`). Absent: the model's full window. Given
@@ -958,8 +973,8 @@ export interface SessionLog {
   readonly livePath: string
   /** Write one event to the diary, as the session does with each it sees. */
   record(event: DriverEvent): Promise<void>
-  /** Change fields of the card. */
-  patch(fields: Partial<Omit<LogCard, 'id'>>): Promise<void>
+  /** Change fields of the card: one given as `undefined` is taken off. */
+  patch(fields: { [K in keyof Omit<LogCard, 'id'>]?: LogCard[K] | undefined }): Promise<void>
   /** Name the run: its title on the card, and a line in the diary. */
   title(text: string): Promise<void>
   /** End the log: the card's status and end time, and an `ended` line, saying who ended it when that was not its agent (OpenAgent pausing it for an update). */

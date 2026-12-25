@@ -160,3 +160,44 @@ export function givenRepos(line: PromptLine): string[] {
 export function givenContext(line: PromptLine): ContextPick | undefined {
   return line.kind === 'message' ? contextPickOf(line.options?.['agent-driver']?.context) : undefined
 }
+
+/** The model and the effort a session goes on with: each absent for its coding agent's own default. */
+export interface AgentPick {
+  model?: string
+  effort?: string
+}
+
+/**
+ * The model and the effort a message gives the session from it on (the session box's Model and
+ * Effort): what its options name of them, none for a message that names neither. A model named
+ * without an effort runs at its own default level; an effort named alone goes with the model in force.
+ */
+export function givenAgent(line: PromptLine): AgentPick | undefined {
+  if (line.kind !== 'message') return undefined
+  const slice = line.options?.['agent-driver']
+  const model = named(slice?.model, MODEL_ID)
+  const effort = named(slice?.effort, EFFORT)
+  if (model === undefined && effort === undefined) return undefined
+  return { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
+}
+
+/**
+ * A model's id as the coding agents name them (`opus`, `claude-opus-5-5[1m]`, `gpt-6-sol`): what a
+ * message names that is no such id is no pick. Whoever can write to a session's inbox can name one,
+ * and it goes on the agent's command line.
+ */
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]{0,99}$/
+
+/** An effort's name, as the coding agents name them (`high`, `xhigh`, `extra-high`). */
+const EFFORT = /^[a-z][a-z-]{0,29}$/
+
+/** A word that names something of the shape `shape`. */
+function named(value: unknown, shape: RegExp): string | undefined {
+  return typeof value === 'string' && shape.test(value.trim()) ? value.trim() : undefined
+}
+
+/** What a session goes on with once it takes a pick: the model picked at the pick's effort, or the model in force at the effort picked. */
+export function pickedFrom(inForce: AgentPick, pick: AgentPick): AgentPick {
+  const model = pick.model ?? inForce.model
+  return { ...(model !== undefined ? { model } : {}), ...(pick.effort !== undefined ? { effort: pick.effort } : {}) }
+}

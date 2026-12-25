@@ -226,9 +226,11 @@ export class FileSessionLog implements SessionLog {
   }
 
   /** Add or change card fields the caller learns later: the branch, the pull request, its own mark. */
-  patch(fields: Partial<Omit<LogCard, 'id'>>): Promise<void> {
+  patch(fields: { [K in keyof Omit<LogCard, 'id'>]?: LogCard[K] | undefined }): Promise<void> {
     const { caller, ...rest } = fields
-    this.card = { ...this.card, ...rest, ...(caller ? { caller: { ...this.card.caller, ...caller } } : {}) }
+    const merged: Record<string, unknown> = { ...this.card, ...rest, ...(caller ? { caller: { ...this.card.caller, ...caller } } : {}) }
+    for (const [key, value] of Object.entries(merged)) if (value === undefined) delete merged[key]
+    this.card = merged as unknown as WrittenCard
     return this.queue(() => this.writeCard())
   }
 

@@ -35,7 +35,7 @@ import {
 import { inForce } from '../src/in-force.js'
 import { AgentAccountsRow } from './AgentAccounts.js'
 import { accountUse, firstAccount, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
-import { agentOptions, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
+import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
@@ -49,8 +49,9 @@ import { useAgentsOffered, useDefaults } from './reads.js'
 // the level the next run is on are lit, as its start reads them (`../src/in-force.ts`).
 //
 // In the launcher a pick is that session's alone, over its profile's (#3072). In a session it says
-// what the run's record keeps, and offers its Context alone. In a profile's editor the same rows are
-// the profile's, over Default's, then the accounts its sessions may take.
+// what the run's record keeps, and offers its model and effort among its coding agent's own (#3004),
+// its Context too: a pick goes with the next message. In a profile's editor the same rows are the
+// profile's, over Default's, then the accounts its sessions may take.
 
 /** What is said where no model, or no level, is picked, and none is known. */
 const NOT_PICKED = 'Not picked'
@@ -168,19 +169,30 @@ function accountWords(name: string, percent: string | undefined): string {
   return percent === undefined ? name : percent === 'limited' ? `${name}, limited` : `${name}, ${percent} used`
 }
 
+/** Under a session's pick that goes with its next message. */
+const FROM_NEXT = 'From your next message on'
+
 /**
- * In a session, say the agent, model, effort and coding account from its record, and offer its
- * Context (#2598): a pick goes with the next message, and the session holds that much from it on.
- * A record with none is of a run from before sessions were capped, which holds the full window.
+ * In a session, say the agent and coding account from its record, and offer its model and effort
+ * (#3004) and its Context (#2598): a pick goes with the next message, and the session goes on with
+ * it from that message on, in the same conversation. The models are its coding agent's own: the
+ * other agent could not open its conversation. A record with no Context is of a run from before
+ * sessions were capped, which holds the full window.
  */
-function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, say }: UiComposerControlProps) {
+function SessionAgent({ projectId, codingAccount: on, options, recorded, onChange, busy, say }: UiComposerControlProps) {
   const host = useModuleHost()
   const { agents, loading } = useAgentsOffered(host)
   const slice = sliceOf(options)
   const { driver, model, effort } = slice
   const context = slice.context ?? 'full'
-  const kept = sliceOf(recorded ?? options).context ?? 'full'
+  const was = sliceOf(recorded ?? options)
+  const kept = was.context ?? 'full'
   const agent = agents?.find(one => one.id === driver)
+  const offered = agentOptions(agent !== undefined ? [agent] : [])[0]
+  const levels = modelEfforts(agent, model)
+  // A level nobody picked, which the record does not say (Claude Code says none of its own), is lit as the launcher lights it: the model's own here.
+  const { byAgent: defaults } = useDefaults(host, projectId)
+  const lit = effort ?? (agent !== undefined ? defaults?.[agent.id]?.efforts[listedId(agent, model) ?? model ?? ''] : undefined)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
   // The session's account, its row found by the name the record keeps: once the accounts are read, said as the launcher says it
@@ -195,9 +207,14 @@ function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, sa
   // The same words as the launcher's, said and not offered; its model once its agent said which it runs.
   if (agent === undefined) {
     if (!loading || driver === undefined) return null
-    return <LoadingRows labels={(['Coding agent', model !== undefined && 'Model', 'Context', on !== undefined && 'Account'] as const).filter(label => label !== false)} />
+    return <LoadingRows labels={(['Coding agent', model !== undefined && 'Model', effort !== undefined && 'Effort', 'Context', on !== undefined && 'Account'] as const).filter(label => label !== false)} />
   }
-  const tip = 'A session keeps the coding agent and the model it started with'
+  // A model picked keeps the effort where the new one offers it, else goes at its own default, as the launcher's does. The one it runs,
+  // picked again, is no change, whichever of its ids the record names it by.
+  const pickModel = (picked: string) => {
+    const same = was.model !== undefined && listedId(agent, picked) === listedId(agent, was.model)
+    onChange(withSlice(options, { ...slice, model: same ? was.model : picked, effort: effort !== undefined && modelEfforts(agent, picked).some(({ id }) => id === effort) ? effort : undefined }))
+  }
   return (
     <>
       <SetupSaid
@@ -209,21 +226,32 @@ function SessionAgent({ codingAccount: on, options, recorded, onChange, busy, sa
             <span className="truncate">{agent.label}</span>
           </span>
         }
-        tip={tip}
+        tip="A session keeps the coding agent it started with: another could not open its conversation"
       />
-      {name !== undefined && (
-        <SetupSaid
-          icon={<Sparkles aria-hidden />}
-          label="Model"
-          value={
-            <span className="flex min-w-0 items-center gap-1.5">
-              <ModelWords name={name} effort={level} />
-            </span>
-          }
-          tip={tip}
-        />
+      {offered !== undefined && offered.models.length > 0 ? (
+        <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(model !== was.model ? { note: FROM_NEXT } : {})}>
+          <ModelRow models={offered.models} unoffered={offered.unoffered} model={listedId(agent, model) ?? model} busy={busy} onModel={pickModel} />
+        </SetupRow>
+      ) : (
+        name !== undefined && (
+          <SetupSaid
+            icon={<Sparkles aria-hidden />}
+            label="Model"
+            value={
+              <span className="flex min-w-0 items-center gap-1.5">
+                <ModelWords name={name} effort={level} />
+              </span>
+            }
+            tip={offered?.modelsNote ?? `${agent.label} lists no models`}
+          />
+        )
       )}
-      <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: 'From your next message on' } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
+      {levels.length > 0 && (
+        <SetupRow icon={<Gauge aria-hidden />} label="Effort" {...(model === was.model && effort !== was.effort ? { note: FROM_NEXT } : {})}>
+          <Segmented size="sm" label="Effort" value={lit !== undefined && levels.some(({ id }) => id === lit) ? lit : null} disabled={busy} options={levels.map(({ id, description }) => ({ value: id, label: effortLabel(id), description }))} onChange={picked => onChange(withSlice(options, { ...slice, effort: picked }))} />
+        </SetupRow>
+      )}
+      <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
       {account !== undefined && (
         <SetupSaid
           icon={<UserRound aria-hidden />}

@@ -30,7 +30,7 @@ export interface FakeDriverOptions {
   files?: Record<string, string>
   /** Session id to report (default `"fake-session"`). */
   sessionId?: string
-  /** The model each turn says it runs on, as a real coding agent names it once started; none said when absent. */
+  /** The model each turn says it runs on, as a real coding agent names it once started; the one its prompt names when absent, and none said when neither does. */
   model?: string
   /** Conversations this agent no longer has: a `resume` prompt continuing one throws {@link ConversationGoneError}. */
   gone?: readonly string[]
@@ -62,6 +62,8 @@ export class FakeDriverSession implements DriverSession {
   readonly cwd: string
   /** Every prompt this session received, in order. */
   readonly prompts: string[] = []
+  /** The options each of them went with, in the same order. */
+  readonly sent: DriverPromptOptions[] = []
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
   private index = 0
@@ -86,12 +88,15 @@ export class FakeDriverSession implements DriverSession {
     const i = this.index++
     const sent = promptSent(text, opts)
     this.prompts.push(sent)
+    this.sent.push(opts)
     const turn = this.resolveTurn(sent, i)
 
     this.emit(startEvent(text, opts))
     // The conversation it goes to, said as its turn starts, as a real coding agent says it.
     this.emit({ type: 'session', sessionId: this.id })
-    if (this.config.model !== undefined) this.emit({ type: 'model', model: this.config.model })
+    // The model the script names, as an agent names the full id it resolved; else the one the prompt asked for.
+    const model = this.config.model ?? opts.model
+    if (model !== undefined) this.emit({ type: 'model', model, ...(opts.effort !== undefined ? { effort: opts.effort } : {}) })
     for (const label of turn.actions ?? []) this.emit({ type: 'action', label })
     if (turn.text) this.emit({ type: 'text', text: turn.text })
     this.emit({ type: 'result', text: turn.text, sessionId: this.id, ...(turn.usage ? { usage: turn.usage } : {}) })
