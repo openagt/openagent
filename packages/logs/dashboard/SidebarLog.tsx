@@ -24,6 +24,7 @@ import {
   useSessions,
   type ListedSession,
   type MenuAt,
+  type WaitingItem,
 } from '@openagt/ui/module'
 import { useGlide } from './glide.js'
 import { LOG_PAGE, useEndReached, useLogShown } from './log-shown.js'
@@ -33,14 +34,14 @@ import { SessionRow, type Showing } from './SessionRow.js'
 import { sessionKey, useNeeds, useProjectsOf, useSessionPeople } from './sessions.js'
 import { usePresses } from './unchanged.js'
 
-/** One row of the list: a session, by which key, and the project its row names, where the list is of several. */
-type Row = ListedSession & { key: string; project?: string }
+/** One row of the list: a session, by which key, what waits on the person for it, and the project its row names, where the list is of several. */
+type Row = ListedSession & { key: string; need: WaitingItem | undefined; project?: string }
 
 /**
  * The sidebar's list of sessions, a part of the sidebar (`app.sidebar`): the ones the person pinned, then the Log, every
  * other one, a run each: its mark, its name, its age. The same sessions as the Logs page, which says
  * more of each: the shell reads them once for both (`useSessions`). What waits on the person stays in
- * its place, its mark saying so; the Overview lists what waits.
+ * its place, its mark saying so, and stands first when the list is cut by state; the Overview lists what waits.
  */
 export function SidebarLog() {
   const host = useModuleHost()
@@ -61,9 +62,11 @@ export function SidebarLog() {
   // A session with no project that has a copy of a project is listed under it: named by those projects,
   // and, cut by project, a row in each one's group. It opens on its own page all the same.
   const projectsOf = useProjectsOf()
+  const needs = useNeeds()
   const rows: Row[] = sortRuns(
     sessions.flatMap((session): Row[] => {
-      const row = { ...session, key: sessionKey(session.projectId, session.agent.id) }
+      const key = sessionKey(session.projectId, session.agent.id)
+      const row = { ...session, key, need: needs.get(key) }
       if (!everyProject) return [row]
       const projects = projectsOf(session)
       if (projects.length === 0) return [row]
@@ -87,7 +90,6 @@ export function SidebarLog() {
   // A page more than the Log shows is read, so the next rows are there as it is scrolled to its end.
   useEffect(() => readTo(shown + LOG_PAGE), [shown, scope]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const needs = useNeeds()
   const personOf = useSessionPeople(sessions, 'sidebar:people')
   const codingAgents = useAgents()
   const namesRuns = useNamesRuns()
@@ -142,7 +144,7 @@ export function SidebarLog() {
         host={runsOn !== undefined ? { id: runsOn, projectId: row.projectId } : undefined}
         startedOn={agent.otherHost ? agent.host : undefined}
         prs={runPrs(agent)}
-        need={needs.get(sessionKey(row.projectId, agent.id))}
+        need={row.need}
         href={host.agentHref(row.projectId, agent.id)}
         onClick={pressOf(row.key)}
         onNear={nearOf(row.key)}

@@ -152,26 +152,27 @@ test("each status is the sidebar's mark and word: a waiting run's hexagon is in 
   expect(row('Asks').textContent).toContain('Needs answer')
 })
 
-test("a run stands as its sidebar row does: one that waits on the person waits, in the words of its item, under a chip of its own first; one whose pull request merged is merged, also after it was stopped", () => {
+test("a run stands as its sidebar row does: one that waits on the person waits, in the words of its item, under a chip of its own first; one stopped is stopped, also when its pull request merged; done is one chip, merged or not (#3161)", () => {
   const open = { number: 50, url: 'https://example.com/pull/50' }
   const landed = { number: 51, url: 'https://example.com/pull/51' }
-  const runs = [run('r1', 41 * 60_000, { title: 'Open request', pr: open, prState: 'open' }), run('r2', 50 * 60_000, { status: 'stopped', title: 'Image paste', pr: landed, prState: 'merged' }), run('r3', 60 * 60_000, { title: 'Plain done', pr: { number: 49, url: 'u' }, prState: 'open' })]
+  const runs = [run('r1', 41 * 60_000, { title: 'Open request', pr: open, prState: 'open' }), run('r2', 50 * 60_000, { status: 'stopped', title: 'Image paste', pr: landed, prState: 'merged' }), run('r3', 60 * 60_000, { title: 'Plain done', pr: { number: 49, url: 'u' }, prState: 'open' }), run('r4', 70 * 60_000, { title: 'Merged work', pr: { number: 48, url: 'v' }, prState: 'merged' })]
   render(inShell(ofAlpha(...runs), { waiting: [needs('r1', 'Needs merge', '#50', 'pull-request')] }))
   // Its hexagon waits, and its line says what it needs, not that it is done, both in the colour of what it needs (a merge
   // green), as every list of what waits says it.
   expect(within(row('Open request')).getByText('Needs merge').className).toContain('text-success')
   expect(row('Open request').textContent).not.toMatch(/Done/)
   expect(row('Open request').querySelector('svg')!.getAttribute('class')).toContain('text-success')
-  // Stopped, its pull request merged later: the merge glyph, its number a link to the request.
-  expect(within(row('Image paste')).getByText('Merged')).toBeTruthy()
-  expect(row('Image paste').querySelector('svg.lucide-git-merge')).toBeTruthy()
+  // Stopped, its pull request merged later: stopped still, its number a link to the request.
+  expect(within(row('Image paste')).getByText(/^Stopped/)).toBeTruthy()
   expect(within(row('Image paste')).getByRole('link', { name: '#51' }).getAttribute('href')).toBe(landed.url)
-  expect(row('Image paste').textContent).not.toMatch(/Stopped/)
   // A request still open: the run is done.
   expect(within(row('Plain done')).getByText(/^Done/)).toBeTruthy()
+  // Merged: done too, its mark another.
+  expect(within(row('Merged work')).getByText(/^Done/)).toBeTruthy()
+  expect(row('Merged work').querySelector('svg')!.innerHTML).not.toBe(row('Plain done').querySelector('svg')!.innerHTML)
   // The chips: All, then what waits on the person, each with its count; a run under one chip only.
   const chips = screen.getAllByRole('button').filter(button => /^(All|Waiting|Done|Merged|Stopped)/.test(button.textContent ?? ''))
-  expect(chips.map(chip => chip.textContent)).toEqual(['All3', 'Waiting1', 'Done1', 'Merged1'])
+  expect(chips.map(chip => chip.textContent)).toEqual(['All4', 'Waiting1', 'Done2', 'Stopped1'])
   fireEvent.click(chips[1]!)
   expect(host.adjustPage).toHaveBeenLastCalledWith(undefined, 'status=waiting')
   expect(screen.getAllByText('Open request').length).toBeGreaterThan(0)

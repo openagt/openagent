@@ -16,7 +16,7 @@ test('one subagent is its row: its name, what it sent in one line, how long it t
   const row = screen.getByRole('button', { name: 'Open the subagent: Map the pages' })
   expect(row.textContent).toContain('Result')
   expect(row.textContent).toContain('20s')
-  expect(row.querySelector('.bg-current.text-success')).toBeTruthy()
+  expect(row.querySelector('.bg-current.text-muted-foreground')).toBeTruthy()
   fireEvent.click(row)
   expect(opened).toEqual(['a'])
 })

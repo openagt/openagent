@@ -42,7 +42,7 @@ describe('AgentActionBar', () => {
   })
 
   test('the run\'s state stands after its name, in the run table\'s word on its soft fill', () => {
-    const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" status="running" />)
+    const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" stands={{ state: 'running', word: 'working' }} />)
     expect(container.textContent).toBe('[Dark mode ⌄]Working')
     // The mark is drawn in the pill's own colour, the state's.
     expect(container.querySelector('svg')!.getAttribute('class')).toContain('text-current')
@@ -52,7 +52,7 @@ describe('AgentActionBar', () => {
   test('a session in the background says so, with how long it has waited there, counted on as it waits', () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-14T18:29:00.000Z'), toFake: ['Date', 'setInterval', 'clearInterval'] })
     try {
-      const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" status="background" since="2026-12-14T18:10:00.000Z" />)
+      const { container } = render(<AgentActionBar projectId="p1" agentId="run-1" events={AGENTS.running!} label="Dark mode" stands={{ state: 'background', word: 'in background' }} since="2026-12-14T18:10:00.000Z" />)
       expect(container.textContent).toBe('[Dark mode ⌄]In background · 19m')
       act(() => void vi.advanceTimersByTime(60_000))
       expect(container.textContent).toBe('[Dark mode ⌄]In background · 20m')

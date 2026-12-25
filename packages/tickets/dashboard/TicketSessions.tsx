@@ -1,5 +1,5 @@
-import { List, Row, StateCell, type WorkState } from '@openagt/util-ui-elements'
-import { formatAge, runSaid, type ModuleAgent } from '@openagt/ui/module'
+import { List, Row } from '@openagt/util-ui-elements'
+import { RunMark, formatAge, runSaid, runState, type ModuleAgent } from '@openagt/ui/module'
 import { holderAgent, planAgentFor, workAgentFor } from '../src/module.js'
 import { holdingRun } from './lib/holding-run.js'
 
@@ -25,9 +25,6 @@ const DID = { plan: { running: 'Writing its plan', ended: 'Wrote its plan' }, wo
 /** A planning run that ended with no plan beside the ticket wrote none: it was asked for one. */
 const ASKED = 'Asked for its plan'
 
-/** A run's status as its mark draws it. */
-const STATE: Record<string, WorkState> = { running: 'working', waiting: 'waiting', done: 'done', failed: 'failed', stopped: 'stopped', paused: 'queued' }
-
 /** The runs that planned and worked a ticket, each named as the claim names its run, its row a link to it. */
 export function TicketSessions({ sessions, planned, hrefOf, onOpen }: { sessions: readonly TicketSession[]; planned: boolean; hrefOf: (agentId: string) => string; onOpen: (agentId: string) => void }) {
   if (sessions.length === 0) return null
@@ -39,7 +36,7 @@ export function TicketSessions({ sessions, planned, hrefOf, onOpen }: { sessions
         return (
           <Row
             key={kind}
-            leading={<StateCell state={STATE[agent.status] ?? 'idle'} />}
+            leading={<RunMark status={runState(agent).state} />}
             title={<span title={`${did}: ${runSaid(agent.status)}`}>{holdingRun(agent)?.name ?? agent.id}</span>}
             meta={<span className="tabular-nums">{formatAge(agent.endedAt ?? agent.startedAt).replace(/ ago$/, '')}</span>}
             href={hrefOf(agent.id)}

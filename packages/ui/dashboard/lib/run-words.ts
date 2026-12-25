@@ -1,4 +1,5 @@
 import type { WorkState } from '@openagt/util-ui-elements'
+import type { Waiting } from '../../src/index.js'
 import { formatDuration } from './format-date.js'
 
 // A run's state as every place says it, the one table of them: its word, how a sentence says it
@@ -27,14 +28,17 @@ const RUN_STATES: Record<string, RunState> = {
   // nobody. Not working, nor waiting on the person: a leftover command kept a session "working".
   background: { word: 'in background', said: 'waits on its commands in the background', cell: 'idle', tone: 'text-muted-foreground', line: QUIET },
   // A run parked on a question.
-  waiting: { word: 'needs answer', said: 'waits on your answer', cell: 'waiting', tone: 'text-muted-foreground', line: 'text-warning' },
+  waiting: { word: 'needs answer', said: 'waits on your answer', cell: 'waiting', tone: 'text-warning', line: 'text-warning' },
+  // Ended, its work still to commit, push or merge: the item that says so has the words (`runState`).
+  unlanded: { word: 'needs merge', said: 'waits on your merge', cell: 'unlanded', tone: 'text-success', line: 'text-success' },
   saving: { word: 'saving…', said: 'saving', cell: 'working', tone: 'text-muted-foreground', line: QUIET },
-  done: { word: 'done', said: 'done', cell: 'done', tone: 'text-success', line: QUIET },
-  stopped: { word: 'stopped', said: 'stopped', cell: 'stopped', tone: 'text-warning', line: QUIET },
+  done: { word: 'done', said: 'done', cell: 'done', tone: QUIET, line: QUIET },
+  // Done, and a pull request of it merged: the same word, its mark filled.
+  landed: { word: 'done', said: 'done', cell: 'landed', tone: QUIET, line: QUIET },
+  stopped: { word: 'stopped', said: 'stopped', cell: 'stopped', tone: QUIET, line: QUIET },
   // Paused while OpenAgent restarts (an update): it goes on by itself once OpenAgent is back.
-  paused: { word: 'paused for update', said: 'paused while OpenAgent restarts', cell: 'queued', tone: 'text-info', line: QUIET },
+  paused: { word: 'paused for update', said: 'paused while OpenAgent restarts', cell: 'queued', tone: QUIET, line: QUIET },
   failed: { word: 'failed', said: 'failed', cell: 'failed', tone: 'text-danger', line: 'text-danger' },
-  merged: { word: 'merged', said: 'merged', cell: 'merged', tone: 'text-muted-foreground', line: QUIET },
 }
 
 /** A state this table does not name reads as itself, its hexagon empty. */
@@ -61,28 +65,43 @@ export function inBackground(since: string, now: number = Date.now()): string {
   return Number.isNaN(at) ? runWord('background') : `${runWord('background')} · ${formatDuration(now - at)}`
 }
 
+/** What waits on the person for a run, as an item of "Waiting on human" says it. */
+type Need = Pick<Waiting, 'words' | 'mark'>
+
+/** The state an item of "Waiting on human" puts its run in: its work to commit, push or merge, else an answer. */
+export const needState = (need: Need): 'waiting' | 'unlanded' => (need.mark === undefined || need.mark === 'question' ? 'waiting' : 'unlanded')
+
 /**
- * How a run stands, as every row of it says it, the one rule for them: the state its mark draws
- * ({@link runCell}) and the word its line opens with. A run something waits on the person for (an
- * item of "Waiting on human": its question, its files to commit, its pull request to merge) waits, in
- * that item's words; else a run still going says so, in the background since when its agent's turn
- * ended on commands it waits on there; else one whose pull request merged is merged, however it
- * ended; else it is as it ended.
+ * How a run stands, the one rule for every place that says it (the sidebar, its page's header, the
+ * Logs, the jump): its state, which its mark and its colour are of ({@link runCell}), and its word.
+ * A run whose question waits on the person waits; else a run still going says so, in the background
+ * since when its agent's turn ended on commands it waits on there; else one whose work waits on the
+ * person is in that item's words ("Needs push"); else it is as it ended, a done one with a pull
+ * request merged marked so. What merged is said by its requests' own marks.
  */
-export function runState(run: { status: string; saving?: boolean | undefined; merged?: boolean | undefined; backgroundSince?: string | undefined }, need?: { words: string } | undefined, now?: number): { state: string; word: string } {
-  const background = run.status === 'running' && run.backgroundSince !== undefined ? run.backgroundSince : undefined
-  const state = need || run.status === 'waiting' ? 'waiting' : run.saving ? 'saving' : background !== undefined ? 'background' : run.status === 'running' ? 'running' : run.merged ? 'merged' : run.status
-  return { state, word: need?.words ?? (state === 'background' && background !== undefined ? inBackground(background, now) : runWord(state)) }
+export function runState(
+  run: { status: string; saving?: boolean | undefined; backgroundSince?: string | undefined; prs?: readonly { state?: string | undefined }[] | undefined },
+  need?: Need | undefined,
+  now?: number,
+): { state: string; word: string } {
+  const waits = need && needState(need)
+  if (waits === 'waiting') return { state: waits, word: need!.words }
+  if (run.status === 'waiting') return { state: 'waiting', word: runWord('waiting') }
+  if (run.status === 'running') return run.backgroundSince !== undefined ? { state: 'background', word: inBackground(run.backgroundSince, now) } : { state: 'running', word: runWord('running') }
+  if (waits) return { state: waits, word: need!.words }
+  const state = run.saving ? 'saving' : run.status === 'done' && run.prs?.some(pr => pr.state === 'merged') ? 'landed' : run.status
+  return { state, word: runWord(state) }
 }
 
 /** The groups a list of runs cut by state has, in their order. */
-export const STATE_GROUPS = ['Working', 'Done'] as const
+export const STATE_GROUPS = ['Waiting', 'Working', 'Done'] as const
 
 /**
- * The group of {@link STATE_GROUPS} a run of `status` stands in: one that failed or was stopped is
- * done too; one paused for an update goes on by itself. One that waits on its question is not done:
- * it stands with those at work, its mark saying it waits.
+ * The group of {@link STATE_GROUPS} a run stands in, given what waits on the person for it: one that
+ * waits by the rule of its mark ({@link runState}) is waiting, also when its agent is done or still
+ * at work; one that failed or was stopped is done too; one paused for an update goes on by itself.
  */
-export function stateGroupOf(status: string): (typeof STATE_GROUPS)[number] {
-  return status === 'running' || status === 'paused' || status === 'waiting' ? 'Working' : 'Done'
+export function stateGroupOf(run: { status: string }, need?: Need | undefined): (typeof STATE_GROUPS)[number] {
+  if (['waiting', 'unlanded'].includes(runState(run, need).state)) return 'Waiting'
+  return run.status === 'running' || run.status === 'paused' ? 'Working' : 'Done'
 }

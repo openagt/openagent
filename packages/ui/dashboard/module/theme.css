@@ -69,6 +69,15 @@
   --animate-skeleton: skeleton-wait 200ms step-end both, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 200ms infinite;
   --animate-skeleton-still: skeleton-wait 200ms step-end both;
 
+  /* A session at work: a line runs around its hexagon's edge (ui/state.tsx). */
+  --animate-around: around 1.5s linear infinite;
+
+  @keyframes around {
+    to {
+      stroke-dashoffset: -100;
+    }
+  }
+
   @keyframes skeleton-wait {
     from {
       opacity: 0;

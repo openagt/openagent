@@ -180,15 +180,14 @@ describe('agentOutcome', () => {
 })
 
 describe('shownStatus', () => {
-  test('a question that waits on the person comes first, then that it works, then a merged request, then how it ended', () => {
-    expect(shownStatus(true, true, undefined, false)).toBe('waiting')
-    expect(shownStatus(false, false, { ok: false, stopped: false, waiting: true }, false)).toBe('waiting')
-    expect(shownStatus(true, false, undefined, false)).toBe('running')
-    expect(shownStatus(false, false, { ok: true, stopped: false }, true)).toBe('merged')
-    expect(shownStatus(false, false, { ok: true, stopped: false }, false)).toBe('done')
-    expect(shownStatus(false, false, { ok: false, stopped: true }, false)).toBe('stopped')
-    expect(shownStatus(false, false, { ok: false, stopped: false, paused: true }, false)).toBe('paused')
-    expect(shownStatus(false, false, { ok: false, stopped: false }, false)).toBe('failed')
-    expect(shownStatus(null, false, undefined, false)).toBeUndefined()
+  test('a question that waits on the person comes first, then that it works, then how it ended', () => {
+    expect(shownStatus(true, true, undefined)).toBe('waiting')
+    expect(shownStatus(false, false, { ok: false, stopped: false, waiting: true })).toBe('waiting')
+    expect(shownStatus(true, false, undefined)).toBe('running')
+    expect(shownStatus(false, false, { ok: true, stopped: false })).toBe('done')
+    expect(shownStatus(false, false, { ok: false, stopped: true })).toBe('stopped')
+    expect(shownStatus(false, false, { ok: false, stopped: false, paused: true })).toBe('paused')
+    expect(shownStatus(false, false, { ok: false, stopped: false })).toBe('failed')
+    expect(shownStatus(null, false, undefined)).toBeUndefined()
   })
 })

@@ -128,17 +128,17 @@ describe('what waits on the person', () => {
     const colour = (words: string) => mark(words).querySelector('svg')!.getAttribute('class')
     expect(mark('Needs answer').getAttribute('data-state')).toBe('waiting')
     expect(colour('Needs answer')).toContain('text-warning')
-    expect(mark('Needs merge').getAttribute('data-state')).toBe('waiting')
+    expect(mark('Needs merge').getAttribute('data-state')).toBe('unlanded')
     expect(colour('Needs merge')).toContain('text-success')
     expect(screen.getByRole('link', { name: /^Pick a colour · Needs answer/ }).getAttribute('aria-current')).toBe('page')
   })
 
-  test('cut by state, one that waits on its question stands with what works, not with what is done, and no line says "Waiting on human"', () => {
-    const agents = [agent({ id: 'a', title: 'Asks', status: 'waiting' }), agent({ id: 'b', title: 'Works' }), agent({ id: 'c', title: 'Ended', status: 'done' })]
+  test('cut by state, what waits on the person stands first, under "Waiting": a question, and the pull request to merge of a done session (#3159)', () => {
+    const agents = [agent({ id: 'a', title: 'Asks', status: 'waiting' }), agent({ id: 'b', title: 'Works' }), agent({ id: 'c', title: 'Ended', status: 'done' }), agent({ id: 'd', title: 'To merge', status: 'done' })]
     preferences.current = { recentsGroup: 'state' }
-    render(<List projectId="p1" scope="p1" agents={agents} />)
-    expect([...document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')].map(line => line.textContent)).toEqual(['Working', 'Done'])
-    expect(namesIn('log')).toEqual(['Works', 'Asks', 'Ended'])
+    render(<List projectId="p1" scope="p1" agents={agents} waiting={waitingOn({ run: 'd', words: 'Needs merge', detail: '#5', mark: 'pull-request' })} />)
+    expect([...document.querySelectorAll('[data-rail-part="log"] li[role="presentation"]')].map(line => line.textContent)).toEqual(['Waiting', 'Working', 'Done'])
+    expect(namesIn('log')).toEqual(['To merge', 'Asks', 'Works', 'Ended'])
   })
 
   test('pointed at, it says what it needs and what that is about', async () => {
@@ -153,7 +153,7 @@ describe('a row', () => {
   test('a failed run\'s mark is the failed hexagon, still', () => {
     const { container } = render(<List projectId="p1" scope="p1" agents={[agent({ status: 'failed' })]} selectedAgentId={null} />)
     expect(screen.getByLabelText('failed').getAttribute('data-state')).toBe('failed')
-    expect(container.querySelector('.motion-safe\\:animate-pulse')).toBeNull()
+    expect(container.querySelector('.motion-safe\\:animate-pulse, .motion-safe\\:animate-around')).toBeNull()
   })
 
   test('a working run reads as working and animates', () => {
@@ -162,7 +162,7 @@ describe('a row', () => {
     expect(screen.getByLabelText('working')).toBeTruthy()
     expect(screen.getByRole('link', { name: /· working ·/ })).toBeTruthy()
     expect(screen.getByLabelText('working').getAttribute('data-state')).toBe('working')
-    expect(container.querySelector('.motion-safe\\:animate-pulse')).toBeTruthy()
+    expect(container.querySelector('.motion-safe\\:animate-around')).toBeTruthy()
   })
 
   test('a row is its mark, its name and its age until more is asked for: no person, no logo, no project, and its name still says them', async () => {
@@ -229,7 +229,7 @@ describe('a row', () => {
     )
     expect(screen.getByLabelText('saving…')).toBeTruthy()
     expect(screen.queryByLabelText('done')).toBeNull()
-    expect(container.querySelector('.motion-safe\\:animate-pulse')).toBeTruthy()
+    expect(container.querySelector('.motion-safe\\:animate-around')).toBeTruthy()
   })
 
   test('an ended run without the mark reads as plain done (#1455)', () => {
@@ -348,6 +348,9 @@ describe('the marks of a row', () => {
     expect(glyph('PR #14 merged')).toContain('text-merged')
     expect(glyph('PR #15 closed')).toContain('lucide-git-pull-request-closed')
     expect(glyph('PR #15 closed')).toContain('text-danger')
+    // Every one is done; the mark of the one merged is another than that of one closed.
+    const mark = (pr: string) => screen.getByLabelText(pr).closest('a')!.querySelector('[data-state]')!.getAttribute('data-state')
+    expect([mark('PR #14 merged'), mark('PR #15 closed')]).toEqual(['landed', 'done'])
     // A request whose state is not known has no mark, which would read as one more state; its number stays in the row's sentence.
     expect(screen.getAllByLabelText(/^PR #/)).toHaveLength(4)
     expect(screen.getByRole('link', { name: /PR #16$/ })).toBeTruthy()

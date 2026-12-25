@@ -254,8 +254,6 @@ export { Slot, PanelShape, RowShapes, SentenceShape, WordsShape, type SlotRead }
 export { PartDescription } from '../components/PartDescription.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'
 export { runWord, runSaid, runTone, runLineTone, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
-// What a waiting item needs, as its colour says it in every list of what waits (Overview, sidebar, Logs).
-export { waitingTone } from '../components/WaitingList.js'
 export { RunMark } from '../components/RunMark.js'
 export { StopTask } from '../components/StopTask.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'

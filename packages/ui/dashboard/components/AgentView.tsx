@@ -36,7 +36,9 @@ import { RowSaid } from '@openagt/util-ui-elements'
 import { OpenChanges } from './WorkRow.js'
 import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
-import { currentPr } from '../lib/pr-marks.js'
+import { runPrs } from '../lib/pr-marks.js'
+import { needState, runState } from '../lib/run-words.js'
+import { useWaiting } from '../lib/use-waiting.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
 import { NO_WINDOW, isPrompt, type LogWindow } from '../../src/client.js'
@@ -245,23 +247,23 @@ export function AgentView({
     () => (card?.pr ? { ...card.pr, ...(card.prState ? { state: card.prState } : {}), ...(card.prTitle ? { title: card.prTitle } : {}), ...(card.prDiff ? { diff: card.prDiff } : {}), ...(card.prChecks ? { checks: card.prChecks } : {}), ...(card.prConflictsWith ? { conflictsWith: card.prConflictsWith } : {}) } : undefined),
     [card?.pr, card?.prState, card?.prTitle, card?.prDiff, card?.prChecks, card?.prConflictsWith],
   )
-  // The run's state after its name. The list of runs already says how an ended run ended and
-  // whether its pull request merged, as its row in the sidebar shows, so the bar says that from
-  // the first frame and never waits for this page's own reads: waiting for them, a switch to a
-  // merged run showed nothing, then "Done", then "Merged". Once the reads are in, the chat's own
-  // events say a question waits or how the last turn ended. Its current request's, the newest it
-  // opened: one merged before it is not.
-  const merged = card !== undefined && currentPr(card)?.state === 'merged'
+  // The run's state after its name. The list of runs already says how an ended run ended, so the
+  // bar says that from the first frame and never waits for this page's own reads. Once the reads
+  // are in, the chat's own events say a question waits or how the last turn ended.
   // A question stays in the log until the run's next turn starts: its answer on the way, it is asked no more.
   const standing = ready
-    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && pendingChoices(shown).length > 0, outcome, merged)
+    ? shownStatus(live === null && !going ? null : going, feedLive && shownSending === undefined && pendingChoices(shown).length > 0, outcome)
     : live === false && card
-      ? shownStatus(false, false, cardOutcome(card.status), merged)
+      ? shownStatus(false, false, cardOutcome(card.status))
       : undefined
   // Working, its agent's turn over and idle on commands it left in the background: "In background" since then, not
   // working, nor waiting on the person. A message on its way wakes it.
   const idleSince = useMemo(() => (feedLive ? (backgroundSince(shown) ?? (backgroundWait(shown) !== undefined ? card?.backgroundSince : undefined)) : undefined), [feedLive, shown, card?.backgroundSince])
-  const status = standing === 'running' && shownSending === undefined && idleSince !== undefined ? 'background' : standing
+  const since = shownSending === undefined ? idleSince : undefined
+  // What its work waits on the person for, as every list says it. A question is the chat's own to say, which knows of an answer first.
+  const need = useWaiting().all.items.find(item => item.scope === 'run' && item.run === agentId && item.projectId === projectId && needState(item) === 'unlanded')
+  // The rest by the one rule for how a run stands, so the bar never says other than its row.
+  const stands = standing !== undefined ? runState({ status: standing, saving: card?.saving, backgroundSince: since, prs: card && runPrs(card) }, need) : undefined
   // What the modules' parts of the page are told: whether the run works, as its feed shows it (a
   // message just sent included: a turn that ends is ended at once, before the list of runs says
   // so), or has ended, and what the shell knows of it beside its work.
@@ -354,8 +356,8 @@ export function AgentView({
             expanded={open}
             onToggle={toggle}
             ready={ready}
-            status={status}
-            {...(status === 'background' && idleSince !== undefined ? { since: idleSince } : {})}
+            {...(stands ? { stands } : {})}
+            {...(stands?.state === 'background' ? { since } : {})}
             resumeCommand={card?.resumeCommand}
             activity={<ActivityButton>{activity}</ActivityButton>}
           />
