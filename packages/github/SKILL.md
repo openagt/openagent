@@ -49,6 +49,15 @@ github comment --edit <the comment's url, …#issuecomment-<id>, or its id> --bo
 
 An edit reaches nobody by email: say anything new in a new comment.
 
+To show a picture, such as a screenshot, add `--attach <file>`, once per picture, to any of these commands, never by way of a pull request's body:
+
+```
+github comment <number> --body "The new menu: ![The new menu](./menu.png)" --attach ./menu.png
+github comment <number> --body "Before and after:" --attach './before.png#Before' --attach './after.png#After'
+```
+
+A picture the text shows by its file goes there; any other goes at the end, its alt text what follows the `#`. It takes write access to the repository. When a picture cannot be sent, nothing is posted.
+
 `<number>` may be a discussion's (GitHub Discussions): the comment goes there. To answer a comment of a discussion, or a reply to one, in its thread:
 
 ```
