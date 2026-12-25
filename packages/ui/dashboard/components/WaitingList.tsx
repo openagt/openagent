@@ -7,6 +7,7 @@ import { useProjectLabel } from '../lib/project-labels.js'
 import { cn } from '../lib/utils.js'
 import { PR_MARKS } from '../lib/pr-marks.js'
 import { RunMark } from './RunMark.js'
+import { needState } from '../lib/run-words.js'
 import { inPlace } from '../lib/in-place.js'
 import { formatRelative } from '../lib/format-date.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
@@ -14,21 +15,8 @@ import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.j
 /** How many rows show before the list offers the rest. */
 const SHOWN_AT_FIRST = 5
 
-/** Each need's colour: what is needed reads at a glance. */
-const TONES: Record<NonNullable<Waiting['mark']>, string> = {
-  question: 'text-warning',
-  changes: 'text-info',
-  branch: 'text-info',
-  'pull-request': 'text-success',
-}
-
 /** The mark of a request waiting to be merged: an open one's, as the sidebar's rows mark it. */
 const PR_OPEN = PR_MARKS.open
-
-/** What an item needs, as its colour says it, the same in every list of what waits: an answer yellow, a merge green, work left blue. */
-export function waitingTone(item: Waiting): string {
-  return item.mark ? TONES[item.mark] : 'text-warning'
-}
 
 /** Where a click on the row takes the person, said on its hover: the session it is about, else the page that fixes it. */
 function hoverOf(item: Waiting): string {
@@ -135,7 +123,7 @@ export function WaitingList({
               {/* The sidebar's waiting hexagon, in the colour of what is needed; the words quiet, as the sidebar's (his ask, 2026-11-26). */}
               <span className="flex min-w-0 items-center gap-2 md:min-w-28 md:max-w-56 max-md:flex-1">
                 <span className="flex size-4 shrink-0 items-center justify-center">
-                  <RunMark status="waiting" className={waitingTone(item)} />
+                  <RunMark status={needState(item)} />
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{item.words}</span>
               </span>

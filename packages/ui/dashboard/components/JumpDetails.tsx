@@ -2,6 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 import type { FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
 import { agentLabel } from '../lib/agent-label.js'
 import { formatAge } from '../lib/format-date.js'
+import { runPrs } from '../lib/pr-marks.js'
 import { runCell, runState } from '../lib/run-words.js'
 import { cn } from '../lib/utils.js'
 import { ProjectMark } from './ProjectMark.js'
@@ -39,7 +40,7 @@ export function JumpDetails({ about, runs, waiting, projectOf }: {
 }) {
   if (about.kind === 'session') {
     const { run, waits } = about
-    const { state, word } = runState(run.agent, waits)
+    const { state, word } = runState({ ...run.agent, prs: runPrs(run.agent) }, waits)
     const { project, name } = projectOf(run.projectId)
     return (
       <>
@@ -90,7 +91,7 @@ export function JumpDetails({ about, runs, waiting, projectOf }: {
             {newest.map(run => (
               <div key={run.agent.id} className="flex h-7 items-center gap-2 text-sm">
                 <span className="flex w-4 shrink-0 justify-center">
-                  <RunMark status={run.agent.status} />
+                  <RunMark status={runState({ ...run.agent, prs: runPrs(run.agent) }, waiting.find(item => item.projectId === run.projectId && item.run === run.agent.id)).state} />
                 </span>
                 <span className="min-w-0 flex-1 truncate">{agentLabel(run.agent)}</span>
                 <span className="shrink-0 text-xs text-faint-foreground">{formatAge(run.agent.startedAt).replace(' ago', '')}</span>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { ButtonLink, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runPrs, runState, waitingTone, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessions, type AgentMeta, type CodingAgent, type ListedSession } from '@openagt/ui/module'
+import { ButtonLink, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runPrs, runState, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessions, type AgentMeta, type CodingAgent, type ListedSession } from '@openagt/ui/module'
 import { useEndReached } from './log-shown.js'
 import { sortRuns } from './recents-sort.js'
 import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, type SessionPerson } from './sessions.js'
@@ -9,7 +9,10 @@ import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, type Ses
 const PAGE = 50
 
 /** The states a chip picks, in this order: what waits on the person, what is going, then how runs ended. */
-const STATES = ['waiting', 'running', 'background', 'paused', 'done', 'merged', 'stopped', 'failed']
+const STATES = ['waiting', 'running', 'background', 'paused', 'done', 'stopped', 'failed']
+
+/** The chip a row is under: work to commit, push or merge waits on the person as a question does, and done is done, merged or not. */
+const chipOf = ({ state }: Standing): string => (state === 'unlanded' ? 'waiting' : state === 'landed' ? 'done' : state)
 
 /** A chip's word for a state: what waits on the person is "Waiting"; any other the state's own word. */
 function chipWord(state: string): string {
@@ -37,8 +40,8 @@ export function byDay<R extends { agent: AgentMeta }>(rows: readonly R[], now: D
 const ENDED = ['done', 'stopped', 'failed']
 
 /** How long a run took, from its start to its end; nothing for one not over, nor for one that waits on the person. */
-function took(agent: AgentMeta, { state }: Standing): string | undefined {
-  return agent.endedAt && ENDED.includes(state) ? formatDuration(Date.parse(agent.endedAt) - Date.parse(agent.startedAt)) : undefined
+function took(agent: AgentMeta, standing: Standing): string | undefined {
+  return agent.endedAt && ENDED.includes(chipOf(standing)) ? formatDuration(Date.parse(agent.endedAt) - Date.parse(agent.startedAt)) : undefined
 }
 
 /** The time of day a run was last prompted, its day being the heading's. */
@@ -57,7 +60,7 @@ function standingSaid(agent: AgentMeta, standing: Standing): string {
   const said = standing.word[0]!.toUpperCase() + standing.word.slice(1)
   const length = took(agent, standing)
   if (length === undefined) return said
-  return standing.state === 'done' ? `${said} in ${length}` : `${said} after ${length}`
+  return chipOf(standing) === 'done' ? `${said} in ${length}` : `${said} after ${length}`
 }
 
 /** The coding agent that ran it and its model, by the names the agent gives them ("Claude Code · Opus 5.5"). */
@@ -91,7 +94,7 @@ export function LogsPage() {
   const needs = useNeeds()
   const rows: Row[] = sortRuns(sessions, 'prompted').map(session => {
     const need = needs.get(sessionKey(session.projectId, session.agent.id))
-    return { ...session, need, standing: runState({ ...session.agent, merged: session.agent.prState === 'merged' }, need) }
+    return { ...session, need, standing: runState({ ...session.agent, prs: runPrs(session.agent) }, need) }
   })
   const projectsOf = useProjectsOf()
   const personOf = useSessionPeople(sessions, 'logs:people')
@@ -109,9 +112,9 @@ export function LogsPage() {
     host.adjustPage(undefined, query.toString())
   }
   const whole = reach === Infinity
-  const counts = STATES.map(value => ({ value, label: chipWord(value), count: rows.filter(row => row.standing.state === value).length })).filter(c => c.count > 0 || (c.value === picked && !whole))
+  const counts = STATES.map(value => ({ value, label: chipWord(value), count: rows.filter(row => chipOf(row.standing) === value).length })).filter(c => c.count > 0 || (c.value === picked && !whole))
   const status = counts.some(c => c.value === picked) ? picked : null
-  const matching = status === null ? rows : rows.filter(row => row.standing.state === status)
+  const matching = status === null ? rows : rows.filter(row => chipOf(row.standing) === status)
 
   // The first ones alone are drawn, and older ones read, as the page is scrolled to its end.
   const [shown, setShown] = useState(PAGE)
@@ -165,8 +168,6 @@ export function LogsPage() {
                   <PanelGroup key={day} title={day} {...(cost > 0 ? { count: dollars(cost) } : {})}>
                     {rows.map(row => {
                       const { projectId, agent, standing, need } = row
-                      // A run waiting on the person is in the colour of what it needs, as the sidebar and the Overview say it.
-                      const tone = standing.state === 'waiting' && need !== undefined ? waitingTone(need) : undefined
                       const projects = projectsOf(row).map(project => project.label)
                       const name = runName(agent) ?? agent.id
                       const prs = runPrs(agent)
@@ -174,14 +175,14 @@ export function LogsPage() {
                       return (
                         <PanelRow
                           key={sessionKey(projectId, agent.id)}
-                          state={<RunMark status={standing.state} className={tone} />}
+                          state={<RunMark status={standing.state} />}
                           // As every list names a run; a run with none of its names goes by its id. What it was asked under the pointer.
                           title={name}
                           titleHint={agent.intent?.trim() || undefined}
                           href={page.href}
                           onClick={page.open}
                           meta={[
-                            <span className={tone ?? runLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
+                            <span className={runLineTone(standing.state)}>{standingSaid(agent, standing)}</span>,
                             // On a phone the time stands in the line, so the name has the row's width and the row keeps its two lines.
                             phone && <span title={formatDateTime(agent.promptedAt)}>{clock(agent.promptedAt)}</span>,
                             // What its work still needs before it leaves this machine.

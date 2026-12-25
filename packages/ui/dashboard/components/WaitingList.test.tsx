@@ -40,7 +40,7 @@ describe('the rows of what waits on the person', () => {
     ])
     // Each row's mark is the sidebar's waiting hexagon, pulsing, in the colour of what it needs; the words are quiet.
     const marks = screen.getAllByRole('listitem').map(row => row.querySelector('svg')!.getAttribute('class')!)
-    expect(marks.map(mark => ['text-warning', 'text-info', 'text-success'].find(tone => mark.split(' ').includes(tone)))).toEqual(['text-warning', 'text-info', 'text-info', 'text-info', 'text-success'])
+    expect(marks.map(mark => ['text-warning', 'text-info', 'text-success'].find(tone => mark.split(' ').includes(tone)))).toEqual(['text-warning', ...Array(4).fill('text-success')])
     for (const mark of marks) expect(mark).toContain('motion-safe:animate-pulse')
     expect(screen.getByText('Needs merge').className).toContain('text-muted-foreground')
     // A request to merge has its mark after the name, as a sidebar row has it; no other row has one.

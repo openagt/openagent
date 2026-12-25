@@ -20,8 +20,8 @@ import { pressed, shortcutKeys, useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { cn } from '../lib/utils.js'
 import { RunMark } from './RunMark.js'
-import { waitingTone } from './WaitingList.js'
-import { runState } from '../lib/run-words.js'
+import { runPrs } from '../lib/pr-marks.js'
+import { needState, runState } from '../lib/run-words.js'
 import { KeyCaps } from './ShortcutList.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
 import { buttonVariants } from './ui/button.js'
@@ -249,14 +249,16 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
   const scopeProject = scope !== null ? projects.find(project => project.id === scope) : undefined
   const runPlace = (projectId: string, projectName: string, agent: FoundAgent['agent']): Place => {
     const pr = agent.pr && `#${agent.pr.number}`
+    const waits = waiting.find(item => item.projectId === projectId && item.run === agent.id)
     return {
       key: runKey(projectId, agent.id),
-      mark: <RunMark status={agent.status} />,
+      // As every list says it.
+      mark: <RunMark status={runState({ ...agent, prs: runPrs(agent) }, waits).state} />,
       name: agentLabel(agent),
       // Found by what it was started with too: the words of its first prompt.
       also: [agent.branch, pr, agent.prTitle, agent.intent].filter((text): text is string => text !== undefined),
       meta: [scope === null && projectName ? label(projectId, projectName) : undefined, pr],
-      about: { kind: 'session', run: { projectId, projectName, agent } },
+      about: { kind: 'session', run: { projectId, projectName, agent }, ...(waits ? { waits } : {}) },
       to: { projectId, agentId: agent.id },
     }
   }
@@ -273,11 +275,10 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       if (item.run === undefined) return []
       const key = runKey(item.projectId, item.run)
       const own = known.get(key)?.about
-      const run: FoundAgent = own?.kind === 'session' ? own.run : { projectId: item.projectId, projectName: item.projectName, agent: { id: item.run, status: 'waiting', ...(item.title !== undefined ? { title: item.title } : {}), startedAt: item.since ?? '' } }
+      const run: FoundAgent = own?.kind === 'session' ? own.run : { projectId: item.projectId, projectName: item.projectName, agent: { id: item.run, status: needState(item) === 'waiting' ? 'waiting' : 'done', ...(item.title !== undefined ? { title: item.title } : {}), startedAt: item.since ?? '' } }
       return [{
         key,
-        // Drawn as the sidebar's Log draws it: in the colour of what it needs.
-        mark: <RunMark status={runState({ status: 'waiting' }, item).state} className={waitingTone(item)} />,
+        mark: <RunMark status={runState({ ...run.agent, prs: runPrs(run.agent) }, item).state} />,
         name: item.title ?? item.words,
         // Found by what the run's own row is found by (its branch, its request), and by what waits.
         also: [...(known.get(key)?.also ?? []), ...(item.detail !== undefined ? [item.detail] : [])],

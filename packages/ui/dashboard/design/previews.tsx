@@ -123,7 +123,7 @@ const STATUS = [
   ['Done / passing', 'bg-success', '--success'],
   ['Failed / destructive', 'bg-danger', '--danger'],
   ['Stopped / warning', 'bg-warning', '--warning'],
-  ['Unpushed / informational', 'bg-info', '--info'],
+  ['Working / informational', 'bg-info', '--info'],
   ['Running / live', 'bg-primary', '--primary'],
 ] as const
 
@@ -539,7 +539,7 @@ function EmptyStates() {
 
 // ---------------------------------------------------------------- the look's parts
 
-const STATES: WorkState[] = ['working', 'waiting', 'queued', 'done', 'merged', 'failed', 'stopped', 'idle']
+const STATES: WorkState[] = ['working', 'waiting', 'unlanded', 'queued', 'done', 'landed', 'failed', 'stopped', 'idle']
 
 function States() {
   return (
@@ -554,10 +554,11 @@ function States() {
       </Labelled>
       <Labelled label="As a pill">
         <StatePill state="working">Working · 7m</StatePill>
-        <StatePill state="waiting">Needs you</StatePill>
+        <StatePill state="waiting">Needs answer</StatePill>
+        <StatePill state="unlanded">Needs merge</StatePill>
         <StatePill state="queued">Queued</StatePill>
         <StatePill state="done">Done</StatePill>
-        <StatePill state="merged">Merged</StatePill>
+        <StatePill state="landed">Done</StatePill>
         <StatePill state="failed">Failed</StatePill>
         <StatePill state="stopped">Stopped</StatePill>
       </Labelled>
