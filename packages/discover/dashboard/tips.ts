@@ -26,7 +26,7 @@ const WORDS: Record<TipId, Pick<Tip, 'icon' | 'name' | 'line' | 'about'>> = {
   team: { icon: Users, name: 'Team mode', line: 'Share this computer with others', about: 'Your teammates sign in with GitHub and run agents on this computer, each with their own accounts.' },
   'agent-account': { icon: ShieldCheck, name: 'GitHub account for agents', line: 'They can only do what you allow', about: 'Agents work as your-name-agent. It can only do what you allow, and main stays yours.' },
   profiles: { icon: IdCard, name: 'Agent profiles', line: 'Pick a saved setup in one press', about: 'Save a model, plugins and skills under a name. Pick it for a session with one press.' },
-  plugins: { icon: Blocks, name: 'Plugins', line: 'Tickets, a queue, a browser', about: 'Switch on Tickets, a Queue, a Browser for agents and more, once for all projects.' },
+  plugins: { icon: Blocks, name: 'Plugins', line: 'Tickets with a queue, a browser', about: 'Switch on Tickets with a Queue, a Browser for agents and more, once for all projects.' },
   automations: { icon: CalendarClock, name: 'Automations', line: 'Start agents on a schedule', about: 'Start agents on a schedule: every morning, or whenever there is work.' },
   repos: { icon: FolderGit2, name: 'Several repos in one project', line: 'App and docs in one session', about: 'An agent changes your app and your docs in one session.' },
   notifications: { icon: Bell, name: 'Browser notifications', line: 'Know when an agent asks you', about: 'Know at once when an agent asks you something.' },

@@ -1,5 +1,5 @@
 export { toolQuestion, toolQuestions } from './question.js'
-export { appendInbox, takeInbox, promptOf, promptLines, steeredMessage, finishTurn } from './inbox.js'
+export { appendInbox, takeInbox, promptOf, promptLines, steeredMessage, finishTurn, givenAgent, type AgentPick } from './inbox.js'
 export { attachLog, logCardFile, logDiaryFile, logLiveFile, agentEnv, DIARY_ENV } from './session-log.js'
 export { checkCliReady, probeCli, type CliProbe, type CliSpec, type DriverReadyOptions } from './ready.js'
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'

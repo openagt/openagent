@@ -22,7 +22,7 @@ describe('a ticket written by hand', () => {
     type('Text', 'A toggle in the header.')
     fireEvent.click(screen.getByRole('button', { name: 'Create ticket' }))
     const file = `${TODAY}_dark-mode-2.md`
-    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', file], undefined, 'Priority: 3\nTopics: [ui, ux]\n\n# Dark mode\n\nA toggle in the header.\n'))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', file], 'tickets', 'Priority: 3\nTopics: [ui, ux]\n\n# Dark mode\n\nA toggle in the header.\n'))
     // In the form's place in the history: Back from it goes where New ticket was pressed, not to an empty form.
     await waitFor(() => expect(host.adjustPage).toHaveBeenCalledWith([file]))
   })
@@ -123,7 +123,7 @@ describe('a ticket written by hand', () => {
     expect((screen.getByLabelText('Waiting on') as HTMLInputElement).value).toBe('the design review')
     type('Waiting on', '')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], undefined, 'Priority: 9\nIssue: [#4](https://example.com/issues/4)\n\n# Checkout\n'))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], 'tickets', 'Priority: 9\nIssue: [#4](https://example.com/issues/4)\n\n# Checkout\n'))
   })
 
   test('Ctrl+Enter or ⌘+Enter in the text saves, as the press does; Enter alone is a new line', async () => {
@@ -169,7 +169,7 @@ describe('a ticket written by hand', () => {
     type('Text', 'The thing is half done.')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() =>
-      expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], undefined, 'Priority: 8\nIssue: [#12](https://example.com/issues/12)\n\n# Do the thing\n\nThe thing is half done.\n'),
+      expect(host.act).toHaveBeenCalledWith('p1', ['put', slug], 'tickets', 'Priority: 8\nIssue: [#12](https://example.com/issues/12)\n\n# Do the thing\n\nThe thing is half done.\n'),
     )
     // Saved, the page shows the ticket again.
     expect(await screen.findByRole('tab', { name: 'Ticket' })).toBeTruthy()

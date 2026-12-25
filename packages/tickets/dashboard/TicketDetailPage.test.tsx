@@ -18,7 +18,7 @@ let host: FakeHost
 const onTicket = { mockResolvedValue: (value: Record<string, unknown> | null) => (shown = value) }
 const sendReleaseTicketLock = { mockResolvedValue: (value: { ok: true } | { ok: false; error: string }) => (released = value) }
 
-// The one link action an installed module offers here (#1774): a queue package's "Add to queue",
+// The one link action offered here (#1774): this package's own "Add to queue",
 // present in project p1. Its `run` is the spy the queueing tests read. The ticket's text is drawn by
 // the module that draws markdown, as in the dashboard.
 const addToQueue = vi.fn()
@@ -255,7 +255,7 @@ describe('TicketDetailPage (#1144)', () => {
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await release()
     // An act, not a read: the dashboard syncs the branch and reads the lifted lock back at once.
-    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', '2026-07-20_do-the-thing.md', '--force']))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', '2026-07-20_do-the-thing.md', '--force'], 'tickets'))
     expect(host.runCommand).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryAllByText(/Claimed/)).toHaveLength(0))
     // Released, it is a ticket like any other: it may be queued.
@@ -272,7 +272,7 @@ describe('TicketDetailPage (#1144)', () => {
     // The run is named as a run, not as the sentence's first word.
     expect((await screen.findByRole('alertdialog')).textContent).toContain('The run “login-page” goes on working, and the ticket can be started or queued again.')
     fireEvent.click(await screen.findByRole('button', { name: 'Release' }))
-    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', '2026-07-20_do-the-thing.md', '--force']))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', '2026-07-20_do-the-thing.md', '--force'], 'tickets'))
     await waitFor(() => expect(screen.queryAllByText(/Claimed/)).toHaveLength(0))
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Do the thing' })))
   })

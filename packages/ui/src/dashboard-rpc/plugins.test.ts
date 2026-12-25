@@ -26,7 +26,7 @@ test("Settings › Plugins lists the distribution's plugins with their rows, and
     const rows = await onProjectPlugins(id)
     assert.deepEqual(
       rows?.map(row => `${row.name} ${row.on ? 'on' : 'off'}`),
-      ['ask on', 'logs on', 'tickets off', 'designs off', 'queue off', 'browser off', 'scheduled-agents off', 'discord off', 'github-auto-reply off'],
+      ['ask on', 'logs on', 'tickets off', 'designs off', 'browser off', 'scheduled-agents off', 'discord off', 'github-auto-reply off'],
       'in the distribution\'s order, ask and logs on as they start',
     )
     assert.ok(rows!.every(row => row.label !== row.name && row.about.length > 0), 'each has a name a person reads, and says what it does')

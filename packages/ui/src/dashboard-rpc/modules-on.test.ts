@@ -45,7 +45,7 @@ test("the modules on: with no project, the plugins every project has; in a proje
     execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:o/shop.git'], { cwd: shop })
     await (await distributionSettings()).set(PROJECTS, [{ id: projectId(shop), path: shop, addedAt: '2026-09-19T00:00:00.000Z' }])
     await (await distributionHooks()).setEnabled('tickets', true, await projectRefAt(projectId(shop), shop))
-    assert.deepEqual(await choices(projectId(shop)), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on'] }] })
+    assert.deepEqual(await choices(projectId(shop)), { core: ['github'], plugins: [{ name: 'ask', label: 'Ask', skills: ['ask'] }, { name: 'logs', label: 'Logs', skills: ['logs'] }, { name: 'tickets', label: 'Tickets', skills: ['tickets', 'queue', 'plan', 'plan-tickets', 'triage', 'update-tickets', 'suggest-tickets-to-work-on', 'work-queue'] }] })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = previous

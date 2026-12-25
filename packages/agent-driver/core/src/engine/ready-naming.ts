@@ -197,7 +197,7 @@ export class ReadyNaming {
   private async start(setup: NamingSetup): Promise<Waiting | undefined> {
     const naming = await startNaming(setup.driver).catch(() => undefined)
     if (!naming) return undefined
-    const ready = naming.session.ready?.()
+    const ready = naming.session.ready?.(naming.on)
     if (!ready) {
       await naming.close()
       return undefined

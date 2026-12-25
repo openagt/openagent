@@ -450,8 +450,8 @@ test('a logged session\'s card names the model Claude Code ran, not the alias it
       JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1', model: 'claude-opus-5-5' }),
       JSON.stringify({ type: 'result', result: 'ok', session_id: 's1' }),
     ])
-    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: dir, model: 'opus', log: { dir, card: { id: 'r1', model: 'opus' } } })
-    await session.prompt('go')
+    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: dir, log: { dir, card: { id: 'r1', model: 'opus' } } })
+    await session.prompt('go', { model: 'opus' })
     await session.log!.settled()
     assert.equal(JSON.parse(await readFile(join(dir, 'r1.json'), 'utf8')).model, 'claude-opus-5-5')
     const kinds = (await readFile(join(dir, 'r1.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line).kind)
@@ -493,8 +493,8 @@ test("a logged session's card says how hard the model thinks: the effort picked,
 
     const lines = [JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1', model: 'claude-opus-5-5' }), JSON.stringify({ type: 'result', result: 'ok', session_id: 's1' })]
     const logged = async (id: string, effort?: string) => {
-      const session = await new ClaudeCodeDriver({ spawn: fakeSpawn(lines), env: { HOME: home } }).start({ cwd, ...(effort !== undefined ? { effort } : {}), log: { dir: root, card: { id } } })
-      await session.prompt('go')
+      const session = await new ClaudeCodeDriver({ spawn: fakeSpawn(lines), env: { HOME: home } }).start({ cwd, log: { dir: root, card: { id } } })
+      await session.prompt('go', effort !== undefined ? { effort } : {})
       await session.log!.settled()
       return JSON.parse(await readFile(join(root, `${id}.json`), 'utf8')).effort as string | undefined
     }
@@ -609,8 +609,8 @@ test('ClaudeCodeDriver builds correct CLI args (permission mode, system, model)'
     return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok' })])(_cmd, args, { cwd: '/ws', env: {} })
   }
   const driver = new ClaudeCodeDriver({ spawn })
-  const session = await driver.start({ cwd: '/ws', system: 'You are a Vike expert', model: 'claude-haiku-4-5-20251001' })
-  await session.prompt('go')
+  const session = await driver.start({ cwd: '/ws', system: 'You are a Vike expert' })
+  await session.prompt('go', { model: 'claude-haiku-4-5-20251001' })
   assert.deepEqual(captured.slice(0, 7), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages'])
   assert.ok(captured.includes('--permission-mode'))
   assert.ok(captured.includes('acceptEdits'))
@@ -618,6 +618,22 @@ test('ClaudeCodeDriver builds correct CLI args (permission mode, system, model)'
   assert.ok(captured.includes('You are a Vike expert'))
   assert.ok(captured.includes('--model'))
   assert.ok(captured.includes('claude-haiku-4-5-20251001'))
+})
+
+test("each prompt's process runs on that prompt's model and effort: a resumed conversation goes on with another (#3004)", async () => {
+  const spawned: string[][] = []
+  const spawn: SpawnLike = (_cmd, args) => {
+    spawned.push([...args])
+    return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok', session_id: 's1' })])(_cmd, args, { cwd: '/ws', env: {} })
+  }
+  const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws' })
+  await session.prompt('build it', { model: 'opus', effort: 'high' })
+  await session.prompt('go on', { resume: true, model: 'fable' })
+  const said = (args: string[], flag: string) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined)
+  assert.deepEqual(spawned.map(args => [said(args, '--model'), said(args, '--effort'), said(args, '--resume')]), [
+    ['opus', 'high', undefined],
+    ['fable', undefined, 's1'],
+  ])
 })
 
 test("ClaudeCodeDriver gives the CLI the folder of a session's skills, in every conversation, and none when they are where it starts", async () => {
@@ -642,8 +658,8 @@ test('ClaudeCodeDriver tells the CLI how hard to think when the caller asked, an
       captured = [...args]
       return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok' })])(_cmd, args, { cwd: '/ws', env: {} })
     }
-    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', ...(effort !== undefined ? { effort } : {}) })
-    await session.prompt('go')
+    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws' })
+    await session.prompt('go', effort !== undefined ? { effort } : {})
     return captured
   }
   const asked = await run('high')
@@ -658,8 +674,8 @@ test("ClaudeCodeDriver caps a session's context as Claude Code's auto-compact wi
       captured.push([...args])
       return fakeSpawn([JSON.stringify({ type: 'result', result: 'ok' })])(_cmd, args, { cwd: '/ws', env: {} })
     }
-    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws', ...(model !== undefined ? { model } : {}) })
-    for (const cap of caps) await session.prompt('go', cap !== undefined ? { contextCap: cap } : {})
+    const session = await new ClaudeCodeDriver({ spawn }).start({ cwd: '/ws' })
+    for (const cap of caps) await session.prompt('go', { ...(model !== undefined ? { model } : {}), ...(cap !== undefined ? { contextCap: cap } : {}) })
     return captured.map(args => {
       const at = args.indexOf('--autocompact')
       return at === -1 ? [] : args.slice(at, at + 2)
@@ -981,8 +997,8 @@ test('a ready prompt starts claude before its words, writes them when sent, and 
   const written: string[] = []
   const spawned: { args: string[]; env: NodeJS.ProcessEnv }[] = []
   const driver = new ClaudeCodeDriver({ spawn: waitingClaude(written, spawned) })
-  const session = await driver.start({ cwd: '/empty', model: 'haiku', system: 'You name coding sessions.', noTools: true })
-  const ready = session.ready!()
+  const session = await driver.start({ cwd: '/empty', system: 'You name coding sessions.', noTools: true })
+  const ready = session.ready!({ model: 'haiku' })
   assert.equal(spawned.length, 1, 'the process is started now')
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(!written.some(line => line.includes('"type":"user"')), 'no words before they are sent')

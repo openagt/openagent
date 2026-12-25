@@ -17,7 +17,7 @@ export interface SessionsRead {
   /** The sessions, in no order a list may count on. */
   sessions: readonly ListedSession[]
   state: ReadState
-  /** How many of the sessions last prompted were read; Infinity once none older is left. Those at work and the pinned ones are there past it. */
+  /** How many of the sessions last prompted were read; Infinity once none older is left. Those at work, those that wait on the person and the pinned ones are there past it. */
   reach: number
   /** Ask for the `count` sessions last prompted, as a list is scrolled: what was read stays until they are in. 0 asks for none past the shell's own. */
   readTo(count: number): void

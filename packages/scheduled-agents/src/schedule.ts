@@ -75,6 +75,9 @@ import { pluginSkills, type PluginSkills } from './plugin-skills.js'
  * the run is named after its command and those as it starts. A run of any other row with no `each`
  * is named from its report, once it ends.
  *
+ * A plugin's rows come on with the plugin (`lifecycle.ts`), but one with `starts-off: true`: a person
+ * switches that one on by itself, as `work-queue`, whose runs implement what others only queued.
+ *
  * Whether a command runs is not the skill's to say: each person switches it on on their own
  * machine, and whether its runs merge by themselves is theirs too. The pace and the number of
  * agents are where the skill starts: each person may set their own there, in the tool's state.
@@ -125,6 +128,8 @@ export interface ScheduledCommand {
   each?: true
   /** What a run takes of the JSON list of texts the row's check prints: the first, a task it works, or all, what its command works on. The run is named after it as it starts. */
   takes?: Takes
+  /** Its plugin's switch leaves it off: a person switches it on by itself. */
+  startsOff?: true
   /**
    * The text of a command that is no skill: an automation a person keeps on this machine alone.
    * Its text is in no checkout, so a run of it is handed the text with its prompt, which is the
@@ -171,7 +176,7 @@ export interface Schedule {
 
 const SKILL = /^[a-z0-9][a-z0-9-]*$/
 const WORD = SKILL
-const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'signal', 'agents', 'agent', 'model', 'each', 'takes', 'finishes']
+const ROW_KEYS = ['word', 'description', 'every', 'when', 'waits-for', 'check-every', 'signal', 'agents', 'agent', 'model', 'each', 'takes', 'finishes', 'starts-off']
 
 /** `check-every`: a whole number of seconds from 10 to 59, and `s`. */
 const CHECK_EVERY = /^([1-5][0-9])s$/
@@ -212,7 +217,7 @@ export function skillSchedule(skill: string, md: string, dir: string): Schedule 
 
 /**
  * One row: `every: <N><m|h|d|w|mo>`, `when: <shell line>`, `waits-for: <one line>`, `check-every: <N>s`, `signal: <shell line>`, `agents: <N|by-computer>`,
- * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes: <first|all>`, `finishes: <one line>`. At least one of `every` and `when`, else nothing says when.
+ * `word: <the skill's argument>`, `description: <one line>`, `each: true`, `takes: <first|all>`, `finishes: <one line>`, `starts-off: true`. At least one of `every` and `when`, else nothing says when.
  * `every: 0m` is refused rather than read as "always", which is the key being absent. A key the
  * reader does not know is refused too: it is a typo, or a rule this tool would not follow.
  * `waits-for` says what the check waits for, so a row without `when` has none. A row with `each`
@@ -226,6 +231,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   const { word, description, every, when, signal, agents, agent, model, each, takes, finishes } = row
   const waitsFor = row['waits-for']
   const checkEvery = row['check-every']
+  const startsOff = row['starts-off']
   if (word !== undefined && !(typeof word === 'string' && WORD.test(word))) return 'word is one word of lower-case letters, digits and dashes'
   if (description !== undefined && !(typeof description === 'string' && description.trim() && !description.trim().includes('\n'))) return 'description is one line of text'
   const asEvery = every === undefined ? undefined : parseInterval(String(every))
@@ -243,6 +249,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
   if (signal !== undefined && checkEvery === undefined) return 'signal has the check run at once, and needs check-every, how often it runs without one'
   if (each !== undefined && each !== true) return 'each is true, or left out'
   if (finishes !== undefined && !(typeof finishes === 'string' && finishes.trim() && !finishes.trim().includes('\n'))) return 'finishes is one line of text'
+  if (startsOff !== undefined && startsOff !== true) return 'starts-off is true, or left out'
   if (each === true && when === undefined) return 'a row with each needs when, the check that names the runs'
   if (takes !== undefined && takes !== 'first' && takes !== 'all') return 'takes is first or all, or left out'
   if (takes !== undefined && when === undefined) return 'a row with takes needs when, the check that lists the tasks'
@@ -263,6 +270,7 @@ function parseRow(skill: string, row: unknown, dir: string): ScheduledCommand | 
     ...(each === true ? { each: true as const } : {}),
     ...(takes === 'first' || takes === 'all' ? { takes } : {}),
     ...(typeof finishes === 'string' ? { finishes: finishes.trim() } : {}),
+    ...(startsOff === true ? { startsOff: true as const } : {}),
   }
 }
 

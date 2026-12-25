@@ -78,7 +78,7 @@ When someone with write access settles a choice a ticket's plan names, agreeing 
 
 ## Queue a ticket
 
-When the repository has the `queue` skill, a ticket goes on the agent queue as a link, its title as the label, at the ticket's own `Priority:` (5 when it has none):
+A ticket goes on the agent queue (the `queue` skill) as a link, its title as the label, at the ticket's own `Priority:` (5 when it has none):
 
 ```
 queue add '[<title>](tickets/<file>)' --priority <N>

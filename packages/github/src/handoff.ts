@@ -1,7 +1,7 @@
 import { nodeGitRunner, readBranchStates, readHandoff, workAt, type Handoff, type HandoffCommit, type WorkAt } from '@openagt/git-branches'
 import type { GitRunner, RunFound } from '@openagt/hooks'
 import { homeUrlFor } from './home.js'
-import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
+import { cachedPrStates, cachedPrsForBranch, forgetBranchPrs, forgetPr, linkedPrOf, pickAgentPr, prsForBranchOrThrow, projectGitHost, readNamed, requestAt, type GitHostFor, type LinkedPr } from './pulls.js'
 
 // The pull request of an ended run's work (#799), in the bar above its message box: which of its
 // branch's requests is the run's, and what the bar offers for it. The branch's own facts are
@@ -109,12 +109,18 @@ export async function readRunPr(root: string, agentId: string, run: RunFound | u
   return { at, handoff, ...(pr ? { pr } : {}), movedPast, onGithub, ...(asked === undefined ? { unread: true as const } : {}) }
 }
 
+/** Read the request at `url` when nothing here has: with the project's listing, else, older than what that has, by its number. */
+async function readUnread(cwd: string, url: string, gitHost: GitHostFor): Promise<void> {
+  if (requestAt(url) === undefined) await cachedPrStates(cwd, gitHost).catch(() => undefined)
+  if (requestAt(url) === undefined) await readNamed([url], { cwd, gitHost })
+}
+
 /**
  * A request the run's record names that is not one of its branch's, as the project's latest read of its requests says
  * it: the one the run was called on, a contributor's from their fork, which it pushed to (#2982). None for one not read.
  */
 async function requestElsewhere(cwd: string, url: string, gitHost: GitHostFor): Promise<LinkedPr | undefined> {
-  if (requestAt(url) === undefined) await cachedPrStates(cwd, gitHost).catch(() => undefined)
+  await readUnread(cwd, url, gitHost)
   const known = requestAt(url)
   return known ? linkedPrOf(known) : undefined
 }
@@ -138,8 +144,8 @@ export async function readEarlierPr(root: string, run: RunFound | undefined, num
   const named = copy !== undefined ? run?.record?.copyPrs?.find(pr => pr.repo === copy.repo && pr.number === number) : run?.record?.earlierPrs?.find(pr => pr.number === number && pr.url !== run.record?.pr?.url)
   if (!named) return undefined
   const cwd = copy?.cwd ?? root
-  // The repository's listing names its branch: what the request is read again by.
-  if (requestAt(named.url) === undefined) await cachedPrStates(cwd, gitHost).catch(() => undefined)
+  // Its read names its branch: what the request is read again by.
+  await readUnread(cwd, named.url, gitHost)
   const recorded = (named as { branch?: string }).branch
   const branch = recorded || requestAt(named.url)?.branch || undefined
   const listed = branch !== undefined ? (await cachedPrsForBranch(cwd, branch, gitHost, { wait: true }).catch(() => undefined))?.value : undefined

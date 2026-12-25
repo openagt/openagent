@@ -23,8 +23,7 @@ const START = 'start'
 // then the box that starts a session, first until the person moves it or takes it off, and a focused at-a-glance
 // board — what needs a human ("Waiting on human", `ui-card-waiting`'s card) with the notices under it, then the agents
 // working now and the account's usage, then the other cards the installed packages declare, in two columns (#1818: the
-// queue package's AI Queue, the tickets package's hot tickets, the scheduler package's
-// Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
+// tickets package's hot tickets and AI Queue, the scheduler package's Automations). A card with nothing to show says so in its middle, a sentence under a quiet glyph ("No agent is at work.").
 // The page has no header (Rom's #2449): a line of counts under its name said again what the cards and the sidebar's badge
 // say, and Customize, its one press, stands in its corner.
 // OpenAgent's own cards are projections of the same .openagent files over the shell's own polls

@@ -6,7 +6,7 @@ import { IN_BOX } from '../lib/in-box.js'
 import { Composer, type ComposerHandle } from './Composer.js'
 import { sendMessage } from '../rpc/control.js'
 import { useAction } from '../lib/use-action.js'
-import { useNextOptions } from '../lib/next-options.js'
+import { keepSentPick, sentOptions, useNextOptions, useRecordedOptions } from '../lib/next-options.js'
 import { useSessionDefaults } from '../lib/session-defaults.js'
 import { useStop } from '../lib/use-stop.js'
 import { keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments } from '../lib/draft-handoff.js'
@@ -183,8 +183,10 @@ export function AgentComposer({
   // The session's controls: their options as its record keeps them, and what a control changed for the next message
   // (a repo to copy in, its Context, also from its Context meter), which goes with it and is dropped once it went.
   const [next, setNext] = useNextOptions(projectId, agentId)
+  // The record as the box shows it: with the model and the effort a message sent picked, until the record takes them.
+  const kept = useRecordedOptions(projectId, agentId, options)
   const defaults = useSessionDefaults(options?.profiles?.profile)
-  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? options ?? {}, defaults: defaults?.options, recorded: options ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
+  const controlBox: ControlBox = { in: 'session', projectId, agentId, codingAccount, options: next ?? kept ?? {}, defaults: defaults?.options, recorded: kept ?? {}, onChange: setNext, busy, ...(projectId === SESSIONS_ID && under && under.length > 0 ? { under } : {}) }
   useEffect(() => {
     if (picked === recorded) setPicked(null)
   }, [picked, recorded])
@@ -200,7 +202,8 @@ export function AgentComposer({
       else onSending?.(text)
     }
     const id = crypto.randomUUID()
-    const extras = { ...splitAttachments(attachments), ...(next !== null ? { options: next } : {}) }
+    const went = next !== null ? sentOptions(next, kept) : undefined
+    const extras = { ...splitAttachments(attachments), ...(went !== undefined ? { options: went } : {}) }
     // To an ended run, the level goes only when one was picked, and how it is sent only with images, files or changed options.
     const send = () => {
       if (wasLive) return sendMessage(projectId, text, agentId, picked, { id, ...(later ? { later } : {}), ...extras })
@@ -217,7 +220,8 @@ export function AgentComposer({
       return false
     }
     if (shown.current === agentId && !wasLive) setPicked(null)
-    // What the controls changed went with it: the record says it from here on.
+    // What the controls changed went with it: the record says it from here on, the model and the effort once the session took them.
+    if (went !== undefined) keepSentPick(projectId, agentId, wasLive ? id : undefined, went, options)
     setNext(null)
     if (wasLive) onQueued?.({ id, text, later, ...(attachments.length > 0 ? { attachments } : {}) })
     // An ended run goes live again under the same id: tell the shell, which keeps its feed (#762).

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/tickets",
   "version": "0.1.14",
-  "description": "Tickets for coding agents: markdown tickets with their plans and claims, kept on a branch of the project's repository and changed with the tickets command, and the commands about them: plan, plan-tickets, triage, update-tickets and suggest-tickets-to-work-on.",
+  "description": "Tickets and the agent queue for coding agents: markdown tickets with their plans and claims, changed with the tickets command; the priority-banded list of what agents work on next, changed with the queue command; and the commands about them: plan, plan-tickets, triage, update-tickets, suggest-tickets-to-work-on and work-queue.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,11 +18,14 @@
   "files": [
     "dist",
     "bin/tickets",
+    "bin/queue",
     "SKILL.md",
+    "skills",
     "commands"
   ],
   "bin": {
-    "tickets": "bin/tickets"
+    "tickets": "bin/tickets",
+    "queue": "bin/queue"
   },
   "exports": {
     "./package.json": "./package.json",

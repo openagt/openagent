@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { FakeDriver } from '../fake.js'
+import { FakeDriver, type FakeDriverSession } from '../fake.js'
 import { readyPrompt } from '../ready-prompt.js'
 import type { Driver, DriverStartOptions } from '@openagt/hooks'
 import { mkdir, mkdtemp, readdir, rm, utimes } from 'node:fs/promises'
@@ -12,16 +12,20 @@ import { MAX_TITLE, NAMING_DIR_PREFIX, NAMING_DIR_STALE_MS, isBareCommand, items
 // asking is a session of its own that never touches the run's record.
 
 /** A fake agent that answers with `said` and records how it was started. */
-function naming(said: string): Driver & { starts: DriverStartOptions[] } {
+function naming(said: string): Driver & { starts: DriverStartOptions[]; sessions: FakeDriverSession[] } {
   const fake = new FakeDriver({ respond: () => said })
   const starts: DriverStartOptions[] = []
+  const sessions: FakeDriverSession[] = []
   return {
     id: 'claude-code',
     namingModel: 'haiku',
     starts,
-    start: opts => {
+    sessions,
+    start: async opts => {
       starts.push(opts)
-      return fake.start(opts)
+      const session = await fake.start(opts)
+      sessions.push(session)
+      return session
     },
   }
 }
@@ -143,7 +147,7 @@ test('the agent is asked in a session of its own, on its small model', async () 
   const driver = naming('README.md condensing')
   assert.equal(await nameRun(driver, { prompt: 'make readme.md shorter' }), 'README.md condensing')
   assert.equal(driver.starts.length, 1)
-  assert.equal(driver.starts[0]?.model, 'haiku', "the agent's own small model")
+  assert.equal(driver.sessions[0]?.sent[0]?.model, 'haiku', "the agent's own small model")
   assert.equal(driver.starts[0]?.system, TITLE_SYSTEM)
   // An empty folder of its own, never the run's checkout: there is nothing there to look at, and
   // nothing of it makes the run's tree dirty.

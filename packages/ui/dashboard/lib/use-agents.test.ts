@@ -194,16 +194,16 @@ describe('useRecentAgents', () => {
     const pooled = (count: number) => Array.from({ length: count }, (_, at) => ({ projectId: 'p', projectName: 'p', agent: { id: `r${at}`, status: 'done' } as AgentMeta }))
     const none = { id: null, projectId: null, at: 0 }
     onRecentAgents.mockImplementation(async (limit: number) => pooled(limit))
-    const { result, rerender } = renderHook(({ limit, pinned }) => useRecentAgents(true, none, limit, pinned), { initialProps: { limit: 50, pinned: [] as string[] } })
+    const { result, rerender } = renderHook(({ limit, kept }) => useRecentAgents(true, none, limit, kept), { initialProps: { limit: 50, kept: [] as string[] } })
     await settle()
     expect(result.current.recentAgents).toHaveLength(50)
-    rerender({ limit: 75, pinned: [] })
+    rerender({ limit: 75, kept: [] })
     expect(onRecentAgents).toHaveBeenLastCalledWith(75, [])
     expect([result.current.recentAgents.length, result.current.state]).toEqual([50, 'fresh'])
     await settle()
     expect(result.current.recentAgents).toHaveLength(75)
-    // A session pinned is asked for at once too, however old.
-    rerender({ limit: 75, pinned: ['old'] })
+    // A session to keep (pinned, or waiting on the person) is asked for at once too, however old.
+    rerender({ limit: 75, kept: ['old'] })
     expect(onRecentAgents).toHaveBeenLastCalledWith(75, ['old'])
   })
 })

@@ -10,6 +10,9 @@ import { ClaudeCodeDriver } from './claude-code.js'
 import { appendInbox } from '@openagt/agent-driver'
 import { FOR_RESTART, type DriverEvent } from '@openagt/hooks'
 
+/** Each turn's model: a quick one, as the wire is what is tried. */
+const ON_SONNET = { model: 'claude-sonnet-5-5' }
+
 // How Claude Code takes a message mid-turn (a stream-json user line it queues and repeats under
 // `--replay-user-messages` once it read it) and the person's Stop (the `interrupt` request) is no
 // documented interface. This runs the `claude` on this machine against a stand-in for Anthropic's
@@ -97,7 +100,6 @@ async function wired(command: string, { background = false, backgroundWaitMs }: 
   const acted = new Promise<void>(resolve => (onAction = resolve))
   const session = await new ClaudeCodeDriver({ env, permissionMode: 'bypassPermissions', ...(backgroundWaitMs !== undefined ? { backgroundWaitMs } : {}) }).start({
     cwd,
-    model: 'claude-sonnet-5-5',
     signal: kill.signal,
     stop: stop.signal,
     onEvent: e => {
@@ -138,7 +140,7 @@ function idleOnItsCommand(events: readonly DriverEvent[]): Promise<void> {
 test('the installed claude reads a message sent mid-turn at its next step, and says so', { skip, timeout: 120_000 }, async () => {
   const wire = await wired('sleep 3')
   try {
-    const turn = wire.session.prompt('Go.', { inbox: wire.inbox })
+    const turn = wire.session.prompt('Go.', { ...ON_SONNET, inbox: wire.inbox })
     await within(wire.acted, 'run the command')
     await appendInbox(wire.inbox, { kind: 'message', text: 'Also the README.', id: 'm1' })
     const done = await within(turn, 'end the turn')
@@ -190,7 +192,7 @@ test('the installed claude reads a message sent now at once, mid-command: the co
 test('the installed claude stopped mid-command ends its turn at once, stopped and not failed', { skip, timeout: 120_000 }, async () => {
   const wire = await wired('sleep 30')
   try {
-    const turn = wire.session.prompt('Go.')
+    const turn = wire.session.prompt('Go.', ON_SONNET)
     await within(wire.acted, 'run the command')
     const pressed = Date.now()
     wire.stop.abort()
@@ -207,7 +209,7 @@ test('the installed claude idle on a command it left running in the background s
   const wire = await wired('sleep 600', { background: true, backgroundWaitMs: 3_000 })
   try {
     const started = Date.now()
-    const done = await within(wire.session.prompt('Go.'), 'end the turn its command outlasted')
+    const done = await within(wire.session.prompt('Go.', ON_SONNET), 'end the turn its command outlasted')
     assert.equal(done.text, 'Done.')
     assert.equal(done.stopped, undefined)
     assert.ok(Date.now() - started < 30_000, `ended in ${Date.now() - started} ms`)
@@ -223,7 +225,7 @@ test('the installed claude idle on a command it left running in the background s
 test("the installed claude idle on a command in the background stops that command on its ■, and its turn goes on to its end", { skip, timeout: 120_000 }, async () => {
   const wire = await wired('sleep 600', { background: true })
   try {
-    const turn = wire.session.prompt('Go.', { inbox: wire.inbox })
+    const turn = wire.session.prompt('Go.', { ...ON_SONNET, inbox: wire.inbox })
     // Idle on it: the driver says the task, by the id its ■ stops it by.
     const task = await within(
       new Promise<string>(resolve => {
@@ -254,7 +256,7 @@ test('the installed claude idle on a command in the background, stopped, ends it
   const command = `sleep ${seconds}`
   const wire = await wired(command, { background: true })
   try {
-    const turn = wire.session.prompt('Go.')
+    const turn = wire.session.prompt('Go.', ON_SONNET)
     await idleOnItsCommand(wire.events)
     assert.equal(spawnSync('pgrep', ['-f', `^${command}$`]).status, 0, 'the command runs in the background')
     const pressed = Date.now()
@@ -275,7 +277,7 @@ test('the installed claude idle on a command in the background, stopped for an O
   const command = `sleep ${seconds}`
   const wire = await wired(command, { background: true })
   try {
-    const turn = wire.session.prompt('Go.')
+    const turn = wire.session.prompt('Go.', ON_SONNET)
     await idleOnItsCommand(wire.events)
     const pressed = Date.now()
     wire.stop.abort(FOR_RESTART)

@@ -189,9 +189,9 @@ export function onOverview(): Promise<Overview> {
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
 }
 
-/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), the last prompted first, for the home rail: the first `limit`, every one at work, and the ones the person pinned (`pinned`, by id). */
-export async function onRecentAgents(limit: number, pinned: string[] = []): Promise<RecentAgent[]> {
-  return pooledRuns(limit, pinned)
+/** Recent sessions pooled across every project and the sessions with no project (#shared-shell), the last prompted first, for the home rail: the first `limit`, every one at work or waiting on an answer, and the `kept` ones, by id (pinned, or their work waiting on the person). */
+export async function onRecentAgents(limit: number, kept: string[] = []): Promise<RecentAgent[]> {
+  return pooledRuns(limit, kept)
 }
 
 /** Every run of every project and the sessions with no project, the last prompted first, each in the few fields the jump finds it by and marks it with. */
@@ -203,15 +203,15 @@ export async function onAllAgents(): Promise<FoundAgent[]> {
   }))
 }
 
-/** The runs of every project, as each project's own list shows them: the `limit` last prompted, every one at work and the `pinned` ones, or all of them. */
-async function pooledRuns(limit?: number, pinned: string[] = []): Promise<RecentAgent[]> {
+/** The runs of every project, as each project's own list shows them: the `limit` last prompted, every one at work or waiting on an answer and the `kept` ones, or all of them. */
+async function pooledRuns(limit?: number, kept: string[] = []): Promise<RecentAgent[]> {
   return withProjects(projects =>
     buildRecentAgents(
       projects,
       {
         agents: project => runRows({ id: project.id, name: project.name, dir: project.path }),
         sessions: sessionRows,
-        pinned,
+        kept,
       },
       limit,
     ),

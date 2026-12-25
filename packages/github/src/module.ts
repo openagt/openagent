@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder, worktreePath } from '@openagt/git-branches'
 import { COMPUTER, anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, RunOrder, runName, worksInFolder, type AppContext, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
-import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
+import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, keepMerged, mergeLookup, onPrMerged, openedByAccount, readNamed, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
@@ -71,6 +71,8 @@ export interface GithubDeps {
   agentLogins?: () => Promise<string[]>
   /** Read how every recent request of the project at `dir` stands. */
   requestStates?: (dir: string) => Promise<unknown>
+  /** Read the requests at `urls`, which the runs of the project at `where.cwd` name, that its listing does not have ({@link readNamed}). */
+  namedRequests?: (urls: readonly string[], where: { cwd: string }, told: () => void) => Promise<void>
   /** The checks and the conflict of the open request at `url`, as the last read of them said ({@link checksRead}). */
   standing?: Standing
   /** Read the checks of every open request of the project at `dir`. */
@@ -109,6 +111,29 @@ async function watchedUntil(app: AppContext): Promise<number | undefined> {
 /** Keep that this computer's app watched for merges until `at`. */
 async function keepWatched(app: AppContext, at: number): Promise<void> {
   await app.store.save(COMPUTER, { [MERGES_WATCHED]: `${JSON.stringify({ until: new Date(at).toISOString() })}\n` })
+}
+
+/** Where this computer's app keeps, in its own scope, the pull requests sessions name that it read merged by their number, by address: they stay merged, so they are not asked again after a restart. */
+export const MERGED_REQUESTS = 'github/merged-requests.json'
+
+/** The pull requests kept merged, by address, off the file's text; none where it cannot be read. */
+function parseKept(text: string | undefined): Record<string, GitHostRequest> {
+  try {
+    const kept = JSON.parse(text ?? '{}') as unknown
+    return typeof kept === 'object' && kept !== null && !Array.isArray(kept) ? (kept as Record<string, GitHostRequest>) : {}
+  } catch {
+    return {}
+  }
+}
+
+/** Take in the pull requests this computer's app kept merged, and keep each one a session names that is read merged from now on, until the answer is called. */
+async function keepMergedIn(app: AppContext): Promise<() => void> {
+  const kept = parseKept(await app.store.read(COMPUTER, MERGED_REQUESTS).catch(() => undefined))
+  return keepMerged(Object.values(kept), merged =>
+    app.store.save(COMPUTER, async files => ({
+      [MERGED_REQUESTS]: `${JSON.stringify({ ...parseKept(await files.read(MERGED_REQUESTS)), ...Object.fromEntries(merged.map(request => [request.url, request])) })}\n`,
+    })),
+  )
 }
 
 /** Where a run's commits are made, and go as its account: its project's repository, or a session's own folder, with the copies of its repos. */
@@ -160,6 +185,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const mergedSince = deps.mergedSince ?? ((dir: string, since: string) => mergedSinceOn(dir, since))
   const now = deps.now ?? Date.now
   let stopMerges: (() => void) | undefined
+  let stopKeeping: (() => void) | undefined
   // The app the module was started in, and whether it told every merge made while it was off: only then is the time it stops kept.
   let watching: { app: AppContext; caughtUp: boolean } | undefined
   /**
@@ -196,7 +222,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
       // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
       // is not, or every pull request the first listing finds merged would be told again.
       'app.lifecycle': {
-        started: app => {
+        started: async app => {
           const since = now()
           stopMerges?.()
           stopMerges = merges((dir, pullRequest) => {
@@ -204,10 +230,14 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           })
           watching = { app, caughtUp: false }
           void catchUp(app, since, watching).catch(() => {})
+          stopKeeping?.()
+          stopKeeping = await keepMergedIn(app)
         },
         stopping: async () => {
           stopMerges?.()
           stopMerges = undefined
+          stopKeeping?.()
+          stopKeeping = undefined
           const stopped = watching
           watching = undefined
           if (stopped?.caughtUp) await keepWatched(stopped.app, now()).catch(() => {})
@@ -251,6 +281,8 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
           // A read that lands after this answer (a push moved a branch) tells the lists itself.
           (deps.requestChecks ?? cachedChecks)(args.project.dir, undefined, { told: prs => args.pullRequestsRead?.(prs) }),
         ])
+        // The runs' requests older than the project's listing are read by their numbers, behind this answer: the lists are told once they are.
+        void (deps.namedRequests ?? readNamed)(runs.flatMap(run => [...(run.pr ? [run.pr] : []), ...(run.earlierPrs ?? [])].map(pr => pr.url)), { cwd: args.project.dir }, () => args.pullRequestsRead?.(requestsRead()))
         // A request a run just opened, which the listing does not have yet, is said as its page says it.
         const opened = await (deps.runRequests ?? runRequestsOpen)(args.project.dir, runs, open).catch((): OpenPr[] => [])
         const all = [...open, ...opened]

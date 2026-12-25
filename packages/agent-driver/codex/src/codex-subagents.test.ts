@@ -182,3 +182,15 @@ test("a sub agent's async question is its own message: never asked of the person
   assert.equal(io.written.length, written, 'nothing is asked of Codex')
   assert.equal(parser.result().question, undefined)
 })
+
+test('what the agent runs now is its commands under way and its sub agents at work: what a turn ended for the next message, or for a restart, cuts off', () => {
+  const { parser, push } = started()
+  assert.deepEqual(parser.running(), [])
+  push(item(MAIN, 'turn-1', { type: 'commandExecution', id: 'exec-1', command: "/bin/bash -lc 'pnpm test'", status: 'inProgress' }, false))
+  push(spawned)
+  push(item(SUB, 'sub-turn-1', { type: 'commandExecution', id: 'exec-2', command: "/bin/bash -lc 'ls'", status: 'inProgress' }, false))
+  assert.deepEqual(parser.running(), ["/bin/bash -lc 'pnpm test'", "/bin/bash -lc 'ls'", 'the sub agent review'])
+  push(item(SUB, 'sub-turn-1', { type: 'commandExecution', id: 'exec-2', command: "/bin/bash -lc 'ls'", status: 'completed', aggregatedOutput: '', exitCode: 0 }))
+  push(subDone)
+  assert.deepEqual(parser.running(), ["/bin/bash -lc 'pnpm test'"])
+})

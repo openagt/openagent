@@ -1,5 +1,5 @@
 // A fixture project as the E2E stories and the demo stand it up (see README.md): a real git repo
-// with an `origin`, with the tickets and queue plugins (and more for the demo) switched on once it
+// with an `origin`, with the tickets plugin (and more for the demo) switched on once it
 // is added (`FIXTURE_PLUGINS`). Its runs are the scripted host's (`fake-runs.ts`), so a Start goes
 // the whole production way offline.
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -8,8 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { projectDataDir, writeFileWhole, type Folders } from '@openagt/store-filesystem'
-import { TICKETS_DIR } from '@openagt/tickets'
-import { QUEUE_FILE } from '@openagt/queue'
+import { QUEUE_FILE, TICKETS_DIR } from '@openagt/tickets'
 
 /** The folder of a project's data its designs are in (`@openagt/designs`). */
 const DESIGNS_DIR = 'designs/'
@@ -18,7 +17,7 @@ const DESIGNS_DIR = 'designs/'
  * The plugins a fixture project has on, switched on as a person does in Settings › Plugins once the
  * project is added: what gives it their packages in the dashboard, their pages and cards.
  */
-export const FIXTURE_PLUGINS = ['tickets', 'queue'] as const
+export const FIXTURE_PLUGINS = ['tickets'] as const
 
 const exec = promisify(execFile)
 

@@ -425,20 +425,21 @@ test('a run\'s card says its name is being asked while it is, not once the ask e
 test('a run told how hard to think starts its agent that way and keeps it on its record', async () => {
   const repo = await testRepo()
   try {
-    const starts: (string | undefined)[] = []
+    const sessions: FakeDriverSession[] = []
     const driver: Driver = {
       id: 'claude-code',
       namingModel: 'haiku',
-      start: opts => {
-        starts.push(opts.effort)
-        return new FakeDriver({ respond: () => 'Done.' }).start(opts)
+      start: async opts => {
+        const session = await new FakeDriver({ respond: () => 'Done.' }).start(opts)
+        sessions.push(session)
+        return session
       },
     }
     const run = await runCommand(repo, { prompt: 'think about it', effort: 'high', driver, now: () => NOW, modules: testModules() })
     assert.equal(run.status, 'done')
     // The naming session is the agent's own small model and thinks as it does by default; the run's
     // own session is the one told.
-    assert.ok(starts.includes('high'))
+    assert.ok(sessions.some(session => session.sent.some(sent => sent.effort === 'high')))
     assert.equal((await findRun(repo, run.id))?.effort, 'high')
   } finally {
     await removeRepo(repo)

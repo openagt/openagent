@@ -163,8 +163,8 @@ export class ClaudeCodeSession implements DriverSession {
   private lastSessionId: string | undefined
   readonly log?: SessionLog
   private readonly startOpts: DriverStartOptions
-  /** {@link effortInForce}, read once for the session. */
-  private effort: Promise<(model: string) => string | undefined> | undefined
+  /** The effort Claude Code's settings name for a model, read once for the session ({@link effortInForce}). */
+  private saved: Promise<(model: string) => string | undefined> | undefined
   /** The Claude account the session is on, by name, when it runs on accounts: kept until its limit moves it on. */
   private readonly current: { account?: string } = {}
 
@@ -183,7 +183,7 @@ export class ClaudeCodeSession implements DriverSession {
   }
 
   async prompt(text: string, opts: DriverPromptOptions = {}): Promise<DriverTurn> {
-    const emit = withEffort(makeEmit(this.startOpts.onEvent, 'claude-code'), await this.effortInForce())
+    const emit = withEffort(makeEmit(this.startOpts.onEvent, 'claude-code'), await this.effortInForce(opts.effort))
     const env = this.config.env ?? process.env
     const accounts = this.config.accounts
     const turn = accounts
@@ -207,10 +207,10 @@ export class ClaudeCodeSession implements DriverSession {
     return finishTurn(this, turn, opts, emit)
   }
 
-  /** How hard a model thinks: the level picked, else the one Claude Code's settings name for it, read once for the session. */
-  private effortInForce(): Promise<(model: string) => string | undefined> {
-    const picked = this.startOpts.effort
-    return (this.effort ??= picked !== undefined ? Promise.resolve(() => picked) : claudeSaved({ cwd: this.cwd, home: homeOf(this.config.env), user: this.config.personal?.skills !== false }).then(saved => saved.effort))
+  /** How hard a model thinks: the level the prompt picked, else the one Claude Code's settings name for it, read once for the session. */
+  private effortInForce(picked: string | undefined): Promise<(model: string) => string | undefined> {
+    if (picked !== undefined) return Promise.resolve(() => picked)
+    return (this.saved ??= claudeSaved({ cwd: this.cwd, home: homeOf(this.config.env), user: this.config.personal?.skills !== false }).then(saved => saved.effort))
   }
 
   /**
@@ -228,7 +228,7 @@ export class ClaudeCodeSession implements DriverSession {
     const agent = (emitFn: (event: DriverEvent) => void): Promise<DriverTurn> =>
       runCliSession({
         bin: this.config.bin ?? 'claude',
-        args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), resumeId, sent.contextCap),
+        args: this.buildArgs(combineFraming(this.startOpts.system, sent.system), sent, resumeId),
         cwd: this.cwd,
         env: turnEnv,
         prompt: said,
@@ -240,7 +240,7 @@ export class ClaudeCodeSession implements DriverSession {
         parser: talking(parser, promptSent(said, sent), sent.images, this.log && sayLoaded),
         driver: 'claude-code',
         ...(this.startOpts.stop ? { stop: this.startOpts.stop } : {}),
-        ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent) } : {}),
+        ...(sent.inbox !== undefined ? { inbox: sent.inbox, steered: line => steeredMessage(line, sent), ...(sent.ownTurn ? { ownTurn: sent.ownTurn } : {}) } : {}),
       })
     // The id we captured may outlive what the CLI will resume (#778): its retention, a cleared
     // history, another machine. There is no way to ask first, so the turn tries, and a gone
@@ -258,7 +258,7 @@ export class ClaudeCodeSession implements DriverSession {
    * three quarters of a second to exit after it answered (measured), which nothing here waits on.
    * The process still exits on its own, and is reaped as every turn's is.
    */
-  ready(): ReadyPrompt {
+  ready(opts: Pick<DriverPromptOptions, 'model' | 'effort'> = {}): ReadyPrompt {
     return readyPrompt((words, stop) => {
       const env = this.config.env ?? process.env
       const first = this.config.accounts?.first(env)
@@ -278,7 +278,7 @@ export class ClaudeCodeSession implements DriverSession {
       }
       const turn = runCliSession({
         bin: this.config.bin ?? 'claude',
-        args: this.buildArgs(combineFraming(this.startOpts.system)),
+        args: this.buildArgs(combineFraming(this.startOpts.system), opts),
         cwd: this.cwd,
         env: this.envOf(first ? accountEnv(first, env) : env),
         prompt: '',
@@ -320,7 +320,8 @@ export class ClaudeCodeSession implements DriverSession {
     return agentEnv(this.startOpts.noTools ? { ...env, CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1' } : env, this.log)
   }
 
-  private buildArgs(system: string, resumeId?: string, cap?: number): string[] {
+  /** The `claude` command line of one prompt's process: on the prompt's model and effort, holding its cap of conversation. */
+  private buildArgs(system: string, sent: Pick<DriverPromptOptions, 'model' | 'effort' | 'contextCap'>, resumeId?: string): string[] {
     // `--include-partial-messages`: the reply also comes in pieces as it is written, before the whole message.
     // `--replay-user-messages`: a message handed over while the turn runs is repeated once the agent read it.
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages', '--replay-user-messages']
@@ -332,14 +333,16 @@ export class ClaudeCodeSession implements DriverSession {
     else if (system) args.push('--append-system-prompt', system)
     // Claude Code loads the skills of a folder it is given beside its own; its CLAUDE.md, it does not.
     if (this.startOpts.skillsFolder !== undefined) args.push('--add-dir', this.startOpts.skillsFolder)
-    if (this.startOpts.model) args.push('--model', this.startOpts.model)
+    // The model and the effort are the prompt's: a resumed conversation goes on with another as well as with its own.
+    if (sent.model) args.push('--model', sent.model)
     // How hard the model may think (`claude --effort <level>`); the one its settings name, else its own, when none is given.
-    if (this.startOpts.effort) args.push('--effort', this.startOpts.effort)
+    if (sent.effort) args.push('--effort', sent.effort)
     // How much conversation the session holds before Claude Code compacts it: its auto-compact
     // window (`claude --autocompact <tokens>`, at least 100k), each prompt's process told the cap
     // the prompt goes with, which a message can change. A model known to hold no more than that is
     // left to its own window.
-    const window = this.startOpts.model !== undefined ? contextWindowOf(this.startOpts.model) : undefined
+    const cap = sent.contextCap
+    const window = sent.model !== undefined ? contextWindowOf(sent.model) : undefined
     if (cap !== undefined && !(window !== undefined && window <= cap)) args.push('--autocompact', String(cap))
     // Nothing to do in the folder, so nothing to do it with: the CLI's built-in tools and the MCP
     // servers it would otherwise load are most of what such a turn sends, and a model with no tool

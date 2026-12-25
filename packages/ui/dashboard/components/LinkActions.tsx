@@ -9,7 +9,7 @@ import { Button, type ButtonProps, Tooltip, TooltipContent, TooltipTrigger } fro
 
 // The slot for the actions the installed modules offer on links (#1774 Q3). A page that shows
 // something as a link — a ticket, a plan to write — renders this beside it, and every module whose
-// package the link's project has puts its verb here: the queue module's "Add to queue", say. The
+// package the link's project has puts its verb here: the tickets module's "Add to queue", say. The
 // page names no module, the module names no ticket; the dashboard, which installed both, puts the
 // two together. A project without such a package shows nothing here at all.
 
