@@ -127,7 +127,7 @@ describe('HotTicketsCard', () => {
     expect(host.openAgent).toHaveBeenCalledWith('p1', 'run-3')
     const reads = host.call.mock.calls.length
     fireEvent.click(screen.getByRole('button', { name: 'Release' }))
-    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', 'left.md', '--force']))
+    await waitFor(() => expect(host.act).toHaveBeenCalledWith('p1', ['release', 'left.md', '--force'], 'tickets'))
     await waitFor(() => expect(host.call.mock.calls.length).toBeGreaterThan(reads))
   })
 

@@ -126,8 +126,8 @@ console.log(JSON.stringify({ args, cwd: process.cwd() }))`),
   }
 })
 
-test("the Queue's, Tickets', Automations' and Logs' packages read through their server parts", async () => {
-  for (const name of ['@openagt/queue', '@openagt/tickets', '@openagt/scheduled-agents', '@openagt/logs']) assert.match((await findBroughtModule(name))?.server ?? '', /server\.js$/, name)
+test("the Tickets', Automations' and Logs' packages read through their server parts", async () => {
+  for (const name of ['@openagt/tickets', '@openagt/scheduled-agents', '@openagt/logs']) assert.match((await findBroughtModule(name))?.server ?? '', /server\.js$/, name)
   // The distribution's own copy is only of the packages a project can have.
   assert.equal(await findBroughtModule('@openagt/agent-driver'), undefined)
   assert.equal(await findBroughtModule('left-pad'), undefined)

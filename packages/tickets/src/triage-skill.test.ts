@@ -24,24 +24,17 @@ async function whenCheck(word: string): Promise<string> {
 
 /** The tickets the row `word`'s check prints as due, by their paths, run through `sh` as the scheduler does, against these tickets and this queue. */
 async function due(word: string, tickets: object[], queue: string[] = []): Promise<string[]> {
-  return JSON.parse(await printed(word, tickets, queue)) as string[]
-}
-
-/** What the row `word`'s check prints, against these tickets and this queue; with no queue (`null`), on a PATH where Queue's command isn't, as where the Queue plugin is off. */
-async function printed(word: string, tickets: object[], queue: string[] | null): Promise<string> {
   const bin = await mkdtemp(join(tmpdir(), 'triage-when-'))
   try {
     await writeFile(join(bin, 'tickets.json'), JSON.stringify(tickets))
     await writeFile(join(bin, 'tickets'), `#!/bin/sh\n[ "$1" = list ] && cat '${join(bin, 'tickets.json')}' || exit 2\n`)
     await chmod(join(bin, 'tickets'), 0o755)
-    if (queue !== null) {
-      await writeFile(join(bin, 'queue.json'), JSON.stringify(queue))
-      await writeFile(join(bin, 'queue'), `#!/bin/sh\ncat '${join(bin, 'queue.json')}'\n`)
-      await chmod(join(bin, 'queue'), 0o755)
-    }
-    // Only the plugins' commands of `bin`, and the system's: not those of the OpenAgent running these tests.
+    await writeFile(join(bin, 'queue.json'), JSON.stringify(queue))
+    await writeFile(join(bin, 'queue'), `#!/bin/sh\ncat '${join(bin, 'queue.json')}'\n`)
+    await chmod(join(bin, 'queue'), 0o755)
+    // Only the commands of `bin`, and the system's: not those of the OpenAgent running these tests.
     const { stdout } = await promisify(execFile)('sh', ['-c', await whenCheck(word)], { env: { ...process.env, PATH: [bin, '/usr/local/bin', '/usr/bin', '/bin'].join(delimiter) } })
-    return stdout
+    return JSON.parse(stdout) as string[]
   } finally {
     await rm(bin, { recursive: true, force: true })
   }
@@ -73,11 +66,4 @@ test('settled work held, in review, waiting, outdated or queued already is not q
     planned('free.md', 3, 1),
   ]
   assert.deepEqual(await due('quick', tickets, ['[Queued](tickets/queued.md)']), ['tickets/free.md'])
-})
-
-test('with the Queue plugin off, neither row finds work: all it does is put tickets on the queue (#3003)', async () => {
-  const tickets = [planned('quick.md', 2, 2), planned('consensual.md', 3, 2)]
-  assert.equal(await printed('quick', tickets, null), '')
-  assert.equal(await printed('consensual', tickets, null), '')
-  assert.deepEqual(await due('quick', tickets), ['tickets/quick.md'], 'with it on, as before')
 })

@@ -110,32 +110,35 @@ test("a plugin switched on whose skills have scheduled rows has them switched on
   assert.equal(calls.length, 2)
 })
 
-test('a project added after a plugin was switched on for every project has the automations of that plugin on, and none of a plugin that is off', async () => {
+test('a project added after a plugin was switched on for every project has the automations of that plugin on, but one that starts off, and none of a plugin that is off', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'scheduler-added-'))
   const { of } = picksSettings
   try {
-    const plugin = async (name: string, skill: string) => {
-      const skillDir = join(dir, skill)
-      await mkdir(skillDir)
-      await writeFile(join(skillDir, 'SKILL.md'), `---\nname: ${skill}\nschedule:\n  every: 1d\n---\nDo the job.\n`)
-      return { module: { name, plugin: { scope: 'project' as const, label: name, about: name }, hooks: { 'run.skills': () => [{ name: skill, dir: skillDir }] } } }
+    const plugin = async (name: string, skills: Record<string, string>) => {
+      for (const [skill, row] of Object.entries(skills)) {
+        await mkdir(join(dir, skill))
+        await writeFile(join(dir, skill, 'SKILL.md'), `---\nname: ${skill}\nschedule:\n${row}---\nDo the job.\n`)
+      }
+      return { module: { name, plugin: { scope: 'project' as const, label: name, about: name }, hooks: { 'run.skills': () => Object.keys(skills).map(skill => ({ name: skill, dir: join(dir, skill) })) } } }
     }
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })
     const hooks = createHooks([
       { module: { name: 'store', hooks: { 'store.backend': memoryStore() } } },
       { module: { name: 'scheduled-agents', plugin: { scope: 'project', label: 'Automations', about: 'Automations' }, hooks: { 'app.lifecycle': lifecycle } } },
-      await plugin('github-auto-reply', 'reply'),
-      await plugin('tickets', 'triage'),
+      await plugin('github-auto-reply', { reply: '  every: 1d\n' }),
+      await plugin('tickets', { triage: '  every: 1d\n', 'work-queue': '  every: 1d\n  starts-off: true\n' }),
+      await plugin('logs', { report: '  every: 1d\n' }),
     ])
     picksSettings.of = async () => hooks.settings
     await hooks.setEnabled('scheduled-agents', true)
     await hooks.setEnabled('github-auto-reply', true)
+    await hooks.setEnabled('tickets', true)
     const added = project(join(dir, 'added'))
     await mkdir(added.dir)
     await hooks.projectAdded(added)
     const state = await readState(added.dir)
-    assert.deepEqual(Object.keys(state.switches ?? {}), ['reply'])
+    assert.deepEqual(Object.keys(state.switches ?? {}), ['reply', 'triage'])
     assert.deepEqual(switchedOnBy(state, 'reply'), { plugin: 'github-auto-reply' })
     assert.ok(started.includes(added.dir))
   } finally {

@@ -13,8 +13,7 @@ import { priorityTone } from './lib/ticket-priority.js'
 // through the server part as the page reads them (the list an agent reads), with each claim's
 // holder matched to the project's runs the dashboard knows. A row opens the ticket's own page; a
 // claim opens the run holding it; beside every row sit the actions the installed modules offer on
-// a ticket as a link ("Add to queue" where the project has a queue package), so the card names no
-// queue and still leads to one.
+// a ticket as a link, this package's own "Add to queue" among them.
 
 /** The card's lanes: a claim, told apart by how its run stands ({@link claimState}), and the card's other two. */
 type CardLane = ClaimState | Exclude<HotLane, 'claimed'>

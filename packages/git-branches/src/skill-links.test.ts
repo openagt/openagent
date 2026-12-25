@@ -167,7 +167,7 @@ test('a link of the package\'s that points at an install that is gone is made ag
   }
 })
 
-test("a module's skill is linked as its folder alone; one that teaches a command, with its package and that command; a package with no such command, without it", async () => {
+test("a module's skill is linked as its folder alone; one that teaches a command, with the package it is in and that command; a package with no such command, without it", async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'skill-link-')))
   try {
     const dir = join(base, 'ask')
@@ -177,6 +177,10 @@ test("a module's skill is linked as its folder alone; one that teaches a command
     assert.deepEqual(await skillLink({ name: 'ask', dir }), { name: 'ask', dir })
     assert.deepEqual(await skillLink({ name: 'ask', dir, command: 'nothing' }), { name: 'ask', dir })
     assert.deepEqual(await skillLink({ name: 'ask', dir: pathToFileURL(`${dir}/`), command: 'ask' }), { name: 'ask', dir, package: { name: '@openagt/ask', dir, bins: { ask: join(dir, 'bin', 'ask') } } })
+    // A package's second skill, in a folder of its own.
+    const second = join(dir, 'skills', 'second')
+    await mkdir(second, { recursive: true })
+    assert.deepEqual(await skillLink({ name: 'second', dir: second, command: 'ask' }), { name: 'second', dir: second, package: { name: '@openagt/ask', dir, bins: { ask: join(dir, 'bin', 'ask') } } })
   } finally {
     await rm(base, { recursive: true, force: true })
   }

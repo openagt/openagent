@@ -1,11 +1,13 @@
 /**
  * The names everything in the package hangs off, and the small pure rules that link a ticket to
- * the agent queue (the `queue` skill's file, which this package never reads or writes) and to the
- * issue it tracks. No node imports, so browser-side code can name them too.
+ * the agent queue and to the issue it tracks. No node imports, so browser-side code can name them too.
  *
  * Where the tickets are is not named here: `@openagt/store-filesystem` knows the project's data directory,
  * in the person's own folder.
  */
+
+/** The agent queue: `TODO_AGENTS.md` at the root of the project's data. */
+export const QUEUE_FILE = 'TODO_AGENTS.md'
 
 /**
  * The directory of the project's data that holds the tickets — `tickets/<DATE>_<SLUG>.md`, their `.plan.md`,

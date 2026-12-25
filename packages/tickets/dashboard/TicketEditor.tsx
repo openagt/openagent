@@ -69,7 +69,7 @@ export function TicketEditor({
         name = newTicketFile(title, today(), new Set(listed.tickets.map(ticket => ticket.file)))
       }
       const content = writeTicketFile({ priority: priority.trim(), topics: topicsIn(topics), waiting, title, body, kept: initial.kept })
-      const result = await host.act(projectId, ['put', name], undefined, content)
+      const result = await host.act(projectId, ['put', name], 'tickets', content)
       if (!result.ok) throw new Error(result.error)
       const refused = refusal(result.output)
       if (refused) throw new Error(refused)

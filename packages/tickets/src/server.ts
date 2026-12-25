@@ -24,3 +24,5 @@ export const show = read(async (host, input: { file: string }): Promise<ShownTic
 
 /** When the tickets last caught up with the issue tracker: what `meta` prints. */
 export const meta = read(async (host): Promise<TicketsMeta> => readTicketsMeta(TICKETS_DIR, await reader(host)))
+
+export { queueEntries, queueTaker } from './queue/server.js'

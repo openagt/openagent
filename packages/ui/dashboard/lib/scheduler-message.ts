@@ -7,7 +7,7 @@ import { fromScheduler } from './who-acted.js'
 // its own card: a comment, a red check, an issue that changed, the queue's entry a session works. The text is the scheduler's
 // opening sentence (`scheduled-agents`' `check.ts`), then what the automation's shell line printed, its output, which only the
 // module whose automation it is shows as cards (`chat.promptCards`): github-auto-reply's `reply`, Tickets'
-// `update-tickets`, Queue's `work-queue`. An output no module shows as cards is shown as it was sent, but a JSON list of texts, which any automation's check may print (a person's own):
+// `update-tickets` and `work-queue`. An output no module shows as cards is shown as it was sent, but a JSON list of texts, which any automation's check may print (a person's own):
 // the chat says it is a list, then each entry.
 
 /** A module that shows its automations' prompts as cards (`chat.promptCards`). */

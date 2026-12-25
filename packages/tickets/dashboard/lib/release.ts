@@ -8,7 +8,7 @@ import { ticketsChanged } from './list.js'
  * before it is the next read's answer.
  */
 export async function releaseClaim(host: ModuleHost, projectId: string, file: string): Promise<{ ok: true } | { ok: false; error: string }> {
-  const result = await host.act(projectId, ['release', file, '--force'])
+  const result = await host.act(projectId, ['release', file, '--force'], 'tickets')
   ticketsChanged(projectId)
   if (!result.ok) return result
   const answer = result.output as { ok?: unknown; reason?: unknown } | null

@@ -72,11 +72,11 @@ const DISTRIBUTION: DashboardDistribution = [
   { package: '@openagt/ask', on: true },
   // logs: the sidebar's list of sessions and the Logs page, and the agents' look back at earlier runs.
   { package: '@openagt/logs', on: true },
+  // tickets: the tickets and the agent queue they are worked from, with the Tickets and Queue pages.
   { package: '@openagt/tickets' },
   // designs, in beta: the mocks and designs agents make, kept in the project's data on this
   // computer, with the Designs page and a Designs tab beside a session.
   { package: '@openagt/designs' },
-  { package: '@openagt/queue' },
   { package: '@openagt/browser' },
   { package: '@openagt/scheduled-agents' },
   { package: '@openagt/discord' },

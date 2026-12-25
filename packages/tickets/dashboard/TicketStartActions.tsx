@@ -6,8 +6,8 @@ import { planLink, planTicketPrompt, ticketLink, ticketRunName, workOnTicketProm
 /**
  * A ticket's next step, now or later, wherever the ticket is shown: with no plan yet, its plan is
  * written now or queued; with one, the work is started now or queued. "Now" starts an agent;
- * "later" hands the same ask to the installed modules' link actions — "Add to queue" when the
- * project has a queue package — and offers nothing without one. On the page its press says what it
+ * "later" hands the same ask to the installed modules' link actions, this package's own "Add to
+ * queue" among them. On the page its press says what it
  * queues after the module's own verb, as the selection's do: "Add to queue: plan", "Add to queue: work". One button, the step now, the rest
  * in its menu, so a ticket's actions never crowd it; shorter words on the list's dense rows
  * (`compact`). A ticket no agent is handed now (in review, waiting, claimed) is not offered this: its

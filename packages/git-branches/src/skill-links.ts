@@ -48,17 +48,23 @@ export interface SkillLink {
 
 /**
  * A module's skill (`run.skills`), as it is linked: its folder, and, for one that teaches a
- * command, its package with that command, which the agent is given on its PATH (`command-link.ts`).
- * One whose package has no such command is linked without it.
+ * command, the package it is in with that command, which the agent is given on its PATH
+ * (`command-link.ts`). One whose package has no such command is linked without it.
  */
 export async function skillLink(skill: RunSkill): Promise<SkillLink> {
   const given = resolve(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir))
   const dir = await realpath(given).catch(() => given)
   if (skill.command === undefined) return { name: skill.name, dir }
+  const pkg = await packageOf(dir)
+  const bin = pkg && packageBins(pkg.name, pkg.bin, pkg.dir)[skill.command]
+  return bin === undefined ? { name: skill.name, dir } : { name: skill.name, dir, package: { name: pkg!.name, dir: pkg!.dir, bins: { [skill.command]: bin } } }
+}
+
+/** The package `dir` is in: the nearest folder up from it, itself first, whose `package.json` names one. */
+async function packageOf(dir: string): Promise<{ name: string; bin: unknown; dir: string } | undefined> {
   const manifest = await readManifest(join(dir, 'package.json'))
-  const name = typeof manifest?.name === 'string' ? manifest.name : undefined
-  const bin = name !== undefined ? packageBins(name, manifest?.bin, dir)[skill.command] : undefined
-  return name === undefined || bin === undefined ? { name: skill.name, dir } : { name: skill.name, dir, package: { name, dir, bins: { [skill.command]: bin } } }
+  if (typeof manifest?.name === 'string') return { name: manifest.name, bin: manifest.bin, dir }
+  return dirname(dir) === dir ? undefined : packageOf(dirname(dir))
 }
 
 /**

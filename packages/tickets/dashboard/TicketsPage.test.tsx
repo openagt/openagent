@@ -16,7 +16,7 @@ let groups: Group[] = []
 let host: FakeHost
 const onAllTickets = { mockResolvedValue: (value: Group[]) => (groups = value) }
 
-// The one link action an installed module offers here (#1774): a queue package's "Add to queue",
+// The one link action offered here (#1774): this package's own "Add to queue",
 // present in every project of these stories. Its `run` is the spy the selection's adds are read by:
 // one call per project, the links in the shown order.
 const addToQueue = vi.fn()

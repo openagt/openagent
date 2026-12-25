@@ -15,7 +15,7 @@ export interface SchedulersDeps {
   log: (line: string) => void
   /** How often the projects are looked at again. */
   everyMs: number
-  /** Switch on, at `now`, the scheduled rows of the plugin `plugin`'s skills in `project`; answers their names. */
+  /** Switch on, at `now`, the scheduled rows of the plugin `plugin`'s skills in `project`, but those that start off; answers their names. */
   switchOnRows: (project: ProjectRef, plugin: string, now: Date, app: AppContext) => Promise<string[]>
 }
 
@@ -76,7 +76,7 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
       await startIn(project.dir)
     },
     // A plugin whose skills have scheduled rows (GitHub replies' /reply) was switched on, or is on in a project just
-    // added: its rows come on, and the project's scheduler is started now, not at the next look, so its checks run.
+    // added: its rows come on, but those that start off (`starts-off`), and the project's scheduler is started now, not at the next look, so its checks run.
     // One switch is enough, for the projects added later too.
     async pluginSwitchedOn(name, project, app) {
       for (const one of project ? [project] : await app.projects()) {
@@ -102,13 +102,13 @@ export function schedulersLifecycle(deps: Partial<SchedulersDeps> = {}): AppLife
   }
 }
 
-/** Switch on the scheduled rows of the plugin `plugin`'s skills in `project`, each as a person's switch does; answers their names. */
+/** Switch on the scheduled rows of the plugin `plugin`'s skills in `project`, but those that start off, each as a person's switch does; answers their names. */
 async function switchOnPluginRows(project: ProjectRef, plugin: string, now: Date, app: AppContext): Promise<string[]> {
   const [{ skillSchedule }, { updateState, withSwitchedOn }, { RUN_SKILLS_DIR }] = await Promise.all([import('./schedule.js'), import('./state.js'), import('./names.js')])
   const names: string[] = []
   for (const skill of (await app.skills({ project, options: {} })).filter(one => one.module === plugin)) {
     const md = await readFile(join(typeof skill.dir === 'string' ? skill.dir : fileURLToPath(skill.dir), 'SKILL.md'), 'utf8').catch(() => undefined)
-    if (md !== undefined) names.push(...skillSchedule(skill.name, md, RUN_SKILLS_DIR).commands.map(command => command.name))
+    if (md !== undefined) names.push(...skillSchedule(skill.name, md, RUN_SKILLS_DIR).commands.filter(command => !command.startsOff).map(command => command.name))
   }
   if (names.length > 0) await updateState(project.dir, state => names.reduce((next, name) => withSwitchedOn(next, name, now, { plugin }), state))
   return names
