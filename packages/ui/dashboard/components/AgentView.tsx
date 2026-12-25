@@ -199,7 +199,7 @@ export function AgentView({
   // The agent works, or is about to: on a message just sent, or as its feed shows before the
   // agents poll does.
   const going = feedLive || shownSending !== undefined
-  // Whether this agent kept its checkout (#737), as its host finds it: a failed/stopped run does, a
+  // Whether this agent kept its checkout (#737), as its host says it: a failed/stopped run does, a
   // clean one had it removed when it finished. Its menu opens that folder. Read again as the run
   // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
   // ended run's is shown (a read then was asked again the moment the runs came in).

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { gitBlob, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
+import { changedNothing, gitBlob, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 import type { MergeLookup, RpcHost } from '@openagt/hooks/rpc'
 import { listCommitFiles, listFiles } from './list.js'
@@ -61,22 +61,21 @@ async function defaultBranch(ask: (args: string[]) => Promise<string>): Promise<
 /**
  * Where the run `agentId` of the project the host reads has its files: its checkout, else its
  * recorded branch (local, then origin's copy), else the commit its recorded pull request merged
- * as, else the commit its record kept when it was landed, else, for a run the host says changed
+ * as, else the commit its record kept when it was landed, else, for a run that changed
  * nothing, the default branch, else gone.
  */
-export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'run' | 'mergeCommit'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
+export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'runs' | 'mergeCommit'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentFilesAt> {
   const root = host.root
   const ask = asker(git, root)
-  const run = await host.run(agentId).catch(() => undefined)
+  const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
   // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
   // source, and the run is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = run?.checkout !== undefined && !existsSync(run.checkout)
   if (run?.checkout && !reclaimed) return { source: 'checkout', path: run.checkout }
   // Nothing known of the run yet: it is starting. A run writes its record, then makes its checkout
   // from origin's default branch, seconds after the page that started it opened: those are its files.
-  const record = run?.record
-  if (!record) return reclaimed ? { source: 'pending' } : starting(ask, root, git, undefined)
-  const branch = record.branch
+  if (!run) return starting(ask, root, git, undefined)
+  const branch = run.branch
 
   if (branch !== undefined) {
     for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
@@ -84,17 +83,18 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'run' | 'me
       if (tip) return { source: 'branch', branch, ref: tip }
     }
   }
-  if (record.pr && branch !== undefined) {
-    const lookup = await host.mergeCommit(branch, record.pr.number).catch((): MergeLookup => ({ pending: false }))
+  if (run.pr && branch !== undefined) {
+    const lookup = await host.mergeCommit(branch, run.pr.number).catch((): MergeLookup => ({ pending: false }))
     if (lookup.pending) return { source: 'pending' }
     const ref = lookup.commit ? await commitOf(ask, lookup.commit) : undefined
-    if (ref) return { source: 'merge', number: record.pr.number, ref }
+    if (ref) return { source: 'merge', number: run.pr.number, ref }
   }
   // Landed: its branch went once its work was merged into its main agent's, and its record kept the last commit.
-  const landed = record.landed !== undefined ? await commitOf(ask, record.landed) : undefined
+  const kept = run.facts?.['git-branches']?.landed
+  const landed = kept !== undefined ? await commitOf(ask, kept) : undefined
   if (landed) return { source: 'landed', ref: landed }
   // Its branch is gone and nothing else holds its work: the one rule for a run that changed nothing.
-  if (run.changedNothing) {
+  if (changedNothing(run, thisHost)) {
     const main = await defaultBranch(ask)
     const ref = main && (await commitOf(ask, main))
     if (ref) return { source: 'unchanged', ref }
@@ -102,7 +102,7 @@ export async function resolveAgentFiles(host: Pick<RpcHost, 'root' | 'run' | 'me
   // Recorded running, with no checkout and no branch here yet: still starting, not gone. Here, its
   // checkout is being made from the branch its record names, or origin's default branch; elsewhere,
   // its branch is not here yet.
-  if (record.status === 'running') return record.host === thisHost && !reclaimed ? starting(ask, root, git, record.base) : { source: 'pending' }
+  if (run.status === 'working') return run.computer === thisHost && !reclaimed ? starting(ask, root, git, run.base) : { source: 'pending' }
   return { source: 'gone' }
 }
 

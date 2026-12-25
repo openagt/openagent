@@ -3,8 +3,8 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { START_FROM, type AppContext, type ProjectRef, type RunContext, type RunFound } from '@openagt/hooks'
-import { fakeRun, rpcHost } from '@openagt/hooks/testing'
+import { START_FROM, type AppContext, type ProjectRef, type RunContext } from '@openagt/hooks'
+import { fakeRun, rpcHost, runSummary } from '@openagt/hooks/testing'
 import { nodeGitRunner } from './git.js'
 import { runCli } from './index.js'
 import { dropInFolder, isInFolder, leaveFolder, openInFolder, workingInFolder } from './in-folder.js'
@@ -100,13 +100,13 @@ test("whatever removes a run removes its own folder alone: the project's folder 
   try {
     await openInFolder(p.dir, ID, git)
     const before = await stateOf(p.dir)
-    const host = rpcHost({ root: p.dir, run: async () => ({ record: { status: 'done', options: IN_FOLDER } }) as unknown as RunFound })
+    const host = rpcHost({ root: p.dir, runs: async () => [runSummary({ options: IN_FOLDER })] })
     assert.equal((await discard(host, { agentId: ID })).ok, false)
     assert.deepEqual(await checkout(host, { agentId: ID }), { kept: false }, 'no checkout to remove')
     await removeCheckout(host, { agentId: ID })
     assert.deepEqual(await stateOf(p.dir), before)
     // A record that does not say where the run worked: git in its own folder would act on the project's.
-    const unsaid = rpcHost({ root: p.dir, run: async () => ({ record: { status: 'done' } }) as unknown as RunFound })
+    const unsaid = rpcHost({ root: p.dir, runs: async () => [runSummary()] })
     assert.deepEqual(await discard(unsaid, { agentId: ID }), { ok: false, error: 'This session has no checkout left to discard changes in.' })
     assert.deepEqual(await stateOf(p.dir), before)
     // The command's own removals.
@@ -162,7 +162,7 @@ test("what a run in the project's folder leaves to do is what it changed there a
   const p = await busyProject()
   try {
     const said: unknown[] = []
-    const host = rpcHost({ root: p.dir, run: async () => ({ checkout: p.dir, record: { status: 'done', options: IN_FOLDER } }) as unknown as RunFound, say: async (_id: string, line: unknown) => void said.push(line) })
+    const host = rpcHost({ root: p.dir, runs: async () => [runSummary({ checkout: p.dir, options: IN_FOLDER })], say: async (_id: string, line: unknown) => void said.push(line) })
     const pending = async () => (await handoff(host, { agentId: ID }))?.pendingFiles
 
     // A leg that changed nothing: the person's changes are theirs.

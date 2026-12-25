@@ -43,14 +43,14 @@ export const run = read(async (host: RpcHost, input: { agentId: string; repo?: s
       const [from, to] = await Promise.all([defaultBranchName(at.path), checkoutBranch(at.path)])
       return { ...changes, ...(from ? { from } : {}), ...(to ? { to } : {}) }
     }
-    const [found, at] = await Promise.all([host.run(agentId).catch(() => undefined), resolveAgentWork(host, agentId)])
+    const [found, at] = await Promise.all([host.runs({ ids: [agentId] }).then(([run]) => run, () => undefined), resolveAgentWork(host, agentId)])
     const changes = await readAgentChanges(host.root, at)
     if (!('changes' in changes)) return changes
     // The project's own folder is shown against its last commit, so between no two branches.
     if (changes.source === 'folder') return changes
     const [from, to] = await Promise.all([
-      found?.record?.base ?? defaultBranchName(host.root),
-      found?.record?.branch ?? (at.source === 'checkout' ? checkoutBranch(at.path) : at.source === 'branch' ? at.branch : undefined),
+      found?.base?.replace(/^origin\//, '') ?? defaultBranchName(host.root),
+      found?.branch ?? (at.source === 'checkout' ? checkoutBranch(at.path) : at.source === 'branch' ? at.branch : undefined),
     ])
     return { ...changes, ...(from ? { from } : {}), ...(to ? { to } : {}) }
   } catch {
@@ -86,7 +86,7 @@ export const diff = read(async (host: RpcHost, input: { path: string; agentId?: 
  */
 export const counts = read(async (host: RpcHost, input: { agentId: string }): Promise<FileChange[]> => {
   const agentId = text(input.agentId)
-  const checkout = agentId !== undefined ? (await host.run(agentId).catch(() => undefined))?.checkout : undefined
+  const checkout = agentId !== undefined ? (await host.runs({ ids: [agentId] }).catch(() => []))[0]?.checkout : undefined
   if (!checkout) return []
   return readFileChanges(checkout, await readFileStatuses(checkout)).catch(() => [])
 })

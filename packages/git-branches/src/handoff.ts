@@ -1,7 +1,8 @@
 import { readdir, stat } from 'node:fs/promises'
+import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { type GitRunner, type RunFound, sessionsHome, spellingOfRemote } from '@openagt/hooks'
+import { type GitRunner, type RunSummary, sessionsHome, spellingOfRemote } from '@openagt/hooks'
 import { sessionFolder } from './sessions.js'
 import { parsePorcelain, readBranchStates } from './branch-state.js'
 import { copyStart } from './session-folder.js'
@@ -133,22 +134,32 @@ async function isRepository(dir: string): Promise<boolean> {
 }
 
 /**
- * Where the session's work is, in the project at `root` (`run` as its host found it), or in its copy
+ * Whether a run changed nothing: it ended on this computer (`here`) with no pull request and nothing
+ * landed, so a branch it no longer has held nothing (#1850): its tool deletes a branch with its
+ * checkout only when the branch holds nothing.
+ */
+export function changedNothing(run: RunSummary, here: string = hostname()): boolean {
+  const ended = run.status === 'done' || run.status === 'failed' || run.status === 'stopped'
+  return ended && run.computer === here && !run.pr && run.facts?.['git-branches']?.landed === undefined
+}
+
+/**
+ * Where the session's work is, in the project at `root` (`run` as its host lists it), or in its copy
  * `repo`: the copy's folder, on the branch the copy is on now (its agent renames it), measured from
  * the commit the copy was made at. What the run's record says is the project's own. Nothing for a
  * name that is no copy of this session's, or a copy on no branch.
  */
-export async function workAt(root: string, agentId: string, run: RunFound | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
-  const setAside = run?.record?.setAside?.length ? { setAside: run.record.setAside } : {}
+export async function workAt(root: string, agentId: string, run: RunSummary | undefined, repo: string | undefined, deps: { home?: string; git?: GitRunner } = {}): Promise<WorkAt | undefined> {
+  const facts = run?.facts?.['git-branches']
+  const setAside = facts?.setAside?.length ? { setAside: facts.setAside } : {}
   if (repo === undefined) {
-    const record = run?.record
     return {
       ...setAside,
       cwd: root,
-      ...(record?.branch !== undefined ? { branch: record.branch } : {}),
-      ...(record?.baseCommit !== undefined ? { from: record.baseCommit } : {}),
-      ...(record?.landed !== undefined ? { landed: record.landed } : {}),
-      changedNothing: run?.changedNothing === true,
+      ...(run?.branch !== undefined ? { branch: run.branch } : {}),
+      ...(facts?.baseCommit !== undefined ? { from: facts.baseCommit } : {}),
+      ...(facts?.landed !== undefined ? { landed: facts.landed } : {}),
+      changedNothing: run !== undefined && changedNothing(run),
     }
   }
   if (!isCopyName(repo)) return undefined

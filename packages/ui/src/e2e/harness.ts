@@ -200,7 +200,7 @@ export async function makeWorld(): Promise<StoryWorld> {
     },
 
     async waitRetired(project, agentId, timeoutMs = 30_000) {
-      // Through the product's own read of the run's checkout, as its host finds it: what a story
+      // Through the product's own read of the run's checkout, as its host says it: what a story
       // asserts or acts on next reads the same, so "retired" means gone from there.
       await waitFor(
         async () => ((await onRunCheckout(project.id, agentId)) === null ? true : undefined),

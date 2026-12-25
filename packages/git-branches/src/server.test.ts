@@ -2,11 +2,11 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { START_FROM } from '@openagt/hooks'
-import { computerRpcHost, rpcHost } from '@openagt/hooks/testing'
-import type { PushedAs } from '@openagt/hooks'
+import { computerRpcHost, rpcHost, runSummary } from '@openagt/hooks/testing'
+import type { PushedAs, RunStatus, RunSummary } from '@openagt/hooks'
 import { agentBranchName } from './branch-names.js'
 import { checkout, commit, committing, discard, handoff, merge, pickStart, push, removeCheckout, setAside, startBranches, startedFrom, startPlaces, worktree } from './server.js'
 import { addWorktree } from './worktree.js'
@@ -106,11 +106,11 @@ async function keptCheckout(): Promise<{ dir: string; worktree: string; branch: 
   return { dir, worktree: path, branch }
 }
 
-const ENDED = { record: { status: 'done' }, changedNothing: false }
+const ENDED = async () => [runSummary({ id: 'run1' })]
 
 test('Remove worktree keeps a checkout holding uncommitted work, and says so; one whose agent committed goes, its branch kept, nothing pushed (#982)', async () => {
   const at = await keptCheckout()
-  const host = rpcHost({ root: at.dir, run: async () => ENDED })
+  const host = rpcHost({ root: at.dir, runs: ENDED })
   try {
     assert.equal((await checkout(host, { agentId: 'run1' })).kept, true)
     const kept = await removeCheckout(host, { agentId: 'run1' })
@@ -133,7 +133,7 @@ test('Remove worktree keeps a checkout holding uncommitted work, and says so; on
 test('the presses refuse a run still going, an id that is no run, and a run with no checkout, touching nothing', async () => {
   const at = await keptCheckout()
   try {
-    const going = rpcHost({ root: at.dir, run: async () => ({ record: { status: 'running' }, changedNothing: false }) })
+    const going = rpcHost({ root: at.dir, runs: async () => [runSummary({ status: 'working' })] })
     for (const press of [removeCheckout, discard, merge]) {
       const refused = await press(going, { agentId: 'run1' })
       assert.equal(refused.ok, false)
@@ -141,7 +141,7 @@ test('the presses refuse a run still going, an id that is no run, and a run with
     }
     assert.equal((await checkout(going, { agentId: 'run1' })).kept, false)
     assert.match(await readFile(join(at.worktree, 'index.html'), 'utf8'), /Welcome!/, 'the worktree is untouched')
-    const host = rpcHost({ root: at.dir, run: async () => ENDED })
+    const host = rpcHost({ root: at.dir, runs: ENDED })
     for (const press of [removeCheckout, discard, merge]) assert.deepEqual(await press(host, { agentId: '../../etc' }), { ok: false, error: 'Unknown session.' })
     const none = await removeCheckout(host, { agentId: 'nosuchrun' })
     assert.match(none.ok === false ? none.error : '', /no checkout for agent nosuchrun/)
@@ -152,7 +152,7 @@ test('the presses refuse a run still going, an id that is no run, and a run with
 
 test('Discard puts the changed files back as the branch has them and deletes the new ones; the branch and its commits stay', async () => {
   const at = await keptCheckout()
-  const host = rpcHost({ root: at.dir, run: async () => ENDED })
+  const host = rpcHost({ root: at.dir, runs: ENDED })
   try {
     await writeFile(join(at.worktree, 'new.txt'), 'new\n')
     assert.deepEqual(await discard(host, { agentId: 'run1' }), { ok: true, said: 'Discarded the uncommitted changes.' })
@@ -174,7 +174,7 @@ test('Discard of commits never pushed keeps them all and writes their last one o
     let kept: string[] = []
     const host = rpcHost({
       root: at.dir,
-      run: async () => ({ record: { status: 'done', branch: at.branch, ...(kept.length > 0 ? { setAside: kept } : {}) }, changedNothing: false }),
+      runs: async () => [runSummary({ branch: at.branch, facts: { 'git-branches': { setAside: kept } } })],
       record: async (_id, facts) => {
         recorded.push(facts)
         kept = facts['git-branches']?.setAside ?? kept
@@ -206,9 +206,9 @@ test('Discard is refused for a run still going, and for one with no commits of i
   const at = await keptCheckout()
   const recorded: unknown[] = []
   try {
-    const going = rpcHost({ root: at.dir, run: async () => ({ record: { status: 'running', branch: at.branch }, changedNothing: false }), record: async (_id, facts) => void recorded.push(facts) })
+    const going = rpcHost({ root: at.dir, runs: async () => [runSummary({ status: 'working', branch: at.branch })], record: async (_id, facts) => void recorded.push(facts) })
     assert.deepEqual(await setAside(going, { agentId: 'run1' }), { ok: false, error: 'That session is still going; stop it first.' })
-    const empty = rpcHost({ root: at.dir, run: async () => ({ record: { status: 'done', branch: at.branch }, changedNothing: false }), record: async (_id, facts) => void recorded.push(facts) })
+    const empty = rpcHost({ root: at.dir, runs: async () => [runSummary({ branch: at.branch })], record: async (_id, facts) => void recorded.push(facts) })
     assert.deepEqual(await setAside(empty, { agentId: 'run1' }), { ok: false, error: 'This session has no commits to discard.' })
     assert.deepEqual(recorded, [])
   } finally {
@@ -227,7 +227,7 @@ test('Merge on a project with no remote says what it merged into, so the bar say
     await writeFile(join(path, 'index.html'), '<h1>Welcome!</h1>\n')
     git(path, 'commit', '-q', '-am', 'work')
     const recorded: unknown[] = []
-    const host = rpcHost({ root: dir, run: async () => ({ record: { status: 'done', branch }, changedNothing: false }), record: async (_id, facts) => void recorded.push(facts) })
+    const host = rpcHost({ root: dir, runs: async () => [runSummary({ branch })], record: async (_id, facts) => void recorded.push(facts) })
     assert.deepEqual(await merge(host, { agentId: 'run1' }), { ok: true, said: 'Merged into main.' })
     assert.match(git(dir, 'show', 'main:index.html'), /Welcome!/)
   } finally {
@@ -238,7 +238,8 @@ test('Merge on a project with no remote says what it merged into, so the bar say
 test("a session says the branch it started from as its record vouches for it, and the one it works on", async () => {
   const dir = await folder('git-branches-started-')
   const origin = await folder('git-branches-started-origin-')
-  const said = (record: Record<string, string>) => startedFrom(rpcHost({ root: dir, run: async () => ({ record, changedNothing: false }) }), { agentId: 'run1' })
+  const said = ({ baseCommit, ...run }: Partial<RunSummary> & { baseCommit?: string }) =>
+    startedFrom(rpcHost({ root: dir, runs: async () => [runSummary({ ...run, ...(baseCommit !== undefined ? { facts: { 'git-branches': { baseCommit } } } : {}) })] }), { agentId: 'run1' })
   try {
     git(origin, 'init', '-q', '--bare', '-b', 'trunk')
     git(dir, 'init', '-q', '-b', 'trunk')
@@ -249,7 +250,7 @@ test("a session says the branch it started from as its record vouches for it, an
     git(dir, 'remote', 'set-head', 'origin', 'trunk')
     // Told one, by its name, or origin's copy of one: the name on its record, whatever origin's default is.
     assert.deepEqual(await said({ base: 'feature/x', baseCommit: 'abc', branch: 'agent-fix' }), { from: 'feature/x', on: 'agent-fix' })
-    assert.deepEqual(await said({ base: 'refs/remotes/origin/feature/x' }), { from: 'feature/x' })
+    assert.deepEqual(await said({ base: 'origin/feature/x' }), { from: 'feature/x' })
     // It made its own branch and was told none: origin's default branch, by the name it has in the clone; not the branch the folder is on.
     git(dir, 'checkout', '-q', '-b', 'mine')
     assert.deepEqual(await said({ baseCommit: 'abc', branch: 'agent-fix' }), { from: 'trunk', on: 'agent-fix' })
@@ -263,35 +264,35 @@ test("a session says the branch it started from as its record vouches for it, an
 })
 
 test('Commit asks the run, and the bar says it is committing while the run works on that ask; once the run is seen ended the ask is forgotten', async () => {
-  let status = 'done'
+  let status: RunStatus = 'done'
   const said: string[] = []
-  const host = rpcHost({ root: tmpdir(), run: async () => ({ record: { status }, changedNothing: false }), say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
+  const host = rpcHost({ root: tmpdir(), runs: async () => [runSummary({ status })], say: async (_id, line) => void said.push(line.kind === 'message' ? line.text : '') })
   assert.equal(await committing(host, { agentId: 'run1' }), false, 'nothing asked: nothing said')
   assert.deepEqual(await commit(host, { agentId: 'run1' }), { ok: true })
   assert.deepEqual(said, ['Commit your work.'])
-  status = 'running'
+  status = 'working'
   assert.equal(await committing(host, { agentId: 'run1' }), true)
   assert.equal(await committing(host, { agentId: 'run2' }), false, 'another run was not asked')
   status = 'done'
   assert.equal(await committing(host, { agentId: 'run1' }), false)
-  status = 'running'
+  status = 'working'
   assert.equal(await committing(host, { agentId: 'run1' }), false, 'a later turn of the run is no commit asked')
 })
 
 test("where a run works: its checkout, its branch and whether it holds uncommitted changes; with no checkout git can read, the branch its record names, never the project's own", async () => {
   const at = await keptCheckout()
-  const found = { checkout: at.worktree, record: { status: 'running', branch: 'agent-recorded' }, changedNothing: false }
+  const found = async () => [runSummary({ status: 'working', checkout: at.worktree, branch: 'agent-recorded' })]
   try {
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, run: async () => found }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: true }, branch: at.branch })
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: true }, branch: at.branch })
     git(at.worktree, 'add', '-A')
     git(at.worktree, 'commit', '-q', '-m', 'work')
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, run: async () => found }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: false }, branch: at.branch })
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: 'run1' }), { checkout: { path: at.worktree, dirty: false }, branch: at.branch })
     // A checkout being removed: its folder is there, its `.git` is not, and git would read the project's.
     await rm(join(at.worktree, '.git'))
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, run: async () => found }), { agentId: 'run1' }), { branch: 'agent-recorded' })
-    assert.deepEqual(await worktree(rpcHost({ root: at.dir, run: async () => ({ record: { status: 'done' }, changedNothing: false }) }), { agentId: 'run1' }), {}, 'a record that names no branch')
-    assert.equal(await worktree(rpcHost({ root: at.dir, run: async () => undefined }), { agentId: 'run1' }), null, 'a run its host does not know')
-    assert.equal(await worktree(rpcHost({ root: at.dir, run: async () => found }), { agentId: '../../etc' }), null, 'an id that would climb out of a folder')
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: 'run1' }), { branch: 'agent-recorded' })
+    assert.deepEqual(await worktree(rpcHost({ root: at.dir, runs: async () => [runSummary()] }), { agentId: 'run1' }), {}, 'a record that names no branch')
+    assert.equal(await worktree(rpcHost({ root: at.dir, runs: async () => [] }), { agentId: 'run1' }), null, 'a run its host does not know')
+    assert.equal(await worktree(rpcHost({ root: at.dir, runs: found }), { agentId: '../../etc' }), null, 'an id that would climb out of a folder')
   } finally {
     await rm(at.dir, { recursive: true, force: true })
   }
@@ -304,16 +305,16 @@ test("what a run's branch holds, off its record: its commits and files from wher
     git(at.worktree, 'commit', '-q', '-m', 'welcome')
     const start = git(at.dir, 'rev-parse', 'main').trim()
     const tip = git(at.worktree, 'rev-parse', 'HEAD').trim()
-    const read = (record: Record<string, unknown>, changedNothing = false) => handoff(rpcHost({ root: at.dir, run: async () => ({ record: { status: 'done', ...record }, changedNothing }) }), { agentId: 'run1' })
-    const held = await read({ branch: at.branch, baseCommit: start })
+    const read = (run: Partial<RunSummary>) => handoff(rpcHost({ root: at.dir, runs: async () => [runSummary(run)] }), { agentId: 'run1' })
+    const held = await read({ branch: at.branch, facts: { 'git-branches': { baseCommit: start } } })
     assert.deepEqual([held?.branch, held?.exists, held?.commits.map(commit => commit.subject), held?.files.map(file => file.path), held?.insertions, held?.deletions, held?.empty, held?.landed], [at.branch, true, ['welcome'], ['index.html'], 1, 1, false, undefined])
     assert.equal(held?.commits[0]?.short, tip.slice(0, 7))
     // Landed: its branch went, and what it held is read by the commit its record kept.
-    const landed = await read({ landed: tip, baseCommit: start })
+    const landed = await read({ facts: { 'git-branches': { landed: tip, baseCommit: start } } })
     assert.deepEqual([landed?.landed, landed?.commits.length], [true, 1])
     // Gone with the checkout of a run that changed nothing: said as that, not as lost work.
-    assert.equal((await read({ branch: 'agent-gone' }, true))?.unchanged, true)
-    assert.equal((await read({ branch: 'agent-gone' }))?.unchanged, undefined)
+    assert.equal((await read({ branch: 'agent-gone', computer: hostname() }))?.unchanged, true)
+    assert.equal((await read({ branch: 'agent-gone', computer: 'another' }))?.unchanged, undefined, "another computer's run may have its branch there")
     assert.equal(await read({}), null, 'a run with neither a branch nor a landed commit')
   } finally {
     await rm(at.dir, { recursive: true, force: true })
@@ -334,7 +335,7 @@ test("Publish branch goes where the module answering for origin's git host pushe
       push(
         rpcHost({
           root: dir,
-          run: async () => ({ record: { status: 'done', branch: 'agent-x' }, changedNothing: false }),
+          runs: async () => [runSummary({ branch: 'agent-x' })],
           accounts: { ...computerRpcHost().accounts, push: async (at, branch) => (asked.push(`${at} ${branch}`), answer) },
         }),
         { agentId: 'r1' },

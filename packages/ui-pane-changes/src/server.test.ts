@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import type { RunFound } from '@openagt/hooks'
+import type { RunSummary } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
-import { memorySettings, rpcHost } from '@openagt/hooks/testing'
+import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
 import * as server from './server.js'
 
 const SETTINGS = memorySettings()
@@ -16,15 +16,15 @@ let root: string
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 /** The host for the project at `root` whose runs are known so. */
-const host = (runs: Record<string, RunFound> = {}): RpcHost =>
+const host = (runs: Record<string, Partial<RunSummary>> = {}): RpcHost =>
   rpcHost({
   settings: SETTINGS,
   root,
-  run: async id => runs[id],
+  runs: async wanted => (wanted?.ids ?? []).flatMap(id => (runs[id] ? [runSummary({ id, ...runs[id] })] : [])),
   mergeCommit: async () => ({ pending: false }),
 })
 /** A call of function `name`, with an input as a page may send it: anything. */
-const read = (name: 'project' | 'run' | 'diff' | 'counts' | 'commits' | 'commit', input: Record<string, unknown>, runs?: Record<string, RunFound>) => server[name](host(runs), input as never)
+const read = (name: 'project' | 'run' | 'diff' | 'counts' | 'commits' | 'commit', input: Record<string, unknown>, runs?: Record<string, Partial<RunSummary>>) => server[name](host(runs), input as never)
 
 before(async () => {
   dir = await realpath(await mkdtemp(join(tmpdir(), 'changes-server-')))
@@ -56,7 +56,7 @@ test('a working run’s counts are its own checkout’s; a run with none never s
   const checkout = join(dir, 'wt')
   git(root, 'worktree', 'add', '-q', '-b', 'agent-x', checkout)
   await writeFile(join(checkout, 'b.txt'), 'b\n')
-  const runs = { 'run-x': { checkout, changedNothing: false }, 'run-ended': { record: { status: 'done' }, changedNothing: false } }
+  const runs = { 'run-x': { checkout }, 'run-ended': {} }
   assert.deepEqual(((await read('counts', { agentId: 'run-x' }, runs)) as { path: string }[]).map(c => c.path), ['b.txt'])
   assert.deepEqual(await read('counts', { agentId: 'run-ended' }, runs), [])
   assert.deepEqual(await read('counts', {}, runs), [])
@@ -74,7 +74,7 @@ test('a run’s commits and one commit’s changes and diff are read for the run
   git(checkout, 'add', '-A')
   git(checkout, 'commit', '-q', '-m', 'Add c')
   const sha = git(checkout, 'rev-parse', 'HEAD')
-  const runs = { 'run-c': { checkout, changedNothing: false } }
+  const runs = { 'run-c': { checkout } }
   assert.deepEqual(((await read('commits', { agentId: 'run-c' }, runs)) as { sha: string; subject: string }[]).map(c => [c.sha, c.subject]), [[sha, 'Add c']])
   assert.deepEqual(await read('commits', {}, runs), [])
   assert.deepEqual(await read('commit', { agentId: 'run-c', commit: sha }, runs), { 'c.txt': { status: 'added', committed: true, added: 1, removed: 0 } })
@@ -97,7 +97,7 @@ test('a run’s read names the branch it is measured from and its own; a diff as
   git(checkout, 'add', '-A')
   git(checkout, 'commit', '-q', '-m', 'Many lines')
   await writeFile(join(checkout, 'many.txt'), Array.from({ length: 20 }, (_, i) => (i === 10 ? 'changed' : `line ${i}`)).join('\n') + '\n')
-  const runs = { 'run-n': { checkout, record: { branch: 'agent-names' }, changedNothing: false } }
+  const runs = { 'run-n': { checkout, branch: 'agent-names' } }
   const answer = (await read('run', { agentId: 'run-n' }, runs)) as { from?: string; to?: string }
   assert.deepEqual([answer.from, answer.to], ['main', 'agent-names'])
   const near = ((await read('diff', { agentId: 'run-n', path: 'many.txt' }, runs)) as { patch: string }).patch
@@ -113,7 +113,7 @@ test('a new folder on disk is listed file by file, with its lines', async () => 
   await mkdir(join(checkout, 'feature'))
   await writeFile(join(checkout, 'feature', 'a.ts'), 'a\n')
   await writeFile(join(checkout, 'feature', 'b.ts'), 'b\nb\n')
-  const runs = { 'run-f': { checkout, changedNothing: false } }
+  const runs = { 'run-f': { checkout } }
   const answer = (await read('run', { agentId: 'run-f' }, runs)) as { changes: Record<string, unknown> }
   assert.deepEqual(answer.changes, {
     'feature/a.ts': { status: 'untracked', committed: false, added: 1, removed: 0 },

@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import { logCardFile } from '../session-log.js'
 import { patchRun, readDiary } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { sessionFolder, worktreePath } from '@openagt/git-branches'
-import { sessionsHome, LOCAL_HOST, NAME_RUNS, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type InboxLine } from '@openagt/hooks'
+import { publishedBase, sessionFolder, worktreePath } from '@openagt/git-branches'
+import { sessionsHome, LOCAL_HOST, NAME_RUNS, PROFILES, type ProjectRef, type RunHost, type RunReadiness, type RunSummary, type InboxLine } from '@openagt/hooks'
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
@@ -457,11 +457,10 @@ test("the runs it lists are the project's records and its runs at work, newest f
     // A copy's pull request a press wrote is kept beside the run's own, and listed with the copy's name.
     await patchRun(repo, third, { copyPrs: [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }] })
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs, [{ repo: 'blog', number: 3, url: 'https://github.com/o/blog/pull/3' }])
-    // Work the person discarded, by its last commit, a press wrote through the host: listed and found with it; anything that is no commit id is not.
+    // Work the person discarded, by its last commit, a press wrote through the host: listed with it; anything that is no commit id is not.
     const tip = 'a'.repeat(40)
     await here.record!({ id: third, project }, { 'git-branches': { setAside: [tip, 'not a commit'] } })
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.facts?.['git-branches']?.setAside, [tip])
-    assert.deepEqual((await here.find({ id: third, project }))?.record?.setAside, [tip])
     assert.deepEqual((await here.list(project, { ids: [third] }))[0]?.copyPrs?.length, 1, 'beside what the record had')
 
     // Resumed in its checkout: its live card says it works, on the branch the checkout has out, its session's command said by its coding agent; the pull request a press wrote on the record stays.
@@ -528,47 +527,56 @@ test("a run's events are its diary's, read as events, from its checkout while it
   }
 })
 
-test("where a run's work is: its checkout while it has one, at the branch it has out, with its live card's facts over its record's; else its record alone", async () => {
+test("a run asked for by its id says where its work is: its checkout while it has one, at the branch it has out, with its live card's facts over its record's; else its record alone", async () => {
   const repo = await testRepo()
   try {
     const project = projectAt(repo)
     const { host: here } = host()
     const start = (await git(['rev-parse', 'HEAD'], repo)).trim()
+    const one = async (id: string): Promise<RunSummary | undefined> => {
+      const listed = await here.list(project, { ids: [id] })
+      assert.ok(listed.length <= 1, 'that run alone')
+      return listed[0]
+    }
 
     // Working, in its checkout: the agent renamed its branch, which its card learns at the end; a dashboard wrote its pull request on the record.
     const working = '2026-09-16T14-01-00-000Z'
     const checkout = worktreePath(repo, working)
     await git(['worktree', 'add', '-q', '-b', 'agent-login-fix', checkout, 'main'], repo)
-    await writeMarker(repo, { ...markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE, base: 'develop', baseCommit: start } }), status: 'waiting', branch: 'agent-old-name' })
+    await writeMarker(repo, { ...markerCard({ id: working, startedAt: NOW.toISOString(), prompt: 'fix it', driver: 'claude-code', mark: { host: HERE, base: publishedBase('develop'), baseCommit: start, for: 'https://github.com/o/r/issues/3' } }), status: 'waiting', branch: 'agent-old-name' })
     await patchRun(repo, working, { pr: { number: 7, url: 'https://github.com/o/r/pull/7' } })
-    await liveCard(repo, working, 'running', { pid: 4242, host: HERE, base: 'develop', baseCommit: start })
-    assert.deepEqual(await here.find({ id: working, project }), {
-      checkout,
-      record: { status: 'running', startedAt: NOW.toISOString(), prompt: 'fix it', options: { 'agent-driver': { driver: 'claude-code' }, 'git-branches': { base: 'develop' } }, host: HERE, branch: 'agent-login-fix', pr: { number: 7, url: 'https://github.com/o/r/pull/7' }, base: 'develop', baseCommit: start },
-      changedNothing: false,
-    })
+    // With no live card yet, where it works and its branch are its folder's all the same.
+    const starting = await one(working)
+    assert.deepEqual([starting?.checkout, starting?.branch], [checkout, 'agent-login-fix'])
+    await liveCard(repo, working, 'running', { pid: 4242, host: HERE, baseCommit: start })
+    const found = await one(working)
+    assert.deepEqual([found?.status, found?.checkout, found?.branch, found?.computer, found?.pr], ['working', checkout, 'agent-login-fix', HERE, { number: 7, url: 'https://github.com/o/r/pull/7' }])
+    assert.deepEqual([found?.base, found?.facts?.['git-branches']], ['origin/develop', { baseCommit: start }], "origin's branch, by its short name")
+    assert.equal(found?.options?.github?.calledOn, 'https://github.com/o/r/issues/3')
 
-    /** What the record of a run that ended keeps of it, beside where its work is: when it started and ended, what it was asked, its options. */
-    const endedRecord = (prompt: string) => ({ status: 'done', startedAt: NOW.toISOString(), endedAt: NOW.toISOString(), prompt, options: { 'agent-driver': { driver: 'claude-code' } } })
-
-    // Ended here, its checkout gone, with no pull request and nothing landed: it changed nothing. Landed, or another computer's, it did not say so.
+    // Ended here, its checkout gone: its record says the rest, and what was landed once it was.
     const ended = '2026-09-16T14-05-00-000Z'
     await writeMarker(repo, { ...markerCard({ id: ended, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'done', endedAt: NOW.toISOString(), branch: 'agent-tidy' })
-    assert.deepEqual(await here.find({ id: ended, project }), { record: { ...endedRecord('tidy'), host: HERE, branch: 'agent-tidy' }, changedNothing: true })
+    const over = await one(ended)
+    assert.deepEqual([over?.status, over?.checkout, over?.branch, over?.prompt, over?.facts], ['done', undefined, 'agent-tidy', 'tidy', undefined])
     await patchRun(repo, ended, { landed: { commit: start, from: start } })
-    assert.deepEqual(await here.find({ id: ended, project }), { record: { ...endedRecord('tidy'), host: HERE, baseCommit: start, landed: start }, changedNothing: false })
-    const elsewhere = '2026-09-16T14-06-00-000Z'
-    await writeMarker(repo, { ...markerCard({ id: elsewhere, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: 'laptop' } }), status: 'done', endedAt: NOW.toISOString() })
-    assert.deepEqual(await here.find({ id: elsewhere, project }), { record: { ...endedRecord('tidy'), host: 'laptop' }, changedNothing: false })
+    assert.deepEqual((await one(ended))?.facts?.['git-branches'], { baseCommit: start, landed: start })
 
-    // A checkout with no card yet: a run just started, found with nothing known of it. A folder that is no checkout of its own is no run's, and neither is a name that is no run's.
-    const starting = '2026-09-16T14-07-00-000Z'
-    await git(['worktree', 'add', '-q', '-b', 'agent-starting', worktreePath(repo, starting), 'main'], repo)
-    assert.deepEqual(await here.find({ id: starting, project }), { checkout: worktreePath(repo, starting), changedNothing: false })
+    // Every run lists the same, whether asked for alone or with the others.
+    const all = await here.list(project)
+    assert.deepEqual(all.map(run => run.id), [ended, working])
+    assert.deepEqual(await here.list(project, { ids: [working, ended] }), all)
+
+    // A checkout with no card yet is no run known; a folder that is no checkout of its own is no run's work, and a name that is no run's is no run.
+    const unknown = '2026-09-16T14-07-00-000Z'
+    await git(['worktree', 'add', '-q', '-b', 'agent-starting', worktreePath(repo, unknown), 'main'], repo)
+    assert.equal(await one(unknown), undefined)
     const stray = '2026-09-16T14-08-00-000Z'
     await mkdir(worktreePath(repo, stray), { recursive: true })
-    assert.equal(await here.find({ id: stray, project }), undefined)
-    assert.equal(await here.find({ id: '../escape', project }), undefined)
+    await writeMarker(repo, markerCard({ id: stray, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }))
+    assert.deepEqual([(await one(stray))?.checkout, (await one(stray))?.branch], [undefined, undefined], "git there would read the project's own checkout")
+    assert.equal(await one('../escape'), undefined)
+    assert.deepEqual(await here.list(project, { ids: [] }), [])
   } finally {
     await removeRepo(repo)
   }
@@ -581,10 +589,11 @@ test("a session with no project works in a folder of its own, with no git of its
   try {
     const { host: here } = host()
     const id = '2026-09-16T14-01-00-000Z'
-    assert.equal(await here.find({ id }), undefined, 'no folder yet, and no record')
+    assert.deepEqual(await here.list(undefined, { ids: [id] }), [], 'no folder yet, and no record')
     const folder = sessionFolder(sessionsHome(), id)
-    await mkdir(folder, { recursive: true })
-    assert.deepEqual(await here.find({ id }), { checkout: folder, changedNothing: false })
+    await mkdir(liveDir(folder), { recursive: true })
+    await writeFile(join(liveDir(folder), logCardFile(id)), JSON.stringify({ id, startedAt: NOW.toISOString(), status: 'running', intent: 'fix it', caller: { host: HERE } }))
+    assert.equal((await here.list(undefined, { ids: [id] }))[0]?.checkout, folder)
   } finally {
     if (before === undefined) delete process.env['XDG_CONFIG_HOME']
     else process.env['XDG_CONFIG_HOME'] = before

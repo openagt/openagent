@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { projectId } from '../project-id.js'
 import type { RunHost, RunRef } from '@openagt/hooks'
-import { fakeHost } from '@openagt/hooks/testing'
+import { fakeHost, runSummary } from '@openagt/hooks/testing'
 import { listTestProject } from '../test-projects.js'
 import { provideTestContext } from './test-context.js'
 import { sendMessage, sendStart, sendStop } from './control.js'
@@ -40,12 +40,12 @@ test("a Stop and what a person says to a run go to the host the run is on: the f
     const told: string[] = []
     const hostNamed = (name: string, has: (run: RunRef) => boolean): RunHost => ({
       ...fakeHost({ id: name }),
-      find: async run => (has(run) ? { changedNothing: false } : undefined),
+      list: async (project, wanted) => (wanted?.ids ?? []).filter(id => has({ id, ...(project ? { project } : {}) })).map(id => runSummary({ id })),
       stop: async run => void told.push(`${name} stop ${run.id} in ${run.project?.id}`),
       steer: async (run, line) => void told.push(`${name} ${line.kind === 'message' ? line.text : line.kind} ${run.id}`),
     })
     // A host that cannot say whether it has the run is taken to have none of it.
-    const down: RunHost = { ...hostNamed('down', () => true), find: async () => Promise.reject(new Error('GitHub is down')) }
+    const down: RunHost = { ...hostNamed('down', () => true), list: async () => Promise.reject(new Error('GitHub is down')) }
     const asked: (string | undefined)[] = []
     provideTestContext({
       host: hostNamed('here', () => true),
@@ -77,7 +77,7 @@ test("what the session box's controls changed goes with the message to the run's
     const id = projectId(dir)
     const HERE = '2026-11-19T11-00-00-000Z'
     const lines: unknown[] = []
-    provideTestContext({ host: { ...fakeHost({ id: 'here' }), find: async () => ({ changedNothing: false }), steer: async (_run, line) => void lines.push(line) }, otherHosts: async () => [] })
+    provideTestContext({ host: { ...fakeHost({ id: 'here' }), steer: async (_run, line) => void lines.push(line) }, otherHosts: async () => [] })
     const options = { 'git-branches': { repos: [{ name: 'vike', from: '/home/me/oss/vike' }] } }
     assert.deepEqual(await sendMessage(id, 'compare with it', HERE, null, { options }), { ok: true })
     assert.deepEqual(lines, [{ kind: 'message', text: 'compare with it', options }])
@@ -109,7 +109,6 @@ test("on a machine shared by a team, who pressed Stop, sent a message or changed
     const noted: unknown[] = []
     const host: RunHost = {
       ...fakeHost({ id: 'here' }),
-      find: async () => ({ changedNothing: false }),
       steer: async (_run, line) => void lines.push(line),
       stop: async (run, opts) => void stopped.push([run.id, opts]),
       note: async (run, act) => void noted.push([run.id, act]),
@@ -146,7 +145,7 @@ test("a session in the project's folder is set to no level, nor moved there: eve
     const said: unknown[] = []
     const RUN = '2026-12-20T10-00-00-000Z'
     const listed = { id: RUN, title: 'x', status: 'done', startedAt: '2026-12-20T10:00:00.000Z', options: { 'git-branches': { worksIn: 'folder' } } }
-    const host = { ...fakeHost(), find: async () => ({ changedNothing: false }), run: async () => listed, list: async () => [listed], steer: async (_run: RunRef, line: unknown) => void said.push(line) } as unknown as RunHost
+    const host = { ...fakeHost(), list: async () => [listed], steer: async (_run: RunRef, line: unknown) => void said.push(line) } as unknown as RunHost
     provideTestContext({ host })
     const refused = { ok: false, error: 'This session works in the project’s folder: “When it finishes” beyond it takes a session on a branch of its own.' }
     assert.deepEqual(await sendMessage(projectId(dir), 'publish it', RUN, 'pr'), refused)

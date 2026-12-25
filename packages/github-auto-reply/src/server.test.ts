@@ -16,7 +16,7 @@ test("a session's page reads what its run owes, in the project's folder; an id t
     await updateOwed(owedPath(root, 'r1'), () => [line])
     // An id from a page that names no run, whose list would be a file of another name: never read.
     await updateOwed(owedPath(root, '../r1'), () => [line])
-    const host = { root, run: async (id: string) => (id === 'r1' ? {} : undefined) } as unknown as RpcHost
+    const host = { root, runs: async ({ ids }: { ids: string[] }) => (ids.includes('r1') ? [{}] : []) } as unknown as RpcHost
     assert.deepEqual(await owed(host, { agentId: 'r1' }), [line])
     assert.deepEqual(await owed(host, { agentId: '../r1' }), [])
     assert.deepEqual(await owed(host, { agentId: 7 as unknown as string }), [])

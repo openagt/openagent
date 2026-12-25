@@ -136,6 +136,12 @@ export async function findRun(root: string, id: string, deps: RecordDeps = {}): 
   return files ? parseRunCard(await r.read(files.card).catch(() => '')) : undefined
 }
 
+/** The runs `ids` of the project alone, each with the person it is kept under, as {@link listRuns} has them: no other run's card is read. */
+export async function findRuns(root: string, ids: readonly string[], deps: RecordDeps = {}): Promise<ListedRun[]> {
+  const r = resolveRecordDeps(deps)
+  return readCards(asRecords(r), await runsPath(root, r.git), new Set(ids))
+}
+
 /** One run's diary, every line: `[]` for a run with no diary file, `undefined` for no such run. */
 export async function readDiary(root: string, id: string, deps: RecordDeps = {}): Promise<AnyDiaryLine[] | undefined> {
   const r = resolveRecordDeps(deps)

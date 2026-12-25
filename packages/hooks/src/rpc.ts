@@ -9,7 +9,7 @@ import type { GitAccess, GitAccounts } from './account.js'
 import type { InboxLine } from './agent.js'
 import type { ProjectsLifecycle } from './app.js'
 import type { ProjectRef } from './project.js'
-import type { PullRequestRead, RunFacts, RunFound, RunQuestion } from './run.js'
+import type { PullRequestRead, RunFacts, RunQuestion, RunSummary, RunsWanted } from './run.js'
 import type { Settings } from './settings.js'
 import type { TeamCaller } from './team.js'
 
@@ -42,8 +42,12 @@ export interface RpcHost extends RpcComputerHost {
    * and saved for. None for a session with no project, whose folder is no project's.
    */
   project(): Promise<ProjectRef | undefined>
-  /** Where one run of the project has its work, as the run's host says (`RunHost.find`); undefined when the id names no run. */
-  run(agentId: string): Promise<RunFound | undefined>
+  /**
+   * The project's runs, newest first, as every host the modules give there lists them (`run.host`):
+   * a working run as it stands now. With `wanted`, only those: one run by its id is read alone. A
+   * host that cannot list them throws, so "no runs" is never a guess.
+   */
+  runs(wanted?: RunsWanted): Promise<RunSummary[]>
   /** The commit pull request `number` of `branch` merged as, as the module answering for the project's git host says (`account.access`): not merged, as far as anyone can tell, where none does. */
   mergeCommit(branch: string, number: number): Promise<MergeLookup>
   /** The questions one run of the project still waits on, in the order asked: none for a run waiting on none, or an id that names no run. */

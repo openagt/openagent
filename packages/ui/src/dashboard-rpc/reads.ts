@@ -12,7 +12,7 @@ import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
 import { crawlRepoFiles } from '../project.js'
-import { contextHosts, contextProject, contextProjects, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
+import { checkoutOf, contextHosts, contextProject, contextProjects, resolveProjectPath, resolveAgentPath, runHostOf } from './context.js'
 import { callerNow, type RunEvent, type ProjectRef, type RunRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
 import { NO_WINDOW, callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../log-window.js'
@@ -91,12 +91,12 @@ export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWant
 }
 
 /**
- * The run's own checkout while it has one, as its host finds it: an absolute path, or `null` for a
+ * The run's own checkout while it has one, as its host says it: an absolute path, or `null` for a
  * run with none left (a clean run's is removed when it ends). Its menu opens that folder.
  */
 export async function onRunCheckout(projectId: string, agentId: string): Promise<string | null> {
   const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
-  const checkout = run ? (await (await runHostOf(run)).find(run).catch(() => undefined))?.checkout : undefined
+  const checkout = run ? await checkoutOf(run) : undefined
   // A folder being removed by the run's clean-up is none to open.
   return checkout !== undefined && (await stat(checkout).then(() => true, () => false)) ? checkout : null
 }

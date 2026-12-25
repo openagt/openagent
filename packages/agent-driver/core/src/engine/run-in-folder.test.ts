@@ -71,7 +71,7 @@ test("a run in the project's folder edits it where the person left it, commits n
     assert.equal((card?.caller?.['runner'] as Record<string, unknown>)['baseCommit'], undefined)
     const host = localHost({ ready: async () => ({ problems: [], warnings: [] }), loginFor: async () => undefined })
     const ref = { id: outcome.id, project: projectAt(repo) }
-    assert.equal((await host.find(ref))?.checkout, repo)
+    assert.equal((await host.list(ref.project, { ids: [ref.id] }))[0]?.checkout, repo)
     const start = (await readUntimedDiary(repo, outcome.id)).find(line => line.kind === 'start')
     assert.match(JSON.stringify(start), /You work in the project's own folder/)
 
