@@ -45,9 +45,10 @@ async function open(queue: string[], tickets: object[] | null | 'fails'): Promis
   }
 }
 
-test("an entry whose ticket someone holds is left out; with the Tickets plugin off, no ticket is held and every entry is open; a tickets command that fails fails the check (#3003)", async () => {
-  const queue = ['[Login page](tickets/2026-08-01_login.md)', 'Create tickets/2026-08-02_cart.plan.md', 'Tidy the loader']
+test("an entry whose ticket someone holds is left out; with the Tickets plugin off, every entry that names a ticket is left out, its plan's too, since no run can claim it (#3137); a tickets command that fails fails the check (#3003)", async () => {
+  const queue = ['[Login page](tickets/2026-08-01_login.md)', 'Create tickets/2026-08-02_cart.plan.md', 'Tidy the loader', 'Fix the links of packages/tickets/README.md']
   assert.deepEqual(await open(queue, [{ file: '2026-08-01_login.md', locked: true }]), queue.slice(1))
-  assert.deepEqual(await open(queue, null), queue)
+  assert.deepEqual(await open(queue, null), queue.slice(2))
+  assert.deepEqual(await open(queue.slice(0, 2), null), [])
   await assert.rejects(open(queue, 'fails'))
 })
