@@ -164,6 +164,51 @@ test("with one account a refused turn fails as before, and the account is kept o
   assert.equal(readAccounts(path).find(a => a.name === 'Dani')?.refused, REFUSED)
 }))
 
+test('a message picks the account the session goes on on, the same conversation (#3017): one a limit keeps out is asked first, and passed over, said why, while it still is', withFile(async (path, home) => {
+  home.add('Dani', DANI)
+  renameAccount(OWN_NAME, 'Rom', path)
+  const seen: Spawned[] = []
+  const events: DriverEvent[] = []
+  let full = true
+  const logins = { ...claudeLogins(), usage: async () => [{ window: 'five_hour', percentUsed: full ? 100 : 40, resetsAt: NOW + HOUR }] }
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }, { lines: DONE('two') }, { lines: DONE('three') }, { lines: DONE('four') }, { lines: DONE('five') }, { lines: DONE('six') }], seen), env: home.env, accounts: accountRotation(logins, { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('fix the bug')
+  // Picked: this turn, on Dani's, goes on with the conversation; the session stays there, the next prompt picking none.
+  await session.prompt('and the test', { account: 'Dani', resume: true })
+  await session.prompt('and the docs', { resume: true })
+  assert.deepEqual(seen.map(on), ['own', DANI, DANI])
+  assert.deepEqual(seen[1]!.args.slice(seen[1]!.args.indexOf('--resume'), seen[1]!.args.indexOf('--resume') + 2), ['--resume', 's1'])
+  assert.match(seen[1]!.stdin, /and the test/)
+  // Rom's at its limit, picked: its agent says it still is, so the turn goes on on Dani's, and says why.
+  markLimited('Rom', NOW + HOUR, NOW, path)
+  await session.prompt('back to Rom', { account: 'Rom', resume: true })
+  assert.equal(on(seen[3]!), DANI)
+  // Its limit gone before its time (a bigger plan): picked again, it takes the turn.
+  full = false
+  await session.prompt('Rom again', { account: 'Rom', resume: true })
+  assert.equal(on(seen[4]!), 'own')
+  // An account the session may not use is no pick: it stays where it is, saying so.
+  await session.prompt('elsewhere', { account: 'Ada', resume: true })
+  assert.equal(on(seen[5]!), 'own')
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [
+    { type: 'notice', message: "Rom's Claude is still at its limit: the session goes on on Dani's." },
+    { type: 'notice', message: "Ada is not one of the Claude accounts this session can use: the session goes on on Rom's." },
+  ])
+  assert.deepEqual(events.flatMap(e => (e.type === 'account' ? [e.account] : [])), ['Rom', 'Dani', 'Dani', 'Dani', 'Rom', 'Rom'])
+}))
+
+test('an account its agent refused, picked, is passed over with its reason (#3017)', withFile(async (path, home) => {
+  home.add('Dani', DANI)
+  renameAccount(OWN_NAME, 'Rom', path)
+  markLimited('Dani', undefined, NOW, path, REFUSED)
+  const seen: Spawned[] = []
+  const events: DriverEvent[] = []
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('one') }], seen), env: home.env, accounts: accountRotation(claudeLogins(), { ownLoginThere: () => true, path, now: () => NOW }) }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  await session.prompt('go', { account: 'Dani' })
+  assert.deepEqual(seen.map(on), ['own'])
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "Claude refused Dani's: the session goes on on Rom's." }])
+}))
+
 test('a run starts on the account it was told to; with every account at its limit the turn ends, saying which frees first', withFile(async (path, home) => {
   home.add('Dani', DANI)
   const seen: Spawned[] = []

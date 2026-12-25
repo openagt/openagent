@@ -34,7 +34,7 @@ import {
 } from '@openagt/ui/module'
 import { inForce } from '../src/in-force.js'
 import { AgentAccountsRow } from './AgentAccounts.js'
-import { accountUse, firstAccount, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
+import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
 
@@ -166,7 +166,7 @@ function shortOf(name: string | undefined, level: string | undefined, logo: stri
 
 /** The account in the words of the box's menu button's hover: its name, and how full it is once read. */
 function accountWords(name: string, percent: string | undefined): string {
-  return percent === undefined ? name : percent === 'limited' ? `${name}, limited` : `${name}, ${percent} used`
+  return percent === undefined ? name : percent === 'limited' || percent === 'refused' ? `${name}, ${percent}` : `${name}, ${percent} used`
 }
 
 /** Under a session's pick that goes with its next message. */
@@ -195,11 +195,16 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
   const lit = effort ?? (agent !== undefined ? defaults?.[agent.id]?.efforts[listedId(agent, model) ?? model ?? ''] : undefined)
   const name = model !== undefined ? modelName(agent, model) : undefined
   const level = effort !== undefined ? effortLabel(effort) : undefined
-  // The session's account, its row found by the name the record keeps: once the accounts are read, said as the launcher says it
-  // (the computer's own login by the agent's name for the person, not "This computer"), and how full it is.
-  const view = useAccounts(host, agent?.list, on !== undefined)
-  const row = on !== undefined ? view?.accounts.find(account => account.id === on) : undefined
-  const account = row?.name ?? on
+  // The session's account: the one picked for its next message, else the one its record says it is on. Its row is found by that name
+  // once the accounts are read, said as the launcher says it (the computer's own login by the agent's name for the person, not
+  // "This computer"), and how full it is. The accounts it may take are its profile's few, where it names some.
+  const list = agent?.list
+  const shown = slice.account ?? on
+  const { views, recheck } = useAllAccounts(host, list !== undefined && shown !== undefined)
+  const all = list !== undefined ? views?.[list] : undefined
+  const view = all && all.accounts.length > 0 ? startingOn(all, shown, list === 'claude' || list === 'codex' ? slice[list] : undefined) : undefined
+  const row = shown !== undefined ? (view?.accounts.find(account => account.id === shown) ?? all?.accounts.find(account => account.id === shown)) : undefined
+  const account = row?.name ?? shown
   const { percent, share } = row ? accountUse(row) : { percent: undefined, share: undefined }
   const words = agent !== undefined ? `Coding agent: ${agent.label}${name !== undefined ? ` · Model: ${name}` : ''}${level !== undefined ? ` · Effort: ${level}` : ''}${account !== undefined ? ` · Account: ${accountWords(account, percent)}` : ''}` : undefined
   const short = useMemo(() => (agent !== undefined && name !== undefined ? shortOf(name, level, agent.logo, account, share) : undefined), [agent, name, level, account, share])
@@ -252,13 +257,20 @@ function SessionAgent({ projectId, codingAccount: on, options, recorded, onChang
         </SetupRow>
       )}
       <ContextRow pick={context} window={modelWindow(agent, model)} modelName={name} busy={busy} {...(context !== kept ? { note: FROM_NEXT } : {})} onPick={pick => onChange(withSlice(options, { ...slice, context: pick }))} />
-      {account !== undefined && (
-        <SetupSaid
-          icon={<UserRound aria-hidden />}
-          label="Account"
-          value={<Facts oneLine facts={[{ fact: account, className: 'not-last:shrink' }, percent !== undefined && { fact: percent, className: 'shrink-0 text-muted-foreground' }]} />}
-          tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room"
-        />
+      {/* Another of its agent's accounts goes with the next message, the same conversation going on on it (#3017); one at its limit, or refused, too: */}
+      {/* its agent is asked first whether it still is, and the session's log says why it went on on another where it does. */}
+      {/* A session on an account this computer does not have (it ran elsewhere) says it, as one with no other to go to. */}
+      {view !== undefined && runAccounts(view).length > 1 && runAccounts(view).some(one => one.id === (on ?? shown)) ? (
+        <AgentAccountsRow view={view} value={shown} busy={busy} {...(slice.account !== was.account ? { note: FROM_NEXT } : {})} onPick={picked => onChange(withSlice(options, { ...slice, account: picked }))} onRecheck={recheck} />
+      ) : (
+        account !== undefined && (
+          <SetupSaid
+            icon={<UserRound aria-hidden />}
+            label="Account"
+            value={<Facts oneLine facts={[{ fact: account, className: 'not-last:shrink' }, percent !== undefined && { fact: percent, className: 'shrink-0 text-muted-foreground' }]} />}
+            tip="The account of the coding agent's the session runs on; a usage limit moves it on to the next one with room"
+          />
+        )
       )}
     </>
   )

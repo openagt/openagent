@@ -154,7 +154,7 @@ export interface RunCliSessionOptions extends PromptExtras {
  */
 export function endedForNextLine(running: readonly string[]): string {
   const cut = running.length > 0 ? ` What it was running ended with it: ${running.join('; ')}.` : ''
-  return `The turn was ended here: the next message goes on with another model or effort, which a turn keeps to its end.${cut}`
+  return `The turn was ended here: the next message goes on with another model, effort or account, which a turn keeps to its end.${cut}`
 }
 
 /**

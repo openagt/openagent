@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import type { RunOptions } from '@openagt/hooks'
 
-// What a session's controls changed for its next message (a repo to copy in, its Context, its model), by the
+// What a session's controls changed for its next message (a repo to copy in, its Context, its model, its account), by the
 // session: its box sends them with that message, and its Context meter changes them too (#2598),
 // so the pick made in one shows in the other. Dropped once a message took them. Kept for this page
 // only: a pick nobody sent is gone on a reload, as the box's draft options always were.
@@ -18,26 +18,32 @@ function subscribe(listener: () => void): () => void {
 
 /**
  * What a message goes with of the options its box holds: all of them, but the model and the effort
- * only when one of them changed. A session goes on with the model and the effort a message names
- * (#3004), and a turn under way is ended for them: sent as they were with a change of the Context,
- * they would read as a pick, and end it for nothing.
+ * only when one of them changed, and the account only when it did. A session goes on with the
+ * model, the effort (#3004) and the account (#3017) a message names, and a turn under way is ended
+ * for them: sent as they were with a change of the Context, they would read as a pick, and end it
+ * for nothing.
  */
 export function sentOptions(next: RunOptions, recorded: RunOptions | undefined): RunOptions {
   const slice = next['agent-driver']
+  if (slice === undefined) return next
   const was = recorded?.['agent-driver']
-  if (slice === undefined || slice.model !== was?.model || slice.effort !== was?.effort) return next
-  const { model: _model, effort: _effort, ...rest } = slice
-  return { ...next, 'agent-driver': rest }
+  const { model, effort, account, ...rest } = slice
+  const agent = model !== was?.model || effort !== was?.effort ? { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) } : {}
+  return { ...next, 'agent-driver': { ...rest, ...agent, ...(account !== undefined && account !== was?.account ? { account } : {}) } }
 }
 
-/** A model and an effort, as a session's options name them. */
+/** A model, an effort and an account, as a session's options name them. */
 interface Pick {
   model?: string
   effort?: string
+  account?: string
 }
 
+/** Whether `now` says another model, effort or account than `was`. */
+const movedFrom = (now: Pick, was: Pick): boolean => now.model !== was.model || now.effort !== was.effort || now.account !== was.account
+
 /**
- * The model and the effort a session's last message picked, its id (a message to a session at work), and the record's as it went;
+ * The model, the effort and the account a session's last message picked, its id (a message to a session at work), and the record's as it went;
  * for a message to an ended session, how many prompts its log had once the page saw the pick; and when the page saw the session read
  * the message.
  */
@@ -56,29 +62,29 @@ interface SentPick {
  */
 export const READ_GRACE_MS = 5_000
 
-// The model and the effort a session's last message picked, by the session, shown as its record's until the record takes them: a
+// The model, the effort and the account a session's last message picked, by the session, shown as its record's until the record takes them: a
 // message queued behind the turn is taken only once the turn ends, and the record says the old ones until then. A pick of the
 // effort meanwhile, sent with the model the record said, took the queued pick back.
 const sentPicks = new Map<string, SentPick>()
 
 const pickOf = (options: RunOptions | undefined): Pick => {
   const slice = options?.['agent-driver']
-  return { ...(slice?.model !== undefined ? { model: slice.model } : {}), ...(slice?.effort !== undefined ? { effort: slice.effort } : {}) }
+  return { ...(slice?.model !== undefined ? { model: slice.model } : {}), ...(slice?.effort !== undefined ? { effort: slice.effort } : {}), ...(slice?.account !== undefined ? { account: slice.account } : {}) }
 }
 
 function notify(): void {
   for (const listener of listeners) listener()
 }
 
-/** Keep the model and the effort a message went with (`sent`, as {@link sentOptions} made it), if it went with either, until the record takes them. */
+/** Keep the model, the effort and the account a message went with (`sent`, as {@link sentOptions} made it), if it went with any, until the record takes them. */
 export function keepSentPick(projectId: string, agentId: string, id: string | undefined, sent: RunOptions, recorded: RunOptions | undefined): void {
   const pick = pickOf(sent)
-  if (pick.model === undefined && pick.effort === undefined) return
+  if (pick.model === undefined && pick.effort === undefined && pick.account === undefined) return
   sentPicks.set(keyOf(projectId, agentId), { id, pick, was: pickOf(recorded) })
   notify()
 }
 
-/** A message taken back before the session read it: the model and the effort it picked are not the session's. */
+/** A message taken back before the session read it: the model, the effort and the account it picked are not the session's. */
 export function dropSentPick(projectId: string, agentId: string, id: string): void {
   const key = keyOf(projectId, agentId)
   if (sentPicks.get(key)?.id !== id) return
@@ -111,21 +117,21 @@ export function sentPickRead(projectId: string, agentId: string, read: (id: stri
 }
 
 /**
- * Whether the record took a sent pick: it says another model or effort than as the message went, and the one picked, at the effort
- * picked where one was (a model picked alone runs at a level its agent says, or none).
+ * Whether the record took a sent pick: it says another model, effort or account than as the message went, and the one picked, at the
+ * effort picked where one was (a model picked alone runs at a level its agent says, or none), on the account picked where one was.
  */
 function taken(recorded: Pick, sent: SentPick): boolean {
-  const moved = recorded.model !== sent.was.model || recorded.effort !== sent.was.effort
-  return moved && recorded.model === (sent.pick.model ?? recorded.model) && (sent.pick.effort === undefined || recorded.effort === sent.pick.effort)
+  const { pick } = sent
+  return movedFrom(recorded, sent.was) && recorded.model === (pick.model ?? recorded.model) && (pick.effort === undefined || recorded.effort === pick.effort) && (pick.account === undefined || recorded.account === pick.account)
 }
 
-/** A session's options as its box shows its record: the record's, with the model and the effort its last message picked over them until the record took them. */
+/** A session's options as its box shows its record: the record's, with the model, the effort and the account its last message picked over them until the record took them. */
 export function useRecordedOptions(projectId: string, agentId: string, recorded: RunOptions | undefined): RunOptions | undefined {
   const key = keyOf(projectId, agentId)
   const sent = useSyncExternalStore(subscribe, () => sentPicks.get(key))
-  // Taken as it was picked; or, its message read, the record says another model or effort (the session took less of it).
+  // Taken as it was picked; or, its message read, the record says another model, effort or account (the session took less of it, or passed over the account).
   const now = pickOf(recorded)
-  const moved = sent !== undefined && (now.model !== sent.was.model || now.effort !== sent.was.effort)
+  const moved = sent !== undefined && movedFrom(now, sent.was)
   const done = sent !== undefined && (taken(now, sent) || (sent.readAt !== undefined && moved))
   useEffect(() => {
     if (!done || sentPicks.get(key) !== sent) return
@@ -147,8 +153,10 @@ export function useRecordedOptions(projectId: string, agentId: string, recorded:
   }, [done, key, sent])
   return useMemo(() => {
     if (sent === undefined || done) return recorded
-    const { model: _model, effort: _effort, ...rest } = recorded?.['agent-driver'] ?? {}
-    return { ...recorded, 'agent-driver': { ...rest, ...sent.pick } }
+    // A model and an effort go together, a model picked alone at its own level; an account goes alone.
+    const slice = recorded?.['agent-driver'] ?? {}
+    const { model: _model, effort: _effort, ...rest } = slice
+    return { ...recorded, 'agent-driver': { ...(sent.pick.model !== undefined || sent.pick.effort !== undefined ? rest : slice), ...sent.pick } }
   }, [recorded, sent, done])
 }
 

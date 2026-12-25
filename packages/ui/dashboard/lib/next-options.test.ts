@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import type { RunOptions } from '@openagt/hooks'
-import { READ_GRACE_MS, keepSentPick, sentPickRead, useRecordedOptions } from './next-options.js'
+import { READ_GRACE_MS, keepSentPick, sentOptions, sentPickRead, useRecordedOptions } from './next-options.js'
 
 // A model and an effort sent with a message stay in view until the session settles them (#3004): taken, the record says them;
 // read and not taken (a model its agent does not list, one smaller than the conversation), or taken in part (an effort its model
@@ -50,5 +50,30 @@ describe("a session's sent pick", () => {
     act(() => sentPickRead('p', 'ended', () => true, 4))
     act(() => vi.advanceTimersByTime(READ_GRACE_MS))
     expect(shown.result.current).toBe(OPUS)
+  })
+})
+
+describe("a session's account (#3017)", () => {
+  const ON_ROM: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'Rom' } }
+
+  test('a message goes with the account only when it changed, and with the model and the effort only when one of them did', () => {
+    expect(sentOptions({ 'agent-driver': { ...slice(ON_ROM), context: 200_000 } }, ON_ROM)).toEqual({ 'agent-driver': { driver: 'claude-code', context: 200_000 } })
+    expect(sentOptions({ 'agent-driver': { ...slice(ON_ROM), account: 'Dani' } }, ON_ROM)).toEqual({ 'agent-driver': { driver: 'claude-code', account: 'Dani' } })
+    expect(sentOptions({ 'agent-driver': { ...slice(ON_ROM), model: 'fable', account: 'Dani' } }, ON_ROM)).toEqual({ 'agent-driver': { driver: 'claude-code', model: 'fable', effort: 'high', account: 'Dani' } })
+  })
+
+  test('shown until the record says it, the model and the effort kept: taken, or passed over for another (an account still at its limit)', () => {
+    const shown = renderHook(({ options }) => useRecordedOptions('p', 'moved', options), { initialProps: { options: ON_ROM } })
+    act(() => keepSentPick('p', 'moved', 'm1', { 'agent-driver': { driver: 'claude-code', account: 'Dani' } }, ON_ROM))
+    expect(slice(shown.result.current)).toEqual({ ...slice(ON_ROM), account: 'Dani' })
+    const took: RunOptions = { 'agent-driver': { ...slice(ON_ROM), account: 'Dani' } }
+    shown.rerender({ options: took })
+    expect(shown.result.current).toBe(took)
+    // Picked again and passed over: once read, the record says yet another account, and the box goes by it.
+    act(() => keepSentPick('p', 'moved', 'm2', { 'agent-driver': { driver: 'claude-code', account: 'Rom' } }, took))
+    act(() => sentPickRead('p', 'moved', () => true, 5))
+    const passed: RunOptions = { 'agent-driver': { ...slice(ON_ROM), account: 'Ada' } }
+    shown.rerender({ options: passed })
+    expect(shown.result.current).toBe(passed)
   })
 })

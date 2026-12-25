@@ -403,8 +403,15 @@ export interface DriverPromptOptions {
    */
   effort?: string
   /**
+   * The account this prompt's turn starts on, by its name on the coding agent's list, where the
+   * session runs on accounts ({@link AccountRotation}): a message picked it (the session box's
+   * Account). The session stays on it from then on, until a limit moves it on, as on any account.
+   * Given only with the prompt that picks it.
+   */
+  account?: string
+  /**
    * Whether a message read from the inbox while the turn runs needs a turn of its own: it changes
-   * what a turn runs with, its {@link model} or its {@link effort}, which a turn keeps to its end.
+   * what a turn runs with, its {@link model}, its {@link effort} or its {@link account}, which a turn keeps to its end.
    * Such a message, sent to be read now, is not handed to the agent: the turn is ended where it is,
    * as the person's Stop ends it (the work it left in the background ends with it, and the
    * session's log says what that was), and the message is the next prompt, the line
@@ -1060,7 +1067,7 @@ export interface AccountTurn extends AccountReading {
 
 /** What a driver gives a rotation to run one turn with. */
 export interface RotatedTurn {
-  /** The account the session is on, kept across its turns until a limit moves it on. */
+  /** The account the session is on, kept across its turns until a limit moves it on, or a message picks another ({@link DriverPromptOptions.account}). */
   current: { account?: string }
   text: string
   opts: DriverPromptOptions

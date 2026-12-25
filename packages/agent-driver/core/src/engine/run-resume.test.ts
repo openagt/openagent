@@ -998,3 +998,52 @@ test("a pick the coding agent's models do not allow is not taken, and the log sa
     await removeRepo(repo)
   }
 })
+
+/** A driver on accounts, as a rotation runs them: each prompt on the one it picks, else the one the session is on (Rom's at first); what each prompt was handed is kept. */
+function accountsDriver(seen: string[], during?: (cwd: string, i: number, sent: DriverPromptOptions) => Promise<void>): Driver {
+  return {
+    id: 'fake',
+    start: async opts => {
+      const fake = await new FakeDriver({ turns: [{ text: 'Done.' }] }).start(opts)
+      const prompt = fake.prompt.bind(fake)
+      let on = 'Rom'
+      let i = 0
+      fake.prompt = async (text, sent = {}) => {
+        on = sent.account ?? on
+        seen.push(`${on} ${sent.account ?? '-'}`)
+        await fake.log?.record({ type: 'account', account: on })
+        await during?.(opts.cwd, i++, sent)
+        return prompt(text, sent)
+      }
+      return fake
+    },
+  }
+}
+
+test("a message moves a session to another of its agent's accounts (#3017): the prompt it becomes alone names it, one sent while it works ends the turn, and one that waited for it goes with the resume", async () => {
+  const repo = await testRepo()
+  try {
+    const seen: string[] = []
+    const ownTurn: boolean[] = []
+    const driver = accountsDriver(seen, async (cwd, i, sent) => {
+      if (i !== 0) return
+      // A turn under way keeps its account: only a message that names another needs a turn of its own.
+      for (const line of [picking('same', { account: 'Rom' }), picking('context', { context: 200_000 }), picking('to Dani', { account: 'Dani' })]) ownTurn.push(sent.ownTurn?.(line) ?? false)
+      await appendInbox(inboxPath(cwd), picking('on Dani', { account: 'Dani' }))
+      await appendInbox(inboxPath(cwd), { kind: 'message', text: 'and then' })
+    })
+    const run = await runCommand(repo, { prompt: 'build it', driver, now: () => NOW, modules: testModules() })
+    assert.equal(run.status, 'done')
+    assert.deepEqual(ownTurn, [false, false, true])
+    // The line after it names none: the session stays on Dani's, which a limit alone moves it from.
+    assert.deepEqual(seen, ['Rom -', 'Dani Dani', 'Dani -'])
+    assert.equal((await findRun(repo, run.id))?.account, 'Dani')
+    // What waited for it ended: the first line's account goes with the resume's first prompt.
+    seen.length = 0
+    await appendInbox(waitingPath(repo, run.id), picking('back to Rom', { account: 'Rom' }))
+    await resumeRun(repo, { id: run.id, inbox: true, driver: accountsDriver(seen), now: () => NOW, modules: testModules() })
+    assert.deepEqual(seen, ['Rom Rom'])
+  } finally {
+    await removeRepo(repo)
+  }
+})
