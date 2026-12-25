@@ -8,7 +8,8 @@ import type { GitAccounts } from './account.js'
 import type { AppContext } from './app.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'
 import type { RunFeedEvent } from './run-event.js'
-import type { RunAct, RunContext, RunFound, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
+import type { RunAct, RunContext, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
+import { LOCAL_HOST } from './run.js'
 import { settingsIn, type Settings } from './settings.js'
 import { chainStore, changesOf, checkPath, isUnder, scopeKey, type Scope, type Store, type StoreBackend } from './store.js'
 
@@ -100,8 +101,6 @@ export interface FakeHost extends RunHost {
   emit(id: string, event: RunFeedEvent): void
   /** A run ends: its streams end after the events they have not read yet. */
   end(id: string, status: Exclude<RunStatus, 'working'>): void
-  /** Where a run's work is, as `find` answers it from then on: a run the host started is found with nothing known of its work until then. */
-  place(id: string, found: RunFound): void
 }
 
 export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
@@ -111,7 +110,6 @@ export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
   const steered: { id: string; line: InboxLine }[] = []
   const stopped: { id: string; force: boolean; by?: By }[] = []
   const noted: { id: string; act: RunAct }[] = []
-  const places = new Map<string, RunFound>()
   let next = 1
   const runOf = (id: string) => {
     const run = runs.get(id)
@@ -167,9 +165,6 @@ export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
         .map(run => run.summary)
         .filter(summary => summary.project === project?.id && (!wanted.ids || wanted.ids.includes(summary.id)) && (wanted.since === undefined || summary.startedAt >= wanted.since))
     },
-    async find({ id }) {
-      return places.get(id) ?? (runs.has(id) ? { changedNothing: false } : undefined)
-    },
     async *events({ id }, signal) {
       const run = runOf(id)
       let read = 0
@@ -188,10 +183,12 @@ export function fakeHost(opts: { id?: string; label?: string } = {}): FakeHost {
       wake(run)
     },
     end,
-    place(id, found) {
-      places.set(id, found)
-    },
   }
+}
+
+/** A run as its host lists it, for a test: one that ended well on this computer's host, but for what `given` says of it. */
+export function runSummary(given: Partial<RunSummary> = {}): RunSummary {
+  return { id: 'run-1', host: LOCAL_HOST, status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
 }
 
 /** A run's context for a step's tests: what is not given is empty, and the store is kept in memory. */
@@ -260,7 +257,7 @@ export function rpcHost(given: Partial<RpcHost> = {}): RpcHost {
     projects: async () => [{ id: 'project', name: 'project', dir: '/work/project' }],
     root: '/work/project',
     project: async () => ({ id: 'project', name: 'project', dir: '/work/project' }),
-    run: async () => undefined,
+    runs: async () => [],
     mergeCommit: async () => ({ pending: false }),
     questions: async () => [],
     say: async () => {

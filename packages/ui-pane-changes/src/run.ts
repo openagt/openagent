@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
+import { changedNothing, nodeGitRunner, originDefaultBranch } from '@openagt/git-branches'
 import { sessionsHome, worksInFolder, type GitRunner } from '@openagt/hooks'
 import type { MergeLookup, RpcHost } from '@openagt/hooks/rpc'
 import { readFileStatuses, type FileGitStatus } from './status.js'
@@ -147,7 +147,7 @@ export async function resolveCopyWork(agentId: string, repo: string, git: GitRun
 /**
  * Where the run `agentId` of the project the host reads has its work: its checkout, else its
  * recorded branch (local, then origin's copy), else the commit its recorded pull request merged
- * as, else the commit its record kept when it was landed, else, for a run the host says changed
+ * as, else the commit its record kept when it was landed, else, for a run that changed
  * nothing, the default branch, else gone. A branch the
  * default branch already contains (a true merge) shows no change when the run's record names no
  * start, so there the merge commit is preferred when this machine has it.
@@ -156,33 +156,33 @@ export async function resolveCopyWork(agentId: string, repo: string, git: GitRun
  * has their last commit, or, for a branch, its pull request merged at that very commit (a squash
  * leaves the branch outside the default branch; a commit made after the merge is not merged).
  */
-export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'run' | 'mergeCommit'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentWorkAt> {
+export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'runs' | 'mergeCommit'>, agentId: string, git: GitRunner = nodeGitRunner(), thisHost: string = hostname()): Promise<AgentWorkAt> {
   const root = host.root
   const ask = asker(git, root)
-  const run = await host.run(agentId).catch(() => undefined)
+  const [run] = await host.runs({ ids: [agentId] }).catch(() => [])
+  const facts = run?.facts?.['git-branches']
   // A checkout listed a moment ago may have been reclaimed since, as the run ended: then it is no
   // source, and the run is not starting either: it just ended, and its record may not say so yet.
   const reclaimed = run?.checkout !== undefined && !existsSync(run.checkout)
   if (run?.checkout && !reclaimed) {
     // In the project's own folder the commits are the branch's, the person's: only what is not committed there is shown.
-    if (worksInFolder(run.record?.options)) return { source: 'folder', path: run.checkout }
+    if (worksInFolder(run.options)) return { source: 'folder', path: run.checkout }
     const inCheckout = asker(git, run.checkout)
-    const base = await forkPoint(inCheckout, 'HEAD', run.record?.baseCommit)
+    const base = await forkPoint(inCheckout, 'HEAD', facts?.baseCommit)
     return { source: 'checkout', path: run.checkout, ...(base ? { base } : {}), merged: await inDefaultBranch(inCheckout, 'HEAD') }
   }
   // Nothing known of the run yet: it is starting. A run writes its record, then makes its checkout
   // from origin's default branch, seconds after the page that started it opened.
-  const record = run?.record
-  if (!record) return reclaimed ? { source: 'pending' } : starting(ask, root, git, undefined)
-  const branch = record.branch
+  if (!run) return starting(ask, root, git, undefined)
+  const branch = run.branch
 
-  const lookup: MergeLookup | undefined = record.pr && branch !== undefined ? await host.mergeCommit(branch, record.pr.number).catch((): MergeLookup => ({ pending: false })) : undefined
+  const lookup: MergeLookup | undefined = run.pr && branch !== undefined ? await host.mergeCommit(branch, run.pr.number).catch((): MergeLookup => ({ pending: false })) : undefined
   let onBranch: AgentWorkAt | undefined
   if (branch !== undefined) {
     for (const ref of [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`]) {
       const tip = await commitOf(ask, ref)
       if (!tip) continue
-      const base = await forkPoint(ask, tip, record.baseCommit)
+      const base = await forkPoint(ask, tip, facts?.baseCommit)
       const merged = (await inDefaultBranch(ask, tip)) || (lookup !== undefined && !lookup.pending && lookup.commit !== undefined && lookup.head === tip)
       onBranch = { source: 'branch', branch, ref: tip, ...(base ? { base } : {}), merged }
       if (base !== tip) return onBranch
@@ -190,8 +190,8 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'run' | 'mer
     }
   }
 
-  if (record.pr && lookup) {
-    const number = record.pr.number
+  if (run.pr && lookup) {
+    const number = run.pr.number
     if (lookup.pending && !onBranch) return { source: 'pending' }
     const ref = !lookup.pending && lookup.commit ? await commitOf(ask, lookup.commit) : undefined
     if (ref) {
@@ -201,20 +201,20 @@ export async function resolveAgentWork(host: Pick<RpcHost, 'root' | 'run' | 'mer
   }
   if (onBranch) return onBranch
   // Landed: its branch went once its work was merged into its main agent's, and its record kept the last commit.
-  const landed = record.landed !== undefined ? await commitOf(ask, record.landed) : undefined
+  const landed = facts?.landed !== undefined ? await commitOf(ask, facts.landed) : undefined
   if (landed) {
-    const base = await forkPoint(ask, landed, record.baseCommit)
+    const base = await forkPoint(ask, landed, facts?.baseCommit)
     return { source: 'landed', ref: landed, ...(base ? { base } : {}) }
   }
   // Its branch is gone and nothing else holds its work: the one rule for a run that changed nothing.
-  if (run.changedNothing) {
+  if (changedNothing(run, thisHost)) {
     const main = await defaultBranch(ask)
     if (main && (await commitOf(ask, main))) return { source: 'unchanged' }
   }
   // Recorded running, with no checkout and no branch here yet: still starting, not gone. Here, its
   // checkout is being made from the branch its record names, or origin's default branch; elsewhere,
   // its branch is not here yet.
-  if (record.status === 'running') return record.host === thisHost && !reclaimed ? starting(ask, root, git, record.base) : { source: 'pending' }
+  if (run.status === 'working') return run.computer === thisHost && !reclaimed ? starting(ask, root, git, run.base) : { source: 'pending' }
   return { source: 'gone' }
 }
 

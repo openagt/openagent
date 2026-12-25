@@ -536,6 +536,8 @@ export interface RunSummary {
   ticket?: string
   /** The folder its agent works or worked in: what the paths of its tool calls are relative to. */
   workspace?: string
+  /** The folder its work is in while that is there, on this computer, an absolute path: its own checkout, or the project's own folder, the person's too, for a run that works there ({@link worksInFolder}). */
+  checkout?: string
   /** Its coding agent's own session, once it reported one, with the command that picks it back up in a terminal (`RunAgent.resumeCommand`). */
   session?: { id: string; resume?: string }
   /** It ended, and the process that ran it is still saving its record and cleaning up its checkout. */
@@ -550,50 +552,6 @@ export interface RunsWanted {
   ids?: string[]
   /** The runs started at this time or later, ISO 8601. */
   since?: string
-}
-
-/**
- * Where one run's work is, as its host knows it: facts, never a verdict about what the run's files
- * are. The panes read the work there themselves (the checkout, else the branch, the commit its pull
- * request merged as, or the one it landed at).
- */
-export interface RunFound {
-  /** The folder the run works in while it is there, on this computer, an absolute path: its own checkout, or the project's own folder, the person's too, for a run that works there ({@link worksInFolder}). */
-  checkout?: string
-  /** The run's record, when its host keeps one for it. */
-  record?: {
-    status?: string
-    /** When it started, and when it ended, ISO. */
-    startedAt?: string
-    endedAt?: string
-    /** What it was asked to do. */
-    prompt?: string
-    /** The session's own name, as the lists of runs show it, once one was given. */
-    title?: string
-    /** What it was started for (`RunContext.for`): a thread on the git host, by its address. */
-    for?: string
-    /** The options it was started with, as its record keeps them: the account it works as at its git host among them. */
-    options?: RunOptions
-    /** The machine the run ran on. */
-    host?: string
-    /** The branch the run left its work on, by its last recorded name. */
-    branch?: string
-    pr?: PullRequest
-    /** The pull requests it opened before that one. */
-    earlierPrs?: PullRequest[]
-    /** The pull requests of its copies of other repositories. */
-    copyPrs?: CopyPullRequest[]
-    /** The branch the run was told to start from, by its name; absent on a run that started from origin's default branch. */
-    base?: string
-    /** The commit the run's own work begins at, for a run that made its own branch: what its changes are measured from when the default branch cannot tell them. */
-    baseCommit?: string
-    /** The last commit of the run's work, once its main agent landed it: its branch is gone, and its work is read here. */
-    landed?: string
-    /** The work the person discarded, by the last commit of each branch it was on (`GitBranchesFacts.setAside`). */
-    setAside?: string[]
-  }
-  /** The run ended on this machine without a pull request and was not landed, so a branch it no longer has held nothing. */
-  changedNothing: boolean
 }
 
 /** This computer's host, agent-driver's, by its id: where a run runs when no other host is picked. */
@@ -653,8 +611,6 @@ export interface RunHost {
   record?(run: RunRef, facts: RunFacts): Promise<void>
   /** The runs it has in a project, or with no project, newest first: a working run as it stands now. */
   list(project?: ProjectRef, wanted?: RunsWanted): Promise<RunSummary[]>
-  /** Where a run's work is, for the panes that show it (`RpcHost.run`); none for a run this host does not have. */
-  find(run: RunRef): Promise<RunFound | undefined>
   /**
    * A run's events from its start, the end-of-replay marker once they are in, then each one as it
    * comes with the message the agent is writing, until `signal` aborts; nothing for a run this host

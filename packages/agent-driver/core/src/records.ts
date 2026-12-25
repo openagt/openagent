@@ -46,10 +46,11 @@ const READ_AT_ONCE = 64
 /**
  * The card of every run under `dir`, newest first, each with the person it is kept under; one that
  * does not parse is left out. Read many at a time: one after the other, each waits for a turn of a
- * busy process, and a dashboard with 900 runs waited 2 seconds for its list (#3061).
+ * busy process, and a dashboard with 900 runs waited 2 seconds for its list (#3061). With `ids`,
+ * those runs' alone.
  */
-export async function readCards(reader: RecordsReader, dir: string): Promise<ListedRun[]> {
-  const entries = await runEntries(reader, dir)
+export async function readCards(reader: RecordsReader, dir: string, ids?: ReadonlySet<string>): Promise<ListedRun[]> {
+  const entries = (await runEntries(reader, dir)).filter(run => !ids || ids.has(run.id))
   const cards: ListedRun[] = []
   for (let at = 0; at < entries.length; at += READ_AT_ONCE) {
     const read = await Promise.all(entries.slice(at, at + READ_AT_ONCE).map(async run => ({ run, card: await readCard(reader, dir, run) })))

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import type { GitRunner, RunFound } from '@openagt/hooks'
+import type { GitRunner, RunSummary } from '@openagt/hooks'
+import { runSummary } from '@openagt/hooks/testing'
 import type { Handoff } from '@openagt/git-branches'
 import { prHandoffOf, readEarlierPr, readRunPr, requestText, type PrRead } from './handoff.js'
 import { HELD_MS, holdRequest, type GitHostFor, type GitHostRequest, type LinkedPr } from './pulls.js'
@@ -71,7 +72,7 @@ function hostAnswering(requests: GitHostRequest[]): { gitHost: GitHostFor; reads
   return { gitHost: async () => ({ requests: async () => (reads++, { ok: true, requests }) }), reads: () => reads }
 }
 const REQUEST: GitHostRequest = { number: 7, url: OPEN.url, state: 'open', title: 'Fix', draft: false, branch: 'agent/fix', head: OPEN.headRefOid!, createdAt: '2026-08-21T10:00:00Z' }
-const run = (record: Record<string, unknown>): RunFound => ({ record: { status: 'done', branch: 'agent/fix', ...record } }) as unknown as RunFound
+const run = (said: Partial<RunSummary>): RunSummary => runSummary({ branch: 'agent/fix', ...said })
 const deps = (gitHost: GitHostFor) => ({ gitHost, branch: async () => HANDOFF, onGithub: async () => true, git: (async () => '') as GitRunner })
 
 test("the run's request is the one its record names, read live for its state; one GitHub no longer lists keeps its number", async () => {
@@ -221,7 +222,7 @@ test("a copy's request other than its branch's is read by its copy and its numbe
   const gitHost: GitHostFor = async cwd => ({
     requests: async query => (asked.push(`${cwd} ${query.branch ?? ''}`), { ok: true, requests: [{ number: 3858, url, state: 'open', title: 'Hydrate the previous page context', draft: false, branch: 'agent-previous-page-context-hydration', head: '', createdAt: '2026-12-08T08:00:00Z' }] }),
   })
-  const run = { record: { status: 'done', copyPrs: [{ repo: 'vike', number: 3857, url: 'https://github.com/vikejs/vike/pull/3857' }, { repo: 'vike', number: 3858, url, branch: 'agent-previous-page-context-hydration' }] } } as unknown as RunFound
+  const run = runSummary({ copyPrs: [{ repo: 'vike', number: 3857, url: 'https://github.com/vikejs/vike/pull/3857' }, { repo: 'vike', number: 3858, url, branch: 'agent-previous-page-context-hydration' }] })
   const read = await readEarlierPr('/projects/none', run, 3858, gitHost, { repo: 'vike', cwd: '/sessions/s1/vike' })
   assert.deepEqual([read?.pr.number, read?.pr.state, read?.cwd, read?.branch], [3858, 'OPEN', '/sessions/s1/vike', 'agent-previous-page-context-hydration'])
   assert.ok(asked.includes('/sessions/s1/vike agent-previous-page-context-hydration'))

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { computerRpcHost, memorySettings } from '@openagt/hooks/testing'
+import { computerRpcHost, memorySettings, runSummary } from '@openagt/hooks/testing'
 import { callModuleFunction, computerHost, serverHost, MAX_CALL_INPUT, type AppOfHost, type ServerHostDeps } from './module-host.js'
 import { pullRequestState } from './pr-states.js'
 import { asCaller } from '../team/caller.js'
@@ -16,7 +16,7 @@ const NO_RUNS: ServerHostDeps = {
   projects: async () => [{ id: 'p', name: 'p', dir: '/p' }],
   accounts: { hosts: async () => [], mergeCommit: async () => ({ pending: false }), runAs: async () => undefined, people: async () => [], push: async () => undefined },
   project: async () => ({ id: 'p', name: 'p', dir: '/p' }),
-  find: async () => undefined,
+  runs: async () => [],
   questions: async () => [],
   say: async () => {
     throw new Error('unknown session')
@@ -33,14 +33,15 @@ test('a function is given the project it is called in, as its caller reads it, a
   assert.equal(await serverHost('/sessions', SETTINGS, { ...NO_RUNS, project: async () => undefined }).project(), undefined)
 })
 
-test("where a run has its work is its host's to say, asked by the run's id; a string that is no run's id is never asked about", async () => {
-  const asked: string[] = []
-  const found = { checkout: '/p/.branches/agent-a', record: { status: 'running', branch: 'agent-a' }, changedNothing: false }
-  const host = serverHost('/p', SETTINGS, { ...NO_RUNS, find: async agentId => (asked.push(agentId), agentId === '2026-09-16T14-01-00-000Z' ? found : undefined) })
-  assert.deepEqual(await host.run('2026-09-16T14-01-00-000Z'), found)
-  assert.equal(await host.run('2026-09-16T14-05-00-000Z'), undefined)
-  assert.equal(await host.run('../etc'), undefined)
-  assert.deepEqual(asked, ['2026-09-16T14-01-00-000Z', '2026-09-16T14-05-00-000Z'])
+test("the project's runs are its hosts' to list, all of them or the ones named; a string that is no run's id is never asked about, nor taken for all of them", async () => {
+  const asked: unknown[] = []
+  const found = runSummary({ id: '2026-09-16T14-01-00-000Z', checkout: '/p/.branches/agent-a' })
+  const host = serverHost('/p', SETTINGS, { ...NO_RUNS, runs: async wanted => (asked.push(wanted), [found]) })
+  assert.deepEqual(await host.runs(), [found])
+  assert.deepEqual(await host.runs({ ids: [found.id, '../etc'], since: '2026-09-01T00:00:00.000Z' }), [found])
+  assert.deepEqual(await host.runs({ ids: ['../etc'] }), [])
+  assert.deepEqual(await host.runs({ ids: [undefined as unknown as string] }), [])
+  assert.deepEqual(asked, [{}, { ids: [found.id], since: '2026-09-01T00:00:00.000Z' }])
 })
 
 test("a run's open questions and a line said to it go through its host, by the run's id; a string that is no run's id is asked nothing and told nothing", async () => {

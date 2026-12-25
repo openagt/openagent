@@ -4,8 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { excludeFromGit, nodeGitRunner } from '@openagt/git-branches'
-import type { RunFound } from '@openagt/hooks'
-import { rpcHost } from '@openagt/hooks/testing'
+import { rpcHost, runSummary } from '@openagt/hooks/testing'
 import type { GhRunner } from './gh.js'
 import type { GithubAccounts } from './cli.js'
 import { clearCache } from './cache.js'
@@ -84,8 +83,8 @@ afterEach(async () => {
 })
 
 function host() {
-  const found = { record: { id: RUN, status: 'done', startedAt: '2026-12-04T01:00:00.000Z', endedAt: '2026-12-04T01:00:40.000Z', branch: 'agent-footer', pr: { number: 8, url: URL } } } as unknown as RunFound
-  return rpcHost({ root: folder, run: async () => found, record: async () => {} })
+  const found = runSummary({ id: RUN, status: 'done', startedAt: '2026-12-04T01:00:00.000Z', endedAt: '2026-12-04T01:00:40.000Z', branch: 'agent-footer', pr: { number: 8, url: URL } })
+  return rpcHost({ root: folder, runs: async () => [found], record: async () => {} })
 }
 
 test('an account here may merge: the bar names it, and the press merges as it, not as the account runs use', async () => {

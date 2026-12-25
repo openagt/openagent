@@ -6,9 +6,9 @@ import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../r
 import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunFound, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
 import { dropInFolder, dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
-import { listedRuns, liveCard, ownFolder, workedIn, runEvents, runsChangedHere, standing, type RunReadsDeps } from '../reads/run-reads.js'
+import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
@@ -283,84 +283,12 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, reads))
     },
 
-    async find(run) {
-      if (!isRunId(run.id)) return undefined
-      const dir = placeOf(run.project)
-      const folder = await ownFolder(dir, run.id)
-      const [live, record] = await Promise.all([folder !== undefined ? liveCard(folder.path, run.id) : undefined, findRun(dir, run.id).catch(() => undefined)])
-      if (folder === undefined && !record) return undefined
-      const card = standing(record, live) ?? {}
-      const inFolder = run.project !== undefined && workedIn(card) === 'folder'
-      return foundOf(card, inFolder ? { path: dir, branch: undefined } : folder !== undefined ? { path: folder.path, branch: folder.branch } : undefined, here)
-    },
-
     events(run, signal) {
       return runEvents(placeOf(run.project), run.id, signal)
     },
 
     kept: name => readSkillFile(name),
   }
-}
-
-/**
- * Where a run's work is, by its card as it stands (its live card's facts over its record's, fact by
- * fact, so the pull request a dashboard wrote on the record is kept): its checkout while it has one,
- * at the branch it has out then, since an agent renames its branch as it works and its card learns
- * the name at the end. A run that ended here with no pull request and nothing landed changed nothing
- * (#1850): its tool deletes a branch with its checkout only when the branch holds nothing.
- */
-function foundOf(card: Partial<RunCard>, checkout: { path: string; branch: string | undefined } | undefined, here: string): RunFound {
-  const caller = card.caller ?? {}
-  const text = (key: string): string | undefined => (typeof caller[key] === 'string' ? (caller[key] as string) : undefined)
-  const host = text('host')
-  const base = text('base')
-  const baseCommit = text('baseCommit')
-  const landed = text('landed')
-  const started = text('for')
-  const branch = checkout?.branch ?? card.branch
-  const options = isMap(caller['options']) ? (caller['options'] as RunOptions) : undefined
-  const earlierPrs = Array.isArray(caller['earlierPrs']) ? (caller['earlierPrs'] as unknown[]).filter(isPullRequest) : undefined
-  const copyPrs = Array.isArray(caller['copyPrs']) ? (caller['copyPrs'] as unknown[]).filter(isCopyPullRequest) : undefined
-  const setAside = Array.isArray(caller['setAside']) ? (caller['setAside'] as unknown[]).filter(isCommitId) : undefined
-  const record = card.status === undefined ? undefined : {
-    status: card.status,
-    ...(card.startedAt !== undefined ? { startedAt: card.startedAt } : {}),
-    ...(card.endedAt !== undefined ? { endedAt: card.endedAt } : {}),
-    ...(card.intent !== undefined ? { prompt: card.intent } : {}),
-    ...(card.title !== undefined ? { title: card.title } : {}),
-    ...(started !== undefined ? { for: started } : {}),
-    ...(options ? { options } : {}),
-    ...(host !== undefined ? { host } : {}),
-    ...(branch !== undefined ? { branch } : {}),
-    ...(card.pr ? { pr: { number: card.pr.number, url: card.pr.url } } : {}),
-    ...(earlierPrs?.length ? { earlierPrs } : {}),
-    ...(copyPrs?.length ? { copyPrs } : {}),
-    ...(base !== undefined ? { base } : {}),
-    ...(baseCommit !== undefined ? { baseCommit } : {}),
-    ...(landed !== undefined ? { landed } : {}),
-    ...(setAside?.length ? { setAside } : {}),
-  }
-  const ended = card.status === 'done' || card.status === 'failed' || card.status === 'stopped'
-  return {
-    ...(checkout ? { checkout: checkout.path } : {}),
-    ...(record ? { record } : {}),
-    changedNothing: !card.pr && landed === undefined && ended && host === here,
-  }
-}
-
-function isMap(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-/** A pull request as a record keeps it: its number and its address. */
-function isPullRequest(value: unknown): value is { number: number; url: string } {
-  return isMap(value) && typeof value['number'] === 'number' && typeof value['url'] === 'string'
-}
-
-/** A pull request of one of the run's copies, by the copy's name. */
-function isCopyPullRequest(value: unknown): value is { repo: string; number: number; url: string; branch?: string } {
-  const branch = (value as Record<string, unknown> | null)?.['branch']
-  return isPullRequest(value) && typeof (value as Record<string, unknown>)['repo'] === 'string' && (branch === undefined || typeof branch === 'string')
 }
 
 /** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
@@ -467,12 +395,12 @@ async function dropFolder(dir: string, id: string): Promise<void> {
  */
 function patchOf(facts: RunFacts): RunPatch | undefined {
   const pr = facts.github?.pr
-  const copyPrs = facts.github?.copyPrs?.filter(isCopyPullRequest).map(({ repo, number, url, branch }) => ({ repo, number, url, ...(branch !== undefined ? { branch } : {}) }))
+  const copyPrs = copyPullRequests(facts.github?.copyPrs)
   const branches = facts['git-branches']
   const landed = branches?.landed !== undefined && branches.baseCommit !== undefined ? { commit: branches.landed, from: branches.baseCommit } : undefined
   const setAside = Array.isArray(branches?.setAside) ? branches.setAside.filter(isCommitId) : undefined
-  if (!pr && !landed && !copyPrs?.length && !setAside?.length) return undefined
-  return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs?.length ? { copyPrs } : {}), ...(setAside?.length ? { setAside } : {}) }
+  if (!pr && !landed && !copyPrs && !setAside?.length) return undefined
+  return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs ? { copyPrs } : {}), ...(setAside?.length ? { setAside } : {}) }
 }
 
 /** A run's card as it stands: its live one while it has a checkout, its record's once it has none. */

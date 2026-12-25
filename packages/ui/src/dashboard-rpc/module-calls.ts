@@ -1,12 +1,12 @@
-import { contextProjects, resolveProjectPath, runHostOf } from './context.js'
+import { contextHosts, contextProjects, resolveProjectPath, runHostOf } from './context.js'
 import { findComputerModule, findProjectModule } from '../project-modules.js'
 import { callModuleFunction, computerHost, liveRoomOf, serverHost, type ComputerHostDeps, type ModuleCallResult } from '../dashboard/module-host.js'
 import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
-import type { ProjectRef, RunFacts, RunFound, RunQuestion, RunRef } from '@openagt/hooks'
+import type { ProjectRef, RunFacts, RunQuestion } from '@openagt/hooks'
 import type { LiveRoom, ModuleOn, RpcHost } from '@openagt/hooks/rpc'
-import { readRunEvents } from '../store/index.js'
+import { readRunEvents, runsOf } from '../store/index.js'
 import { pendingChoices, runQuestion } from '../open-choices.js'
 import { noteOnRun, sayForModule } from '../dashboard/run-inbox.js'
 
@@ -50,7 +50,10 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
   const host = serverHost(root, await distributionHooks(), {
     ...COMPUTER,
     project,
-    find: runsFound(projectId, root),
+    runs: async wanted => {
+      const of = await project()
+      return runsOf(await contextHosts().of(of), of, wanted)
+    },
     questions: agentId => runQuestions(projectId, root, agentId),
     say: (agentId, line) => sayForModule(projectId, root, agentId, line),
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
@@ -93,20 +96,6 @@ async function modulesOn(project: ProjectRef | undefined, every: boolean): Promi
     skills: given.filter(skill => skill.module === module.name).map(skill => skill.name),
     steps: every ? module.hooks['run.step'] !== undefined : steps.some(step => step.module === module.name),
   }))
-}
-
-/**
- * Where a run of the project at `root` has its work, as its host says it: each run as a host is
- * asked about it, made once for the call, which may ask about one run more than once.
- */
-function runsFound(projectId: string, root: string): (agentId: string) => Promise<RunFound | undefined> {
-  const refs = new Map<string, Promise<RunRef>>()
-  return async agentId => {
-    let ref = refs.get(agentId)
-    if (!ref) refs.set(agentId, (ref = runRefAt(projectId, root, agentId)))
-    const run = await ref
-    return (await runHostOf(run)).find(run)
-  }
 }
 
 /**
