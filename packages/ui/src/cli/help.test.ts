@@ -18,9 +18,9 @@ const PROGRAMS: [pkg: string, args: string[], bin?: string][] = [
   ['@openagt/discord', []],
   ['@openagt/github', []],
   ['@openagt/logs', []],
-  ['@openagt/queue', []],
   ['@openagt/scheduled-agents', []],
-  ['@openagt/tickets', []],
+  ['@openagt/tickets', [], 'tickets'],
+  ['@openagt/tickets', [], 'queue'],
 ]
 
 function binOf(pkg: string, name?: string): string {

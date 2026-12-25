@@ -30,7 +30,6 @@ test("the distribution's modules load from its own install, the store's and the 
     'logs',
     'tickets',
     'designs',
-    'queue',
     'browser',
     'scheduled-agents',
     'discord',

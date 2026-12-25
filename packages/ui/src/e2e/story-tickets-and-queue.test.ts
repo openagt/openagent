@@ -6,15 +6,14 @@ import { onAttention } from '../dashboard-rpc/attention.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The roadmap stories (README.md): tickets are proposals, the agent queue holds confirmed work —
-// the propose -> decide half of the loop the Tickets page and the AI Queue card drive. Both are a
-// project package's (#1774, #2394): OpenAgent reads neither, and writes neither; the packages' own
-// modules read them through their server parts and change them in the browser through their commands;
-// the tickets' says the onboarding's step of it (`app.attention`). Working the queue is the scheduler's:
+// the propose -> decide half of the loop the Tickets page and the AI Queue card drive. Both are one
+// project package's (#1774, #2394, #3149): OpenAgent reads neither, and writes neither; the package's own
+// module reads them through its server part and changes them in the browser through its commands,
+// and says the onboarding's step of it (`app.attention`). Working the queue is the scheduler's:
 // it starts an agent when the queue moves, and that agent reads the skills itself.
 
 const TICKET_FILE = '2026-08-01_login-page.md'
-/** The fixture's module packages: the modules' commands are these packages' own. */
-const QUEUE_PACKAGE = '@openagt/queue'
+/** The fixture's module package: the module's commands, `tickets` and `queue`, are the package's own. */
 const TICKETS_PACKAGE = '@openagt/tickets'
 const TICKET = [
   'priority: 8',
@@ -48,7 +47,7 @@ test('browse the ticket backlog: the module reads the list and one ticket throug
 
     // The Tickets page is the tickets package's module: it lists through the package's own
     // command.
-    const listed = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['list'])
+    const listed = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['list'], 'tickets')
     assert.equal(listed.ok, true, `the list failed: ${listed.ok ? '' : listed.error}`)
     const tickets = listed.output as TicketRow[]
     assert.equal(tickets.length, 2)
@@ -58,11 +57,11 @@ test('browse the ticket backlog: the module reads the list and one ticket throug
     assert.equal(login?.summary, 'Add a login page with session cookies.')
 
     // The ticket's own page carries the full text; a sibling/path name is refused by the command.
-    const shown = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE])
+    const shown = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE], 'tickets')
     assert.equal(shown.ok, true)
     const detail = shown.output as { ok: boolean; ticket: { content: string } }
     assert.ok(detail.ticket.content.includes('session cookies'))
-    const escaped = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', '../escape.md'])
+    const escaped = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', '../escape.md'], 'tickets')
     assert.equal(escaped.ok, false, 'a path that is no ticket filename is refused')
 
     // The project has tickets: the tickets do not ask to be populated among the first steps.
@@ -84,7 +83,7 @@ test("a claim released by hand from the module is the tickets command's own act,
     })
 
     const holderOf = async (): Promise<string | undefined> => {
-      const shown = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE])
+      const shown = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['show', TICKET_FILE], 'tickets')
       assert.equal(shown.ok, true, `the show failed: ${shown.ok ? '' : shown.error}`)
       return (shown.output as { holder?: string }).holder
     }
@@ -92,12 +91,12 @@ test("a claim released by hand from the module is the tickets command's own act,
 
     // The release, as the module runs it: the package's command with `--force` (a person's act on
     // a claim nobody answers to).
-    const released = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['release', TICKET_FILE, '--force'])
+    const released = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['release', TICKET_FILE, '--force'], 'tickets')
     assert.equal(released.ok, true, `the release failed: ${released.ok ? '' : released.error}`)
     assert.deepEqual(released.output, { ok: true, file: `tickets/${TICKET_FILE}` })
     assert.equal(await holderOf(), undefined, 'the lock is gone at once')
     // Released, the ticket still lists, unclaimed.
-    const listed = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['list'])
+    const listed = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['list'], 'tickets')
     assert.equal(listed.ok, true)
     const row = (listed.output as { file: string; lockedBy?: string }[]).find(t => t.file === TICKET_FILE)
     assert.deepEqual({ listed: row !== undefined, holder: row?.lockedBy }, { listed: true, holder: undefined })
@@ -106,7 +105,7 @@ test("a claim released by hand from the module is the tickets command's own act,
   }
 })
 
-test('the queue is read through the queue module, the boards show a queued ticket, and the queue module\'s action is seen at once (#1164/#1774)', async () => {
+test('the queue is read through the tickets module, and its "Add to queue" is seen at once (#1164/#1774)', async () => {
   const world = await makeWorld()
   const rpc = world.rpc
   try {
@@ -118,16 +117,16 @@ test('the queue is read through the queue module, the boards show a queued ticke
       'TODO_AGENTS.md': `## Priority 8\n\n- [Login page](tickets/${TICKET_FILE})\n`,
     })
 
-    // The queue's own server part reads it, as its page and its card do.
+    // The module's server part reads it, as the Queue page and card do.
     const entries = async () => {
-      const read = await rpc(callModule)(project.id, QUEUE_PACKAGE, 'entries', {})
+      const read = await rpc(callModule)(project.id, TICKETS_PACKAGE, 'queueEntries', {})
       return read.ok ? (read.output as { entry: string }[]).map(one => one.entry) : read.error
     }
     assert.deepEqual(await entries(), [`[Login page](tickets/${TICKET_FILE})`], 'the entry, as the command prints it')
 
-    // The queue package's "Add to queue" action, as the dashboard runs it: the package's own
-    // command. The boards show the entry at once, in its own lower section.
-    const added = await rpc(runModuleCommand)(project.id, QUEUE_PACKAGE, ['add', '[Dark mode](tickets/2026-08-02_dark-mode.md)', '--priority', '3'])
+    // The "Add to queue" action, as the dashboard runs it: the package's `queue` command. The
+    // boards show the entry at once, in its own lower section.
+    const added = await rpc(runModuleCommand)(project.id, TICKETS_PACKAGE, ['add', '[Dark mode](tickets/2026-08-02_dark-mode.md)', '--priority', '3'], 'queue')
     assert.equal(added.ok, true, `the add failed: ${added.ok ? '' : added.error}`)
     assert.deepEqual(await entries(), [`[Login page](tickets/${TICKET_FILE})`, '[Dark mode](tickets/2026-08-02_dark-mode.md)'])
   } finally {

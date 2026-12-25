@@ -34,7 +34,6 @@ test("the dashboard runs the modules of the distribution handed down, and this c
     'logs',
     'tickets',
     'designs',
-    'queue',
     'browser',
     'scheduled-agents',
     'discord',

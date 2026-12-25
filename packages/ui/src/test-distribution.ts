@@ -37,7 +37,6 @@ export const DASHBOARD_PACKAGES: DashboardDistribution = [
   { package: '@openagt/logs', on: true },
   { package: '@openagt/tickets' },
   { package: '@openagt/designs' },
-  { package: '@openagt/queue' },
   { package: '@openagt/browser' },
   { package: '@openagt/scheduled-agents' },
   { package: '@openagt/discord' },

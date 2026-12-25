@@ -7,11 +7,11 @@ import { nodeGitRunner } from '@openagt/git-branches'
 import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
 import plugin from './plugin.js'
 
-test('the tickets give their runs their skill with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
+test('the tickets give their runs their skill and the queue\'s, each with its command, and the commands about them, each a folder holding its SKILL.md', async () => {
   const skills = await plugin.hooks['run.skills']!({})
   assert.deepEqual(
     skills.map(skill => [skill.name, skill.command]),
-    [['tickets', 'tickets'], ['plan', undefined], ['plan-tickets', undefined], ['triage', undefined], ['update-tickets', undefined], ['suggest-tickets-to-work-on', undefined]],
+    [['tickets', 'tickets'], ['queue', 'queue'], ['plan', undefined], ['plan-tickets', undefined], ['triage', undefined], ['update-tickets', undefined], ['suggest-tickets-to-work-on', undefined], ['work-queue', undefined]],
   )
   for (const skill of skills) {
     const text = await readFile(new URL('SKILL.md', skill.dir), 'utf8')

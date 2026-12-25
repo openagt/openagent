@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render as renderOf, screen, within } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { replyCards } from '../../../github-auto-reply/dashboard/prompt-cards.js'
-import { queueCards } from '../../../queue/dashboard/prompt-cards.js'
+import { queueCards } from '../../../tickets/dashboard/queue/prompt-cards.js'
 import { ticketsCards } from '../../../tickets/dashboard/prompt-cards.js'
 import { formatClock } from '../lib/format-date.js'
 

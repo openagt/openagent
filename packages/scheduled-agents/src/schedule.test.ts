@@ -342,6 +342,11 @@ test('a row may have its check print one item per run: it needs the check, and n
   assert.equal(refused('schedule:\n  each: false\n  when: npx replies\n'), 'each is true, or left out')
 })
 
+test("a row of a plugin may start off: its plugin's switch leaves it to a person", () => {
+  assert.equal(read('work', skill('work', 'schedule:\n  starts-off: true\n  every: 1h\n')).commands[0]?.startsOff, true)
+  assert.equal(read('work', skill('work', 'schedule:\n  starts-off: false\n  every: 1h\n')).unreadable[0]?.reason, 'starts-off is true, or left out')
+})
+
 test('a row may say a run takes the first of what its check lists, or all of it: it needs the check, and takes no each', () => {
   assert.deepEqual(read('work', skill('work', 'schedule:\n  takes: first\n  when: npx queue\n')), { commands: [{ name: 'work', when: 'npx queue', cap: 1, dir: CLAUDE, dirs: [CLAUDE], takes: 'first' }], unreadable: [] })
   assert.deepEqual(read('plan', skill('plan', 'schedule:\n  takes: all\n  when: npx tickets\n')).commands[0]?.takes, 'all')

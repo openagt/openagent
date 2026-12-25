@@ -133,13 +133,13 @@ test("the files of a module OpenAgent brings to projects are served from its own
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   try {
-    const url = broughtModuleUrl({ package: '@openagt/queue', entry: 'dashboard.js' })
-    assert.equal(url, `${BROUGHT_MODULES_PREFIX}/%40openagt%2Fqueue/dashboard.js`)
+    const url = broughtModuleUrl({ package: '@openagt/tickets', entry: 'dashboard.js' })
+    assert.equal(url, `${BROUGHT_MODULES_PREFIX}/%40openagt%2Ftickets/dashboard.js`)
     assert.equal((await fetch(base + url)).status, 200)
     for (const path of [
       `${BROUGHT_MODULES_PREFIX}/%40openagt%2Fagent-driver/dashboard.js`, // the computer's, not a project's
       `${BROUGHT_MODULES_PREFIX}/left-pad/index.js`, // not OpenAgent's
-      `${BROUGHT_MODULES_PREFIX}/%40openagt%2Fqueue/..%2F..%2Fpackage.json`, // out of the module's directory
+      `${BROUGHT_MODULES_PREFIX}/%40openagt%2Ftickets/..%2F..%2Fpackage.json`, // out of the module's directory
     ])
       assert.equal((await fetch(base + path)).status, 404, path)
   } finally {

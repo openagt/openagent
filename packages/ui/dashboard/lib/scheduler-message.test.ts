@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
 
 // The scheduler's texts as runs' logs have them: its opening sentence, then what the automation's shell line printed, which
-// only the module that names the automation shows as cards (`chat.promptCards`; github-auto-reply's, Tickets' and Queue's own
+// only the module that names the automation shows as cards (`chat.promptCards`; github-auto-reply's, Tickets' own
 // tests show theirs).
 const PR = 'https://github.com/openagt/openagent/pull/2589'
 const FOUND = 'The scheduler starts this command because its check printed what is below. It says why this run started; what the work is, the command says.'
