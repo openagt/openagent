@@ -72,10 +72,10 @@ Print it anew for each text, never copy it from an older one: it changes when yo
 ## Reading pull requests and issues
 
 ```
-github requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>]
+github requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>] [--numbers <n,n,…>]
 ```
 
-The project's newest 50 pull requests, or with `--repo` another repository's, newest first, all states unless `--state`, only `<b>`'s with `--branch`; `--since` keeps those created since, or merged since with `--state merged`. Each has `number`, `url`, `state` (`open`, `merged`, `closed`), `title`, `draft`, `branch`, `head`, `createdAt`, `author` (who opened it, by login), and for a merged one `mergedAt` and `mergeCommit` (the commit it landed as).
+The project's newest 50 pull requests, or with `--repo` another repository's, newest first, all states unless `--state`, only `<b>`'s with `--branch`; `--since` keeps those created since, or merged since with `--state merged`; `--numbers` reads the ones of these numbers instead, however old, and goes with `--repo` only. Each has `number`, `url`, `state` (`open`, `merged`, `closed`), `title`, `draft`, `branch`, `head`, `createdAt`, `author` (who opened it, by login), and for a merged one `mergedAt` and `mergeCommit` (the commit it landed as).
 
 ```
 github checks [--repo <owner/name>]

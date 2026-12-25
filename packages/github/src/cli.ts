@@ -42,7 +42,7 @@ import { accountNamed, ghAs, tokenOf, workingGh } from './working-account.js'
 export const USAGE = `usage: github <command>
 
 ${helpRows([
-  ['requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>]', `the project's pull requests, or repository <owner/name>'s with --repo, newest first: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
+  ['requests [--repo <owner/name>] [--branch <b>] [--state open|merged|all] [--since <iso>] [--numbers <n,n,…>]', `the project's newest pull requests, or repository <owner/name>'s with --repo, newest first, or with --numbers alone the ones of these numbers, however old: number, url, state, title, draft, branch, head, createdAt, mergedAt, mergeCommit`],
   ['checks [--repo <owner/name>]', `the checks of the project's open pull requests, or repository <owner/name>'s with --repo, every one's in one read: [{ url, checks: [{ name, state, startedAt, endedAt, url }] }], state waiting, running, passed, failed or skipped`],
   ['check-log <url>', `the end of the log of the failed GitHub Actions job at <url> (a check's page), its failed steps': { log }, none for a check of another app or a log GitHub no longer has`],
   ['comment --edit <comment> --body <text>', `write a comment of an issue's or a pull request's conversation anew, by its id or its url (…#issuecomment-<id>), as \`comment <number>\` answered it: its text is <text>, opened and marked as a new comment is. An edit reaches nobody by email: for an agent saying how a fix it announced in that comment ended`],
@@ -346,10 +346,16 @@ async function accountsOf({ cwd, gh, env, hasBrew, underWay, installing }: Conte
 
 const COMMANDS: Record<string, Command<[Context]>> = {
   requests: asOpenAgent(async (args, { cwd, gh }) => {
-    const { values } = parseCommandArgs(args, { repo: { type: 'string' }, branch: { type: 'string' }, state: { type: 'string' }, since: { type: 'string' } }, 0)
+    const { values } = parseCommandArgs(args, { repo: { type: 'string' }, branch: { type: 'string' }, state: { type: 'string' }, since: { type: 'string' }, numbers: { type: 'string' } }, 0)
     const state = values.state ?? 'all'
     if (state !== 'open' && state !== 'merged' && state !== 'all') throw new UsageError(`--state is open, merged or all, not ${state}`)
     if (values.repo !== undefined && !/^[^/\s]+\/[^/\s]+$/.test(values.repo)) throw new UsageError('--repo names a repository as owner/name')
+    if (values.numbers !== undefined) {
+      if (!/^[1-9]\d*(,[1-9]\d*)*$/.test(values.numbers)) throw new UsageError('--numbers is pull request numbers, with commas between them')
+      if (values.branch !== undefined || values.state !== undefined || values.since !== undefined) throw new UsageError('--numbers goes with --repo only')
+      const numbers = values.numbers.split(',').map(Number)
+      return gitHostAnswer('the pull requests could not be read', () => listRequests(cwd, { ...(values.repo ? { repo: values.repo } : {}), numbers }, gh))
+    }
     return gitHostAnswer('the pull requests could not be read', () => listRequests(cwd, { ...(values.repo ? { repo: values.repo } : {}), ...(values.branch ? { branch: values.branch } : {}), state, ...(values.since ? { since: values.since } : {}) }, gh))
   }),
 

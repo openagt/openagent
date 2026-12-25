@@ -1,3 +1,4 @@
+import { errorMessage } from '@openagt/git-branches'
 import { nodeGhRunner, type GhRunner } from './gh.js'
 
 /**
@@ -39,6 +40,8 @@ export interface RequestsQuery {
   state?: 'open' | 'merged' | 'all'
   /** Keep the requests created at or after this time; merged at or after it with `state: 'merged'`. */
   since?: string
+  /** Only the requests of these numbers, however old: read each by its number, not off the newest ones' listing. */
+  numbers?: readonly number[]
 }
 
 /** The most requests one read answers. */
@@ -111,7 +114,44 @@ export function sinceFilter(requests: Request[], query: RequestsQuery): Request[
  * caller about to open a request, or keeping a baseline of what it announced.
  */
 export async function listRequests(repo: string, query: RequestsQuery, gh: GhRunner = nodeGhRunner()): Promise<Request[]> {
+  if (query.numbers) return requestsNumbered(repo, query.numbers, query.repo, gh)
   return sinceFilter(parseRequests(JSON.parse(await gh(requestsArgs(query), repo)) as unknown), query)
+}
+
+/** The most requests one GraphQL query asks for by their numbers. */
+const NUMBERS_AT_ONCE = 100
+
+/** {@link FIELDS} as GitHub's GraphQL names them: its answer is parsed as a listing's rows are. */
+const GRAPHQL_FIELDS = 'number url state title isDraft headRefName headRefOid createdAt author{login} mergedAt mergeCommit{oid} autoMergeRequest{enabledAt} additions deletions'
+
+/** The gh command line that reads the requests `numbers` of `slug` (`owner/name`), else of the working directory's repository. */
+function numberedArgs(numbers: readonly number[], slug: string | undefined): string[] {
+  const [owner, name] = slug?.split('/') ?? []
+  const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){${numbers.map(number => `p${number}:pullRequest(number:${number}){...f}`).join(' ')}}} fragment f on PullRequest{${GRAPHQL_FIELDS}}`
+  // gh fills `{owner}` and `{repo}` in for the working directory's repository, only in a -F.
+  return ['api', 'graphql', '-f', `query=${query}`, ...(owner && name ? ['-f', `owner=${owner}`, '-f', `name=${name}`] : ['-F', 'owner={owner}', '-F', 'name={repo}'])]
+}
+
+/** The requests of these numbers; a number that is no request's is left out. Throws when gh cannot answer. */
+async function requestsNumbered(repo: string, numbers: readonly number[], slug: string | undefined, gh: GhRunner): Promise<Request[]> {
+  const read = async (some: readonly number[]): Promise<Request[]> => {
+    if (some.length === 0) return []
+    const answer = JSON.parse(await gh(numberedArgs(some, slug), repo)) as { data?: { repository?: Record<string, unknown> | null } }
+    return parseRequests(Object.values(answer.data?.repository ?? {}))
+  }
+  const found: Request[] = []
+  for (let at = 0; at < numbers.length; at += NUMBERS_AT_ONCE) {
+    const some = numbers.slice(at, at + NUMBERS_AT_ONCE)
+    found.push(
+      ...(await read(some).catch(err => {
+        // One number that is no request's fails the whole query, gh naming each: the others are asked again without them.
+        const missing = new Set([...errorMessage(err).matchAll(/PullRequest with the number of (\d+)/g)].map(match => Number(match[1])))
+        if (missing.size === 0) throw err
+        return read(some.filter(number => !missing.has(number)))
+      })),
+    )
+  }
+  return found
 }
 
 /** The most requests a read of the ones merged since a time answers: past it, the oldest go untold. */
