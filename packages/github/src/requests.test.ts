@@ -71,3 +71,16 @@ test('the requests merged since a time are searched by when they merged, to the 
   assert.deepEqual(asked[0]?.slice(0, 8), ['pr', 'list', '--state', 'merged', '--search', 'merged:>=2026-12-24T11:00:00Z', '--limit', '100'])
   assert.deepEqual(merged.map(pr => [pr.number, pr.mergedAt]), [[9, '2026-12-25T02:00:00Z']], 'one gh answered from before the second is left out')
 })
+
+test("requests are read by their numbers in one query; a number that is no request's, which fails gh's whole answer, is left out and the others asked again; another failure throws", async () => {
+  const asked: string[][] = []
+  const gh: GhRunner = async args => {
+    asked.push(args)
+    if (args.some(arg => arg.includes('p404:'))) throw new Error('gh: Could not resolve to a PullRequest with the number of 404.')
+    return JSON.stringify({ data: { repository: { p7: row({ state: 'MERGED' }) } } })
+  }
+  assert.deepEqual((await listRequests('/repo', { repo: 'o/r', numbers: [7, 404] }, gh)).map(pr => [pr.number, pr.state]), [[7, 'merged']])
+  assert.equal(asked.length, 2)
+  assert.ok(asked[1]!.includes('owner=o') && asked[1]!.includes('name=r'))
+  await assert.rejects(listRequests('/repo', { numbers: [7] }, async () => Promise.reject(new Error('gh: HTTP 502'))), /502/)
+})

@@ -5,7 +5,7 @@ import { nodeGitRunner, originDefaultBranch, currentBranch, isSafeAgentId, follo
 import { earlierPrHandoff, forgetRequests, isWorking, prHandoffOf, readEarlierPr, readRunPr, requestText, type EarlierPrRead, type PrHandoff } from './handoff.js'
 import { homeUrlFor } from './home.js'
 import { pushAsAccount } from './publish.js'
-import { cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, repositoryGitHost, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
+import { cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch, cachedRepositoryStates, holdRequest, pickAgentPr, readNamed, repositoryGitHost, requestsRead, requestsReadOn, type LinkedPr } from './pulls.js'
 import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
@@ -394,7 +394,9 @@ async function notedRequests(root: string, checkout: string, agentId: string): P
 /** Read how the requests of the repository a request at `url` is in stand, and its open ones' checks, by its name on GitHub: one with no folder here. */
 async function statesOfRepository(url: string, cwd: string, told: (prs: PullRequestRead[]) => void): Promise<void> {
   const repository = repositoryOf(url)
-  if (repository !== undefined) await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug, { told })])
+  if (repository === undefined) return
+  void readNamed([url], { cwd, slug: repository.slug }, () => told(requestsRead()))
+  await Promise.all([cachedRepositoryStates(repository.slug, repositoryGitHost(repository.slug, cwd)).catch(() => undefined), cachedChecks(cwd, repository.slug, { told })])
 }
 
 /** One of a run's pull requests, and how it stands, as GitHub last said; no state for one it has not said. */
@@ -441,13 +443,17 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   // Their open ones' checks and conflicts too, each repository's in one read, while the page shows: the marks beside their numbers
   // fill as they end. A read that lands after this answer tells the lists itself (`told`), not at the page's next ask.
   const told = (prs: PullRequestRead[]) => host.pullRequestsRead(prs)
+  // Those older than their repository's listing are read by their numbers, behind this answer.
+  void readNamed([...(record?.earlierPrs ?? []), ...noted.own, ...(record?.pr ? [record.pr] : [])].map(pr => pr.url), { cwd: host.root }, () => told(requestsRead()))
   const [states] = await Promise.all([
     cachedPrStates(host.root).catch(() => undefined),
     cachedChecks(host.root, undefined, { told }),
     ...copies.map(async pr => {
       const at = await workAt(host.root, agentId, run, pr.repo).catch(() => undefined)
-      if (at) await Promise.all([cachedPrStates(at.cwd).catch(() => undefined), cachedChecks(at.cwd, undefined, { told })])
-      else await statesOfRepository(pr.url, host.root, told)
+      if (at) {
+        void readNamed([pr.url], { cwd: at.cwd }, () => told(requestsRead()))
+        await Promise.all([cachedPrStates(at.cwd).catch(() => undefined), cachedChecks(at.cwd, undefined, { told })])
+      } else await statesOfRepository(pr.url, host.root, told)
     }),
     ...noted.elsewhere.map(pr => statesOfRepository(pr.url, host.root, told)),
   ])

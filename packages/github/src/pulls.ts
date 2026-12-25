@@ -2,6 +2,7 @@ import { cachedRead, invalidate, type Cached } from './cache.js'
 import { homeUrlFor } from './home.js'
 import { cliAnswer } from './host-accounts.js'
 import { sameLogin, type PullRequestCheck, type PullRequestRead, type RunSummary } from '@openagt/hooks'
+import { isRequestOf } from './opened.js'
 import { checksGoing, type RequestChecks } from './checks.js'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { MergeLookup } from '@openagt/hooks/rpc'
@@ -34,6 +35,16 @@ export interface GitHostSource {
   requests(query: RequestsQuery): Promise<RequestsOutcome>
 }
 
+/** A query, as the flags `github requests` takes it in. */
+function queryFlags(query: RequestsQuery): string[] {
+  return [
+    ...(query.branch !== undefined ? [`--branch=${query.branch}`] : []),
+    ...(query.state !== undefined ? ['--state', query.state] : []),
+    ...(query.since !== undefined ? ['--since', query.since] : []),
+    ...(query.numbers !== undefined ? [`--numbers=${query.numbers.join(',')}`] : []),
+  ]
+}
+
 /** The requests of the repository at `cwd`, or none for one that is not on GitHub. */
 export type GitHostFor = (cwd: string) => Promise<GitHostSource | undefined>
 
@@ -42,7 +53,7 @@ export const projectGitHost: GitHostFor = async cwd => {
   if ((await homeUrlFor(cwd).catch(() => undefined)) === undefined) return undefined
   return {
     requests: async query => {
-      const said = await cliAnswer(['requests', ...(query.branch !== undefined ? [`--branch=${query.branch}`] : []), ...(query.state !== undefined ? ['--state', query.state] : []), ...(query.since !== undefined ? ['--since', query.since] : [])], cwd)
+      const said = await cliAnswer(['requests', ...queryFlags(query)], cwd)
       return said.ok ? { ok: true, requests: Array.isArray(said.output) ? (said.output as Request[]) : [] } : said
     },
   }
@@ -56,7 +67,7 @@ export const projectGitHost: GitHostFor = async cwd => {
 export function repositoryGitHost(slug: string, cwd?: string): GitHostSource {
   return {
     requests: async query => {
-      const said = await cliAnswer(['requests', `--repo=${slug}`, ...(query.branch !== undefined ? [`--branch=${query.branch}`] : []), ...(query.state !== undefined ? ['--state', query.state] : []), ...(query.since !== undefined ? ['--since', query.since] : [])], cwd)
+      const said = await cliAnswer(['requests', `--repo=${slug}`, ...queryFlags(query)], cwd)
       return said.ok ? { ok: true, requests: Array.isArray(said.output) ? (said.output as Request[]) : [] } : said
     },
   }
@@ -504,7 +515,7 @@ export interface PrStates {
 /**
  * How each of a project's newest pull requests stands, and its title, by its address: what the list
  * of runs marks each run's PR with. One listing of the project's requests, whatever their state,
- * rather than one per run; a request older than what the git host lists has no state here. A
+ * rather than one per run; a request older than what the git host lists is read by {@link readNamed}. A
  * listing the git host cannot answer throws.
  */
 export async function prStates(cwd: string, gitHost: GitHostFor = projectGitHost): Promise<Map<string, ListedPr>> {
@@ -524,18 +535,26 @@ export async function prStates(cwd: string, gitHost: GitHostFor = projectGitHost
  * merged here, the rows keep the states they had.
  */
 export async function cachedPrStates(cwd: string, gitHost: GitHostFor = projectGitHost): Promise<PrStates> {
-  await cachedRead(prStatesCacheKey(cwd), () =>
-    prStates(cwd, gitHost).then(
-      () => true,
-      () => false,
-    ),
-  )
+  await listedOf(cwd, gitHost)
   return {
     get: url => {
       const known = newest.get(url)?.request
       return known && { state: listedStateOf(known), title: known.title }
     },
   }
+}
+
+/** The addresses a project's listing has, read as {@link cachedPrStates} says; none where the git host could not answer. */
+function listedOf(cwd: string, gitHost: GitHostFor, options: { wait?: true } = {}): Promise<Cached<ReadonlySet<string> | undefined>> {
+  return cachedRead(
+    prStatesCacheKey(cwd),
+    () =>
+      prStates(cwd, gitHost).then(
+        states => new Set(states.keys()),
+        () => undefined,
+      ),
+    options,
+  )
 }
 
 /**
@@ -545,12 +564,70 @@ export async function cachedPrStates(cwd: string, gitHost: GitHostFor = projectG
  * its requests ({@link requestsRead}).
  */
 export async function cachedRepositoryStates(slug: string, source: GitHostSource = repositoryGitHost(slug)): Promise<void> {
-  await cachedRead(`pr-states:repository:${slug.toLowerCase()}`, () =>
-    readRequests(source, { state: 'all' }).then(
-      listed => listed.ok,
-      () => false,
-    ),
+  await listedOfRepository(slug, source)
+}
+
+/** The addresses a repository's listing has, read as {@link cachedRepositoryStates} says; none where GitHub could not answer. */
+function listedOfRepository(slug: string, source: GitHostSource, options: { wait?: true } = {}): Promise<Cached<ReadonlySet<string> | undefined>> {
+  return cachedRead(
+    `pr-states:repository:${slug.toLowerCase()}`,
+    () =>
+      readRequests(source, { state: 'all' }).then(
+        listed => (listed.ok ? new Set(listed.requests.map(request => request.url)) : undefined),
+        () => undefined,
+      ),
+    options,
   )
+}
+
+/** How soon a request a session names, which its repository's listing does not have, is read again by its number, until it is merged. */
+export const NAMED_AGAIN_MS = 60_000
+
+/** When each request a session names was last read by its number, by its address. */
+const namedAsked = new Map<string, number>()
+
+/** What keeps the requests read merged by their number past this process ({@link keepMerged}). */
+let saveMerged: ((merged: readonly GitHostRequest[]) => Promise<void>) | undefined
+
+/**
+ * Take in the requests kept merged by an earlier process (`kept`), and have `save` keep each one
+ * {@link readNamed} finds merged from now on, until the answer is called: merged is how a request
+ * stays, so it is never asked again.
+ */
+export function keepMerged(kept: readonly GitHostRequest[], save: (merged: readonly GitHostRequest[]) => Promise<void>): () => void {
+  for (const request of kept) if (!newest.has(request.url)) newest.set(request.url, { request, turn: 0 })
+  saveMerged = save
+  return () => {
+    if (saveMerged === save) saveMerged = undefined
+  }
+}
+
+/**
+ * Read the requests at `urls`, which sessions name, that the listing of their repository does not
+ * have: it has only the newest {@link REQUESTS_LIMIT}, and a session's request is often older. Those of
+ * the repository at `cwd`, or of the GitHub repository `slug` (`owner/name`); the rest are left out. All in
+ * one read, by their numbers, each again after {@link NAMED_AGAIN_MS} until it is merged. `told` is
+ * called once a read answered. Never throws: one GitHub cannot answer is asked again later.
+ */
+export async function readNamed(urls: readonly string[], where: { cwd: string; slug?: string; gitHost?: GitHostFor }, told?: () => void, now: () => number = Date.now): Promise<void> {
+  const { cwd, slug, gitHost = projectGitHost } = where
+  const home = slug !== undefined ? `https://github.com/${slug}` : await homeUrlFor(cwd).catch(() => undefined)
+  if (home === undefined) return
+  const unmerged = [...new Set(urls)].filter(url => isRequestOf(url, home) && newest.get(url)?.request.state !== 'merged')
+  if (unmerged.length === 0) return
+  const source = slug !== undefined ? repositoryGitHost(slug, cwd) : await gitHost(cwd).catch(() => undefined)
+  if (source === undefined) return
+  const listed = (await (slug !== undefined ? listedOfRepository(slug, source, { wait: true }) : listedOf(cwd, gitHost, { wait: true }))).value
+  if (listed === undefined) return
+  const at = now()
+  const due = unmerged.filter(url => !listed.has(url) && newest.get(url)?.request.state !== 'merged' && at - (namedAsked.get(url) ?? -Infinity) >= NAMED_AGAIN_MS)
+  if (due.length === 0) return
+  for (const url of due) namedAsked.set(url, at)
+  const read = await readRequests(source, { numbers: due.map(url => Number(url.slice(url.lastIndexOf('/') + 1))) }, slug === undefined ? cwd : undefined).catch(() => undefined)
+  if (!read?.ok) return
+  told?.()
+  const merged = read.requests.filter(request => request.state === 'merged')
+  if (merged.length > 0) await saveMerged?.(merged).catch(() => {})
 }
 
 /**
