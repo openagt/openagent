@@ -1,10 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { globSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { architectureChange, asksToValidate, changeText, packagesAt, forbiddenText, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { architectureChange, asksToValidate, changeText, forbiddenText, moduleKind, moduleSource, packagesAt, unvalidated, validatedCommit, validationReply } from './architecture-check.mjs'
 
 const NOTHING = { api: [], dependencies: [] }
 
@@ -22,6 +23,11 @@ export function start(name: string): Started {
 }
 `
 const manifest = (name, more = {}) => JSON.stringify({ name, ...more })
+/** The files of a package that is a module: a plugin with `plugin`, what its source says of it. */
+const moduleFiles = (name, { plugin, ...more } = {}) => ({
+  [`packages/${name}/package.json`]: manifest(`@openagt/${name}`, { exports: { './module': { types: './dist/module.d.ts', default: './dist/module.js' } }, ...more }),
+  [`packages/${name}/src/module.ts`]: `export default defineModule({\n  name: '${name}',\n${plugin ? `  plugin: ${plugin},\n` : ''}  hooks: {},\n})\n`,
+})
 const HOOKS_MANIFEST = { exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } } }
 
 /** Runs `body` with a project of a hooks package and two others, on main, and what commits to it: `commit(files)` gives the commit. */
@@ -160,11 +166,71 @@ test("a commit's util-* package that is a module, or depends on an @openagt pack
     // A later commit that leaves it as it is still shows it: the state is checked, not what changed
     const later = commit({ 'README.md': 'An unrelated push\n' })
     assert.deepEqual(forbidden(later), forbidden(imports))
-    assert.match(forbiddenText(forbidden(later)), /^Forbidden: .*\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n {4}@openagt\/util-chrome -> @openagt\/logs\n\nNo `\/validate` allows it/)
+    assert.match(forbiddenText(forbidden(later)), /^Forbidden:\n\n {4}@openagt\/util-chrome -> @openagt\/hooks\n {4}@openagt\/util-chrome -> @openagt\/logs\n\n[^]*No `\/validate` allows it/)
     const fixed = commit({ 'packages/util-chrome/package.json': manifest('@openagt/util-chrome', { dependencies: { paths: 'workspace:@openagt/util-paths@*' } }) })
     assert.deepEqual(forbidden(fixed), [])
-    assert.match(forbiddenText([]), /^Every `util-\*` package is no module/)
+    assert.match(forbiddenText([]), /^No plugin depends on another/)
   })
+})
+
+test("a commit's dependency on a plugin is forbidden, a plugin's, a core module's, one under another name, and is no change to validate; @openagt/dashboard's and a dev one are not", () => {
+  inProject(({ commit, change, forbidden }) => {
+    const plugin = "{ scope: 'project', label: 'Tickets' }"
+    const independent = commit({
+      ...moduleFiles('tickets', { plugin }),
+      ...moduleFiles('github'),
+      ...moduleFiles('designs', { plugin, dependencies: { '@openagt/github': 'workspace:*' }, devDependencies: { '@openagt/tickets': 'workspace:*' } }),
+      'packages/dashboard/package.json': manifest('@openagt/dashboard', { dependencies: { '@openagt/tickets': 'workspace:*', '@openagt/designs': 'workspace:*' } }),
+    })
+    assert.deepEqual(forbidden(independent), [])
+    assert.deepEqual(change(independent).dependencies, ['@openagt/designs -> @openagt/github'])
+    const dependent = commit({
+      ...moduleFiles('github', { peerDependencies: { '@openagt/tickets': 'workspace:*' } }),
+      ...moduleFiles('designs', { plugin, dependencies: { work: 'workspace:@openagt/tickets@*' } }),
+    })
+    assert.deepEqual(forbidden(dependent), ['@openagt/designs -> @openagt/tickets', '@openagt/github -> @openagt/tickets'])
+    assert.deepEqual(change(dependent), NOTHING)
+    // A core module made a plugin: what depended on it before is forbidden from then on
+    const made = commit({ ...moduleFiles('tickets'), ...moduleFiles('github', { plugin }), ...moduleFiles('designs', { plugin, dependencies: { '@openagt/github': 'workspace:*' } }) })
+    assert.deepEqual(forbidden(made), ['@openagt/designs -> @openagt/github'])
+  })
+})
+
+test('a plugin that needs another is forbidden, but for GitHub replies, which needs Automations', () => {
+  inProject(({ commit, forbidden }) => {
+    const needs = (...names) => ({ plugin: `{ scope: 'project', needs: [${names.map(name => `'${name}'`).join(', ')}] }` })
+    const head = commit({ ...moduleFiles('github-auto-reply', needs('scheduled-agents', 'tickets')), ...moduleFiles('designs', needs('scheduled-agents')) })
+    assert.deepEqual(forbidden(head), ['@openagt/designs needs scheduled-agents', '@openagt/github-auto-reply needs tickets'])
+  })
+})
+
+test('a module whose source does not say whether it is a plugin is forbidden, never taken for a core one', () => {
+  inProject(({ commit, forbidden }) => {
+    const files = moduleFiles('designs')
+    const unread = /^@openagt\/designs does not say whether it is a plugin: packages\/designs\/src\/module\.ts has no /
+    const other = forbidden(commit({ ...files, 'packages/designs/src/module.ts': "export default defineModule({ name: 'designs', ...rest, hooks: {} })\n" }))
+    assert.equal(other.length, 1)
+    assert.match(other[0], unread)
+    const missing = forbidden(commit({ 'packages/designs/src/module.ts': null }))
+    assert.equal(missing.length, 1)
+    assert.match(missing[0], unread)
+  })
+})
+
+test('each module of this repository is read as what it is once it runs (after `pnpm build`)', async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const read = {}
+  const run = {}
+  for (const file of globSync(['packages/*/package.json', 'packages/agent-driver/*/package.json'], { cwd: root })) {
+    const pkg = JSON.parse(readFileSync(join(root, file), 'utf8'))
+    const source = moduleSource(file, pkg)
+    if (source === undefined) continue
+    read[pkg.name] = moduleKind(readFileSync(join(root, source), 'utf8'))
+    const { plugin } = (await import(pathToFileURL(join(root, dirname(file), pkg.exports['./module'].default)).href)).default
+    run[pkg.name] = { plugin: plugin !== undefined, needs: plugin?.needs ?? [] }
+  }
+  assert.deepEqual(read, run)
+  assert.ok(Object.values(run).some(({ plugin }) => plugin) && Object.values(run).some(({ plugin }) => !plugin))
 })
 
 test('a validation holds through pushes that change neither, main merged in with its own changes included, and ends with one that does', () => {

@@ -6,16 +6,21 @@
 //   for tests and is not installed with the package; any of `@openagt/dashboard`'s, the distribution, which
 //   lists every package OpenAgent ships; and one on a `util-*` package (#3003), a library that does one
 //   thing and knows nothing of OpenAgent, so a plugin that uses it depends on no other plugin.
-// - `architecture lint-commit`, every commit's, a pull request's and main's (#3018): red while a `util-*`
-//   package is a module (a `./module` or a `./dashboard` entry), or depends on an `@openagt/*` package
-//   other than another `util-*`, `@openagt/hooks` included.
+//   One on a plugin is no change to validate either: `lint-commit` forbids it.
+// - `architecture lint-commit`, every commit's, a pull request's and main's: red while the commit breaks one
+//   of two rules.
+//   - Plugins are independent of each other (#3172): no package but `@openagt/dashboard` depends on a
+//     plugin, a core module neither, through which a plugin would depend on another; and no plugin
+//     `needs` another, but for the one in `NEEDS_ALLOWED`.
+//   - A `util-*` package (#3018) is no module (no `./module`, no `./dashboard` entry), and depends on no
+//     `@openagt/*` package other than another `util-*`, `@openagt/hooks` included.
 //   That is no reviewer's to allow, so no validation turns it green; and it is the commit's state, not a
 //   change, that is checked: however such a package came in, every commit after it shows it.
 // `.github/workflows/architecture.yml` runs them:
 //
 //   node scripts/architecture-check.mjs lint-change   `architecture lint-change`: red while such a change waits
 //   node scripts/architecture-check.mjs validate      answers the reviewer's `/validate`, and repeats the check
-//   node scripts/architecture-check.mjs lint-commit   `architecture lint-commit`: red while a `util-*` package breaks its rule
+//   node scripts/architecture-check.mjs lint-commit   `architecture lint-commit`: red while a package breaks a rule
 //
 // To see what the checks find, in any checkout: between two commits, and in one.
 //
@@ -135,23 +140,64 @@ const DEPENDENCY_FIELDS = ['dependencies', 'peerDependencies', 'optionalDependen
 /** Whether a package is a `util-*` one, by its name. */
 const isUtil = name => name.startsWith('@openagt/util-')
 
+/** `text` on one line, whatever a pull request put in it: the run's log reads a line that starts with `::` as a command. */
+const oneLine = text => text.replace(/\s+/g, ' ')
+
 /** The entries that make a package a module. */
 const MODULE_ENTRIES = ['./module', './dashboard']
 
+/** The one `needs` that is allowed, until Automations is no plugin any more (#3003): it starts GitHub replies' runs. */
+const NEEDS_ALLOWED = ['@openagt/github-auto-reply needs scheduled-agents']
+
+/** The source of a package's `./module` entry, given its package.json: `undefined` when it has no Node part, so is no plugin. */
+export function moduleSource(file, manifest) {
+  const entry = manifest.exports?.['./module']
+  const built = typeof entry === 'string' ? entry : entry?.default
+  return built && posix.join(posix.dirname(file), built.replace(/^\.\/dist\//, 'src/').replace(/\.js$/, '.ts'))
+}
+
+/** `defineModule({ name: …, plugin: { … }, hooks`, the `plugin` a plugin's alone, with comments between them or not. */
+const GAP = String.raw`(?:\s|//.*\n)*`
+const MODULE = new RegExp(String.raw`\bdefineModule\(\{${GAP}name: [^,{}]+,${GAP}(?:plugin: (\{[^{}]*\}),${GAP})?hooks\b`)
+
 /**
- * What the package.json files of the commit `ref` say of the architecture: `dependencies`, each on an
- * `@openagt/*` package that counts (above), `<package> -> @openagt/<name>`; and `forbidden`, each thing a
- * `util-*` package is or has that it must not.
+ * What a module's source says it is, read without running it: whether it is a `plugin`, and the plugins
+ * it `needs`. `undefined` when it is not written as every module is, so nothing is guessed.
+ */
+export function moduleKind(source) {
+  const said = MODULE.exec(source)
+  if (said === null) return undefined
+  const [, plugin] = said
+  const needs = /\bneeds: \[([^\]]*)\]/.exec(plugin ?? '')?.[1] ?? ''
+  return { plugin: plugin !== undefined, needs: [...needs.matchAll(/['"]([^'"]+)['"]/g)].map(([, name]) => name) }
+}
+
+/**
+ * What the packages of the commit `ref` say of the architecture: `dependencies`, each on an `@openagt/*`
+ * package that counts (above), `<package> -> @openagt/<name>`; and `forbidden`, each thing that breaks a
+ * rule of every commit's.
  */
 export function packagesAt(repo, ref) {
   const git = gitIn(repo)
   const dependencies = new Set()
   const forbidden = new Set()
-  const files = git('ls-tree', '-r', '-z', '--name-only', ref).split('\0').filter(file => posix.basename(file) === 'package.json')
-  for (const file of files) {
+  const files = new Set(git('ls-tree', '-r', '-z', '--name-only', ref).split('\0'))
+  const packages = [...files].filter(file => posix.basename(file) === 'package.json').map(file => {
     const manifest = JSON.parse(git('show', `${ref}:${file}`))
-    // On one line whatever the name holds: the run's log reads a line that starts with `::` as a command
-    const name = String(manifest.name ?? file).replace(/\s+/g, ' ')
+    return { file, manifest, name: oneLine(String(manifest.name ?? file)) }
+  })
+
+  const plugins = new Set()
+  for (const { file, manifest, name } of packages) {
+    const source = isUtil(name) ? undefined : moduleSource(file, manifest)
+    if (source === undefined) continue
+    const kind = files.has(source) ? moduleKind(git('show', `${ref}:${source}`)) : undefined
+    if (kind === undefined) forbidden.add(`${name} does not say whether it is a plugin: ${source} has no \`defineModule({ name: …, plugin: { … }, hooks: … })\`, its \`plugin\` left out for a core module`)
+    if (kind?.plugin) plugins.add(name)
+    for (const need of kind?.needs ?? []) if (!NEEDS_ALLOWED.includes(`${name} needs ${need}`)) forbidden.add(`${name} needs ${need}`)
+  }
+
+  for (const { manifest, name } of packages) {
     if (name === '@openagt/dashboard') continue
     const exports = typeof manifest.exports === 'object' && manifest.exports !== null ? manifest.exports : {}
     if (isUtil(name)) for (const entry of MODULE_ENTRIES) if (Object.hasOwn(exports, entry)) forbidden.add(`${name} is a module: it has a ${entry} entry`)
@@ -160,12 +206,12 @@ export function packagesAt(repo, ref) {
         // The version first: `"tasks": "workspace:@openagt/queue@*"` is a dependency on the queue, whatever its name
         const on = /@openagt\/[\w.-]+/.exec(`${spec} ${dependency}`)?.[0]
         if (on === undefined || isUtil(on)) continue
-        if (isUtil(name)) forbidden.add(`${name} -> ${on}`)
+        if (isUtil(name) || plugins.has(on)) forbidden.add(`${name} -> ${on}`)
         else if (on !== '@openagt/hooks') dependencies.add(`${name} -> ${on}`)
       }
     }
   }
-  return { dependencies: [...dependencies].sort(), forbidden: [...forbidden].sort() }
+  return { dependencies: [...dependencies].sort(), forbidden: [...forbidden].map(oneLine).sort() }
 }
 
 // ───────────────────────────── The verdict ─────────────────────────────
@@ -191,15 +237,19 @@ export function unvalidated(change, validated) {
 
 const isNothing = change => change.api.length === 0 && change.dependencies.length === 0
 
-/** What a commit's `util-*` packages are or have that they must not ({@link packagesAt}'s `forbidden`), in words, for the run's page. */
+/** What of a commit breaks a rule of every commit's ({@link packagesAt}'s `forbidden`), in words, for the run's page. */
 export function forbiddenText(forbidden) {
-  if (forbidden.length === 0) return 'Every `util-*` package is no module and depends on no `@openagt/*` package but another `util-*`.'
+  if (forbidden.length === 0) return `No plugin depends on another (still allowed: ${NEEDS_ALLOWED.join(', ')}), and every \`util-*\` package is a library that knows nothing of OpenAgent.`
   return [
-    'Forbidden: a `util-*` package is no module (no `./module`, no `./dashboard` entry) and depends on no `@openagt/*` package but another `util-*` (#3003):',
+    'Forbidden:',
     '',
     ...forbidden.map(thing => `    ${thing}`),
     '',
-    'No `/validate` allows it: change it so that no `util-*` package is a module, or depends on an `@openagt/*` package but another `util-*`.',
+    'The rules of every commit:',
+    '- Plugins are independent of each other (#3172): no package but `@openagt/dashboard` depends on a plugin, and no plugin `needs` another. Move what they share to a `util-*` package, or have the plugin fill a hook.',
+    '- A `util-*` package is no module (no `./module`, no `./dashboard` entry) and depends on no `@openagt/*` package but another `util-*` (#3003).',
+    '',
+    'No `/validate` allows it: change the code so that it follows the rules.',
   ].join('\n')
 }
 
@@ -278,7 +328,7 @@ function lintChange({ repository, number, baseRef, head, reviewer }) {
   return false
 }
 
-/** `architecture lint-commit`, every commit's: whether no `util-*` package of the commit `head` breaks its rule. */
+/** `architecture lint-commit`, every commit's: whether no package of the commit `head` breaks a rule. */
 function lintCommit({ head }) {
   const { forbidden } = packagesAt(ROOT, head)
   say(forbiddenText(forbidden))

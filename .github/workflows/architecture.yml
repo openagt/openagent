@@ -3,8 +3,9 @@ name: Architecture
 # - `architecture lint-change`, a pull request's: red on one that changes the architecture, until its reviewer comments
 #   `/validate` on it (#2841): one that changes the Hooks API (the public types of @openagt/hooks), or gives
 #   a package a new @openagt/* dependency.
-# - `architecture lint-commit`, every commit's, once each: a pull request's, and main's: red while a util-* package is a
-#   module or depends on an OpenAgent package (#3018). No `/validate` turns it green.
+# - `architecture lint-commit`, every commit's, once each: a pull request's, and main's: red while a plugin depends on
+#   another (#3172), or a util-* package is a module or depends on an OpenAgent package (#3018). No `/validate` turns
+#   it green.
 # Both are in the required checks of main's branch protection: without that, a red one stops no merge.
 #
 # On pull_request: GitHub blocks pull_request_target on public repositories, unless an admin allows it by
@@ -59,7 +60,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
-  # Every commit's state, never a change: however a forbidden util-* package came in, each commit after it shows it.
+  # Every commit's state, never a change: however a forbidden dependency came in, each commit after it shows it.
   lint-commit:
     name: architecture lint-commit
     if: github.event_name == 'pull_request' || github.event_name == 'push'
