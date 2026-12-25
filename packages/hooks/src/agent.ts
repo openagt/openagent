@@ -229,6 +229,12 @@ export interface DriverStartOptions {
    * (`RunContext.env` in `@openagt/hooks`), such as the account it works as at its git host.
    */
   env?: Readonly<Record<string, string>>
+  /**
+   * A folder outside {@link cwd} whose skills the agent has too, laid out as a checkout's are
+   * (`.claude/skills/<name>`, `.agents/skills/<name>`): the run's own, for a run that works in the
+   * project's folder, where nothing of the run's is put. A driver whose agent takes none ignores it.
+   */
+  skillsFolder?: string
   /** Abort the whole session; disposing kills the underlying process. */
   signal?: AbortSignal
   /**

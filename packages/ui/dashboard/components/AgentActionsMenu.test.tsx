@@ -147,6 +147,20 @@ describe('AgentActionsMenu (#toolbar-menu)', () => {
     await waitFor(() => expect(sendDeleteAgent).toHaveBeenCalledWith('p1', 'run-1'))
   })
 
+  test("Delete names what stays: a session on its branch keeps it in git; one in the project's folder, which has no branch, leaves its changes there", async () => {
+    const { unmount } = render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} onDeleted={vi.fn()} />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Delete session…'))
+    expect((await screen.findByText(/Its branch and any pull request stay in git/)).textContent).not.toMatch(/project’s folder/)
+    unmount()
+
+    render(<AgentActionsMenu projectId="p1" agentId="run-1" events={[]} inFolder onDeleted={vi.fn()} />)
+    openMenu()
+    fireEvent.click(await screen.findByText('Delete session…'))
+    await screen.findByText(/What it changed in the project’s folder stays there/)
+    expect(screen.queryByText(/branch/)).toBeNull()
+  })
+
   test('while the delete is on its way, the focus stays on its button in the dialog', async () => {
     let done = (_: { ok: true }) => {}
     sendDeleteAgent.mockImplementationOnce(() => new Promise(resolve => (done = resolve)))

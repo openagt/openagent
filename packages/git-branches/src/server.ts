@@ -2,19 +2,20 @@ import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { isAgentBranch, isSafeAgentId } from './branch-names.js'
 import { checkoutRoot, errorMessage, nodeGitRunner, originDefaultBranch } from './git.js'
-import { type GitRunner, START_FROM, isBranchName, type StartFrom, type RunFound } from '@openagt/hooks'
+import { type GitRunner, START_FROM, isBranchName, worksInFolder, type StartFrom, type RunFound } from '@openagt/hooks'
 import { act, read, type RpcHost } from '@openagt/hooks/rpc'
 import { bringBranch } from './bring.js'
 import { checkoutDir, reclaimAgent, refusalLine } from './agent-checkout.js'
 import { bringRefusalLine, mergeRefusalLine, pushRefusalLine } from './cli.js'
 import { readFolderBehind, updateFolder } from './folder-behind.js'
 import { readGitStatus } from './git-status.js'
-import { readHandoff, sessionCopies, copyRepos, workAt, type CopyRepo, type Handoff } from './handoff.js'
+import { changedInFolder } from './in-folder.js'
+import { readFolderHandoff, readHandoff, sessionCopies, copyRepos, workAt, type CopyRepo, type Handoff } from './handoff.js'
 import { mergeBranch } from './merge.js'
 import { branchesOnOrigin } from './origin-branches.js'
 import { originGit } from './origin-git.js'
 import { pushBranchByName } from './push.js'
-import { currentBranch, deleteBranch, worktreeSize } from './worktree.js'
+import { currentBranch, deleteBranch, isWorktreeRoot, worktreeSize } from './worktree.js'
 
 // git-branches' server part (`@openagt/hooks/rpc`): what its places in the dashboard read and do.
 // The project's row above a run's message box reads where the run works (`worktree`) while it
@@ -58,13 +59,15 @@ async function endedRun(host: RpcHost, agentId: unknown): Promise<{ run: RunFoun
 /** What the bar says of a run's work, and of a copy's (`repo`, by its name in the session's folder): what its branch holds. */
 export const handoff = read(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Handoff | null> => {
   if (!isRunId(agentId)) return null
-  const at = await workAt(host.root, agentId, await host.run(agentId), repo)
+  const run = await host.run(agentId)
+  if (repo === undefined && worksInFolder(run?.record?.options)) return readFolderHandoff(host.root, agentId).catch(() => null)
+  const at = await workAt(host.root, agentId, run, repo)
   return (at && (await readHandoff(at).catch(() => undefined))) ?? null
 })
 
 /** Where a run works, for its project's row: its checkout while it has one, and the branch its work is on. */
 export interface Worktree {
-  /** The run's own checkout while it exists: where it is, and whether it holds uncommitted changes. */
+  /** The folder the run works in while it exists, its own checkout or the project's folder: where it is, and whether it holds uncommitted changes. */
   checkout?: { path: string; dirty: boolean }
   /** The branch the run's work is on: its checkout's while it has one, else the one its record names. */
   branch?: string
@@ -72,10 +75,10 @@ export interface Worktree {
 
 /**
  * Where a session is working (#798): the checkout it has, its branch, and whether it is holding
- * uncommitted changes. Every run works in a checkout of its own, so once that checkout is gone
- * there is no tree left to be clean or dirty: the answer is then only the branch its record names,
- * never the project's own folder (the person's branch, their "clean") as the run's. Nothing for a
- * run its host does not know.
+ * uncommitted changes. A run with a checkout of its own has no tree left to be clean or dirty once
+ * that is gone: the answer is then only the branch its record names, never the project's own folder
+ * (the person's branch, their "clean") as the run's. A run that works in the project's folder is
+ * answered with that folder. Nothing for a run its host does not know.
  */
 export const worktree = read(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Worktree | null> => {
   if (!isRunId(agentId)) return null
@@ -91,7 +94,9 @@ export const worktree = read(async (host: RpcHost, { agentId }: { agentId: strin
     if (!run?.record) return null
     return run.record.branch !== undefined ? { branch: run.record.branch } : {}
   }
-  return { checkout: { path, dirty: status.dirty }, branch: status.branch }
+  // In the project's own folder, what is uncommitted is the person's too: dirty is what the run changed there.
+  const dirty = worksInFolder(run?.record?.options) ? (await changedInFolder(host.root, agentId).catch(() => [])).length > 0 : status.dirty
+  return { checkout: { path, dirty }, branch: status.branch }
 })
 
 /** The names of the session's copies of repos, in its folder: each has a row of its own in the panel above the box. */
@@ -103,6 +108,9 @@ export const repos = read(async (_host: RpcHost, { agentId }: { agentId: string 
 /** What the Commit press says to the run: it commits its own work, in its own words. */
 export const COMMIT_ASK = 'Commit your work.'
 
+/** The same to a run that works in the project's folder, where the person's own changes are too. */
+export const COMMIT_IN_FOLDER_ASK = 'Commit your work, on the branch the folder is on: the changes you made, and none of mine.'
+
 /** The runs asked to commit, by id, until they are seen not working again: what the bar says while the agent does it. */
 const commitAsked = new Set<string>()
 
@@ -113,7 +121,8 @@ const commitAsked = new Set<string>()
 export const commit = act(async (host: RpcHost, { agentId }: { agentId: string }): Promise<Pressed> => {
   if (!isRunId(agentId)) return { ok: false, error: 'Unknown session.' }
   try {
-    await host.say(agentId, { kind: 'message', text: COMMIT_ASK })
+    const inFolder = worksInFolder((await host.run(agentId))?.record?.options)
+    await host.say(agentId, { kind: 'message', text: inFolder ? COMMIT_IN_FOLDER_ASK : COMMIT_ASK })
     commitAsked.add(agentId)
     return { ok: true }
   } catch (err) {
@@ -201,14 +210,18 @@ export const bring = act(async (host: RpcHost, { agentId, repo, merge: andMerge 
 /**
  * Discard what the run's checkout, or a copy, left uncommitted: its changed files put back as the
  * branch has them, the new ones deleted. The branch and its commits stay. A person's call, asked
- * first: nothing of it can be brought back.
+ * first: nothing of it can be brought back. Never in the project's folder, where a session's changes
+ * are among the person's own.
  */
 export const discard = act(async (host: RpcHost, { agentId, repo }: { agentId: string; repo?: string }): Promise<Pressed> => {
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return ended.refused
+  if (repo === undefined && worksInFolder(ended.run?.record?.options)) return { ok: false, error: "This session works in the project's folder, where your own changes are too: discard them there yourself." }
   const checkout = repo === undefined ? await checkoutDir(host.root, agentId) : (await workAt(host.root, agentId, undefined, repo))?.cwd
   if (checkout === undefined) return { ok: false, error: 'This session has no checkout left to discard changes in.' }
   const git = nodeGitRunner()
+  // In a folder that is no checkout, git would act on the repository around it: the project's folder.
+  if (!(await isWorktreeRoot(checkout, git))) return { ok: false, error: 'This session has no checkout left to discard changes in.' }
   try {
     await git(['reset', '--quiet', '--hard', 'HEAD'], checkout)
     await git(['clean', '--quiet', '-fd'], checkout)
@@ -245,7 +258,7 @@ export const checkout = read(async (host: RpcHost, { agentId }: { agentId: strin
   const ended = await endedRun(host, agentId)
   if ('refused' in ended) return { kept: false }
   const dir = await checkoutDir(host.root, agentId)
-  if (dir === undefined) return { kept: false }
+  if (dir === undefined || !(await isWorktreeRoot(dir))) return { kept: false }
   const sizeBytes = await worktreeSize(dir).catch(() => undefined)
   return { kept: true, ...(sizeBytes !== undefined ? { sizeBytes } : {}) }
 })

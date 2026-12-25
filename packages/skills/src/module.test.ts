@@ -6,7 +6,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CLI_BIN_DIR, nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS } from '@openagt/git-branches'
+import { CLI_BIN_DIR, nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS, openInFolder } from '@openagt/git-branches'
 import type { ProjectRef } from '@openagt/hooks'
 import { fakeRun } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS, PROJECT_SWITCHES } from './installed.js'
@@ -151,6 +151,29 @@ test("the skills installed on the computer are linked beside the modules' as the
     }
     assert.match((await text('.agents/skills', 'deploy')) ?? '', /The project's own/, "the project's own skill of the name wins")
     assert.equal((await git(['status', '--porcelain'], checkout)).trim(), '', 'nothing to commit')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test("a run in the project's own folder has its skills in a folder of its own, the branches skill among them; the project's folder gets none, and its own skill of a name is not doubled", async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-module-')))
+  const repo = join(base, 'repo')
+  try {
+    await mkdir(join(repo, '.claude', 'skills', 'tickets'), { recursive: true })
+    await git(['init', '-q', '-b', 'main'], repo)
+    await writeFile(join(repo, '.claude', 'skills', 'tickets', 'SKILL.md'), '---\nname: tickets\n---\nThe project\'s own.\n')
+    await git(['add', '-A'], repo)
+    await commit(repo, 'init')
+    const [queue, tickets] = await Promise.all([skillPackage(base, 'queue'), skillPackage(base, 'tickets')])
+    const own = await openInFolder(repo, 'a1')
+    const ctx = fakeRun({ id: 'a1', project: { id: 'shop', name: 'shop', dir: repo }, workspace: repo, options: { 'git-branches': { worksIn: 'folder' } }, skills: [{ name: 'queue', dir: pathToFileURL(`${queue}/`), command: 'queue' }, { name: 'tickets', dir: tickets, command: 'tickets' }] })
+    await skillsModule().hooks['run.step']![0]!.run(ctx)
+    const there = (...path: string[]) => lstat(join(...path)).then(() => true, () => false)
+    for (const dir of HARNESS_SKILL_DIRS) for (const name of ['queue', 'branches']) assert.equal(await there(own, dir, name), true, `${dir}/${name}`)
+    assert.deepEqual([await there(own, '.claude', 'skills', 'tickets'), await there(own, '.agents', 'skills', 'tickets')], [false, true])
+    assert.ok(ctx.env['PATH']!.split(delimiter).includes(join(queue, 'bin')))
+    assert.deepEqual([await there(repo, '.agents'), await there(repo, '.claude', 'skills', 'queue'), (await git(['status', '--porcelain'], repo)).trim()], [false, false, ''])
   } finally {
     await rm(base, { recursive: true, force: true })
   }

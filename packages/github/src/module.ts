@@ -2,8 +2,8 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
-import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder } from '@openagt/git-branches'
-import { COMPUTER, anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, RunOrder, runName, type AppContext, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
+import { COPY_READY_ENV, copyStart, errorMessage, forkBehindLine, foundCopies, localBranches, nodeGitRunner, sessionFolder, worktreePath } from '@openagt/git-branches'
+import { COMPUTER, anyOwner, callerNow, sameLogin, sessionsHome, remoteHostOf, defineModule, RunOrder, runName, worksInFolder, type AppContext, type AttentionItem, type GitAccess, type GitRunner, type ModuleDefinition, type PullRequest, type PullRequestCheck, type PullRequestRead, type RunAccount, type RunSummary, type RunContext } from '@openagt/hooks'
 import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, mergeLookup, onPrMerged, openedByAccount, requestsRead, runRequestsOpen, type GitHostRequest, type OpenPr } from './pulls.js'
 
 export type { OpenPr } from './pulls.js'
@@ -236,8 +236,9 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         }
         if (!(await onGithub(args.project.dir))) return []
         // Asked about the run a box would start: with no account of OpenAgent's, what stops it, with its press, and nothing else,
+        // A run that works in the project's folder publishes nothing, and needs none. Nothing else is said then,
         // since the project's requests are read as one of its accounts: those reads would refuse, and take the step down with them.
-        const toStart = args.options === undefined ? [] : await accounts().then(read => runAccountMissing(args.options?.github?.account, read), (): AttentionItem[] => [])
+        const toStart = args.options === undefined || worksInFolder(args.options) ? [] : await accounts().then(read => runAccountMissing(args.options?.github?.account, read), (): AttentionItem[] => [])
         if (toStart.length > 0) return toStart
         // Every request of the project read with them, whatever its state: the lists mark a run whose request merged.
         // Runs that cannot be listed tell no request apart: each is still said, as the project's.
@@ -422,7 +423,8 @@ async function workAsAccount(ctx: RunContext, onGithub: (dir: string) => Promise
   try {
     working = await workAs(dir, picked ?? kept, commitsIn).catch(err => (kept !== undefined ? workAs(dir, undefined, commitsIn) : Promise.reject(err)))
   } catch (err) {
-    if (!ctx.project && picked === undefined) return
+    // One that works in the project's folder publishes nothing, so it needs no account: it goes on as the person's own git does.
+    if ((!ctx.project || worksInFolder(ctx.options)) && picked === undefined) return
     throw new Error(picked !== undefined ? `This session works as @${picked} on GitHub, and it cannot be used here: ${errorMessage(err)}` : errorMessage(err))
   }
   Object.assign(ctx.env, working.env)
@@ -533,7 +535,8 @@ function openedSince(pr: OpenPr, since: string): boolean {
  * request its account opened since one started is of no run otherwise: the ones its record will name once it ends.
  */
 async function leftByWorkingRuns(open: readonly OpenPr[], runs: readonly RunSummary[], branchesOf: (dir: string, since: string, runId: string) => Promise<string[]>): Promise<Map<string, readonly string[]>> {
-  const working = runs.filter(run => run.status === 'working' && run.workspace !== undefined)
+  // The branches the project's own folder was on since are the person's: a run that works there notes the requests it opens.
+  const working = runs.filter(run => run.status === 'working' && run.workspace !== undefined && !worksInFolder(run.options))
   if (!open.some(pr => pr.headRefName !== undefined && working.some(run => openedSince(pr, run.startedAt) && openedByAccount(pr.author, run.options?.github?.account)) && !runOfRequest(pr, runs))) return new Map()
   return new Map(await Promise.all(working.map(async run => [run.id, await branchesOf(run.workspace!, run.startedAt, run.id).catch(() => [])] as const)))
 }
@@ -671,7 +674,8 @@ async function numberedRequest(dir: string, number: number): Promise<(PullReques
  */
 async function readNotedRequests(ctx: RunContext): Promise<void> {
   if (ctx.workspace === undefined) return
-  const noted = await readOpened(openedNoteIn(ctx.workspace, ctx.id))
+  // Beside its log, which a run that works in the project's folder keeps in its own.
+  const noted = await readOpened(openedNoteIn(ctx.project && worksInFolder(ctx.options) ? worktreePath(ctx.project.dir, ctx.id) : ctx.workspace, ctx.id))
   if (noted.length === 0) return
   const before = ctx.facts.github ?? {}
   const named = new Set([before.pr?.url, ...(before.earlierPrs ?? []).map(pr => pr.url), ...(before.copyPrs ?? []).map(pr => pr.url)])

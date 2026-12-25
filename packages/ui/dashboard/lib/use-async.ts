@@ -300,6 +300,9 @@ function useAsyncValue<T>(
   // painted, so for one frame after a switch the state still holds the last target's answer:
   // the render below answers for the new deps itself in that frame.
   const shownFor = useRef<DependencyList>(deps)
+  // A switch is a change of state of its own: else a frame whose state ends as it was (the new target's
+  // answer the same as the last one's) would keep what the page drew before, though this hook now says another.
+  const [, setSwitches] = useState(0)
   // Whether the deps changed since the first read: a read for new deps is asked anew, even under a
   // key whose read is out, since that one was asked before the change (a project just added).
   const readBefore = useRef(false)
@@ -322,6 +325,7 @@ function useAsyncValue<T>(
     else if (keep !== 'previous') setValue(initialRef.current)
     setState(shown?.state ?? 'unknown')
     setFailing(false)
+    if (!sameDeps(shownFor.current, deps)) setSwitches(switches => switches + 1)
     shownFor.current = deps
     if (!load) return () => void (current.live = false)
     const anew = readBefore.current

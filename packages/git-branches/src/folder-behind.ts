@@ -1,6 +1,7 @@
 import { gitReason, nodeGitRunner, originDefaultBranch } from './git.js'
 import { join } from 'node:path'
 import { keptGit, refFiles, type GitFolders, type GitRunner } from '@openagt/hooks'
+import { workingInFolder } from './in-folder.js'
 import { currentBranch } from './worktree.js'
 
 /** The folder's branch, and how many of the remote's commits it lacks. */
@@ -110,6 +111,8 @@ async function syncFolder(cwd: string, deps: FolderBehindDeps): Promise<Blocked 
   const git = deps.git ?? nodeGitRunner()
   const behind = await readFolderBehind(cwd, deps)
   if (!behind) return undefined
+  // Its files are not changed under an agent at work in it: the person's own Pull (`updateFolder`) still does.
+  if ((await workingInFolder(cwd)).length > 0) return { ...behind, reason: 'A session is working in the folder.' }
   const ref = `refs/remotes/origin/${behind.branch}`
   try {
     const own = (await git(['rev-list', '--count', `${ref}..HEAD`], cwd)).trim() !== '0'

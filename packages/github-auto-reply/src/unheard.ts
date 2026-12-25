@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
-import type { AnyDiaryLine, RunCard } from '@openagt/agent-driver'
+import { workedIn, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
 import type { InboxLine } from '@openagt/hooks'
 import { COMMENT_MARK, type GhRunner } from '@openagt/github'
 import { ADDRESSED_TO_OTHERS, AGENT_MARK, MAYBE_NOT_FOR_YOU, REPLY, discussionLine, eyesArgs, named, nodes, prose, readDiscussion, seenArgs, takenElsewhere, toSomeoneElse, unseenArgs } from './replies.js'
@@ -589,7 +589,8 @@ interface Found {
 /** The runs of this machine among `cards` that work as `account`. */
 async function ofAccount(account: string, cards: readonly PlacedRun[], deps: UnheardDeps): Promise<PlacedRun[]> {
   const runsAs = await deps.runsAs?.()
-  return cards.filter(({ card }) => card.caller?.['host'] === deps.host && sameLogin(card.caller?.['gitAccount'] ?? runsAs, account))
+  // A session in a project's own folder is never woken nor handed to from GitHub (#2963), as `replies.ts` has it: the thread gets a session of its own.
+  return cards.filter(({ card }) => card.caller?.['host'] === deps.host && sameLogin(card.caller?.['gitAccount'] ?? runsAs, account) && workedIn(card) !== 'folder')
 }
 
 /**

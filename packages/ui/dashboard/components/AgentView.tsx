@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AgentMeta } from '../../src/index.js'
-import type { AgentCalls, ContextPick, RunEvent, RunOptions } from '@openagt/hooks'
+import { worksInFolder, type AgentCalls, type ContextPick, type RunEvent, type RunOptions } from '@openagt/hooks'
 import { useLoaded } from '../lib/use-async.js'
 import { agentOutcome, cardOutcome, isAgentActive, pendingChoices, shownStatus } from '../lib/live-state.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
@@ -351,6 +351,7 @@ export function AgentView({
             label={label}
             naming={naming}
             retainedWorktree={hasWorktree}
+            inFolder={worksInFolder(options)}
             onDeleted={onDeleted}
             onBack={onBack}
             expanded={open}

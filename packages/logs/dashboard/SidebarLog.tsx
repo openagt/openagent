@@ -1,3 +1,4 @@
+import { worksInFolder } from '@openagt/hooks'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, SlidersHorizontal } from 'lucide-react'
 import {
@@ -247,6 +248,7 @@ export function SidebarLog() {
           projectId={menuRow.projectId}
           agentId={menuRow.agent.id}
           live={menuRow.agent.status === 'running'}
+          inFolder={worksInFolder(menuRow.agent.options)}
           name={agentLabel(menuRow.agent)?.trim() || menuRow.agent.id}
           onDeleted={() => deleted(menuRow.projectId, menuRow.agent.id)}
           at={menu.at}

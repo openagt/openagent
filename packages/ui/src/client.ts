@@ -2,7 +2,8 @@
 // here — `formatRunEvent` and the run-view derivations — with no Node imports, so
 // the client can import these at runtime without dragging the server barrel (sandbox,
 // node:fs/http, …) into the browser bundle. Types come from the root entry.
-export { isPublishPick, pickIn, type PublishPick } from './publish-levels.js'
+export { isPublishPick, pickIn, publishes, takesBranch, type PublishPick } from './publish-levels.js'
+export type { WorkPlace } from './works-in.js'
 export { formatRunEvent } from './terminal.js'
 export { actWords, byOpenAgent, isPerson, whoWords } from './by-words.js'
 export { ACCENTS, accentOf, CODE_FONTS, DOCUMENT_FONTS, FONTS, fontFace, type Accent, type CodeFont, type DocumentFont, type Font } from './appearance.js'

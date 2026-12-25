@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { createCheckout } from './checkout.js'
 import { mergeBranch } from './merge.js'
+import { leaveFolder, openInFolder } from './in-folder.js'
 import { reclaimWorktree } from './reclaim.js'
 import { runCli } from './cli.js'
 
@@ -102,6 +103,27 @@ test('a conflict changes nothing and names the files; uncommitted work in the ch
 
     await git(['checkout', '-q', '-b', 'side'], repo)
     assert.deepEqual(await mergeBranch(repo, branch, git), { ok: false, reason: 'not-on-default', branch, into: 'main', current: 'side' })
+  } finally {
+    await rm(repo, { recursive: true, force: true })
+  }
+})
+
+test("while a session works in the project's folder nothing is merged there, unless that session asks; once it ended, the merge goes", async () => {
+  const repo = await localRepo()
+  try {
+    const { path, branch } = await createCheckout(repo, { agentId: 'run4' }, git)
+    await commit(path, 'feature.txt', 'f\n', 'feature')
+    const before = await head(repo)
+    await openInFolder(repo, 'run5', git)
+    assert.deepEqual(await mergeBranch(repo, branch, git), { ok: false, reason: 'folder-busy', branch, into: 'main', sessions: ['run5'] })
+    assert.equal(await head(repo), before)
+    const err: string[] = []
+    assert.equal(await runCli(['merge', branch], { cwd: repo, stdout: () => {}, stderr: line => err.push(line) }, git), 1)
+    assert.match(err.join('\n'), /a session is working in the project's folder; merge agent-run4 once it ends/)
+    assert.equal((await mergeBranch(repo, branch, git, 'run5')).ok, true, 'the session in the folder asked it')
+    await git(['reset', '-q', '--hard', before], repo)
+    await leaveFolder(repo, 'run5', git)
+    assert.equal((await mergeBranch(repo, branch, git)).ok, true)
   } finally {
     await rm(repo, { recursive: true, force: true })
   }

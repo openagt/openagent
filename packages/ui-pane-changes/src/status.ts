@@ -5,8 +5,9 @@ import type { GitRunner } from '@openagt/hooks'
 // path -> state. Forgiving: a non-repo / failed git yields `{}`.
 
 /**
- * One changed file's git state. `added` is a file a commit created (a run's committed change,
- * `run.ts`); the working tree's status here never says it, a new file there is `untracked`.
+ * One changed file's git state. `added` is a new file git knows of: one a commit created (a run's
+ * committed change, `run.ts`), or one staged and not yet committed (`A` in the index column); a new
+ * file git does not know of is `untracked`.
  */
 export type FileGitStatus = 'untracked' | 'added' | 'modified' | 'deleted'
 
@@ -17,8 +18,8 @@ function unquotePath(path: string): string {
 
 /**
  * Read each changed file's status from `git status --porcelain`, keyed by repo-relative path.
- * `??` is untracked, a `D` in either column is deleted, anything else (M/A/R/C…) reads as
- * modified. Renames map to the new path. Returns `{}` when the path is not a git repo.
+ * `??` is untracked, a `D` in either column is deleted, a new file staged (`A` first) is added,
+ * anything else (M/R/C…) reads as modified. Renames map to the new path. Returns `{}` when the path is not a git repo.
  */
 export async function readFileStatuses(cwd: string, git: GitRunner = nodeGitRunner()): Promise<Record<string, FileGitStatus>> {
   // Every new file by itself: without it git names a new folder once (`?? newdir/`), which is no file.
@@ -33,7 +34,7 @@ export async function readFileStatuses(cwd: string, git: GitRunner = nodeGitRunn
     const arrow = path.indexOf(' -> ')
     if (arrow !== -1) path = path.slice(arrow + 4) // a rename: the new path is the one that exists
     path = unquotePath(path)
-    if (path) map[path] = code === '??' ? 'untracked' : code.includes('D') ? 'deleted' : 'modified'
+    if (path) map[path] = code === '??' ? 'untracked' : code.includes('D') ? 'deleted' : code[0] === 'A' ? 'added' : 'modified'
   }
   return map
 }

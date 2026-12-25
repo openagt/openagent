@@ -17,6 +17,7 @@ import { mergeBranch, type MergeOutcome } from './merge.js'
 import { bringBranch, type BringOutcome } from './bring.js'
 import { readBranchStates } from './branch-state.js'
 import { readBranchesAhead } from './branch-ahead.js'
+import { isInFolder } from './in-folder.js'
 import { discardAgent, reclaimAgent, refusalLine } from './agent-checkout.js'
 
 /**
@@ -41,7 +42,7 @@ ${helpRows([
   ['create <id> [--base <ref>]', 'a checkout for agent <id>, on a fresh branch agent-<id>; a <ref> of refs/remotes/origin/<branch> is fetched first'],
   ['attach <id> <branch> [--base <ref>]', 'a checkout for agent <id>, on an existing branch; one that is gone starts again from <ref>'],
   ['name <name>', `rename this checkout's branch to agent-<name>; prints the name it got`],
-  ['status [path]', `the checkout's branch, whether it is clean, whether it is on the remote, and in a session OpenAgent started, its folder (sessionFolder), where a repository other than the project is cloned to be worked on`],
+  ['status [path]', `the checkout's branch, whether it is clean, whether it is on the remote, and in a session OpenAgent started, its folder (sessionFolder), where a repository other than the project is cloned to be worked on, and whether it works in the project's own folder (projectFolder)`],
   ['show [--from <commit>] <branch>...', 'what each branch holds and where it stands: its commits and files beyond the base, whether it is pushed, merged, and what its checkout left uncommitted; measured from <commit>, the one the branches started from, in place of the default branch; a full commit id in place of a branch is read as a branch that ends there'],
   ['ahead [--from <commit>] <branch>...', 'how many commits of its own each branch has beyond the base, whether it is pushed or was and is gone from origin, whether it is merged, how many paths its checkout left uncommitted: no file lists, every branch in one read'],
   ['push [--branch <b>] [--base <b>]', `push this checkout's branch, or branch <b>, to origin; a dirty checkout is refused. This checkout's branch has origin's latest default branch, or base <b>, the branch its pull request goes into, merged in first (merged names it), so its pull request never conflicts with it as it goes out; one that conflicts is undone and pushes nothing (conflict, with its files): merge it yourself, resolve it, then push`],
@@ -90,6 +91,12 @@ function sessionFolderOf(env: NodeJS.ProcessEnv): { sessionFolder?: string } {
   return id && isSafeAgentId(id) ? { sessionFolder: sessionFolder(sessionsHome(), id) } : {}
 }
 
+/** Whether `path` is the project's own folder and the session OpenAgent started this agent in (`AGENT_ID`) works there, in place of a checkout of its own. */
+async function inProjectFolder(path: string, env: NodeJS.ProcessEnv): Promise<{ projectFolder?: true }> {
+  const id = env[AGENT_ID_ENV]?.trim()
+  return id && (await isInFolder(path, id)) ? { projectFolder: true } : {}
+}
+
 const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async create(args, cwd, git) {
     const { positionals, values } = parseCommandArgs(args, { base: { type: 'string' } }, 1)
@@ -123,7 +130,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
     const branch = await currentBranch(path, git)
     const clean = await worktreeClean(path, git)
     const onRemote = branch ? await branchPushed(await projectRoot(path, git), branch, git) : false
-    return { ok: true, path, ...(branch ? { branch } : {}), clean, onRemote, ...sessionFolderOf(process.env) }
+    return { ok: true, path, ...(branch ? { branch } : {}), clean, onRemote, ...(await inProjectFolder(path, process.env)), ...sessionFolderOf(process.env) }
   },
 
   async show(args, cwd, git) {
@@ -159,7 +166,7 @@ const COMMANDS: Record<string, Command<[string, GitRunner]>> = {
   async merge(args, cwd, git) {
     const { positionals } = parseCommandArgs(args, {}, 1)
     const repo = await project(cwd, git)
-    const outcome = await mergeBranch(repo, positionals[0]!, git)
+    const outcome = await mergeBranch(repo, positionals[0]!, git, process.env[AGENT_ID_ENV]?.trim())
     if (!outcome.ok) throw new Refused(outcome, mergeRefusalLine(outcome))
     // A link named after a branch that just went is stale from this moment.
     if (outcome.deleted) await reconcileBranchLinks(repo, { git })
@@ -240,6 +247,8 @@ export function mergeRefusalLine(outcome: MergeOutcome & { ok: false }): string 
       return `${outcome.branch} does not merge cleanly into ${outcome.into}: it conflicts in ${outcome.files.join(', ')}; nothing was changed`
     case 'merge-failed':
       return `${outcome.branch} could not be merged into ${outcome.into}: ${outcome.detail}`
+    case 'folder-busy':
+      return `${outcome.sessions.length === 1 ? 'a session is' : `${outcome.sessions.length} sessions are`} working in the project's folder; merge ${outcome.branch} once ${outcome.sessions.length === 1 ? 'it ends' : 'they end'}`
   }
 }
 

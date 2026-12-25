@@ -36,6 +36,7 @@ export const RUN_FLAGS = {
   base: { type: 'string' },
   'pr-base': { type: 'string' },
   branch: { type: 'string' },
+  'in-folder': { type: 'boolean' },
   for: { type: 'string' },
   row: { type: 'string' },
   plugin: { type: 'string' },
@@ -95,6 +96,7 @@ export function readRunLine(args: string[]): RunLine {
     if (values.base !== undefined) throw new UsageError('--resume takes no --base: a run continues on its own branch')
     if (values['pr-base'] !== undefined) throw new UsageError('--resume takes no --pr-base: a run continues into the branch its record names')
     if (values.branch !== undefined) throw new UsageError('--resume takes no --branch: a run continues on its own branch')
+    if (values['in-folder']) throw new UsageError('--resume takes no --in-folder: a run continues where its record says it works')
     if (values.for !== undefined) throw new UsageError('--resume takes no --for: a run continues for what its record names')
     if (values.projects !== undefined) throw new UsageError('--resume takes no --projects: a session goes on with the projects its record names')
     if (values.repos !== undefined && positionals[0] === undefined) throw new UsageError('--repos goes with a text on a resume: the repos come into the session with a message')
@@ -109,6 +111,8 @@ export function readRunLine(args: string[]): RunLine {
   const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
   if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
   if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')
+  if (values['in-folder'] && (values.branch !== undefined || values.base !== undefined)) throw new UsageError("--in-folder takes no --branch or --base: the run is on the branch the project's folder has out")
+  if (values['in-folder'] && publish !== undefined && publish !== 'commit') throw new UsageError('--in-folder takes no --publish past commit: publishing takes a branch of its own')
   if (values.branch !== undefined && !values.branch.trim()) throw new UsageError('--branch needs a branch name')
   if (values['pr-base'] !== undefined && !values['pr-base'].trim()) throw new UsageError('--pr-base needs a branch name')
   if (values.for !== undefined && !values.for.trim()) throw new UsageError('--for needs what the run is for')

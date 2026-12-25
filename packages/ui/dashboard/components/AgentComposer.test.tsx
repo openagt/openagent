@@ -9,11 +9,11 @@ vi.mock('../rpc/control.js', () => ({ sendMessage, sendStop }))
 vi.mock('./AutoMenu.js', () => ({
   autoSaid: (publish: string, _levels: unknown, target?: { into: string }) => `auto ${publish}${target ? ` → ${target.into}` : ''}`,
   useAutoLevels: () => [],
-  autoCovers: (noProject: boolean) => (noProject ? 'for copies' : undefined),
-  AutoMenu: ({ publish, onPublish, covers }: { publish: string; onPublish: (pick: string) => void; covers?: string }) => (
+  IN_FOLDER: [{ id: 'folder', label: 'Project’s folder' }],
+  AutoMenu: ({ publish, onPublish, levels }: { publish: string; onPublish: (pick: string) => void; levels: { id: string }[] }) => (
     <span>
       Auto: {publish}
-      {covers !== undefined && ` (${covers})`}
+      {levels.length > 0 && ` of ${levels.map(level => level.id).join(', ')}`}
       <button type="button" onClick={() => onPublish('pr')}>pick Open PR</button>
       <button type="button" onClick={() => onPublish('commit')}>pick Commit</button>
     </span>
@@ -113,8 +113,13 @@ describe('AgentComposer row under the box', () => {
 
   test("a session with no project: Auto for its copies of repos in the gear; no file Context after it, the repos being a module's control", () => {
     renderComposer({ projectId: 'session' })
-    expect(screen.getByTestId('composer-setup').textContent).toBe('Auto: nothing (for copies)pick Open PRpick Commit')
+    expect(screen.getByTestId('composer-setup').textContent).toBe('Auto: nothingpick Open PRpick Commit')
     expect(screen.getByTestId('composer-controls').textContent).toBe('')
+  })
+
+  test("a session in the project's folder has the folder alone in \"When it finishes\": it has no branch to take its work further", () => {
+    renderComposer({ options: { 'git-branches': { worksIn: 'folder' } }, publish: 'commit' })
+    expect(screen.getByTestId('composer-setup').textContent).toBe('Auto: folder of folderpick Open PRpick Commit')
   })
 
   test("the gear's hover says the setup with its menu shut: the level", () => {

@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { listSessionFolders, sessionFolder, sessionsHomeOf, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
-import { contextCapOf, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
+import { isInFolder, listSessionFolders, sessionFolder, sessionsHomeOf, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
+import { contextCapOf, worksInFolder, type WorksIn, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
 import { isCommitId, isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
 import { findRun, keptRuns, readDiary } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
@@ -16,7 +16,7 @@ import { partialReader, tailAgentEvents, type TailTarget } from './events-tail.j
 // record in the project's data. A read never writes: a run whose process died is closed by the
 // sweep (`engine/sweep.ts`), not by whoever reads it.
 
-/** A run's folder while it has one: its checkout of the project, or a session's folder of its own. */
+/** A run's own folder while it has one: its checkout of the project, the folder in its place of a run that works in the project's own (git-branches' `in-folder.ts`), or a session's folder. It holds its live record. */
 export interface RunFolder {
   id: string
   path: string
@@ -62,14 +62,20 @@ export async function folderOf(dir: string, id: string): Promise<RunFolder | und
   return { id, path, ...(branch !== undefined ? { branch } : {}) }
 }
 
+/** Where the run of `card` works, as it was started: in the project's own folder, or on a branch of its own. */
+export function workedIn(card: Pick<Partial<RunCard>, 'caller'>): WorksIn {
+  const options = card.caller?.['options']
+  return isOptions(options) && worksInFolder(options) ? 'folder' : 'branch'
+}
+
 /**
- * The run's folder while its work is there: a session's folder, or a checkout of the project with a
- * `.git` of its own; without one, git in that folder would read the project's own checkout, and its
+ * The run's own folder while its work, or its live record, is there: a session's folder, the folder of a
+ * run that works in the project's own, or a checkout of the project with a `.git` of its own; without one, git in that folder would read the project's own checkout, and its
  * branch would pass for the run's.
  */
 export async function ownFolder(dir: string, id: string): Promise<RunFolder | undefined> {
   const folder = await folderOf(dir, id)
-  if (!folder || ((await sessionsHomeOf(dir)) === undefined && !(await stat(join(folder.path, '.git')).then(() => true, () => false)))) return undefined
+  if (!folder || ((await sessionsHomeOf(dir)) === undefined && !(await isInFolder(dir, id)) && !(await stat(join(folder.path, '.git')).then(() => true, () => false)))) return undefined
   return folder
 }
 

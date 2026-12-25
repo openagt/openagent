@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
-import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, projectOf, wholeDiary, workingCard, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
+import { actedSince, copyHome, handWhileWorking, listCopiedRuns, listRuns, projectOf, wholeDiary, workedIn, workingCard, type AnyDiaryLine, type RunCard } from '@openagt/agent-driver'
 import { MISSED_WAKES, open, owe, owedForPath, owedPath, readOwed, updateOwed, type OwedLine } from './owed.js'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { createHooks, loadHandedDown, sameLogin, type GitRunner, type InboxLine, type AssignedAgents } from '@openagt/hooks'
@@ -1879,14 +1879,17 @@ export async function listReplies(
   // The agent may make its own branch, or rename it, and open its pull request from there (ticket-platform#19), or
   // make a second checkout in its copy of the project and open one from there (vikejs/vike#3858): a working run of
   // this machine is read with every branch it worked on since it started, as its page reads it.
-  const cards: ReadRun[] = await Promise.all(
+  // A session that works in the project's own folder is none of this: it is started, and goes on, only as the person
+  // at the dashboard asks, never woken nor handed to by what comes on GitHub, and the branches that folder was on are theirs.
+  const readRuns: ReadRun[] = await Promise.all(
     listed.map(async listed => {
       const card = await (deps.working ?? workingCard)(dirOf(listed.id), listed)
-      if (card.status !== 'running' || card.caller?.['host'] !== host) return card
+      if (card.status !== 'running' || card.caller?.['host'] !== host || workedIn(card) === 'folder') return card
       const folder = card.caller?.['workspace']
       return { ...card, worked: await (deps.worked ?? workedOn)(card, typeof folder === 'string' ? folder : undefined).catch(() => []) }
     }),
   )
+  const cards = readRuns.filter(card => workedIn(card) !== 'folder')
   const hand = deps.hand ?? ((run, message, now) => handWhileWorking(dirOf(run.id), run.id, message, { now }))
   const owedOf = deps.owed ?? (run => owedPath(dirOf(run), run))
   const acted = deps.acted ?? ((run: RunCard, since: string) => actedSince(dirOf(run.id), run.id, since))

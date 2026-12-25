@@ -6,11 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { listProjects } from '../distribution-hooks.js'
 import { listTestProject } from '../test-projects.js'
-import type { RunHost } from '@openagt/hooks'
+import type { RunHost, RunSummary } from '@openagt/hooks'
 import { fakeHost } from '@openagt/hooks/testing'
 import type { ProjectState } from '../project-state.js'
 import { provideTestContext } from './test-context.js'
-import { onCommands, onProjects, onRunHosts, onStartCheck } from './projects.js'
+import { onCommands, onProjects, onRunHosts, onStartCheck, onWorksIn } from './projects.js'
 import { SESSIONS_ID } from '../project-address.js'
 
 // Against the real registry, pointed at a temp $XDG_CONFIG_HOME so the user's own is never touched.
@@ -118,6 +118,27 @@ test('"Run on" offers the hosts beside this computer of the modules on in a proj
     assert.deepEqual(await onRunHosts(SESSIONS_ID), [])
     assert.deepEqual(await onRunHosts('nowhere-1'), [])
     assert.deepEqual(inProject, [dir, dir, dir], 'a session and an unknown project ask for none')
+  } finally {
+    await restore()
+  }
+})
+
+test("where the project's next session works is read as the Start decides it, with how many sessions are at work in the project's folder (#2963)", async () => {
+  const { restore } = await registered()
+  try {
+    const at = '2026-12-20T10:00:00.000Z'
+    const run = (id: string, status: 'running' | 'done', worksIn?: 'folder'): RunSummary => ({ id, title: id, status, startedAt: at, ...(worksIn ? { options: { 'git-branches': { worksIn } } } : {}) }) as unknown as RunSummary
+    let runs: RunSummary[] = []
+    provideTestContext({ host: { ...fakeHost(), list: async () => runs } })
+    const id = (await listProjects())[0]!.id
+    assert.deepEqual(await onWorksIn(id), { place: 'folder' })
+    // One at work on a branch of its own, and one that ended in the folder, are in nobody's way.
+    runs = [run('2026-12-20T10-00-00-000Z', 'running'), run('2026-12-20T10-01-00-000Z', 'done', 'folder'), run('2026-12-20T10-02-00-000Z', 'running', 'folder')]
+    assert.deepEqual(await onWorksIn(id), { place: 'folder', others: 1 })
+    assert.deepEqual(await onWorksIn(id, {}, 'pr'), { place: 'branch', others: 1 })
+    assert.deepEqual(await onWorksIn(id, {}, 'commit'), { place: 'branch', others: 1 })
+    assert.equal(await onWorksIn('nowhere-1'), null)
+    assert.equal(await onWorksIn(SESSIONS_ID), null, 'a session with no project has a folder of its own')
   } finally {
     await restore()
   }
