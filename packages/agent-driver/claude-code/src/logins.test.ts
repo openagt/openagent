@@ -72,6 +72,30 @@ test("the person's own login is there from the environment or Claude Code's own 
     assert.deepEqual(await logins.whoIs(own, { ...env, CLAUDE_CONFIG_DIR: join(env['HOME']!, 'elsewhere') }), {}, 'Claude Code keeps it where CLAUDE_CONFIG_DIR says')
   }))
 
+test('a login that reached its time limit is no login, though Claude Code still says who it was: an added account is signed out, and so is the person\'s own (#3179)', () =>
+  inDir(async env => {
+    const logins = claudeLogins()
+    // As Claude Code leaves its login file once a login has ended, and as it is while one lasts.
+    const ended = JSON.stringify({ claudeAiOauth: { accessToken: '', refreshToken: '', expiresAt: 0, refreshTokenExpiresAt: NOW, loginEnded: 'time_limit' } })
+    const lasting = JSON.stringify({ claudeAiOauth: { accessToken: 'a', refreshToken: 'r', expiresAt: NOW, refreshTokenExpiresAt: NOW } })
+    const folder = join(claudeAccountsDir(env), ADDED.login)
+    await mkdir(folder, { recursive: true })
+    await writeFile(join(folder, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid: 'work-uuid' } }))
+    await writeFile(join(folder, '.credentials.json'), lasting)
+    assert.equal(logins.addedLoginThere?.(ADDED, env), true)
+    await writeFile(join(folder, '.credentials.json'), ended)
+    assert.equal(logins.addedLoginThere?.(ADDED, env), false)
+
+    await signedInAs(env, { emailAddress: 'ada@example.com' })
+    const own = join(env['HOME']!, '.claude')
+    await mkdir(own, { recursive: true })
+    await writeFile(join(own, '.credentials.json'), lasting)
+    assert.equal(logins.ownLoginThere(env), true)
+    await writeFile(join(own, '.credentials.json'), ended)
+    assert.equal(logins.ownLoginThere(env), false)
+    assert.equal(logins.ownLoginThere({ ...env, CLAUDE_CODE_OAUTH_TOKEN: 'given' }), true, 'one from the environment is used before it')
+  }))
+
 /** A stand-in sign-in: signs `uuid` in to the folder it is run with, then reads back what it kept; `false` signs in to none. */
 function signsIn(uuid: string | false, asked: MintOptions[] = []) {
   return async (opts?: MintOptions) => {
