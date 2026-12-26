@@ -51,6 +51,17 @@ function allLimited(accounts: AgentAccount[], agent: string, now: number): strin
 }
 
 /**
+ * Why the session does not go on on the account a message picked, `picked`, but on `on`: one it may
+ * not use (another's, not among its profile's), one still at its limit (asked of its agent first),
+ * or one its agent refused.
+ */
+export function pickPassedOver(picked: string, on: string, agent: string, usable: readonly AgentAccount[]): string {
+  const account = usable.find(one => one.name === picked)
+  const why = account === undefined ? `${picked} is not one of the ${agent} accounts this session can use` : account.refused !== undefined ? `${agent} refused ${picked}'s` : `${picked}'s ${agent} is still at its limit`
+  return `${why}: the session goes on on ${on}'s.`
+}
+
+/**
  * A turn on the person's accounts: on the one the session is on, or the first free one. The
  * account's windows are kept as the turn says them; a turn its account's limit stops marks the
  * account limited until it frees, and the same conversation goes on with the next free account,
@@ -58,7 +69,10 @@ function allLimited(accounts: AgentAccount[], agent: string, now: number): strin
  * due) is kept out the same, for a few hours, and passed over the same. An account a limit keeps
  * out is asked of its agent before it is passed over, as the limit may be gone (a bigger plan), but
  * not one this turn's own limit just stopped. Every account at its limit ends the turn. One account
- * is no choice: the turn tries it, as one always did, whatever a limit said of it before.
+ * is no choice: the turn tries it, as one always did, whatever a limit said of it before. An
+ * account the prompt picks ({@link DriverPromptOptions.account}) is the one the session is on from
+ * this turn: asked of its agent first where a limit keeps it out, and passed over, saying why, where
+ * it still is, or where the session may not use it.
  */
 export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
   const now = on.option.now ?? Date.now
@@ -76,6 +90,9 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     if (result.refused !== undefined && first[0] !== undefined) markLimited(first[0].name, undefined, now(), on.path, result.refused)
     return ended(result)
   }
+  // An account a message picked: the session goes on on it from this turn on, where it is one the session may use.
+  const picked = on.opts.account
+  if (picked !== undefined && first.some(account => account.name === picked)) on.current.account = picked
   let said = on.text
   let sent = on.opts
   // The accounts this turn's own limits stopped: what their agent says of them now is what it just said.
@@ -85,6 +102,8 @@ export async function turnOnAccounts(on: TurnOnAccounts): Promise<DriverTurn> {
     // The one the session is on, else the one it prefers, else the list's order.
     const account = await firstFree(preferredFirst(preferredFirst(usable(readAccounts(on.path)), on.option.prefer), on.current.account), stillOut, now())
     if (account === undefined) throw new UsageLimitError(allLimited(usable(readAccounts(on.path)), on.agent, now()))
+    // The account picked, passed over: why, before the turn goes on on another.
+    if (picked !== undefined && account.name !== picked && hit.size === 0) on.emit({ type: 'notice', message: pickPassedOver(picked, account.name, on.agent, first) })
     on.current.account = account.name
     // Which of them it is on, for its record: the session's line says it beside the model.
     on.emit({ type: 'account', account: account.name })

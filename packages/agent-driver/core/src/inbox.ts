@@ -182,6 +182,17 @@ export function givenAgent(line: PromptLine): AgentPick | undefined {
 }
 
 /**
+ * The account a message moves the session to (the session box's Account), by its name on the
+ * coding agent's list: none for a message that names none. The name only picks among the accounts
+ * the session may use (`accounts/rotation.ts`): it goes on no command line.
+ */
+export function givenAccount(line: PromptLine): string | undefined {
+  if (line.kind !== 'message') return undefined
+  const account = line.options?.['agent-driver']?.account
+  return typeof account === 'string' && account.trim() !== '' && account.length <= 200 ? account.trim() : undefined
+}
+
+/**
  * A model's id as the coding agents name them (`opus`, `claude-opus-5-5[1m]`, `gpt-6-sol`): what a
  * message names that is no such id is no pick. Whoever can write to a session's inbox can name one,
  * and it goes on the agent's command line.

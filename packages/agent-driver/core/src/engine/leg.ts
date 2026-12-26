@@ -74,6 +74,8 @@ export interface Leg {
   effort?: string | undefined
   /** The model and the effort its first prompt picks (`run --resume --model`, a message that waited for it): taken as a message's pick is. */
   readonly pick?: AgentPick
+  /** The coding agent's account its first prompt picks (a message that waited for it), by its name: taken as a message's is. */
+  readonly account?: string
   /** What the agent is sent first: the run's prompt, or what continues it. */
   readonly prompt: string
   /** What waited for the run after that prompt, sent after it in order (`run --resume --inbox`). */
