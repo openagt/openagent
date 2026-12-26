@@ -18,9 +18,9 @@ const highlighted = (page: Page) => jump(page).locator('[role="option"][data-hig
 const placesScroll = (page: Page) => jump(page).locator('[data-column="places"]').evaluate(column => column.scrollTop)
 
 /**
- * A session of the demo's project, ended, for the sessions' column; then the jump, with "s" typed: shop's
+ * A session of the demo's project, ended, for the recent results' column; then the jump, with "s" typed: shop's
  * key, so the places' column comes first, shop highlighted. Once every read came, the places' column
- * lists the repo blog too, under the pages, Settings' entries and the tickets, and the sessions' the
+ * lists the repo blog too, under the pages, Settings' entries and the tickets, and the recent results' the
  * session, found by its prompt. Its first row's name.
  */
 async function jumpAcross(page: Page, prompt: string): Promise<string> {
@@ -32,7 +32,7 @@ async function jumpAcross(page: Page, prompt: string): Promise<string> {
   await page.keyboard.type('s')
   await jump(page).locator('[data-column="places"] [role="option"]', { hasText: 'blog' }).waitFor()
   await jump(page).locator('[data-column="places"] [role="option"][data-highlighted]', { hasText: 'shop' }).waitFor()
-  const session = jump(page).locator('[data-column="sessions"] [role="option"]').first()
+  const session = jump(page).locator('[data-column="recent"] [role="option"]').first()
   await session.waitFor()
   return session.innerText()
 }

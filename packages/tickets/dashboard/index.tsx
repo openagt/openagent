@@ -54,7 +54,7 @@ export default defineUiModule({
         list: async (host, projectIds) => {
           const read = await Promise.all(projectIds.map(async projectId => ({ projectId, listed: await listTickets(host, projectId).catch(() => ({ error: 'unread' })) })))
           return read.flatMap(({ projectId, listed }) =>
-            'error' in listed ? [] : listed.tickets.map(ticket => ({ id: ticket.file, name: ticket.title, also: [ticket.file], projectId, page: 'tickets', path: [ticket.file] })),
+            'error' in listed ? [] : listed.tickets.map(ticket => ({ name: ticket.title, also: [ticket.file], projectId, opens: { page: 'tickets', path: [ticket.file] }, facts: [{ label: 'In', text: 'Tickets' }] })),
           )
         },
       },

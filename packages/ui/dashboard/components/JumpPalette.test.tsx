@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { UiJumpSession } from '@openagt/hooks/ui'
+import type { UiJumpResult } from '@openagt/hooks/ui'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import type { Route } from '../lib/route.js'
 
@@ -12,8 +12,11 @@ const { Dialog } = await import('./ui/dialog.js')
 const { phoneScreen } = await import('../test-utils.js')
 
 /** What the module that lists the sessions answers, when the test says. */
-let everySession: () => Promise<UiJumpSession[]>
-const session = (projectId: string, id: string, name: string, more: Partial<UiJumpSession> = {}): UiJumpSession => ({ session: id, projectId, name, status: 'done', startedAt: '2026-11-01T10:00:00Z', ...more })
+let everySession: () => Promise<UiJumpResult[]>
+/** A session as that module says it: done, unless `more` says otherwise. */
+const session = (projectId: string, id: string, name: string, more: Partial<UiJumpResult> = {}): UiJumpResult => ({ name, projectId, opens: { session: id }, state: { mark: 'done', word: 'done' }, date: { label: 'Started', at: '2026-11-01T10:00:00Z' }, ...more })
+/** What it says of one with a prompt: it is found by it, and its details say it. */
+const asked = (prompt: string): Partial<UiJumpResult> => ({ also: [prompt], text: { heading: 'Asked', body: prompt } })
 
 const SHOP = { id: 'shop', path: '/shop', addedAt: '2026-01-01T00:00:00.000Z', name: 'shop' }
 const BLOG = { id: 'blog', path: '/blog', addedAt: '2026-01-01T00:00:00.000Z', name: 'blog' }
@@ -22,16 +25,19 @@ const WAITING: Waiting = { projectId: 'shop', projectName: 'shop', kind: 'waitin
 
 /** Every run there is, the last prompted first. */
 const SESSIONS = [
-  session('shop', 'r-cart', 'Cart page', { branch: 'feat/cart', pr: { number: 12, title: 'Keep the basket between visits' } }),
+  session('shop', 'r-cart', 'Cart page', { also: ['feat/cart', '#12', 'Keep the basket between visits'], note: '#12' }),
   session('shop', 'r-ask', 'Pick a colour'),
   session('blog', 'r-post', 'First post'),
 ]
 
 let go: ReturnType<typeof vi.fn<(to: Route) => void>>
 
-/** The module that lists the sessions (the logs module), on in both projects and in the sessions with none, beside `others`. */
 type Finder = import('../lib/use-modules.js').MountedOption<'jump.places'>
-const LISTS: Finder = { place: 'jump.places', id: 'sessions', label: 'Sessions', list: () => everySession(), package: '@openagt/logs', module: 'logs', projects: ['shop', 'blog'], sessions: true }
+/** The module that lists the sessions (the logs module), on in both projects and in the sessions with none, beside `others`. */
+const LISTS: Finder = { place: 'jump.places', id: 'sessions', label: 'Sessions', recent: true, list: () => everySession(), package: '@openagt/logs', module: 'logs', projects: ['shop', 'blog'], sessions: true }
+/** The module that lists the tickets, on in both projects. */
+const ticketsFinder = (list: Finder['list'], more: Partial<Finder> = {}): Finder => ({ place: 'jump.places', id: 'tickets', label: 'Tickets', list, package: '@openagt/tickets', module: 'tickets', projects: ['shop', 'blog'], ...more })
+const ticket = (projectId: string, file: string, name: string, more: Partial<UiJumpResult> = {}): UiJumpResult => ({ name, also: [file], projectId, opens: { page: 'tickets', path: [file] }, ...more })
 const withSessions = (others: Finder[] = []) => mountedOf({ options: { 'jump.places': [LISTS, ...others] } })
 const LISTED = withSessions()
 
@@ -62,7 +68,7 @@ function shown(): Record<string, string[]> {
   )
 }
 
-/** Each column's groups, by their headings, beyond a phone: the places' on the left, the sessions' in the middle. */
+/** Each column's groups, by their headings, beyond a phone: the places' on the left, the recent results' in the middle. */
 function columnsShown(): Record<string, (string | null)[]> {
   return Object.fromEntries(
     [...document.querySelectorAll<HTMLElement>('[data-column]')].map(column => [column.dataset.column, within(column).queryAllByRole('group').map(group => document.getElementById(group.getAttribute('aria-labelledby')!)?.textContent ?? null)]),
@@ -74,7 +80,7 @@ function laidOut(): () => void {
   const was = HTMLElement.prototype.getBoundingClientRect
   HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
     const column = this.closest<HTMLElement>('[data-column]')
-    const left = column?.dataset.column === 'sessions' ? 400 : 0
+    const left = column?.dataset.column === 'recent' ? 400 : 0
     const top = this.getAttribute('role') === 'option' && column ? [...column.querySelectorAll('[role="option"]')].indexOf(this) * 40 : 0
     return { left, top, width: 400, height: 36, right: left + 400, bottom: top + 36, x: left, y: top, toJSON: () => ({}) } as DOMRect
   }
@@ -272,8 +278,8 @@ describe('the jump', () => {
   })
 
   test('a session is found by the words of the prompt it was started with, one older than the recent ones under Sessions', async () => {
-    const recent = [session('shop', 'r-cart', 'Cart page', { asked: 'Make a cart' }), ...['a', 'b', 'c', 'd'].map(id => session('shop', id, `Other thing ${id}`))]
-    everySession = async () => [...recent, session('shop', 'r-org', 'Organizer event management area', { asked: 'Add an organizer area where organizers add and edit their own events' })]
+    const recent = [session('shop', 'r-cart', 'Cart page', asked('Make a cart')), ...['a', 'b', 'c', 'd'].map(id => session('shop', id, `Other thing ${id}`))]
+    everySession = async () => [...recent, session('shop', 'r-org', 'Organizer event management area', asked('Add an organizer area where organizers add and edit their own events'))]
     draw({ waiting: [] })
     act(() => openJump())
     const input = await screen.findByRole('combobox')
@@ -286,12 +292,12 @@ describe('the jump', () => {
   })
 
   test("what a module finds is listed under its heading for something typed, in the picked project, and opens its page there: a project's tickets", async () => {
-    const asked: (readonly string[])[] = []
+    const askedIn: (readonly string[])[] = []
     const list = vi.fn(async (_host: unknown, projectIds: readonly string[]) => {
-      asked.push(projectIds)
-      return [{ id: 'seat.md', name: 'Venues with a seat map: pick your seat', also: ['seat.md'], projectId: 'shop', page: 'tickets', path: ['seat.md'] }, { id: 'post.md', name: 'A seat in the blog', projectId: 'blog', page: 'tickets', path: ['post.md'] }]
+      askedIn.push(projectIds)
+      return [ticket('shop', 'seat.md', 'Venues with a seat map: pick your seat'), ticket('blog', 'post.md', 'A seat in the blog')]
     })
-    const modules = withSessions([{ place: 'jump.places', id: 'tickets', label: 'Tickets', list, package: '@openagt/tickets', module: 'tickets', projects: ['shop', 'blog'] }])
+    const modules = withSessions([ticketsFinder(list)])
     everySession = async () => [session('shop', 'r-seat', 'Seat map venue ticket')]
     render(
       <ModulesContext.Provider value={modules}>
@@ -302,7 +308,7 @@ describe('the jump', () => {
     const input = await screen.findByRole('combobox')
     await waitFor(() => expect(list).toHaveBeenCalled())
     // Every project it is on in, read once as the page came up and once at the opening: the jump keeps those of the picked one.
-    expect(asked).toEqual([['shop', 'blog'], ['shop', 'blog']])
+    expect(askedIn).toEqual([['shop', 'blog'], ['shop', 'blog']])
     fireEvent.change(input, { target: { value: 'seat' } })
     await waitFor(() => expect(shown()).toEqual({ 'Recent sessions': ['Seat map venue ticket'], Tickets: ['Venues with a seat map: pick your seat'] }))
     fireEvent.click(screen.getByRole('option', { name: /pick your seat/ }))
@@ -424,7 +430,7 @@ describe('the jump', () => {
   })
 
   test('every other run is read as it opens, and what it adds comes under what is shown, never among it', async () => {
-    let answer: (sessions: UiJumpSession[]) => void = () => {}
+    let answer: (sessions: UiJumpResult[]) => void = () => {}
     // Five recent ones, and a sixth, read as the page came up.
     const runs = [...['a', 'b', 'c', 'd', 'e'].map(id => (session('shop', id, `Other thing ${id}`))), session('shop', 'r-old', 'An old post')]
     everySession = async () => runs
@@ -459,10 +465,10 @@ describe('the jump', () => {
     draw()
     act(() => openJump())
     const input = await screen.findByRole('combobox')
-    expect(columnsShown()).toEqual({ sessions: ['Recent sessions'], places: ['Projects', 'Pages'] })
+    expect(columnsShown()).toEqual({ recent: ['Recent sessions'], places: ['Projects', 'Pages'] })
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /Cart page/ }).id)
     fireEvent.change(input, { target: { value: 'b' } })
-    expect(Object.keys(columnsShown())).toEqual(['places', 'sessions'])
+    expect(Object.keys(columnsShown())).toEqual(['places', 'recent'])
     expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('option', { name: /^blog/ }).id)
   })
 
@@ -476,8 +482,8 @@ describe('the jump', () => {
   })
 
   test('what is typed lists the pages, Settings’ entries and what a module finds in the left column; a column nothing is found in is not drawn, and ← and → then move the caret (#2965)', async () => {
-    const list = vi.fn(async () => [{ id: 'updates.md', name: 'Updates of the cart', also: ['updates.md'], projectId: 'shop', page: 'tickets', path: ['updates.md'] }])
-    const modules = withSessions([{ place: 'jump.places', id: 'tickets', label: 'Tickets', list, package: '@openagt/tickets', module: 'tickets', projects: ['shop', 'blog'] }])
+    const list = vi.fn(async () => [ticket('shop', 'updates.md', 'Updates of the cart')])
+    const modules = withSessions([ticketsFinder(list)])
     everySession = async () => [session('shop', 'r-stop', 'Update stop shown in chat')]
     render(
       <ModulesContext.Provider value={modules}>
@@ -488,11 +494,11 @@ describe('the jump', () => {
     const input = await screen.findByRole('combobox')
     await waitFor(() => expect(list).toHaveBeenCalled())
     fireEvent.change(input, { target: { value: 'update' } })
-    await waitFor(() => expect(columnsShown()).toEqual({ sessions: ['Recent sessions'], places: ['Settings', 'Tickets'] }))
+    await waitFor(() => expect(columnsShown()).toEqual({ recent: ['Recent sessions'], places: ['Settings', 'Tickets'] }))
     expect(shown()).toEqual({ 'Recent sessions': ['Update stop shown in chat'], Settings: ['Updates'], Tickets: ['Updates of the cart'] })
     // Found among the sessions alone: their column alone.
     fireEvent.change(input, { target: { value: 'stop shown' } })
-    expect(columnsShown()).toEqual({ sessions: ['Recent sessions'] })
+    expect(columnsShown()).toEqual({ recent: ['Recent sessions'] })
     expect(fireEvent.keyDown(input, { key: 'ArrowLeft' })).toBe(true)
     // Found among the places alone: theirs alone.
     fireEvent.change(input, { target: { value: 'acc' } })
@@ -538,17 +544,15 @@ describe('the jump', () => {
   test('the details say what the highlighted row is: a session’s state, project, branch, pull request, what it asks and what it was asked; a project’s newest sessions (#2781)', async () => {
     const asking: Waiting = { ...WAITING, detail: 'Red or blue for the basket button?' }
     everySession = async () => [
-      session('shop', 'r-cart', 'Cart page', { branch: 'feat/cart', pr: { number: 12, title: 'Keep the basket between visits' }, asked: 'Move the cart to a page of its own' }),
-      session('shop', 'r-ask', 'Pick a colour', { status: 'waiting' }),
+      session('shop', 'r-cart', 'Cart page', { ...asked('Move the cart to a page of its own'), facts: [{ label: 'Branch', text: 'feat/cart', code: true }, { label: 'Pull request', text: '#12 · Keep the basket between visits' }] }),
+      session('shop', 'r-ask', 'Pick a colour', { state: { mark: 'waiting', word: 'needs answer' } }),
     ]
     draw({ waiting: [asking] })
     act(() => openJump())
     const input = await screen.findByRole('combobox')
     const details = () => document.querySelector('[data-details]')?.textContent ?? ''
-    expect(details()).toContain('Cart page')
-    expect(details()).toContain('feat/cart')
-    expect(details()).toContain('#12 · Keep the basket between visits')
-    expect(details()).toContain('AskedMove the cart to a page of its own')
+    expect(details()).toMatch(/^DoneStarted .+Cart pageProjectSshopBranchfeat\/cartPull request#12 · Keep the basket between visitsAskedMove the cart to a page of its own$/)
+    expect(document.querySelector('[data-details] .font-mono')?.textContent).toBe('feat/cart')
     fireEvent.keyDown(input, { key: 'ArrowDown' })
     expect(details()).toContain('Needs answer')
     expect(details()).toContain('Asks youRed or blue for the basket button?')
@@ -559,6 +563,65 @@ describe('the jump', () => {
     expect(details()).toContain('Newest sessions')
     expect(details()).toContain('1 waiting on human')
     expect(details()).toMatch(/Type\s*s\s*and Enter/)
+  })
+
+  test('a module says all its results say, whatever they are: a mark or an icon, a note on the row, and the details (#3186)', async () => {
+    const Star = ({ className }: { className?: string }) => <svg data-star className={className} />
+    const list = async () => [
+      ticket('shop', 'refund.md', 'Refund a seat', { state: { mark: 'queued', word: 'queued' }, note: 'P8', facts: [{ label: 'Priority', text: '8' }], text: { heading: 'Summary', body: 'Give the money back' } }),
+      ticket('shop', 'refuse.md', 'Refuse a seat', { icon: Star, date: { label: 'Closed', at: '2026-11-01T10:00:00Z' } }),
+    ]
+    render(
+      <ModulesContext.Provider value={mountedOf({ options: { 'jump.places': [ticketsFinder(list)] } })}>
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP]} scope={null} here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+      </ModulesContext.Provider>,
+    )
+    await act(async () => {})
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await act(async () => {})
+    // Not `recent`: only for something typed.
+    expect(shown().Tickets).toBeUndefined()
+    fireEvent.change(input, { target: { value: 'seat' } })
+    const details = () => document.querySelector('[data-details]')?.textContent ?? ''
+    expect(screen.getByRole('option', { name: /Refund/ }).textContent).toContain('P8')
+    expect(details()).toBe('QueuedRefund a seatProjectSshopPriority8SummaryGive the money back')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getByRole('option', { name: /Refuse/ }).querySelector('[data-star]')).not.toBeNull()
+    expect(details()).toMatch(/^Closed .+Refuse a seatProjectSshopEnter opens it\.$/)
+  })
+
+  test('the recent results of any module are listed before anything is typed, each with a key of its own, in the middle column, and a project’s details list its newest (#3186)', async () => {
+    const at = (day: number) => ({ date: { label: 'Added', at: `2026-11-0${day}T10:00:00Z` } })
+    const list = async () => [ticket('shop', 'old.md', 'Old one', at(1)), ticket('shop', 'new.md', 'New one', { ...at(2), state: { mark: 'working', word: 'working' } })]
+    render(
+      <ModulesContext.Provider value={withSessions([ticketsFinder(list, { recent: true })])}>
+        <JumpPalette waiting={[]} pages={[]} projects={[SHOP, BLOG]} scope="shop" here={{ projectId: null, agentId: null }} hrefOf={() => '/'} go={go} />
+      </ModulesContext.Provider>,
+    )
+    await act(async () => {})
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await act(async () => {})
+    expect(shown()).toEqual({ 'Recent sessions': ['Cart page', 'Pick a colour'], 'Recent tickets': ['Old one', 'New one'], Projects: ['shop', 'blog'], Pages: ['Overview', 'Settings'] })
+    expect(columnsShown().recent).toEqual(['Recent sessions', 'Recent tickets'])
+    fireEvent.change(input, { target: { value: '6' } })
+    expect(shown()).toEqual({ 'Recent tickets': ['New one'] })
+    fireEvent.change(input, { target: { value: 's' } })
+    expect(document.querySelector('[data-details]')?.textContent).toMatch(/^SHshop1 workingNewest sessions.*Newest ticketsNew one.+Old one/)
+  })
+
+  test('a session at work is marked so though its work waits to be merged; one that ended is marked as it waits', async () => {
+    const merge = (run: string, title: string): Waiting => ({ ...WAITING, module: 'github', run, words: 'Needs merge', title, mark: 'pull-request' })
+    everySession = async () => [session('shop', 'r-on', 'Goes on', { state: { mark: 'working', word: 'working' } }), session('shop', 'r-over', 'Is over')]
+    draw({ waiting: [merge('r-on', 'Goes on'), merge('r-over', 'Is over')] })
+    act(() => openJump())
+    const input = await screen.findByRole('combobox')
+    await act(async () => {})
+    const pill = () => document.querySelector('[data-details] .rounded-full')?.textContent
+    expect(pill()).toBe('Working')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(pill()).toBe('Needs merge')
   })
 
   test('the close beside the key that closes it closes it without going anywhere', async () => {

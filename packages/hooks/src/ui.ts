@@ -5,7 +5,7 @@
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, RunStatus, WorksIn } from './run.js'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from './run.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -811,20 +811,26 @@ export interface OptionPlaces {
     issue(project: UiProject, number: number): string | undefined
   }
   /**
-   * What the jump (⌘K, the rail's magnifier) finds of a module's besides the pages and the
-   * projects: a project's tickets, say, each a page of the module's, or its sessions. The pages are
-   * listed under the module's heading, only for something typed; the sessions among the jump's own
-   * groups of sessions, the first of them before anything is typed too.
+   * What the jump (⌘K, the rail's magnifier) finds of a module's, besides the pages, the projects
+   * and the repos: a project's tickets, say. Listed under the module's heading, only for something
+   * typed, unless they are `recent` too.
    */
   'jump.places': {
-    /** The heading its places are listed under: "Tickets". */
+    /** The heading its results are listed under: "Tickets". */
     label: string
     /**
-     * Its places in the projects `projectIds`: every one the module is on in, and, where it is on in
-     * the sessions with no project, `session` for these. Asked as the page comes up and at each opening of the jump, which
-     * shows those of the project picked. Sessions come the last prompted first.
+     * Its first five are listed before anything is typed too, under "Recent" and the heading ("Recent
+     * sessions"), each with a short key, the sessions the person opened last ahead of the others; and
+     * the details of a project list its newest there, by their `date`.
      */
-    list(host: UiHost, projectIds: readonly string[]): Promise<(UiJumpPlace | UiJumpSession)[]>
+    recent?: true
+    /**
+     * Its results in the projects `projectIds`: every one the module is on in, and, where it is on in
+     * the sessions with no project, `session` for these. Asked as the page comes up and at each opening
+     * of the jump, which shows those of the project picked, in this order where what is typed finds
+     * them equally well.
+     */
+    list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpResult[]>
   }
   /**
    * The cards a prompt shows as in the chat, the message the agent was sent: one card for each thing the prompt brought,
@@ -896,42 +902,48 @@ export interface UiPromptCard {
   note?: string
 }
 
-/** A place the jump finds of a module's: a page of the module's in one project. */
-export interface UiJumpPlace {
-  /** One per place among the module's. */
-  id: string
+/**
+ * One result of the jump ({@link OptionPlaces}' `jump.places`), every word of it the module's: its
+ * row, and what the jump's details say of it while it is highlighted. Two results that open the same
+ * place are listed once.
+ */
+export interface UiJumpResult {
   /** What it is called, and what is typed to find it first. */
   name: string
-  /** What else finds it. */
+  /** What else finds it: a file's name, a branch, the whole of a prompt. */
   also?: string[]
-  /** The project it is in. */
+  /** The project it is in, named on its row while no project is picked; `session` for a session with no project. */
   projectId: string
-  /** The module's page it opens, by its segment, and the segments after it: `tickets`, `[<file>]`. */
-  page: string
-  path?: string[]
+  /** The other projects it is listed in while one of them is picked, by id. */
+  under?: string[]
+  /** Where a press goes: a page of the module's in its project, by its segment and the segments after it (`tickets`, `[<file>]`), or a session's page, by the session's id. */
+  opens: { page: string; path?: string[] } | { session: string }
+  /** Its icon, where it has no `state`: its module's page's when unsaid. */
+  icon?: UiIcon
+  /** How the work it is stands: drawn as its mark, and said in its details. One that opens a session which waits on the person is drawn as it waits. */
+  state?: UiJumpState
+  /** A few words at its row's right: "#12". */
+  note?: string
+  /** A date of it, after what happened then: "Started", and when (ISO 8601). */
+  date?: { label: string; at: string }
+  /** What the details say of it, a line each: "Branch" and its name; `code` for one drawn as code is. */
+  facts?: { label: string; text: string; code?: true }[]
+  /** Its own words, under a heading, at the details' end: "Asked", and the prompt. */
+  text?: { heading: string; body: string }
 }
 
-/** A session a module's `jump.places` lists: pressed, it opens the session's own page. */
-export interface UiJumpSession {
-  /** The session's id. */
-  session: string
-  /** The project it is in; `session` for one with no project. */
-  projectId: string
-  /** With no project: the projects it has a copy of, by id, each of which lists it too. */
-  under?: string[]
-  /** What it is called, and what is typed to find it first. */
-  name: string
-  status: RunStatus
-  startedAt: string
-  /** Working, since when it waits, idle, on commands it runs in the background. */
-  backgroundSince?: string
-  /** It ended, and its record is still being saved. */
-  saving?: true
-  /** What else finds it, and what the jump's details say of it: its branch, its pull request, and what it was asked, whole. */
-  branch?: string
-  pr?: { number: number; title?: string; state?: PullRequestState }
-  asked?: string
+/** How a piece of work stands: its mark, as every list draws it, and its word ("done"). */
+export interface UiJumpState {
+  mark: UiWorkState
+  word: string
 }
+
+/**
+ * Where a piece of work stands, as the dashboard's one mark for it draws it (`StateCell`). `waiting`
+ * waits on the person's answer; `unlanded` on their commit, push or merge; `landed` is done with a
+ * pull request of it merged.
+ */
+export type UiWorkState = 'working' | 'waiting' | 'unlanded' | 'queued' | 'done' | 'landed' | 'failed' | 'stopped' | 'idle'
 
 /** What the panel that makes a repository a project is given (`project.add`). */
 export interface UiAddProjectProps {

@@ -1,5 +1,5 @@
 import type { Waiting } from '../../src/index.js'
-import type { WorkState } from '../components/ui/state.js'
+import type { UiWorkState } from '@openagt/hooks/ui'
 import { formatDuration } from './format-date.js'
 
 // A run's state as every place says it, the one table of them: its word, how a sentence says it
@@ -13,7 +13,7 @@ interface RunState {
   /** How a sentence says the run stands, after its name: "… · working". */
   said: string
   /** The mark: the state of work its hexagon draws. */
-  cell: WorkState
+  cell: UiWorkState
   /** The word's colour. */
   tone: string
   /** The colour of its words in a row's line under the run's name, where the mark already carries the state's colour: quiet, but for what needs the person and a failure. */
@@ -57,7 +57,7 @@ export const runTone = (status: string): string => stateOf(status).tone
 export const runLineTone = (status: string): string => stateOf(status).line
 
 /** The state of work a run's mark draws. */
-export const runCell = (status: string): WorkState => stateOf(status).cell
+export const runCell = (status: string): UiWorkState => stateOf(status).cell
 
 /** The word of a run in the background, with how long it has waited there: "in background · 19m". */
 export function inBackground(since: string, now: number = Date.now()): string {

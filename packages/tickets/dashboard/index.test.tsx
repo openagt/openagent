@@ -33,8 +33,8 @@ describe('the tickets the jump finds', () => {
     const host = fakeHost({ p1: { list: [ticket('2026-12-03_seat-map.md', 'Venues with a seat map: pick your seat')] }, p2: { list: [ticket('2026-12-03_refunds.md', 'Refunds')] } })
     expect(finder.label).toBe('Tickets')
     expect(await finder.list(host, ['p1', 'p2', 'gone'])).toEqual([
-      { id: '2026-12-03_seat-map.md', name: 'Venues with a seat map: pick your seat', also: ['2026-12-03_seat-map.md'], projectId: 'p1', page: 'tickets', path: ['2026-12-03_seat-map.md'] },
-      { id: '2026-12-03_refunds.md', name: 'Refunds', also: ['2026-12-03_refunds.md'], projectId: 'p2', page: 'tickets', path: ['2026-12-03_refunds.md'] },
+      { name: 'Venues with a seat map: pick your seat', also: ['2026-12-03_seat-map.md'], projectId: 'p1', opens: { page: 'tickets', path: ['2026-12-03_seat-map.md'] }, facts: [{ label: 'In', text: 'Tickets' }] },
+      { name: 'Refunds', also: ['2026-12-03_refunds.md'], projectId: 'p2', opens: { page: 'tickets', path: ['2026-12-03_refunds.md'] }, facts: [{ label: 'In', text: 'Tickets' }] },
     ])
   })
 })
