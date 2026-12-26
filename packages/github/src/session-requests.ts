@@ -11,6 +11,8 @@ export interface SessionRequest {
   /** The copy of another repository it is of, by the copy's name; none for the session's own project's. */
   repo?: string
   state?: PullRequestState
+  /** Its title, once read. */
+  title?: string
   /** Its last commit's checks, while it is open. */
   checks?: PullRequestCheck[]
   /** The branch it goes into, while it conflicts with it. */
@@ -39,7 +41,7 @@ export function requestsOfSessions(sessions: readonly RunSummary[], read: readon
   }
   const standing = ({ number, url, repo }: { number: number; url: string; repo?: string }): SessionRequest => {
     const pr = known.get(url)
-    return { number, url, ...(repo !== undefined ? { repo } : {}), ...(pr ? { state: pr.state } : {}), ...(pr?.checks ? { checks: [...pr.checks] } : {}), ...(pr?.conflictsWith !== undefined ? { conflictsWith: pr.conflictsWith } : {}) }
+    return { number, url, ...(repo !== undefined ? { repo } : {}), ...(pr ? { state: pr.state } : {}), ...(pr?.title !== undefined ? { title: pr.title } : {}), ...(pr?.checks ? { checks: [...pr.checks] } : {}), ...(pr?.conflictsWith !== undefined ? { conflictsWith: pr.conflictsWith } : {}) }
   }
   return new Map(
     sessions.flatMap(session => {

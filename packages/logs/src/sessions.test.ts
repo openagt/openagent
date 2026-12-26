@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { ProjectRef, RunSummary } from '@openagt/hooks'
-import { INTENT_CHARS, readSessions, type SessionsAsked, type SessionsDeps } from './sessions.js'
+import { INTENT_CHARS, NO_PROJECT, findSessions, readSessions, type SessionsAsked, type SessionsDeps } from './sessions.js'
 
 // The sessions a list shows, given each project's sessions and their pull requests.
 
@@ -83,4 +83,22 @@ test('a row: its pull requests as they stand, its prompt cut, its branch\'s star
   const [a, b] = (await readSessions({ limit: 10 }, SHOP, from)).sessions.map(({ agent }) => agent)
   assert.deepEqual(a, { id: 'a', status: 'running', startedAt: '2026-01-02T00:00:00Z', promptedAt: '2026-01-02T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z', intent: `${'x'.repeat(INTENT_CHARS)}…`, driver: 'codex', model: 'gpt-5', effort: 'high', base: 'develop', backgroundSince: '2026-01-02T00:05:00Z', prs: [pr] })
   assert.deepEqual(b, { id: 'b', status: 'done', startedAt: '2026-01-01T00:00:00Z', promptedAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T01:00:00Z', endedAt: '2026-01-01T01:00:00Z', intent: 'do b', inFolder: true, elsewhere: 'other-mac', prs: [] })
+})
+
+test('the search finds every session of the projects asked, the last prompted first; those with no project where they are asked for, else where they have a copy of one', async () => {
+  const from = deps({ shop: [session('own', '2026-01-02T00:00:00Z')], blog: [session('theirs', '2026-01-03T00:00:00Z')], none: [session('copy', '2026-01-04T00:00:00Z', copyOf(SHOP)), session('alone', '2026-01-05T00:00:00Z')] })
+  const found = async (...ids: string[]) => (await findSessions(ids, from)).map(({ id, projectId, under }) => [id, projectId, under])
+  assert.deepEqual(await found('shop-1'), [['copy', 'session', ['shop-1']], ['own', 'shop-1', undefined]])
+  assert.deepEqual(await found('blog-1', NO_PROJECT), [['alone', 'session', undefined], ['copy', 'session', ['shop-1']], ['theirs', 'blog-1', undefined]])
+  assert.deepEqual(await found(), [])
+  // One project that cannot be read takes nothing from the others.
+  const broken: SessionsDeps = { ...from, sessions: async (project, wanted) => (project?.id === SHOP.id ? Promise.reject(new Error('unreadable')) : from.sessions(project, wanted)) }
+  assert.deepEqual((await findSessions(['shop-1', 'blog-1'], broken)).map(({ id }) => id), ['copy', 'theirs'])
+})
+
+test('the search is told a session\'s prompt whole, and the pull request its work is on, not an earlier one nor a copy\'s', async () => {
+  const pr = (number: number, more: object = {}) => ({ number, url: `u${number}`, ...more })
+  const prompt = 'x '.repeat(INTENT_CHARS)
+  const from = deps({ shop: [session('a', '2026-01-02T00:00:00Z', { status: 'working', prompt, title: 'Cart', branch: 'agent-cart' })] }, { requests: () => new Map([['a', [pr(1), pr(2, { title: 'Add a cart', state: 'open' as const }), pr(3, { repo: 'site' })]]]) })
+  assert.deepEqual(await findSessions(['shop-1'], from), [{ id: 'a', projectId: 'shop-1', status: 'working', startedAt: '2026-01-02T00:00:00Z', title: 'Cart', prompt, branch: 'agent-cart', pr: { number: 2, title: 'Add a cart', state: 'open' } }])
 })

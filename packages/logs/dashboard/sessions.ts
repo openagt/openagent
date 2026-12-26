@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, personSaid, rpcClient, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, agentLabel, personSaid, rpcClient, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpSession, type WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
@@ -71,6 +71,21 @@ export function useSessionList(list: string, count: number): { sessions: readonl
   useEffect(() => setWaited(due), [due])
   return { sessions, state, reach: read.whole ? Infinity : read.limit }
 }
+
+/** Every session of the projects `projectIds`, as the search finds them (`jump.places`). */
+export async function sessionsToFind(host: UiHost, projectIds: readonly string[]): Promise<UiJumpSession[]> {
+  // Asked in any place that has this module on: the server reads them all in one call.
+  const [place] = projectIds
+  if (place === undefined) return []
+  const found = await rpcClient<Server>(host).found(place, { projects: [...projectIds] })
+  return found.map(({ id, title, prompt, ...session }) => ({
+    ...session,
+    session: id,
+    name: agentLabel({ id, startedAt: session.startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(session.branch !== undefined ? { branch: session.branch } : {}) }),
+    ...(prompt !== undefined ? { asked: prompt } : {}),
+  }))
+}
+
 /** What a session is known by in a list: a run's id alone may be in two projects. */
 export const sessionKey = (projectId: string, agentId: string): string => `${projectId}:${agentId}`
 

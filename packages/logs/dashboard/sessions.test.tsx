@@ -10,7 +10,7 @@ vi.mock('../../ui/dashboard/rpc/agents.js', async original => ({ ...(await origi
 vi.mock('../../ui/dashboard/rpc/projects.js', async original => ({ ...(await original<object>()), onProjects: async () => [] }))
 const { ModuleHostContext, forgetRemembered } = await import('@openagt/ui/module')
 const { SessionsContext, ShellProjectsContext, WaitingContext, fakeHost } = await import('@openagt/ui/module/testing')
-const { useSessionList } = await import('./sessions.js')
+const { sessionsToFind, useSessionList } = await import('./sessions.js')
 
 // The read behind both lists: what each asks its server for, when it asks again, and which rows it leaves out.
 
@@ -126,4 +126,15 @@ test('a session just started is read for each second until it is in and named; e
   has = [listed('n', { status: 'running' }), ...has.slice(1)]
   await settle(1000)
   expect(await reads(9000)).toBeLessThanOrEqual(1)
+})
+
+test('the search asks for the sessions of every project the plugin is on in, in one call, each by the name every list gives it', async () => {
+  const call = vi.fn(async (..._asked: unknown[]) => ({ ok: true as const, output: [{ id: 'a', projectId: 'p1', status: 'done', startedAt: '2026-01-01T00:00:00Z', title: 'Cart page', prompt: 'make a cart' }, { id: 'b', projectId: 'session', under: ['p1'], status: 'working', startedAt: '2026-01-01T00:00:00Z', prompt: 'add a footer' }] }))
+  const finder = fakeHost('@openagt/logs', { call })
+  expect(await sessionsToFind(finder, ['p1', 'session'])).toEqual([
+    { session: 'a', projectId: 'p1', status: 'done', startedAt: '2026-01-01T00:00:00Z', name: 'Cart page', asked: 'make a cart' },
+    { session: 'b', projectId: 'session', under: ['p1'], status: 'working', startedAt: '2026-01-01T00:00:00Z', name: 'add a footer', asked: 'add a footer' },
+  ])
+  expect(call.mock.calls).toEqual([['p1', 'found', { projects: ['p1', 'session'] }]])
+  expect(await sessionsToFind(finder, [])).toEqual([])
 })

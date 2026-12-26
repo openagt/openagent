@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import type { SessionRequest } from '@openagt/github'
 import { worksInFolder, type ProjectRef, type RunSummary, type RunsWanted } from '@openagt/hooks'
 
-// The lists of sessions, the sidebar's Log and the Logs page: agent-driver's sessions of one project,
+// The sessions the sidebar's Log and the Logs page list, and the search finds: agent-driver's sessions of one project,
 // or of every one, each with its pull requests as github last read them.
 
 /** A session, as a row of a list says it. */
@@ -87,6 +87,35 @@ export interface SessionsDeps {
   here?: string
 }
 
+/** A session as read: the project it is in (none: no project), its pull requests, and with no project the projects it has a copy of. */
+interface Read {
+  project: ProjectRef | undefined
+  session: RunSummary
+  prs: SessionRequest[]
+  under: { id: string; name: string }[]
+}
+
+/** The sessions of `one`, or with none those with no project, each with the ones of `projects` it has a copy of. */
+async function readIn(one: ProjectRef | undefined, projects: readonly ProjectRef[], deps: SessionsDeps): Promise<Read[]> {
+  const sessions = await deps.sessions(one)
+  const requests = deps.requests(sessions)
+  return sessions.map(session => {
+    const copies = one ? [] : (session.options?.['git-branches']?.repos ?? [])
+    const under = projects.filter(project => copies.some(copy => resolve(copy.from) === resolve(project.dir))).map(({ id, name }) => ({ id, name }))
+    return { project: one, session, prs: requests.get(session.id) ?? [], under }
+  })
+}
+
+const orNone = (read: Promise<Read[]>): Promise<Read[]> => read.catch(() => [])
+
+const promptedAt = (session: RunSummary): string => session.promptedAt ?? session.startedAt
+
+/** `read` with the last prompted first. Two checkouts of one repository share their records: the first project to list a session keeps it. */
+function newestFirst(read: readonly Read[]): Read[] {
+  const seen = new Set<string>()
+  return read.filter(({ session }) => !seen.has(session.id) && seen.add(session.id)).sort((a, b) => promptedAt(b.session).localeCompare(promptedAt(a.session)))
+}
+
 /**
  * The sessions last prompted, newest first, of `project` (none: of those with no project), or
  * everywhere. A session with no project that has a copy of `project` is listed in it too. A project
@@ -95,35 +124,74 @@ export interface SessionsDeps {
 export async function readSessions({ everywhere = false, limit, kept = [] }: SessionsAsked, project: ProjectRef | undefined, deps: SessionsDeps): Promise<SessionsRead> {
   const { here = hostname() } = deps
   const projects = await deps.projects()
-  const listed = async (one: ProjectRef | undefined): Promise<ListedSession[]> => {
-    const sessions = await deps.sessions(one)
-    const requests = deps.requests(sessions)
-    return sessions.map(session => ({ projectId: one?.id ?? NO_PROJECT, projectName: one?.name ?? '', agent: rowOf(session, requests.get(session.id) ?? [], here, one ? [] : projects) }))
-  }
-  const orNone = (read: Promise<ListedSession[]>) => read.catch((): ListedSession[] => [])
   const read = everywhere
-    ? (await Promise.all([...projects.map(one => orNone(listed(one))), orNone(listed(undefined))])).flat()
+    ? (await Promise.all([...projects.map(one => orNone(readIn(one, projects, deps))), orNone(readIn(undefined, projects, deps))])).flat()
     : project
-      ? [...(await listed(project)), ...(await orNone(listed(undefined))).filter(({ agent }) => agent.under?.some(({ id }) => id === project.id))]
-      : await listed(undefined)
-  // Two checkouts of one repository share their records: the first project to list a session keeps it.
-  const seen = new Set<string>()
-  const all = read.filter(({ agent }) => !seen.has(agent.id) && seen.add(agent.id)).sort((a, b) => b.agent.promptedAt.localeCompare(a.agent.promptedAt))
+      ? [...(await readIn(project, projects, deps)), ...(await orNone(readIn(undefined, projects, deps))).filter(({ under }) => under.some(({ id }) => id === project.id))]
+      : await readIn(undefined, projects, deps)
+  const all = newestFirst(read)
   const wanted = new Set(kept)
-  const sessions = all.filter(({ agent }, at) => at < limit || agent.status === 'running' || agent.status === 'waiting' || wanted.has(agent.id))
-  return { sessions, whole: all.length <= limit }
+  const listed = all.filter(({ session }, at) => at < limit || session.status === 'working' || session.status === 'waiting' || wanted.has(session.id))
+  return { sessions: listed.map(({ project, ...one }) => ({ projectId: project?.id ?? NO_PROJECT, projectName: project?.name ?? '', agent: rowOf(one, here) })), whole: all.length <= limit }
 }
 
-/** A session as a list's row, with its pull requests; `projects` are the ones it may have a copy of. */
-function rowOf(session: RunSummary, prs: SessionRequest[], here: string, projects: readonly ProjectRef[]): SessionRow {
+/** A session as the search finds it. */
+export interface FoundSession {
+  id: string
+  /** Its project's id, or {@link NO_PROJECT}. */
+  projectId: string
+  /** With no project: the projects it has a copy of, by id. */
+  under?: string[]
+  status: RunSummary['status']
+  startedAt: string
+  title?: string
+  /** What it was asked, whole: it is found by any word of it. */
+  prompt?: string
+  branch?: string
+  backgroundSince?: string
+  saving?: true
+  /** The pull request its work is on. */
+  pr?: Pick<SessionRequest, 'number' | 'title' | 'state'>
+}
+
+/**
+ * Every session of the projects `projectIds`, the last prompted first: with {@link NO_PROJECT} among
+ * them those with no project too, else of these the ones with a copy of one of the projects. A
+ * project whose sessions cannot be read has none.
+ */
+export async function findSessions(projectIds: readonly string[], deps: SessionsDeps): Promise<FoundSession[]> {
+  const projects = await deps.projects()
+  const asked = new Set(projectIds)
+  const read = await Promise.all([
+    ...projects.filter(({ id }) => asked.has(id)).map(one => orNone(readIn(one, projects, deps))),
+    orNone(readIn(undefined, projects, deps)).then(none => (asked.has(NO_PROJECT) ? none : none.filter(({ under }) => under.some(({ id }) => asked.has(id))))),
+  ])
+  return newestFirst(read.flat()).map(({ project, session, prs, under }) => {
+    const pr = prs.filter(({ repo }) => repo === undefined).at(-1)
+    return {
+      id: session.id,
+      projectId: project?.id ?? NO_PROJECT,
+      ...(under.length > 0 ? { under: under.map(({ id }) => id) } : {}),
+      status: session.status,
+      startedAt: session.startedAt,
+      ...(session.title !== undefined ? { title: session.title } : {}),
+      ...(session.prompt ? { prompt: session.prompt } : {}),
+      ...(session.branch !== undefined ? { branch: session.branch } : {}),
+      ...(session.backgroundSince !== undefined && session.status === 'working' ? { backgroundSince: session.backgroundSince } : {}),
+      ...(session.saving ? { saving: true as const } : {}),
+      ...(pr ? { pr: { number: pr.number, ...(pr.title !== undefined ? { title: pr.title } : {}), ...(pr.state !== undefined ? { state: pr.state } : {}) } } : {}),
+    }
+  })
+}
+
+/** A session as a list's row, `here` this computer's name. */
+function rowOf({ session, prs, under }: Omit<Read, 'project'>, here: string): SessionRow {
   const { agent, base, computer } = session
-  const copies = session.options?.['git-branches']?.repos ?? []
-  const under = projects.filter(project => copies.some(copy => resolve(copy.from) === resolve(project.dir))).map(({ id, name }) => ({ id, name }))
   return {
     id: session.id,
     status: session.status === 'working' ? 'running' : session.status,
     startedAt: session.startedAt,
-    promptedAt: session.promptedAt ?? session.startedAt,
+    promptedAt: promptedAt(session),
     updatedAt: session.endedAt ?? session.startedAt,
     ...(session.endedAt !== undefined ? { endedAt: session.endedAt } : {}),
     ...(session.title !== undefined ? { title: session.title } : {}),

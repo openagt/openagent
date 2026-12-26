@@ -53,52 +53,8 @@ export interface Overview {
   recent: RecentProject[]
 }
 
-/** One recent session, tagged with the project it belongs to, for the cross-project rail; a session with no project is tagged {@link SESSIONS_ID}, with no name. */
-export interface PooledRun {
-  projectId: string
-  projectName: string
-  agent: AgentMeta
-}
-
 /** How many recent projects the Overview surfaces. */
 const RECENT_LIMIT = 5
-
-/** A run as the jump finds it (`onAllAgents`): what it is named and found by, and where it is. */
-export interface FoundAgent {
-  projectId: string
-  projectName: string
-  agent: Pick<AgentMeta, 'id' | 'status' | 'title' | 'intent' | 'branch' | 'pr' | 'prTitle' | 'prState' | 'startedAt' | 'saving' | 'backgroundSince' | 'under'>
-}
-
-/** Injectable reader so {@link pooledRuns} is unit-testable off disk. */
-export interface PooledRunsDeps {
-  /** A project's runs. */
-  agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
-  /** The sessions with no project; none when absent. */
-  sessions?: () => Promise<AgentMeta[]>
-}
-
-/**
- * Every project's sessions, and the sessions with no project, pooled and sorted by their last
- * prompt, newest first: what the jump finds a session among. Each carries the project it belongs
- * to. Forgiving — a project whose agents cannot be read simply contributes nothing.
- */
-export async function pooledRuns(projects: ProjectSummary[], deps: PooledRunsDeps = {}): Promise<PooledRun[]> {
-  const readAgents = deps.agents ?? contextRuns
-  // Every project at once: each one's read is a git read of its branches too (the rows' marks), and
-  // one after the other the list waited for all of them in turn. Kept in the projects' order, so
-  // the first project to list a run still keeps it below.
-  const [read, sessions] = await Promise.all([Promise.all(projects.map(project => readAgents(project).catch((): AgentMeta[] => []))), (deps.sessions ?? (async () => []))().catch((): AgentMeta[] => [])])
-  const all: PooledRun[] = [
-    ...projects.flatMap((project, at) => (read[at] ?? []).map(agent => ({ projectId: project.id, projectName: project.name, agent }))),
-    ...sessions.map(agent => ({ projectId: SESSIONS_ID, projectName: '', agent })),
-  ]
-  all.sort((a, b) => b.agent.promptedAt.localeCompare(a.agent.promptedAt))
-  // One row per run (#1648): two checkouts of one repository share their archive, so every run
-  // was listed once per checkout; the first project to list it keeps it.
-  const seen = new Set<string>()
-  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id))
-}
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
 export interface OverviewDeps {

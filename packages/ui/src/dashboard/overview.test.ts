@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { buildOverview, pooledRuns } from './overview.js'
+import { buildOverview } from './overview.js'
 import type { ProjectSummary } from './projects.js'
 import type { AgentMeta } from '../store/index.js'
 
@@ -57,53 +57,6 @@ test('buildOverview omits projects with no run, and one whose runs cannot be rea
 const agent = (id: string, startedAt: string): AgentMeta =>
   ({ version: 1, status: 'done', id, startedAt, promptedAt: startedAt, updatedAt: startedAt }) as AgentMeta
 
-test('pooledRuns pools every project newest-first and tags each with its project', async () => {
-  const agents: Record<string, AgentMeta[]> = {
-    '/a': [agent('a2', '2026-07-13T12:00:00Z'), agent('a1', '2026-07-13T09:00:00Z')],
-    '/b': [agent('b1', '2026-07-13T11:00:00Z')],
-  }
-  const recent = await pooledRuns([project('alpha', '/a'), project('beta', '/b')], {
-    agents: async ({ path }) => agents[path] ?? [],
-  })
-  assert.deepEqual(
-    recent.map(r => ({ project: r.projectName, id: r.agent.id })),
-    [
-      { project: 'alpha', id: 'a2' },
-      { project: 'beta', id: 'b1' },
-      { project: 'alpha', id: 'a1' },
-    ],
-  )
-})
-
-test('pooledRuns pools the sessions with no project among the projects\' runs, tagged with the sessions\' id and no name', async () => {
-  const recent = await pooledRuns([project('alpha', '/a')], {
-    agents: async () => [agent('a1', '2026-07-13T09:00:00Z')],
-    sessions: async () => [agent('s1', '2026-07-13T10:00:00Z')],
-  })
-  assert.deepEqual(
-    recent.map(r => ({ projectId: r.projectId, project: r.projectName, id: r.agent.id })),
-    [
-      { projectId: 'session', project: '', id: 's1' },
-      { projectId: project('alpha', '/a').id, project: 'alpha', id: 'a1' },
-    ],
-  )
-})
-
-test('pooledRuns orders by the last prompt: an old run prompted again is first', async () => {
-  const runs = [{ ...agent('old', '2026-01-01T00:00:00Z'), promptedAt: '2026-07-14T00:00:00Z' }, agent('new', '2026-07-13T00:00:00Z'), agent('mid', '2026-07-12T00:00:00Z')]
-  assert.deepEqual((await pooledRuns([project('alpha', '/a')], { agents: async () => runs })).map(r => r.agent.id), ['old', 'new', 'mid'])
-})
-
-test('pooledRuns tolerates a project whose runs cannot be read', async () => {
-  const recent = await pooledRuns([project('ok', '/ok'), project('bad', '/bad')], {
-    agents: async ({ path }) => {
-      if (path === '/bad') throw new Error('unreadable')
-      return [agent('x', '2026-07-13T10:00:00Z')]
-    },
-  })
-  assert.deepEqual(recent.map(r => r.agent.id), ['x'])
-})
-
 test('buildOverview lists a run at work on a host beside this computer\'s, and says which (#1668, #2394)', async () => {
   const run = (id: string, over: Partial<AgentMeta>): AgentMeta =>
     ({ version: 1, status: 'running', id, startedAt: '2026-11-19T10:00:00Z', updatedAt: '2026-11-19T10:00:00Z', intent: id, ...over }) as AgentMeta
@@ -117,20 +70,6 @@ test('buildOverview lists a run at work on a host beside this computer\'s, and s
       { id: 'on-the-web', host: 'web', project: 'a' },
       { id: 'on-actions', host: 'actions', project: 'a' },
       { id: 'here', host: undefined, project: 'a' },
-    ],
-  )
-})
-
-test('pooledRuns lists a run once when two checkouts share its archive (#1648)', async () => {
-  const shared = [agent('r2', '2026-07-13T12:00:00Z'), agent('r1', '2026-07-13T09:00:00Z')]
-  const recent = await pooledRuns([project('alpha', '/a'), project('alpha-clone', '/a2')], {
-    agents: async () => shared,
-  })
-  assert.deepEqual(
-    recent.map(r => ({ project: r.projectName, id: r.agent.id })),
-    [
-      { project: 'alpha', id: 'r2' },
-      { project: 'alpha', id: 'r1' },
     ],
   )
 })
@@ -150,21 +89,6 @@ test('buildOverview lists the runs at work on this computer, and none another co
       { id: 'their-cloud', computer: { name: 'rom-thinkpad-x280' } },
     ],
   )
-})
-
-test('pooledRuns reads the projects at once, not one after the other', async () => {
-  let started = 0
-  let release: () => void = () => {}
-  const gate = new Promise<void>(resolve => (release = resolve))
-  const agents = async () => {
-    started++
-    if (started === 2) release()
-    await gate
-    return []
-  }
-  const read = pooledRuns([project('alpha', '/a'), project('beta', '/b')], { agents })
-  await Promise.race([read, new Promise((_, reject) => setTimeout(() => reject(new Error('the second project waited for the first')), 1000))])
-  assert.equal(started, 2)
 })
 
 test('buildOverview lists a session with no project at work, named by the projects it has a copy of, and listed once', async () => {

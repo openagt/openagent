@@ -5,7 +5,7 @@ import { moduleAgents, type ModuleAgent, type ModuleAgentsWanted } from '../dash
 import { sessionInfo, type SessionInfo } from '../agent-view.js'
 import { doingOf, readRun, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRunId } from '../store/index.js'
 import { readDocs, type WorkspaceDoc } from '../dashboard/docs.js'
-import { buildOverview, pooledRuns, type FoundAgent, type Overview } from '../dashboard/overview.js'
+import { buildOverview, type Overview } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
 import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
@@ -179,29 +179,6 @@ export async function onDocs(projectId: string): Promise<WorkspaceDoc[]> {
 export function onOverview(): Promise<Overview> {
   // A page's first read: the last answer stands in while a slow one is read (kept-reads.ts).
   return keptRead(`onOverview:${callerNow()?.login ?? ''}`, () => withProjects(projects => buildOverview(projects, { sessions: sessionRows })))
-}
-
-/** Every run of every project and the sessions with no project, the last prompted first, each in the few fields the jump finds it by and marks it with. */
-export async function onAllAgents(): Promise<FoundAgent[]> {
-  const all = await withProjects(projects => pooledRuns(projects, { agents: project => runRows({ id: project.id, name: project.name, dir: project.path }), sessions: sessionRows }))
-  return all.map(({ projectId, projectName, agent: { id, status, startedAt, title, intent, branch, pr, prTitle, prState, saving, backgroundSince, under } }) => ({
-    projectId,
-    projectName,
-    agent: {
-      id,
-      status,
-      startedAt,
-      ...(title !== undefined ? { title } : {}),
-      ...(intent !== undefined ? { intent } : {}),
-      ...(branch !== undefined ? { branch } : {}),
-      ...(pr !== undefined ? { pr } : {}),
-      ...(prTitle !== undefined ? { prTitle } : {}),
-      ...(prState !== undefined ? { prState } : {}),
-      ...(saving !== undefined ? { saving } : {}),
-      ...(backgroundSince !== undefined ? { backgroundSince } : {}),
-      ...(under !== undefined ? { under } : {}),
-    },
-  }))
 }
 
 /**

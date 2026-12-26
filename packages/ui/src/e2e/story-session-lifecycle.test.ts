@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { makeWorld, waitFor, release, git } from './harness.js'
-import { onAgent, onAllAgents, onModuleAgents, onActivity, onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
+import { onAgent, onModuleAgents, onActivity, onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
 import { sendDeleteAgent, sendStart } from '../dashboard-rpc/control.js'
 import { onWorksIn } from '../dashboard-rpc/projects.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
@@ -79,7 +79,7 @@ test("start a run on this computer's host, watch it live, and read the recorded 
     // The feed also names the project as read whole, which is what lets the browser's notifier tell
     // this apart from a poll that simply could not reach it (#1625).
     assert.ok(activity.whole.includes(project.id))
-    assert.ok((await rpc(onAllAgents)()).some(r => r.projectId === project.id && r.agent.id === agentId))
+    assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId))
 
     // The project's row reads the branch off the repository: it exists, and it is not pushed.
     const handoff = await waitFor(async () => {

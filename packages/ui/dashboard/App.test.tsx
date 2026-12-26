@@ -1235,7 +1235,6 @@ describe('the project select (#1513)', () => {
   test("an entry of Settings picked in the jump opens as Settings' own rows open one: over the page, on its project, another in its place, and closed the page is back (#2845)", async () => {
     answerTwo()
     // The jump reads every run as it opens.
-    answers.set('onAllAgents', () => [])
     window.history.replaceState(null, '', '/site')
     render(<App />)
     fireEvent.click(await screen.findByRole('link', { name: 'Logs' }))

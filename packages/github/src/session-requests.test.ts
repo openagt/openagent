@@ -8,9 +8,9 @@ const named = (number: number) => ({ number, url: at(number) })
 const session = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, host: 'here', status: 'done', startedAt: '2026-01-01T00:00:00Z', prompt: 'fix it', ...over })
 
 test("a session's requests: the earlier ones, its own, its copies', each once and as last read; none for a session with none", () => {
-  const read: PullRequestRead[] = [{ url: at(1), number: 1, state: 'merged' }, { url: at(2), number: 2, state: 'open', checks: [{ name: 'test', state: 'failed' } as never], conflictsWith: 'main' }]
+  const read: PullRequestRead[] = [{ url: at(1), number: 1, state: 'merged', title: 'Add a cart' }, { url: at(2), number: 2, state: 'open', checks: [{ name: 'test', state: 'failed' } as never], conflictsWith: 'main' }]
   const requests = requestsOfSessions([session('a', { pr: named(2), earlierPrs: [named(1), named(2)], copyPrs: [{ number: 9, url: at(9, 'site'), repo: 'site' }, { number: 4, url: at(4, 'site'), repo: 'site' }] }), session('b')], read)
-  assert.deepEqual([...requests], [['a', [{ ...named(1), state: 'merged' }, { ...named(2), state: 'open', checks: [{ name: 'test', state: 'failed' }], conflictsWith: 'main' }, { number: 4, url: at(4, 'site'), repo: 'site' }, { number: 9, url: at(9, 'site'), repo: 'site' }]]])
+  assert.deepEqual([...requests], [['a', [{ ...named(1), state: 'merged', title: 'Add a cart' }, { ...named(2), state: 'open', checks: [{ name: 'test', state: 'failed' }], conflictsWith: 'main' }, { number: 4, url: at(4, 'site'), repo: 'site' }, { number: 9, url: at(9, 'site'), repo: 'site' }]]])
 })
 
 test('while it works, the requests a read found to be its own are its, before its record names them: the one on its branch last', () => {
