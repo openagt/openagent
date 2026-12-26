@@ -12,8 +12,6 @@ import type { DashboardDistribution } from '@openagt/ui/cli'
  * every plugin starts off but the ones that say `on`.
  */
 const DISTRIBUTION: DashboardDistribution = [
-  // The store: every module's data in its folder on this computer.
-  { package: '@openagt/store-filesystem' },
   // projects: the list of projects on this computer, a project added and removed, the project
   // picker and Settings › Repos; in a run, the repository there and where its repos are. This
   // computer's: the list is.

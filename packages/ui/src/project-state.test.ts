@@ -7,7 +7,7 @@ import { clearCache } from './dashboard/cache.js'
 
 /** A distribution of one module that says `said` when asked about a project. */
 function saying(said: AppAttention) {
-  const hooks = createHooks([{ module: defineModule({ name: 'github', hooks: { 'store.backend': memoryStore(), 'app.attention': said } }) }], { onError: () => {} })
+  const hooks = createHooks([{ module: defineModule({ name: 'github', hooks: { 'app.attention': said } }) }], { store: memoryStore(), onError: () => {} })
   return async () => hooks
 }
 

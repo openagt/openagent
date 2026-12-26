@@ -27,13 +27,3 @@ export const RunOrder = {
   /** Telling people how the run ended. */
   NOTIFY: 800,
 } as const
-
-/**
- * Where a backend stands in the store's chain (`store.backend`): a lower one wraps a higher one,
- * so it sees each call first and passes on what it does not keep. The filesystem store stands
- * last, the end of the chain.
- */
-export const StoreOrder = {
-  /** store-filesystem: files on this computer. */
-  FILESYSTEM: 1000,
-} as const

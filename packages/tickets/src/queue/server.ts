@@ -1,4 +1,4 @@
-import { commandReader } from '@openagt/store-filesystem'
+import { commandReader } from '@openagt/hooks/command'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
 import { SCHEDULED_COMMANDS, type SchedulePace } from '@openagt/hooks'

@@ -5,7 +5,7 @@ import type { ProjectRef } from './project.js'
 import type { GivenSkill } from './loader.js'
 import type { PullRequestRead, RunOptions, RunQuestion, RunSummary, SkillArgs } from './run.js'
 import type { Settings } from './settings.js'
-import type { Store } from './store.js'
+import type { Store } from '@openagt/local-data'
 
 /** What a module's life in the app is given. */
 export interface AppContext {

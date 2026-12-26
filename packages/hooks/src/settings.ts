@@ -1,5 +1,5 @@
+import { COMPUTER, PERSON, projectScope, type Scope, type Store } from '@openagt/local-data'
 import type { ProjectRef } from './project.js'
-import { COMPUTER, PERSON, projectScope, type Scope, type Store } from './store.js'
 import { callerNow, type TeamCaller } from './team.js'
 
 /** Where a setting is kept: with the person, on this computer, or in one project. */

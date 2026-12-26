@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, type AgentAccount, type DistributionEntry, type DriverQuota, type DriverRateWindow } from '@openagt/hooks'
+import { createHooks, type AgentAccount, type DriverQuota, type DriverRateWindow } from '@openagt/hooks'
 import { memoryStore } from '@openagt/hooks/testing'
 import { QUOTA_KEPT_MS, keepQuota } from './limit.js'
 import { LINE, usageLimitModule } from './module.js'
@@ -14,8 +14,7 @@ const week = (percentUsed: number): DriverRateWindow[] => [{ window: 'seven_day'
 /** The plugin in a distribution with a store, on or off, its own Claude login at `own` of its week, each Codex account at what `codex` says. */
 function distribution(on: boolean, own = 10, codex: Record<string, number> = {}) {
   const ownQuota = async (): Promise<DriverQuota> => ({ available: true, windows: [{ label: 'Current week (all models)', kind: 'week', percentUsed: own, resetsAt: NOW + 4 * DAY }] })
-  const store: DistributionEntry = { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } }
-  return createHooks([store, { module: usageLimitModule({ claudeQuota: ownQuota, codexUsage: async account => week(codex[account.name] ?? 0) }), on }])
+  return createHooks([{ module: usageLimitModule({ claudeQuota: ownQuota, codexUsage: async account => week(codex[account.name] ?? 0) }), on }], { store: memoryStore() })
 }
 
 const ask = (accounts: AgentAccount[], agent = 'claude-code') => ({ dir: '/project', agent, accounts, now: NOW })

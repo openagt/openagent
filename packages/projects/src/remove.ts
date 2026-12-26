@@ -1,5 +1,5 @@
-import { projectDataDir } from '@openagt/store-filesystem'
-import { PROJECTS, type CleanupReport, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
+import { dataDir } from '@openagt/local-data'
+import { PROJECTS, dataScopeAt, type CleanupReport, type ProjectsLifecycle, type Settings } from '@openagt/hooks'
 import { isFolder, projectRefAt, unlistProject } from './list.js'
 import { removeProjectFiles } from './remove-files.js'
 
@@ -28,11 +28,11 @@ export async function removeListed(ctx: { settings: Settings; lifecycle: Project
   if (!files || !here) return { ok: true }
   // The records are the repository's: while another project on the list, a checkout or another
   // clone of the same repository, keeps its own in the same directory, they stay.
-  const records = await projectDataDir(record.path)
+  const records = await dataDir(await dataScopeAt(record.path))
   let recordsUsedBy: string | undefined
   for (const other of listed) {
     if (other.id === id) continue
-    if ((await projectDataDir(other.path)) === records) recordsUsedBy = other.path
+    if ((await dataDir(await dataScopeAt(other.path))) === records) recordsUsedBy = other.path
   }
   return { ok: true, cleanup: await removeProjectFiles(record.path, cleaned, { recordsUsedBy }) }
 }

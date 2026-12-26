@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage } from '@openagt/git-branches'
-import { personalFolder, writeFileWhole, type DataWrite } from '@openagt/store-filesystem'
+import { personalFolder, writeFileWhole, type DataWrite } from '@openagt/local-data'
 
 /**
  * The users and organizations at a git host whose repositories the person wants listed beside

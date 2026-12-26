@@ -193,7 +193,7 @@ test("the watcher's start spawns the real agent-runner, which reads its line and
 })
 
 test("#2770: a run woken by the reply row of another project, in its own project where GitHub replies is off, still gets the command and its owed list, to clear what it answers", async () => {
-  const hooks = createHooks([{ module: { name: 'store', hooks: { 'store.backend': memoryStore() } } }, { module: replies }])
+  const hooks = createHooks([{ module: replies }], { store: memoryStore() })
   const app: ProjectRef = { id: 'vike-app', name: 'vike-app', dir: '/projects/vike-app' }
   const id = '2026-12-13T12-30-59-325Z'
   assert.equal(await hooks.enabled(replies.name, app), false, 'off in its project')

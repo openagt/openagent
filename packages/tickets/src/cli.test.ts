@@ -4,7 +4,8 @@ import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeFileWhole } from '@openagt/local-data'
 import { runCli } from './cli.js'
 
 const git = nodeGitRunner()
@@ -22,7 +23,7 @@ async function rig(agentCount: number) {
   await writeFile(join(root, 'README.md'), '# t\n')
   await git(['add', '-A'], root)
   await git(['commit', '-q', '-m', 'init'], root)
-  const tickets = join(await projectDataDir(root), 'tickets')
+  const tickets = join(await dataDir(await dataScopeAt(root)), 'tickets')
   await writeFileWhole(join(tickets, '2026-08-30_a.md'), 'Priority: 8\n\n# A\n\n## TLDR\n\nThe first.\n')
   await writeFileWhole(join(tickets, '2026-08-29_b.md'), '# B\n')
   await writeFileWhole(join(tickets, '2026-08-29_b.plan.md'), 'Effort: 1\n\n# [Plan] B\n')

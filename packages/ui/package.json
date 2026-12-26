@@ -116,7 +116,7 @@
     "@openagt/saved-prompts": "workspace:*",
     "@openagt/scheduled-agents": "workspace:*",
     "@openagt/skills": "workspace:*",
-    "@openagt/store-filesystem": "workspace:*",
+    "@openagt/local-data": "workspace:*",
     "@openagt/tickets": "workspace:*",
     "@openagt/ui-card-waiting": "workspace:*",
     "@openagt/ui-pane-changes": "workspace:*",

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { openagentGitignore } from './openagent-gitignore.js'
 
 test('against real git: everything under .openagent is hidden from git, the ignore file included (#1582)', async () => {
-  // The lasting records live on the data branch, so the ignore file is "ignore it all" — a
+  // The lasting records live in the person's own folder, so the ignore file is "ignore it all" — a
   // session's live state, the transient archive, and the run checkouts must never dirty main.
   const { mkdtemp, mkdir, writeFile, rm } = await import('node:fs/promises')
   const { tmpdir } = await import('node:os')

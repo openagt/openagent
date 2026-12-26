@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost, runSummary } from '@openagt/hooks/testing'
-import { projectDataDir } from '@openagt/store-filesystem'
-import type { InboxLine } from '@openagt/hooks'
+import { dataDir } from '@openagt/local-data'
+import { dataScopeAt, type InboxLine } from '@openagt/hooks'
 import { changeComment } from './comments.js'
 import { notePut } from './puts.js'
 import { asksOf } from './thread.js'
@@ -21,7 +21,7 @@ test("the designs are read from the project's data, wherever its sessions wrote 
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-server-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const data = join(await projectDataDir(root), 'designs')
+    const data = join(await dataDir(await dataScopeAt(root)), 'designs')
     const put = async (folder: string, files: Record<string, string>) => {
       await mkdir(join(data, folder), { recursive: true })
       for (const [name, content] of Object.entries(files)) await writeFile(join(data, folder, name), content)
@@ -42,9 +42,9 @@ test("the designs are read from the project's data, wherever its sessions wrote 
     assert.deepEqual((await session(host, { agentId: 'working' })).map(each => each.folder), ['2026-12-10_new'])
     assert.deepEqual(await session(host, { agentId: '../x' }), [])
     // What a session put, and when, over every design: the oldest first.
-    await notePut(await projectDataDir(root), '2026-12-10_new', 'a.html', 'working', '2026-12-10T10:00:05.000Z')
-    await notePut(await projectDataDir(root), '2026-12-01_old', 'a.html', 'working', '2026-12-10T10:00:01.000Z')
-    await notePut(await projectDataDir(root), '2026-12-10_new', 'design.json', 'another', '2026-12-10T10:00:03.000Z')
+    await notePut(await dataDir(await dataScopeAt(root)), '2026-12-10_new', 'a.html', 'working', '2026-12-10T10:00:05.000Z')
+    await notePut(await dataDir(await dataScopeAt(root)), '2026-12-01_old', 'a.html', 'working', '2026-12-10T10:00:01.000Z')
+    await notePut(await dataDir(await dataScopeAt(root)), '2026-12-10_new', 'design.json', 'another', '2026-12-10T10:00:03.000Z')
     assert.deepEqual(await puts(host, { agentId: 'working' }), [
       { folder: '2026-12-01_old', file: 'a.html', at: '2026-12-10T10:00:01.000Z' },
       { folder: '2026-12-10_new', file: 'a.html', at: '2026-12-10T10:00:05.000Z' },
@@ -79,7 +79,7 @@ test('an ask goes to the session that made the design, waking it, a picture with
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-comments-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const data = join(await projectDataDir(root), 'designs')
+    const data = join(await dataDir(await dataScopeAt(root)), 'designs')
     await mkdir(join(data, '2026-12-10_pay'), { recursive: true })
     await writeFile(join(data, '2026-12-10_pay', 'design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A · Big button', w: 400, h: 300 }] }))
     await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><html><head></head><body><button id="pay">Pay</button></body></html>')
@@ -157,7 +157,7 @@ test('designs of one day come newest first by when each was made, not by their n
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-order-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const data = join(await projectDataDir(root), 'designs')
+    const data = join(await dataDir(await dataScopeAt(root)), 'designs')
     const made = async (folder: string, at: string) => {
       await mkdir(join(data, folder), { recursive: true })
       await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: folder, session: 's1', made: at, boards: [{ file: 'a.html' }] }))
@@ -180,7 +180,7 @@ test('a thread is resolved by anyone, its words changed by who wrote it, and it 
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-threads-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const data = join(await projectDataDir(root), 'designs')
+    const data = join(await dataDir(await dataScopeAt(root)), 'designs')
     const folder = '2026-12-10_pay'
     await mkdir(join(data, folder, 'comments'), { recursive: true })
     await writeFile(join(data, folder, 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }] }))
@@ -254,7 +254,7 @@ test("a board's picture is drawn at the board's size, a page board's at the widt
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-picture-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const data = join(await projectDataDir(root), 'designs')
+    const data = join(await dataDir(await dataScopeAt(root)), 'designs')
     await mkdir(join(data, '2026-12-10_pay'), { recursive: true })
     await writeFile(join(data, '2026-12-10_pay', 'design.json'), JSON.stringify({ title: 'Pay', boards: [{ file: 'a.html', w: 200, h: 100 }, { file: 'b.html' }] }))
     await writeFile(join(data, '2026-12-10_pay', 'a.html'), '<!doctype html><p>Pay</p>')
@@ -275,7 +275,7 @@ test("an answer is undone alone: its change is taken out of the boards, a later 
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-undo-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const project = await projectDataDir(root)
+    const project = await dataDir(await dataScopeAt(root))
     const data = join(project, 'designs')
     const folder = '2026-12-10_pay'
     const at = (file: string) => join(data, folder, file)
@@ -388,7 +388,7 @@ test("an edit made in a board by hand is written into the board's file, and the 
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-hand-')))
   try {
     await git(['init', '-q', '-b', 'main'], root)
-    const folder = join(await projectDataDir(root), 'designs', '2026-12-10_pay')
+    const folder = join(await dataDir(await dataScopeAt(root)), 'designs', '2026-12-10_pay')
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'design.json'), JSON.stringify({ title: 'Pay', session: 'maker', boards: [{ file: 'a.html', title: 'A', w: 400, h: 300 }, { file: 'b.html', title: 'B', w: 400, h: 300 }] }))
     const page = '<!doctype html><html><head></head><body><h1>Pay now</h1><p>One</p><p>Two</p></body></html>'

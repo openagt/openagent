@@ -56,7 +56,7 @@ test('installProject seeds .openagent/.gitignore ignoring everything, itself inc
 
   await installProject(CWD, { git, fs })
   const ignore = fs.files.get(gitignorePath(CWD)) ?? ''
-  // Everything under .openagent/ stays out of git: the lasting records live on the data branch
+  // Everything under .openagent/ stays out of git: the lasting records live in the person's own folder
   // (#1582), and nothing is un-ignored, so the directory leaves no trace in the repository.
   const rules = ignore.split('\n').filter(line => line && !line.startsWith('#'))
   assert.deepEqual(rules, ['*'])

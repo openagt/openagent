@@ -1,11 +1,12 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { COMPUTER, PERSON, SETTINGS_FILE, chainStore, settingsIn } from './index.js'
+import { COMPUTER, PERSON } from '@openagt/local-data'
+import { SETTINGS_FILE, settingsIn } from './index.js'
 import { DEFAULT_PROFILE, NAME_RUNS, PERSON_INFO, PROFILES, PROJECTS, PROJECT_COLORS, PROJECT_REPOS_MAX, SCHEDULED_COMMANDS, START_FROM, isPersonName, isProfileName, profileIdOf, profileOf, profileOptions, profilesIn, projectColorsOf, projectColorOf } from './catalog.js'
 import { memoryStore } from './testing.js'
 
 test("the person's name and picture: saved with the person, each part read strictly, and none set is the computer's", async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const settings = settingsIn(store)
   assert.deepEqual(await settings.get(PERSON_INFO), {})
   await settings.set(PERSON_INFO, { name: 'Ada Lovelace', picture: 'https://avatars.example/ada.png', login: 'ada' })
@@ -24,7 +25,7 @@ test("the person's name and picture: saved with the person, each part read stric
 })
 
 test('the profiles: saved with the person, Default first and built in until changed, each module slice kept, the ones the engine takes read strictly; a profile not there is Default', async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const settings = settingsIn(store)
   assert.deepEqual(profilesIn(await settings.get(PROFILES)), [{ id: DEFAULT_PROFILE, name: 'Default', options: {} }])
   const reviewer = { id: 'reviewer', name: 'Reviewer', options: { github: { account: 'ada-agent', prBase: 'develop' }, 'agent-driver': { claude: ['Work'], model: 'claude-opus-5-5', effort: 'high' }, skills: { project: 'none' as const, installed: { style: true, notes: false } }, plugins: { without: ['logs', 'tickets'] } } }
@@ -66,7 +67,7 @@ test("what a session starts with: its profile's options over Default's, field by
 })
 
 test("the scheduled commands a computer runs: kept on the computer, by project then command, each with its switch, who switched it on and its pace read strictly; one with neither is none", async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const settings = settingsIn(store)
   assert.deepEqual(await settings.get(SCHEDULED_COMMANDS), {})
   const picks = { 'shop-1a2b': { 'work-queue': { on: '2026-10-03T08:00:00.000Z', by: { login: 'rom', name: 'Rom', agent: 'run-7' }, pace: { work: true as const } }, 'update-tickets': { pace: { every: '1d', at: '10:00', since: '2026-10-03T08:00:00.000Z' } } } }
@@ -107,7 +108,7 @@ test('on a machine shared by a team, what one’s own sessions start with is eac
 })
 
 test("a project's name, description, colour, picture and repos: kept when they are one, each left out on its own when not", async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const settings = settingsIn(store)
   const base = { id: 'shop', path: '/work/shop', addedAt: '2026-11-27T00:00:00.000Z' }
   const saved = (record: Record<string, unknown>) => store.save(COMPUTER, { [SETTINGS_FILE]: JSON.stringify({ 'projects.list': [{ ...base, ...record }] }) })

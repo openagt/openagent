@@ -83,7 +83,7 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
     await listTestProject(b, '2026-09-19T00:00:01.000Z')
 
-    await withDistribution(dir, [...COMPUTER, '@openagt/store-filesystem', '@openagt/ui-pane-changes', '@openagt/ui-pane-files', 'logs', 'plain', 'queue'], async () => {
+    await withDistribution(dir, [...COMPUTER, '@openagt/ui-pane-changes', '@openagt/ui-pane-files', 'logs', 'plain', 'queue'], async () => {
       await switchOn(b, 'queue')
       // The computer's modules (the tips, the notifications, the accounts, the agent profiles, "Waiting on human", how markdown looks, Profile) come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
       assert.deepEqual(await listed(), [
@@ -121,7 +121,7 @@ test("with no project added, the computer's modules are there and run their own 
   try {
     await mkdir(process.env.XDG_CONFIG_HOME, { recursive: true })
     await install(dir, { queue: module('queue') })
-    await withDistribution(dir, [...COMPUTER, '@openagt/store-filesystem', '@openagt/ui-pane-files', 'queue'], async () => {
+    await withDistribution(dir, [...COMPUTER, '@openagt/ui-pane-files', 'queue'], async () => {
       assert.deepEqual(await listed(), [
         { package: '@openagt/agent-driver', url: '/_computer-modules/%40openagt%2Fagent-driver/dashboard.js', projects: [], computer: true },
         { package: '@openagt/discover', url: '/_computer-modules/%40openagt%2Fdiscover/dashboard.js', projects: [], computer: true },
@@ -180,7 +180,7 @@ test("a module calls its own server part's functions, in its own project, which 
     await project(a)
     await listTestProject(a, '2026-09-19T00:00:00.000Z')
 
-    await withDistribution(dir, ['@openagt/store-filesystem', 'reader', 'logs', '@openagt/ui-pane-files'], async () => {
+    await withDistribution(dir, ['reader', 'logs', '@openagt/ui-pane-files'], async () => {
       assert.deepEqual(await callModule(projectId(a), 'reader', 'where', { path: 'x' }), { ok: true, output: { root: a, project: { id: projectId(a), name: 'a', dir: a }, input: { path: 'x' } } })
       assert.deepEqual(await callModule(SESSIONS_ID, 'reader', 'where', {}), { ok: true, output: { root: sessionsHome(), project: undefined, input: {} } })
       assert.deepEqual(await callModule(projectId(a), 'logs', 'where', {}), { ok: false, error: 'logs has no server part' })

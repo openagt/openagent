@@ -1,8 +1,8 @@
 import { lstat, readdir, rm, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
-import { OPENAGENT_DIR, type GitRunner, type CleanupReport } from '@openagt/hooks'
-import { projectDataDir, removeProjectData } from '@openagt/store-filesystem'
+import { OPENAGENT_DIR, dataScopeAt, type GitRunner, type CleanupReport } from '@openagt/hooks'
+import { dataDir, removeData } from '@openagt/local-data'
 
 /**
  * What OpenAgent left in a project's folder, removed: what a person asks for with the box in the
@@ -33,14 +33,14 @@ export async function removeProjectFiles(root: string, modules: CleanupReport, o
   // of the records or the dashboard's directory may go from under that run.
   if (modules.failed.length > 0) {
     const reason = 'a clean-up before it did not finish'
-    report.kept.push({ path: await projectDataDir(root, { git }), reason }, { path: OPENAGENT_DIR, reason })
+    report.kept.push({ path: await dataDir(await dataScopeAt(root, git)), reason }, { path: OPENAGENT_DIR, reason })
     return report
   }
 
   if (opts.recordsUsedBy !== undefined) {
-    report.kept.push({ path: await projectDataDir(root, { git }), reason: `another project on the list uses it: ${opts.recordsUsedBy}` })
+    report.kept.push({ path: await dataDir(await dataScopeAt(root, git)), reason: `another project on the list uses it: ${opts.recordsUsedBy}` })
   } else {
-    const records = await removeProjectData(root, { git })
+    const records = await removeData(await dataScopeAt(root, git))
     if (!records.ok) report.failed.push(`the agents' records: ${records.error}`)
     else if (records.removed) report.removed.push(records.removed)
   }

@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GhRunner } from '@openagt/github'
-import { CALLER_ENV } from '@openagt/hooks'
-import { projectDataDir } from '@openagt/store-filesystem'
+import { CALLER_ENV, dataScopeAt } from '@openagt/hooks'
+import { dataDir } from '@openagt/local-data'
 import { boardsByHand, noteByHand } from './byhand.js'
 import { runCli, type CliDeps } from './cli.js'
 import { writeComments } from './comments.js'
@@ -44,7 +44,7 @@ test("put writes a design into the project's data, not the repository: design.js
   try {
     const put = await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN), { AGENT_ID: 'run-1' })
     assert.equal(put.code, 0, put.stderr)
-    const data = join(await projectDataDir(root), 'designs', FOLDER)
+    const data = join(await dataDir(await dataScopeAt(root)), 'designs', FOLDER)
     const written = JSON.parse(await readFile(join(data, 'design.json'), 'utf8'))
     assert.ok(!existsSync(join(root, 'designs')), 'nothing in the repository')
     assert.equal(written.asked, 'Sam Person', "the person's own name in git, on a machine of one person")
@@ -81,7 +81,7 @@ test("a session's puts are noted, each with its file and when, wherever its comm
     // By a person, at their own terminal; and one the command refused.
     await run(root, ['put', `${FOLDER}/a.html`], '<h1>A, by hand</h1>')
     assert.equal((await run(root, ['put', `${FOLDER}/design.json`], '{"title":"x"}', { AGENT_ID: 'run-1' })).code, 1)
-    const data = await projectDataDir(root)
+    const data = await dataDir(await dataScopeAt(root))
     const puts = await sessionPuts(data, 'run-1')
     assert.deepEqual(puts.map(put => [put.folder, put.file]), [[FOLDER, 'design.json'], [FOLDER, 'a.html']])
     for (const put of puts) assert.ok(Date.parse(put.at) >= before && Date.parse(put.at) <= Date.now(), put.at)
@@ -180,7 +180,7 @@ test("answer puts the agent's answer in a comment's thread, naming the boards it
     await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
     await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')
     await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>')
-    const data = await projectDataDir(root)
+    const data = await dataDir(await dataScopeAt(root))
     // Asked once both boards were put: the one put again after is the one the answer changed.
     await new Promise(resolve => setTimeout(resolve, 20))
     const made = new Date().toISOString()
@@ -244,7 +244,7 @@ test('a board changed by hand is not put over from the copy the agent has: get g
     await run(root, ['put', `${FOLDER}/design.json`], JSON.stringify(DESIGN))
     await run(root, ['put', `${FOLDER}/a.html`], '<h1>A</h1>')
     await run(root, ['put', `${FOLDER}/b.html`], '<h1>B</h1>')
-    const data = await projectDataDir(root)
+    const data = await dataDir(await dataScopeAt(root))
     // A person changed A's words on the canvas.
     await writeFile(join(data, 'designs', FOLDER, 'a.html'), '<h1>A, by hand</h1>')
     await noteByHand(data, FOLDER, 'a.html')

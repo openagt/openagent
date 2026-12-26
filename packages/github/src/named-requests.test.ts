@@ -4,7 +4,7 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { COMPUTER, chainStore } from '@openagt/hooks'
+import { COMPUTER } from '@openagt/local-data'
 import { fakeApp, memoryStore } from '@openagt/hooks/testing'
 import { MERGED_REQUESTS, githubModule } from './module.js'
 import { NAMED_AGAIN_MS, readNamed, requestsRead, type GitHostFor, type GitHostRequest } from './pulls.js'
@@ -44,7 +44,7 @@ function github(listed: GitHostRequest[], older: () => GitHostRequest[]): { gitH
 }
 
 test('the requests sessions name that the listing does not have are read in one read by their numbers; one not merged is read again a minute later, a merged one never; a merged one is still merged after a restart', async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const lifecycle = githubModule({ merges: () => () => {} }).hooks['app.lifecycle']!
   await lifecycle.started!(fakeApp({ store }))
   let state: GitHostRequest['state'] = 'open'
@@ -74,7 +74,7 @@ test('the requests sessions name that the listing does not have are read in one 
   await lifecycle.stopping!()
 
   // Another process: its store has a request this one has not read.
-  const other = chainStore([memoryStore()])
+  const other = memoryStore()
   await other.save(COMPUTER, { [MERGED_REQUESTS]: JSON.stringify({ [url(14)]: request(14, 'merged') }) })
   const again = githubModule({ merges: () => () => {} }).hooks['app.lifecycle']!
   await again.started!(fakeApp({ store: other }))

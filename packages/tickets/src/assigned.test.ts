@@ -4,8 +4,8 @@ import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
-import type { ProjectRef } from '@openagt/hooks'
+import { dataDir, writeFileWhole } from '@openagt/local-data'
+import { dataScopeAt, type ProjectRef } from '@openagt/hooks'
 import { assignedAtWork } from './assigned.js'
 import { USAGE } from './cli.js'
 
@@ -29,7 +29,7 @@ async function project(): Promise<string> {
 test('the issues an agent at work is assigned to, as the plugins answer, each with only its agents still at work: a run that ended, or a branch, is none', async () => {
   const root = await project()
   try {
-    const data = await projectDataDir(root)
+    const data = await dataDir(await dataScopeAt(root))
     const card = (status: string) => JSON.stringify({ id: 'x', startedAt: '2026-12-14T15:02:11Z', status })
     await writeFileWhole(join(data, 'agents', 'dani', 'r-running.json'), card('running'))
     await writeFileWhole(join(data, 'agents', 'dani', 'r-waiting.json'), card('waiting'))

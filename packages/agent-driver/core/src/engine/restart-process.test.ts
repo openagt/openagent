@@ -60,12 +60,11 @@ createInterface({ input: process.stdin }).on('line', raw => {
 }).on('close', () => process.exit(0))
 `
 
-/** The run's distribution: a store in memory, git-branches, agent-driver as built, and the stand-in agent, its driver on agent-driver's real process handling. */
+/** The run's distribution: git-branches, agent-driver as built, and the stand-in agent, its driver on agent-driver's real process handling. */
 function distribution(): string {
   const at = (specifier: string): string => JSON.stringify(import.meta.resolve(specifier))
   const core = (path: string): string => JSON.stringify(new URL(`../../dist/${path}`, import.meta.url).href)
   return `
-import { memoryStore } from ${at('@openagt/hooks/testing')}
 import { gitBranchesModule } from ${at('@openagt/git-branches/module')}
 import agentDriver from ${core('engine/module.js')}
 import { attachLog, finishTurn, makeEmit, runCliSession } from ${core('index.js')}
@@ -122,7 +121,6 @@ class Session {
 const agent = { id: 'stand-in', label: 'Stand-in', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({ id: 'stand-in', start: async opts => new Session(opts) }) }
 
 export default [
-  { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } },
   { module: gitBranchesModule() },
   { module: agentDriver },
   { module: { name: 'stand-in-agent', hooks: { 'run.agent': [agent] } } },

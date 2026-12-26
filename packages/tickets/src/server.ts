@@ -1,4 +1,4 @@
-import { commandReader } from '@openagt/store-filesystem'
+import { commandReader } from '@openagt/hooks/command'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { read, type RpcHost } from '@openagt/hooks/rpc'
 import { nameInTickets, TICKETS_DIR } from './names.js'

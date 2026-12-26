@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { sessionsHome } from '@openagt/hooks'
-import { personalFolder, projectDataDir, writeFileWhole, SESSIONS_DIR } from '@openagt/store-filesystem'
+import { sessionsHome, dataScopeAt } from '@openagt/hooks'
+import { dataDir, SESSIONS, writeFileWhole } from '@openagt/local-data'
 import { runCli, DEFAULT_LIMIT } from './cli.js'
 import { COPIES_DIR, RUNS_DIR } from '@openagt/agent-driver'
 
@@ -44,7 +44,7 @@ async function rig(agentCount: number, runs: Record<string, string> = RUNS) {
   await writeFile(join(root, 'README.md'), '# t\n')
   await git(['add', '-A'], root)
   await git(['commit', '-q', '-m', 'init'], root)
-  const dir = await projectDataDir(root)
+  const dir = await dataDir(await dataScopeAt(root))
   for (const [rel, content] of Object.entries(runs)) await writeFileWhole(join(dir, RUNS_DIR, rel), content)
   const agents: string[] = []
   for (let i = 0; i < agentCount; i++) {
@@ -281,7 +281,7 @@ test('people and skills read the runs of the last days; --days is a whole number
 
 test('in the sessions home and in a session folder, the commands read the sessions with no project', async () => {
   const home = sessionsHome()
-  const records = join(personalFolder(), SESSIONS_DIR, RUNS_DIR, 'a@a')
+  const records = join(await dataDir(SESSIONS), RUNS_DIR, 'a@a')
   await mkdir(join(home, R1), { recursive: true })
   await mkdir(records, { recursive: true })
   await writeFile(join(records, `${R1}.json`), JSON.stringify(card(R1, { intent: 'read the news' })))
@@ -297,6 +297,6 @@ test('in the sessions home and in a session folder, the commands read the sessio
     }
   } finally {
     await rm(home, RETRIED_RM)
-    await rm(join(personalFolder(), SESSIONS_DIR), RETRIED_RM)
+    await rm(await dataDir(SESSIONS), RETRIED_RM)
   }
 })

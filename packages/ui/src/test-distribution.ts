@@ -12,7 +12,6 @@ import type { DashboardDistribution, DashboardPackage } from './distribution-pac
  * dashboard says it.
  */
 export const DASHBOARD_PACKAGES: DashboardDistribution = [
-  { package: '@openagt/store-filesystem' },
   { package: '@openagt/projects', for: 'computer' },
   { package: '@openagt/git-branches' },
   { package: '@openagt/github' },

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { DataFiles } from '@openagt/store-filesystem'
+import type { DataFiles } from '@openagt/local-data'
 import { CLOSED_DIR, TICKETS_DIR, ticketClaimsName, ticketLockName, ticketPlanName } from './names.js'
 
 // Closing a ticket keeps it: it goes to `tickets/closed/` with its plan and who claimed it, and its

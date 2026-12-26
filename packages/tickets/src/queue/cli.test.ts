@@ -4,7 +4,8 @@ import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectDataDir, withProjectData, writeFileWhole } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeData, writeFileWhole } from '@openagt/local-data'
 import { runCli } from './cli.js'
 import { QUEUE_FILE } from '../names.js'
 import { addTextArgs, doneArgs } from './module.js'
@@ -21,14 +22,14 @@ async function rig(agentCount: number, queue?: string) {
   await writeFile(join(root, 'README.md'), '# t\n')
   await git(['add', '-A'], root)
   await git(['commit', '-q', '-m', 'init'], root)
-  if (queue !== undefined) await withProjectData(root, dir => writeFileWhole(join(dir, QUEUE_FILE), queue))
+  if (queue !== undefined) await writeData(await dataScopeAt(root), dir => writeFileWhole(join(dir, QUEUE_FILE), queue))
   const agents: string[] = []
   for (let i = 0; i < agentCount; i++) {
     const agent = join(root, '.branches', `agent-a${i}`)
     await git(['worktree', 'add', '-q', agent, '-b', `agent-a${i}`], root)
     agents.push(agent)
   }
-  const file = async () => readFile(join(await projectDataDir(root), QUEUE_FILE), 'utf8')
+  const file = async () => readFile(join(await dataDir(await dataScopeAt(root)), QUEUE_FILE), 'utf8')
   return { root, agents, file, cleanup: () => rm(root, RETRIED_RM) }
 }
 

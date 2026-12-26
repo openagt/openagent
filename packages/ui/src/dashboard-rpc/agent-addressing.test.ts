@@ -8,10 +8,10 @@ import { callModule } from './module-calls.js'
 import { onModuleAgents, onRun, onSessionMenu, onWaiting } from './reads.js'
 import { listTestProject } from '../test-projects.js'
 import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
-import { projectDataDir } from '@openagt/store-filesystem'
+import { dataDir } from '@openagt/local-data'
 import { nodeGitRunner } from '../git.js'
 import { projectId as idFor } from '../project-id.js'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR, dataScopeAt } from '@openagt/hooks'
 import { INBOX_FILE, waitingPath, writeRun } from '@openagt/agent-driver'
 import { RESUMED_FILE, provideTestContext } from './test-context.js'
 import { testPackagesBut, withDistribution } from '../test-distribution.js'
@@ -287,7 +287,7 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
   const ctx = await projectWithWorktreeAgent() // its checkout's card says `running`
   try {
     // Its first leg was recorded when it ended.
-    const recorded = join(await projectDataDir(ctx.dir), 'agents', 'someone@example.com')
+    const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     await writeFile(join(recorded, `${ctx.agentId}.json`), JSON.stringify({ id: ctx.agentId, startedAt: '2026-07-19T10:00:00.000Z', status: 'waiting' }))
     const agents = await onModuleAgents(ctx.projectId)
@@ -303,7 +303,7 @@ test('a resumed run reads as running, not as its recorded first leg (#768)', asy
 test('the run a page opens is read whole, by its id: its prompt and its options; none for an id that is not there', async () => {
   const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'elsewhere' }, { status: 'done' })
   try {
-    const recorded = join(await projectDataDir(ctx.dir), 'agents', 'someone@example.com')
+    const recorded = join(await dataDir(await dataScopeAt(ctx.dir)), 'agents', 'someone@example.com')
     await mkdir(recorded, { recursive: true })
     const id = '2026-07-18T10-00-00-000Z'
     const prompt = 'Make the list smaller. '.repeat(40)

@@ -2,8 +2,8 @@
  * The names everything in the package hangs off, and the small pure rules that link a ticket to
  * the agent queue and to the issue it tracks. No node imports, so browser-side code can name them too.
  *
- * Where the tickets are is not named here: `@openagt/store-filesystem` knows the project's data directory,
- * in the person's own folder.
+ * Where the tickets are is not named here: `@openagt/local-data` knows the project's data directory, in the
+ * person's own folder.
  */
 
 /** The agent queue: `TODO_AGENTS.md` at the root of the project's data. */

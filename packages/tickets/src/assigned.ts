@@ -1,7 +1,7 @@
 import { projectRoot } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, type AssignedAgents, type GitRunner, type ProjectRef } from '@openagt/hooks'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, dataScopeAt, type AssignedAgents, type GitRunner, type ProjectRef } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
-import { projectDataDir } from '@openagt/store-filesystem'
+import { dataDir } from '@openagt/local-data'
 import { holdingRun } from './holding-run.js'
 
 /** How {@link assignedAtWork} learns who is assigned, and whether one is at work: a test gives its own. */
@@ -24,7 +24,7 @@ export async function assignedAtWork(cwd: string, git: GitRunner, deps: Assigned
   const project: ProjectRef = { id: projectId(dir), name: await projectNameOf(dir, git), dir, ...(remote !== undefined ? { remote } : {}) }
   const assigned = await (deps.assigned ?? askedOfPlugins)(project)
   if (assigned.length === 0) return []
-  const data = await projectDataDir(dir, { git })
+  const data = await dataDir(await dataScopeAt(dir, git))
   const atWork = deps.atWork ?? (async (at: string, agent: string) => (await holdingRun(at, agent))?.ended === false)
   const found = await Promise.all(assigned.map(async ({ issue, agents }) => ({ issue, agents: (await Promise.all(agents.map(async agent => ((await atWork(data, agent)) ? [agent] : [])))).flat() })))
   return found.filter(({ agents }) => agents.length > 0)

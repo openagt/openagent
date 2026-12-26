@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
-import { sessionsHome, PROFILES, chainStore, settingsIn } from '@openagt/hooks'
-import { memorySettings } from '@openagt/hooks/testing'
+import { sessionsHome, PROFILES, settingsIn } from '@openagt/hooks'
+import { memorySettings, memoryStore } from '@openagt/hooks/testing'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
 import { anyPick, installedSkillsWords, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
 import { accountsOn, profileLoginFor } from './runner.js'
@@ -54,8 +54,8 @@ test('the profile named is read through the store; one this computer does not ha
   assert.deepEqual(said, [])
   assert.deepEqual(await runProfile('gone', settings, log), { id: 'default', name: 'Default', options: {} })
   assert.match(said[0]!, /no agent profile gone on this computer: the run is on Default/)
-  // A chain with no backend refuses every read.
-  assert.deepEqual(await runProfile('reviewer', settingsIn(chainStore([])), log), { id: 'default', name: 'Default', options: {} })
+  const unreadable = { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }
+  assert.deepEqual(await runProfile('reviewer', settingsIn(unreadable), log), { id: 'default', name: 'Default', options: {} })
 })
 
 test('a profile\'s Claude and Codex accounts apply where this computer has them: the ones here, in the profile\'s order; none here, or none named, is every account of the computer\'s', async () => {

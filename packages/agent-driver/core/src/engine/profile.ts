@@ -5,8 +5,7 @@ import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, 
  * The profile a run is on (#2394): a name and a saved set of run options, kept with the person (the
  * catalog's `profiles.saved`). Whoever starts the run names it in the environment
  * ({@link PROFILE_ENV}); a resumed run goes on with the one its record names. None named, or one
- * this computer does not have (a profile made on another computer before the person's folder
- * synced), is Default, said on `log`.
+ * this computer does not have (a profile deleted since), is Default, said on `log`.
  */
 
 /** The profile named for this run, by its id, read off the environment: none for Default. */

@@ -1,13 +1,20 @@
-import type { ProjectRef } from './project.js'
+import { projectKey } from './folders.js'
 
 /**
- * The store: where every module keeps its data, by scope and path, through one chain of backends
- * (`store.backend`). The filesystem store is the end of the chain; a backend that wraps it keeps the
- * scopes it has somewhere else, and passes the rest on.
+ * The store: where every module keeps its data, by scope and path. What one is and the paths it
+ * takes are here; the one there is keeps files on this computer (`local-store.ts`).
  */
 
-/** Whose data it is: the person's, this computer's, or one project's. */
-export type Scope = { readonly kind: 'person' } | { readonly kind: 'computer' } | { readonly kind: 'project'; readonly project: ProjectRef }
+/** A project, as its data is found by. */
+export interface DataProject {
+  /** Its folder on this computer: the clone's own, never one of its worktrees. */
+  readonly dir: string
+  /** Its repository's address, `host/path` in lower case (`github.com/me/shop`); none for a project with no remote. */
+  readonly remote?: string
+}
+
+/** Whose data it is: the person's, this computer's, one project's, or the sessions' with no project. */
+export type Scope = { readonly kind: 'person' } | { readonly kind: 'computer' } | { readonly kind: 'project'; readonly project: DataProject } | { readonly kind: 'sessions' }
 
 /** The person's scope: what is theirs (their agent profiles, their name and picture). */
 export const PERSON: Scope = { kind: 'person' }
@@ -15,14 +22,17 @@ export const PERSON: Scope = { kind: 'person' }
 /** This computer's scope: what is about it (its editor, its logins). */
 export const COMPUTER: Scope = { kind: 'computer' }
 
-/** One project's scope: a backend finds where it is kept from the project itself (its folder, its repository). */
-export function projectScope(project: ProjectRef): Scope {
+/** The scope the sessions with no project keep their records in, together. */
+export const SESSIONS: Scope = { kind: 'sessions' }
+
+/** One project's scope. */
+export function projectScope(project: DataProject): Scope {
   return { kind: 'project', project }
 }
 
-/** A scope in one word, for a message or a map's key: `person`, `computer`, `project:<id>`. */
+/** A scope in one word, for a message or a map's key: `person`, `computer`, `sessions`, `project:github.com/me/shop`. */
 export function scopeKey(scope: Scope): string {
-  return scope.kind === 'project' ? `project:${scope.project.id}` : scope.kind
+  return scope.kind === 'project' ? `project:${projectKey(scope.project)}` : scope.kind
 }
 
 /** Files to save, by path: the text each file gets, or `null` to remove it. */
@@ -51,36 +61,6 @@ export interface Store {
   save(scope: Scope, changes: Changes | Update): Promise<void>
   /** Call `onChange` with the path of each file under `path` (`''` for the whole scope) that changes, until the function it answers is called. */
   watch(scope: Scope, path: string, onChange: (path: string) => void): () => void
-}
-
-/** A link of the store's chain. */
-export interface StoreBackend {
-  /** Where it stands in the chain, a {@link StoreOrder} or any number between: a lower one wraps a higher one. */
-  order: number
-  /** This backend's store, given the next one in the chain: what it does not keep, it passes to `next`. */
-  wrap(next: Store): Store
-}
-
-/**
- * The store a chain of backends makes: the lowest `order` outermost, seeing each call first; at the
- * same order, the first one given. A call that reaches the end of the chain, kept by no backend, is
- * refused with the scope it was for.
- */
-export function chainStore(backends: readonly StoreBackend[]): Store {
-  const outerFirst = [...backends].sort((a, b) => a.order - b.order)
-  return outerFirst.reduceRight<Store>((next, backend) => backend.wrap(next), NO_STORE)
-}
-
-/** The end of every chain: nothing is kept here. */
-const NO_STORE: Store = {
-  read: async scope => refuse(scope),
-  list: async scope => refuse(scope),
-  save: async scope => refuse(scope),
-  watch: scope => refuse(scope),
-}
-
-function refuse(scope: Scope): never {
-  throw new Error(`No store keeps the ${scopeKey(scope)} data`)
 }
 
 /** The changes a save makes: as given, or as `update` makes them from `files`. Every path is checked. */

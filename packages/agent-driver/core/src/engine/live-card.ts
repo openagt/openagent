@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeFileWhole } from '@openagt/store-filesystem'
+import { writeFileWhole } from '@openagt/local-data'
 import type { By } from '@openagt/hooks'
 import { logCardFile, logDiaryFile } from '../session-log.js'
 import { formatDiary, parseDiary, parseRunCard, type AnyDiaryLine, type RunCard, type RunStatus } from '../record.js'

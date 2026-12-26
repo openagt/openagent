@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import type { DataFiles } from '@openagt/store-filesystem'
+import type { DataFiles } from '@openagt/local-data'
 import { applyClaim, applyRelease, lockContent, lockHolder, lockOn } from './locks.js'
 
 const DIR = '/data'

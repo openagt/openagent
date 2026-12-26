@@ -5,7 +5,7 @@ import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
 import type { ToldPart } from './told-part.js'
 import type { Settings } from './settings.js'
-import type { Store } from './store.js'
+import type { Store } from '@openagt/local-data'
 
 /**
  * How much conversation a session holds (Dani's ask, 2026-12-03): a cap in tokens, under which its
