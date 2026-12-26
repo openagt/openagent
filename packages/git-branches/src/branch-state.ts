@@ -123,8 +123,23 @@ async function checkoutsStamp(repo: string): Promise<string> {
   if (!folders) return ''
   const dir = join(folders.common, 'worktrees')
   const names = await readdir(dir).catch((): string[] => [])
-  const stamps = await Promise.all([dir, ...names.sort().map(name => join(dir, name, 'HEAD'))].map(file => stat(file).then(found => `${file} ${found.ino} ${found.mtimeMs}`, () => `${file} -`)))
-  return stamps.join('\n')
+  return stampOf([dir, ...names.sort().map(name => join(dir, name, 'HEAD'))])
+}
+
+/**
+ * The checkout at `path` as it stands by itself: its HEAD, its index, and the log of where its HEAD
+ * was, which a commit made in it adds to. Not the refs, which it shares with the repository's other
+ * checkouts (`repositoryStamp`), nor a file changed and not yet staged. None for a folder with no
+ * `.git` of its own.
+ */
+export async function checkoutStamp(path: string): Promise<string | undefined> {
+  const folders = await gitFoldersOf(path)
+  return folders && stampOf([join(path, '.git'), join(folders.own, 'HEAD'), join(folders.own, 'index'), join(folders.own, 'logs', 'HEAD')])
+}
+
+/** Each file or folder as it was last written; a missing one as missing. */
+async function stampOf(files: readonly string[]): Promise<string> {
+  return (await Promise.all(files.map(file => stat(file).then(found => `${file} ${found.ino} ${found.mtimeMs}`, () => `${file} -`)))).join('\n')
 }
 
 /** How long a read of branches that read what no stamp sees answers the same read again, at most. */
