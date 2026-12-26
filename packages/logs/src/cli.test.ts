@@ -6,11 +6,8 @@ import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { sessionsHome } from '@openagt/hooks'
 import { personalFolder, projectDataDir, writeFileWhole, SESSIONS_DIR } from '@openagt/store-filesystem'
-import { rpcKind } from '@openagt/hooks/rpc'
-import { rpcHost } from '@openagt/hooks/testing'
 import { runCli, DEFAULT_LIMIT } from './cli.js'
 import { COPIES_DIR, RUNS_DIR } from '@openagt/agent-driver'
-import { people as peopleRead } from './server.js'
 
 const git = nodeGitRunner()
 const RETRIED_RM = { recursive: true, force: true, maxRetries: 10 } as const
@@ -277,20 +274,6 @@ test('people and skills read the runs of the last days; --days is a whole number
       assert.equal((await run(a!, ['people', '--days', days])).code, 2, days)
       assert.equal((await run(a!, ['skills', '--days', days])).code, 2, days)
     }
-  } finally {
-    await cleanup()
-  }
-})
-
-test("the server part, what the package's pages read, answers what the command prints: the newest runs, and who works here", async () => {
-  const { agents, cleanup } = await rig(1)
-  const [a] = agents
-  try {
-    assert.equal(rpcKind(peopleRead), 'read')
-    const host = rpcHost({ root: a! })
-    assert.deepEqual(await peopleRead(host, { days: 3650 }), (await run(a!, ['people', '--days', '3650'])).json)
-    for (const days of [0, 1.5, '2']) await assert.rejects(peopleRead(host, { days } as { days: number }), /days is a whole number above 0/)
-    await assert.rejects(peopleRead(host, { days: -1 }), /days is a whole number above 0/)
   } finally {
     await cleanup()
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, agentLabel, personSaid, rpcClient, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpSession, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, agentLabel, personSaid, rpcClient, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpSession, type WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
@@ -20,12 +20,12 @@ const NONE: Listed = { limit: 0, sessions: [], whole: false }
 const EVERY_MS = 10_000
 const WAITED_EVERY_MS = 1_000
 
-/** Every project's sessions, asked in the first place that has this module on: with no project, else a project of `projects`. */
-async function readEverywhere(host: ModuleHost, asked: SessionsAsked, projects: readonly string[]): Promise<SessionsRead> {
+/** What the server says of more than one project, asked in the first of `places` that has this module on. */
+export async function askAnywhere<T>(places: readonly string[], ask: (place: string) => Promise<T>): Promise<T> {
   let refused: unknown
-  for (const place of [NO_PROJECT, ...projects]) {
+  for (const place of places) {
     try {
-      return await rpcClient<Server>(host).sessions(place, { ...asked, everywhere: true })
+      return await ask(place)
     } catch (err) {
       refused = err
     }
@@ -53,7 +53,7 @@ export function useSessionList(list: string, count: number): { sessions: readonl
   const asked = { limit, kept }
   const [waited, setWaited] = useState(false)
   const { value: read, state, reload } = usePolled<Listed>(
-    () => (projectId === null ? readEverywhere(host, asked, projects) : rpcClient<Server>(host).sessions(projectId, asked)).then(answer => ({ limit, ...answer })),
+    () => (projectId === null ? askAnywhere([NO_PROJECT, ...projects], place => rpcClient<Server>(host).sessions(place, { ...asked, everywhere: true })) : rpcClient<Server>(host).sessions(projectId, asked)).then(answer => ({ limit, ...answer })),
     NONE,
     waited ? WAITED_EVERY_MS : EVERY_MS,
     [projectId, limit, kept.join(), projectId === null ? projects.join() : ''],

@@ -145,8 +145,8 @@ export interface ModuleHost {
   configureRun(projectId: string, prompt: string): void
   /**
    * The project's runs the dashboard knows: the ones running, and the recorded ones when the
-   * project records them. `wanted` narrows them to the ones a card shows (those holding a claim,
-   * the last 30 days): a project keeps hundreds, and the page reads every one asked for.
+   * project records them. `wanted` narrows them to the ones a card shows (those holding
+   * a claim): a project keeps hundreds, and the page reads every one asked for.
    */
   agents(projectId: string, wanted?: ModuleAgentsWanted): Promise<ModuleAgent[]>
   /**
