@@ -5,7 +5,7 @@ import { onAttention } from './attention.js'
 import { onModules } from './modules.js'
 import { onProjects } from './projects.js'
 import { onPeople } from './people.js'
-import { onAgents, onOverview, onWaiting } from './reads.js'
+import { onModuleAgents, onOverview, onWaiting } from './reads.js'
 import { contextProjects } from './context.js'
 
 // An OpenAgent just started has read nothing yet, and every update starts it again: the first page
@@ -31,7 +31,7 @@ async function runsOfEachProject(): Promise<void> {
   const projects = await contextProjects().list()
   await Promise.allSettled(
     projects.map(async project => {
-      const people = new Set((await onAgents(project.id)).flatMap(run => run.person ?? []))
+      const people = new Set((await onModuleAgents(project.id)).flatMap(run => run.person ?? []))
       await onPeople(project.id, [...people])
     }),
   )

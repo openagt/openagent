@@ -1,4 +1,5 @@
-import { STATE_GROUPS, agentLabel, formatDay, stateGroupOf, type AgentMeta, type Preferences, type WaitingItem } from '@openagt/ui/module'
+import { STATE_GROUPS, agentLabel, formatDay, stateGroupOf, type Preferences, type WaitingItem } from '@openagt/ui/module'
+import type { SessionRow } from './sessions.js'
 
 /** An order the sidebar's list of runs offers. */
 export type RecentsSort = NonNullable<Preferences['recentsSort']>
@@ -29,7 +30,7 @@ export const NO_PROJECT_LABEL = 'No project'
  * The date of a run that the list is ordered by, which its row's age and its day say too: its last
  * prompt, its last update, or its start; by name, its start.
  */
-export function dateOf(agent: AgentMeta, order: RecentsSort): string {
+export function dateOf(agent: SessionRow, order: RecentsSort): string {
   return order === 'prompted' ? agent.promptedAt : order === 'updated' ? agent.updatedAt : agent.startedAt
 }
 
@@ -39,7 +40,7 @@ export function dateOf(agent: AgentMeta, order: RecentsSort): string {
  * comment): it keeps its place while it works and when it ends. By creation, a run never moves. By
  * the last update, the run that did something last is first. By name, as the rows say it.
  */
-export function sortRuns<R extends { agent: AgentMeta }>(rows: readonly R[], order: RecentsSort): R[] {
+export function sortRuns<R extends { agent: SessionRow }>(rows: readonly R[], order: RecentsSort): R[] {
   const newestFirst = (a: string, b: string) => (a < b ? 1 : a > b ? -1 : 0)
   const byCreated = (a: R, b: R) => newestFirst(a.agent.startedAt, b.agent.startedAt) || newestFirst(a.agent.id, b.agent.id)
   if (order === 'name') return [...rows].sort((a, b) => agentLabel(a.agent).localeCompare(agentLabel(b.agent), undefined, { sensitivity: 'base', numeric: true }) || byCreated(a, b))
@@ -52,7 +53,7 @@ export function sortRuns<R extends { agent: AgentMeta }>(rows: readonly R[], ord
  * the day of the date the list is ordered by. A list ordered by name has no days to cut it by, so
  * it stays one list, as does any list not grouped; one list has no line.
  */
-export function groupRuns<R extends { agent: AgentMeta; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
+export function groupRuns<R extends { agent: SessionRow; project?: string; need?: WaitingItem | undefined }>(rows: readonly R[], by: RecentsGroup, order: RecentsSort, now: Date = new Date()): { label?: string; rows: R[] }[] {
   if (by === 'none' || (by === 'day' && order === 'name')) return [{ rows: [...rows] }]
   if (by === 'state') {
     const cut = STATE_GROUPS.map(label => ({ label, rows: rows.filter(row => stateGroupOf(row.agent, row.need) === label) })).filter(group => group.rows.length > 0)

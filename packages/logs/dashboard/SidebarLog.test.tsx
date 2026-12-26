@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { projectLabels } from '@openagt/hooks'
-import type { AgentMeta, ListedSession, SessionsRead, WaitingItem } from '@openagt/ui/module'
+import type { ReadState, SessionsAt, WaitingItem } from '@openagt/ui/module'
+import type { ListedSession, SessionRow } from './sessions.js'
 
-// The sidebar's list of sessions, given the sessions the shell read (`useSessions`) and where the
-// person is. What the shell asks the daemon is faked at its own calls.
+// The sidebar's list of sessions, given the sessions it read and where the person is. What the shell asks the daemon is faked at its own calls.
 const onAgent = vi.hoisted(() => vi.fn((_projectId: string, _agentId: string) => Promise.resolve([])))
 const onSessionMenu = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string) => ({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
 vi.mock('../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onAgent, onSessionMenu }))
-// The hosts beside this computer each project's modules bring (`run.host`): Claude Code on the web in p1.
-const onRunHosts = vi.hoisted(() => vi.fn(async (projectId: string) => (projectId === 'p1' ? [{ id: 'web', label: 'Claude Code on the web' }] : [])))
-vi.mock('../../ui/dashboard/rpc/projects.js', async original => ({ ...(await original<object>()), onRunHosts }))
 const onPerson = vi.hoisted(() => vi.fn(async () => ({ name: 'Ada Lovelace' }) as { name: string; email?: string; avatar?: string }))
 vi.mock('../../ui/dashboard/rpc/person.js', async original => ({ ...(await original<object>()), onPerson }))
 // The person's preferences: the order of the list, what a row shows, the pins.
@@ -33,6 +30,15 @@ vi.mock('../../ui/dashboard/rpc/control.js', async original => ({ ...(await orig
 
 const { ModuleHostContext, ScrollArea, forgetRemembered } = await import('@openagt/ui/module')
 const { ProjectLabelsContext, SessionsContext, WaitingContext, fakeHost, hoverTooltip, openMenu } = await import('@openagt/ui/module/testing')
+// The sessions of a list, as its own read has them (`useSessionList`, which `sessions.test.tsx` tests), and what each list asked for.
+const list = vi.hoisted(() => ({ read: { sessions: [], state: 'fresh', reach: Infinity } as unknown, asked: vi.fn((_count: number) => {}) }))
+vi.mock('./sessions.js', async original => ({
+  ...(await original<object>()),
+  useSessionList: (_list: string, count: number) => {
+    list.asked(count)
+    return list.read
+  },
+}))
 const { SidebarLog } = await import('./SidebarLog.js')
 
 /** The git host's accounts behind the people of the rows. */
@@ -43,12 +49,13 @@ afterEach(() => {
   cleanup()
   forgetRemembered()
   localStorage.clear()
+  list.asked.mockClear()
   namesRuns.current = true
   preferences.current = {}
   updatePreferences.mockReset()
 })
 
-type Starting = SessionsRead['starting']
+type Starting = SessionsAt['starting']
 
 /** The list as the shell draws it: the sessions of the project `scope` (`agents`), or every project's (`recentAgents`), with what waits on the person. */
 function List({
@@ -62,25 +69,24 @@ function List({
   state = 'fresh',
   onOpen = () => {},
   onDeleted = () => {},
-  readTo = () => {},
 }: {
   projectId?: string | null
   scope?: string | null
-  agents?: AgentMeta[]
+  agents?: SessionRow[]
   recentAgents?: ListedSession[]
   selectedAgentId?: string | null
   waiting?: WaitingItem[]
   starting?: Starting
-  state?: SessionsRead['state']
+  state?: ReadState
   onOpen?: (projectId: string, agentId: string) => void
   onDeleted?: (projectId: string, agentId: string) => void
-  readTo?: (count: number) => void
 }) {
   const sessions = scope === null ? (recentAgents ?? []) : agents.map(one => (one.under ? { projectId: 'session', projectName: '', agent: one } : { projectId: scope, projectName: scope, agent: one }))
+  list.read = { sessions, state, reach: Infinity }
   return (
     <ModuleHostContext.Provider value={{ ...host, openAgent: onOpen, agentHref: (inProject, id) => `/${inProject}/${id}` }}>
       <WaitingContext.Provider value={{ items: waiting, state: 'fresh', all: { items: waiting, whole: [] } }}>
-        <SessionsContext.Provider value={{ projectId: scope, sessions, state, reach: Infinity, readTo, deleted: onDeleted, starting, open: projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null }}>
+        <SessionsContext.Provider value={{ projectId: scope, gone: new Set(), deleted: onDeleted, starting, open: projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null }}>
           <ScrollArea>
             <SidebarLog />
           </ScrollArea>
@@ -91,7 +97,7 @@ function List({
 }
 
 /** A run, prompted once, as it started, unless said otherwise. */
-function agent(over: Partial<AgentMeta> = {}): AgentMeta {
+function agent(over: Partial<SessionRow> = {}): SessionRow {
   const startedAt = over.startedAt ?? '2026-07-19T16:05:44.756Z'
   return {
     status: 'running',
@@ -99,6 +105,7 @@ function agent(over: Partial<AgentMeta> = {}): AgentMeta {
     startedAt,
     promptedAt: startedAt,
     updatedAt: '2026-07-19T16:06:21.000Z',
+    prs: [],
     intent: "replace 'Hello, world!' with 'Welcome!'",
     ...over,
   }
@@ -289,25 +296,25 @@ describe('the row of a session just started', () => {
 describe('the marks of a row', () => {
   test('the marks of a row stand in one order: where it runs, its pull requests and the work it left, its age, then who and which agent', async () => {
     preferences.current = { recentsAgent: true }
-    const main = agent({ id: 'main', status: 'done', target: 'web', driver: 'codex', pr: { number: 3, url: 'u' }, prState: 'open' })
+    const main = agent({ id: 'main', status: 'done', elsewhere: 'rom-mac', driver: 'codex', prs: [{ number: 3, url: 'u', state: 'open' }] })
     render(<List projectId="p1" scope="p1" agents={[main]} waiting={waitingOn({ run: 'main', words: 'Needs push', detail: '1 commit', mark: 'branch' })} selectedAgentId={null} />)
-    const row = (await screen.findByLabelText('Runs on Claude Code on the web')).closest('a')!
-    expect([...row.querySelectorAll('[aria-label]')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Needs push', 'Runs on Claude Code on the web', 'PR #3 open', 'Needs push · 1 commit', 'Codex'])
+    const row = (await screen.findByLabelText('Started on rom-mac')).closest('a')!
+    expect([...row.querySelectorAll('[aria-label]')].map(mark => mark.getAttribute('aria-label'))).toEqual(['Needs push', 'Started on rom-mac', 'PR #3 open', 'Needs push · 1 commit', 'Codex'])
     // Where it runs, the request and the work stand in one box with the age, set to its right, 4 from the age's word.
     const box = screen.getByLabelText('PR #3 open').parentElement!
-    expect(box).toBe(screen.getByLabelText('Runs on Claude Code on the web').parentElement)
+    expect(box).toBe(screen.getByLabelText('Started on rom-mac').parentElement)
     expect(box.className.split(' ')).toEqual(expect.arrayContaining(['justify-end', 'gap-1', 'min-w-7']))
     expect(box.lastElementChild!.textContent).toMatch(/^\d+[a-z]$/)
   })
 
   test('a run another computer started says whose it is; this daemon\'s own does not (#1067, #1648)', () => {
     const rows = [
-      { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'theirs', host: 'rom-thinkpad-x280', otherHost: true }) },
-      { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'mine', host: 'this-mac' }) },
+      { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'theirs', elsewhere: 'rom-thinkpad-x280' }) },
+      { projectId: 'p', projectName: 'gemstack', agent: agent({ id: 'mine' }) },
     ]
     render(<List recentAgents={rows} selectedAgentId={null} />)
     expect(screen.getByLabelText('Started on rom-thinkpad-x280')).toBeTruthy()
-    expect(screen.queryByLabelText('Started on this-mac')).toBeNull()
+    expect(screen.getAllByLabelText(/^Started on /)).toHaveLength(1)
   })
 
   test('work that never left the machine is the mark of what waits on its run, in gray, where a pull request would be: a branch for commits, a file for files left uncommitted', async () => {
@@ -330,11 +337,11 @@ describe('the marks of a row', () => {
 
   test('a run\'s pull request is a glyph before its age, its shape and colour by how it stands', async () => {
     const agents = [
-      agent({ id: 'open', status: 'done', driver: 'claude-code', pr: { number: 12, url: 'u' }, prState: 'open' }),
-      agent({ id: 'draft', status: 'done', pr: { number: 13, url: 'u' }, prState: 'draft' }),
-      agent({ id: 'merged', status: 'done', pr: { number: 14, url: 'u' }, prState: 'merged' }),
-      agent({ id: 'closed', status: 'done', pr: { number: 15, url: 'u' }, prState: 'closed' }),
-      agent({ id: 'unread', status: 'done', pr: { number: 16, url: 'u' } }),
+      agent({ id: 'open', status: 'done', driver: 'claude-code', prs: [{ number: 12, url: 'u', state: 'open' }] }),
+      agent({ id: 'draft', status: 'done', prs: [{ number: 13, url: 'u', state: 'draft' }] }),
+      agent({ id: 'merged', status: 'done', prs: [{ number: 14, url: 'u', state: 'merged' }] }),
+      agent({ id: 'closed', status: 'done', prs: [{ number: 15, url: 'u', state: 'closed' }] }),
+      agent({ id: 'unread', status: 'done', prs: [{ number: 16, url: 'u' }] }),
       agent({ id: 'none', status: 'done' }),
     ]
     render(<List projectId="p1" scope="p1" agents={agents} selectedAgentId={null} />)
@@ -356,9 +363,8 @@ describe('the marks of a row', () => {
   })
 
   test('a run with several pull requests: those that stand alike are one glyph with their count at its corner, those that differ stand side by side', () => {
-    const earlierPrs = [{ number: 7, url: 'a', state: 'merged' as const }, { number: 8, url: 'b', state: 'merged' as const }, { number: 9, url: 'c', state: 'open' as const }]
-    render(<List projectId="p1" scope="p1" agents={[agent({ status: 'done', earlierPrs, pr: { number: 9, url: 'c' }, prState: 'open' })]} selectedAgentId={null} />)
-    // The request it has now is among the earlier ones too: said once.
+    const prs = [{ number: 7, url: 'a', state: 'merged' as const }, { number: 8, url: 'b', state: 'merged' as const }, { number: 9, url: 'c', state: 'open' as const }]
+    render(<List projectId="p1" scope="p1" agents={[agent({ status: 'done', prs })]} selectedAgentId={null} />)
     const marks = screen.getByLabelText('PRs #7 merged, #8 merged, #9 open')
     expect([...marks.querySelectorAll('[data-pr]')].map(mark => [mark.getAttribute('data-pr'), mark.textContent])).toEqual([['merged', '2'], ['open', '']])
   })
@@ -504,40 +510,10 @@ describe('whose run a row is', () => {
   })
 })
 
-describe('runs on another host (#1263, #2394)', () => {
-  test("a run on a host beside this computer's carries the host's mark, named as its project's module names it, and still names its agent", async () => {
-    render(
-      <List
-        projectId="p1" scope="p1"
-        agents={[agent({ status: 'running', target: 'web', driver: 'claude-code' }), agent({ id: 'r2', status: 'done', driver: 'codex' })]}
-        selectedAgentId={null}
-       
-      />,
-    )
-    expect(await screen.findByLabelText('Runs on Claude Code on the web')).toBeTruthy()
-    // Where it runs is the host, not the agent: it is Claude Code.
-    expect(screen.getByRole('link', { name: /· working ·/ }).getAttribute('aria-label')).toMatch(/Claude Code · runs on Claude Code on the web/)
-    // At work over there for as long as its record says so.
-    expect(screen.getByLabelText('working')).toBeTruthy()
-  })
-
-  test("a host its project's modules no longer bring is still another host", async () => {
-    render(<List projectId="p2" scope="p2" agents={[agent({ status: 'done', target: 'web', driver: 'claude-code' })]} selectedAgentId={null} />)
-    expect(await screen.findByLabelText('Runs on another host')).toBeTruthy()
-    expect(screen.getByLabelText('done')).toBeTruthy()
-  })
-
-  test('a run on this computer gets no host mark', () => {
-    render(<List projectId="p1" scope="p1" agents={[agent({ status: 'done', driver: 'claude-code' })]} selectedAgentId={null} />)
-    expect(screen.getByLabelText('done')).toBeTruthy()
-    expect(screen.queryByLabelText(/^Runs on /)).toBeNull()
-  })
-})
-
 describe('a row pointed at', () => {
   test('pointed at, a row says all of it beside itself: its whole name and how it stands, a chip per thing known of where it is, and at the foot who started it and what ran it', async () => {
     const long = 'refactor the queue promotion sweep so drains claim tickets through lock files'
-    const recentAgents = [{ projectId: 'p1', projectName: 'shop', agent: agent({ status: 'done', intent: long, driver: 'codex', model: 'gpt-5', effort: 'xhigh', base: 'next', person: 'ada@x.dev', pr: { number: 5, url: 'https://x/pull/5' }, prState: 'open' }) }]
+    const recentAgents = [{ projectId: 'p1', projectName: 'shop', agent: agent({ status: 'done', intent: long, driver: 'codex', model: 'gpt-5', effort: 'xhigh', base: 'next', person: 'ada@x.dev', prs: [{ number: 5, url: 'https://x/pull/5', state: 'open' }] }) }]
     render(<List recentAgents={recentAgents} waiting={waitingOn({ run: 'run-1', words: 'Needs push', detail: '2 commits', mark: 'branch' })} selectedAgentId={null} />)
     const tip = await hoverTooltip(screen.getByRole('link', { name: new RegExp(`^${long}`) }))
     expect(tip.querySelector('[data-card="name"]')!.textContent).toBe(long)
@@ -813,7 +789,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
   })
 
   test("deleting one that worked in the project's folder says its changes stay there, not that a branch does (#2963)", async () => {
-    const inFolder = { ...login, options: { 'git-branches': { worksIn: 'folder' as const } } }
+    const inFolder = { ...login, inFolder: true as const }
     render(rail({ agents: [cart, inFolder] }))
     fireEvent.click(dots('Login'))
     fireEvent.click(await screen.findByText('Delete session…'))
@@ -900,7 +876,7 @@ describe('the Log a page at a time (#2980)', () => {
   afterEach(() => vi.unstubAllGlobals())
   const scrollToEnd = () => act(() => watching.filter(one => !one.gone).at(-1)!.seen([{ isIntersecting: true }]))
   /** `count` runs, the newest first: `Run 0`, `Run 1`, … */
-  const runs = (count: number, over: (at: number) => Partial<AgentMeta> = () => ({})) =>
+  const runs = (count: number, over: (at: number) => Partial<SessionRow> = () => ({})) =>
     Array.from({ length: count }, (_, at) => agent({ id: `r${at}`, status: 'done', title: `Run ${at}`, startedAt: new Date(Date.UTC(2026, 6, 19) - at * 60_000).toISOString(), ...over(at) }))
   const names = () => [...document.querySelectorAll('[data-rail-part="log"] ul a')].map(row => row.getAttribute('aria-label')!.split(' · ')[0])
   const first = (count: number) => Array.from({ length: count }, (_, at) => `Run ${at}`)
@@ -942,20 +918,19 @@ describe('the Log a page at a time (#2980)', () => {
     expect(names()).toEqual(first(25))
   })
 
-  test('the shell is asked for a page more than is shown, so that the next ones are there', () => {
+  test('a page more than is shown is read, so that the next ones are there', () => {
     const pooled = (count: number) => runs(count).map(one => ({ projectId: 'p1', projectName: 'shop', agent: one }))
-    const readTo = vi.fn()
-    const { rerender } = render(<List recentAgents={pooled(50)} readTo={readTo} />)
-    expect(readTo.mock.calls).toEqual([[50]])
+    const { rerender } = render(<List recentAgents={pooled(50)} />)
+    expect(new Set(list.asked.mock.calls.flat())).toEqual(new Set([50]))
     scrollToEnd()
     expect(names()).toEqual(first(50))
-    expect(readTo).toHaveBeenLastCalledWith(75)
+    expect(list.asked).toHaveBeenLastCalledWith(75)
     // The ones it read next: scrolled on, they show too.
-    rerender(<List recentAgents={pooled(75)} readTo={readTo} />)
+    rerender(<List recentAgents={pooled(75)} />)
     scrollToEnd()
     expect(names()).toEqual(first(75))
     // One project picked: every project's list starts over for the next time.
-    rerender(<List projectId="p1" scope="p1" agents={runs(75)} readTo={readTo} />)
-    expect(readTo).toHaveBeenLastCalledWith(50)
+    rerender(<List projectId="p1" scope="p1" agents={runs(75)} />)
+    expect(list.asked).toHaveBeenLastCalledWith(50)
   })
 })

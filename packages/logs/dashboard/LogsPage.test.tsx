@@ -1,15 +1,25 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { ModuleHostContext, forgetRemembered, type AgentMeta, type ListedSession, type SessionsRead, type WaitingItem } from '@openagt/ui/module'
+import { ModuleHostContext, forgetRemembered, type ReadState, type WaitingItem } from '@openagt/ui/module'
 import { SessionsContext, WaitingContext, fakeHost } from '@openagt/ui/module/testing'
+import type { ListedSession, SessionRow } from './sessions.js'
 
 const preferences = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await original<object>()), usePreferences: () => preferences.current, usePreferencesLoaded: () => true }))
+// The sessions of a list, as its own read has them (`useSessionList`, which `sessions.test.tsx` tests), and what each list asked for.
+const list = vi.hoisted(() => ({ read: { sessions: [], state: 'fresh', reach: Infinity } as unknown, asked: vi.fn((_count: number) => {}) }))
+vi.mock('./sessions.js', async original => ({
+  ...(await original<object>()),
+  useSessionList: (_list: string, count: number) => {
+    list.asked(count)
+    return list.read
+  },
+}))
 const { LogsPage } = await import('./LogsPage.js')
 const { SidebarLog } = await import('./SidebarLog.js')
 
-// The Logs page: the sessions the shell read, newest first, in one list cut by day, each day with
-// what its runs cost; a word over the list picks one status. The sidebar's Log draws the same read.
+// The Logs page: the sessions, the last prompted first, in one list cut by day, each day with
+// what its runs cost; a word over the list picks one status. The sidebar's Log lists the same ones.
 
 const HOUR = 60 * 60_000
 const at = (ms: number) => new Date(ms).toISOString()
@@ -24,25 +34,29 @@ afterEach(() => {
   cleanup()
   preferences.current = {}
   forgetRemembered()
+  list.asked.mockClear()
   localStorage.clear()
   // A test that opened the page at a pick's query leaves the next one at none.
   window.history.replaceState(null, '', '/')
 })
 
 /** A run started `ago` ms ago, done unless said otherwise. */
-const run = (id: string, ago: number, over: Partial<AgentMeta> = {}): AgentMeta => ({ id, status: 'done', startedAt: at(now - ago), promptedAt: at(now - ago), updatedAt: at(now - ago), ...over })
+const run = (id: string, ago: number, over: Partial<SessionRow> = {}): SessionRow => ({ id, status: 'done', startedAt: at(now - ago), promptedAt: at(now - ago), updatedAt: at(now - ago), prs: [], ...over })
 /** Runs of the project p1. */
-const ofAlpha = (...agents: AgentMeta[]): ListedSession[] => agents.map(agent => ({ projectId: 'p1', projectName: 'alpha', agent }))
+const ofAlpha = (...agents: SessionRow[]): ListedSession[] => agents.map(agent => ({ projectId: 'p1', projectName: 'alpha', agent }))
 const needs = (id: string, words: string, detail: string, mark: WaitingItem['mark']) => ({ kind: 'waiting', module: 'some', scope: 'run', run: id, id: `${mark}:${id}`, words, detail, mark, projectId: 'p1', projectName: 'alpha' }) as WaitingItem
 
 /** The page, or what else draws the sessions, inside what the shell gives it: the sessions read, every project's unless `projectId`, and what waits on the person. */
-const inShell = (sessions: ListedSession[], { waiting = [], ...read }: Partial<SessionsRead> & { waiting?: WaitingItem[] } = {}, drawn = <LogsPage />) => (
-  <ModuleHostContext.Provider value={host}>
-    <WaitingContext.Provider value={{ items: waiting, state: 'fresh', all: { items: waiting, whole: [] } }}>
-      <SessionsContext.Provider value={{ projectId: null, sessions, state: 'fresh', reach: Infinity, readTo: () => {}, open: null, starting: null, deleted: () => {}, ...read }}>{drawn}</SessionsContext.Provider>
-    </WaitingContext.Provider>
-  </ModuleHostContext.Provider>
-)
+const inShell = (sessions: ListedSession[], { waiting = [], projectId = null, state = 'fresh', reach = Infinity }: { waiting?: WaitingItem[]; projectId?: string | null; state?: ReadState; reach?: number } = {}, drawn = <LogsPage />) => {
+  list.read = { sessions, state, reach }
+  return (
+    <ModuleHostContext.Provider value={host}>
+      <WaitingContext.Provider value={{ items: waiting, state: 'fresh', all: { items: waiting, whole: [] } }}>
+        <SessionsContext.Provider value={{ projectId, open: null, starting: null, gone: new Set(), deleted: () => {} }}>{drawn}</SessionsContext.Provider>
+      </WaitingContext.Provider>
+    </ModuleHostContext.Provider>
+  )
+}
 const row = (title: string) => screen.getAllByText(title)[0]!.closest('li')!
 
 test('with no session it says so where they would stand, once they are read, and lists none', () => {
@@ -155,7 +169,7 @@ test("each status is the sidebar's mark and word: a waiting run's hexagon is in 
 test("a run stands as its sidebar row does: one that waits on the person waits, in the words of its item, under a chip of its own first; one stopped is stopped, also when its pull request merged; done is one chip, merged or not (#3161)", () => {
   const open = { number: 50, url: 'https://example.com/pull/50' }
   const landed = { number: 51, url: 'https://example.com/pull/51' }
-  const runs = [run('r1', 41 * 60_000, { title: 'Open request', pr: open, prState: 'open' }), run('r2', 50 * 60_000, { status: 'stopped', title: 'Image paste', pr: landed, prState: 'merged' }), run('r3', 60 * 60_000, { title: 'Plain done', pr: { number: 49, url: 'u' }, prState: 'open' }), run('r4', 70 * 60_000, { title: 'Merged work', pr: { number: 48, url: 'v' }, prState: 'merged' })]
+  const runs = [run('r1', 41 * 60_000, { title: 'Open request', prs: [{ ...open, state: 'open' }] }), run('r2', 50 * 60_000, { status: 'stopped', title: 'Image paste', prs: [{ ...landed, state: 'merged' }] }), run('r3', 60 * 60_000, { title: 'Plain done', prs: [{ number: 49, url: 'u', state: 'open' }] }), run('r4', 70 * 60_000, { title: 'Merged work', prs: [{ number: 48, url: 'v', state: 'merged' }] })]
   render(inShell(ofAlpha(...runs), { waiting: [needs('r1', 'Needs merge', '#50', 'pull-request')] }))
   // Its hexagon waits, and its line says what it needs, not that it is done, both in the colour of what it needs (a merge
   // green), as every list of what waits says it.
@@ -180,9 +194,9 @@ test("a run stands as its sidebar row does: one that waits on the person waits, 
   expect(screen.queryAllByText('Image paste')).toHaveLength(0)
 })
 
-test("a run that opened more than one pull request names every one, the earlier first, a copy's of another repository last, saying which", () => {
+test("a run that opened more than one pull request names every one, a copy's of another repository saying which", () => {
   const [merged, open, copy] = [2518, 2521, 4].map(number => ({ number, url: `https://github.com/o/r/pull/${number}` }))
-  render(inShell(ofAlpha(run('r1', 2000, { title: 'Three requests', pr: open!, prState: 'open', earlierPrs: [{ ...merged!, state: 'merged' }], copyPrs: [{ ...copy!, repo: 'site' }] }), run('r2', 4000, { title: 'One request', pr: { number: 49, url: 'x' } }))))
+  render(inShell(ofAlpha(run('r1', 2000, { title: 'Three requests', prs: [{ ...merged!, state: 'merged' }, { ...open!, state: 'open' }, { ...copy!, repo: 'site' }] }), run('r2', 4000, { title: 'One request', prs: [{ number: 49, url: 'x' }] }))))
   const links = (title: string) => within(row(title)).getAllByRole('link').filter(link => link.textContent?.startsWith('#')).map(link => link.getAttribute('title'))
   expect(links('Three requests')).toEqual(['Pull request #2518', 'Pull request #2521', 'Pull request #4 of site'])
   expect(links('One request')).toEqual(['Pull request #49'])
@@ -276,24 +290,22 @@ describe('scrolled to its end', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
   const toEnd = () => act(() => watching.at(-1)!([{ isIntersecting: true }]))
-  const runs = (count: number, over: (at: number) => Partial<AgentMeta> = () => ({})) => ofAlpha(...Array.from({ length: count }, (_, i) => run(`r${i}`, i * 1000, { title: `Run ${i}`, ...over(i) })))
+  const runs = (count: number, over: (at: number) => Partial<SessionRow> = () => ({})) => ofAlpha(...Array.from({ length: count }, (_, i) => run(`r${i}`, i * 1000, { title: `Run ${i}`, ...over(i) })))
   const drawn = () => screen.getAllByRole('link', { name: /^Run \d+$/ }).length
 
-  test('it draws 50, then twice as many, and asks the shell for older ones, until none is left; leaving it asks for none', () => {
-    const readTo = vi.fn()
-    const { rerender, unmount } = render(inShell(runs(50), { reach: 50, readTo }))
-    expect([drawn(), readTo.mock.calls]).toEqual([50, [[50]]])
+  test('it draws 50, then twice as many, and asks for older ones, until none is left', () => {
+    const { rerender } = render(inShell(runs(50), { reach: 50 }))
+    expect(drawn()).toBe(50)
+    expect(list.asked).toHaveBeenLastCalledWith(50)
     expect(screen.getByText('The 50 sessions last prompted on this computer, and older ones as you scroll.')).toBeTruthy()
     toEnd()
-    expect(readTo).toHaveBeenLastCalledWith(100)
+    expect(list.asked).toHaveBeenLastCalledWith(100)
     // They are not in yet: the end, still in view, asks for no more meanwhile.
     expect(watching).toHaveLength(0)
-    rerender(inShell(runs(80), { reach: Infinity, readTo }))
+    rerender(inShell(runs(80), { reach: Infinity }))
     expect(drawn()).toBe(80)
     expect(screen.getByText('Every session on this computer, the last prompted first.')).toBeTruthy()
     expect(document.querySelector('[data-log-end]')).toBeNull()
-    unmount()
-    expect(readTo).toHaveBeenLastCalledWith(0)
   })
 
   test('read while its loading shape was seen, the shape stays a moment more: the end is watched once it is drawn', () => {
@@ -313,12 +325,11 @@ describe('scrolled to its end', () => {
 
   test('a status few runs have, or none read yet, is looked for in the older ones too, its chip staying meanwhile', () => {
     window.history.replaceState(null, '', '/logs?status=failed')
-    const readTo = vi.fn()
-    const { rerender } = render(inShell(runs(50), { reach: 50, readTo }))
+    const { rerender } = render(inShell(runs(50), { reach: 50 }))
     expect(screen.queryAllByRole('link', { name: /^Run/ })).toHaveLength(0)
     expect(screen.getByRole('button', { name: /^Failed/ })).toBeTruthy()
     toEnd()
-    rerender(inShell(runs(60, i => (i === 55 ? { status: 'failed' } : {})), { reach: Infinity, readTo }))
+    rerender(inShell(runs(60, i => (i === 55 ? { status: 'failed' } : {})), { reach: Infinity }))
     expect(screen.getAllByRole('link', { name: /^Run \d+$/ }).map(link => link.textContent)).toEqual(['Run 55'])
   })
 })

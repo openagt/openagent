@@ -1,8 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
-import type { FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
-import { agentLabel } from '../lib/agent-label.js'
+import type { UiJumpSession } from '@openagt/hooks/ui'
+import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { formatAge } from '../lib/format-date.js'
-import { runPrs } from '../lib/pr-marks.js'
 import { runCell, runState } from '../lib/run-words.js'
 import { cn } from '../lib/utils.js'
 import { ProjectMark } from './ProjectMark.js'
@@ -19,7 +18,7 @@ type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 
 /** What a row is, for its details. */
 export type JumpAbout =
-  | { kind: 'session'; run: FoundAgent; waits?: Waiting | undefined }
+  | { kind: 'session'; session: UiJumpSession; waits?: Waiting | undefined }
   | { kind: 'project'; project: ProjectSummary; name: string; hotkey?: string | undefined }
   | { kind: 'page'; name: string; icon: Icon }
   /** A repo: a project's, which opens it, or one Enter adds as a project, here at its folder or at its address. */
@@ -30,53 +29,57 @@ export type JumpAbout =
 /** How many of a project's sessions its details list. */
 const NEWEST = 4
 
-export function JumpDetails({ about, runs, waiting, projectOf }: {
+/** A session's state and its word, as every list says it, given what waits on the person for it. */
+export const jumpState = ({ status, pr, saving, backgroundSince }: UiJumpSession, waits?: Waiting): { state: string; word: string } =>
+  runState({ status: status === 'working' ? 'running' : status, saving, backgroundSince, prs: pr ? [pr] : [] }, waits)
+
+export function JumpDetails({ about, sessions, waiting, projectOf }: {
   about: JumpAbout
-  /** Every run the jump has read, to list a project's newest. */
-  runs: readonly FoundAgent[]
+  /** Every session the jump has read, to list a project's newest. */
+  sessions: readonly UiJumpSession[]
   waiting: readonly Waiting[]
   /** A project's summary and its name as the person calls it. */
   projectOf: (id: string) => { project?: ProjectSummary | undefined; name: string }
 }) {
   if (about.kind === 'session') {
-    const { run, waits } = about
-    const { state, word } = runState({ ...run.agent, prs: runPrs(run.agent) }, waits)
-    const { project, name } = projectOf(run.projectId)
+    const { session, waits } = about
+    const { state, word } = jumpState(session, waits)
+    const { project, name } = projectOf(session.projectId)
     return (
       <>
         <div className="flex items-center justify-between gap-3 text-xs text-faint-foreground">
           <StatePill state={runCell(state)}>{word.charAt(0).toUpperCase() + word.slice(1)}</StatePill>
-          {run.agent.startedAt && <span>Started {formatAge(run.agent.startedAt)}</span>}
+          {session.startedAt && <span>Started {formatAge(session.startedAt)}</span>}
         </div>
-        <h3 className="text-base font-medium">{agentLabel(run.agent)}</h3>
+        <h3 className="text-base font-medium">{session.name}</h3>
         <Facts>
           <Fact label="Project">
-            <ProjectMark project={{ ...(project ?? { id: run.projectId }), name }} small />
+            <ProjectMark project={{ ...(project ?? { id: session.projectId }), name }} small />
             <span className="truncate">{name}</span>
           </Fact>
-          {run.agent.branch && (
+          {session.branch && (
             <Fact label="Branch">
-              <span className="truncate font-mono">{run.agent.branch}</span>
+              <span className="truncate font-mono">{session.branch}</span>
             </Fact>
           )}
-          {run.agent.pr && (
+          {session.pr && (
             <Fact label="Pull request">
-              <span className="truncate">{[`#${run.agent.pr.number}`, run.agent.prTitle].filter(Boolean).join(' · ')}</span>
+              <span className="truncate">{[`#${session.pr.number}`, session.pr.title].filter(Boolean).join(' · ')}</span>
             </Fact>
           )}
         </Facts>
         {waits?.detail && <Said heading="Asks you" asks>{waits.detail}</Said>}
-        {run.agent.intent && <Said heading="Asked">{run.agent.intent}</Said>}
+        {session.asked && <Said heading="Asked">{session.asked}</Said>}
       </>
     )
   }
   if (about.kind === 'project') {
     const { project, name } = about
-    const theirs = runs.filter(run => run.projectId === project.id)
+    const theirs = sessions.filter(session => session.projectId === project.id)
     // One idle on commands in the background is not at work.
-    const working = theirs.filter(run => runState(run.agent).state === 'running').length
+    const working = theirs.filter(session => jumpState(session).state === 'running').length
     const waits = waiting.filter(item => item.projectId === project.id).length
-    const newest = [...theirs].sort((a, b) => b.agent.startedAt.localeCompare(a.agent.startedAt)).slice(0, NEWEST)
+    const newest = [...theirs].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, NEWEST)
     return (
       <>
         <Heading lead={<ProjectMark project={{ ...project, name }} />} sub={project.remote}>
@@ -88,13 +91,13 @@ export function JumpDetails({ about, runs, waiting, projectOf }: {
         {newest.length > 0 && (
           <section>
             <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">Newest sessions</h4>
-            {newest.map(run => (
-              <div key={run.agent.id} className="flex h-7 items-center gap-2 text-sm">
+            {newest.map(session => (
+              <div key={session.session} className="flex h-7 items-center gap-2 text-sm">
                 <span className="flex w-4 shrink-0 justify-center">
-                  <RunMark status={runState({ ...run.agent, prs: runPrs(run.agent) }, waiting.find(item => item.projectId === run.projectId && item.run === run.agent.id)).state} />
+                  <RunMark status={jumpState(session, waiting.find(item => item.projectId === session.projectId && item.run === session.session)).state} />
                 </span>
-                <span className="min-w-0 flex-1 truncate">{agentLabel(run.agent)}</span>
-                <span className="shrink-0 text-xs text-faint-foreground">{formatAge(run.agent.startedAt).replace(' ago', '')}</span>
+                <span className="min-w-0 flex-1 truncate">{session.name}</span>
+                <span className="shrink-0 text-xs text-faint-foreground">{formatAge(session.startedAt).replace(' ago', '')}</span>
               </div>
             ))}
           </section>

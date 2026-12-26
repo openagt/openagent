@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest'
-import type { AgentMeta, WaitingItem } from '@openagt/ui/module'
+import type { WaitingItem } from '@openagt/ui/module'
 import { firstRows, groupRuns, sortRuns } from './recents-sort.js'
+import type { SessionRow } from './sessions.js'
 
-const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ agent: { id, status: 'done', startedAt, promptedAt, updatedAt, title } as AgentMeta })
+const row = (id: string, startedAt: string, updatedAt: string, title: string, promptedAt = startedAt) => ({ agent: { id, status: 'done', startedAt, promptedAt, updatedAt, title, prs: [] } as SessionRow })
 
 // An old run answered just now (still holding its checkout), a newer one, the newest.
 const ROWS = [
@@ -35,14 +36,14 @@ describe('what the sidebar\'s list is cut by', () => {
   const now = new Date('2026-10-20T12:00:00')
   const of = (project: string | undefined, id: string, startedAt: string, updatedAt = startedAt) => ({ ...row(id, startedAt, updatedAt, id), ...(project ? { project } : {}) })
   const rows = [of('shop', 'a', '2026-10-20T08:00:00'), of(undefined, 'b', '2026-10-20T07:00:00'), of('shop', 'c', '2026-10-19T08:00:00', '2026-10-20T11:00:00')]
-  const cut = (groups: { label?: string; rows: { agent: AgentMeta }[] }[]) => groups.map(group => [group.label, group.rows.map(r => r.agent.id)])
+  const cut = (groups: { label?: string; rows: { agent: SessionRow }[] }[]) => groups.map(group => [group.label, group.rows.map(r => r.agent.id)])
 
   test('by nothing it is one list, with no line', () => {
     expect(cut(groupRuns(rows, 'none', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])
   })
 
   test('by state, what waits on the person stands over what works, and that over what is done, each in the order; runs all alike are one list', () => {
-    const standing = (id: string, status: AgentMeta['status']) => ({ agent: { ...row(id, '2026-10-20T08:00:00', '2026-10-20T08:00:00', id).agent, status } })
+    const standing = (id: string, status: SessionRow['status']) => ({ agent: { ...row(id, '2026-10-20T08:00:00', '2026-10-20T08:00:00', id).agent, status } })
     const mixed = [standing('a', 'done'), standing('b', 'running'), standing('c', 'failed'), standing('d', 'waiting'), standing('e', 'running'), { ...standing('f', 'done'), need: { words: 'Needs merge' } as WaitingItem }]
     expect(cut(groupRuns(mixed, 'state', 'name', now))).toEqual([['Waiting', ['d', 'f']], ['Working', ['b', 'e']], ['Done', ['a', 'c']]])
     expect(cut(groupRuns(rows, 'state', 'created', now))).toEqual([[undefined, ['a', 'b', 'c']]])

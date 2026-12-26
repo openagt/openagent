@@ -4,29 +4,27 @@ import { Dialog as BaseDialog } from '@base-ui/react/dialog'
 import { Autocomplete } from '@base-ui/react/autocomplete'
 import { Blocks, Cloud, FolderGit2, LayoutDashboard, Search, Settings, X } from 'lucide-react'
 import { spellingOfRemote, typedRepository } from '@openagt/hooks/repository-address'
-import type { AgentMeta, FoundAgent, ProjectSummary, Waiting } from '../../src/index.js'
+import type { UiJumpPlace, UiJumpSession } from '@openagt/hooks/ui'
+import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { ModuleHostContext, moduleHost, type UiWhereRepo } from '../module/index.js'
 import { useOptionsAt } from './Places.js'
 import { ProjectMark } from './ProjectMark.js'
 import { HostServicesContext, INERT_HOST_SERVICES } from '../lib/host-services.js'
-import { onAllAgents } from '../rpc/reads.js'
 import type { Route } from '../lib/route.js'
 import { foundParts, jumpGroups, projectHotkeys, type JumpRow } from '../lib/jump.js'
-import { agentLabel } from '../lib/agent-label.js'
 import { inPlace } from '../lib/in-place.js'
 import { pressed, shortcutKeys, useShortcut } from '../lib/shortcut.js'
 import { useProjectLabel } from '../lib/project-labels.js'
 import { cn } from '../lib/utils.js'
 import { RunMark } from './RunMark.js'
-import { runPrs } from '../lib/pr-marks.js'
-import { needState, runState } from '../lib/run-words.js'
+import { needState } from '../lib/run-words.js'
 import { KeyCaps } from './ShortcutList.js'
 import { BACKDROP_CLASS } from './ui/dialog.js'
 import { buttonVariants } from './ui/button.js'
 import { Facts } from './ui/panel.js'
-import { JumpDetails, type JumpAbout } from './JumpDetails.js'
+import { JumpDetails, jumpState, type JumpAbout } from './JumpDetails.js'
 import { useSettingsEntries, type Entry as SettingsEntry } from './SettingsPage.js'
 import { isMobileScreen } from '../lib/use-mobile.js'
 
@@ -34,7 +32,7 @@ import { isMobileScreen } from '../lib/use-mobile.js'
 // project or the repo meant. The recent sessions and the projects have short keys (#2628): `0`
 // and Enter is the newest session, `v` and Enter the project vike, and so are the letters on its mark
 // in the rail, `vi` (#2782). What this page has read already
-// is searched in the frame of the key; every run of every project and every repo are read as it
+// is searched in the frame of the key; the modules' sessions and places, and every repo, are read again as it
 // opens, and what those reads add comes in under what is shown, so no row moves under a press. A
 // row goes somewhere, a link with its address, but for a repo that is no project: it offers to add it.
 // A repository's address pasted (or a page's of it, #2684) finds its repo; one no row has is offered to be added.
@@ -92,6 +90,11 @@ export function openJump(): void {
 
 const runKey = (projectId: string, agentId: string): string => `${projectId}/${agentId}`
 
+const sessionKeyOf = ({ projectId, session }: UiJumpSession): string => runKey(projectId, session)
+
+/** One of the modules' `jump.places`, by what tells it from the others. */
+const finderKey = (finder: { package: string; id: string }): string => `${finder.package}/${finder.id}`
+
 /** The runs last opened, and the newest after them, that the jump lists before anything is typed: keyed `0` to `4`. */
 const RECENT_SHOWN = 5
 
@@ -122,11 +125,9 @@ function beside(list: HTMLElement, dir: -1 | 1): HTMLElement | undefined {
   return rows.reduce((best, row) => (Math.abs(middle(row) - at) < Math.abs(middle(best) - at) ? row : best))
 }
 
-export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefOf, go }: {
+export function JumpPalette({ waiting, pages, projects, scope, here, hrefOf, go }: {
   /** What waits on the person, in its order. */
   waiting: readonly Waiting[]
-  /** The runs this page has read: the picked project's and every project's newest, newest first. */
-  runs: readonly { projectId: string; projectName: string; agent: AgentMeta }[]
   /** The pages of the dashboard and its modules that the sidebar lists, with the icon it gives each. */
   pages: readonly { segment: string; label: string; icon?: ComponentType<{ className?: string; 'aria-hidden'?: boolean }> | undefined }[]
   projects: readonly ProjectSummary[]
@@ -158,59 +159,41 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     if (hereKey !== null) keepOpened(hereKey)
   }, [hereKey])
 
-  // Every run of every project, read at each opening; the last read is kept for the next.
-  // `before`: the runs the read before it had, which stay among the rest when it comes.
-  const [read, setRead] = useState<{ runs: FoundAgent[]; for: string; before: ReadonlySet<string> } | null>(null)
-  const typed = useRef(query)
-  typed.current = query
-  useEffect(() => {
-    if (!open) return
-    let shown = true
-    onAllAgents().then(
-      all => shown && setRead(last => ({ runs: all, for: typed.current, before: new Set(last?.runs.map(run => runKey(run.projectId, run.agent.id))) })),
-      () => {},
-    )
-    return () => {
-      shown = false
-    }
-  }, [open])
-
-  // What the modules find besides (`jump.places`: a project's tickets), read at each opening, in
-  // the picked project or every project each module is on in.
+  // What the modules find (`jump.places`: the sessions, a project's tickets), in every project each is on in: read as the page comes
+  // up, so the first opening has it at once, and again at each opening, the last read standing in meanwhile. Each module's is shown as it comes.
+  // `for`: what was typed as it came. `before`: the sessions the read before it had, which stay among the rest when it comes.
   const services = useContext(HostServicesContext) ?? INERT_HOST_SERVICES
   const mounted = useMountedModules()
   const finders = mounted.options['jump.places']
-  const [found, setFound] = useState<{ label: string; places: Place[] }[]>([])
+  const [read, setRead] = useState<ReadonlyMap<string, { places: UiJumpPlace[]; sessions: UiJumpSession[]; for: string; before: ReadonlySet<string> }>>(new Map())
+  const typed = useRef(query)
+  typed.current = query
+  const readOnce = useRef<unknown>(null)
   useEffect(() => {
-    if (!open) return
+    if (!open && readOnce.current === finders) return
+    readOnce.current = finders
     let shown = true
-    void Promise.all(
-      finders.map(async finder => {
-        const inProjects = scope !== null ? (finder.projects.includes(scope) ? [scope] : []) : finder.projects
-        if (inProjects.length === 0) return { label: finder.label, places: [] }
-        // Marked as the sidebar marks the module's page.
-        const icon = mounted.views['app.page'].find(view => view.package === finder.package)?.icon ?? Blocks
-        const places = await finder.list(moduleHost({ ...services, package: finder.package }), inProjects).catch(() => [])
-        return {
-          label: finder.label,
-          places: places.map((place): Place => ({
-            key: `${finder.package}:${place.projectId}:${place.id}`,
-            mark: iconMark(icon),
-            name: place.name,
-            ...(place.also !== undefined ? { also: place.also } : {}),
-            meta: [scope === null ? label(place.projectId, projects.find(project => project.id === place.projectId)?.name ?? '') : undefined],
-            about: { kind: 'place', name: place.name, within: finder.label, project: { id: place.projectId, name: label(place.projectId, projects.find(project => project.id === place.projectId)?.name ?? '') }, icon },
-            to: { projectId: null, agentId: null, page: place.page, ...(place.path?.length ? { pagePath: place.path } : {}), scope: place.projectId },
-          })),
-        }
-      }),
-    ).then(read => shown && setFound(read))
+    for (const finder of finders) {
+      const inProjects = [...finder.projects, ...(finder.sessions ? [SESSIONS_ID] : [])]
+      if (inProjects.length === 0) continue
+      finder.list(moduleHost({ ...services, package: finder.package }), inProjects).then(
+        all => {
+          if (!shown) return
+          const key = finderKey(finder)
+          const sessions = all.flatMap(one => ('session' in one ? [one] : []))
+          const places = all.flatMap(one => ('session' in one ? [] : [one]))
+          setRead(last => new Map(last).set(key, { places, sessions, for: typed.current, before: new Set(last.get(key)?.sessions.map(sessionKeyOf)) }))
+        },
+        () => {},
+      )
+    }
     return () => {
       shown = false
     }
-    // `label` and `projects` name what is read; a new read is for a new opening.
+    // The services are read as a call is made: a new read is for an opening, or other modules.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, finders, scope, services, mounted.views])
+  }, [open, finders])
+  const every = useMemo(() => finders.flatMap(finder => read.get(finderKey(finder))?.sessions ?? []), [finders, read])
 
   // Every repo the modules offer (`composer.where`: this computer's, a module's accounts'), read at
   // each opening, and again shortly while one is still looking: listed last, so what comes in is
@@ -245,21 +228,26 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
   }, [addedAt, projects, go])
 
   const label = useProjectLabel()
+  const projectOf = (id: string) => {
+    const project = projects.find(one => one.id === id)
+    return { project, name: label(id, project?.name ?? '') }
+  }
   const settings = useSettingsEntries()
   const scopeProject = scope !== null ? projects.find(project => project.id === scope) : undefined
-  const runPlace = (projectId: string, projectName: string, agent: FoundAgent['agent']): Place => {
-    const pr = agent.pr && `#${agent.pr.number}`
-    const waits = waiting.find(item => item.projectId === projectId && item.run === agent.id)
+  const sessionPlace = (session: UiJumpSession): Place => {
+    const { projectId, name, branch, pr, asked } = session
+    const number = pr && `#${pr.number}`
+    const waits = waiting.find(item => item.projectId === projectId && item.run === session.session)
     return {
-      key: runKey(projectId, agent.id),
+      key: sessionKeyOf(session),
       // As every list says it.
-      mark: <RunMark status={runState({ ...agent, prs: runPrs(agent) }, waits).state} />,
-      name: agentLabel(agent),
+      mark: <RunMark status={jumpState(session, waits).state} />,
+      name,
       // Found by what it was started with too: the words of its first prompt.
-      also: [agent.branch, pr, agent.prTitle, agent.intent].filter((text): text is string => text !== undefined),
-      meta: [scope === null && projectName ? label(projectId, projectName) : undefined, pr],
-      about: { kind: 'session', run: { projectId, projectName, agent }, ...(waits ? { waits } : {}) },
-      to: { projectId, agentId: agent.id },
+      also: [branch, number, pr?.title, asked].filter((text): text is string => text !== undefined),
+      meta: [scope === null && projectId !== SESSIONS_ID ? projectOf(projectId).name : undefined, number],
+      about: { kind: 'session', session, ...(waits ? { waits } : {}) },
+      to: { projectId, agentId: session.session },
     }
   }
 
@@ -269,31 +257,34 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
 
   const groups = useMemo(() => {
     if (!open) return []
-    const pageRuns = runs.map(run => runPlace(run.projectId, run.projectName, run.agent))
-    const known = new Map(pageRuns.map(place => [place.key, place]))
+    // The picked project's, with the ones with no project that have a copy of it.
+    const everyRow = every.map(sessionPlace)
+    const listedRows = everyRow.filter((_, at) => scope === null || every[at]!.projectId === scope || every[at]!.under?.includes(scope))
+    const known = new Map(everyRow.map(place => [place.key, place]))
     const waitingRows = waiting.flatMap((item): Place[] => {
       if (item.run === undefined) return []
       const key = runKey(item.projectId, item.run)
       const own = known.get(key)?.about
-      const run: FoundAgent = own?.kind === 'session' ? own.run : { projectId: item.projectId, projectName: item.projectName, agent: { id: item.run, status: needState(item) === 'waiting' ? 'waiting' : 'done', ...(item.title !== undefined ? { title: item.title } : {}), startedAt: item.since ?? '' } }
+      // One no module lists is known by what waits on it alone.
+      const session: UiJumpSession = own?.kind === 'session' ? own.session : { session: item.run, projectId: item.projectId, name: item.title ?? item.words, status: needState(item) === 'waiting' ? 'waiting' : 'done', startedAt: item.since ?? '' }
       return [{
         key,
-        mark: <RunMark status={runState({ ...run.agent, prs: runPrs(run.agent) }, item).state} />,
+        mark: <RunMark status={jumpState(session, item).state} />,
         name: item.title ?? item.words,
         // Found by what the run's own row is found by (its branch, its request), and by what waits.
         also: [...(known.get(key)?.also ?? []), ...(item.detail !== undefined ? [item.detail] : [])],
         meta: [scope === null ? label(item.projectId, item.projectName) : undefined, item.words],
-        about: { kind: 'session', run, waits: item },
+        about: { kind: 'session', session, waits: item },
         to: { projectId: item.projectId, agentId: item.run },
       }]
     })
-    // The runs last opened, then the newest, of the picked project (its sessions with no project too), not the one on the page;
+    // The runs last opened, then the newest, of the picked project, not the one on the page;
     // one that waits on the person drawn as it waits.
-    recentAtOpening.current ??= (() => {
+    if (every.length > 0) recentAtOpening.current ??= (() => {
       const waits = new Map(waitingRows.map(place => [place.key, place]))
-      const ours = (place: Place) => scope === null || place.to?.projectId === scope || place.to?.projectId === SESSIONS_ID
-      const opened = readOpened().flatMap(key => known.get(key) ?? [])
-      const unique = new Map([...opened, ...pageRuns].filter(place => place.key !== hereKey && ours(place)).map(place => [place.key, place]))
+      const ours = new Map(listedRows.map(place => [place.key, place]))
+      const opened = readOpened().flatMap(key => ours.get(key) ?? [])
+      const unique = new Map([...opened, ...listedRows].filter(place => place.key !== hereKey).map(place => [place.key, place]))
       return [...unique.values()].slice(0, RECENT_SHOWN).map((place, at) => ({ ...(waits.get(place.key) ?? place), hotkey: String(at) }))
     })()
     const pageRows: Place[] = [
@@ -363,26 +354,42 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
       pasted === undefined || hasPasted || adder === undefined
         ? []
         : [{ key: `repo:pasted:${pasted.address}`, mark: iconMark(Cloud), name: repoName(spellingOfRemote(pasted.url) ?? pasted.address), also: [pasted.address], meta: ['Add as a project'], about: { kind: 'repo', name: repoName(spellingOfRemote(pasted.url) ?? pasted.address), address: pasted.address, icon: Cloud }, add: { address: query.trim() } }]
-    const readRows = (read?.runs ?? []).filter(run => scope === null || run.projectId === scope).map(run => runPlace(run.projectId, run.projectName, run.agent))
-    // What the read added while this was typed comes under what was shown; typed after it came, it is among the rest.
-    const cameNow = read !== null && read.for === query
-    const added = new Set(cameNow ? readRows.filter(place => !read.before.has(place.key)) : [])
+    // What a read added while this was typed comes under what was shown; typed after it came, it is among the rest.
+    const added = new Set([...read.values()].filter(one => one.for === query).flatMap(one => one.sessions.map(sessionKeyOf).filter(key => !one.before.has(key))))
+    // The pages the modules find, each marked as the sidebar marks its module's page.
+    const found = finders.map(finder => {
+      const icon = mounted.views['app.page'].find(view => view.package === finder.package)?.icon ?? Blocks
+      const places = (read.get(finderKey(finder))?.places ?? []).filter(place => scope === null || place.projectId === scope)
+      const rows = places.map((place): Place => {
+        const { name } = projectOf(place.projectId)
+        return {
+          key: `${finder.package}:${place.projectId}:${place.id}`,
+          mark: iconMark(icon),
+          name: place.name,
+          ...(place.also !== undefined ? { also: place.also } : {}),
+          meta: [scope === null ? name : undefined],
+          about: { kind: 'place', name: place.name, within: finder.label, project: { id: place.projectId, name }, icon },
+          to: { projectId: null, agentId: null, page: place.page, ...(place.path?.length ? { pagePath: place.path } : {}), scope: place.projectId },
+        }
+      })
+      return { label: finder.label, rows, limit: 10, typedOnly: true }
+    })
     return jumpGroups<Place>(
       [
-        { label: RECENT, rows: recentAtOpening.current, limit: RECENT_SHOWN },
+        { label: RECENT, rows: recentAtOpening.current ?? [], limit: RECENT_SHOWN },
         { label: 'Projects', rows: projectRows, limit: 10 },
         { label: 'Waiting on human', rows: waitingRows, limit: 5 },
-        { label: 'Sessions', rows: [...pageRuns, ...readRows.filter(place => !added.has(place))], later: [...added], limit: 20, typedOnly: true },
+        { label: 'Sessions', rows: listedRows.filter(place => !added.has(place.key)), later: listedRows.filter(place => added.has(place.key)), limit: 20, typedOnly: true },
         { label: 'Pages', rows: pageRows, limit: 10 },
         { label: 'Settings', rows: settingsRows, limit: 10, typedOnly: true },
-        ...found.map(module => ({ label: module.label, rows: module.places, limit: 10, typedOnly: true })),
+        ...found,
         { label: 'Repos', rows: [...inProjects, ...toAdd, ...pastedRow], limit: 20 },
       ],
       searched,
     )
-    // The places are drawn from what the props say; `label` and `runPlace` read them too.
+    // The places are drawn from what the props say; `label` and `sessionPlace` read them too.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, query, read, runs, waiting, pages, settings, projects, scope, hereKey, found, repos, adder])
+  }, [open, query, read, every, finders, mounted.views, waiting, pages, settings, projects, scope, hereKey, repos, adder])
   const count = groups.reduce((sum, group) => sum + group.items.length, 0)
   // Two columns beyond a phone, the places' on the left (#2781). The one whose first group is first
   // (a project's key typed puts its group first) comes first in the list, so the highlight starts on
@@ -394,13 +401,6 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     return (first === 'places' ? (['places', 'sessions'] as const) : (['sessions', 'places'] as const)).map(name => ({ name, groups: groups.filter(group => of(group) === name) })).filter(column => column.groups.length > 0)
   }, [groups])
   const ordered = useMemo(() => columns.flatMap(column => column.groups), [columns])
-  // Every run read, for a project's details.
-  const allRuns = useMemo(() => {
-    const byKey = new Map<string, FoundAgent>()
-    for (const run of [...runs, ...(read?.runs ?? [])]) if (!byKey.has(runKey(run.projectId, run.agent.id))) byKey.set(runKey(run.projectId, run.agent.id), run)
-    return [...byKey.values()]
-  }, [runs, read])
-
   // A pick lands on its page, which puts the focus where it puts it; closed without one, the focus is back where it was.
   const picked = useRef(false)
   const marked = useRef<Place | undefined>(undefined)
@@ -445,10 +445,6 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
     for (let step = 0; step < options.length && !to.hasAttribute('data-highlighted'); step++)
       flushSync(() => input.current?.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })))
     for (const [column, top] of scrolls) if (!column.contains(to)) column.scrollTop = top
-  }
-  const projectOf = (id: string) => {
-    const project = projects.find(one => one.id === id)
-    return { project, name: label(id, project?.name ?? '') }
   }
 
   return (
@@ -598,7 +594,7 @@ export function JumpPalette({ waiting, runs, pages, projects, scope, here, hrefO
                 {/* On a wide screen, on the right, what the highlighted row is, on a grey of its own, apart from the lists; a screen reader has it in the row. */}
                 {highlighted !== undefined && count > 0 && (
                   <aside aria-hidden data-details className="hidden w-96 shrink-0 flex-col gap-4 overflow-y-auto border-l border-hairline bg-foreground/4 p-4 xl:flex">
-                    <JumpDetails about={highlighted.about} runs={allRuns} waiting={waiting} projectOf={projectOf} />
+                    <JumpDetails about={highlighted.about} sessions={every} waiting={waiting} projectOf={projectOf} />
                   </aside>
                 )}
               </div>

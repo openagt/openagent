@@ -53,57 +53,8 @@ export interface Overview {
   recent: RecentProject[]
 }
 
-/** One recent session, tagged with the project it belongs to, for the cross-project rail; a session with no project is tagged {@link SESSIONS_ID}, with no name. */
-export interface RecentAgent {
-  projectId: string
-  projectName: string
-  agent: AgentMeta
-}
-
 /** How many recent projects the Overview surfaces. */
 const RECENT_LIMIT = 5
-
-/** A run as the jump finds it (`onAllAgents`): what it is named and found by, and where it is. */
-export interface FoundAgent {
-  projectId: string
-  projectName: string
-  agent: Pick<AgentMeta, 'id' | 'status' | 'title' | 'intent' | 'branch' | 'pr' | 'prTitle' | 'startedAt'>
-}
-
-/** Injectable reader so {@link buildRecentAgents} is unit-testable off disk. */
-export interface RecentAgentsDeps {
-  /** A project's runs: off its folder for one of this computer's, as its computer says them for another's. */
-  agents?: (project: ProjectSummary) => Promise<AgentMeta[]>
-  /** The sessions with no project; none when absent. */
-  sessions?: () => Promise<AgentMeta[]>
-  /** The runs kept past the cut, by id, however old: the pinned ones, and the ones whose work waits on the person. */
-  kept?: readonly string[]
-}
-
-/**
- * Every project's sessions, and the sessions with no project, pooled and sorted by their last prompt, newest first (the first `limit`, every one at work or waiting on an answer, and the `kept` ones), so the shared sidebar (#shared-
- * shell) can show recents on the home/Overview where no single project is selected. Each row carries
- * the project it belongs to, so selecting it jumps into that project's session. Forgiving — a project
- * whose agents cannot be read simply contributes nothing.
- */
-export async function buildRecentAgents(projects: ProjectSummary[], deps: RecentAgentsDeps = {}, limit = Infinity): Promise<RecentAgent[]> {
-  const readAgents = deps.agents ?? contextRuns
-  // Every project at once: each one's read is a git read of its branches too (the rows' marks), and
-  // one after the other the list waited for all of them in turn. Kept in the projects' order, so
-  // the first project to list a run still keeps it below.
-  const [read, sessions] = await Promise.all([Promise.all(projects.map(project => readAgents(project).catch((): AgentMeta[] => []))), (deps.sessions ?? (async () => []))().catch((): AgentMeta[] => [])])
-  const all: RecentAgent[] = [
-    ...projects.flatMap((project, at) => (read[at] ?? []).map(agent => ({ projectId: project.id, projectName: project.name, agent }))),
-    ...sessions.map(agent => ({ projectId: SESSIONS_ID, projectName: '', agent })),
-  ]
-  all.sort((a, b) => b.agent.promptedAt.localeCompare(a.agent.promptedAt))
-  // One row per run (#1648): two checkouts of one repository share their archive, so every run
-  // was listed once per checkout; the first project to list it keeps it.
-  const seen = new Set<string>()
-  const kept = new Set(deps.kept)
-  // Past the cut, however long ago it was prompted, stays a run at work, one waiting on an answer, and a kept one: the lists' Working and Waiting, and the sidebar's Pinned, are read off these rows.
-  return all.filter(row => !seen.has(row.agent.id) && seen.add(row.agent.id)).filter((row, at) => at < limit || row.agent.status === 'running' || row.agent.status === 'waiting' || kept.has(row.agent.id))
-}
 
 /** Injectable readers so {@link buildOverview} is unit-testable off disk. */
 export interface OverviewDeps {

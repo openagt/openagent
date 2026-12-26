@@ -161,7 +161,7 @@ describe('useDaemonHealth', () => {
     render(<Probe />)
     await after(5000 + 10_000)
     // Another call of the page's, answered while the probe waits (a restart has every tab ask everything at once).
-    await act(async () => void (await rpc<() => Promise<unknown>>('onAgents')()))
+    await act(async () => void (await rpc<() => Promise<unknown>>('onRun')()))
     await after(20_000)
     expect(asked[0]!.signal?.aborted).toBe(true)
     expect(screen.getByText('answering')).toBeTruthy()

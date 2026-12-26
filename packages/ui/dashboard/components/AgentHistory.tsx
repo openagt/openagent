@@ -7,7 +7,7 @@ import { inPlace } from '../lib/in-place.js'
 import { formatRoute, type Route } from '../lib/route.js'
 import { NO_PROJECTS, SESSIONS_ID } from '../../src/project-address.js'
 import { cn } from '../lib/utils.js'
-import { SessionsContext, type ColumnSessions, type SessionsRead } from '../lib/sessions.js'
+import { SessionsContext, type SessionsAt } from '../lib/sessions.js'
 import { HostServicesContext, INERT_HOST_SERVICES, useSteadyServices } from '../lib/host-services.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { useProjectLabel } from '../lib/project-labels.js'
@@ -33,8 +33,7 @@ import { HideSidebarButton } from './SidebarToggle.js'
 // the rail vanishing the moment no project is selected. "New" is the permanent home/launcher —
 // selecting it shows the page's question over the Start form (ProjectHome), and it is never consumed by an agent. Below
 // it sit the modules' pages, then the modules' parts (`app.sidebar`: the logs module's list of sessions),
-// given the sessions the shell read, of the project the select at the top names (#1513) or of every
-// project, so the list and the main pane go by one read. `started` seeds an optimistic "starting…"
+// told the project the select at the top names (#1513), or every one, and the session on the page. `started` seeds an optimistic "starting…"
 // row once a start reports its run, until that run's real card lands.
 /** A module's page as the sidebar, the bar of pages and the jump list draw it: by its address word. */
 export interface PageEntry {
@@ -56,6 +55,8 @@ export interface StartedSession {
   projectName?: string | undefined
 }
 
+const NONE_GONE: ReadonlySet<string> = new Set()
+
 export function AgentHistory({
   pageScrolls = false,
   projectId,
@@ -65,7 +66,8 @@ export function AgentHistory({
   onScope = () => {},
   onProjectAdded = () => {},
   homeHref = '/',
-  sessions,
+  gone = NONE_GONE,
+  onDeleted = () => {},
   selectedAgentId,
   notFound = false,
   onOpenSession = () => {},
@@ -104,8 +106,10 @@ export function AgentHistory({
   onProjectAdded?: (projectId: string) => void
   /** The Overview's address, which keeps the picked project. */
   homeHref?: string
-  /** The sessions of the project the column shows, or of every project. */
-  sessions: ColumnSessions
+  /** The sessions deleted on this page, by id, which a list read before still has. */
+  gone?: ReadonlySet<string>
+  /** A session was deleted from its row. */
+  onDeleted?: (projectId: string, agentId: string) => void
   selectedAgentId: string | null
   /** The address names no project, session or page: nothing in the list is the page shown. */
   notFound?: boolean
@@ -172,34 +176,15 @@ export function AgentHistory({
     if (started) setOptimistic(started)
   }, [started?.tick]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The handover: the row this one stands in for has landed once the list holds the run the start
-  // reported — whatever its status.
-  //
-  // Waiting for a run that was not in the list when the start came back was wrong: a start
-  // takes seconds, so the list often held the new run already. It counted as an old run, the
-  // stand-in never handed over, and it showed again beside the run's own row once that stopped
-  // running, until the deadline below swept it.
-  //
-  // Watching `running` alone was too narrow. The agents list polls every 2s, so a session that starts
-  // and finishes inside one interval is never once observed running, and the stand-in had nothing to
-  // hand over to: it sat beside the finished session's own row, claiming a second session was
-  // starting, until the deadline below swept it. That was hard to hit while a broken agent hung as
-  // `running` forever; it stopped being hard once such agents began failing in milliseconds.
-  //
-  // And it was too wide: any run at work counted as the one started. With another agent working,
-  // which is the usual day, a start had no row at all until its own landed seconds later, and the
-  // page it opened had nothing marked in the list.
-  const landed = optimistic !== null && sessions.sessions.some(({ agent }) => agent.id === optimistic.id)
-  useEffect(() => {
-    if (landed) setOptimistic(null)
-  }, [landed])
+  // Its list lets go of it once it holds the run the start reported, whatever its status: a run
+  // may be listed before its start comes back, and may end between two reads.
   useEffect(() => {
     setOptimistic(null)
   }, [scope])
   // A start that never produces an agent at all has nothing to hand over to either, so without a
   // deadline the row said "starting…" forever (#948). The Start form surfaces the actual error;
-  // this just stops the rail pretending. Still the backstop, not the usual path: `landed` above
-  // retires the row as soon as the real one exists.
+  // this just stops the rail pretending. Still the backstop, not the usual path: the list
+  // drops the row as soon as the real one exists.
   useEffect(() => {
     if (optimistic === null) return
     const timer = setTimeout(() => setOptimistic(null), 20_000)
@@ -209,13 +194,13 @@ export function AgentHistory({
   // The modules' parts under the pages (`app.sidebar`, the logs module's list of sessions): where they are on in the project shown, or, with every one shown, in any.
   const { loaded: modulesLoaded } = useMountedModules()
   const parts = useViewsAt('app.sidebar', scope ?? undefined)
-  const listed: SessionsRead = {
-    ...sessions,
+  const listed: SessionsAt = {
+    projectId: scope,
+    gone,
+    deleted: onDeleted,
     open: projectId !== null && selectedAgentId !== null ? { projectId, agentId: selectedAgentId } : null,
-    // `landed` is checked here as well as in its effect so the stand-in and the real row are never
-    // painted together for a frame while the effect is still queued.
     starting:
-      optimistic !== null && !landed
+      optimistic !== null && !gone.has(optimistic.id)
         ? { projectId: optimistic.projectId, agentId: optimistic.id, intent: optimistic.intent, ...(optimistic.projectName !== undefined ? { projectName: optimistic.projectName } : {}), open: optimistic.id === selectedAgentId }
         : null,
   }
@@ -401,8 +386,8 @@ export function AgentHistory({
               {/* What stands under the modules' rows waits while they are not known, so nothing moves. */}
               <Slot of={modulePages} shape={null}>
                 {() => (
-                  // The modules that draw the parts are imported after the page's first frame: the list's room is held until then.
-                  <Slot of={{ state: parts.length > 0 || modulesLoaded ? 'fresh' : 'unknown', value: parts }} shape={<ListShape />}>
+                  // The modules that draw the parts are imported after the page's first frame: the list's room is held until then, and until the address's project is known.
+                  <Slot of={{ state: !scopePending && (parts.length > 0 || modulesLoaded) ? 'fresh' : 'unknown', value: parts }} shape={<ListShape />}>
                     {parts => (
                       <SessionsContext.Provider value={listed}>
                         <HostServicesContext.Provider value={partServices}>

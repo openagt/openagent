@@ -8,7 +8,7 @@ import { sessionsHome, type ProjectRef } from '@openagt/hooks'
 import { findRun, runFiles, writeRun } from '../record-store.js'
 import type { RunCard } from '../record.js'
 import { logCardFile } from '../session-log.js'
-import { localHost } from './host.js'
+import { listSessions, localHost } from './host.js'
 import { liveDir } from './live-card.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
 
@@ -144,6 +144,18 @@ test('deleting a run stops what it left running first, and nothing of another ru
       [-500, 'SIGKILL'],
     ])
     assert.equal(await findRun(repo, 'run-y'), undefined)
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a project's sessions as a list reads them: its own, as their records say them; those with no project, asked with none", async () => {
+  const repo = await testRepo()
+  try {
+    await recordRun(repo, '2026-01-01T00-00-00-000Z', 'done')
+    const [session, ...others] = await listSessions(projectAt(repo))
+    assert.deepEqual([session?.id, session?.status, session?.project, others.length], ['2026-01-01T00-00-00-000Z', 'done', 'shop', 0])
+    assert.equal((await listSessions(undefined)).some(({ id }) => id === session!.id), false)
   } finally {
     await removeRepo(repo)
   }

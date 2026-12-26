@@ -1,7 +1,6 @@
 import { memo, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { Ellipsis, FilePen, Folder, GitBranch, Laptop } from 'lucide-react'
 import {
-  HOST_ICON,
   MENU_SURFACE_CLASS,
   MENU_TRIGGER_OPEN_CLASS,
   PR_MARKS,
@@ -23,7 +22,6 @@ import {
   personSaid,
   runState,
   useAgents,
-  useRunHosts,
   type AgentStatus,
   type MenuAt,
   type ModuleHostPerson,
@@ -118,7 +116,6 @@ function DrawnRow({
   saving = false,
   backgroundSince,
   now,
-  host,
   startedOn,
   prs = [],
   need,
@@ -173,8 +170,6 @@ function DrawnRow({
   backgroundSince?: string | undefined
   /** The time it is read at, to the minute, which that wait counts to: given with it alone, so no other row is drawn again each minute. */
   now?: number | undefined
-  /** Runs on a host beside this computer's (`run.host`, #1263, #2394), by its id, a host of its project's: the row gets the host's glyph. */
-  host?: { id: string; projectId: string | null } | undefined
   /** The computer whose daemon started the run, when that is another computer (#1648): a glyph names it. */
   startedOn?: string | undefined
   /** The run's pull requests, each with how it stands when the git host said: glyphs before the age. */
@@ -195,9 +190,6 @@ function DrawnRow({
   codingAccount?: string | undefined
 }) {
   const ran = agentOf(useAgents(), driver)
-  // The host it runs on, by the name its project's module gives it.
-  const hostLabel = useRunHosts(host ? host.projectId : null).find(one => one.id === host?.id)?.label
-  const onHost = host ? `Runs on ${hostLabel ?? 'another host'}` : undefined
   const titleText = naming ? '' : intent || 'New agent session'
   // A name that comes to a row that waited for it comes in as a new session's does.
   const waitedForName = useRef(false)
@@ -215,7 +207,7 @@ function DrawnRow({
   const agentSaid = ran ? [ran.label, ...(model ? [model] : [])].join(' · ') : undefined
   // Everything about the run in one sentence, the row's name for a reader that cannot see its
   // marks or point at it: the word, where the run is and when it started, whose it is, which
-  // coding agent ran it, and the computer or host it ran on.
+  // coding agent ran it, and the computer it ran on.
   const said = [
     word,
     ...(project ? [project] : []),
@@ -223,7 +215,6 @@ function DrawnRow({
     ...(personWords ? [personWords] : []),
     ...(ran ? [ran.label] : []),
     ...(startedOn ? [`started on ${startedOn}`] : []),
-    ...(host ? [`runs on ${hostLabel ?? 'another host'}`] : []),
     ...(prSaid ? [prSaid] : []),
     ...(left ? [left.said] : []),
   ].join(' · ')
@@ -239,7 +230,6 @@ function DrawnRow({
     }),
     ...(left ? [{ fact: 'Work', said: left.said, node: <left.Icon className="size-3 shrink-0" aria-hidden /> }] : []),
     ...(startedOn ? [{ fact: 'Started on', said: startedOn, node: <Laptop className="size-3 shrink-0" aria-hidden /> }] : []),
-    ...(host ? [{ fact: 'Runs on', said: hostLabel ?? 'another host', node: <HOST_ICON className="size-3 shrink-0" aria-hidden /> }] : []),
   ]
   // The ⋯ takes the place of what is at the row's end, which keeps its room, so the name stays cut where it was.
   const hidden = menu && cn(ROW_MENU_SHOWN.end, active && 'pointer-coarse:invisible', menu.open && 'invisible')
@@ -256,7 +246,7 @@ function DrawnRow({
         {naming ? <span aria-hidden className="block h-3.5 w-2/3 animate-pulse rounded-sm bg-muted-foreground/20" /> : <RevealedTitle text={titleText} start={standIn || waitedForName.current} />}
       </span>
       {/* Just before its age: what is unusual about where the run is, one small glyph (another
-          computer, a host; rare, so the row stays a mark and a name nearly always), then its pull
+          computer; rare, so the row stays a mark and a name nearly always), then its pull
           requests and the work it left on the machine. */}
       {/* With its age, in one box set to the right and at least as wide as the age's own: the
           ages still end on one x down the list, and the marks stand 4 from the age's word, not
@@ -265,11 +255,6 @@ function DrawnRow({
           {startedOn && (
             <RowMark said={`Started on ${startedOn}`}>
               <Laptop className="size-3 text-muted-foreground" />
-            </RowMark>
-          )}
-          {onHost && (
-            <RowMark said={onHost}>
-              <HOST_ICON className="size-3 text-muted-foreground" />
             </RowMark>
           )}
           {prSaid && prs.some(pr => pr.state) && (
