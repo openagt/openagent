@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { unlistedOf, claimState, heldBack, holderAgent, hotLane, isHighPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'
+import { unlistedOf, claimState, heldBack, holderAgent, hotLane, isHighPriority, linkPriority, namesOf, planAgentFor, planBody, planLink, planPath, planTicketPrompt, routeOf, RUN_NAME_MAX, ticketLink, ticketRunName, workAgentFor, workOnTicketPrompt } from './module.js'
 
 const FILE = '2026-08-30_login-page.md'
 
@@ -51,10 +51,15 @@ test('routeOf reads the list, a new ticket, a ticket, its plan, and nothing else
   assert.deepEqual(routeOf('p1', ['new', 'plan']), { view: 'unknown' })
 })
 
-test('a ticket as a link points at its file at its own priority; a plan ask points nowhere', () => {
-  assert.deepEqual(ticketLink({ file: FILE, title: 'Login page', priority: '8' }), { text: 'Login page', href: `tickets/${FILE}`, priority: 8 })
-  assert.deepEqual(ticketLink({ file: FILE, title: 'Login page' }), { text: 'Login page', href: `tickets/${FILE}`, priority: 5 })
-  assert.deepEqual(planLink({ file: FILE, title: 'Login page', priority: '0' }), { text: planTicketPrompt(FILE), priority: 0 })
+test('a ticket as a link points at its file; a plan ask points nowhere; each is queued at its ticket\'s own priority, a link to anything else at none', () => {
+  const login = { file: FILE, title: 'Login page', priority: '8' }
+  assert.deepEqual(ticketLink(login), { text: 'Login page', href: `tickets/${FILE}` })
+  assert.deepEqual(planLink(login), { text: planTicketPrompt(FILE) })
+  const tickets = [{ file: '2026-08-02_other.md', title: 'Login page', priority: '2' }, login]
+  assert.equal(linkPriority(ticketLink(login), tickets), 8)
+  assert.equal(linkPriority(planLink(login), tickets), 8)
+  assert.equal(linkPriority(ticketLink(login), [{ file: FILE, title: 'Renamed since' }]), 5)
+  assert.equal(linkPriority({ text: 'Login page' }, tickets), undefined)
 })
 
 test('heldBack: a PR: line is in review, a Waiting: line is waiting, in review first when both; anything else is free to work', () => {

@@ -21,7 +21,7 @@ import { ModuleHostContext, type LiveConnection, type ModuleCallResult, type Mod
 // it. A service the host gains is faked here once, instead of in every module's tests.
 
 export type { MountedModules }
-export type { MountedAction, MountedView } from '../lib/use-modules.js'
+export type { MountedAction, MountedOption, MountedView } from '../lib/use-modules.js'
 
 /** The host with every service a spy, so a test reads what was asked of it: `host.openPage.mock.calls`. */
 export type FakeHost = { [K in keyof ModuleHost]: ModuleHost[K] extends (...args: infer A) => infer R ? Mock<(...args: A) => R> : ModuleHost[K] }

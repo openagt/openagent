@@ -23,7 +23,7 @@ export function TicketStartActions({
   compact = false,
 }: {
   projectId: string
-  ticket: { file: string; title: string; planned?: boolean | undefined; priority?: string | undefined }
+  ticket: { file: string; title: string; planned?: boolean | undefined }
   /** A start is in flight on this surface. */
   busy: boolean
   /** The prompt whose start is in flight, if any: only that ask's button spins. */
@@ -138,12 +138,12 @@ export function workStart(ticket: { file: string; title: string }): { prompt: st
 }
 
 /** A ticket's next step on the queue: its plan's ask with no plan, the ticket itself with one. */
-function nextAsk(ticket: { file: string; title: string; planned?: boolean | undefined; priority?: string | undefined }) {
+function nextAsk(ticket: { file: string; title: string; planned?: boolean | undefined }) {
   return ticket.planned ? ticketLink(ticket) : planLink(ticket)
 }
 
 /** Whether the module that queues reads a ticket's next step as on the queue already. */
-export function useQueuedAsk(projectId: string, ticket: { file: string; title: string; planned?: boolean | undefined; priority?: string | undefined }): boolean {
+export function useQueuedAsk(projectId: string, ticket: { file: string; title: string; planned?: boolean | undefined }): boolean {
   return useLinkActions([projectId], [{ projectId, links: [nextAsk(ticket)] }]).actions.some(action => action.done)
 }
 

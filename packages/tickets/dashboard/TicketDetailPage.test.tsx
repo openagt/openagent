@@ -141,22 +141,13 @@ describe('TicketDetailPage (#1144)', () => {
     expect((await fact('Uncertainty')).textContent).toBe('0/10')
   })
 
-  test('a planned ticket is handed as a link to the module\'s action, at the priority its own says (#1164/#1774)', async () => {
+  test('a planned ticket is handed as a link to the module\'s action (#1164/#1774)', async () => {
     onTicket.mockResolvedValue(ticket({ planned: true, priority: '8' }))
     addToQueue.mockResolvedValue({ ok: true })
     render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
     await queue('Add to queue: work')
-    // The title as the link, pointing back at the ticket's file, its priority as a number on the
-    // queue's own 0–10 scale.
-    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Do the thing', href: 'tickets/2026-07-20_do-the-thing.md', priority: 8 }] }))
-  })
-
-  test('a ticket with no priority is handed over at 5, the middle of the scale', async () => {
-    onTicket.mockResolvedValue(ticket({ planned: true }))
-    addToQueue.mockResolvedValue({ ok: true })
-    render(<TicketDetailPage projectId="p1" slug="2026-07-20_do-the-thing.md" />)
-    await queue('Add to queue: work')
-    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Do the thing', href: 'tickets/2026-07-20_do-the-thing.md', priority: 5 }] }))
+    // The title as the link, pointing back at the ticket's file.
+    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Do the thing', href: 'tickets/2026-07-20_do-the-thing.md' }] }))
   })
 
   test('a ticket with no plan queues the ask for its plan, not the work', async () => {
@@ -166,7 +157,7 @@ describe('TicketDetailPage (#1144)', () => {
     expect(await screen.findByRole('button', { name: 'Plan now' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Start work' })).toBeNull()
     await queue('Add to queue: plan')
-    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Create tickets/2026-07-20_do-the-thing.plan.md', priority: 8 }] }))
+    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Create tickets/2026-07-20_do-the-thing.plan.md' }] }))
   })
 
   test('a queued ticket says so and cannot be queued twice', async () => {

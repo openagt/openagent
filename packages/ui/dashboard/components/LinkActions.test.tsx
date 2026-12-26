@@ -24,7 +24,7 @@ const mounted = (run: NonNullable<MountedLinkAction['run']>, over: Partial<Mount
 
 const modules = (actions: MountedLinkAction[]): MountedModules => mountedOf({ actions: { 'link.menu': actions } })
 
-const LINK = { text: 'Do the thing', href: 'tickets/t.md', priority: 7 }
+const LINK = { text: 'Do the thing', href: 'tickets/t.md' }
 
 afterEach(() => {
   cleanup()
@@ -76,7 +76,7 @@ describe('LinkActions', () => {
           projects={['p1', 'p2']}
           targets={[
             { projectId: 'p1', links: [LINK, { text: 'Second' }] },
-            { projectId: 'p2', links: [{ text: 'Third', href: 'tickets/c.md', priority: 5 }] },
+            { projectId: 'p2', links: [{ text: 'Third', href: 'tickets/c.md' }] },
           ]}
         />
       </ModulesContext.Provider>,
@@ -86,7 +86,7 @@ describe('LinkActions', () => {
     fireEvent.click(press)
     await waitFor(() => expect(run).toHaveBeenCalledTimes(2))
     expect(run.mock.calls[0]![1]).toEqual({ projectId: 'p1', links: [LINK, { text: 'Second' }] })
-    expect(run.mock.calls[1]![1]).toEqual({ projectId: 'p2', links: [{ text: 'Third', href: 'tickets/c.md', priority: 5 }] })
+    expect(run.mock.calls[1]![1]).toEqual({ projectId: 'p2', links: [{ text: 'Third', href: 'tickets/c.md' }] })
     // The host runs only the module's own package's commands; its act is marked so, and the daemon
     // converges the project's data and re-reads.
     runModuleCommand.mockResolvedValue({ ok: true, output: null })

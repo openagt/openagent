@@ -289,7 +289,7 @@ describe('the tickets list', () => {
     render(<Rows tickets={[ticket({ planned: false, priority: '8' })]} />, mounted)
     await openMenu(await screen.findByRole('button', { name: 'Other ways to plan Do the thing' }))
     fireEvent.click(await screen.findByText('Add to queue'))
-    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: planTicketPrompt('2026-07-20_do-the-thing.md'), priority: 8 }] }))
+    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: planTicketPrompt('2026-07-20_do-the-thing.md') }] }))
     // The row says it is queued, and starts nothing.
     expect(await screen.findByText('Queued')).toBeTruthy()
     expect(host.startRun).not.toHaveBeenCalled()
@@ -298,7 +298,7 @@ describe('the tickets list', () => {
     render(<Rows tickets={[ticket({ planned: true })]} />, mounted)
     await openMenu(await screen.findByRole('button', { name: 'Other ways to work on Do the thing' }))
     fireEvent.click(await screen.findByText('Add to queue'))
-    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Do the thing', href: 'tickets/2026-07-20_do-the-thing.md', priority: 5 }] }))
+    await waitFor(() => expect(addToQueue).toHaveBeenCalledWith(expect.anything(), { projectId: 'p1', links: [{ text: 'Do the thing', href: 'tickets/2026-07-20_do-the-thing.md' }] }))
   })
 
   test('a claimed row still says its plan is queued, and offers no start', async () => {

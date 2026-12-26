@@ -241,33 +241,40 @@ export function unlistedOf(paths: readonly string[], tickets: readonly { file: s
 export interface TicketAsLink {
   text: string
   href?: string
-  priority?: number
 }
 
 /** The fields of a ticket a link is made from. */
 export interface LinkableTicket {
   file: string
   title: string
-  priority?: string | undefined
 }
 
 /**
- * The ticket itself as a link: its title, pointing at its file, at the priority its own
- * `Priority:` earns on the 0–10 scale (5 when it has none or an unreadable one). An action on
- * this link names the ticket, so whatever is written links back.
+ * The ticket itself as a link: its title, pointing at its file. An action on this link names the
+ * ticket, so whatever is written links back.
  */
 export function ticketLink(ticket: LinkableTicket): TicketAsLink {
-  return { text: ticket.title, href: `${TICKETS_DIR}/${ticket.file}`, priority: queuePriorityForTicket(ticket.priority) }
+  return { text: ticket.title, href: `${TICKETS_DIR}/${ticket.file}` }
 }
 
 /**
  * The ask for the ticket's plan as a link with no target: the plain sentence `Create
- * tickets/<stem>.plan.md`, at the ticket's priority. Deliberately not a link to the ticket: a
+ * tickets/<stem>.plan.md`. Deliberately not a link to the ticket: a
  * leading link to a ticket reads everywhere as "this ticket is queued for implementation", and a
  * plan ask must not.
  */
 export function planLink(ticket: LinkableTicket): TicketAsLink {
-  return { text: planTicketPrompt(ticket.file), priority: queuePriorityForTicket(ticket.priority) }
+  return { text: planTicketPrompt(ticket.file) }
+}
+
+/**
+ * The priority a link is queued at: what the `Priority:` of the ticket it points at, or whose plan
+ * it asks for, earns on the 0–10 scale (5 when it has none or an unreadable one). None for a link to
+ * anything else.
+ */
+export function linkPriority(link: TicketAsLink, tickets: readonly (LinkableTicket & { priority?: string | undefined })[]): number | undefined {
+  const ticket = tickets.find(ticket => (link.href !== undefined ? ticketLink(ticket).href === link.href : planLink(ticket).text === link.text))
+  return ticket && queuePriorityForTicket(ticket.priority)
 }
 
 /** Why no agent is started on a ticket, nor a plan for it, and no page queues it: closed, in review (a `PR:` line) or waiting (a `Waiting:` line). */
