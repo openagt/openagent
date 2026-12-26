@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { addressOfRemote, originUrl } from '@openagt/hooks'
 import { errorMessage } from '../error-message.js'
-import { READY_MARK, changeUrl, execLogged, short, type Exec, type UpdateChange, type UpdateSource } from './source.js'
+import { READY_MARK, changeUrl, commitUrl, execLogged, short, type Exec, type UpdateChange, type UpdateSource } from './source.js'
 
 /**
  * OpenAgent run from a git checkout of its repository (#2452), rather than installed from npm: the
@@ -219,7 +219,7 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
     const named = await names(commits.map(([id = '']) => id))
     return commits.map(([id = '', title = '', when = ''], index) => {
       const name = named[index]
-      return { id, ...(name !== undefined ? { name } : {}), title, ...(when ? { at: new Date(when).toISOString() } : {}), ...(at !== undefined ? { url: changeUrl(at, id, title) } : {}) }
+      return { id, ...(name !== undefined ? { name } : {}), title, ...(when ? { at: new Date(when).toISOString() } : {}), ...(at !== undefined ? { url: changeUrl(at, id, title), commitUrl: commitUrl(at, id) } : {}) }
     })
   }
   return {
@@ -262,7 +262,7 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
     },
     async page(id) {
       const at = await repo()
-      return at !== undefined && COMMIT.test(id) ? `${at}/commit/${id}` : undefined
+      return at !== undefined && COMMIT.test(id) ? commitUrl(at, id) : undefined
     },
   }
 }

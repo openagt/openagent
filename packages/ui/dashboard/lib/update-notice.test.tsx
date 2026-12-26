@@ -128,7 +128,7 @@ describe('the update notice', () => {
     onAttention.mockResolvedValue({ items: [codex], whole: true })
     const { result, rerender } = renderHook(({ loaded }) => useNotice(false, { ...modules, loaded }), { initialProps: { loaded: true } })
     await waitFor(() => expect(updatesOut(result.current)).toBe(2))
-    expect(result.current.version).toBe('main~3')
+    expect(result.current.version).toBe('0123456 (main~3)')
     expect(result.current.upToDate).toBeUndefined()
 
     // Being made ready, it is still out.
