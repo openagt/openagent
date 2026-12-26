@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { cleanup } from './cleanup.js'
 import type { AppContext } from '@openagt/hooks'
+import { openOwnFolder } from '../run-folders.js'
+import { liveDir } from './live-card.js'
 import agentDriver from './module.js'
 import { acquireRunLock, releaseRunLock, runStderrPath } from './run-lock.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
@@ -13,7 +15,6 @@ import { git, removeRepo, testRepo } from './test-repo.js'
 // in the project or on the remote changes.
 
 const exists = (path: string): Promise<boolean> => stat(path).then(() => true, () => false)
-const excludeOf = (repo: string): Promise<string> => readFile(join(repo, '.git', 'info', 'exclude'), 'utf8').catch(() => '')
 
 /** What a clean-up must leave as it found it: the remote's branches, every local branch, the working tree. */
 async function outside(repo: string): Promise<string> {
@@ -27,16 +28,16 @@ async function ranOnce(repo: string, id: string): Promise<void> {
   await releaseRunLock(repo, id, 10)
 }
 
-test('the runs\' files, the directory and the rule hiding it go; the project and the remote stay as they were', async () => {
+test('the runs\' files, the folders of those no module made one, and the directory go; the project and the remote stay as they were', async () => {
   const repo = await testRepo()
   try {
     const before = await outside(repo)
     await ranOnce(repo, 'r1')
-    assert.match(await excludeOf(repo), /^\/\.agent-runner$/m)
+    await mkdir(liveDir(await openOwnFolder(repo, 'r2')), { recursive: true })
+    assert.equal(await outside(repo), before, 'nothing of it is in what git says')
 
     assert.deepEqual(await cleanup(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
     assert.equal(await exists(join(repo, '.agent-runner')), false)
-    assert.doesNotMatch(await excludeOf(repo), /agent-runner/)
     assert.equal(await outside(repo), before)
 
     assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [] }, 'a second pass finds nothing')
@@ -45,7 +46,7 @@ test('the runs\' files, the directory and the rule hiding it go; the project and
   }
 })
 
-test('the settings file is the person\'s and stays, with the directory and the rule hiding it; a stranger\'s file stays too', async () => {
+test('the settings file is the person\'s and stays, with the directory and what hides it from git; a stranger\'s file stays too', async () => {
   const repo = await testRepo()
   try {
     await ranOnce(repo, 'r1')
@@ -60,10 +61,9 @@ test('the settings file is the person\'s and stays, with the directory and the r
         { path: '.agent-runner/notes.txt', reason: 'not made by agent-runner' },
       ],
     })
-    assert.deepEqual((await readdir(join(repo, '.agent-runner'))).sort(), ['config.yml', 'notes.txt'])
+    assert.deepEqual((await readdir(join(repo, '.agent-runner'))).sort(), ['.gitignore', 'config.yml', 'notes.txt'])
     assert.equal(await readFile(join(repo, '.agent-runner', 'config.yml'), 'utf8'), 'personal:\n  memory: off\n')
-    assert.match(await excludeOf(repo), /^\/\.agent-runner$/m, 'what stays is still hidden from git')
-    assert.equal((await git(['status', '--porcelain'], repo)).trim(), '')
+    assert.equal((await git(['status', '--porcelain'], repo)).trim(), '', 'what stays is still hidden from git')
   } finally {
     await removeRepo(repo)
   }
@@ -105,8 +105,7 @@ test('a project taken off the list with its files: the module removes what the f
   const repo = await testRepo()
   const removed = agentDriver.hooks['app.lifecycle']!.projectRemoved!
   const project = { id: 'repo-1', dir: repo, name: 'repo' }
-  const asked: unknown[] = []
-  const app = { skills: async (...args: unknown[]) => (asked.push(args), []) } as unknown as AppContext
+  const app = {} as AppContext
   try {
     await ranOnce(repo, 'r1')
     assert.equal(await removed(project, app, { files: false }), undefined)
@@ -117,7 +116,6 @@ test('a project taken off the list with its files: the module removes what the f
 
     await releaseRunLock(repo, 'r2', process.pid)
     assert.deepEqual(await removed(project, app, { files: true }), { removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
-    assert.deepEqual(asked, [[{ project }, { every: true }]], "every module's skills are asked, for the rules hiding their links")
   } finally {
     await removeRepo(repo)
   }
@@ -142,14 +140,16 @@ test('a project is not taken off the list while a run\'s process holds its lock 
   }
 })
 
-test('only the tool\'s own kinds of file go from the runs\' directory: a person\'s file there stays, and keeps the directories', async () => {
+test('only the tool\'s own kinds of file go from the runs\' directory: a person\'s file or folder there stays, and keeps the directories', async () => {
   const repo = await testRepo()
   try {
     await ranOnce(repo, 'r1')
     await writeFile(join(repo, '.agent-runner', 'runs', 'notes.txt'), 'mine\n')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/notes.txt', reason: 'not made by agent-runner' }] })
-    assert.deepEqual(await readdir(join(repo, '.agent-runner', 'runs')), ['notes.txt'])
-    assert.match(await excludeOf(repo), /^\/\.agent-runner$/m)
+    await mkdir(join(repo, '.agent-runner', 'runs', 'mine'))
+    const reason = 'not made by agent-runner'
+    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [{ path: '.agent-runner/runs/mine', reason }, { path: '.agent-runner/runs/notes.txt', reason }] })
+    assert.deepEqual((await readdir(join(repo, '.agent-runner', 'runs'))).sort(), ['mine', 'notes.txt'])
+    assert.equal((await git(['status', '--porcelain'], repo)).trim(), '')
   } finally {
     await removeRepo(repo)
   }
@@ -170,23 +170,14 @@ test('a link in the directory\'s place is followed nowhere: what it points at is
   }
 })
 
-test('the rule hiding the directory is the repository\'s: it stays while another checkout holds one, and a rule this pass removed nothing for stays', async () => {
+test('a `.gitignore` of the person\'s own in the directory is kept, by the tool that hides it and by the clean-up', async () => {
   const repo = await testRepo()
   try {
-    // A project the tool never worked in, with the same rule written by hand.
-    await writeFile(join(repo, '.git', 'info', 'exclude'), '/.agent-runner\n')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: [], kept: [] })
-    assert.equal(await excludeOf(repo), '/.agent-runner\n')
-
-    // A second checkout of the same repository, a project of its own, with the person's settings.
-    const other = join(repo, '..', 'other')
-    await git(['worktree', 'add', '-q', '-b', 'other', other], repo)
-    await mkdir(join(other, '.agent-runner'))
-    await writeFile(join(other, '.agent-runner', 'config.yml'), 'personal:\n  memory: off\n')
+    await mkdir(join(repo, '.agent-runner'))
+    await writeFile(join(repo, '.agent-runner', '.gitignore'), 'runs/\n')
     await ranOnce(repo, 'r1')
-    assert.deepEqual(await cleanup(repo), { ok: true, removed: ['.agent-runner/runs', '.agent-runner'], kept: [] })
-    assert.equal(await excludeOf(repo), '/.agent-runner\n', 'the other checkout\'s directory is still hidden')
-    assert.equal((await git(['status', '--porcelain'], other)).trim(), '')
+    assert.deepEqual(await cleanup(repo), { ok: true, removed: ['.agent-runner/runs'], kept: [{ path: '.agent-runner/.gitignore', reason: 'not made by agent-runner' }] })
+    assert.equal(await readFile(join(repo, '.agent-runner', '.gitignore'), 'utf8'), 'runs/\n')
   } finally {
     await removeRepo(repo)
   }

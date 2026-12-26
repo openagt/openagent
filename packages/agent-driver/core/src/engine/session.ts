@@ -2,11 +2,8 @@ import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
 import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachmentsOf, pickedFrom, promptLines, promptOf, takeInbox, type AgentPick } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
-import { watch } from 'node:fs'
-import { join } from 'node:path'
-import { capWords, contextCapOf, sessionsHome, type ContextPick, type DriverModel } from '@openagt/hooks'
-import { addSessionRepos, agentBranchName, errorMessage, foundCopies, sessionFolder, type SessionRepo } from '@openagt/git-branches'
-import { copiesLine } from '@openagt/projects/module'
+import { capWords, contextCapOf, type ContextPick, type DriverModel, type RunRepos, type SessionRepo } from '@openagt/hooks'
+import { errorMessage } from '../error-message.js'
 import { FOR_RESTART, byField, isOpenAgent, type ToldPart, type By, type RunAsking, type RunOutcome, type DriverPromptOptions, type DriverSession, type DriverTurn, type InboxLine, type LogEndStatus, type PromptLine, type Question } from '@openagt/hooks'
 import type { Leg } from './leg.js'
 import { inboxPath } from './live-card.js'
@@ -49,6 +46,9 @@ export const BACKGROUND_WAITS =
 
 /** The plugin whose check finds what a run of the scheduler's is handed, by its package. */
 const SCHEDULER = '@openagt/scheduled-agents'
+
+/** Why a session is given no repos where no module copies them (`run.repos`). */
+export const NO_REPOS = 'no module of this OpenAgent copies repos into a session'
 
 /** The detail a stopped run's record carries. */
 export const STOPPED_DETAIL = 'stopped by a signal to its process'
@@ -116,7 +116,7 @@ export const NO_LEVEL_LINE = 'The earlier sentence on how far to take your work 
  * has to publish, as in a session with no project, or stand beside its checkout of a project.
  */
 export interface Copies {
-  /** Each copy's folder; more are added while the run goes on ({@link runRepos}). */
+  /** Each copy's folder; more are added while the run goes on ({@link sessionRepos}). */
   folders: string[]
   alone: boolean
   /** Whether the agent may bring in projects of the person's itself (`branches add`): each copy it adds is published as far. */
@@ -226,7 +226,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
   }
   if (driverSession?.log) leg.live = driverSession.log
   const naming = nameSession(leg, driverSession, stopped)
-  const repos = runRepos(leg, driverSession, copies)
+  const repos = sessionRepos(leg, driverSession, copies, await leg.here.hooks.repos())
   const level = publishLevel(leg, driverSession, copies, repos, told)
   const context = sessionContext(leg, driverSession)
   const agent = sessionAgent(leg, driverSession)
@@ -459,7 +459,7 @@ function publishLevel(
   leg: Leg,
   session: DriverSession | undefined,
   copies: Copies | undefined,
-  repos: RunRepos,
+  repos: SessionRepos,
   told: Told,
 ): { added(): { added?: string }; take(word: string | undefined): Promise<void>; onInboxLine(line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> } {
   // Said as things stand when it is sent: a message may have changed the level, or given the session more copies. Only
@@ -589,8 +589,8 @@ function sessionAgent(leg: Leg, session: DriverSession | undefined): { changes(l
   }
 }
 
-/** The session's repos as its process goes on ({@link runRepos}). */
-interface RunRepos {
+/** The session's repos as its process goes on ({@link sessionRepos}). */
+interface SessionRepos {
   /** Copy the repos in these folders into the session: the line telling the agent where they are, or why they are not. */
   add(folders: readonly string[]): Promise<string | undefined>
   /** Take in the copies the agent added itself since. */
@@ -606,24 +606,26 @@ interface RunRepos {
  * The session's repos while its process runs: the ones its mark names, more given with a message
  * (a tick in Context), and the copies its agent added with `add`. Each one comes into the mark, and
  * the record says so at once; its folder joins the copies the publish sentence names, and a resume
- * starts with it.
+ * starts with it. `copied` is the module's that copies them (`run.repos`): with none, a session
+ * takes no repos.
  */
-function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies | undefined): RunRepos {
-  const home = sessionsHome()
+function sessionRepos(leg: Leg, session: DriverSession | undefined, copies: Copies | undefined, copied: RunRepos | undefined): SessionRepos {
   let looking = Promise.resolve()
+  const has = (): SessionRepo[] => leg.mark.repos ?? []
   const keep = async (repos: SessionRepo[]): Promise<void> => {
     leg.mark = { ...leg.mark, repos }
-    if (copies) copies.folders = repos.map(repo => join(sessionFolder(home, leg.id), repo.name))
+    if (copies && copied) copies.folders = repos.map(repo => copied.folderOf(leg.id, repo.name))
     await session?.log?.patch({ caller: { runner: leg.mark, repos } })
   }
   return {
     add(folders) {
       const added = looking.then(async () => {
         try {
-          const have = leg.mark.repos ?? []
-          const given = await addSessionRepos(home, leg.id, have, folders, leg.here.git)
-          if (given.repos.length > have.length) await keep(given.repos)
-          return given.made.length > 0 ? copiesLine(given.path, agentBranchName(leg.id), given.made) : undefined
+          if (!copied) throw new Error(NO_REPOS)
+          const have = has()
+          const { repos, told } = await copied.add({ id: leg.id, repos: have }, folders)
+          if (repos.length > have.length) await keep(repos)
+          return told
         } catch (err) {
           return `Context: ${folders.join(', ')} could not be copied into this session: ${errorMessage(err)}`
         }
@@ -632,28 +634,14 @@ function runRepos(leg: Leg, session: DriverSession | undefined, copies: Copies |
       return added
     },
     found,
-    watch() {
-      // A copy appears in the folder whole, under its own name (`openSessionFolder`): a dot-name is one being made, or no copy.
-      const watcher = (() => {
-        try {
-          return watch(sessionFolder(home, leg.id), (_event, name) => {
-            if (typeof name === 'string' && !name.startsWith('.')) void found()
-          })
-        } catch {
-          // No folder yet: a run in a project has one only once it has copies.
-          return undefined
-        }
-      })()
-      watcher?.on('error', () => watcher.close())
-      return () => watcher?.close()
-    },
+    watch: () => copied?.watch(leg.id, () => void found()) ?? (() => {}),
   }
 
   /** The copies found since, taken in one look after another, and after the repos given meanwhile: two at once would each keep the repos as it found them, one of them without the other's. */
   function found(): Promise<void> {
     looking = looking.then(async () => {
-      const have = leg.mark.repos ?? []
-      const more = await foundCopies(home, leg.id, have, leg.here.git).catch(() => [])
+      const have = has()
+      const more = (await copied?.found({ id: leg.id, repos: have }).catch(() => [])) ?? []
       if (more.length > 0) await keep([...have, ...more])
     })
     return looking

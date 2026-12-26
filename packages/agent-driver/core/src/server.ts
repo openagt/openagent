@@ -13,8 +13,6 @@ import { agentDefaults, type AgentDefaults } from './in-force.js'
 import { modelsAccountOf, modelsOf, type AgentModels, type ModelsAccount } from './models.js'
 import { isRunId } from './record.js'
 import { scanProcesses, type SeenProcess } from './leftovers.js'
-import { lowDisks, type LowDisk } from './disk.js'
-import { checkoutsOf } from '@openagt/projects'
 import { leftRunning as leftRunningHere, stopLeft, type LeftRead, type LeftRun, type RunPlace } from './engine/left-running.js'
 import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
@@ -24,9 +22,9 @@ import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates
 // accounts each agent's runs take (what the command's reads answer: the accounts card changes them
 // through the command, as an agent does), how full the account is against its boundary, what each
 // agent needs to run here, and its newer versions; the images a message box keeps for its message;
-// what sessions left running here, and a disk almost full (#2608).
+// what sessions left running here (#2608).
 
-export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
+export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun }
 
 /** A coding agent as the controls under the message box offer it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -187,7 +185,3 @@ export const stopLeftRunning = act(async (host: RpcComputerHost, input: { agentI
   }
 })
 
-/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' checkouts take: `lowDisk`. */
-export const lowDisk = read(async (host: RpcComputerHost, _input: object): Promise<LowDisk[]> =>
-  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { checkouts: checkoutsOf }),
-)

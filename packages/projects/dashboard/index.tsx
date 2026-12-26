@@ -4,14 +4,15 @@
 // project, for another module's menu (`project.add`); "Remove
 // project…" in a project's menu; what fixes "Add your first project" (`app.attention`);
 // Settings › Repos, the folders searched for repos; Settings › Project › General, a project's
-// name, description, logo and repos (`PROJECT_SETTINGS`); and the Overview's Projects card, what
-// each project is and where it lives (#2536). Its reads and writes are its own server part's
+// name, description, logo and repos (`PROJECT_SETTINGS`); the Overview's Projects card, what each
+// project is and where it lives (#2536); and a disk almost full, as a notice there (#2608). Its reads and writes are its own server part's
 // (`../src/server.ts`), this computer's.
 import { useRef } from 'react'
 import { defineUiModule, PROJECT_SETTINGS, useModuleHost } from '@openagt/ui/module'
 import { FolderSearch, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { ADD_PROJECT } from '../src/attention.js'
 import { AddProjectPanel } from './AddProjectPanel.js'
+import { DiskNotice } from './DiskNotice.js'
 import { ProjectInfoCard } from './ProjectInfoCard.js'
 import { AddProjectDialog, ProjectControl, SidebarProject, reposHere } from './ProjectPicker.js'
 import { ProjectSettings } from './ProjectSettings.js'
@@ -41,6 +42,7 @@ export default defineUiModule({
       { place: 'settings.section', id: PROJECT_SETTINGS, title: 'General', icon: SlidersHorizontal, order: 0, project: true, View: ProjectSettings },
       // Right after "Waiting on human" (5, two thirds wide), in the third beside it.
       { place: 'overview.card', id: 'project-info', label: 'Projects', order: 6, width: '1/3', minWidth: '1/4', View: ProjectInfoCard },
+      { place: 'overview.card', notice: true, id: 'low-disk', View: DiskNotice },
     ],
     'ui.action': [
       // Last, and apart: the one item of the project's menu that takes something away.

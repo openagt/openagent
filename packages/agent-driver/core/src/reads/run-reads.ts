@@ -1,28 +1,20 @@
 import { execFile } from 'node:child_process'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isInFolder, listSessionFolders, publishedBranch, sessionFolder, worktreeBranch, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
-import { contextCapOf, worksInFolder, sessionsHomeOf, type CopyPullRequest, type WorksIn, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
+import { contextCapOf, worksInFolder, type CopyPullRequest, type WorksIn, type GitBranchesFacts, type GithubFacts, type PullRequest, type RunAgent, type RunFacts, type RunFeedEvent, type RunFolder, type RunOptions, type RunStatus, type RunSummary, type RunsWanted } from '@openagt/hooks'
 import { isCommitId, isRunId, parseRunCard, startOfId, type AnyDiaryLine, type RunCard } from '../record.js'
 import { findRun, findRuns, keptRuns, readDiary } from '../record-store.js'
 import { logCardFile, logDiaryFile } from '../session-log.js'
 import { liveDir, readLiveDiary } from '../engine/live-card.js'
-import { lasting } from '../engine/records.js'
+import { lasting, originBranch } from '../engine/records.js'
+import { runFolders } from '../run-folders.js'
 import { fromDiaryLine } from './run-events.js'
 import { partialReader, tailAgentEvents, type TailTarget } from './events-tail.js'
 
 // What this computer's host answers of its runs (`RunHost.list`, `RunHost.events`): read off the
-// files agent-driver writes, the live card and diary in a working run's checkout and the run's
+// files agent-driver writes, the live card and diary in a working run's own folder and the run's
 // record in the project's data. A read never writes: a run whose process died is closed by the
 // sweep (`engine/sweep.ts`), not by whoever reads it.
-
-/** A run's own folder while it has one: its checkout of the project, the folder in its place of a run that works in the project's own (git-branches' `in-folder.ts`), or a session's folder. It holds its live record. */
-export interface RunFolder {
-  id: string
-  path: string
-  /** The branch it has out now, for a checkout of the project. */
-  branch?: string
-}
 
 /**
  * A run's card as it stands: its live card's facts over its record's, fact by fact, so a fact only
@@ -37,29 +29,9 @@ export function standing(record: RunCard | undefined, live: RunCard | undefined)
   return { ...record, ...live, ...(pr ? { pr } : {}), caller: { ...record.caller, ...live.caller } }
 }
 
-/**
- * The folders a project's runs work in now: each checkout under its `.branches/`, at the branch it
- * has out while git can read it there, or each session's folder in the sessions home. A checkout
- * git cannot read (its clean-up is removing it) is still its run's folder.
- */
-export async function runFolders(dir: string): Promise<RunFolder[]> {
-  const home = await sessionsHomeOf(dir)
-  if (home !== undefined) return listSessionFolders(home)
-  return Promise.all(
-    (await worktreeDirEntries(dir)).map(async entry => {
-      const branch = await worktreeBranch(entry.path).catch(() => undefined)
-      return { id: entry.agentId, path: entry.path, ...(branch !== undefined ? { branch } : {}) }
-    }),
-  )
-}
-
-/** The run's folder while it is there: see {@link runFolders}. */
+/** The own folder of the run `id` while it has one, which holds its live record: its checkout, or the folder its module keeps in that place (`run.folder`). */
 export async function folderOf(dir: string, id: string): Promise<RunFolder | undefined> {
-  const home = await sessionsHomeOf(dir)
-  const path = home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
-  if (!(await stat(path).then(found => found.isDirectory(), () => false))) return undefined
-  const branch = home !== undefined ? undefined : await worktreeBranch(path).catch(() => undefined)
-  return { id, path, ...(branch !== undefined ? { branch } : {}) }
+  return (await runFolders()).find(dir, id)
 }
 
 /** Where the run of `card` works, as it was started: in the project's own folder, or on a branch of its own. */
@@ -69,28 +41,11 @@ export function workedIn(card: Pick<Partial<RunCard>, 'caller'>): WorksIn {
 }
 
 /**
- * The run's own folder while its work, or its live record, is there: a session's folder, the folder of a
- * run that works in the project's own, or a checkout of the project with a `.git` of its own; without one, git in that folder would read the project's own checkout, and its
- * branch would pass for the run's.
- */
-export async function ownFolder(dir: string, id: string): Promise<RunFolder | undefined> {
-  const folder = await folderOf(dir, id)
-  if (!folder || ((await sessionsHomeOf(dir)) === undefined && !(await isInFolder(dir, id)) && !(await hasGit(folder)))) return undefined
-  return folder
-}
-
-/** Whether a run's folder in a project has a `.git` of its own: one git read its branch in does. */
-async function hasGit(folder: RunFolder): Promise<boolean> {
-  return folder.branch !== undefined || stat(join(folder.path, '.git')).then(() => true, () => false)
-}
-
-/**
  * The folder the work of the run of `card` is in while that is there (`RunSummary.checkout`), `folder` its own:
- * the project's, `dir`, for a run that works there; else its checkout, or its session's folder in the sessions home (`sessions`).
+ * the project's, `dir`, for a run that works there, whether its own is still there or not.
  */
-async function workFolder(dir: string, sessions: boolean, card: RunCard, folder: RunFolder | undefined): Promise<string | undefined> {
-  if (!sessions && workedIn(card) === 'folder') return dir
-  return folder && (sessions || (await hasGit(folder))) ? folder.path : undefined
+function workFolder(dir: string, card: RunCard, folder: RunFolder | undefined): string | undefined {
+  return workedIn(card) === 'folder' ? dir : folder?.work
 }
 
 /** A run's live card, in its folder while it works there; none when it has none, whatever tool wrote it. */
@@ -166,7 +121,8 @@ function runsRead(dir: string, project: string | undefined, ids: readonly string
 
 /** Every run of `dir`, or the ones `ids` names alone. */
 async function readRuns(dir: string, project: string | undefined, ids: readonly string[] | undefined, deps: RunReadsDeps): Promise<RunSummary[]> {
-  const folders = ids ? (await Promise.all(ids.map(id => folderOf(dir, id)))).filter(folder => folder !== undefined) : await runFolders(dir).catch((): RunFolder[] => [])
+  const own = await runFolders()
+  const folders = ids ? (await Promise.all(ids.map(id => own.find(dir, id)))).filter(folder => folder !== undefined) : await own.list(dir).catch((): RunFolder[] => [])
   const [records, agents] = await Promise.all([ids ? findRuns(dir, ids).catch((): Listed[] => []) : keptRuns(dir, folders.map(folder => folder.id)), deps.agents().catch((): RunAgent[] => [])])
   const byId = new Map<string, { card: Listed; folder?: RunFolder }>()
   for (const card of records) if (!otherHosts(card)) byId.set(card.id, { card })
@@ -179,10 +135,7 @@ async function readRuns(dir: string, project: string | undefined, ids: readonly 
   // A run of this computer's that has no record yet is its project's git user's, as its record will be.
   const unkept = (card: Listed): boolean => card.person === undefined && card.caller?.['host'] === deps.here
   const person = runs.some(({ card }) => unkept(card)) ? await gitUserOf(dir) : undefined
-  const sessions = (await sessionsHomeOf(dir)) !== undefined
-  const summaries = await Promise.all(
-    runs.map(async ({ card, folder }) => summaryOf(unkept(card) && person !== undefined ? { ...card, person } : card, { project, branch: folder?.branch, checkout: await workFolder(dir, sessions, card, folder), agents, deps })),
-  )
+  const summaries = runs.map(({ card, folder }) => summaryOf(unkept(card) && person !== undefined ? { ...card, person } : card, { project, branch: folder?.branch, checkout: workFolder(dir, card, folder), agents, deps }))
   return summaries.sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
 }
 
@@ -287,7 +240,7 @@ function summaryOf(card: Listed, at: SummaryAt): RunSummary {
   const github: GithubFacts = account !== undefined ? { account } : {}
   // The branch the run was told to start from, as the options it was started with name it: origin's, by the short name (`origin/develop`).
   const told = isOptions(options) ? options['git-branches']?.base : undefined
-  const published = typeof told === 'string' ? publishedBranch(told) : undefined
+  const published = typeof told === 'string' ? originBranch(told) : undefined
   const base = published !== undefined ? `origin/${published}` : told
   const facts: RunFacts = { ...(Object.keys(branches).length > 0 ? { 'git-branches': branches } : {}), ...(Object.keys(github).length > 0 ? { github } : {}) }
   const sessionId = text(card, 'sessionId')

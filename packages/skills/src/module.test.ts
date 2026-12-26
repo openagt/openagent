@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { CLI_BIN_DIR, nodeGitRunner, createCheckout, HARNESS_SKILL_DIRS, openInFolder } from '@openagt/git-branches'
-import type { ProjectRef } from '@openagt/hooks'
+import type { AppContext, ProjectRef } from '@openagt/hooks'
 import { fakeRun } from '@openagt/hooks/testing'
 import { INSTALLED_SKILLS, PROJECT_SWITCHES } from './installed.js'
 import { skillsModule } from './module.js'
@@ -174,6 +174,33 @@ test("a run in the project's own folder has its skills in a folder of its own, t
     assert.deepEqual([await there(own, '.claude', 'skills', 'tickets'), await there(own, '.agents', 'skills', 'tickets')], [false, true])
     assert.ok(ctx.env['PATH']!.split(delimiter).includes(join(queue, 'bin')))
     assert.deepEqual([await there(repo, '.agents'), await there(repo, '.claude', 'skills', 'queue'), (await git(['status', '--porcelain'], repo)).trim()], [false, false, ''])
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
+test("a project removed with its files has the rules hiding its sessions' skills lifted, every module's; removed without them, it keeps them", async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'skills-removed-')))
+  const repo = join(base, 'repo')
+  try {
+    await mkdir(repo)
+    await git(['init', '-q', '-b', 'main'], repo)
+    await writeFile(join(repo, 'README.md'), 'hi\n')
+    await git(['add', '-A'], repo)
+    await commit(repo, 'init')
+    const queue = { name: 'queue', dir: pathToFileURL(`${await skillPackage(base, 'queue')}/`), command: 'queue' }
+    const project: ProjectRef = { id: 'shop', name: 'shop', dir: repo }
+    const exclude = join(repo, '.git', 'info', 'exclude')
+    await writeFile(exclude, `/mine.txt\n${HARNESS_SKILL_DIRS.map(dir => `/${dir}/queue\n`).join('')}`)
+    const rules = async () => (await readFile(exclude, 'utf8')).trim().split('\n').length
+    const asked: unknown[] = []
+    const app = { skills: async (...args: unknown[]) => (asked.push(args), [queue]) } as unknown as AppContext
+    const removed = skillsModule().hooks['app.lifecycle']!.projectRemoved!
+    await removed(project, app, { files: false })
+    assert.equal(await rules(), 1 + HARNESS_SKILL_DIRS.length)
+    await removed(project, app, { files: true })
+    assert.equal(await readFile(exclude, 'utf8'), '/mine.txt\n', "the person's own rule stays")
+    assert.deepEqual(asked, [[{ project }, { every: true }]])
   } finally {
     await rm(base, { recursive: true, force: true })
   }

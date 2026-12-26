@@ -5,7 +5,7 @@ import { OPENAGENT_DIR } from '@openagt/hooks'
 /** The tool's own directory at the repository root, hidden from git by the tool itself. */
 export const RUNNER_DIR = '.agent-runner'
 
-/** Under the tool's directory: one lock and one stderr file per run. */
+/** Under the tool's directory: one lock and one stderr file per run, and its own folder where no module makes it one (`run-folders.ts`). */
 export const RUNS_DIR = 'runs'
 
 /** The dashboard's directory in a project it knows: made and hidden from git when the project is added. */

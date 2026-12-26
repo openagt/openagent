@@ -1,6 +1,5 @@
 import { join } from 'node:path'
-import { DISTRIBUTION_ENV, distributionItems, packageDirOf, type DistributionEntry, type DistributionPackage, type ModuleDefinition, type PluginInfo, type ProjectRef } from '@openagt/hooks'
-import { projectId } from './project-id.js'
+import { DISTRIBUTION_ENV, distributionItems, packageDirOf, type DistributionEntry, type DistributionPackage, type ModuleDefinition, type PluginInfo, type ProjectRef, projectId } from '@openagt/hooks'
 import { readManifest, type ProjectPackage } from './package-command.js'
 import { distributionHooks, projectRefAt } from './distribution-hooks.js'
 

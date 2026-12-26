@@ -1,9 +1,9 @@
-import { readFile, stat } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { uptime } from 'node:os'
-import { dropInFolder, isInFolder, listSessionFolders, nodeGitRunner, sessionFolder, agentBranchName, reclaimWorktree, SESSION_FOLDER_STAYS, worktreeDirEntries, worktreePath } from '@openagt/git-branches'
-import { sessionsHomeOf, type GitRunner } from '@openagt/hooks'
+import { sessionsHomeOf, type RunFolder, type RunFolders } from '@openagt/hooks'
 import { listRuns, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
+import { runFolders } from '../run-folders.js'
 import { endLiveCard, readLiveCard, readLiveDiary } from './live-card.js'
 import { lockHolder, runStderrPath } from './run-lock.js'
 import { recordBranchGone, recordRun, runnerMark, startOf } from './records.js'
@@ -42,7 +42,8 @@ export interface SweepDeps {
   host: string
   isAlive: (pid: number) => boolean
   now?: () => Date
-  git?: GitRunner
+  /** Where the runs' own folders are; as the handed-down distribution keeps them when absent. */
+  folders?: RunFolders
   logs?: RecordDeps
   log?: (line: string) => void
   /** When this machine booted ({@link machineBooted}): none known when absent, and a run whose process died failed. */
@@ -61,7 +62,7 @@ export interface SweepResult {
 }
 
 export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult> {
-  const git = deps.git ?? nodeGitRunner()
+  const folders = deps.folders ?? (await runFolders())
   const now = deps.now ?? (() => new Date())
   const logs = deps.logs ?? {}
   const result: SweepResult = { recorded: [], reclaimed: [], kept: [] }
@@ -80,17 +81,16 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     }
   }
 
-  const sessions = await sessionsHomeOf(repo)
+  const sessions = (await sessionsHomeOf(repo)) !== undefined
   const recorded = await listRuns(repo, {}, logs)
-  const entries = sessions !== undefined ? (await listSessionFolders(sessions)).map(({ id, path }) => ({ agentId: id, path })) : await worktreeDirEntries(repo).catch(() => [])
 
-  // Checkouts first: the live card is the truth about a run this machine started.
-  for (const entry of entries) {
-    let card = await readLiveCard(entry.path, entry.agentId)
+  // The runs' own folders first: the live card is the truth about a run this machine started.
+  for (const entry of await folders.list(repo).catch((): RunFolder[] => [])) {
+    let card = await readLiveCard(entry.path, entry.id)
     const mark = card && runnerMark(card)
     if (!card || !mark || mark.host !== deps.host) continue
     seen.add(card.id)
-    if (sessions !== undefined && card.status !== 'running' && recorded.some(run => run.id === card!.id && run.status !== 'running')) continue
+    if (sessions && card.status !== 'running' && recorded.some(run => run.id === card!.id && run.status !== 'running')) continue
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
     const wentDown = card.status === 'running' && legBegan(card) < booted
     if (card.status === 'running') card = wentDown ? await endLiveCard(entry.path, card, 'paused', PAUSED_DETAIL, now().toISOString(), { openagent: 'restart' }) : await endLiveCard(entry.path, card, 'failed', DIED_DETAIL, now().toISOString())
@@ -98,39 +98,28 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     // A record that already says this end is not written again: a
     // run that waits for its answer is here at every tick, as is one whose checkout holds work.
     const ended = card
-    if (!recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)) {
+    const saved = recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)
+    if (!saved) {
       const written = await recordRun(repo, card, diary, logs)
       if (written.ok) result.recorded.push({ id: card.id, status: card.status })
       if (written.ok && wentDown) await goOn(card, diary)
     }
-    if (sessions !== undefined) {
-      result.kept.push({ id: card.id, reason: card.status === 'waiting' || card.status === 'paused' ? card.status : SESSION_FOLDER_STAYS })
-      continue
-    }
-    // A run waiting for its answer, or paused while OpenAgent restarted, goes on in its checkout.
+    // A run waiting for its answer, or paused while OpenAgent restarted, goes on in its folder.
     if (card.status === 'waiting' || card.status === 'paused') {
       result.kept.push({ id: card.id, reason: card.status })
       continue
     }
-    // One that worked in the project's folder has no checkout to judge, and what it did there is the person's: its own
-    // folder, with its record saved by now, goes once it has had no message for a while.
-    if (await isInFolder(repo, entry.agentId)) {
-      const saved = recorded.some(run => run.id === ended.id && run.status === ended.status && run.endedAt === ended.endedAt)
-      if (saved && !endedLately(card, now()) && (await dropInFolder(repo, entry.agentId, 'unused'))) result.reclaimed.push(card.id)
-      else result.kept.push({ id: card.id, reason: 'next-message' })
-      continue
-    }
     const pr = card.pr
-    const reclaimed = await reclaimWorktree(repo, entry.path, {
-      birthBranch: agentBranchName(entry.agentId),
+    const reclaimed = await folders.reclaim(repo, entry.id, {
       ...startOf(card),
+      recorded: saved,
+      lately: endedLately(card, now()),
       // The record's request is its branch's: a checkout left on another branch has none to ask about.
-      keepWork: { empty: endedLately(card, now()), merged: async (branch, tip) => pr !== undefined && branch === card.branch && askedNow(repo, card.id, now()) && (deps.requestMerged ?? requestMerged)(repo, branch, pr.number, tip) },
-      git,
+      merged: async (branch, tip) => pr !== undefined && branch === ended.branch && askedNow(repo, ended.id, now()) && (deps.requestMerged ?? requestMerged)(repo, branch, pr.number, tip),
     })
-    if (reclaimed.ok) {
+    if (reclaimed.reclaimed) {
       result.reclaimed.push(card.id)
-      await recordBranchGone(repo, card, diary, reclaimed.branchesDeleted, logs)
+      await recordBranchGone(repo, card, diary, reclaimed.deleted, logs)
     } else result.kept.push({ id: card.id, reason: reclaimed.reason })
   }
 
@@ -140,7 +129,7 @@ export async function sweep(repo: string, deps: SweepDeps): Promise<SweepResult>
     const mark = runnerMark(card)
     if (!mark || mark.host !== deps.host) continue
     if (await lockHolder(repo, card.id, deps.isAlive)) continue
-    if (await checkoutExists(sessions !== undefined ? sessionFolder(sessions, card.id) : worktreePath(repo, card.id))) continue // a checkout with no live card yet: the run is opening it
+    if (await folders.find(repo, card.id)) continue // a folder with no live card yet: the run is opening it
     // `failed` with the last of the stderr its spawn left, else `stopped`: gone, saying nothing.
     const stderr = (await readFile(runStderrPath(repo, card.id), 'utf8').catch(() => '')).trim()
     const status = stderr ? 'failed' : 'stopped'
@@ -193,7 +182,3 @@ function legBegan(card: RunCard): number {
 
 /** The detail of a run whose process died mid-work. */
 const DIED_DETAIL = 'its process died before the run ended'
-
-async function checkoutExists(path: string): Promise<boolean> {
-  return stat(path).then(s => s.isDirectory(), () => false)
-}

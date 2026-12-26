@@ -23,7 +23,6 @@ test('the server part reads with reads and changes with acts; the accounts chang
     goOn: 'act',
     leftRunning: 'read',
     stopLeftRunning: 'act',
-    lowDisk: 'read',
   })
 })
 

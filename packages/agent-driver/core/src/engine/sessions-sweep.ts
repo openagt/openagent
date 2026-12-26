@@ -1,20 +1,18 @@
 import { hostname } from 'node:os'
-import { dropLeftScratches, errorMessage } from '@openagt/git-branches'
 import { sessionsHome, type AppContext } from '@openagt/hooks'
+import { errorMessage } from '../error-message.js'
 import { isPidAlive } from './run-lock.js'
 import { machineBooted, sweep } from './sweep.js'
 import { projectFolders } from './records.js'
 
-// The sessions with no project work in the sessions home, each in a folder of its own
-// (git-branches' session folders). A project's runs are swept by its scheduler; no scheduler runs
-// there, so this module sweeps it itself, as its own background work while the app runs. So it
-// takes the scratch folders whose checkout went while something the session left running used
-// them, once nothing does: any project's session's, as they are all in the sessions home.
+// The sessions with no project work in the sessions home, each in a folder of its own. A project's
+// runs are swept by its scheduler; no scheduler runs there, so this module sweeps it itself, as its
+// own background work while the app runs.
 
 /** How often the sessions home is swept for a session whose process died. */
 const SWEEP_EVERY_MS = 60_000
 
-/** Sweep the sessions home now and every minute after, and the scratch folders waiting to go, until the app stops (`app.lifecycle`'s `started`). */
+/** Sweep the sessions home now and every minute after, until the app stops (`app.lifecycle`'s `started`). */
 export function sweepSessions(app: Pick<AppContext, 'signal' | 'settings'>, log: (line: string) => void = console.log): void {
   const home = sessionsHome()
   // A session's record goes to the projects it has copies of too, as its own process writes it.
@@ -24,8 +22,6 @@ export function sweepSessions(app: Pick<AppContext, 'signal' | 'settings'>, log:
     sweeping = sweeping
       .then(() => sweep(home, { host: hostname(), isAlive: isPidAlive, bootedAt: machineBooted(), log, logs }))
       .catch((err: unknown) => log(`[openagent] the sessions home could not be swept: ${errorMessage(err)}`))
-      .then(() => dropLeftScratches(home))
-      .catch((err: unknown) => log(`[openagent] the scratch folders left in use could not be swept: ${errorMessage(err)}`))
   }
   once()
   const timer = setInterval(once, SWEEP_EVERY_MS)

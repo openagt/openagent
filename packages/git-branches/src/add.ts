@@ -1,20 +1,11 @@
 import { execFile } from 'node:child_process'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { GitRunner } from '@openagt/hooks'
+import type { GitRunner, SessionProject } from '@openagt/hooks'
 import { checkoutRoot, errorMessage, nodeGitRunner } from './git.js'
 import { sessionFolder } from './sessions.js'
 import { agentBranchName } from './branch-names.js'
 import { addSessionRepos, foundCopies } from './session-folder.js'
-
-/**
- * A project the person has, which a session may bring in itself (Auto): its name, as the person
- * knows it, and its folder on this computer.
- */
-export interface SessionProject {
-  name: string
-  dir: string
-}
 
 /** The agent's environment: the projects its session may bring in, as a JSON list of {@link SessionProject}. */
 export const PROJECTS_ENV = 'OPENAGENT_PROJECTS'

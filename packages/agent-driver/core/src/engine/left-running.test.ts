@@ -8,6 +8,7 @@ import { logCardFile, logDiaryFile } from '../session-log.js'
 import type { SeenProcess } from '../leftovers.js'
 import { liveDir } from './live-card.js'
 import { leftRunning, leftTrees, stopLeft, waitingIn } from './left-running.js'
+import './test-repo.js'
 
 // What each session left running, by session: its processes outside its run's own, one row per
 // tree, and what its agent waits on in the background while it works; and the stop of what it left.

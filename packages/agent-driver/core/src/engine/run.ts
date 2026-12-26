@@ -1,6 +1,5 @@
-import { errorMessage, moreRepos, type SessionProject, type SessionRepo } from '@openagt/git-branches'
-import { projectId } from '@openagt/projects'
-import { startingContext, projectNameOf, repositoryAddress, sessionsHome, sessionsHomeOf, type ContextPick, type GitRunner, continuationPrompt, createHooks, type DistributionEntry, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
+import { errorMessage } from '../error-message.js'
+import { startingContext, projectId, projectNameOf, repositoryAddress, sessionsHomeOf, type ContextPick, type GitRunner, continuationPrompt, type DistributionEntry, type Hooks, type RunWithRepos, type ProjectRef, type RunFacts, type PromptLine, type RunInput, type RunOptions as ModuleOptions, type SessionProject, type SessionRepo, type TeamCaller, byField, personOf, type By } from '@openagt/hooks'
 import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
@@ -9,7 +8,7 @@ import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachm
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
-import { detailOf, effortOf, modelOf } from './session.js'
+import { detailOf, effortOf, modelOf, NO_REPOS } from './session.js'
 import { parkForRestart, pausable } from './restart.js'
 
 /**
@@ -46,9 +45,11 @@ import { parkForRestart, pausable } from './restart.js'
  * its pull request going into one (`run --pr-base <branch>`); both are on its record for its whole
  * life.
  *
- * A run started in the sessions home has no project: it works in a folder of its own there
- * (`session-folder.ts`), with no branch, no pull request and nothing to reclaim, and its record is
- * kept with the other sessions' (git-branches' session folders).
+ * A run started in the sessions home has no project: it works in a folder of its own there, with no
+ * branch, no pull request and nothing to reclaim, and its record is kept with the other sessions'.
+ *
+ * Where a run works and what is kept there are the modules' (`run.folder`, `run.repos`): with none
+ * that makes it a folder, its agent works in the one it was started in (`run-folders.ts`).
  */
 
 /** Filesystem-safe, time-ordered id from an ISO start: the shape the dashboard sorts runs by. */
@@ -202,7 +203,7 @@ export async function runCommand(repo: string, opts: RunOptions): Promise<RunOut
         mark,
         card,
       },
-      { modules: opts.modules, facts: {}, ...(opts.branch !== undefined ? { branch: opts.branch } : {}), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
+      { facts: {}, ...(opts.branch !== undefined ? { branch: opts.branch } : {}), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
 }
@@ -340,9 +341,8 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
     // The level its record names, or the one this resume gives it from here on.
     const { publish: recorded, repos: had, ...lasts } = lasting(previous)
     const publish = opts.publish === undefined ? recorded : (opts.publish ?? undefined)
-    // The repos the message gives the session join the ones it has: git-branches copies them as the leg starts, and tells the agent where.
-    const given = opts.repos !== undefined && opts.repos.length > 0 ? await moreRepos(sessionsHome(), opts.id, had ?? [], opts.repos, here.git) : []
-    const repos = [...(had ?? []), ...given]
+    // The repos the message gives the session join the ones it has: the module that copies them does as the leg starts, and tells the agent where.
+    const repos = [...(had ?? []), ...(opts.repos !== undefined && opts.repos.length > 0 ? await namedRepos(here.hooks, { id: opts.id, repos: had ?? [] }, opts.repos) : [])]
     // The person's role as it stands now, and the Context the message gives the session from here on, each over the one its record keeps.
     // The model and the effort it goes on with: the ones its record says it ran on. The ones this resume picks are its first prompt's, taken
     // as a message's are (`session.ts`): checked against its coding agent's models, and kept on its record.
@@ -367,9 +367,16 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         mark,
         card,
       },
-      { modules: opts.modules, resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
+      { resume, facts: recordedFacts(card, previous), ...(opts.profileOptions ? { profile: opts.profileOptions } : {}) },
     )
   })
+}
+
+/** The repos in `folders` as the run `run` is given them, named beside the ones it has. */
+async function namedRepos(hooks: Hooks, run: RunWithRepos, folders: readonly string[]): Promise<SessionRepo[]> {
+  const copied = await hooks.repos()
+  if (!copied) throw new Error(NO_REPOS)
+  return copied.named(folders, run)
 }
 
 /**
@@ -442,9 +449,8 @@ export async function projectOf(dir: string, git: GitRunner): Promise<ProjectRef
   return { id: projectId(dir), name: await projectNameOf(dir, git), dir, ...(remote !== undefined ? { remote } : {}) }
 }
 
-/** What a leg starts from beside what agent-driver's steps share: the run's modules, and what the run brings them. */
+/** What a leg starts from beside what agent-driver's steps share: what the run brings its modules. */
 interface LegStart {
-  modules: readonly DistributionEntry[]
   /** What a resume brings; none for a fresh run. */
   resume?: RunInput
   /** What the run's modules found out on its earlier legs. */
@@ -473,7 +479,7 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
   // OpenAgent stopping to start again pauses the leg (`restart.ts`): its stop, aborted for a restart.
   const unpause = pausable(stop)
   try {
-    const hooks = createHooks(start.modules)
+    const { hooks } = leg.here
     // A run is recorded in the other projects it has copies of too, the ones on this computer's list: a session with no project, or a run of a project.
     leg.here.logs = { projects: projectFolders(async () => hooks.settings), ...leg.here.logs }
     const project = await projectOf(leg.repo, leg.here.git)

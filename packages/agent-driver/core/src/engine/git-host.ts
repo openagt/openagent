@@ -1,22 +1,17 @@
-import { sessionsHomeOf } from '@openagt/hooks'
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type GitAccounts } from '@openagt/hooks'
+import { sessionsHomeOf, type GitAccounts } from '@openagt/hooks'
+import { handedDownHooks } from '../handed-down.js'
 
 /**
  * The account a run works as at the project's git host, asked before the run starts: of the
- * modules of the distribution handed down to this process ({@link DISTRIBUTION_ENV}), the one that
+ * modules of the distribution handed down to this process, the one that
  * answers for the project's repository says (`account.access`' `runAs`). Nothing here names a git
  * host or a module. Inside the run, that module's own step sets the account in the run's
  * environment.
  */
 
-/** The accounts of the distribution as read last, by the file it was read off. */
-let read: { file: string; accounts: Promise<GitAccounts | undefined> } | undefined
-
-/** The handed-down distribution's accounts, read once per distribution; none when none was handed down, or it cannot be read. */
-function handedDownAccounts(env: NodeJS.ProcessEnv = process.env): Promise<GitAccounts | undefined> {
-  const file = env[DISTRIBUTION_ENV] ?? ''
-  if (read?.file !== file) read = { file, accounts: loadHandedDown(env).then(modules => (modules ? createHooks(modules).gitAccounts : undefined)).catch(() => undefined) }
-  return read.accounts
+/** The handed-down distribution's accounts; none when none was handed down, or it cannot be read. */
+function handedDownAccounts(): Promise<GitAccounts | undefined> {
+  return handedDownHooks().then(hooks => hooks?.gitAccounts, () => undefined)
 }
 
 /**

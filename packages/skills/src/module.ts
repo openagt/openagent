@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { HARNESS_SKILL_DIRS, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
+import { HARNESS_SKILL_DIRS, liftSkillRules, linkSkill, linkSkillsInFolder, nodeGitRunner, OWN_SKILL, pathWithCommands, relinkCheckout, sessionCopies, sessionFolder, skillLink, type PackageLink, worktreePath, type SkillLink } from '@openagt/git-branches'
 import { type GitRunner, defineModule, RunOrder, sessionsHome, worksInFolder, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { installedIn, installedInForce, installedSkillsFolder } from './installed.js'
 import { leavingOut } from './left-out.js'
@@ -27,12 +27,22 @@ import { leavingOut } from './left-out.js'
  * Then the skills of the run's copies of other repositories (their own `.claude/skills` and
  * `.agents/skills`), linked beside them the same way, so the agent working on several repos has
  * each repo's skills: a skill of a name already there (the project's own, or a module's) wins.
+ *
+ * A project removed with its files has the rules that hid those links lifted (`app.lifecycle`).
  */
 export function skillsModule(deps: { git?: GitRunner; installed?: string } = {}): ModuleDefinition {
   const git = deps.git ?? nodeGitRunner()
   return defineModule({
     name: 'skills',
-    hooks: { 'run.step': [{ order: RunOrder.SKILLS, name: 'link the skills', run: ctx => linkSkills(ctx, git, deps.installed ?? installedSkillsFolder()) }] },
+    hooks: {
+      'run.step': [{ order: RunOrder.SKILLS, name: 'link the skills', run: ctx => linkSkills(ctx, git, deps.installed ?? installedSkillsFolder()) }],
+      'app.lifecycle': {
+        // A project removed with its files: the rules that hid the links of the skills its sessions got, whichever modules were on for them: every module's.
+        projectRemoved: async (project, app, { files }) => {
+          if (files) await liftSkillRules(project.dir, await Promise.all((await app.skills({ project }, { every: true })).map(skillLink)), git)
+        },
+      },
+    },
   })
 }
 

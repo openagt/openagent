@@ -1,4 +1,4 @@
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/hooks'
 import { createHooks, loadHandedDown, SCHEDULED_COMMANDS, type AutomationLimitArgs, type AutomationRoom, type Hooks, type ScheduledCommands, type Settings, type SwitchedOnBy } from '@openagt/hooks'
 import type { PacePick } from './pace.js'
 

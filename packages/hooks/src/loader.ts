@@ -13,7 +13,7 @@ import type { RunAgent } from './agent.js'
 import type { AutomationLimitArgs, AutomationRoom } from './automation.js'
 import type { AssignedAgents } from './issue.js'
 import type { PullRequestMergedArgs } from './pull-request.js'
-import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
+import type { RunContext, RunFolders, RunHost, RunOptions, RunRepos, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
 
 /** A module, as a distribution lists it. */
@@ -87,6 +87,10 @@ export interface Hooks {
   agents(): Promise<RunAgent[]>
   /** Where runs can run, in a project when one is named; a second host of an id is left out. */
   hosts(project?: ProjectRef): Promise<RunHost[]>
+  /** The runs' own folders: the first module's that keeps them; none where no module does. */
+  folders(): Promise<RunFolders | undefined>
+  /** The repos sessions have beside their projects: the first module's that copies them; none where no module does. */
+  repos(): Promise<RunRepos | undefined>
   /** How git reaches `remote` as an account: the first module with an account for it says. */
   gitAccess(remote: string): Promise<GitAccess | undefined>
   /**
@@ -376,6 +380,8 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       const given = (await onModules(project, undefined, 'run.host')).flatMap(module => (module.hooks['run.host'] ?? []).map(item => ({ module: module.name, item })))
       return firstOfEach(given, host => `a host ${host.id}`, 'run.host')
     },
+    folders: async () => (await onModules(undefined, undefined, 'run.folder'))[0]?.hooks['run.folder'],
+    repos: async () => (await onModules(undefined, undefined, 'run.repos'))[0]?.hooks['run.repos'],
     async routes() {
       const given = (await onModules(undefined, undefined, 'app.route')).flatMap(module => (module.hooks['app.route'] ?? []).map(item => ({ module: module.name, item })))
       return firstOfEach(given, route => `a route at ${route.path}`, 'app.route')

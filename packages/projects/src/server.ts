@@ -1,13 +1,14 @@
 import { mkdir } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { addressOfRemote, anyOwner, repositoryAddress, PROJECTS } from '@openagt/hooks'
+import { addressOfRemote, anyOwner, repositoryAddress, PROJECTS, sessionsHome } from '@openagt/hooks'
 import { act, read, type RpcComputerHost } from '@openagt/hooks/rpc'
 import { describedIn, type ReadDescription } from './about.js'
 import { checkoutsOf, type Checkouts } from './checkouts.js'
 import { addFolder, type AddResult } from './add.js'
 import { browseFolder as browse, expandHome, type Browsed } from './browse-folder.js'
 import { cloneProject, typedAddress } from './clone.js'
+import { lowDisks, type LowDisk } from './disk.js'
 import { picturesFor, type FoundPicture } from './find-picture.js'
 import { addRepoFolder, changeProject, isFolder, REPO_FOLDERS, removeRepoFolder, type ProjectIdentity } from './list.js'
 import { removeListed, type RemoveResult } from './remove.js'
@@ -152,6 +153,11 @@ export const checkouts = read(async (host: RpcComputerHost, { projectIds }: { pr
   const records = (await host.settings.get(PROJECTS)).filter(project => wanted.has(project.id))
   return { checkouts: Object.fromEntries(await Promise.all(records.map(async project => [project.id, await checkoutsOf(project.path)] as const))) }
 })
+
+/** The disks this computer's projects and sessions work on that are almost full, each with the space its projects' checkouts take (#2608). */
+export const lowDisk = read(async (host: RpcComputerHost, _input: object): Promise<LowDisk[]> =>
+  lowDisks([...(await host.projects()).map(project => ({ path: project.dir, name: project.name })), { path: sessionsHome() }], { checkouts: checkoutsOf }),
+)
 
 /** The repos on this computer that are not projects yet. */
 export interface ReposRead {

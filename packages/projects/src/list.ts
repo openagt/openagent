@@ -1,6 +1,6 @@
 import { isAbsolute, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { projectId } from './project-id.js'
+import { projectId } from '@openagt/hooks'
 import {
   defineSetting,
   isProjectColor,

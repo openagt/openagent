@@ -118,7 +118,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     schedule,
     host,
     now,
-    sweep: () => sweep(repo, { host, isAlive: isPidAlive, bootedAt: machineBooted(), now, git, log }),
+    sweep: () => sweep(repo, { host, isAlive: isPidAlive, bootedAt: machineBooted(), now, log }),
     atStart: atStartOf(repo, fetchingAsRunsAccount(repo, git)),
     check: (shell, lastRun, switchedOn) => checkAsRuns(schedule)(repo, shell, checkMs, lastRun, switchedOn),
     stillOn: async command => isSwitchedOn(await readState(repo), command),

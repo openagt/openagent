@@ -1,9 +1,11 @@
 import { resolve } from 'node:path'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV } from './names.js'
 import { Refused, UsageError, inRepo, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
-import { errorMessage, nodeGitRunner, projectRoot, sessionRepos } from '@openagt/git-branches'
-import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, sessionsHomeOf, type GitRunner } from '@openagt/hooks'
+import { CALLER_ENV, DEFAULT_CONTEXT_CAP, LEAST_CONTEXT_CAP, callerFromEnv, sessionsHomeOf } from '@openagt/hooks'
 import { UnknownAgent, agentNames, codingAgents } from '../agents.js'
+import { errorMessage } from '../error-message.js'
+import { handedDownHooks } from '../handed-down.js'
+import { runFolders } from '../run-folders.js'
 import { GIT_ACCOUNT_ENV, detachResume, detachRun, profileLoginFor, readyToRun, resumeProject, runProject, type SpawnedResume } from './runner.js'
 import type { RunOutcome, RunRequest } from './run.js'
 import { anyPick, handedDownSettings, profileNamed, runProfile, sessionPicksNamed } from './profile.js'
@@ -11,6 +13,7 @@ import { hasImage } from '../images.js'
 import { hasFile } from '../files.js'
 import { NO_PUBLISH } from './records.js'
 import { parseWithTexts, readRunLine } from './run-line.js'
+import { NO_REPOS } from './session.js'
 
 /**
  * The command line: JSON on stdout, one line for a person on stderr, and the exit code says how
@@ -72,8 +75,8 @@ export interface CliIo {
   stderr: (line: string) => void
 }
 
-export function runCli(argv: string[], io: CliIo, git: GitRunner = nodeGitRunner()): Promise<number> {
-  return runCommandLine(argv, io, { program: 'agent-runner', usage: USAGE, commands: COMMANDS }, io, git)
+export function runCli(argv: string[], io: CliIo): Promise<number> {
+  return runCommandLine(argv, io, { program: 'agent-runner', usage: USAGE, commands: COMMANDS }, io)
 }
 
 /** `--driver`, refused as a usage error when it names no coding agent of the distribution handed down to this process. */
@@ -84,10 +87,10 @@ async function knownAgent(driver: string | undefined): Promise<void> {
   if (!agents.some(agent => agent.id === driver)) throw new UsageError(`unknown driver "${driver}"; the drivers are ${agentNames(agents)}`)
 }
 
-const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
-  async run(args, io, git) {
+const COMMANDS: Record<string, Command<[CliIo]>> = {
+  async run(args, io) {
     const { positionals, values, publish, noLevel, calledBy, context, images, files, projects } = readRunLine(args)
-    const repo = await project(io.cwd, git)
+    const repo = await project(io.cwd)
     const driver = values.driver
     await knownAgent(driver)
     const missing = (await Promise.all(images.map(async name => ((await hasImage(name)) ? undefined : name)))).find(name => name !== undefined)
@@ -106,10 +109,12 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     // after a tab, the branch of its origin its copy starts from.
     const given = (values.repos ?? '').split('\n').map(line => line.split('\t').map(part => part.trim())).filter(([folder]) => folder)
     const bases = new Map(given.flatMap(([folder, base]) => (base ? [[resolve(folder!), base] as const] : [])))
-    const named = given.length > 0 ? await sessionRepos(given.map(([folder]) => folder!), git).catch((err: unknown) => {
+    const copied = given.length > 0 ? await (await handedDownHooks())?.repos() : undefined
+    if (given.length > 0 && !copied) throw new Refused({ ok: false, reason: 'no-repos' }, NO_REPOS)
+    const named = await copied?.named(given.map(([folder]) => folder!)).catch((err: unknown) => {
       const line = errorMessage(err)
       throw new Refused({ ok: false, reason: 'not-a-repo', detail: line }, line)
-    }) : undefined
+    })
     // Said with no folder, the session has none of the repos its profile gives it.
     const repos = values.repos !== undefined ? (named ?? []).map(repo => (bases.has(repo.from) ? { ...repo, base: bases.get(repo.from)! } : repo)) : undefined
     // The account at the git host picked for this session, by whoever started the run: in the environment ({@link GIT_ACCOUNT_ENV}).
@@ -196,10 +201,10 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
     )
   },
 
-  async check(args, io, git) {
+  async check(args, io) {
     const { values } = parseWithTexts(args, { driver: { type: 'string' } }, 0)
     await knownAgent(values.driver)
-    const repo = await project(io.cwd, git)
+    const repo = await project(io.cwd)
     return { ok: true, ...(await readyToRun(repo, values.driver)) }
   },
 }
@@ -219,11 +224,10 @@ function fromEnvironment<T>(read: () => T): T {
 }
 
 /**
- * The project the working directory belongs to, even from inside a checkout under `.branches/`;
- * or the sessions home, from it or from a session's folder in it: the runs with no project.
+ * The project the working directory belongs to, even from inside a run's checkout of it; or the
+ * sessions home, from it or from a session's folder in it: the runs with no project.
  */
-async function project(cwd: string, git: GitRunner): Promise<string> {
-  const sessions = await sessionsHomeOf(cwd)
-  if (sessions !== undefined) return sessions
-  return inRepo(() => projectRoot(cwd, git))
+async function project(cwd: string): Promise<string> {
+  const folders = await runFolders()
+  return inRepo(() => folders.placeOf(cwd))
 }

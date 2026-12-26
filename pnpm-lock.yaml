@@ -70,28 +70,28 @@ importers:
 
   packages/agent-driver/core:
     dependencies:
-      '@openagt/git-branches':
-        specifier: workspace:*
-        version: link:../../git-branches
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../../hooks
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../../local-data
+      yaml:
+        specifier: ^2.5.0
+        version: 2.9.0
+    devDependencies:
+      '@openagt/git-branches':
+        specifier: workspace:*
+        version: link:../../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../../github
       '@openagt/projects':
         specifier: workspace:*
         version: link:../../projects
       '@openagt/skills':
         specifier: workspace:*
         version: link:../../skills
-      yaml:
-        specifier: ^2.5.0
-        version: 2.9.0
-    devDependencies:
-      '@openagt/github':
-        specifier: workspace:*
-        version: link:../../github
       '@tailwindcss/vite':
         specifier: ^4.0.0
         version: 4.3.2(vite@8.1.4(@types/node@20.19.43)(esbuild@0.28.1)(jiti@2.7.0)(tsx@4.22.4)(yaml@2.9.0))
@@ -359,9 +359,6 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
-      '@openagt/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@openagt/util-chrome':
         specifier: workspace:*
         version: link:../util-chrome
@@ -1281,9 +1278,6 @@ importers:
       '@openagt/local-data':
         specifier: workspace:*
         version: link:../local-data
-      '@openagt/projects':
-        specifier: workspace:*
-        version: link:../projects
     devDependencies:
       '@openagt/ui-renderer-markdown':
         specifier: workspace:*

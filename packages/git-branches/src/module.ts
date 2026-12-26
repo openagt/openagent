@@ -1,7 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { errorMessage, nodeGitRunner } from './git.js'
-import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectLabels, projectNameOf, repositoryAddress, repositoryStamp, runName, type RunSummary, worksInFolder } from '@openagt/hooks'
+import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectLabels, projectNameOf, repositoryAddress, repositoryStamp, runName, type RunSummary, type SessionProject, worksInFolder } from '@openagt/hooks'
 import { publishedBase, agentBranchName, agentIdFromWorktreeDir } from './branch-names.js'
 import { readBranchesAhead, uncommittedNow } from './branch-ahead.js'
 import { checkoutStamp } from './branch-state.js'
@@ -18,9 +18,11 @@ import { unpublishedItems, unpublishedRuns, withCopies, type CopyWork, type Unpu
 import { readHandoff, sessionCopies, workAt } from './handoff.js'
 import { currentBranch, worktreeBranch, worktreeDirEntries, worktreePath, type AddedWorktree } from './worktree.js'
 import { sessionFolder } from './sessions.js'
-import { dropScratch, openScratch } from './scratch.js'
+import { dropLeftScratches, dropScratch, openScratch } from './scratch.js'
+import { runFolders } from './run-folders.js'
+import { runRepos } from './run-repos.js'
 import { keptRead, type Kept } from './kept-read.js'
-import { PROJECTS_ENV, projectsLine, SESSION_ENV, type SessionProject } from './add.js'
+import { PROJECTS_ENV, projectsLine, SESSION_ENV } from './add.js'
 
 /**
  * git-branches, the module (#2394): where a run works, made before anything is linked into it;
@@ -48,14 +50,39 @@ export function gitBranchesModule(deps: GitBranchesDeps = {}): ModuleDefinition 
         { order: RunOrder.RECORD - 20, name: 'read the branch back', run: ctx => readBranch(ctx, git) },
         { order: RunOrder.CLEANUP, name: 'reclaim the checkout', run: ctx => reclaim(ctx, git) },
       ],
+      // The runs' own folders and the repos they are given, for what starts, shows, sweeps and deletes the runs.
+      'run.folder': runFolders(git),
+      'run.repos': runRepos(git),
       'app.attention': (args, app) => attention(args, app, git),
-      // A project taken off the list with its files: the agents' checkouts go, under the reclaim rule.
-      'app.lifecycle': { projectRemoved: (project, _app, { files }) => (files ? cleanup(project.dir, git) : undefined) },
+      'app.lifecycle': {
+        started: sweepScratches,
+        // A project taken off the list with its files: the agents' checkouts go, under the reclaim rule.
+        projectRemoved: (project, _app, { files }) => (files ? cleanup(project.dir, git) : undefined),
+      },
     },
   })
 }
 
 export default gitBranchesModule()
+
+/** How often the scratch folders waiting to go are looked at. */
+const SCRATCHES_EVERY_MS = 60_000
+
+/**
+ * While the app runs, the scratch folders whose checkout went while something their session left
+ * running used them go once nothing does (`scratch.ts`): any project's session's, as they are all
+ * in the sessions home.
+ */
+function sweepScratches(app: Pick<AppContext, 'signal'>): void {
+  let sweeping: Promise<unknown> = Promise.resolve()
+  const once = (): void => {
+    sweeping = sweeping.then(() => dropLeftScratches(sessionsHome())).catch((err: unknown) => console.log(`[openagent] the scratch folders left in use could not be swept: ${errorMessage(err)}`))
+  }
+  once()
+  const timer = setInterval(once, SCRATCHES_EVERY_MS)
+  timer.unref()
+  app.signal.addEventListener('abort', () => clearInterval(timer), { once: true })
+}
 
 /**
  * Where the run works: for a run with no project, a folder of its own in the sessions home, with
@@ -166,6 +193,7 @@ async function tellProjects(ctx: RunContext, git: GitRunner): Promise<void> {
   if (projects.length === 0) return
   ctx.env[PROJECTS_ENV] = JSON.stringify(projects)
   ctx.env[SESSION_ENV] = ctx.id
+  ctx.facts['git-branches'] = { ...ctx.facts['git-branches'], bringsIn: true }
   if (ctx.project || ctx.resume) return
   const offered = projects.filter(project => !(options.repos ?? []).some(repo => repo.from === project.dir))
   if (offered.length > 0) ctx.context.push({ text: projectsLine(offered.map(project => project.name)) })

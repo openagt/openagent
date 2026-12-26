@@ -1,8 +1,7 @@
 import { hostname } from 'node:os'
 import type { AnyDiaryLine, RunCard } from '../record.js'
 import type { RecordDeps } from '../record-store.js'
-import { nodeGitRunner } from '@openagt/git-branches'
-import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, PromptLine, SessionLog, By } from '@openagt/hooks'
+import { createHooks, readGit, type GitRunner, type DistributionEntry, type Hooks, type RunContext, type Driver, type InboxLine, type PromptLine, type SessionLog, type By } from '@openagt/hooks'
 import { isPidAlive } from './run-lock.js'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
@@ -30,6 +29,8 @@ export interface RunDeps {
 
 /** What a run's process works with: {@link RunDeps} as given, else the real ones. */
 export interface RunProcess {
+  /** The hooks of the run's modules. */
+  hooks: Hooks
   host: string
   pid: number
   isAlive: (pid: number) => boolean
@@ -42,10 +43,11 @@ export interface RunProcess {
 export function runProcess(deps: RunDeps): RunProcess {
   const now = deps.now ?? (() => new Date())
   return {
+    hooks: createHooks(deps.modules),
     host: deps.host ?? hostname(),
     pid: deps.pid ?? process.pid,
     isAlive: deps.isAlive ?? isPidAlive,
-    git: deps.git ?? nodeGitRunner(),
+    git: deps.git ?? readGit,
     clock: () => now().toISOString(),
     logs: deps.logs ?? {},
     log: deps.log ?? (() => {}),

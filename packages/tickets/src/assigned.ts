@@ -1,6 +1,5 @@
 import { projectRoot } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, dataScopeAt, type AssignedAgents, type GitRunner, type ProjectRef } from '@openagt/hooks'
-import { projectId } from '@openagt/projects'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, dataScopeAt, type AssignedAgents, type GitRunner, type ProjectRef, projectId } from '@openagt/hooks'
 import { dataDir } from '@openagt/local-data'
 import { holdingRun } from './holding-run.js'
 

@@ -10,7 +10,7 @@ import { defineModule, type ModuleDefinition } from './module.js'
 import { RunOrder } from './order.js'
 import type { ProjectRef } from './project.js'
 import type { RunAgent } from './agent.js'
-import type { RunStep } from './run.js'
+import type { RunFolders, RunRepos, RunStep } from './run.js'
 import { fakeHost, fakeRun, memoryStore } from './testing.js'
 
 // The loader: a distribution checked, its modules' hooks called in order, a plugin's only where it
@@ -695,4 +695,18 @@ test('a project added tells the modules on in it of each plugin on there, as its
   told.length = 0
   await hooks.projectAdded(P3)
   assert.deepEqual(told, ['added p3', 'github-auto-reply in p3'])
+})
+
+test("the runs' folders and the repos they are given are the first module's that keeps them; none where no module does", async () => {
+  const folders = (): RunFolders => ({ placeOf: async folder => folder, find: async () => undefined, list: async () => [], remove: async () => {}, reclaim: async () => ({ reclaimed: true }) })
+  const repos = (): RunRepos => ({ named: async () => [], add: async run => ({ repos: [...run.repos] }), found: async () => [], folderOf: (id, name) => `${id}/${name}`, watch: () => () => {} })
+  const first = defineModule({ name: 'git-branches', hooks: { 'run.folder': folders(), 'run.repos': repos() } })
+  const second = defineModule({ name: 'other-folders', hooks: { 'run.folder': folders(), 'run.repos': repos() } })
+  const hooks = hooksOf([{ module: defineModule({ name: 'github', hooks: {} }) }, { module: first }, { module: second }])
+  assert.equal(await hooks.folders(), first.hooks['run.folder'])
+  assert.equal(await hooks.repos(), first.hooks['run.repos'])
+
+  const none = hooksOf([{ module: defineModule({ name: 'github', hooks: {} }) }])
+  assert.equal(await none.folders(), undefined)
+  assert.equal(await none.repos(), undefined)
 })

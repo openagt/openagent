@@ -1,5 +1,5 @@
 import { projectRoot } from '@openagt/git-branches'
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/hooks'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import type { GitRunner } from '@openagt/hooks'
 

@@ -12,7 +12,7 @@ const LOW: LowDisk = { path: '/home/me/shop', totalBytes: 132 * GB, freeBytes: 9
 
 function shown(disks: LowDisk[]) {
   const callComputer = vi.fn(async (name: string): Promise<ModuleCallResult> => (name === 'lowDisk' ? { ok: true, output: disks } : { ok: false, error: `no ${name}` }))
-  return { callComputer, ...renderWithHost(<DiskNotice projects={[]} />, fakeHost('@openagt/agent-driver', { callComputer })) }
+  return { callComputer, ...renderWithHost(<DiskNotice projects={[]} />, fakeHost('@openagt/projects', { callComputer })) }
 }
 
 afterEach(() => {

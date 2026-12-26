@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createHooks, PROJECTS, RunOrder, type RunContext } from '@openagt/hooks'
 import { fakeApp, memorySettings, memoryStore } from '@openagt/hooks/testing'
-import { copiesLine, projectsModule } from './module.js'
+import { projectsModule } from './module.js'
 import { gitignorePath, openagentGitignore } from './openagent-gitignore.js'
 
 // The module's own steps of a run, its "No project yet", and the folder `openagent` was typed in
@@ -81,7 +81,6 @@ test("the agent is told where the copies of its repos made for this start are, i
     await told(none)
     assert.deepEqual(none.context, [])
   }
-  assert.match(copiesLine('/s', 'agent-x', [...made, { name: 'web', from: '/repos/web' }]), /copies of repos, on the branch agent-x: \/s\/lib \(copied from \/repos\/lib\), \/s\/web \(copied from \/repos\/web\)\. Read and change them there, not in the folders copied from\.$/)
 })
 
 test('"Add your first project" is asked about this computer while the list is empty, and not on a project\'s page', async () => {
