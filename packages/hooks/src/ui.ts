@@ -364,24 +364,6 @@ export interface UiSettingsProps {
   item?: string
 }
 
-/**
- * How far either side of the quota boundary the usage bar's handle reaches, in percentage points
- * (#960): the bound of the line a module puts on the bar, which the bar holds a drag to.
- */
-export const MAX_SPEND_OFFSET = 50
-
-/** What the usage bar's line is given: the bar it is drawn on, for the projects that have the module. */
-export interface UiUsageLineProps {
-  projects: UiProject[]
-  /**
-   * The week's usage bar, with the line at `offset` (percentage points from the quota boundary,
-   * negative before it, within {@link MAX_SPEND_OFFSET}). Its handle moves the line as it is
-   * dragged, and saves where it rests through `onChangeOffset`, saying under the bar why a save
-   * failed: the view draws it, with what it reads of the line.
-   */
-  Bar: ComponentType<{ offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }>
-}
-
 /** What the rail's "Add a project" press is given: what to do with the project it added. */
 export interface UiSidebarProjectProps {
   /** A repo was made a project: show it, by its id. */
@@ -581,8 +563,6 @@ export interface ViewPlaces {
   'composer.control': { entry: { id: string; at: 'project' | 'head' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
-  /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
-  'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
    * The projects' rail's "Add a project" press, at the top of its projects: the repos that could
    * be one, as the launcher offers them, made a project on a pick (the projects module's). The
@@ -620,8 +600,6 @@ export interface UiLink {
   text: string
   /** Where it points: a path in the project's repository (`tickets/2026-01-01_x.md`) or an absolute URL; absent for text that points nowhere. */
   href?: string
-  /** How urgent the page says the work is, 0 (only if capacity) to 10 (critical); absent when it does not say. */
-  priority?: number
 }
 
 /** What an action did: done, with what it did in a few words when the place says it ("Opened PR #12."), or stopped, with the reason. */
@@ -809,6 +787,21 @@ export interface OptionPlaces {
   'chat.references': {
     /** The page of issue or pull request `number` of `project`; none for a project the module does not answer for. */
     issue(project: UiProject, number: number): string | undefined
+  }
+  /**
+   * A line on the bars of the Overview's usage card, with a handle that moves it: the same line on
+   * every account, each on its own week, as many percentage points from the account's pace (how much
+   * of its week is gone by now). The first module's.
+   */
+  'usage.line': {
+    /** What the line marks, as the card says it before where it is: "Automations stop at" ("61% of this account"). */
+    label: string
+    /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
+    read(host: UiHost): Promise<number>
+    /** Move it: asked once the handle rests. */
+    move(host: UiHost, points: number): Promise<UiActionResult>
+    /** How many points either side of the pace the handle goes. */
+    reach: number
   }
   /**
    * What the jump (⌘K, the rail's magnifier) finds of a module's besides the pages and the

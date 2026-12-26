@@ -154,7 +154,7 @@ describe('HotTicketsCard', () => {
     render(answers, {}, mountedOf({ actions: { 'link.menu': [{ place: 'link.menu', id: 'add-to-queue', label: 'Add to queue', doneLabel: 'Queued', run, package: '@x/queue', projects: ['p1'] }] } }))
     fireEvent.click(await screen.findByRole('button', { name: 'Add to queue' }))
     await waitFor(() => expect(run).toHaveBeenCalledTimes(1))
-    expect(run.mock.calls[0]![1]).toEqual({ projectId: 'p1', links: [{ text: 'urgent', href: 'tickets/urgent.md', priority: 8 }] })
+    expect(run.mock.calls[0]![1]).toEqual({ projectId: 'p1', links: [{ text: 'urgent', href: 'tickets/urgent.md' }] })
     expect(await screen.findByRole('button', { name: 'Queued' })).toBeTruthy()
   })
 

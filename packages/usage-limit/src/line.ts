@@ -1,5 +1,7 @@
 import { defineSetting } from '@openagt/hooks'
-import { MAX_SPEND_OFFSET } from '@openagt/hooks/ui'
+
+/** How far either side of an account's quota boundary the line reaches, in percentage points (#960): what the usage card's handle and the Settings entry hold it to. */
+export const MAX_SPEND_OFFSET = 50
 
 /**
  * Where automations stop on every account of this computer, the handle on the Overview's usage
