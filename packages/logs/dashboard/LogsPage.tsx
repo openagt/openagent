@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { ButtonLink, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runPrs, runState, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessions, type AgentMeta, type CodingAgent, type ListedSession } from '@openagt/ui/module'
+import { ButtonLink, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runState, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessionsAt, type CodingAgent } from '@openagt/ui/module'
 import { useEndReached } from './log-shown.js'
 import { sortRuns } from './recents-sort.js'
-import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, type SessionPerson } from './sessions.js'
+import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, useSessionList, type ListedSession, type SessionPerson, type SessionRow } from './sessions.js'
 
 /** How many sessions the page draws at first; as many again as it has each time its end is reached, so a long list, or a rare state's, is there in a few reads. */
 const PAGE = 50
@@ -24,7 +24,7 @@ function chipWord(state: string): string {
 type Standing = ReturnType<typeof runState>
 
 /** The runs in order, cut into the days of their last prompts, each day with what its runs cost together. */
-export function byDay<R extends { agent: AgentMeta }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
+export function byDay<R extends { agent: SessionRow }>(rows: readonly R[], now: Date = new Date()): { day: string; rows: R[]; cost: number }[] {
   const days: { day: string; rows: R[]; cost: number }[] = []
   for (const row of rows) {
     const day = formatDay(row.agent.promptedAt, now)
@@ -40,7 +40,7 @@ export function byDay<R extends { agent: AgentMeta }>(rows: readonly R[], now: D
 const ENDED = ['done', 'stopped', 'failed']
 
 /** How long a run took, from its start to its end; nothing for one not over, nor for one that waits on the person. */
-function took(agent: AgentMeta, standing: Standing): string | undefined {
+function took(agent: SessionRow, standing: Standing): string | undefined {
   return agent.endedAt && ENDED.includes(chipOf(standing)) ? formatDuration(Date.parse(agent.endedAt) - Date.parse(agent.startedAt)) : undefined
 }
 
@@ -50,13 +50,13 @@ function clock(iso: string): string {
 }
 
 /** Whether the run's question waits on the person. */
-const asks = (agent: AgentMeta): boolean => agent.status === 'waiting'
+const asks = (agent: SessionRow): boolean => agent.status === 'waiting'
 
 /** A run's press: Answer where its question waits, else Review. */
-const pressOf = (agent: AgentMeta): string => (asks(agent) ? 'Answer' : 'Review')
+const pressOf = (agent: SessionRow): string => (asks(agent) ? 'Answer' : 'Review')
 
 /** How a run stands, as its row's line opens: its state's word, with how long it took once it is over ("Done in 11m"). */
-function standingSaid(agent: AgentMeta, standing: Standing): string {
+function standingSaid(agent: SessionRow, standing: Standing): string {
   const said = standing.word[0]!.toUpperCase() + standing.word.slice(1)
   const length = took(agent, standing)
   if (length === undefined) return said
@@ -64,7 +64,7 @@ function standingSaid(agent: AgentMeta, standing: Standing): string {
 }
 
 /** The coding agent that ran it and its model, by the names the agent gives them ("Claude Code · Opus 5.5"). */
-function agentSaid(agent: AgentMeta, agents: CodingAgent[]): ReactNode {
+function agentSaid(agent: SessionRow, agents: CodingAgent[]): ReactNode {
   const by = agents.find(option => option.value === agent.driver)
   const model = agent.model && (by?.models.find(option => option.value === agent.model)?.label ?? agent.model)
   return <Facts facts={[by?.label ?? agent.driver, model]} />
@@ -84,17 +84,20 @@ type Row = ListedSession & { standing: Standing; need: ReturnType<ReturnType<typ
 /**
  * The Logs page: the sessions of the sidebar's Log, the project picked's or every one's, with more
  * said of each: the last prompted first, in days, each day with what it cost, the ones the person pinned in
- * their place among them. It draws the sessions the shell read (`useSessions`), and asks for older
- * ones as it is scrolled to its end. A chip shows one state, kept in the query
+ * their place among them. It reads them itself (`useSessionList`), and older ones as it is scrolled
+ * to its end. A chip shows one state, kept in the query
  * (`/logs?status=waiting`). A row opens the run's own page in the dashboard.
  */
 export function LogsPage() {
   const host = useModuleHost()
-  const { projectId: scope, sessions, state, reach, readTo } = useSessions()
+  const { projectId: scope } = useSessionsAt()
+  // The first ones alone are drawn, and older ones read, as the page is scrolled to its end.
+  const [shown, setShown] = useState(PAGE)
+  const { sessions, state, reach } = useSessionList('page', shown)
   const needs = useNeeds()
   const rows: Row[] = sortRuns(sessions, 'prompted').map(session => {
     const need = needs.get(sessionKey(session.projectId, session.agent.id))
-    return { ...session, need, standing: runState({ ...session.agent, prs: runPrs(session.agent) }, need) }
+    return { ...session, need, standing: runState(session.agent, need) }
   })
   const projectsOf = useProjectsOf()
   const personOf = useSessionPeople(sessions, 'logs:people')
@@ -116,15 +119,10 @@ export function LogsPage() {
   const status = counts.some(c => c.value === picked) ? picked : null
   const matching = status === null ? rows : rows.filter(row => chipOf(row.standing) === status)
 
-  // The first ones alone are drawn, and older ones read, as the page is scrolled to its end.
-  const [shown, setShown] = useState(PAGE)
   // The next ones are being read: the end, still in view, asks for no more until they are in.
   const reading = reach < shown
   const older = matching.length > shown || !whole
   const end = useEndReached(shown, older && !(reading && matching.length <= shown), () => setShown(shown * 2))
-  // What the shell reads for this page is let go of as the page is left.
-  useEffect(() => readTo(shown), [shown, scope]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => readTo(0), []) // eslint-disable-line react-hooks/exhaustive-deps
   const days = byDay(matching.slice(0, shown))
 
   const many = scope === null
@@ -133,7 +131,7 @@ export function LogsPage() {
     who: new Set(rows.map(row => (row.agent.scheduled !== undefined ? 'the scheduler' : row.agent.person)).filter(Boolean)).size > 1,
     agent: rows.some(row => row.agent.driver !== undefined || row.agent.model !== undefined),
     // As wide as the most pull requests a row names: the rows' numbers line up.
-    prs: Math.max(0, ...rows.map(row => runPrs(row.agent).length)),
+    prs: Math.max(0, ...rows.map(row => row.agent.prs.length)),
   }
   const agents = useCodingAgents()
   const phone = useIsMobile()
@@ -170,7 +168,7 @@ export function LogsPage() {
                       const { projectId, agent, standing, need } = row
                       const projects = projectsOf(row).map(project => project.label)
                       const name = runName(agent) ?? agent.id
-                      const prs = runPrs(agent)
+                      const { prs } = agent
                       const page = { href: host.agentHref(projectId, agent.id), open: () => host.openAgent(projectId, agent.id) }
                       return (
                         <PanelRow
@@ -257,7 +255,7 @@ export function LogsPage() {
 }
 
 /** Whose run it is; the scheduler's clock for one it started on its own. A very old run names nobody: no mark, and the columns after it stay in line with the others. */
-function RunPerson({ agent, person }: { agent: AgentMeta; person: SessionPerson | undefined }) {
+function RunPerson({ agent, person }: { agent: SessionRow; person: SessionPerson | undefined }) {
   if (agent.scheduled !== undefined)
     return (
       <span role="img" aria-label={`Scheduler · /${agent.scheduled}`} title={`Scheduler · /${agent.scheduled}`} className="flex shrink-0">

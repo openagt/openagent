@@ -6,7 +6,7 @@ import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../r
 import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, type RunSummary, type RunsWanted, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
 import { dropInFolder, dropScratch, sessionFolder, sessionsHomeOf, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
@@ -352,6 +352,18 @@ export async function handWhileWorking(dir: string, id: string, message: Extract
   // A Send now acts on a turn that runs: with none, it is done.
   if (said !== 'idle') await waitFor(dir, id, said.left.filter(line => line.kind !== 'now' && !(line.kind === 'message' && line.id === message.id)), deps.spawnResume)
   return false
+}
+
+/** What a list of this computer's runs is read with, asked outside its host. */
+const OWN_READS: RunReadsDeps = { host: LOCAL_HOST, here: hostname(), isAlive: isPidAlive, agents: codingAgents }
+
+/**
+ * This computer's sessions in `project`, or with none the sessions with no project, newest first: a
+ * working one as it stands now. What a module that lists sessions reads, in the project of its
+ * choice. Throws where they cannot be read, so "no sessions" is never a guess.
+ */
+export async function listSessions(project: ProjectRef | undefined, wanted: RunsWanted = {}): Promise<RunSummary[]> {
+  return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, OWN_READS))
 }
 
 function placeOf(project: ProjectRef | undefined): string {

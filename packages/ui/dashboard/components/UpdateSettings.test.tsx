@@ -10,7 +10,8 @@ import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 // Check again over how long ago it looked; rows say where
 // updates come from (GitHub main for a git checkout, npm's releases for an install from npm) and
 // "Update automatically", then the latest updates, or those coming in the one out. A commit of main
-// is named by its place under main's newest (`main~3`). The page looks for one as it opens. A tab
+// is named by its place under main's newest (`main~3`), what runs by its hash too
+// (#3182). The page looks for one as it opens. A tab
 // OpenAgent was updated under (#2637) loads the new build at once (#2810). A checkout's owner has it
 // follow another branch of GitHub instead of main, and main again (#2855). To a teammate, the card
 // offers Check again in place of Update now and says who updates (#2859).
@@ -72,7 +73,7 @@ async function line(status: HTMLElement, text: string): Promise<void> {
 /** A moment `hours` ago. */
 const ago = (hours: number): string => new Date(Date.now() - hours * 3600_000).toISOString()
 
-test('a git checkout opened on the latest main: it looks by itself, says it is up to date, main and when it was released, with Check again over how long ago it looked; its rows say GitHub main', async () => {
+test('a git checkout opened on the latest main: it looks by itself, says it is up to date, the commit that runs, main and when it was released, with Check again over how long ago it looked; its rows say GitHub main', async () => {
   let looked = false
   const at = new Date(Date.now() - 20_000).toISOString()
   update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'checkout', running: COMMIT, state: looked ? { step: 'current', at } : { step: 'idle' } }))
@@ -81,11 +82,12 @@ test('a git checkout opened on the latest main: it looks by itself, says it is u
     return update.onOpenAgentUpdate()
   })
   const runs = { id: COMMIT, name: 'main', title: 'A box follows the other tab (#2729)', at: ago(3) }
-  update.onUpdateList.mockResolvedValue({ running: { ...runs, url: `https://github.com/openagt/openagent/commit/${COMMIT}` }, coming: false, changes: [runs] })
+  update.onUpdateList.mockResolvedValue({ running: { ...runs, url: `https://github.com/openagt/openagent/commit/${COMMIT}` }, coming: false, changes: [runs], newest: 'https://github.com/openagt/openagent/commits/main' })
   inTeam({ on: false })
   const status = await card('Up to date')
-  await line(status, 'Currently using main (released 3h ago)')
-  expect(within(status).getByRole('link', { name: 'main' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
+  await line(status, 'Currently using 0123456 (main released 3h ago)')
+  expect(within(status).getByRole('link', { name: '0123456' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
+  expect(within(status).getByRole('link', { name: 'main' }).getAttribute('href')).toBe('https://github.com/openagt/openagent/commits/main')
   const checked = within(status).getByText(/^Checked 2\ds ago$/)
   expect(within(status).getByRole('button', { name: 'Check again' }).compareDocumentPosition(checked) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Update now' })).toBeNull()
@@ -138,10 +140,17 @@ test('while the page looks, the card says so and offers nothing; its line says w
   const runs = { id: COMMIT, name: 'main', at: ago(3) }
   update.onUpdateList.mockResolvedValue({ running: runs, coming: false, changes: [runs] })
   inTeam({ on: false })
-  await line(await card('Checking for updates'), 'Currently using main (released 3h ago)')
+  await line(await card('Checking for updates'), 'Currently using 0123456 (main released 3h ago)')
 })
 
-test('updates on main: the card says to update to main, linked to its commits, what runs by its place under main, when it was released and how far behind, Update now starts the update, and the card follows its build', async () => {
+test('a commit with no place under main, as of another branch followed, is said by its hash and when it was released', async () => {
+  update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', branch: 'agent-secure-mode', running: COMMIT, state: { step: 'current', at: '2026-12-04T09:00:00Z' } })
+  update.onUpdateList.mockResolvedValue({ running: { id: COMMIT, at: ago(3) }, coming: false, changes: [], newest: 'https://github.com/openagt/openagent/commits/agent-secure-mode' })
+  inTeam({ on: false })
+  await line(await card('Up to date'), 'Currently using 0123456 (released 3h ago)')
+})
+
+test('updates on main: the card says to update to main, linked to its commits, what runs by its hash and its place under main, when it was released and how far behind, Update now starts the update, and the card follows its build', async () => {
   let pressed = false
   update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'checkout', running: COMMIT, state: pressed ? { step: 'building', to: NEXT, since: new Date(Date.now() - 72_000).toISOString() } : available }))
   update.onUpdateList.mockResolvedValue({
@@ -156,9 +165,9 @@ test('updates on main: the card says to update to main, linked to its commits, w
   })
   inTeam({ on: false })
   const status = await card('Update to main')
-  await line(status, 'Currently using main~3 (released 1d ago, 3 versions behind)')
-  await vi.waitFor(() => expect(within(status).getByRole('link', { name: 'main' }).getAttribute('href')).toBe('https://github.com/openagt/openagent/commits/main'))
-  expect(within(status).getByRole('link', { name: 'main~3' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
+  await line(status, 'Currently using 0123456 (main~3 released 1d ago, 3 versions behind)')
+  for (const name of ['main', 'main~3']) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe('https://github.com/openagt/openagent/commits/main')
+  expect(within(status).getByRole('link', { name: '0123456' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
   expect(within(status).queryByText(/^Checked /), 'said under Check again only').toBeNull()
   expect(within(status).queryByRole('button', { name: 'Check again' })).toBeNull()
   expect(within(status).queryByText(onlyDan), 'the owner updates').toBeNull()

@@ -684,6 +684,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks

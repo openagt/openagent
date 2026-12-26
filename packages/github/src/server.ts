@@ -9,6 +9,7 @@ import { cachedChecks, checksRead, requestAt, cachedPrStates, cachedPrsForBranch
 import { isRequestOf, openedNoteIn, readOpened, repositoryOf } from './opened.js'
 import { branchesWorked } from './left-branches.js'
 import { keptByCopy } from './copy-requests.js'
+import { keepOwners } from './session-requests.js'
 import { HOST, picksPath } from './accounts.js'
 import { accountsFor, addingFor, mayForget, shareAs } from './team.js'
 import type { GithubAccounts } from './cli.js'
@@ -471,7 +472,9 @@ export const runPrs = read(async (host: RpcHost, { agentId }: { agentId: string 
   if (prs.length === 0) return []
   const ours = new Set([...leftOn, ...noted.own, ...(current ? [current] : [])].map(pr => pr.url))
   const copyOf = new Map(othersOpened.map(pr => [pr.url, pr.repo]))
-  host.pullRequestsRead(requestsRead().map(pr => (ours.has(pr.url) ? { ...pr, run: agentId } : copyOf.has(pr.url) ? { ...pr, run: agentId, repo: copyOf.get(pr.url)! } : pr)))
+  const owned = requestsRead().map(pr => (ours.has(pr.url) ? { ...pr, run: agentId } : copyOf.has(pr.url) ? { ...pr, run: agentId, repo: copyOf.get(pr.url)! } : pr))
+  keepOwners(owned)
+  host.pullRequestsRead(owned)
   return prs.map(pr => {
     const state = states?.get(pr.url)?.state
     return { number: pr.number, url: pr.url, ...(state ? { state } : {}) }

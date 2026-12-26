@@ -12,6 +12,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { foldersOf } from '@openagt/store-filesystem'
 import { projectId } from '../project-id.js'
+import type { ModuleAgent } from '../dashboard/module-agents.js'
 import type { AgentMeta, AgentStatus } from '../store/index.js'
 import { DEMO_UPDATES_ENV } from './fake-updates.js'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
@@ -185,7 +186,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     const deadline = Date.now() + timeoutMs
     let last: AgentMeta | undefined
     for (;;) {
-      last = (await call<AgentMeta[]>('onAgents', id)).find(agent => agent.id === agentId)
+      last = (await call<AgentMeta | null>('onRun', id, agentId)) ?? undefined
       if (last && states.includes(last.status)) return last
       if (Date.now() > deadline) throw new Error(`run ${agentId} did not get to ${states.join('/')} (last seen: ${last?.status})`)
       await new Promise(r => setTimeout(r, 200))
@@ -198,11 +199,11 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     // the way the Stop button stops it, and waited out, so none writes into the home being removed.
     const projects = await call<Array<{ id: string }>>('onProjects').catch(() => [])
     for (const { id: project } of projects) {
-      const working = (await call<AgentMeta[]>('onAgents', project).catch(() => [])).filter(agent => agent.status === 'running')
+      const working = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).filter(agent => agent.status === 'running')
       for (const agent of working) await call('sendStop', project, agent.id).catch(() => {})
       const deadline = Date.now() + 10_000
       while (Date.now() < deadline) {
-        const still = (await call<AgentMeta[]>('onAgents', project).catch(() => [])).some(agent => agent.status === 'running')
+        const still = (await call<ModuleAgent[]>('onModuleAgents', project).catch(() => [])).some(agent => agent.status === 'running')
         if (!still) break
         await new Promise(r => setTimeout(r, 200))
       }

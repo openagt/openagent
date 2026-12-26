@@ -27,7 +27,6 @@ import { ChevronRight, CornerDownLeft, Ellipsis, Folder, Play, Trash2 } from 'lu
 import { SettingsItem, SettingsItems, SettingsRow, SettingsSection } from '../components/SettingsRows.js'
 import { JumpPalette, openJump } from '../components/JumpPalette.js'
 import { ShortcutList } from '../components/ShortcutList.js'
-import type { AgentMeta } from '../../src/index.js'
 
 // The gallery's card registry (#DESIGN). Every entry renders the REAL component wherever the
 // component can stand alone, so a card cannot quietly drift from what ships. The few that cannot
@@ -58,16 +57,12 @@ function Labelled({ label, children }: { label: string; children: ReactNode }) {
 
 // ---------------------------------------------------------------- the jump
 
-const at = '2026-11-14T09:00:00Z'
-const jumpRun = (id: string, title: string, fields: Partial<AgentMeta> = {}) => ({ projectId: 'shop', projectName: 'shop', agent: { id, title, status: 'done', startedAt: at, updatedAt: at, ...fields } as AgentMeta })
-
-/** The jump as ⌘K opens it, over this card's page: its every-run read has no daemon here, so it lists what the page gave it. */
+/** The jump as ⌘K opens it, over this card's page: its read of every run has no daemon here, so it lists what waits, the projects and the pages. */
 function Jump() {
   useEffect(openJump, [])
   return (
     <JumpPalette
       waiting={[{ projectId: 'shop', projectName: 'shop', kind: 'waiting', module: 'ask', scope: 'run', run: 'r1', words: 'Needs answer', title: 'Ask which colour the login page should be', mark: 'question' }]}
-      runs={[jumpRun('r2', 'Move the cart to a page of its own', { pr: { number: 42, url: '' } }), jumpRun('r3', 'Commit a login page with session cookies'), { ...jumpRun('r4', 'Write the first post'), projectId: 'blog', projectName: 'blog' }]}
       pages={[{ segment: 'tickets', label: 'Tickets' }, { segment: 'agents', label: 'Agents' }]}
       projects={['shop', 'blog', 'shop-admin'].map((name, at) => ({ id: name, path: `/${name}`, addedAt: `2026-0${at + 1}-01T00:00:00.000Z`, name }))}
       scope={null}

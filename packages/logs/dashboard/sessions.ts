@@ -1,7 +1,90 @@
-import { NO_PROJECT, personSaid, useModuleHost, usePeople, usePerson, useProjectLabel, useWaiting, type ListedSession, type ModuleHostPerson, type WaitingItem } from '@openagt/ui/module'
+import { useEffect, useMemo, useState } from 'react'
+import { NO_PROJECT, agentLabel, personSaid, rpcClient, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpSession, type WaitingItem } from '@openagt/ui/module'
+import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
-// What the sidebar's Log and the Logs page both say of a session, read once for the two: both list
-// the sessions the shell read (`useSessions`), each in its own drawing.
+// What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
+// of them lists, each in its own drawing.
+
+export type { ListedSession, SessionRow } from '../src/sessions.js'
+
+type Server = typeof import('../src/server.js')
+
+/** The sessions as read, and how many of the last prompted were asked for. */
+interface Listed extends SessionsRead {
+  limit: number
+}
+
+const NONE: Listed = { limit: 0, sessions: [], whole: false }
+
+/** How often a list is read while nothing tells of a change: slowly, and each second while a session just started, or its name, is waited for. */
+const EVERY_MS = 10_000
+const WAITED_EVERY_MS = 1_000
+
+/** Every project's sessions, asked in the first place that has this module on: with no project, else a project of `projects`. */
+async function readEverywhere(host: ModuleHost, asked: SessionsAsked, projects: readonly string[]): Promise<SessionsRead> {
+  let refused: unknown
+  for (const place of [NO_PROJECT, ...projects]) {
+    try {
+      return await rpcClient<Server>(host).sessions(place, { ...asked, everywhere: true })
+    } catch (err) {
+      refused = err
+    }
+  }
+  throw refused
+}
+
+/**
+ * The sessions of the project picked, or everywhere: the `count` last prompted, with those at work,
+ * those that wait on the person, the pinned ones and the one on the page over that, less the ones deleted on this page.
+ * What was read stays while more are. `reach`: how many of the last prompted are in; Infinity once
+ * no older one is left. `list` names the list: the two lists, one page showing both, each keep their own read.
+ */
+export function useSessionList(list: string, count: number): { sessions: readonly ListedSession[]; state: ReadState; reach: number } {
+  const host = useModuleHost()
+  const { projectId, open, starting, gone } = useSessionsAt()
+  const projects = useProjects().map(project => project.id)
+  const pins = usePinnedRuns()
+  const waiting = useWaiting().all.items
+  // The session on the page, once a read of the list did not have it: an old one is listed while it is open.
+  const [opened, setOpened] = useState<string>()
+  // In one order, whatever the items' own: the list is read anew only when another session waits.
+  const kept = useMemo(() => [...new Set([...pins, ...(opened !== undefined ? [opened] : []), ...waiting.flatMap(item => (item.scope === 'run' && item.run !== undefined ? [item.run] : []))])].sort(), [pins, waiting, opened])
+  const limit = count + pins.length
+  const asked = { limit, kept }
+  const [waited, setWaited] = useState(false)
+  const { value: read, state, reload } = usePolled<Listed>(
+    () => (projectId === null ? readEverywhere(host, asked, projects) : rpcClient<Server>(host).sessions(projectId, asked)).then(answer => ({ limit, ...answer })),
+    NONE,
+    waited ? WAITED_EVERY_MS : EVERY_MS,
+    [projectId, limit, kept.join(), projectId === null ? projects.join() : ''],
+    { remember: `logs:${list}-v1:${projectId ?? ''}`, stored: true },
+    runsAgain(projectId ?? undefined),
+  )
+  // A session just started, or deleted, is read for at once.
+  const changed = `${starting?.agentId ?? ''}:${gone.size}`
+  useEffect(() => void (changed !== ':0' && reload()), [changed]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sessions = useMemo(() => (gone.size === 0 ? read.sessions : read.sessions.filter(({ agent }) => !gone.has(agent.id))), [read, gone])
+  const unlisted = open !== null && open.agentId !== starting?.agentId && state === 'fresh' && !sessions.some(({ agent }) => agent.id === open.agentId) ? open.agentId : undefined
+  useEffect(() => void (unlisted !== undefined && setOpened(unlisted)), [unlisted])
+  const naming = useNamesRuns()
+  const due = (starting !== null && !sessions.some(({ agent }) => agent.id === starting.agentId)) || sessions.some(({ agent }) => awaitingName(agent, naming))
+  useEffect(() => setWaited(due), [due])
+  return { sessions, state, reach: read.whole ? Infinity : read.limit }
+}
+
+/** Every session of the projects `projectIds`, as the search finds them (`jump.places`). */
+export async function sessionsToFind(host: UiHost, projectIds: readonly string[]): Promise<UiJumpSession[]> {
+  // Asked in any place that has this module on: the server reads them all in one call.
+  const [place] = projectIds
+  if (place === undefined) return []
+  const found = await rpcClient<Server>(host).found(place, { projects: [...projectIds] })
+  return found.map(({ id, title, prompt, ...session }) => ({
+    ...session,
+    session: id,
+    name: agentLabel({ id, startedAt: session.startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(session.branch !== undefined ? { branch: session.branch } : {}) }),
+    ...(prompt !== undefined ? { asked: prompt } : {}),
+  }))
+}
 
 /** What a session is known by in a list: a run's id alone may be in two projects. */
 export const sessionKey = (projectId: string, agentId: string): string => `${projectId}:${agentId}`

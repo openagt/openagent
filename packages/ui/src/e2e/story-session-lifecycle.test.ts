@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { makeWorld, waitFor, release, git } from './harness.js'
-import { onAgent, onAgents, onActivity, onRecentAgents, onRunCheckout } from '../dashboard-rpc/reads.js'
+import { onAgent, onModuleAgents, onActivity, onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
 import { sendDeleteAgent, sendStart } from '../dashboard-rpc/control.js'
 import { onWorksIn } from '../dashboard-rpc/projects.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
@@ -79,7 +79,7 @@ test("start a run on this computer's host, watch it live, and read the recorded 
     // The feed also names the project as read whole, which is what lets the browser's notifier tell
     // this apart from a poll that simply could not reach it (#1625).
     assert.ok(activity.whole.includes(project.id))
-    assert.ok((await rpc(onRecentAgents)(50)).some(r => r.projectId === project.id && r.agent.id === agentId))
+    assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId))
 
     // The project's row reads the branch off the repository: it exists, and it is not pushed.
     const handoff = await waitFor(async () => {
@@ -108,7 +108,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
 
     // Both rows are live in the sidebar, and each names its own checkout under the project's
     // worktrees dir — the user's checkout is neither.
-    const agents = await rpc(onAgents)(project.id)
+    const agents = await rpc(onModuleAgents)(project.id)
     assert.equal(agents.filter(r => [runA, runB].includes(r.id) && r.status === 'running').length, 2)
     const [wtA, wtB] = [await rpc(onRunCheckout)(project.id, runA), await rpc(onRunCheckout)(project.id, runB)]
     assert.ok(wtA && wtB, 'each run reports a checkout of its own')
@@ -212,7 +212,7 @@ test("a start the host refuses says why, and nothing is started", async () => {
     const project = await world.addProject()
     // The host's own refusal is what the person reads.
     assert.deepEqual(await rpc(sendStart)(project.id, 'refuse this one'), { ok: false, error: 'the project has no such command' })
-    assert.deepEqual(await rpc(onAgents)(project.id), [], 'nothing was started')
+    assert.deepEqual(await rpc(onModuleAgents)(project.id), [], 'nothing was started')
   } finally {
     await world.close()
   }
@@ -238,7 +238,7 @@ test("two sessions in the project's folder: beside the person's uncommitted chan
     assert.equal(await readFile(join(project.cwd, 'mine.txt'), 'utf8'), 'not committed\n')
     const left = await branchesRead<{ inFolder?: true; pendingFiles?: string[] }>(rpc, project.id, 'handoff', edits)
     assert.deepEqual([left.inFolder, left.pendingFiles], [true, ['README.md']], "the session's change, not the person's")
-    assert.equal((await rpc(onAgents)(project.id)).find(agent => agent.id === edits)?.branch, undefined, 'its record names no branch')
+    assert.equal((await rpc(onRun)(project.id, edits))?.branch, undefined, 'its record names no branch')
 
     await release(project, held)
     await world.waitAgent(project, held, 'done')
