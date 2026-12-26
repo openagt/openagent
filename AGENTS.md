@@ -2,8 +2,8 @@
   - Breaking changes aren't a problem => you must always prefer clean code over backwards compatibility (it's unnecessary code)
 - Testing
   - `pnpm build` first: the packages import each other's builds
-  - Before pushing: only `pnpm typecheck`. The pull request's checks run every package's tests, on GitHub's machines: run here, they slow down the dashboard of everyone who uses this machine
-  - One package: `pnpm --filter <package> test`. One node test file, in its package: `pnpm exec tsc -p tsconfig.test.json && node ../../scripts/test-node.mjs dist-test/<path>.test.js`, plus `--test-name-pattern=<re>` for one test. One UI test file: `cd <package>/dashboard && npx vitest run <path>`
+  - You can skip running the tests locally (to avoid slowing down the other agents on this machine): GitHub CI already runs them (you'll be pinged if CI fails)
+    - `pnpm typecheck` is cheap, though, so consider running it neverthless
   - To see a flow work in the real dashboard, offline, with a scripted agent: `pnpm demo` (`packages/ui/src/e2e/README.md`)
   - The tests that reach the network run with `OPENAGENT_NETWORK_TESTS=1`
   - No test starts a real coding agent: the node tests find refusing stand-ins for `claude` and `codex` first on PATH (`scripts/test-node.mjs`), so a test gives its own (a `spawn`, a fake driver, a quota source); only the wire tests (`*-wire.test.ts`: Claude Code's questions and steering, Codex's message shapes) run the real one, with `OPENAGENT_NETWORK_TESTS=1`
