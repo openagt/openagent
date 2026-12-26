@@ -43,8 +43,8 @@ import { useProjectLabel } from '../lib/project-labels.js'
 // Try again), Check again over how long ago it last looked. A look keeps the card as it stands, its
 // Check again saying "Checking…", so the card does not jump each time the page opens. Under it, rows
 // say where updates come from and the owners' "Update automatically"; last, the latest updates, or those coming in the one
-// out. A commit of main is named by its place under main's newest (`main~3`). The page looks for an
-// update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
+// out. A commit of main is named by its place under main's newest (`main~3`), what runs by its hash
+// too (#3182). The page looks for an update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
 // serves another one than it runs (`lib/build-watch.ts`, #2810): updated pressed here, in another
 // tab or automatically. A checkout's owner may have it follow another branch of GitHub instead of
 // main (#2855), such as a pull request's to try it, and main again, each an update at once. Update now and
@@ -261,22 +261,30 @@ interface Status {
   checked?: string
 }
 
-/** What runs, as the card says it, linked to its page: "Currently using main~3 (released 4h ago, 3 versions behind)", "Currently using 0.69.7 (released 2d ago)". */
-function Runs({ running, behind }: { running: UpdateChange; behind?: number }) {
-  // Each phrase kept whole on a narrow screen: the line breaks between them, never inside "1h ago".
-  const age = running.at !== undefined && (
-    <span className="whitespace-nowrap">
+/** What runs, as the card says it, linked to its page: "Currently using e3ef5ac (main~3 released 4h ago, 3 versions behind)", its place under main linked to `newest`, main's commits; "Currently using 0.69.7 (released 2d ago)". */
+function Runs({ running, newest, behind }: { running: UpdateChange; newest: string | undefined; behind?: number }) {
+  const place = running.name !== undefined && <Commit id={running.id} name={running.name} url={newest} />
+  const released = running.at !== undefined && (
+    <>
       {'released '}
       <time dateTime={running.at} title={formatDateTime(running.at)}>
         {formatRelative(running.at)}
       </time>
+    </>
+  )
+  // Each phrase kept whole on a narrow screen: the line breaks between them, never inside "1h ago".
+  const age = (place || released) && (
+    <span className="whitespace-nowrap">
+      {place}
+      {place && released && ' '}
+      {released}
     </span>
   )
   const lag = behind !== undefined && behind > 0 && <span className="whitespace-nowrap">{`${behind} ${behind === 1 ? 'version' : 'versions'} behind`}</span>
   return (
     <>
       {'Currently using '}
-      <Commit id={running.id} name={running.name} url={running.url} />
+      <Commit id={running.id} url={running.url} />
       {(age || lag) && (
         <>
           {' ('}
@@ -296,7 +304,7 @@ function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, 
   const checkout = update.from === 'checkout'
   const branch = update.branch ?? 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
-  const runs = list ? <Runs running={list.running} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
+  const runs = list ? <Runs running={list.running} newest={list.newest} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
   // What an update goes to, linked to where the newest is read: for a checkout, its branch's newest as of the last look; else the release.
   const target = (to: string) => <Commit id={to} name={checkout ? branch : undefined} url={list?.newest} />
   if (state.step === 'checking' || (searching && state.step === 'idle')) return { ...busy, title: 'Checking for updates', line: runs ?? (checkout ? `Looking at GitHub ${branch}…` : 'Looking at npm’s releases…') }
