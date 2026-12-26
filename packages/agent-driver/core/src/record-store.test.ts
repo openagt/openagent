@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectDataDir, withProjectData, writeFileWhole } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeData, writeFileWhole } from '@openagt/local-data'
 import { appendDiary, copyHome, deleteRun, findCopiedRun, findRun, listCopiedRuns, listRuns, patchRun, readDiary, runFiles, writeRun } from './record-store.js'
 import { COPIES_DIR, RUNS_DIR } from './record.js'
 
@@ -35,7 +36,7 @@ test('a run is recorded under the person the repo commits as; listed newest firs
     const wrote = await writeRun(root, card(R2, { intent: 'second', caller: { pid: 1 } }), [{ kind: 'said', text: 'hi' }, { kind: 'ended', status: 'done' }])
     assert.deepEqual(wrote, { ok: true })
     assert.deepEqual(await writeRun(root, card(R1, { intent: 'first' }), []), { ok: true })
-    const person = join(await projectDataDir(root), RUNS_DIR, 'dev@example.com')
+    const person = join(await dataDir(await dataScopeAt(root)), RUNS_DIR, 'dev@example.com')
     assert.deepEqual(JSON.parse(await readFile(join(person, `${R2}.json`), 'utf8')), { ...card(R2), intent: 'second', caller: { pid: 1 } })
     assert.equal(await readFile(join(person, `${R2}.jsonl`), 'utf8'), '{"kind":"said","text":"hi"}\n{"kind":"ended","status":"done"}\n')
 
@@ -107,7 +108,7 @@ test('a run recorded again stays where it sits, even under another person; a car
   const { root, cleanup } = await repo('me@example.com')
   try {
     // Another person's run, filed under them.
-    await withProjectData(root, async dir => {
+    await writeData(await dataScopeAt(root), async dir => {
       await writeFileWhole(join(dir, RUNS_DIR, 'them@example.com', `${R3}.json`), JSON.stringify(card(R3, { status: 'running' })))
       await writeFileWhole(join(dir, RUNS_DIR, 'them@example.com', `${R3}.jsonl`), '')
       await writeFileWhole(join(dir, RUNS_DIR, 'them@example.com', 'broken.json'), '{not json')
@@ -142,7 +143,7 @@ test("a session with no project is recorded in each listed project it has a copy
     const session = card(R1, { intent: 'both', caller: { runner: { host: 'h', repos: [{ name: 'a', from: listed.root }, { name: 'b', from: unlisted.root }] } } })
     assert.equal((await writeRun(home, session, [{ kind: 'said', text: 'hi' }], deps)).ok, true)
     const copies = async (root: string): Promise<string[]> => {
-      const dir = join(await projectDataDir(root), COPIES_DIR)
+      const dir = join(await dataDir(await dataScopeAt(root)), COPIES_DIR)
       const files = await readdir(dir, { recursive: true }).catch((): string[] => [])
       return files.filter(file => /\.jsonl?$/.test(file)).sort().map(file => join(dir, file))
     }
@@ -181,7 +182,7 @@ test("a run in a project is recorded in each other listed project it has a copy 
     await git(['remote', 'add', 'origin', `https://github.com/${owner}/app.git`], app.root)
     const deps = { projects: async () => [app.root, lib.root, site.root] }
     const copyOf = async (root: string): Promise<string[]> => {
-      const dir = join(await projectDataDir(root), COPIES_DIR)
+      const dir = join(await dataDir(await dataScopeAt(root)), COPIES_DIR)
       return (await readdir(dir, { recursive: true }).catch((): string[] => [])).filter(file => /\.jsonl?$/.test(file)).sort()
     }
     // A clone its agent made itself: no folder it came from, nothing to tell until its pull request is known.
@@ -195,7 +196,7 @@ test("a run in a project is recorded in each other listed project it has a copy 
     assert.equal(copyHome(copied!), app.root)
     assert.deepEqual(await readDiary(app.root, R1), [{ kind: 'said', text: 'cloning' }])
     assert.equal(await appendDiary(app.root, R1, [{ kind: 'said', text: 'answered' }], deps), true)
-    const diary = join(await projectDataDir(lib.root), COPIES_DIR, 'dev@example.com', `${R1}.jsonl`)
+    const diary = join(await dataDir(await dataScopeAt(lib.root)), COPIES_DIR, 'dev@example.com', `${R1}.jsonl`)
     assert.equal(await readFile(diary, 'utf8'), '{"kind":"said","text":"cloning"}\n{"kind":"said","text":"answered"}\n')
     assert.deepEqual((await listCopiedRuns(lib.root)).map(run => run.id), [R1])
     assert.deepEqual(await listRuns(lib.root), [], "never among that project's own runs")

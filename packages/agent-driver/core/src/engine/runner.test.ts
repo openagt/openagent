@@ -6,8 +6,8 @@ import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession } from '../fake.js'
 import { findRun } from '../record-store.js'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, chainStore, settingsIn, type DistributionEntry, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, settingsIn, type DistributionEntry, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
+import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
 import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, detachResume, detachRun, driverFor, readyToRun, resumeArgs, resumeProject, runArgs, runProject, startResume, startRun } from './runner.js'
@@ -200,12 +200,11 @@ test('a resumed run continues on the tool its record names, and a Codex run with
     const homeBefore = process.env.XDG_CONFIG_HOME
     process.env.XDG_CONFIG_HOME = home
     try {
-      const store = memoryStore()
-      await settingsIn(chainStore([store])).set(PROFILES, [{ id: 'reviewer', name: 'Reviewer', options: { github: { account: 'octo-one' }, 'agent-driver': { claude: ['Dani', 'Nobody'] } } }])
+      await settingsIn(localStore()).set(PROFILES, [{ id: 'reviewer', name: 'Reviewer', options: { github: { account: 'octo-one' }, 'agent-driver': { claude: ['Dani', 'Nobody'] } } }])
       addAccount('Dani', 'x', accountsPath('claude'))
       // The computer's own account at GitHub is another one by the time the run resumes.
       const github = fakeGithub({ 'octo-computer': { GH_TOKEN: 'tok-computer' }, 'octo-one': { GH_TOKEN: 'tok-one' } })
-      const modules: DistributionEntry[] = testModules({ github, store })
+      const modules: DistributionEntry[] = testModules({ github })
       const first = await runCommand(repo, { prompt: 'Read the docs', driver: codex('Read.'), host: 'this-box', pid: 4242, now: () => NOW, modules, gitAccount: 'octo-one', profile: 'reviewer', pluginsWithout: ['ask'], projectSkills: 'none' })
       assert.equal(first.status, 'done')
       assert.equal((await findRun(repo, first.id))?.caller?.['profile'], 'reviewer')
@@ -265,15 +264,15 @@ test("on a machine shared by a team, a continued session has its person's role a
 
 test("a run goes without the plugins its profile leaves out, where the session picked none; the session's pick goes over them, none of them too; another module's slice of the profile reaches the run", async () => {
   const repo = await testRepo()
+  const settings = settingsIn(localStore())
   try {
-    const store = memoryStore()
     // `looking` stands for any module whose control put a slice in the profile.
     const quiet = { plugins: { without: ['logs'] }, looking: { note: 'quiet' } } as RunOptions
-    await settingsIn(chainStore([store])).set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
+    await settings.set(PROFILES, [{ id: 'quiet', name: 'Quiet', options: quiet }])
     const seen: { without: readonly string[] | undefined; skills: string[]; note: string | undefined }[] = []
     const noteOf = (ctx: RunContext): string | undefined => (ctx.options as Record<string, { note?: string } | undefined>)['looking']?.note
     const looking = { name: 'looking', hooks: { 'run.step': [{ order: RunOrder.CONTEXT, name: 'look', run: (ctx: RunContext) => void seen.push({ without: ctx.options.plugins?.without, skills: ctx.skills.map(skill => skill.name), note: noteOf(ctx) }) }] } }
-    const modules = testModules({ store, also: [looking] })
+    const modules = testModules({ also: [looking] })
     const codex = (): Driver => ({ id: 'codex', namingModel: 'gpt-5.6-luna', start: opts => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-codex' }).start(opts) })
     // Started as `runProject` starts it, on the profile's options as the store keeps them.
     const run = (at: number, picks: { pluginsWithout?: string[] }) =>
@@ -296,22 +295,23 @@ test("a run goes without the plugins its profile leaves out, where the session p
     assert.deepEqual((await findRun(repo, none.id))?.caller?.['pluginsWithout'], [], 'the pick of none is on the record')
     assert.deepEqual((await findRun(repo, ask.id))?.caller?.['pluginsWithout'], ['ask'])
   } finally {
+    await settings.set(PROFILES, [])
     await removeRepo(repo)
   }
 })
 
 test("a run starts with its profile's context and repos, Default's for what its profile leaves out, and they stay on its record; what the session picked goes over them, no repo at all too (#3072)", async () => {
   const [repo, notes, blog] = [await testRepo(), await testRepo(), await testRepo()]
+  const settings = settingsIn(localStore())
   try {
-    const store = memoryStore()
     const from = (folder: string, name: string) => ({ name, from: folder })
-    await settingsIn(chainStore([store])).set(PROFILES, [
+    await settings.set(PROFILES, [
       // A repo this computer has not is no reason not to start: it goes without; the project's own is its checkout.
       { id: 'default', name: 'Default', options: { 'agent-driver': { driver: 'scripted', context: 'full' }, 'git-branches': { repos: [from(notes, 'notes'), from('/nowhere/gone', 'gone'), from(repo, 'own')] } } },
       { id: 'blog', name: 'Blog', options: { 'git-branches': { repos: [from(blog, 'blog')] } } },
     ])
     const scripted: RunAgent = { ...testAgent('scripted'), driver: () => new FakeDriver({ turns: [{ text: 'Read.' }], sessionId: 's-1' }) }
-    const modules = testModules({ store, also: [{ name: 'scripted', hooks: { 'run.agent': [scripted] } }] })
+    const modules = testModules({ also: [{ name: 'scripted', hooks: { 'run.agent': [scripted] } }] })
     const run = async (picks: Partial<Parameters<typeof runProject>[1]>) => {
       const { id } = await runProject(repo, { prompt: 'Read the docs', driver: 'scripted', ...picks }, { modules })
       const { context, repos } = runnerMark((await findRun(repo, id))!) ?? {}
@@ -322,6 +322,7 @@ test("a run starts with its profile's context and repos, Default's for what its 
     assert.deepEqual(await run({ context: 200_000, repos: [] }), [200_000, []])
     assert.deepEqual(await run({ repos: [from(blog, 'blog')] }), ['full', ['blog']])
   } finally {
+    await settings.set(PROFILES, [])
     await Promise.all([repo, notes, blog].map(removeRepo))
   }
 })

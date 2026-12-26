@@ -5,7 +5,6 @@ import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
 import type { ToldPart } from './told-part.js'
 import type { Settings } from './settings.js'
-import type { Store } from './store.js'
 
 /**
  * How much conversation a session holds (Dani's ask, 2026-12-03): a cap in tokens, under which its
@@ -402,7 +401,6 @@ export interface RunContext {
   outcome?: RunOutcome
   /** Aborted when the run is asked to stop. */
   readonly signal: AbortSignal
-  readonly store: Store
   readonly settings: Settings
 }
 

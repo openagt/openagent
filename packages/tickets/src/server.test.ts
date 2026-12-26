@@ -4,7 +4,8 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeFileWhole } from '@openagt/local-data'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { list, meta, show } from './server.js'
 
@@ -20,7 +21,7 @@ test("the server part reads the tickets as the command does: every row, one tick
     const host = rpcHost({ root: repo, settings: memorySettings() })
     assert.deepEqual(await list(host, {}), [], 'no tickets yet')
     assert.deepEqual(await meta(host, {}), {})
-    const tickets = join(await projectDataDir(repo), 'tickets')
+    const tickets = join(await dataDir(await dataScopeAt(repo)), 'tickets')
     await writeFileWhole(join(tickets, '2026-08-30_a.md'), 'Priority: 8\n\n# A\n\n## TLDR\n\nThe first.\n')
     await writeFileWhole(join(tickets, '2026-08-29_b.md'), '# B\n')
     await writeFileWhole(join(tickets, '2026-08-29_b.plan.md'), 'Effort: 1\n\n# [Plan] B\n')

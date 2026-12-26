@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { projectId } from '@openagt/projects'
-import { withProjectData, writeFileWhole } from '@openagt/store-filesystem'
-import { SCHEDULED_COMMANDS } from '@openagt/hooks'
+import { writeData, writeFileWhole } from '@openagt/local-data'
+import { SCHEDULED_COMMANDS, dataScopeAt } from '@openagt/hooks'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
 import { QUEUE_FILE } from '../names.js'
 import { queueEntries, queueTaker } from './server.js'
@@ -34,7 +34,7 @@ test("the entries are the queue's open lines in file order, each with its sectio
     await git(['commit', '-q', '--allow-empty', '-m', 'init'], repo)
     const host = rpcHost({ root: repo, settings: memorySettings() })
     assert.deepEqual(await queueEntries(host, {}), [], 'no queue yet')
-    await withProjectData(repo, dir => writeFileWhole(join(dir, QUEUE_FILE), '- On top\n\n## Priority 8\n\n- [Do A](tickets/2026-08-30_a.md)\n- [x] done already\n\n## Later\n\n- someday\n'))
+    await writeData(await dataScopeAt(repo), dir => writeFileWhole(join(dir, QUEUE_FILE), '- On top\n\n## Priority 8\n\n- [Do A](tickets/2026-08-30_a.md)\n- [x] done already\n\n## Later\n\n- someday\n'))
     const placed = [{ entry: 'On top' }, { entry: '[Do A](tickets/2026-08-30_a.md)', priority: 8 }, { entry: 'someday' }]
     assert.deepEqual(await queueEntries(host, {}), placed)
   } finally {

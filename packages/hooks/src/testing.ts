@@ -1,7 +1,7 @@
 // `@openagt/hooks/testing`: fakes of the hooks, so a module is tested alone: a store kept in
 // memory, a host whose runs a test drives, a run's context for a step, the app a module's life is
 // told, and the host a server part's function is handed.
-import { StoreOrder } from './order.js'
+import { changesOf, checkPath, isUnder, scopeKey, type Scope, type Store } from '@openagt/local-data'
 import type { InboxLine } from './agent.js'
 import { byField, type By } from './by.js'
 import type { GitAccounts } from './account.js'
@@ -11,10 +11,9 @@ import type { RunFeedEvent } from './run-event.js'
 import type { RunAct, RunContext, RunHost, RunInput, RunRef, RunRequest, RunStatus, RunSummary } from './run.js'
 import { LOCAL_HOST } from './run.js'
 import { settingsIn, type Settings } from './settings.js'
-import { chainStore, changesOf, checkPath, isUnder, scopeKey, type Scope, type Store, type StoreBackend } from './store.js'
 
-/** A store kept in memory: the end of the chain, as the filesystem store is. */
-export interface MemoryStore extends StoreBackend {
+/** A store kept in memory. */
+export interface MemoryStore extends Store {
   /** The files a scope holds, by path. */
   files(scope: Scope): Record<string, string>
   /** Every save, in order: its scope, the paths it changed. */
@@ -23,7 +22,7 @@ export interface MemoryStore extends StoreBackend {
 
 /** Settings kept in a memory store: for a function's host, or any test that reads and saves a setting. */
 export function memorySettings(): Settings {
-  return settingsIn(chainStore([memoryStore()]))
+  return settingsIn(memoryStore())
 }
 
 export function memoryStore(): MemoryStore {
@@ -48,10 +47,10 @@ export function memoryStore(): MemoryStore {
     checkPath(dir, { dir: true })
     return [...filesOf(scope).keys()].filter(path => path !== dir && isUnder(path, dir)).sort()
   }
-  // One save at a time, as a backend that locks its scope makes them: an update reads what the
+  // One save at a time, as the store on this computer, which locks the scope, makes them: an update reads what the
   // save before it wrote.
   let saving: Promise<unknown> = Promise.resolve()
-  const store: Store = {
+  return {
     read,
     list,
     save(scope, update) {
@@ -77,10 +76,6 @@ export function memoryStore(): MemoryStore {
         watchers.delete(watcher)
       }
     },
-  }
-  return {
-    order: StoreOrder.FILESYSTEM,
-    wrap: () => store,
     files: scope => Object.fromEntries(filesOf(scope)),
     saves,
   }
@@ -191,9 +186,8 @@ export function runSummary(given: Partial<RunSummary> = {}): RunSummary {
   return { id: 'run-1', host: LOCAL_HOST, status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
 }
 
-/** A run's context for a step's tests: what is not given is empty, and the store is kept in memory. */
-export function fakeRun(given: Partial<Omit<RunContext, 'store' | 'settings'>> & { store?: Store } = {}): RunContext {
-  const store = given.store ?? chainStore([memoryStore()])
+/** A run's context for a step's tests: what is not given is empty, and the settings are kept in memory. */
+export function fakeRun(given: Partial<RunContext> = {}): RunContext {
   return {
     id: 'run-1',
     prompt: '',
@@ -203,9 +197,8 @@ export function fakeRun(given: Partial<Omit<RunContext, 'store' | 'settings'>> &
     env: {},
     facts: {},
     signal: new AbortController().signal,
+    settings: memorySettings(),
     ...given,
-    store,
-    settings: settingsIn(store),
   }
 }
 
@@ -235,14 +228,13 @@ export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComput
 }
 
 /**
- * The app a module's life is told (`app.lifecycle`), for its tests: no project, a store and settings
- * in memory, never aborted, and the rest as {@link computerRpcHost}'s, with no skill given and no
+ * The app a module's life is told (`app.lifecycle`), for its tests: no project, settings in
+ * memory, never aborted, and the rest as {@link computerRpcHost}'s, with no skill given and no
  * run, unless `given` says otherwise.
  */
 export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  const store = given.store ?? chainStore([memoryStore()])
-  const { gitAccess, lifecycle } = computerRpcHost()
-  return { projects: async () => [], store, settings: settingsIn(store), signal: new AbortController().signal, gitAccess, lifecycle, skills: async () => [], runs: async () => [], ...given }
+  const { settings, gitAccess, lifecycle } = computerRpcHost()
+  return { projects: async () => [], settings, signal: new AbortController().signal, gitAccess, lifecycle, skills: async () => [], runs: async () => [], ...given }
 }
 
 /**

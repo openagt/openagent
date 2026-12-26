@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { Store } from '@openagt/local-data'
 import type { AppContext, AppLifecycle } from './app.js'
 import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
 import { defineModule, type ModuleDefinition } from './module.js'
@@ -18,11 +19,8 @@ import { fakeHost, fakeRun, memoryStore } from './testing.js'
 const P1: ProjectRef = { id: 'p1', name: 'One', dir: '/projects/one' }
 const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 
-/** The store every distribution here keeps its settings in, first in the list. */
-const filesystem = (): ModuleDefinition => defineModule({ name: 'store-filesystem', hooks: { 'store.backend': memoryStore() } })
-
 function hooksOf(entries: DistributionEntry[], errors: HandlerError[] = []) {
-  return createHooks([{ module: filesystem() }, ...entries], { onError: error => errors.push(error), projects: async () => [P1, P2] })
+  return createHooks(entries, { store: memoryStore(), onError: error => errors.push(error), projects: async () => [P1, P2] })
 }
 
 const marker = (name: string, order: number, done: string[]): RunStep => ({ order, name, run: () => void done.push(name) })
@@ -56,7 +54,7 @@ test("a run's steps go by order; at the same order, by the distribution's order,
     (await hooks.steps({ options: {} })).map(step => `${step.module}: ${step.name}`),
     ['github: account', 'git-branches: worktree', 'agent-driver: turns', 'agent-driver: record', 'github: pull request', 'git-branches: reclaim'],
   )
-  const result = await hooks.run(fakeRun({ store: hooks.store }))
+  const result = await hooks.run(fakeRun({ settings: hooks.settings }))
   assert.deepEqual(done, ['account', 'worktree', 'turns', 'record', 'pull request', 'reclaim'])
   assert.deepEqual(result, { outcome: { status: 'done' }, errors: [] })
 })
@@ -110,29 +108,22 @@ test('a plugin kept per project is switched for every project, and a project swi
 test("a question of every module's rows reads each scope's settings once, and only the rows of the modules that fill the hook asked; the modules on are every one's", async () => {
   const store = memoryStore()
   const reads: string[] = []
-  const counting = defineModule({
-    name: 'store-filesystem',
-    hooks: { 'store.backend': { order: store.order, wrap: next => {
-      const inner = store.wrap(next)
-      return { ...inner, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), inner.read(scope, path)) }
-    } } },
-  })
+  const counting: Store = { ...store, read: (scope, path) => (reads.push(`${scope.kind} ${path}`), store.read(scope, path)) }
   const step = (name: string): RunStep => ({ order: RunOrder.RUN, name, run: () => {} })
   const hooks = createHooks(
     [
-      { module: counting },
       { module: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: { 'run.step': [step('tickets')] } }), on: true },
       { module: defineModule({ name: 'queue', plugin: { scope: 'project' }, hooks: { 'run.step': [step('queue')] } }), on: true },
       { module: defineModule({ name: 'browser', plugin: { scope: 'project' }, hooks: { 'run.step': [step('browser')] } }) },
       { module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: { 'run.step': [step('notifications-command')] } }), on: true },
       { module: defineModule({ name: 'discord', plugin: { scope: 'person' }, hooks: { 'app.attention': async () => [] } }), on: true },
     ],
-    { onError: () => {} },
+    { store: counting, onError: () => {} },
   )
   assert.deepEqual((await hooks.steps({ project: P1, options: {} })).map(one => one.name), ['tickets', 'queue', 'notifications-command'])
   assert.deepEqual(reads.sort(), ['computer settings.json', 'project settings.json'], "discord's row is not read: it gives no step")
   reads.length = 0
-  assert.deepEqual((await hooks.on(P1)).map(module => module.name), ['store-filesystem', 'tickets', 'queue', 'notifications-command', 'discord'])
+  assert.deepEqual((await hooks.on(P1)).map(module => module.name), ['tickets', 'queue', 'notifications-command', 'discord'])
   assert.deepEqual(reads.sort(), ['computer settings.json', 'person settings.json', 'project settings.json'])
 })
 
@@ -142,7 +133,7 @@ test("what a step tells the agent is its plugin's, by its package; a core module
     { module: defineModule({ name: 'projects', hooks: { 'run.step': [tells('Your repos are here.')] } }), package: '@openagt/projects' },
     { module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: { 'run.step': [tells('A person answers.')] } }), package: '@openagt/ask', on: true },
   ])
-  const ctx = fakeRun({ project: P1, store: hooks.store })
+  const ctx = fakeRun({ project: P1, settings: hooks.settings })
   await hooks.run(ctx)
   assert.deepEqual(ctx.context, [{ text: 'Your repos are here.' }, { text: 'A person answers.', plugin: '@openagt/ask' }])
 })
@@ -536,7 +527,6 @@ test('once the app started, a plugin kept per person or per computer starts and 
 
 test("a distribution is loaded from its packages' ./module entries, through the import it passes", async () => {
   const packages: Record<string, unknown> = {
-    '@openagt/store-filesystem/module': { default: filesystem() },
     '@openagt/github/module': { default: defineModule({ name: 'github', hooks: {} }) },
     '@openagt/tickets/module': { default: defineModule({ name: 'tickets', plugin: { scope: 'project' }, hooks: {} }) },
   }
@@ -544,10 +534,10 @@ test("a distribution is loaded from its packages' ./module entries, through the 
     if (!(specifier in packages)) throw new Error(`Cannot find ${specifier}`)
     return packages[specifier]
   }
-  const hooks = await loadDistribution([{ package: '@openagt/store-filesystem' }, { package: '@openagt/github' }, { package: '@openagt/tickets', on: true }], load)
+  const hooks = await loadDistribution([{ package: '@openagt/github' }, { package: '@openagt/tickets', on: true }], load, { store: memoryStore() })
   assert.deepEqual(
     hooks.modules.map(module => module.name),
-    ['store-filesystem', 'github', 'tickets'],
+    ['github', 'tickets'],
   )
   assert.equal(await hooks.enabled('tickets', P1), true)
   assert.equal(hooks.ofPackage('@openagt/tickets')?.name, 'tickets', 'a package is known by the module it is')
@@ -585,11 +575,11 @@ test("a distribution handed down is loaded from its file, each package resolved 
   }
 })
 
-test('with no store in the distribution, a plugin is off, and why is told', async () => {
+test('where the settings cannot be read, a plugin is off, and why is told', async () => {
   const errors: HandlerError[] = []
-  const hooks = createHooks([{ module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: {} }), on: true }], { onError: error => errors.push(error) })
+  const hooks = createHooks([{ module: defineModule({ name: 'notifications-command', plugin: { scope: 'computer' }, hooks: {} }), on: true }], { store: { ...memoryStore(), read: () => Promise.reject(new Error('EACCES')) }, onError: error => errors.push(error) })
   assert.equal(await hooks.enabled('notifications-command'), false)
-  assert.deepEqual(messages(errors), ['notifications-command enabled: No store keeps the computer data'])
+  assert.deepEqual(messages(errors), ['notifications-command enabled: EACCES'])
 })
 
 test('a project removed with its files: each module answers what it removed and kept there, one that refuses is a line of what failed, and the others still clean up', async () => {

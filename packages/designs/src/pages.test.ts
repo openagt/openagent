@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
-import { projectDataDir } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir } from '@openagt/local-data'
 import { duplicated } from './boards.js'
 import { boardsByHand } from './byhand.js'
 import { boardsOn, DesignError, type Design } from './design.js'
@@ -88,7 +89,7 @@ test('from the Pages menu: a page added, renamed, copied, moved, deleted and put
   const root = await realpath(await mkdtemp(join(tmpdir(), 'designs-pages-')))
   try {
     await nodeGitRunner()(['init', '-q', '-b', 'main'], root)
-    const data = await projectDataDir(root)
+    const data = await dataDir(await dataScopeAt(root))
     const folder = '2026-12-10_pay'
     const dir = join(data, 'designs', folder)
     await mkdir(dir, { recursive: true })

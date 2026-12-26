@@ -1,7 +1,7 @@
 import { inRepo } from '@openagt/hooks/command'
-import { openProjectReader } from '@openagt/store-filesystem'
+import { openData } from '@openagt/local-data'
 import { runsRootOf } from '@openagt/git-branches'
-import type { GitRunner } from '@openagt/hooks'
+import { dataScopeAt, type GitRunner } from '@openagt/hooks'
 import { COPIES_DIR, RUNS_DIR, findEntry, newestFirst, readCard, runEntries, type ListedRun, type RecordsReader, type RunEntry } from '@openagt/agent-driver'
 import { peopleOf, readCommitLines, type PersonActivity } from './people.js'
 
@@ -25,7 +25,7 @@ export type ListedRunHere = ListedRun & { noProject?: true }
 /** The records a read goes through, from a project or the sessions home; from anywhere else, a refusal. */
 export async function records(cwd: string, git: GitRunner): Promise<RunsAt> {
   await inRepo(() => runsRootOf(cwd, git))
-  return { reader: await openProjectReader(cwd, { git }), dir: RUNS_DIR, copies: COPIES_DIR }
+  return { reader: await openData(await dataScopeAt(cwd, git)), dir: RUNS_DIR, copies: COPIES_DIR }
 }
 
 /**

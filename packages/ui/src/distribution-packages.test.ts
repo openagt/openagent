@@ -59,7 +59,7 @@ test("a project with nothing installed gets its packages from the distribution, 
   try {
     assert.deepEqual(
       (await packagesOf(root)).map(pkg => pkg.name),
-      ['@openagt/store-filesystem', '@openagt/git-branches', '@openagt/github', '@openagt/skills', '@openagt/ui-pane-changes', '@openagt/ui-pane-files', '@openagt/saved-prompts', '@openagt/ask', '@openagt/logs'],
+      ['@openagt/git-branches', '@openagt/github', '@openagt/skills', '@openagt/ui-pane-changes', '@openagt/ui-pane-files', '@openagt/saved-prompts', '@openagt/ask', '@openagt/logs'],
       "every project's core packages, and the plugins that start on; none of the others, none of the computer's",
     )
     assert.deepEqual((await readProjectModules(root)).map(module => module.package), ['@openagt/ask', '@openagt/git-branches', '@openagt/github', '@openagt/logs', '@openagt/saved-prompts', '@openagt/skills', '@openagt/ui-pane-changes', '@openagt/ui-pane-files'])

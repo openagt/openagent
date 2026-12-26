@@ -21,7 +21,7 @@ beforeEach(forgetPullRequestStates)
 const noModules = async (): Promise<Hooks> => createHooks([])
 
 /** A distribution where ask is on, as it starts: a run waiting on its question is ask's to say. */
-const withAsk = async (): Promise<Hooks> => createHooks([{ module: defineModule({ name: 'memory', hooks: { 'store.backend': memoryStore() } }) }, { module: ask, on: true }], { onError: () => {} })
+const withAsk = async (): Promise<Hooks> => createHooks([{ module: ask, on: true }], { store: memoryStore(), onError: () => {} })
 
 /**
  * A project's runs as a test has them, by the project's folder: the ones at work in a checkout

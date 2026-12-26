@@ -49,7 +49,7 @@
     "@openagt/git-branches": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",
-    "@openagt/store-filesystem": "workspace:*"
+    "@openagt/local-data": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

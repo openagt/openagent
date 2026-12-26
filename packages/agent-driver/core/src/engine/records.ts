@@ -1,5 +1,5 @@
 import { isSkillName } from './names.js'
-import type { DataWrite } from '@openagt/store-filesystem'
+import type { DataWrite } from '@openagt/local-data'
 import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'

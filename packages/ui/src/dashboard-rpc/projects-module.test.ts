@@ -5,9 +5,9 @@ import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { excludeFromGit } from '@openagt/git-branches'
-import { projectDataDir, withProjectData, writeFileWhole } from '@openagt/store-filesystem'
+import { dataDir, writeData, writeFileWhole } from '@openagt/local-data'
 import { listProjects } from '../distribution-hooks.js'
-import { OPENAGENT_DIR } from '@openagt/hooks'
+import { OPENAGENT_DIR, dataScopeAt } from '@openagt/hooks'
 import { handDownTestDistribution } from '../test-distribution.js'
 import { callModule } from './module-calls.js'
 
@@ -76,7 +76,7 @@ async function usedProject(folder: string): Promise<void> {
   execFileSync('git', ['add', '-A'], { cwd: join(folder, '.branches', 'agent-worked') })
   execFileSync('git', ['commit', '-q', '-m', 'work'], { cwd: join(folder, '.branches', 'agent-worked') })
   // The agents' records, and what a run leaves in the runner's directory.
-  assert.equal((await withProjectData(folder, dir => writeFileWhole(join(dir, 'card.json'), '{}\n'))).ok, true)
+  assert.equal((await writeData(await dataScopeAt(folder), dir => writeFileWhole(join(dir, 'card.json'), '{}\n'))).ok, true)
   await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
   await writeFile(join(folder, '.agent-runner', 'runs', 'r1.stderr'), 'a warning\n')
   // Hidden from git, as the tools hide their own.
@@ -100,7 +100,7 @@ test('removing a project with its files: OpenAgent\'s own go, each named; the pe
     execFileSync('git', ['init', '-q', '--bare', join(base, 'origin.git')])
     git('remote', 'add', 'origin', join(base, 'origin.git'))
     git('push', '-q', 'origin', 'HEAD:refs/heads/main')
-    const records = await projectDataDir(folder)
+    const records = await dataDir(await dataScopeAt(folder))
     const remote = git('ls-remote', 'origin')
     const head = git('rev-parse', 'HEAD')
     const worked = git('rev-parse', 'agent-worked')
@@ -167,13 +167,13 @@ test('removing a project with its files keeps what is not OpenAgent\'s to delete
     assert.deepEqual(cleanup?.kept, [
       { path: '.branches/agent-idle', reason: 'agent-idle has uncommitted work; the checkout was kept' },
       { path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' },
-      { path: await projectDataDir(folder), reason: `another project on the list uses it: ${second}` },
+      { path: await dataDir(await dataScopeAt(folder)), reason: `another project on the list uses it: ${second}` },
       { path: '.openagent/notes.md', reason: 'git tracks it' },
     ])
     assert.deepEqual(cleanup?.removed, ['.branches/agent-worked', '.agent-runner/runs', '.openagent/.gitignore'])
     assert.equal(await readFile(join(folder, '.branches', 'agent-idle', 'draft.txt'), 'utf8'), 'draft\n')
     assert.equal(await readFile(join(folder, '.agent-runner', 'config.yml'), 'utf8'), 'personal:\n  memory: off\n')
-    assert.equal(await readFile(join(await projectDataDir(folder), 'card.json'), 'utf8'), '{}\n', 'the records the other project reads are whole')
+    assert.equal(await readFile(join(await dataDir(await dataScopeAt(folder)), 'card.json'), 'utf8'), '{}\n', 'the records the other project reads are whole')
     assert.equal(git('status', '--porcelain').trim(), '', 'what stays is still hidden from git')
     assert.deepEqual((await listProjects()).map(listed => listed.path), [second])
   } finally {
@@ -212,11 +212,11 @@ test('removing a project with its files while a run of this machine is alive, on
     const cleanup = outcome.ok ? outcome.cleanup : undefined
     assert.deepEqual(cleanup?.failed, [`scheduled-agents: the scheduler is running here (pid ${process.pid}): stop it first with npx @openagt/scheduled-agents@0.1 stop`])
     assert.deepEqual(cleanup?.kept.filter(kept => kept.reason === 'a clean-up before it did not finish'), [
-      { path: await projectDataDir(folder), reason: 'a clean-up before it did not finish' },
+      { path: await dataDir(await dataScopeAt(folder)), reason: 'a clean-up before it did not finish' },
       { path: '.openagent', reason: 'a clean-up before it did not finish' },
     ])
     assert.deepEqual(await listProjects(), [])
-    assert.equal(await readFile(join(await projectDataDir(folder), 'card.json'), 'utf8'), '{}\n', 'the records are whole')
+    assert.equal(await readFile(join(await dataDir(await dataScopeAt(folder)), 'card.json'), 'utf8'), '{}\n', 'the records are whole')
     assert.equal(await readFile(join(folder, OPENAGENT_DIR, '.gitignore'), 'utf8').then(() => true, () => false), true, "and so is the dashboard's directory")
   } finally {
     for (const [key, value] of Object.entries(before)) {

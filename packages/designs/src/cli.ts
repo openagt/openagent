@@ -1,13 +1,13 @@
 import { checkoutRoot, nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import { nodeGhRunner, workingGh, type GhRunner } from '@openagt/github'
-import { AGENT_ID_ENV, callerFromEnv, type GitRunner } from '@openagt/hooks'
-import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, FAILED, type Command } from '@openagt/hooks/command'
+import { AGENT_ID_ENV, callerFromEnv, dataScopeAt, type GitRunner } from '@openagt/hooks'
+import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, FAILED, commandWrite, type Command } from '@openagt/hooks/command'
 import { mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { projectId } from '@openagt/projects'
-import { commandWrite, projectDataDir } from '@openagt/store-filesystem'
+import { dataDir } from '@openagt/local-data'
 import { withBridge } from './bridge.js'
 import { boardsByHand, readByHand } from './byhand.js'
 import { changeComment, readComments } from './comments.js'
@@ -247,7 +247,7 @@ export const plainText = (text: string): string => text.replace(/\*\*(.+?)\*\*/g
 /** The project's data, from anywhere in the repository; outside one, the not-a-repo refusal. */
 async function dataOf({ io, git }: Ctx): Promise<string> {
   await inRepo(() => checkoutRoot(io.cwd, git))
-  return projectDataDir(io.cwd, { git })
+  return dataDir(await dataScopeAt(io.cwd, git))
 }
 
 /** One write of the project's data, one at a time per project; outside a repository, the not-a-repo refusal. */

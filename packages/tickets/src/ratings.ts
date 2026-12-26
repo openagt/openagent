@@ -1,4 +1,4 @@
-import { commandReader } from '@openagt/store-filesystem'
+import { commandReader } from '@openagt/hooks/command'
 import type { GitRunner } from '@openagt/hooks'
 import { TICKETS_DIR } from './names.js'
 import { readTicket } from './tickets.js'

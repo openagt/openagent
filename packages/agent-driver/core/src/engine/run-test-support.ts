@@ -6,8 +6,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { FakeDriver, type FakeDriverSession } from '../fake.js'
 import { promptSent } from '../session-support.js'
-import { type GitRunner, RunOrder, type AgentLogins, type DistributionEntry, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type StoreBackend, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { type GitRunner, RunOrder, type AgentLogins, type DistributionEntry, type DriverReadiness, type ModuleDefinition, type PullRequest, type Question, type RunAgent, type RunAgentOptions, type RunAgentReadyOptions, type Driver, type DriverSession, type DriverStartOptions } from '@openagt/hooks'
 import { gitBranchesModule } from '@openagt/git-branches/module'
 import { githubModule, type GithubDeps } from '@openagt/github/module'
 import { skillsModule } from '@openagt/skills/module'
@@ -219,15 +218,13 @@ export function testAgent(
 export const TEST_AGENTS: ModuleDefinition = { name: 'test-agents', hooks: { 'run.agent': [testAgent('claude-code', { accounts: 'claude' }), testAgent('codex', { accounts: 'codex' })] } }
 
 /**
- * The modules a test's run goes through, as OpenAgent's distribution lists them for a run: a store
- * kept in memory (the person's settings: the plugins' Enabled rows, the profiles), projects, git-branches and
+ * The modules a test's run goes through, as OpenAgent's distribution lists them for a run: projects, git-branches and
  * github, each with what the test stands in for, the skills module, agent-driver, the plugins
  * logs and ask, and any module of the test's own.
  */
-export function testModules(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; store?: StoreBackend; also?: ModuleDefinition[] } = {}): DistributionEntry[] {
+export function testModules(deps: { gitHost?: GitHost; git?: GitRunner; github?: GithubAccounts; also?: ModuleDefinition[] } = {}): DistributionEntry[] {
   const gitHost = deps.gitHost ?? noGitHost
   return [
-    { module: { name: 'test-store', hooks: { 'store.backend': deps.store ?? memoryStore() } } },
     { module: projectsModule() },
     { module: gitBranchesModule(deps.git ? { git: deps.git } : {}) },
     { module: githubModule({ ...(deps.github ?? noGithub), requestOfBranch: (dir, branch) => gitHost.requestOfBranch(dir, branch) }) },

@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createHooks, RunOrder, type DistributionEntry, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
+import { createHooks, RunOrder, type ProjectRef, type PullRequest, type RunOutcome } from '@openagt/hooks'
 import { fakeRun, memoryStore } from '@openagt/hooks/testing'
 import { NOTIFY_COMMAND, notificationsCommand } from './module.js'
 
@@ -16,9 +16,9 @@ test('a plugin kept per computer, off until a person switches it on: its steps a
   const module = notificationsCommand()
   assert.equal(module.plugin?.scope, 'computer')
   // Its Enabled row is read where the store keeps this computer's settings.
-  const store: DistributionEntry = { module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } }
-  assert.deepEqual(await createHooks([store, { module }]).steps({ options: {} }), [])
-  const on = await createHooks([store, { module, on: true }]).steps({ options: {} })
+  const store = memoryStore()
+  assert.deepEqual(await createHooks([{ module }], { store }).steps({ options: {} }), [])
+  const on = await createHooks([{ module, on: true }], { store }).steps({ options: {} })
   assert.deepEqual(
     on.map(step => [step.order, step.name]),
     [

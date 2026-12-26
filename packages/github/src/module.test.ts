@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { COMPUTER, PROFILES, RunOrder, chainStore, settingsIn, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
-import { fakeApp, fakeRun, memoryStore } from '@openagt/hooks/testing'
+import { PROFILES, RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
+import { COMPUTER } from '@openagt/local-data'
+import { fakeApp, fakeRun, memorySettings, memoryStore } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -106,10 +107,10 @@ test("a run on GitHub works as the account picked for it, else the one runs use:
 
 test("with no account picked for it, a run works as the Default profile's; one that cannot be used here gives way to the account runs use, where one picked for it is refused", async () => {
   const step = accountStep([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo')
-  const store = chainStore([memoryStore()])
+  const settings = memorySettings()
   const onDefault = async (account: string) => {
-    await settingsIn(store).set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
-    const run = fakeRun({ project: SHOP, store })
+    await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
+    const run = fakeRun({ project: SHOP, settings })
     await step.run(run)
     return run.facts.github
   }
@@ -763,7 +764,7 @@ test("a request seen merged since the app started is told to the plugins at once
 })
 
 test('the pull requests merged while the app was off are told as it starts, from the time it kept as it stopped; the first start tells none', async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const closed: [string, number][] = []
   const asked: [string, string][] = []
   let clock = Date.parse('2026-12-24T10:00:00Z')
@@ -778,8 +779,9 @@ test('the pull requests merged while the app was off are told as it starts, from
       },
       tellMerged: async (dir, number) => void closed.push([dir, number]),
       now: () => clock,
+      store,
     }).hooks['app.lifecycle']!
-  const app = fakeApp({ store, projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
+  const app = fakeApp({ projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
   const until = async () => JSON.parse((await store.read(COMPUTER, MERGES_WATCHED)) ?? '{}').until as string | undefined
   const settled = () => new Promise(resolve => setTimeout(resolve, 10))
 

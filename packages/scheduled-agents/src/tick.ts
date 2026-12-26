@@ -1,6 +1,6 @@
 import { type RunCard, freesIn, isLimited, markerCard, runnerMark, type Publish, type RunnerMark } from '@openagt/agent-driver'
 import type { AutomationLimitArgs, AutomationRoom, DriverReadiness, AgentAccount, TeamCaller } from '@openagt/hooks'
-import type { DataWrite } from '@openagt/store-filesystem'
+import type { DataWrite } from '@openagt/local-data'
 import { AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, NOW_READY_MS, isAgent, type AgentName } from './names.js'
 import type { LastRun } from './records.js'
 import { dueFrom, localStamp, paceInForce, paceText } from './pace.js'

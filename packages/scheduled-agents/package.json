@@ -45,7 +45,7 @@
     "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/projects": "workspace:*",
-    "@openagt/store-filesystem": "workspace:*",
+    "@openagt/local-data": "workspace:*",
     "yaml": "^2.5.0"
   },
   "devDependencies": {

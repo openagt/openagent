@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
 import { basename, dirname, join, resolve } from 'node:path'
-import { nodeDataFiles, projectDataDir, withProjectData, type DataFiles, type DataWrite } from '@openagt/store-filesystem'
-import { nodeGitRunner, sessionsHomeOf } from '@openagt/git-branches'
-import { addressOfRemote, noreplyEmail, repositoryAddress, sessionsHome, teamCallerOf, type GitRunner, type TeamCaller } from '@openagt/hooks'
+import { nodeDataFiles, dataDir, writeData, type DataFiles, type DataWrite } from '@openagt/local-data'
+import { nodeGitRunner } from '@openagt/git-branches'
+import { addressOfRemote, noreplyEmail, repositoryAddress, sessionsHome, teamCallerOf, sessionsHomeOf, dataScopeAt, type GitRunner, type TeamCaller } from '@openagt/hooks'
 import {
   COPIES_DIR,
   RUNS_DIR,
@@ -48,7 +48,7 @@ export interface RecordDeps extends Partial<RecordFiles> {
 }
 
 /** The default funnel: the project's data write. */
-export const recordFunnel: RecordFunnel = (root, op) => withProjectData(root, op)
+export const recordFunnel: RecordFunnel = async (root, op) => writeData(await dataScopeAt(root), op)
 
 /** Fill in whatever a caller left out, so an operation reads the same way in tests and out. */
 export function resolveRecordDeps(deps: RecordDeps): RecordFiles & { funnel: RecordFunnel; git: GitRunner; projects?: () => Promise<readonly string[]> } {
@@ -71,7 +71,7 @@ function runsDir(data: string): string {
 
 /** The project's runs directory, from anywhere in the project's clone. */
 export async function runsPath(root: string, git: GitRunner = nodeGitRunner()): Promise<string> {
-  return runsDir(await projectDataDir(root, { git }))
+  return runsDir(await dataDir(await dataScopeAt(root, git)))
 }
 
 /** The files as a reader of the records: a file that cannot be read reads as absent. */
@@ -106,14 +106,14 @@ export async function listRuns(root: string, opts: { since?: number } = {}, deps
  */
 export async function listCopiedRuns(root: string, deps: RecordDeps = {}): Promise<ListedRun[]> {
   const r = resolveRecordDeps(deps)
-  return readCards(asRecords(r), join(await projectDataDir(root, { git: r.git }), COPIES_DIR))
+  return readCards(asRecords(r), join(await dataDir(await dataScopeAt(root, r.git)), COPIES_DIR))
 }
 
 /** One run of elsewhere that had a copy of the project, as its record was copied into its data; `undefined` when there is none such. */
 export async function findCopiedRun(root: string, id: string, deps: RecordDeps = {}): Promise<RunCard | undefined> {
   if (!isRunId(id)) return undefined
   const r = resolveRecordDeps(deps)
-  const dir = join(await projectDataDir(root, { git: r.git }), COPIES_DIR)
+  const dir = join(await dataDir(await dataScopeAt(root, r.git)), COPIES_DIR)
   const run = await findEntry(asRecords(r), dir, id)
   return run && readCard(asRecords(r), dir, run)
 }
@@ -126,7 +126,7 @@ export function copyHome(card: RunCard): string {
 /** Where one run's two files sit, or `undefined` when the run is not there. */
 export async function runFiles(root: string, id: string, deps: RecordDeps = {}): Promise<{ card: string; diary: string } | undefined> {
   const r = resolveRecordDeps(deps)
-  return locate(await projectDataDir(root, { git: r.git }), id, r)
+  return locate(await dataDir(await dataScopeAt(root, r.git)), id, r)
 }
 
 /** One run's card, or `undefined` when there is no such run or its card does not parse. */

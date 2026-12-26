@@ -108,7 +108,7 @@ describe('the update notice', () => {
   test("a module's update of what is on this computer is the gear's too: the notes about this computer that are an update, and no other", async () => {
     update.onOpenAgentUpdate.mockResolvedValue(null)
     const codex = { kind: 'note', scope: 'computer', id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'agent-driver' }
-    const quiet = { kind: 'note', scope: 'computer', id: 'kept', words: 'Records kept here', module: 'store-filesystem' }
+    const quiet = { kind: 'note', scope: 'computer', id: 'kept', words: 'Records kept here', module: 'logs' }
     const setup = { kind: 'setup', scope: 'computer', id: 'connect', words: 'Connect a coding agent', module: 'agent-driver' }
     onAttention.mockResolvedValue({ items: [codex, quiet, setup], whole: true })
     const { result } = renderHook(() => useNotice(false))

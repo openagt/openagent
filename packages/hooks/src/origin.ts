@@ -14,8 +14,8 @@ import { addressOfRemote, spellingOfRemote } from './repository-address.js'
 /** Runs `git` in `cwd`, resolving its stdout; rejects on a non-zero exit. git-branches' runner is one. */
 export type GitRunner = (args: string[], cwd: string) => Promise<string>
 
-/** A read of git's, bounded as git-branches bounds one: the default runner of the reads below. */
-const readGit: GitRunner = (args, cwd) =>
+/** A read of git's, bounded as git-branches bounds one: the default runner of the kernel's own reads. */
+export const readGit: GitRunner = (args, cwd) =>
   new Promise((resolve, reject) => execFile('git', args, { cwd, timeout: 10_000 }, (err, stdout) => (err ? reject(err) : resolve(String(stdout)))))
 
 /**

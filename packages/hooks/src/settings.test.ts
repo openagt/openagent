@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
+import { COMPUTER, PERSON, projectScope, scopeKey } from '@openagt/local-data'
 import { defineSetting, enabledSetting, ownEnabledSetting, SETTINGS_FILE, settingsAs, settingsIn } from './settings.js'
 import type { ProjectRef } from './project.js'
-import { chainStore, COMPUTER, PERSON, projectScope, scopeKey } from './store.js'
 import { memoryStore } from './testing.js'
 import { guestOf, ownedFor, ownsIt, readCallersWith, teamCallerOf, type TeamCaller } from './team.js'
 
@@ -17,12 +17,12 @@ const P1: ProjectRef = { id: 'p1', name: 'One', dir: '/projects/one' }
 const P2: ProjectRef = { id: 'p2', name: 'Two', dir: '/projects/two' }
 
 function fresh() {
-  const backend = memoryStore()
-  return { backend, settings: settingsIn(chainStore([backend])) }
+  const store = memoryStore()
+  return { store, settings: settingsIn(store) }
 }
 
 test("a setting is its default until it is set, and each scope keeps its own", async () => {
-  const { backend, settings } = fresh()
+  const { store, settings } = fresh()
   assert.equal(await settings.get(pace, P1), 6)
   await settings.set(pace, 2, P1)
   await settings.set(editor, 'zed')
@@ -31,12 +31,12 @@ test("a setting is its default until it is set, and each scope keeps its own", a
   assert.equal(await settings.get(pace, P2), 6, 'another project has its own')
   assert.equal(await settings.get(editor), 'zed')
   assert.equal(await settings.get(name), 'Ada')
-  assert.deepEqual(backend.files(projectScope(P1)), { [SETTINGS_FILE]: '{\n  "scheduled-agents.pace": 2\n}\n' })
-  assert.deepEqual(Object.keys(backend.files(COMPUTER)), [SETTINGS_FILE])
-  assert.deepEqual(Object.keys(backend.files(PERSON)), [SETTINGS_FILE])
+  assert.deepEqual(store.files(projectScope(P1)), { [SETTINGS_FILE]: '{\n  "scheduled-agents.pace": 2\n}\n' })
+  assert.deepEqual(Object.keys(store.files(COMPUTER)), [SETTINGS_FILE])
+  assert.deepEqual(Object.keys(store.files(PERSON)), [SETTINGS_FILE])
   assert.deepEqual(
-    backend.saves.map(save => scopeKey(save.scope)),
-    ['project:p1', 'computer', 'person'],
+    store.saves.map(save => scopeKey(save.scope)),
+    ['project:local/projects/one', 'computer', 'person'],
   )
 })
 
@@ -48,7 +48,7 @@ test('a setting kept per project needs its project', async () => {
 
 test('a value that is not valid reads as the default, and a broken file as no setting set', async () => {
   const { settings } = fresh()
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const broken = settingsIn(store)
   await store.save(projectScope(P1), { [SETTINGS_FILE]: '{"scheduled-agents.pace": -1}' })
   assert.equal(await broken.get(pace, P1), 6)
@@ -98,7 +98,7 @@ test("a plugin's own row in a project is none until it is saved, and none again 
 })
 
 test('on a machine shared by a team, a pick kept per person is each teammate’s own; the first owner’s is the machine’s', async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const settings = settingsIn(store)
   const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
   let caller: TeamCaller | undefined
@@ -122,7 +122,7 @@ test('on a machine shared by a team, a pick kept per person is each teammate’s
 })
 
 test('a process acting for nobody, a scheduler, reads a pick kept per person as the teammate it names has it', async () => {
-  const store = chainStore([memoryStore()])
+  const store = memoryStore()
   const settings = settingsIn(store)
   const agent = defineSetting<string>({ key: 'agent-driver.picked', scope: 'computer', default: 'claude', perPerson: true, parse: value => (typeof value === 'string' ? value : undefined) })
   await store.save(COMPUTER, async () => ({ [SETTINGS_FILE]: JSON.stringify({ 'agent-driver.picked': 'opus high', 'agent-driver.picked@brillout': 'opus xhigh', 'projects.editor': 'zed' }) }))

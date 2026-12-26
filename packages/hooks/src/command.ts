@@ -1,4 +1,8 @@
 import { parseArgs } from 'node:util'
+import { openData, writeData, type DataReader } from '@openagt/local-data'
+import { dataScopeAt } from './data-scope.js'
+import { keptGit } from './git-kept.js'
+import type { GitRunner } from './origin.js'
 
 export { HELP_WIDTH, helpRows, helpText, type HelpRow } from './help.js'
 
@@ -152,6 +156,26 @@ export async function inRepo<T>(read: () => Promise<T>): Promise<T> {
     if (!/not a git repository/i.test(errorMessage(err))) throw err
     throw new Refused({ ok: false, reason: 'not-a-repo' }, 'not inside a git repository')
   }
+}
+
+/** Refuse a command run outside a repository. */
+const refuseOutside = (cwd: string, git: GitRunner): Promise<string> => inRepo(() => keptGit(git, ['rev-parse', '--show-toplevel'], cwd, () => []))
+
+/** The data of the project a command runs in, opened for its reads, from wherever in the repository it runs; outside one, the not-a-repo refusal. */
+export async function commandReader(cwd: string, git: GitRunner): Promise<DataReader> {
+  await refuseOutside(cwd, git)
+  return openData(await dataScopeAt(cwd, git))
+}
+
+/** One write by a command to the data of the project it runs in, answering what `op` found; outside a repository, the not-a-repo refusal. Throws with the reason when it could not be made. */
+export async function commandWrite<T>(cwd: string, op: (dir: string) => Promise<T>, git: GitRunner): Promise<T> {
+  await refuseOutside(cwd, git)
+  let found: T | undefined
+  const written = await writeData(await dataScopeAt(cwd, git), async dir => {
+    found = await op(dir)
+  })
+  if (!written.ok) throw new Error(written.error)
+  return found as T
 }
 
 /** The message of a caught value, which may be anything thrown. */

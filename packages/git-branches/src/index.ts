@@ -79,8 +79,7 @@ export {
   pushBranch,
 } from './git.js'
 export { excludeFromGit, unexcludeFromGit, unexcludeOnceGone, repositoryCheckouts, type ExcludeFs } from './git-exclude.js'
-export { withLockFile, type LockFileDeps } from './lock-file.js'
-export { listSessionFolders, runsRootOf, sessionFolder, sessionsHomeOf } from './sessions.js'
+export { listSessionFolders, runsRootOf, sessionFolder } from './sessions.js'
 export { BRANCHES_DIR, publishedBase, publishedBranch } from './branch-names.js'
 export { addProject, COPY_READY_ENV, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV, type AddOutcome, type SessionProject } from './add.js'
 export { diskKiB, dropLeftScratches, dropScratch, leftScratches, openScratch, readScratch, scratchFolder, scratchInUse, SCRATCH_GOES, SCRATCH_LISTED, type DiskUse, type Scratch, type ScratchDrop, type ScratchUse } from './scratch.js'

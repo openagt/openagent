@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { commandWrite, nodeDataFiles } from '@openagt/store-filesystem'
+import { nodeDataFiles } from '@openagt/local-data'
+import { commandWrite } from '@openagt/hooks/command'
 import type { GitRunner, MergedPullRequest } from '@openagt/hooks'
 import { TICKETS_DIR } from './names.js'
 import { nodeTicketsFs, readTickets, type Ticket } from './tickets.js'

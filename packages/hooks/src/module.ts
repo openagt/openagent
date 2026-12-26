@@ -8,7 +8,6 @@ import type { PullRequestMerged } from './pull-request.js'
 import type { RunAgent } from './agent.js'
 import type { RunHost, RunSkills, RunStep } from './run.js'
 import type { SettingScope } from './settings.js'
-import type { StoreBackend } from './store.js'
 
 /** The hooks a module's Node part fills, by name. */
 export interface NodeHooks {
@@ -20,8 +19,6 @@ export interface NodeHooks {
   'run.host'?: readonly RunHost[]
   /** Its skills for a run. */
   'run.skills'?: RunSkills
-  /** Its link of the store's chain. */
-  'store.backend'?: StoreBackend
   /** Its accounts, used outside a run. */
   'account.access'?: AccountAccess
   /** Its part in the app's life. */
@@ -44,7 +41,7 @@ export interface NodeHooks {
 
 export type HookName = keyof NodeHooks
 
-export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'store.backend', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
+export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per

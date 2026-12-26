@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
 import { mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
-import { checkPath, isUnder, type Changes, type ScopeFiles } from '@openagt/hooks'
+import { checkPath, isUnder, type Changes, type ScopeFiles } from './store.js'
 
 // The files of one folder, by store path: how this store reads, lists, writes and watches a
 // scope's folder. Every file is written whole, through a file beside it renamed into place, so a

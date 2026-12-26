@@ -6,8 +6,8 @@ import { appendInbox, takeInbox } from '../inbox.js'
 import { FakeDriver } from '../fake.js'
 import { appendDiary, findRun, readDiary } from '../record-store.js'
 import { promptSent } from '../session-support.js'
-import { chainStore, defineModule, enabledSetting, RunOrder, settingsIn, splitParts, type Driver, type DriverSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/hooks'
-import { memoryStore } from '@openagt/hooks/testing'
+import { defineModule, enabledSetting, RunOrder, settingsIn, splitParts, type Driver, type DriverSession, type DriverModel, type DriverPromptOptions, type DriverStartOptions, type PartLength, type PromptLine } from '@openagt/hooks'
+import { localStore } from '@openagt/local-data'
 import { worktreePath } from '@openagt/git-branches'
 import { inboxPath } from './live-card.js'
 import { acquireRunLock, releaseRunLock, waitingPath } from './run-lock.js'
@@ -442,10 +442,9 @@ test("a plugin's steps get each leg of a run as it starts and as it ends, its pu
         ],
       },
     })
-    const store = memoryStore()
-    const settings = settingsIn(chainStore([store]))
+    const settings = settingsIn(localStore())
     await settings.set(enabledSetting('notes-the-run', 'computer', false), true)
-    const modules = (gitHost?: GitHost) => testModules({ store, ...(gitHost ? { gitHost } : {}), also: [plugin] })
+    const modules = (gitHost?: GitHost) => testModules({ ...(gitHost ? { gitHost } : {}), also: [plugin] })
 
     const asking = new FakeDriver({ turns: [{ text: QUESTION }], sessionId: 's-ask' })
     const first = await runCommand(repo, { prompt: '/work-queue', driver: asking, now: () => NOW, modules: modules() })

@@ -3,15 +3,15 @@ import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { chainStore, COMPUTER, defineSetting, PERSON, projectScope, settingsIn, type ProjectRef } from '@openagt/hooks'
-import { filesystemBackend } from './backend.js'
 import { foldersOf, type Folders } from './folders.js'
+import { localStore } from './local-store.js'
+import { COMPUTER, PERSON, projectScope, SESSIONS, type DataProject } from './store.js'
 
 // The store on this computer: each scope in its folder, files written whole and removed with the
-// folders they leave empty, saves made from the files as they are, watchers, and the settings.
+// folders they leave empty, saves made from the files as they are, and watchers.
 
-const SHOP: ProjectRef = { id: 'shop-1', name: 'shop', dir: '/home/me/shop', remote: 'github.com/acme/shop' }
-const NOTES: ProjectRef = { id: 'notes-1', name: 'notes', dir: '/home/me/notes' }
+const SHOP: DataProject = { dir: '/home/me/shop', remote: 'github.com/acme/shop' }
+const NOTES: DataProject = { dir: '/home/me/notes' }
 
 /** `promise`, or a failure saying `what` once `ms` passed without it. */
 async function within<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
@@ -24,7 +24,7 @@ async function within<T>(promise: Promise<T>, ms: number, what: string): Promise
 }
 
 async function setup(): Promise<{ folders: Folders; cleanup: () => Promise<void> }> {
-  const base = await realpath(await mkdtemp(join(tmpdir(), 'store-filesystem-')))
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'local-store-')))
   return { folders: foldersOf({ XDG_CONFIG_HOME: base }), cleanup: () => rm(base, { recursive: true, force: true }) }
 }
 
@@ -33,20 +33,22 @@ test("the person's own folder is beside the registry, under XDG_CONFIG_HOME when
   assert.deepEqual(foldersOf({ HOME: '/home/me' }), { personal: '/home/me/.openagent', computer: '/home/me/.openagent-computer' })
 })
 
-test("each scope has a folder of its own: the person's and each project's in the person's folder, a project by its repository's address or its folder; this computer's beside it", async () => {
+test("each scope has a folder of its own: the person's and each project's in the person's folder, a project by its repository's address or its folder; the sessions' with no project beside the projects'; this computer's beside it", async () => {
   const { folders, cleanup } = await setup()
   try {
-    const store = chainStore([filesystemBackend({ folders })])
+    const store = localStore({ folders })
     await store.save(PERSON, { 'profiles/default.json': '{}\n' })
     await store.save(COMPUTER, { 'settings.json': '{}\n' })
     await store.save(projectScope(SHOP), { 'tickets/a.md': '# A\n' })
     await store.save(projectScope(NOTES), { 'queue.md': '- one\n' })
+    await store.save(SESSIONS, { 'agents/me/1.json': '{}' })
     assert.equal(await readFile(join(folders.personal, 'person', 'profiles', 'default.json'), 'utf8'), '{}\n')
     assert.equal(await readFile(join(folders.computer, 'data', 'settings.json'), 'utf8'), '{}\n')
     assert.equal(await readFile(join(folders.personal, 'projects', 'github.com', 'acme', 'shop', 'tickets', 'a.md'), 'utf8'), '# A\n')
     assert.equal(await readFile(join(folders.personal, 'projects', 'local', 'home', 'me', 'notes', 'queue.md'), 'utf8'), '- one\n')
-    assert.deepEqual((await readdir(folders.personal)).sort(), ['person', 'projects'], "nothing of this computer's is in the person's folder, the locks included")
-    assert.equal(await store.read(projectScope({ ...SHOP, id: 'shop-on-another-computer', dir: '/srv/shop' }), 'tickets/a.md'), '# A\n', 'the same repository is the same project on every computer')
+    assert.equal(await readFile(join(folders.personal, 'sessions', 'agents', 'me', '1.json'), 'utf8'), '{}')
+    assert.deepEqual((await readdir(folders.personal)).sort(), ['person', 'projects', 'sessions'], "nothing of this computer's is in the person's folder, the locks included")
+    assert.equal(await store.read(projectScope({ ...SHOP, dir: '/srv/shop' }), 'tickets/a.md'), '# A\n', 'the same repository is the same project on every computer')
   } finally {
     await cleanup()
   }
@@ -55,7 +57,7 @@ test("each scope has a folder of its own: the person's and each project's in the
 test('a save writes each file whole and removes with null, taking the folders it empties; a list is every file under a folder, sorted', async () => {
   const { folders, cleanup } = await setup()
   try {
-    const store = chainStore([filesystemBackend({ folders })])
+    const store = localStore({ folders })
     const scope = projectScope(SHOP)
     await store.save(scope, { 'runs/ada/1.json': '{"id":"1"}', 'runs/ada/2.json': '{"id":"2"}', 'runs/bob/3.json': '{"id":"3"}', 'tickets/a.md': '# A' })
     assert.deepEqual(await store.list(scope, 'runs'), ['runs/ada/1.json', 'runs/ada/2.json', 'runs/bob/3.json'])
@@ -80,7 +82,7 @@ test('a save writes each file whole and removes with null, taking the folders it
 test("a file being written is never read half-written or listed", async () => {
   const { folders, cleanup } = await setup()
   try {
-    const store = chainStore([filesystemBackend({ folders })])
+    const store = localStore({ folders })
     const dir = join(folders.personal, 'projects', 'github.com', 'acme', 'shop')
     await mkdir(dir, { recursive: true })
     await writeFile(join(dir, '.queue.md.123.openagent-writing'), '- half')
@@ -94,7 +96,7 @@ test("a file being written is never read half-written or listed", async () => {
 test('a save made from the files as they are: two at once both keep their change, and one that throws writes nothing', async () => {
   const { folders, cleanup } = await setup()
   try {
-    const store = chainStore([filesystemBackend({ folders })])
+    const store = localStore({ folders })
     const add = (name: string) =>
       store.save(COMPUTER, async files => ({ 'names.txt': `${(await files.read('names.txt')) ?? ''}${name}\n` }))
     await Promise.all([add('ada'), add('bob'), add('cy')])
@@ -114,7 +116,7 @@ test('a save made from the files as they are: two at once both keep their change
 test('a watcher hears each file changed under its folder, and nothing once it stopped', async () => {
   const { folders, cleanup } = await setup()
   try {
-    const store = chainStore([filesystemBackend({ folders })])
+    const store = localStore({ folders })
     const scope = projectScope(SHOP)
     const heard: string[] = []
     let told: () => void = () => {}
@@ -142,31 +144,14 @@ test('a watcher hears each file changed under its folder, and nothing once it st
   }
 })
 
-test("the settings, kept in each scope's folder: a project's with the project's files", async () => {
-  const { folders, cleanup } = await setup()
-  try {
-    const settings = settingsIn(chainStore([filesystemBackend({ folders })]))
-    const pace = defineSetting<number>({ key: 'scheduled-agents.pace', scope: 'project', default: 6, parse: value => (typeof value === 'number' ? value : undefined) })
-    const editor = defineSetting<string>({ key: 'projects.editor', scope: 'computer', default: 'code', parse: value => (typeof value === 'string' ? value : undefined) })
-    await Promise.all([settings.set(pace, 2, SHOP), settings.set(editor, 'zed')])
-    assert.equal(await settings.get(pace, SHOP), 2)
-    assert.equal(await settings.get(pace, NOTES), 6)
-    assert.equal(await settings.get(editor), 'zed')
-    assert.equal(await readFile(join(folders.personal, 'projects', 'github.com', 'acme', 'shop', 'settings.json'), 'utf8'), '{\n  "scheduled-agents.pace": 2\n}\n')
-    assert.equal(await readFile(join(folders.computer, 'data', 'settings.json'), 'utf8'), '{\n  "projects.editor": "zed"\n}\n')
-  } finally {
-    await cleanup()
-  }
-})
-
 test("a project that gets a remote keeps what it kept without one: its settings, its records, merged into the remote's folder, where what was written since stays", async () => {
   const { folders, cleanup } = await setup()
   try {
-    const store = chainStore([filesystemBackend({ folders })])
-    const local: ProjectRef = { id: 'tp-1', name: 'ticket-platform', dir: '/home/me/projects/ticket-platform' }
+    const store = localStore({ folders })
+    const local: DataProject = { dir: '/home/me/projects/ticket-platform' }
     await store.save(projectScope(local), { 'settings.json': '{"plugins":["logs","tickets"]}\n', 'sessions/a/card.json': '{"id":"a"}\n' })
     // The agent made the repository and added it as origin; a session's record was written there first.
-    const published: ProjectRef = { ...local, remote: 'github.com/me/ticket-platform' }
+    const published: DataProject = { ...local, remote: 'github.com/me/ticket-platform' }
     const there = join(folders.personal, 'projects', 'github.com', 'me', 'ticket-platform')
     await mkdir(join(there, 'sessions', 'b'), { recursive: true })
     await writeFile(join(there, 'sessions', 'b', 'card.json'), '{"id":"b"}\n')

@@ -5,7 +5,7 @@
 // its server part's functions, which the UI part calls, `@openagt/hooks/rpc` (`./rpc.ts`). The
 // conventions every module's command keeps are `@openagt/hooks/command` (`./command.ts`), and a
 // repository's address, read without git for browser-side code too, `@openagt/hooks/repository-address`.
-export { RunOrder, StoreOrder } from './order.js'
+export { RunOrder } from './order.js'
 export {
   PERSONAL_PARTS,
   isTransientQuotaReason,
@@ -60,7 +60,7 @@ export {
 } from './agent.js'
 export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWords, type SaidCall } from './calls.js'
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'
-export { sessionsHome } from './sessions-home.js'
+export { sessionsHome, sessionsHomeOf } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, guestOf, noreplyEmail, anyOwner, inTurnFor, ownedFor, ownsIt, whoseIs, sameLogin, teamCallerOf, type TeamCaller } from './team.js'
 export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, updatedCommitsOf, type By, type OpenAgentDid, type Person, type UpdatedCommits } from './by.js'
 export { TEAM_FILE, mayEnter, ownersOf, readTeam, teamPath, teammateOf, withRoleNow, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
@@ -127,23 +127,7 @@ export {
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'
 export { STOPPED_ACT, answeredQuestion, answersPrompt, continuationPrompt, limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, skipPrompt, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
-export {
-  PERSON,
-  COMPUTER,
-  projectScope,
-  scopeKey,
-  chainStore,
-  changesOf,
-  isStorePath,
-  checkPath,
-  isUnder,
-  type Scope,
-  type Changes,
-  type ScopeFiles,
-  type Update,
-  type Store,
-  type StoreBackend,
-} from './store.js'
+export { dataScopeAt } from './data-scope.js'
 export { SETTING_SCOPES, SETTINGS_FILE, defineSetting, settingsIn, settingsAs, enabledSetting, ownEnabledSetting, type Setting, type SettingScope, type Settings } from './settings.js'
 export { PERSON_INFO, isPersonName, isPictureAddress, type PersonInfo, PROFILES, NAME_RUNS, DEFAULT_PROFILE, builtInDefault, isProfileId, isProfileName, profileIdOf, profileOf, profileOptions, profilesIn, isPublishChoice, type Profile, type ProfileOptions, SCHEDULED_COMMANDS, SCHEDULED_COMMANDS_PAGE, type ScheduledCommands, type ScheduledCommandPicks, type SwitchedOnBy, switchedOnByOf, type SchedulePace, isBranchName, START_FROM, type StartFrom, PROJECTS, type ProjectRecord, PROJECT_COLORS, type ProjectColor, PROJECT_LABEL_MAX, PROJECT_DESCRIPTION_MAX, PROJECT_LOGO_MAX, PROJECT_REPOS_MAX, projectLabelOf, projectDescriptionOf, isProjectColor, isProjectLogo, projectReposOf, projectColorOf, projectColorsOf, projectInitials } from './catalog.js'
 export type { GitAccess, AccountAccess, GitAccounts, HostAccounts, HostPerson, PushedAs, RunAccount } from './account.js'

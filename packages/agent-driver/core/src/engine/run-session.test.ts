@@ -7,7 +7,7 @@ import { basename, join } from 'node:path'
 import { FakeDriver } from '../fake.js'
 import { findRun, readDiary } from '../record-store.js'
 import { defineModule, RunOrder, type Driver, sessionsHome } from '@openagt/hooks'
-import { personalFolder, SESSIONS_DIR } from '@openagt/store-filesystem'
+import { dataDir, SESSIONS } from '@openagt/local-data'
 import { addSessionRepos, sessionFolder, SESSION_FOLDER_STAYS, sessionRepos, worktreePath } from '@openagt/git-branches'
 import { inboxPath, readLiveCard } from './live-card.js'
 import { appendInbox } from '../inbox.js'
@@ -55,7 +55,7 @@ afterEach(async () => {
 async function freshHome(): Promise<string> {
   const home = sessionsHome()
   await rm(home, { recursive: true, force: true })
-  await rm(join(personalFolder(), SESSIONS_DIR), { recursive: true, force: true })
+  await rm(await dataDir(SESSIONS), { recursive: true, force: true })
   await mkdir(home, { recursive: true })
   return home
 }
@@ -79,7 +79,7 @@ test('a run in the sessions home works in its own folder, keeps it, and is recor
   assert.equal(card?.status, 'done')
   assert.equal(card?.branch, undefined)
   assert.equal(card?.intent, 'Read the news')
-  const people = join(personalFolder(), SESSIONS_DIR, 'agents')
+  const people = join(await dataDir(SESSIONS), 'agents')
   const [person] = await readdir(people)
   assert.deepEqual((await readdir(join(people, person!))).sort(), [`${ID}.json`, `${ID}.jsonl`], "the record is in the personal folder's sessions directory")
 })

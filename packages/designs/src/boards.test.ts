@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
 import { memorySettings, rpcHost } from '@openagt/hooks/testing'
-import { projectDataDir } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir } from '@openagt/local-data'
 import { duplicated, renamed, without } from './boards.js'
 import { boardsByHand } from './byhand.js'
 import { DesignError, type Design } from './design.js'
@@ -38,7 +39,7 @@ test('from the canvas: a board renamed, copied, deleted and put back is written 
   try {
     const git = nodeGitRunner()
     await git(['init', '-q', '-b', 'main'], root)
-    const data = await projectDataDir(root)
+    const data = await dataDir(await dataScopeAt(root))
     const folder = '2026-12-10_pay'
     const dir = join(data, 'designs', folder)
     await mkdir(dir, { recursive: true })

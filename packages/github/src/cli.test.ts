@@ -6,8 +6,8 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { excludeFromGit, nodeGitRunner, worktreePath } from '@openagt/git-branches'
-import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
-import type { GitRunner, PullRequestMergedArgs } from '@openagt/hooks'
+import { dataDir, writeFileWhole } from '@openagt/local-data'
+import { dataScopeAt, type GitRunner, type PullRequestMergedArgs } from '@openagt/hooks'
 import { projectId } from '@openagt/projects'
 import type { GhRunner } from './gh.js'
 import { runCli, USAGE, type CliDeps } from './cli.js'
@@ -225,7 +225,7 @@ test("open --merge and merge, in an agent's run, arm whatever the body or a tick
     await writeFile(join(dir, 'a'), 'a')
     await git(['add', '-A'], dir)
     await git(['commit', '-q', '-m', 'init'], dir)
-    const tickets = join(await projectDataDir(dir), 'tickets')
+    const tickets = join(await dataDir(await dataScopeAt(dir)), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-17_unsure.md'), '# Unsure\n')
     await writeFileWhole(join(tickets, '2026-12-17_unsure.plan.md'), 'Effort: 2\nUncertainty: 4\n\n# [Plan] Unsure\n')
     const calls: string[][] = []
@@ -684,7 +684,7 @@ test("comment in a project: the first line links the session that wrote it on th
     // No run behind it: what wrote it alone.
     await run(dir, ['comment', '7', '--body', 'Done'], { gh, env, writer: { driver: 'claude-code' } })
     // A ticket the text names is the agent's to link, as the tickets skill says: the text is posted as it is (#3003).
-    const tickets = join(await projectDataDir(dir), 'tickets')
+    const tickets = join(await dataDir(await dataScopeAt(dir)), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-08_auto-reply.md'), '# Auto reply\n')
     await run(dir, ['comment', '8', '--body', 'Ticket made.\n\nTicket: tickets/2026-12-08_auto-reply.md'], { gh, env, writer })
     assert.equal(asked[3]![3], `body=${first}\n\nTicket made.\n\nTicket: tickets/2026-12-08_auto-reply.md\n\n<!-- openagent -->`)

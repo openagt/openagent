@@ -38,7 +38,6 @@ async function startDaemon(cwd: string, opts: RunDaemonOptions): Promise<{ done:
 }
 import { listProjects } from './distribution-hooks.js'
 import projectsModule from '@openagt/projects/module'
-import storeFilesystem from '@openagt/store-filesystem/module'
 import { gitignorePath, openagentGitignore } from '@openagt/projects'
 import { projectId } from './project-id.js'
 
@@ -278,7 +277,7 @@ test('the repository the caller starts in is added once the dashboard listens, b
   const told: ({ id: string; path: string; added: boolean; address: string } | undefined)[] = []
   // The modules are told of the project added (`app.lifecycle`): a scheduler starts with it.
   const added: string[] = []
-  const hooks = createHooks([{ module: storeFilesystem }, { module: projectsModule }, { module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
+  const hooks = createHooks([{ module: projectsModule }, { module: { name: 'fake-runs', hooks: { 'run.host': [fakeHost({ id: LOCAL_HOST })], 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }])
   try {
     // Aborted as soon as it listens: the add comes before the daemon waits, so it has run once it is done.
     for (const project of [folder, join(folder, 'src'), outside]) {

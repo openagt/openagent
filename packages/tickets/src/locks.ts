@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import type { DataFiles } from '@openagt/store-filesystem'
+import type { DataFiles } from '@openagt/local-data'
 import { closeTicket } from './close.js'
 import { TICKETS_DIR, ticketClaimsName, ticketLockName } from './names.js'
 

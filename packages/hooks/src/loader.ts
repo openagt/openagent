@@ -2,6 +2,7 @@ import { readFile, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { localStore, scopeKey, type Store } from '@openagt/local-data'
 import type { GitAccess, GitAccounts } from './account.js'
 import { ROUTE_PATH, type AppContext, type AppRoute, type AppStart, type AppStopping, type AttentionArgs, type AttentionRead, type CleanupReport, type GivenFolder, type ProjectRemoval, type ProjectsLifecycle } from './app.js'
 import { COMMAND_NAME } from './cli.js'
@@ -14,7 +15,6 @@ import type { AssignedAgents } from './issue.js'
 import type { PullRequestMergedArgs } from './pull-request.js'
 import type { RunContext, RunHost, RunOptions, RunSkill, SkillArgs } from './run.js'
 import { enabledSetting, ownEnabledSetting, SETTING_SCOPES, settingsIn, type Setting, type Settings } from './settings.js'
-import { chainStore, scopeKey, type Store } from './store.js'
 
 /** A module, as a distribution lists it. */
 export interface DistributionEntry {
@@ -36,6 +36,8 @@ export interface HandlerError {
 export interface HooksOptions {
   /** Every registered project, for a module's {@link AppContext.projects}; none in a process with no registry, such as a run's own. */
   projects?: () => Promise<ProjectRef[]>
+  /** Where the settings are kept, for a test: the files on this computer without it. */
+  store?: Store
   /** Told of each handler that threw. Without it, the error goes to stderr. */
   onError?: (error: HandlerError) => void
 }
@@ -50,8 +52,7 @@ export interface GivenSkill extends RunSkill {
  * are called only where it is on: its Enabled row on (per person, per computer, or, for one kept
  * per project, the project's own, else every project's, which is also the one where no project is
  * named, such as a session with no project), and, for a run, not among the plugins the run goes without. A
- * core module is always on. The store's chain is the exception: every backend is in it, since
- * the Enabled rows are read through the store.
+ * core module is always on.
  *
  * A handler that throws is told to `onError`, and the others go on: one module never takes the
  * app down. A run step that throws is no such handler: it fails the run (`run`).
@@ -59,8 +60,6 @@ export interface GivenSkill extends RunSkill {
 export interface Hooks {
   /** The modules, in the distribution's order. */
   readonly modules: readonly ModuleDefinition[]
-  /** The store every backend's link makes, the filesystem store at its end. */
-  readonly store: Store
   readonly settings: Settings
   module(name: string): ModuleDefinition | undefined
   /** The module the distribution's package `name` is the Node part of; none for a package without one. */
@@ -148,7 +147,7 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
     const { scope } = module.plugin
     switches.set(module.name, enabledSetting(module.name, scope === 'project' ? 'computer' : scope, on ?? false))
   }
-  const store = chainStore(modules.flatMap(module => (module.hooks['store.backend'] ? [module.hooks['store.backend']] : [])))
+  const store = opts.store ?? localStore()
   const settings = settingsIn(store)
   const report = (module: string, hook: string, error: unknown): void => {
     if (opts.onError) opts.onError({ module, hook, error })
@@ -285,7 +284,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       const flags = await Promise.all(all.map(project => enabled(module.name, project)))
       return all.filter((_, i) => flags[i])
     },
-    store,
     settings,
     get signal() {
       return live.get(module)?.signal ?? app?.signal ?? new AbortController().signal
@@ -332,7 +330,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
 
   const hooks: Hooks = {
     modules,
-    store,
     settings,
     module: name => byName.get(name),
     ofPackage: name => byPackage.get(name),

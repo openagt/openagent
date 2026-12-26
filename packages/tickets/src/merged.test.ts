@@ -4,7 +4,8 @@ import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectDataDir, writeFileWhole } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeFileWhole } from '@openagt/local-data'
 import { runCli } from './cli.js'
 import { closeLeftTickets, closeMergedTickets, namedInBody, ticketsClosedBy } from './merged.js'
 import type { Ticket } from './tickets.js'
@@ -42,7 +43,7 @@ test('the merge closes them in the project\'s data, each with its plan, kept und
     await writeFile(join(root, 'README.md'), '# t\n')
     await git(['add', '-A'], root)
     await git(['commit', '-q', '-m', 'init'], root)
-    const tickets = join(await projectDataDir(root), 'tickets')
+    const tickets = join(await dataDir(await dataScopeAt(root)), 'tickets')
     await writeFileWhole(join(tickets, '2026-12-03_clean-event-urls.md'), `PR: [#11](${PR.url})\n\n# Clean event URLs\n`)
     await writeFileWhole(join(tickets, '2026-12-03_clean-event-urls.plan.md'), '# [Plan] Clean event URLs\n')
     await writeFileWhole(join(tickets, '2026-12-03_held.md'), `PR: [#11](${PR.url})\n\n# Held\n`)
@@ -70,7 +71,7 @@ const HELD = '2026-12-18_held.md'
 async function held(holder: string, card?: object) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tickets-held-')))
   await git(['init', '-q', '-b', 'main'], root)
-  const data = await projectDataDir(root)
+  const data = await dataDir(await dataScopeAt(root))
   const tickets = join(data, 'tickets')
   const record = (card: object) => writeFileWhole(join(data, 'agents', 's@s', `${holder}.json`), JSON.stringify({ id: holder, ...card }))
   await writeFileWhole(join(tickets, HELD), '# Held\n')

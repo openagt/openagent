@@ -117,7 +117,7 @@ test("a listed project whose folder lacks the ignore file adding it writes is no
 test('the folder openagent was typed in is the module\'s to make a project, and the app tells the other modules of one it added', async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), 'projects-typed-in-')))
   const added: string[] = []
-  const hooks = createHooks([{ module: { name: 'test-store', hooks: { 'store.backend': memoryStore() } } }, { module: projectsModule() }, { module: { name: 'told', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }], { projects: async () => [] })
+  const hooks = createHooks([{ module: projectsModule() }, { module: { name: 'told', hooks: { 'app.lifecycle': { projectAdded: project => void added.push(project.dir) } } } }], { projects: async () => [], store: memoryStore() })
   try {
     execFileSync('git', ['init', '-q'], { cwd: dir })
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'first'], { cwd: dir })

@@ -1,7 +1,8 @@
 import { keepImage } from '@openagt/agent-driver'
 import { errorMessage, nodeGitRunner } from '@openagt/git-branches'
 import { act, live, read, type RpcHost } from '@openagt/hooks/rpc'
-import { projectDataDir, withProjectData } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeData } from '@openagt/local-data'
 import { readFile } from 'node:fs/promises'
 import { askPage, askSize, askText, replyText, rethinkText } from './ask.js'
 import { addBlankBoard, newDesign } from './blank.js'
@@ -34,7 +35,7 @@ import { designIn, pickBoard, writeDesignFile } from './write.js'
 const isAgentId = (value: unknown): value is string => typeof value === 'string' && /^[\w.-]+$/.test(value) && !value.startsWith('.')
 
 /** The project's data: its directory in the person's folder. */
-const dataOf = (host: RpcHost): Promise<string> => projectDataDir(host.root, { git: nodeGitRunner() })
+const dataOf = async (host: RpcHost): Promise<string> => dataDir(await dataScopeAt(host.root, nodeGitRunner()))
 
 /** Every design of the project, the newest first. */
 export const list = read(async (host): Promise<DesignRead[]> => readDesigns(await dataOf(host)))
@@ -154,8 +155,8 @@ export const pick = act(async (host, input: { folder: string; board: string }): 
   if (typeof input.folder !== 'string' || !isDesignFolder(input.folder) || typeof input.board !== 'string') return { ok: false, error: 'No such design.' }
   let picked: Design | undefined
   let refused: string | undefined
-  const written = await withProjectData(
-    host.root,
+  const written = await writeData(
+    await dataScopeAt(host.root, nodeGitRunner()),
     async data => {
       try {
         picked = await pickBoard(data, input.folder, input.board)
@@ -164,7 +165,6 @@ export const pick = act(async (host, input: { folder: string; board: string }): 
         refused = err.message
       }
     },
-    { git: nodeGitRunner() },
   )
   if (!written.ok) return written
   return picked ? { ok: true, design: picked } : { ok: false, error: refused ?? `No ${DESIGN_FILE} to pick in.` }
@@ -223,8 +223,8 @@ const MAX_TEXT = 10_000
 async function change<T>(host: RpcHost, op: (data: string) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
   let value: T | undefined
   let refused: string | undefined
-  const written = await withProjectData(
-    host.root,
+  const written = await writeData(
+    await dataScopeAt(host.root, nodeGitRunner()),
     async data => {
       try {
         value = await op(data)
@@ -233,7 +233,6 @@ async function change<T>(host: RpcHost, op: (data: string) => Promise<T>): Promi
         refused = err.message
       }
     },
-    { git: nodeGitRunner() },
   )
   if (!written.ok) return written
   return refused !== undefined ? { ok: false, error: refused } : { ok: true, value: value as T }

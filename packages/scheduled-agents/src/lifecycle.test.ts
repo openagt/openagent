@@ -124,12 +124,11 @@ test('a project added after a plugin was switched on for every project has the a
     const started: string[] = []
     const lifecycle = schedulersLifecycle({ start: async repo => void started.push(repo), stop: async () => {} })
     const hooks = createHooks([
-      { module: { name: 'store', hooks: { 'store.backend': memoryStore() } } },
       { module: { name: 'scheduled-agents', plugin: { scope: 'project', label: 'Automations', about: 'Automations' }, hooks: { 'app.lifecycle': lifecycle } } },
       await plugin('github-auto-reply', { reply: '  every: 1d\n' }),
       await plugin('tickets', { triage: '  every: 1d\n', 'work-queue': '  every: 1d\n  starts-off: true\n' }),
       await plugin('logs', { report: '  every: 1d\n' }),
-    ])
+    ], { store: memoryStore() })
     picksSettings.of = async () => hooks.settings
     await hooks.setEnabled('scheduled-agents', true)
     await hooks.setEnabled('github-auto-reply', true)

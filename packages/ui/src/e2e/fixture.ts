@@ -7,7 +7,8 @@ import { execFile } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { projectDataDir, writeFileWhole, type Folders } from '@openagt/store-filesystem'
+import { dataScopeAt } from '@openagt/hooks'
+import { dataDir, writeFileWhole, type Folders } from '@openagt/local-data'
 import { QUEUE_FILE, TICKETS_DIR } from '@openagt/tickets'
 
 /** The folder of a project's data its designs are in (`@openagt/designs`). */
@@ -67,7 +68,7 @@ export async function makeFixtureRepo(cwd: string, files: Record<string, string>
   await mkdir(dirname(origin), { recursive: true })
   await git(cwd, 'init', '-q', '--bare', origin)
   await git(cwd, 'remote', 'add', 'origin', origin)
-  for (const [file, text] of inData) await writeFileWhole(join(await projectDataDir(cwd, options.folders ? { folders: options.folders } : {}), file), text)
+  for (const [file, text] of inData) await writeFileWhole(join(await dataDir(await dataScopeAt(cwd), options.folders ? { folders: options.folders } : {}), file), text)
 }
 
 /** A run's process as the scripted host spawns it (`fake-runs.ts`): a stand-in for agent-runner's, with a scripted agent. */
