@@ -59,6 +59,8 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
  * answer it, on their accounts ({@link calledHere}); anyone else, the project's own agent, as the
  * account runs use; someone who is none of this OpenAgent's people as the run's guest.
+ * An issue one of OpenAgent's accounts opened is whoever's added the account ({@link adderOf}), its
+ * run's record naming the account; the scheduler's own when nobody is known (#3199).
  */
 
 /** How many of the issues opened last a look reads: more than open in the seconds between two looks. */
