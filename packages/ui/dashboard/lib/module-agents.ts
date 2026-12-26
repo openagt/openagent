@@ -13,7 +13,7 @@ const lastRead = new Map<string, { at: number; agents: Promise<ModuleAgent[]> }>
  * once ask the daemon once.
  */
 export function readModuleAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
-  const key = JSON.stringify([projectId, wanted.ids ?? null, wanted.since ?? null])
+  const key = JSON.stringify([projectId, wanted.ids ?? null])
   const last = lastRead.get(key)
   if (last && Date.now() - last.at < SHARED_MS) return last.agents
   const read = { at: Date.now(), agents: onModuleAgents(projectId, wanted) }
