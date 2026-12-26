@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Input, MAX_SPEND_OFFSET, SettingsRow, SettingsRowShapes, SettingsSection, Slot, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
+import { Input, SettingsRow, SettingsRowShapes, SettingsSection, Slot, useModuleHost, useOpenAgentDown, usePolled, useSaved } from '@openagt/ui/module'
+import { MAX_SPEND_OFFSET } from '../src/line.js'
 import { notSaved, readLine, saveLine, typedLine } from './line.js'
 
 // Settings › Usage limit: where automations stop on every account of this computer, the line the

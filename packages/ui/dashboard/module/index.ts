@@ -145,8 +145,8 @@ export interface ModuleHost {
   configureRun(projectId: string, prompt: string): void
   /**
    * The project's runs the dashboard knows: the ones running, and the recorded ones when the
-   * project records them. `wanted` narrows them to the ones a card shows (those holding a claim,
-   * the last 30 days): a project keeps hundreds, and the page reads every one asked for.
+   * project records them. `wanted` narrows them to the ones a card shows (those holding
+   * a claim): a project keeps hundreds, and the page reads every one asked for.
    */
   agents(projectId: string, wanted?: ModuleAgentsWanted): Promise<ModuleAgent[]>
   /**
@@ -260,7 +260,7 @@ export { GaugeFace } from '../components/ui/gauge.js'
 export { capitalized, cn } from '../lib/utils.js'
 export { PR_MARKS, partPrs, prStateOf, runPrs, type PrState, type RunPr } from '../lib/pr-marks.js'
 export { inPlace, isPlainClick } from '../lib/in-place.js'
-export { runWord, runSaid, runTone, runLineTone, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
+export { runWord, runSaid, runTone, runLineTone, runCell, runState, stateGroupOf, STATE_GROUPS } from '../lib/run-words.js'
 export { RunMark } from '../components/RunMark.js'
 export { StopTask } from '../components/StopTask.js'
 export { usePolled, useLoaded, useAskOn, forgetRemembered, type ReadState } from '../lib/use-async.js'
@@ -327,7 +327,6 @@ export { CapItems, COMPACTS_NEXT, FULL_WINDOW, fullWindowWords, pickWords } from
 export { ProjectMark } from '../components/ProjectMark.js'
 // The places a module draws itself: a profile's editor draws every control of the message box, the project's row of a session's work its summaries, the usage card the usage bar's line.
 export { ComposerControls, HandoffOffers, ChatParts, useViewsAt, useOptionsAt, type ControlBox } from '../components/Places.js'
-export { ModuleSlot } from '../components/ModulePageView.js'
 // A row of the panel of a session's work above its message box (`chat.part` at `work`): a repo's name, its branch, what it holds, its next steps.
 export { WorkRow } from '../components/WorkRow.js'
 export { ActivityPart, EnvironmentRow, prTone, repoPath } from '../components/EnvironmentRow.js'
@@ -349,7 +348,7 @@ export { Section } from '../components/ui/section.js'
 export { HashLink } from '../components/ui/hash-link.js'
 export { List, Row } from '../components/ui/list.js'
 export { EmptyNote, Facts, Panel, PanelGroup, PanelGroups, PanelMore, PanelNote, PanelRow, StepNumber, type Fact } from '../components/ui/panel.js'
-export { PriorityBadge, StateCell, StatePill, type WorkState } from '../components/ui/state.js'
+export { PriorityBadge, StateCell, StatePill } from '../components/ui/state.js'
 export { Stepper } from '../components/ui/stepper.js'
 export { ComposedField, ComposedFieldFoot, ComposedFieldInput } from '../components/ui/composed-field.js'
 export { Empty } from '../components/ui/empty.js'
@@ -407,7 +406,6 @@ export { TopStrip } from '../components/TopStrip.js'
 export { agentOf, modelName, useAgents, useCodingAgents, useNamesRuns, type CodingAgent } from '../lib/agents.js'
 export { effortLabel } from '../lib/effort.js'
 export { FocusHome } from '../lib/focus-home.js'
-export { MAX_SPEND_OFFSET } from '@openagt/hooks/ui'
 export { formatRelative, formatSince, formatDateTime, formatDuration, formatDurationLong, formatAge, formatDay, formatResetDay, formatResetMoment, formatResetTooltip } from '../lib/format-date.js'
 export { useNarrow } from '../lib/use-narrow.js'
 export { useIsMobile, useIsNarrow, isMobileScreen } from '../lib/use-mobile.js'

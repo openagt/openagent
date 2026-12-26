@@ -1,29 +1,22 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { ACCOUNTS_SETTINGS, forgetRemembered, useModuleHost, usePolled, type ModuleCallResult, type ModuleHost, type UiProject, type UiUsageLineProps } from '@openagt/ui/module'
-import { fakeHost, mountedOf, renderWithHost, type MountedView } from '@openagt/ui/module/testing'
+import { ACCOUNTS_SETTINGS, forgetRemembered, type ModuleCallResult } from '@openagt/ui/module'
+import { fakeHost, mountedOf, renderWithHost, type MountedOption } from '@openagt/ui/module/testing'
 import { Usage, paceWords, weekOf } from './Usage.js'
 import type { AccountRow } from './accounts.js'
 
 // The stop line a module puts on the bars: what its read answers, and its save, as the tests set them.
 const sendSpendOffset = vi.fn(async (_points: number): Promise<{ ok: true } | { ok: false; error: string }> => ({ ok: true }))
 let savedOffset: number | undefined = 0
-const readOffset = vi.fn(async (_host: ModuleHost, _projects: UiProject[]): Promise<number | undefined> => savedOffset)
+const readOffset = vi.fn(async (): Promise<number> => {
+  if (savedOffset === undefined) throw new Error('OpenAgent is down')
+  return savedOffset
+})
 
-/** A module's usage line, as usage-limit's draws one: the offset its read answers, on the bars, whose handle saves through its save. */
-function StopLine({ projects, Bar }: UiUsageLineProps) {
-  const host = useModuleHost()
-  const key = projects.map(p => p.id).join(',')
-  const { value: saved } = usePolled<number | undefined>(() => readOffset(host, projects), undefined, 10_000, [host.package, key])
-  return <Bar {...(saved !== undefined ? { offset: saved, onChangeOffset: sendSpendOffset } : {})} />
-}
-const STOP_LINE: MountedView<'usage.line'> = { place: 'usage.line', id: 'stop-line', View: StopLine, package: '@openagt/usage-limit', projects: [], computer: true }
+/** A module's line on the bars, as usage-limit's puts one there. */
+const STOP_LINE: MountedOption<'usage.line'> = { place: 'usage.line', id: 'stop-line', label: 'Automations stop at', reach: 50, read: readOffset, move: (_host, points) => sendSpendOffset(points), package: '@openagt/usage-limit', module: 'usage-limit', projects: [], computer: true }
 const NOTHING = mountedOf()
-const WITH_LINE = mountedOf({ views: { 'usage.line': [STOP_LINE] } })
-const PROJECTS: UiProject[] = [
-  { id: 'p1', name: 'gemstack' },
-  { id: 'p2', name: 'other' },
-]
+const WITH_LINE = mountedOf({ options: { 'usage.line': [STOP_LINE] } })
 
 const HOUR = 60 * 60_000
 const DAY = 24 * HOUR
@@ -67,7 +60,7 @@ const openSettings = vi.fn()
 
 /** The card on the Overview, with the modules `modules` on. */
 function render(modules = WITH_LINE) {
-  return renderWithHost(<Usage projects={PROJECTS} />, fakeHost('@openagt/agent-driver', { callComputer, openSettings }), modules)
+  return renderWithHost(<Usage />, fakeHost('@openagt/agent-driver', { callComputer, openSettings }), modules)
 }
 
 /** The card with a module's stop line, once the module's first read has put the handle there. */
@@ -187,10 +180,9 @@ describe("the usage card's stop line is a module's, the same on every account", 
     expect(readOffset).not.toHaveBeenCalled()
   })
 
-  test("the module, the computer's, is asked with every project, and its answer is where the handle rests, said in one sentence", async () => {
+  test("the module's answer is where the handle rests, said in one sentence, in the module's words", async () => {
     savedOffset = 4
     await show()
-    expect(readOffset.mock.calls[0]![1]).toEqual(PROJECTS)
     // The own login, in use, resets in 3 days: its boundary is at 4/7 of the week.
     expect(Number(handle().value)).toBeCloseTo((4 / 7) * 100 + 4, 1)
     expect(screen.getByText(/^Automations stop at/).textContent).toBe('Automations stop at 61% of this account. Drag to change.')
@@ -228,7 +220,7 @@ describe("the usage card's stop line is a module's, the same on every account", 
     expect(lines()).toEqual([expect.any(Number), expect.any(Number), expect.any(Number), undefined])
   })
 
-  test('a module that reads no offset leaves the card without a handle', async () => {
+  test('a line that cannot be read leaves the card without a handle', async () => {
     savedOffset = undefined
     render()
     await waitFor(() => expect(readOffset).toHaveBeenCalled())
@@ -262,8 +254,8 @@ describe("the usage card's stop line is a module's, the same on every account", 
   })
 
   // The handle is valued 0-100, the track's own scale, so the thumb lands on the room's edge: the
-  // ±50 the offset may mean is held by the change handler.
-  test('dragged to either end of the track, the saved offset still holds to ±50', async () => {
+  // module's reach, ±50 here, is held by the change handler.
+  test('dragged to either end of the track, the saved offset still holds to the reach the module gives', async () => {
     used = { claude: [{ name: 'This computer', windows: [week(20, 6)] }], codex: [] }
     listed = { claude: [LISTED.claude[0]], codex: [], notInstalled: [] }
     await show()
@@ -287,6 +279,7 @@ describe("the usage card's stop line is a module's, the same on every account", 
     // No room is left once the line is under what is used.
     cleanup()
     forgetRemembered()
+    localStorage.clear()
     savedOffset = -50
     await show()
     expect(screen.getByRole('img', { name: /of the week used/ }).querySelectorAll('.opacity-35')).toHaveLength(0)

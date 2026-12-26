@@ -55,8 +55,8 @@ const controls = async () => {
 
 /** The links one `addToQueue` call was handed, for the project it was called on. */
 const handed = (projectId: string) => addToQueue.mock.calls.filter(call => call[1].projectId === projectId).map(call => call[1].links)
-const link = (title: string, file: string, priority = 5) => ({ text: title, href: `tickets/${file}`, priority })
-const plan = (file: string, priority = 5) => ({ text: `Create tickets/${file.replace(/\.md$/, '')}.plan.md`, priority })
+const link = (title: string, file: string) => ({ text: title, href: `tickets/${file}` })
+const plan = (file: string) => ({ text: `Create tickets/${file.replace(/\.md$/, '')}.plan.md` })
 /** Ticks the rows of these titles, as a person does. */
 const tick = (...titles: string[]) => titles.forEach(title => fireEvent.click(screen.getByRole('checkbox', { name: `Select ${title}` })))
 
@@ -435,9 +435,9 @@ describe("TicketsPage queues the selection", () => {
     await screen.findByText('First')
     tick('First', 'Second')
     fireEvent.click(screen.getByRole('button', { name: 'Add to queue: 2 tickets' }))
-    // Queued as the ticket's page queues (#1164): title as the entry, the ticket named so the entry links back, its priority picking the section.
+    // Queued as the ticket's page queues (#1164): title as the entry, the ticket named so the entry links back.
     await waitFor(() => expect(addToQueue).toHaveBeenCalledTimes(1))
-    expect(handed('p1')).toEqual([[link('First', 'a.md', 7), link('Second', 'b.md')]])
+    expect(handed('p1')).toEqual([[link('First', 'a.md'), link('Second', 'b.md')]])
     expect(host.startRun).not.toHaveBeenCalled()
     const queued = await screen.findByRole('button', { name: 'Queued: 2 tickets' })
     expect(queued.getAttribute('aria-disabled')).toBe('true')
@@ -515,9 +515,9 @@ describe("TicketsPage queues the selection", () => {
     await screen.findByText('First')
     tick('First', 'Second')
     fireEvent.click(screen.getByRole('button', { name: 'Add to queue: 2 plans' }))
-    // One plan ask per ticket, at its priority; neither an implementation entry nor an agent comes of it.
+    // One plan ask per ticket; neither an implementation entry nor an agent comes of it.
     await waitFor(() => expect(addToQueue).toHaveBeenCalledTimes(1))
-    expect(handed('p1')).toEqual([[plan('a.md', 7), plan('b.md')]])
+    expect(handed('p1')).toEqual([[plan('a.md'), plan('b.md')]])
     expect(host.startRun).not.toHaveBeenCalled()
     expect((await screen.findByRole('button', { name: 'Queued: 2 plans' })).getAttribute('aria-disabled')).toBe('true')
   })
@@ -671,7 +671,7 @@ describe("TicketsPage queues the selection", () => {
     tick('First')
     fireEvent.click(screen.getByRole('button', { name: 'Add to queue: 1 ticket' }))
     await screen.findByRole('button', { name: /^Queued:/ })
-    expect(handed('p1')).toEqual([[link('First', 'a.md', 7)]])
+    expect(handed('p1')).toEqual([[link('First', 'a.md')]])
     // The tick itself survives the filter and comes back with the row.
     fireEvent.change(screen.getByRole('textbox', { name: /search tickets/i }), { target: { value: '' } })
     expect((await screen.findByRole('checkbox', { name: 'Select Second' })).getAttribute('data-checked')).not.toBeNull()

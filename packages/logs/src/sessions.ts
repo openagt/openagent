@@ -88,7 +88,7 @@ export interface SessionsDeps {
 }
 
 /** A session as read: the project it is in (none: no project), its pull requests, and with no project the projects it has a copy of. */
-interface Read {
+export interface Read {
   project: ProjectRef | undefined
   session: RunSummary
   prs: SessionRequest[]
@@ -142,7 +142,7 @@ export interface FoundSession {
   projectId: string
   /** With no project: the projects it has a copy of, by id. */
   under?: string[]
-  status: RunSummary['status']
+  status: SessionRow['status']
   startedAt: string
   title?: string
   /** What it was asked, whole: it is found by any word of it. */
@@ -159,20 +159,25 @@ export interface FoundSession {
  * them those with no project too, else of these the ones with a copy of one of the projects. A
  * project whose sessions cannot be read has none.
  */
-export async function findSessions(projectIds: readonly string[], deps: SessionsDeps): Promise<FoundSession[]> {
+export async function sessionsOf(projectIds: readonly string[], deps: SessionsDeps): Promise<Read[]> {
   const projects = await deps.projects()
   const asked = new Set(projectIds)
   const read = await Promise.all([
     ...projects.filter(({ id }) => asked.has(id)).map(one => orNone(readIn(one, projects, deps))),
     orNone(readIn(undefined, projects, deps)).then(none => (asked.has(NO_PROJECT) ? none : none.filter(({ under }) => under.some(({ id }) => asked.has(id))))),
   ])
-  return newestFirst(read.flat()).map(({ project, session, prs, under }) => {
+  return newestFirst(read.flat())
+}
+
+/** {@link sessionsOf}, as the search finds them. */
+export async function findSessions(projectIds: readonly string[], deps: SessionsDeps): Promise<FoundSession[]> {
+  return (await sessionsOf(projectIds, deps)).map(({ project, session, prs, under }) => {
     const pr = prs.filter(({ repo }) => repo === undefined).at(-1)
     return {
       id: session.id,
       projectId: project?.id ?? NO_PROJECT,
       ...(under.length > 0 ? { under: under.map(({ id }) => id) } : {}),
-      status: session.status,
+      status: statusOf(session),
       startedAt: session.startedAt,
       ...(session.title !== undefined ? { title: session.title } : {}),
       ...(session.prompt ? { prompt: session.prompt } : {}),
@@ -184,12 +189,15 @@ export async function findSessions(projectIds: readonly string[], deps: Sessions
   })
 }
 
+/** A session's status as the dashboard's words for it know it. */
+const statusOf = ({ status }: RunSummary): SessionRow['status'] => (status === 'working' ? 'running' : status)
+
 /** A session as a list's row, `here` this computer's name. */
 function rowOf({ session, prs, under }: Omit<Read, 'project'>, here: string): SessionRow {
   const { agent, base, computer } = session
   return {
     id: session.id,
-    status: session.status === 'working' ? 'running' : session.status,
+    status: statusOf(session),
     startedAt: session.startedAt,
     promptedAt: promptedAt(session),
     updatedAt: session.endedAt ?? session.startedAt,

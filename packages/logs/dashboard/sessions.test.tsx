@@ -128,12 +128,29 @@ test('a session just started is read for each second until it is in and named; e
   expect(await reads(9000)).toBeLessThanOrEqual(1)
 })
 
-test('the search asks for the sessions of every project the plugin is on in, in one call, each by the name every list gives it', async () => {
-  const call = vi.fn(async (..._asked: unknown[]) => ({ ok: true as const, output: [{ id: 'a', projectId: 'p1', status: 'done', startedAt: '2026-01-01T00:00:00Z', title: 'Cart page', prompt: 'make a cart' }, { id: 'b', projectId: 'session', under: ['p1'], status: 'working', startedAt: '2026-01-01T00:00:00Z', prompt: 'add a footer' }] }))
+test('the search asks for the sessions of every project the plugin is on in, in one call, each by the name every list gives it, with all the search finds it by and says of it', async () => {
+  const startedAt = '2026-01-01T00:00:00Z'
+  const call = vi.fn(async (..._asked: unknown[]) => ({
+    ok: true as const,
+    output: [
+      { id: 'a', projectId: 'p1', status: 'done', startedAt, title: 'Cart page', prompt: 'make a cart', branch: 'agent-cart', pr: { number: 2, title: 'Add a cart', state: 'merged' } },
+      { id: 'b', projectId: 'session', under: ['p1'], status: 'running', startedAt, prompt: 'add a footer' },
+    ],
+  }))
   const finder = fakeHost('@openagt/logs', { call })
   expect(await sessionsToFind(finder, ['p1', 'session'])).toEqual([
-    { session: 'a', projectId: 'p1', status: 'done', startedAt: '2026-01-01T00:00:00Z', name: 'Cart page', asked: 'make a cart' },
-    { session: 'b', projectId: 'session', under: ['p1'], status: 'working', startedAt: '2026-01-01T00:00:00Z', name: 'add a footer', asked: 'add a footer' },
+    {
+      name: 'Cart page',
+      also: ['agent-cart', '#2', 'Add a cart', 'make a cart'],
+      projectId: 'p1',
+      opens: { session: 'a' },
+      state: { mark: 'landed', word: 'done' },
+      note: '#2',
+      date: { label: 'Started', at: startedAt },
+      facts: [{ label: 'Branch', text: 'agent-cart', code: true }, { label: 'Pull request', text: '#2 · Add a cart' }],
+      text: { heading: 'Asked', body: 'make a cart' },
+    },
+    { name: 'add a footer', also: ['add a footer'], projectId: 'session', under: ['p1'], opens: { session: 'b' }, state: { mark: 'working', word: 'working' }, date: { label: 'Started', at: startedAt }, facts: [], text: { heading: 'Asked', body: 'add a footer' } },
   ])
   expect(call.mock.calls).toEqual([['p1', 'found', { projects: ['p1', 'session'] }]])
   expect(await sessionsToFind(finder, [])).toEqual([])

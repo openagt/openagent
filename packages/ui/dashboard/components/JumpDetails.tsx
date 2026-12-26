@@ -1,85 +1,105 @@
 import type { ComponentType, ReactNode } from 'react'
-import type { UiJumpSession } from '@openagt/hooks/ui'
+import type { UiJumpResult, UiJumpState, UiWorkState } from '@openagt/hooks/ui'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { formatAge } from '../lib/format-date.js'
-import { runCell, runState } from '../lib/run-words.js'
+import { needState } from '../lib/run-words.js'
 import { cn } from '../lib/utils.js'
 import { ProjectMark } from './ProjectMark.js'
-import { RunMark } from './RunMark.js'
 import { KeyCaps } from './ShortcutList.js'
-import { StatePill } from './ui/state.js'
+import { StateCell, StatePill } from './ui/state.js'
 
 // The jump's details (#2781): beside its lists, what the highlighted row is, from what its row was
-// built from, so moving the highlight reads nothing: a session's state, its project, branch and pull
-// request, what it asks and what it was asked; a project's address, what runs and waits there and its
-// newest sessions; where a page, a repo, a module's place or an entry of Settings takes the page.
+// built from, so moving the highlight reads nothing: what a module says of what it found (a session's
+// state, branch, pull request and prompt), its project, and what it asks the person; a project's
+// address, what works and waits there and its newest sessions; where a page, a repo or an entry of
+// Settings takes the page.
 
 type Icon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
 
 /** What a row is, for its details. */
 export type JumpAbout =
-  | { kind: 'session'; session: UiJumpSession; waits?: Waiting | undefined }
+  /** What a module found (`jump.places`), or an entry of Settings: with a `state`, a piece of work, said by how it stands; else a place Enter opens, said by its icon. */
+  | {
+      kind: 'result'
+      name: string
+      icon?: Icon | undefined
+      project?: { id: string; name: string } | undefined
+      state?: UiJumpState | undefined
+      date?: UiJumpResult['date'] | undefined
+      facts?: UiJumpResult['facts'] | undefined
+      text?: UiJumpResult['text'] | undefined
+      /** What the session it opens asks the person. */
+      asks?: string | undefined
+    }
   | { kind: 'project'; project: ProjectSummary; name: string; hotkey?: string | undefined }
   | { kind: 'page'; name: string; icon: Icon }
   /** A repo: a project's, which opens it, or one Enter adds as a project, here at its folder or at its address. */
   | { kind: 'repo'; name: string; address?: string | undefined; folder?: string | undefined; project?: { id: string; name: string } | undefined; icon: Icon }
-  /** A place within a page: what a module finds (`jump.places`, a project's ticket), an entry of Settings, a project's or the person's. */
-  | { kind: 'place'; name: string; within: string; project?: { id: string; name: string } | undefined; icon: Icon }
 
-/** How many of a project's sessions its details list. */
+/** How many of a project's newest results of a module its details list. */
 const NEWEST = 4
 
-/** A session's state and its word, as every list says it, given what waits on the person for it. */
-export const jumpState = ({ status, pr, saving, backgroundSince }: UiJumpSession, waits?: Waiting): { state: string; word: string } =>
-  runState({ status: status === 'working' ? 'running' : status, saving, backgroundSince, prs: pr ? [pr] : [] }, waits)
+/** What waits on the person for the session a result opens. */
+export const waitsOn = ({ projectId, opens }: UiJumpResult, waiting: readonly Waiting[]): Waiting | undefined =>
+  'session' in opens ? waiting.find(item => item.projectId === projectId && item.run === opens.session) : undefined
 
-export function JumpDetails({ about, sessions, waiting, projectOf }: {
+/** The marks of work still going, or stopped on a question: what it has yet to commit, push or merge is not said over them. */
+const GOING: ReadonlySet<UiWorkState> = new Set<UiWorkState>(['working', 'waiting', 'idle'])
+
+/** How a result stands, given what waits on the person for it: in that item's words, by the rule every list of sessions follows (`runState`). */
+export function jumpState(state: UiJumpState | undefined, waits: Waiting | undefined): UiJumpState | undefined {
+  if (!waits) return state
+  const mark = needState(waits)
+  return mark === 'unlanded' && state && GOING.has(state.mark) ? state : { mark, word: waits.words }
+}
+
+export function JumpDetails({ about, recents, waiting, projectOf }: {
   about: JumpAbout
-  /** Every session the jump has read, to list a project's newest. */
-  sessions: readonly UiJumpSession[]
+  /** What the modules that list recent results found, under each one's heading, to list a project's newest. */
+  recents: readonly { label: string; results: readonly UiJumpResult[] }[]
   waiting: readonly Waiting[]
   /** A project's summary and its name as the person calls it. */
   projectOf: (id: string) => { project?: ProjectSummary | undefined; name: string }
 }) {
-  if (about.kind === 'session') {
-    const { session, waits } = about
-    const { state, word } = jumpState(session, waits)
-    const { project, name } = projectOf(session.projectId)
+  if (about.kind === 'result') {
+    const { name, icon: Icon, project, state, date, facts = [], text, asks } = about
     return (
       <>
-        <div className="flex items-center justify-between gap-3 text-xs text-faint-foreground">
-          <StatePill state={runCell(state)}>{word.charAt(0).toUpperCase() + word.slice(1)}</StatePill>
-          {session.startedAt && <span>Started {formatAge(session.startedAt)}</span>}
-        </div>
-        <h3 className="text-base font-medium">{session.name}</h3>
+        {(state || date) && (
+          <div className="flex items-center justify-between gap-3 text-xs text-faint-foreground">
+            {state && <StatePill state={state.mark}>{state.word.charAt(0).toUpperCase() + state.word.slice(1)}</StatePill>}
+            {date && (
+              <span>
+                {date.label} {formatAge(date.at)}
+              </span>
+            )}
+          </div>
+        )}
+        {state ? <h3 className="text-base font-medium">{name}</h3> : <Heading lead={Icon && <Icon className="size-4 text-muted-foreground" aria-hidden />}>{name}</Heading>}
         <Facts>
-          <Fact label="Project">
-            <ProjectMark project={{ ...(project ?? { id: session.projectId }), name }} small />
-            <span className="truncate">{name}</span>
-          </Fact>
-          {session.branch && (
-            <Fact label="Branch">
-              <span className="truncate font-mono">{session.branch}</span>
+          {project && (
+            <Fact label="Project">
+              <ProjectMark project={{ ...(projectOf(project.id).project ?? { id: project.id }), name: project.name }} small />
+              <span className="truncate">{project.name}</span>
             </Fact>
           )}
-          {session.pr && (
-            <Fact label="Pull request">
-              <span className="truncate">{[`#${session.pr.number}`, session.pr.title].filter(Boolean).join(' · ')}</span>
+          {facts.map(({ label, text, code }) => (
+            <Fact key={label} label={label}>
+              <span className={cn('truncate', code && 'font-mono')}>{text}</span>
             </Fact>
-          )}
+          ))}
         </Facts>
-        {waits?.detail && <Said heading="Asks you" asks>{waits.detail}</Said>}
-        {session.asked && <Said heading="Asked">{session.asked}</Said>}
+        {asks && <Said heading="Asks you" asks>{asks}</Said>}
+        {text && <Said heading={text.heading}>{text.body}</Said>}
+        {!state && <p className="text-xs text-muted-foreground">Enter opens it.</p>}
       </>
     )
   }
   if (about.kind === 'project') {
     const { project, name } = about
-    const theirs = sessions.filter(session => session.projectId === project.id)
-    // One idle on commands in the background is not at work.
-    const working = theirs.filter(session => jumpState(session).state === 'running').length
+    const theirs = recents.map(({ label, results }) => ({ label, results: results.filter(result => result.projectId === project.id) }))
+    const working = theirs.flatMap(({ results }) => results).filter(({ state }) => state?.mark === 'working').length
     const waits = waiting.filter(item => item.projectId === project.id).length
-    const newest = [...theirs].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, NEWEST)
     return (
       <>
         <Heading lead={<ProjectMark project={{ ...project, name }} />} sub={project.remote}>
@@ -88,20 +108,9 @@ export function JumpDetails({ about, sessions, waiting, projectOf }: {
         {(working > 0 || waits > 0) && (
           <p className="text-xs text-muted-foreground">{[working > 0 && `${working} working`, waits > 0 && `${waits} waiting on human`].filter(Boolean).join(' · ')}</p>
         )}
-        {newest.length > 0 && (
-          <section>
-            <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">Newest sessions</h4>
-            {newest.map(session => (
-              <div key={session.session} className="flex h-7 items-center gap-2 text-sm">
-                <span className="flex w-4 shrink-0 justify-center">
-                  <RunMark status={jumpState(session, waiting.find(item => item.projectId === session.projectId && item.run === session.session)).state} />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{session.name}</span>
-                <span className="shrink-0 text-xs text-faint-foreground">{formatAge(session.startedAt).replace(' ago', '')}</span>
-              </div>
-            ))}
-          </section>
-        )}
+        {theirs.map(({ label, results }) => (
+          <Newest key={label} heading={`Newest ${label.toLowerCase()}`} results={results} waiting={waiting} />
+        ))}
         {about.hotkey !== undefined && (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             Type <KeyCaps keys={[about.hotkey]} /> and Enter to open it from anywhere.
@@ -118,44 +127,47 @@ export function JumpDetails({ about, sessions, waiting, projectOf }: {
       </>
     )
   }
-  if (about.kind === 'repo') {
-    const { project } = about
-    return (
-      <>
-        <Heading lead={<about.icon className="size-4 text-muted-foreground" aria-hidden />} sub={about.address ?? about.folder}>
-          {about.name}
-        </Heading>
-        {project ? (
-          <>
-            <Facts>
-              <Fact label="Project">
-                <ProjectMark project={{ ...(projectOf(project.id).project ?? { id: project.id }), name: project.name }} small />
-                <span className="truncate">{project.name}</span>
-              </Fact>
-            </Facts>
-            <p className="text-xs text-muted-foreground">Enter opens the project.</p>
-          </>
-        ) : (
-          <p className="text-xs text-muted-foreground">{about.folder !== undefined ? 'Not a project yet: Enter adds it as one.' : 'Not on this computer: Enter adds it as a project, cloning it here first.'}</p>
-        )}
-      </>
-    )
-  }
   const { project } = about
   return (
     <>
-      <Heading lead={<about.icon className="size-4 text-muted-foreground" aria-hidden />}>{about.name}</Heading>
-      <Facts>
-        {project && (
-          <Fact label="Project">
-            <ProjectMark project={{ ...(projectOf(project.id).project ?? { id: project.id }), name: project.name }} small />
-            <span className="truncate">{project.name}</span>
-          </Fact>
-        )}
-        <Fact label="In">{about.within}</Fact>
-      </Facts>
-      <p className="text-xs text-muted-foreground">Enter opens it.</p>
+      <Heading lead={<about.icon className="size-4 text-muted-foreground" aria-hidden />} sub={about.address ?? about.folder}>
+        {about.name}
+      </Heading>
+      {project ? (
+        <>
+          <Facts>
+            <Fact label="Project">
+              <ProjectMark project={{ ...(projectOf(project.id).project ?? { id: project.id }), name: project.name }} small />
+              <span className="truncate">{project.name}</span>
+            </Fact>
+          </Facts>
+          <p className="text-xs text-muted-foreground">Enter opens the project.</p>
+        </>
+      ) : (
+        <p className="text-xs text-muted-foreground">{about.folder !== undefined ? 'Not a project yet: Enter adds it as one.' : 'Not on this computer: Enter adds it as a project, cloning it here first.'}</p>
+      )}
     </>
+  )
+}
+
+/** The newest of what a module found in a project, by their dates, each with how it stands and its age. */
+function Newest({ heading, results, waiting }: { heading: string; results: readonly UiJumpResult[]; waiting: readonly Waiting[] }) {
+  const newest = results.flatMap(result => (result.date ? [{ ...result, at: result.date.at }] : [])).sort((a, b) => b.at.localeCompare(a.at)).slice(0, NEWEST)
+  if (newest.length === 0) return null
+  return (
+    <section>
+      <h4 className="mb-1.5 text-xs font-medium text-muted-foreground">{heading}</h4>
+      {newest.map((result, index) => {
+        const state = jumpState(result.state, waitsOn(result, waiting))
+        return (
+          <div key={index} className="flex h-7 items-center gap-2 text-sm">
+            <span className="flex w-4 shrink-0 justify-center">{state && <StateCell state={state.mark} />}</span>
+            <span className="min-w-0 flex-1 truncate">{result.name}</span>
+            <span className="shrink-0 text-xs text-faint-foreground">{formatAge(result.at).replace(' ago', '')}</span>
+          </div>
+        )
+      })}
+    </section>
   )
 }
 

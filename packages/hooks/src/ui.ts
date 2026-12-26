@@ -5,7 +5,7 @@
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
 // (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, RunStatus, WorksIn } from './run.js'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from './run.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -364,24 +364,6 @@ export interface UiSettingsProps {
   item?: string
 }
 
-/**
- * How far either side of the quota boundary the usage bar's handle reaches, in percentage points
- * (#960): the bound of the line a module puts on the bar, which the bar holds a drag to.
- */
-export const MAX_SPEND_OFFSET = 50
-
-/** What the usage bar's line is given: the bar it is drawn on, for the projects that have the module. */
-export interface UiUsageLineProps {
-  projects: UiProject[]
-  /**
-   * The week's usage bar, with the line at `offset` (percentage points from the quota boundary,
-   * negative before it, within {@link MAX_SPEND_OFFSET}). Its handle moves the line as it is
-   * dragged, and saves where it rests through `onChangeOffset`, saying under the bar why a save
-   * failed: the view draws it, with what it reads of the line.
-   */
-  Bar: ComponentType<{ offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }>
-}
-
 /** What the rail's "Add a project" press is given: what to do with the project it added. */
 export interface UiSidebarProjectProps {
   /** A repo was made a project: show it, by its id. */
@@ -581,8 +563,6 @@ export interface ViewPlaces {
   'composer.control': { entry: { id: string; at: 'project' | 'head' | 'agent' | 'setup' | 'context'; order?: number }; props: UiComposerControlProps }
   /** A part of Settings: an entry of its own, or, with `in`, a part of one of the dashboard's own entries. */
   'settings.section': { entry: UiSettingsEntry | UiSettingsPart; props: UiSettingsProps }
-  /** The line on the usage bar where the module's unattended work stops; the first module's that has one. */
-  'usage.line': { entry: { id: string }; props: UiUsageLineProps }
   /**
    * The projects' rail's "Add a project" press, at the top of its projects: the repos that could
    * be one, as the launcher offers them, made a project on a pick (the projects module's). The
@@ -620,8 +600,6 @@ export interface UiLink {
   text: string
   /** Where it points: a path in the project's repository (`tickets/2026-01-01_x.md`) or an absolute URL; absent for text that points nowhere. */
   href?: string
-  /** How urgent the page says the work is, 0 (only if capacity) to 10 (critical); absent when it does not say. */
-  priority?: number
 }
 
 /** What an action did: done, with what it did in a few words when the place says it ("Opened PR #12."), or stopped, with the reason. */
@@ -811,20 +789,26 @@ export interface OptionPlaces {
     issue(project: UiProject, number: number): string | undefined
   }
   /**
-   * What the jump (⌘K, the rail's magnifier) finds of a module's besides the pages and the
-   * projects: a project's tickets, say, each a page of the module's, or its sessions. The pages are
-   * listed under the module's heading, only for something typed; the sessions among the jump's own
-   * groups of sessions, the first of them before anything is typed too.
+   * What the jump (⌘K, the rail's magnifier) finds of a module's, besides the pages, the projects
+   * and the repos: a project's tickets, say. Listed under the module's heading, only for something
+   * typed, unless they are `recent` too.
    */
   'jump.places': {
-    /** The heading its places are listed under: "Tickets". */
+    /** The heading its results are listed under: "Tickets". */
     label: string
     /**
-     * Its places in the projects `projectIds`: every one the module is on in, and, where it is on in
-     * the sessions with no project, `session` for these. Asked as the page comes up and at each opening of the jump, which
-     * shows those of the project picked. Sessions come the last prompted first.
+     * Its first five are listed before anything is typed too, under "Recent" and the heading ("Recent
+     * sessions"), each with a short key, the sessions the person opened last ahead of the others; and
+     * the details of a project list its newest there, by their `date`.
      */
-    list(host: UiHost, projectIds: readonly string[]): Promise<(UiJumpPlace | UiJumpSession)[]>
+    recent?: true
+    /**
+     * Its results in the projects `projectIds`: every one the module is on in, and, where it is on in
+     * the sessions with no project, `session` for these. Asked as the page comes up and at each opening
+     * of the jump, which shows those of the project picked, in this order where what is typed finds
+     * them equally well.
+     */
+    list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpResult[]>
   }
   /**
    * The cards a prompt shows as in the chat, the message the agent was sent: one card for each thing the prompt brought,
@@ -835,6 +819,21 @@ export interface OptionPlaces {
   'chat.promptCards': {
     /** `prompt` as cards; none when it is not a prompt the module shows as cards, or reads as none of them. */
     cards(prompt: UiPrompt): UiPromptCards | undefined
+  }
+  /**
+   * A line on the bars of the Overview's usage card, with a handle that moves it: the same line on
+   * every account, each on its own week, as many percentage points from the account's pace (how much
+   * of its week is gone by now). The first module's.
+   */
+  'usage.line': {
+    /** What the line marks, as the card says it before where it is: "Automations stop at" ("61% of this account"). */
+    label: string
+    /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
+    read(host: UiHost): Promise<number>
+    /** Move it: asked once the handle rests. */
+    move(host: UiHost, points: number): Promise<UiActionResult>
+    /** How many points either side of the pace the handle goes. */
+    reach: number
   }
 }
 
@@ -896,42 +895,48 @@ export interface UiPromptCard {
   note?: string
 }
 
-/** A place the jump finds of a module's: a page of the module's in one project. */
-export interface UiJumpPlace {
-  /** One per place among the module's. */
-  id: string
+/**
+ * One result of the jump ({@link OptionPlaces}' `jump.places`), every word of it the module's: its
+ * row, and what the jump's details say of it while it is highlighted. Two results that open the same
+ * place are listed once.
+ */
+export interface UiJumpResult {
   /** What it is called, and what is typed to find it first. */
   name: string
-  /** What else finds it. */
+  /** What else finds it: a file's name, a branch, the whole of a prompt. */
   also?: string[]
-  /** The project it is in. */
+  /** The project it is in, named on its row while no project is picked; `session` for a session with no project. */
   projectId: string
-  /** The module's page it opens, by its segment, and the segments after it: `tickets`, `[<file>]`. */
-  page: string
-  path?: string[]
+  /** The other projects it is listed in while one of them is picked, by id. */
+  under?: string[]
+  /** Where a press goes: a page of the module's in its project, by its segment and the segments after it (`tickets`, `[<file>]`), or a session's page, by the session's id. */
+  opens: { page: string; path?: string[] } | { session: string }
+  /** Its icon, where it has no `state`: its module's page's when unsaid. */
+  icon?: UiIcon
+  /** How the work it is stands: drawn as its mark, and said in its details. One that opens a session which waits on the person is drawn as it waits. */
+  state?: UiJumpState
+  /** A few words at its row's right: "#12". */
+  note?: string
+  /** A date of it, after what happened then: "Started", and when (ISO 8601). */
+  date?: { label: string; at: string }
+  /** What the details say of it, a line each: "Branch" and its name; `code` for one drawn as code is. */
+  facts?: { label: string; text: string; code?: true }[]
+  /** Its own words, under a heading, at the details' end: "Asked", and the prompt. */
+  text?: { heading: string; body: string }
 }
 
-/** A session a module's `jump.places` lists: pressed, it opens the session's own page. */
-export interface UiJumpSession {
-  /** The session's id. */
-  session: string
-  /** The project it is in; `session` for one with no project. */
-  projectId: string
-  /** With no project: the projects it has a copy of, by id, each of which lists it too. */
-  under?: string[]
-  /** What it is called, and what is typed to find it first. */
-  name: string
-  status: RunStatus
-  startedAt: string
-  /** Working, since when it waits, idle, on commands it runs in the background. */
-  backgroundSince?: string
-  /** It ended, and its record is still being saved. */
-  saving?: true
-  /** What else finds it, and what the jump's details say of it: its branch, its pull request, and what it was asked, whole. */
-  branch?: string
-  pr?: { number: number; title?: string; state?: PullRequestState }
-  asked?: string
+/** How a piece of work stands: its mark, as every list draws it, and its word ("done"). */
+export interface UiJumpState {
+  mark: UiWorkState
+  word: string
 }
+
+/**
+ * Where a piece of work stands, as the dashboard's one mark for it draws it (`StateCell`). `waiting`
+ * waits on the person's answer; `unlanded` on their commit, push or merge; `landed` is done with a
+ * pull request of it merged.
+ */
+export type UiWorkState = 'working' | 'waiting' | 'unlanded' | 'queued' | 'done' | 'landed' | 'failed' | 'stopped' | 'idle'
 
 /** What the panel that makes a repository a project is given (`project.add`). */
 export interface UiAddProjectProps {

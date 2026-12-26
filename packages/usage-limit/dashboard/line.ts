@@ -1,4 +1,5 @@
-import { MAX_SPEND_OFFSET, computerRpcClient, type ModuleHost } from '@openagt/ui/module'
+import { computerRpcClient, type ModuleHost } from '@openagt/ui/module'
+import { MAX_SPEND_OFFSET } from '../src/line.js'
 
 /** The plugin's server part, in no project: the line is this computer's. */
 export const server = (host: Pick<ModuleHost, 'callComputer'>) => computerRpcClient<typeof import('../src/server.js')>(host)

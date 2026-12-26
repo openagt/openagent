@@ -4,14 +4,15 @@
 import { Gauge } from 'lucide-react'
 import { defineUiModule } from '@openagt/ui/module'
 import { LimitSettings } from './LimitSettings.js'
-import { StopLine } from './StopLine.js'
+import { MAX_SPEND_OFFSET } from '../src/line.js'
+import { readLine, saveLine } from './line.js'
 
 export default defineUiModule({
   name: 'usage-limit',
   hooks: {
     'ui.view': [
       { place: 'settings.section', id: 'usage-limit', title: 'Usage limit', icon: Gauge, order: 20, View: LimitSettings },
-      { place: 'usage.line', id: 'stop-line', View: StopLine },
     ],
+    'ui.option': [{ place: 'usage.line', id: 'stop-line', label: 'Automations stop at', read: readLine, move: saveLine, reach: MAX_SPEND_OFFSET }],
   },
 })

@@ -1,11 +1,9 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ACCOUNTS_SETTINGS,
   Button,
   ButtonLink,
   Card,
-  MAX_SPEND_OFFSET,
-  ModuleSlot,
   PanelGroup,
   Skeleton,
   SavedMark,
@@ -15,10 +13,10 @@ import {
   formatResetDay,
   formatResetTooltip,
   useModuleHost,
+  useOptionsAt,
+  usePolled,
   useSaved,
-  useViewsAt,
   type UiActionResult,
-  type UiCardProps,
 } from '@openagt/ui/module'
 import { QUOTA_WEEK_MS, boundaryFromResetsAt, type QuotaBoundary } from '../src/usage/quota-boundary.js'
 import { weekDays, quotaTone, limitPercent, projectedRange, paceDeviationMs, type QuotaTone } from './quota-bar.js'
@@ -33,11 +31,10 @@ import { ClaudeLogo, CodexLogo } from './logos.js'
 // may be gone by now), its colour the two compared. Under it, each account is a row, a thin bar with
 // the same line on it; a press on one draws it.
 //
-// The stop line is a module's (usage-limit, a plugin): it may put on the bars the line unattended
-// work stops at, as an offset from each account's boundary, the same on every account, so one
-// handle moves it on all of them: the graph draws the room left before it, dimmed, and the handle;
-// the module reads the offset and saves the one a drag picked. With no such module the card shows
-// the accounts only.
+// A module may put a line on the bars (`usage.line`), as an offset from each account's boundary, the
+// same on every account, so one handle moves it on all of them: the graph draws the room left before
+// it, dimmed, and the handle; what the line means, where it is and how a move is kept are the
+// module's. With no such module the card shows the accounts only.
 
 /**
  * The bar's colour per tone. Fill and marker share a scale so the comparison reads at a glance.
@@ -152,25 +149,32 @@ function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined;
   )
 }
 
+/** The line a module puts on the bars, as the card draws it: what it marks, how far either side of an account's boundary its handle goes, where it is, and how it is moved. */
+interface Line {
+  label: string
+  reach: number
+  offset: number
+  onChange: (offset: number) => void
+}
+
 /**
- * The week as a track of days, each its own segment. With a stop line (`offset` given) the fill is
- * split in two (#960 Edit): what's already used, at full opacity, and the room left before
- * automations stop, dimmed. The handle sits on that room's right edge, its value said under it, and
- * dragging it is what moves the line. Without one, the track is what is used and the boundary.
+ * The week as a track of days, each its own segment. With a line the fill is split in two (#960
+ * Edit): what's already used, at full opacity, and the room left before the line, dimmed. The handle
+ * sits on that room's right edge, its value said under it, and dragging it is what moves the line.
+ * Without one, the track is what is used and the boundary.
  *
  * The boundary is drawn exactly where it gates the pace: continuous, not a value that jumps once a
  * day, so its place on the track always names the instant `now` falls on.
  */
-function WeekGraph({ week, offset, onChangeOffset }: { week: Week; offset?: number; onChangeOffset?: (offset: number) => void }) {
+function WeekGraph({ week, line }: { week: Week; line: Line | undefined }) {
   const { boundary, percent } = week
   // Calendar days (#960 Edit): each segment's width is how much of that day is in the week.
   const days = weekDays(boundary.startsAt, boundary.resetsAt)
   const today = days.findIndex(day => boundary.percent >= day.startPercent && boundary.percent < day.endPercent)
   const tone = quotaTone(percent, boundary.percent)
-  const limited = offset !== undefined
-  const limit = limitPercent(boundary.percent, offset ?? 0)
-  // With no stop line there is no room to draw: the used fill alone.
-  const room = projectedRange(percent, limited ? limit : percent)
+  const limit = line && limitPercent(boundary.percent, line.offset)
+  // With no line there is no room to draw: the used fill alone.
+  const room = projectedRange(percent, limit ?? percent)
   const label = `${Math.round(percent)}% of the week used, against a boundary of ${Math.round(boundary.percent)}% on day ${boundary.day} of 7`
   /** How much of a day's segment a point of the week fills, 0-100. */
   const within = (day: (typeof days)[number], at: number): number => Math.min(Math.max(((at - day.startPercent) / (day.endPercent - day.startPercent)) * 100, 0), 100)
@@ -193,7 +197,7 @@ function WeekGraph({ week, offset, onChangeOffset }: { week: Week; offset?: numb
           {days.map((day, i) => (
             <div key={i} className="absolute inset-y-0 px-0.5" style={{ left: `${day.startPercent}%`, width: `${day.endPercent - day.startPercent}%` }}>
               <div className="relative h-full overflow-hidden rounded-full bg-muted">
-                {/* The room left before automations stop, dimmed, under what is used. */}
+                {/* The room left before the line, dimmed, under what is used. */}
                 {room.end > room.start && <div className={cn('absolute inset-y-0 left-0 opacity-35', TONE_FILL[tone])} style={{ width: `${within(day, room.end)}%` }} />}
                 <div className={cn('absolute inset-y-0 left-0', TONE_FILL[tone])} style={{ width: `${within(day, room.start)}%` }} />
               </div>
@@ -205,17 +209,15 @@ function WeekGraph({ week, offset, onChangeOffset }: { week: Week; offset?: numb
         {/* The line, as a real `<input type="range">` so it is draggable and keyboard-operable, valued
             on the track's own 0-100 scale so the thumb the browser draws sits on the dimmed room's
             edge: a native thumb is always at (value - min) / (max - min) of the box. The offset's
-            ±MAX_SPEND_OFFSET reach is held in the change handler instead, on the offset it makes. */}
-        {limited && (
+            reach is held in the change handler instead, on the offset it makes. */}
+        {line && limit !== undefined && (
           <input
             name="spend-offset"
             type="range"
-            aria-label="Automations stop at"
+            aria-label={line.label}
             aria-valuetext={`${Math.round(limit)}%`}
-            disabled={!onChangeOffset}
             className={cn(
-              'absolute inset-0 h-full w-full appearance-none bg-transparent',
-              onChangeOffset && 'cursor-grab active:cursor-grabbing',
+              'absolute inset-0 h-full w-full cursor-grab appearance-none bg-transparent active:cursor-grabbing',
               '[&::-webkit-slider-runnable-track]:bg-transparent',
               '[&::-moz-range-track]:border-none [&::-moz-range-track]:bg-transparent',
               '[&::-webkit-slider-thumb]:h-3.5 [&::-webkit-slider-thumb]:w-3.5 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full',
@@ -229,13 +231,13 @@ function WeekGraph({ week, offset, onChangeOffset }: { week: Week; offset?: numb
             value={limit}
             onChange={e => {
               const rawOffset = Math.round(Number(e.target.value) - boundary.percent)
-              onChangeOffset?.(Math.min(Math.max(rawOffset, -MAX_SPEND_OFFSET), MAX_SPEND_OFFSET))
+              line.onChange(Math.min(Math.max(rawOffset, -line.reach), line.reach))
             }}
           />
         )}
       </div>
       {/* Where the line is, under the handle. */}
-      {limited && (
+      {limit !== undefined && (
         <div className="relative mt-1 h-5" aria-hidden>
           <span className="absolute top-0 -translate-x-1/2 rounded-sm bg-foreground px-1 text-xs font-medium tabular-nums text-background" style={{ left: `${limit}%` }}>
             {Math.round(limit)}%
@@ -246,7 +248,7 @@ function WeekGraph({ week, offset, onChangeOffset }: { week: Week; offset?: numb
   )
 }
 
-/** A row's bar: as thin as a line, filled as far as the account is gone, in the graph's colours, with the line where automations stop on it. */
+/** A row's bar: as thin as a line, filled as far as the account is gone, in the graph's colours, with the module's line on it. */
 function LineBar({ percent, tone, line }: { percent: number | undefined; tone: QuotaTone; line: number | undefined }) {
   const used = Math.min(100, Math.max(0, percent ?? 0))
   return (
@@ -342,35 +344,28 @@ export function useSpendOffset(serverOffset: number | undefined, save: (offset: 
   ]
 }
 
-/** The accounts as the card draws them: what it shows comes through the context, so the component a module's usage line is handed stays the same from render to render, and a drag on its handle is never cut short. */
-const Pool = createContext<{ rows: PoolRow[]; now: number } | null>(null)
-
 /**
- * The accounts: the one picked drawn as its week, with the line a module's usage line
- * (`usage.line`) puts on it, how far the line goes in a sentence (one with a month's limit alone
- * says it has no week instead), and each account a row with the line on its bar. The handle moves
- * the line on all of them; the module saves where it rests, and that it was saved, or why not, is
- * said under the graph.
+ * The accounts: the one picked drawn as its week, with the line a module puts on it (`usage.line`),
+ * how far the line goes in a sentence (one with a month's limit alone says it has no week instead),
+ * and each account a row with the line on its bar. The handle moves the line on all of them; the
+ * module saves where it rests, and that it was saved, or why not, is said under the graph.
  */
-function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onChangeOffset?: (points: number) => Promise<UiActionResult> }) {
-  const data = useContext(Pool)
+function PoolAccounts({ rows, now, module, saved }: { rows: PoolRow[]; now: number; module: UsageLine | undefined; /** Where the module's line is, once read. */ saved: number | undefined }) {
   const [picked, setPicked] = useState<string | undefined>()
-  const [offset, setOffset, error, justSaved] = useSpendOffset(saved, points => onChangeOffset?.(points) ?? Promise.resolve({ ok: true }))
-  if (!data) return null
-  const { rows, now } = data
+  const [offset, setOffset, error, justSaved] = useSpendOffset(saved, points => module?.option.move(module.host, points) ?? Promise.resolve({ ok: true }))
+  const line: Line | undefined = module && offset !== undefined ? { label: module.option.label, reach: module.option.reach, offset, onChange: setOffset } : undefined
   // The one runs take first, until a row is pressed.
   const shown = rows.find(row => row.key === picked) ?? rows.find(row => row.account.state === 'in-use') ?? rows[0]!
   const week = weekOf(shown.account, now)
   return (
     <div className="space-y-4">
       <AccountHead row={shown} week={week} now={now} />
-      {week && <WeekGraph week={week} {...(offset !== undefined ? { offset } : {})} {...(onChangeOffset ? { onChangeOffset: setOffset } : {})} />}
+      {week && <WeekGraph week={week} line={line} />}
       {/* A month's limit alone has no week to draw nor a line on it: said in their place. */}
       {!week && monthOnly(shown.account) && <p className="text-xs text-muted-foreground">No weekly limit: automations use this account until the month is full.</p>}
-      {week && offset !== undefined && (
+      {week && line && (
         <p className="text-xs text-muted-foreground">
-          Automations stop at <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, offset))}%</strong> of this account.
-          {onChangeOffset && ' Drag to change.'}
+          {line.label} <strong className="font-semibold text-foreground">{Math.round(limitPercent(week.boundary.percent, line.offset))}%</strong> of this account. Drag to change.
           {justSaved && <SavedMark className="ml-2 align-bottom" />}
         </p>
       )}
@@ -379,7 +374,7 @@ function PoolAccounts({ offset: saved, onChangeOffset }: { offset?: number; onCh
           The line was not saved: {error}
         </p>
       )}
-      {rows.length > 1 && <AccountRows rows={rows} shown={shown.key} now={now} offset={offset} onPick={setPicked} />}
+      {rows.length > 1 && <AccountRows rows={rows} shown={shown.key} now={now} offset={line?.offset} onPick={setPicked} />}
     </div>
   )
 }
@@ -397,13 +392,16 @@ function NoAccounts({ href, onAdd }: { href: string; onAdd: () => void }) {
   )
 }
 
-/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how full each is, and the stop line a module puts on them. */
-export function Usage({ projects }: UiCardProps) {
+/** The module whose line the bars have (`usage.line`). */
+type UsageLine = ReturnType<typeof useOptionsAt<'usage.line'>>[number]
+
+/** The Overview's usage card (`overview.card`): the accounts the person's runs may take, how full each is, and the line a module puts on them. */
+export function Usage() {
   const host = useModuleHost()
   const { views } = useAllAccounts(host)
-  // The bars have one line: the first module's, given the projects shown that have it.
-  const line = useViewsAt('usage.line', undefined)[0]
-  const lineProjects = line ? projects.filter(project => line.computer || line.projects.includes(project.id)) : []
+  // The bars have one line: the first module's.
+  const line = useOptionsAt('usage.line', undefined)[0]
+  const { value: saved } = usePolled<number | undefined>(line ? () => line.option.read(line.host) : null, undefined, 10_000, [line?.option.package], { remember: `usage-line:${line?.option.package}`, stored: true })
   return (
     <PanelGroup bare title="Usage">
       <Card className="p-4">
@@ -430,17 +428,7 @@ export function Usage({ projects }: UiCardProps) {
             if (rows.length === 0) return <NoAccounts href={host.settingsHref(ACCOUNTS_SETTINGS)} onAdd={() => host.openSettings(ACCOUNTS_SETTINGS)} />
             // Each list's rows are counted from its own read; the lists are read together.
             const now = Math.max(...Object.values(views).map(view => view.now))
-            return (
-              <Pool.Provider value={{ rows, now }}>
-                {line ? (
-                  <ModuleSlot package={line.package} label="usage limit">
-                    <line.View projects={lineProjects} Bar={PoolAccounts} />
-                  </ModuleSlot>
-                ) : (
-                  <PoolAccounts />
-                )}
-              </Pool.Provider>
-            )
+            return <PoolAccounts rows={rows} now={now} module={line} saved={saved} />
           }}
         </Slot>
       </Card>
