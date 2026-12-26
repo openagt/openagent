@@ -8,7 +8,7 @@ import { cachedChecks, cachedOpenPrs, cachedPrStates, checksRead, keepMerged, me
 
 export type { OpenPr } from './pulls.js'
 import { HOST, accountLogins, accountsRoot, readFacts, runEnv } from './accounts.js'
-import { defaultLogin, loginsFor, ownLoginsFor, teamLogin } from './team.js'
+import { agentsOf, defaultLogin, loginsFor, ownLoginsFor, teamLogin } from './team.js'
 import { nodeGhRunner } from './gh.js'
 import { homeUrlFor } from './home.js'
 import { keptForksIn, needsWorkflowScope, pushTarget, type PushTarget } from './fork.js'
@@ -81,6 +81,8 @@ export interface GithubDeps {
   runAs?: (dir: string, login: string | undefined) => Promise<RunAccount | { ok: false; error: string }>
   /** The GitHub accounts behind these commit emails of the repository at `dir`. */
   people?: (dir: string, emails: readonly string[]) => Promise<GitHubPerson[]>
+  /** Whose agent an account is, by its login ({@link agentsOf}). */
+  agentsOf?: () => Promise<(login: string) => string | undefined>
   /** Who is told of each request a read here finds merged, with the folder it was read in ({@link onPrMerged}); the answer stops it. */
   merges?: (listener: (dir: string, request: GitHostRequest) => void) => () => void
   /** Tell the plugins on in the project at `dir` that its pull request `number` merged, so each closes what it closes. */
@@ -161,6 +163,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
   const accounts = deps.accounts ?? githubAccounts
   const runAs = deps.runAs ?? accountEnv
   const people = deps.people ?? githubPeople
+  const whoseAgent = deps.agentsOf ?? agentsOf
   const agentLogins = deps.agentLogins ?? (async () => ownLoginsFor(callerNow(), accountLogins(accountsRoot(process.env))))
   /** The requests the run's agent opened on the other branches it worked on since it started: a session sent one task after another opens one on each. */
   const left = (ctx: RunContext) => async (dir: string, branch: string): Promise<PullRequest[]> => {
@@ -249,7 +252,15 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
         mergeCommit: async (dir, branch, number) => ((await onGithub(dir)) ? mergeLookup(dir, branch, number) : undefined),
         // A session with no project is asked in the person's home folder: its folder is on no host, and the sessions home is not made before its first session.
         runAs: async (dir, login) => (dir === undefined ? runAs(homedir(), login) : (await onGithub(dir)) ? runAs(dir, login) : undefined),
-        people: async (dir, emails) => ((await onGithub(dir)) ? people(dir, emails) : undefined),
+        people: async (dir, emails) => {
+          if (!(await onGithub(dir))) return undefined
+          // Whose agent an account is may change at any press in Settings › Accounts: read each time, never kept with what GitHub said.
+          const [known, ownerOf] = await Promise.all([people(dir, emails), whoseAgent()])
+          return known.map(person => {
+            const agentOf = ownerOf(person.login)
+            return agentOf !== undefined ? { ...person, agentOf } : person
+          })
+        },
         // A person's Publish branch: where Open PR pushes, the account's fork where it cannot write to the project (publish.ts).
         push: async (dir, branch) => {
           if (!(await onGithub(dir))) return undefined

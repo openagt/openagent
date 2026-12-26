@@ -105,7 +105,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
   await mkdir(toAdd, { recursive: true })
   // The person the dashboard names is the home's git user: "Demo", not whoever runs the demo.
   await writeFile(join(home, '.gitconfig'), `[user]\n\tname = ${DEMO_USER.name}\n\temail = ${DEMO_USER.email}\n`)
-  // Every commit is the demo's person's, so nobody else is among the project's members; and each
+  // Every commit is the demo's person's, so nobody else is among the project's contributors; and each
   // origin stands outside its project's folder, in a hidden one the picker does not look into, so
   // the project's files are its own alone.
   for (const [cwd, files] of [

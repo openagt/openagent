@@ -45,7 +45,7 @@ export function readCommitLines(text: string): CommitLine[] {
   })
 }
 
-/** An address no person reads (a bot's, a tool's): its commits are no member's. */
+/** An address no person reads (a bot's, a tool's): its commits are no contributor's. */
 const NO_PERSON = /noreply|no-reply|\[bot\]/i
 
 /** GitHub's own address for a person's account, what a server's git signs with: it says no-reply, and is theirs. A bot's has `[bot]` in it. */
@@ -143,35 +143,61 @@ export function peopleWithRuns(people: readonly PersonActivity[], runs: readonly
 }
 
 /** One person, over every project shown. */
-export interface Member extends PersonActivity {
+export interface Contributor extends PersonActivity {
   /** The projects they ran in, by name. */
   projects: string[]
+  /** How many of their commits their agent accounts made, each account by its login. */
+  agents?: { login: string; commits: number }[]
+}
+
+/** The git host's account behind an email: its login, and when it is someone's agent account, theirs. */
+export interface AccountBehind {
+  login: string
+  agentOf?: string
+}
+
+/** Count what `more` says in `of` too: their runs, commits and projects, and when they last did either. */
+function countIn(of: Contributor, more: PersonActivity, projects: readonly string[]): void {
+  of.runs += more.runs
+  of.commits += more.commits
+  of.running += more.running
+  of.waiting += more.waiting
+  of.cost = toCents(of.cost + more.cost)
+  if (more.lastAt > of.lastAt) of.lastAt = more.lastAt
+  if (more.you) of.you = true
+  for (const project of projects) if (!of.projects.includes(project)) of.projects.push(project)
 }
 
 /**
  * The same person's activity in several projects, as one. `account` says the git host's account
  * behind an email, when it knows one: a person's two emails on one account are one person too, as
- * when a server signs with GitHub's own address and their laptop with their own.
+ * when a server signs with GitHub's own address and their laptop with their own. What someone's
+ * agent account did is counted as theirs, its commits said apart (`agents`); it is a contributor of
+ * its own only when its person did nothing here.
  */
-export function membersOf(reads: { project: string; people: PersonActivity[] }[], account: (person: string) => string | undefined = () => undefined): Member[] {
-  const byPerson = new Map<string, Member>()
+export function contributorsOf(reads: { project: string; people: PersonActivity[] }[], account: (person: string) => AccountBehind | undefined = () => undefined): Contributor[] {
+  const byPerson = new Map<string, Contributor>()
+  const agents = new Map<string, Required<AccountBehind>>()
   for (const { project, people } of reads)
     for (const activity of people) {
-      const key = (account(activity.person) ?? activity.person).toLowerCase()
+      const behind = account(activity.person)
+      const key = (behind?.login ?? activity.person).toLowerCase()
+      if (behind?.agentOf !== undefined) agents.set(key, { login: behind.login, agentOf: behind.agentOf })
       const known = byPerson.get(key)
       if (!known) {
         byPerson.set(key, { ...activity, projects: [project] })
         continue
       }
-      known.runs += activity.runs
-      known.commits += activity.commits
+      countIn(known, activity, [project])
       if (known.name === undefined && activity.name !== undefined) known.name = activity.name
-      known.running += activity.running
-      known.waiting += activity.waiting
-      known.cost = toCents(known.cost + activity.cost)
-      if (activity.lastAt > known.lastAt) known.lastAt = activity.lastAt
-      if (activity.you) known.you = true
-      if (!known.projects.includes(project)) known.projects.push(project)
     }
+  for (const [key, { login, agentOf }] of agents) {
+    const agent = byPerson.get(key)!
+    const person = byPerson.get(agentOf.toLowerCase())
+    if (person === undefined || person === agent) continue
+    countIn(person, agent, agent.projects)
+    if (agent.commits > 0) (person.agents ??= []).push({ login, commits: agent.commits })
+    byPerson.delete(key)
+  }
   return [...byPerson.values()].sort((a, b) => Number(b.running > 0) - Number(a.running > 0) || busiestFirst(a, b))
 }

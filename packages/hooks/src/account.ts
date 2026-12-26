@@ -49,6 +49,8 @@ export interface HostPerson {
   login: string
   /** A picture of them: an https address. */
   avatar?: string
+  /** When the account is one of OpenAgent's and works for one person alone: that person's login. */
+  agentOf?: string
 }
 
 /** OpenAgent's accounts at one git host that the host still takes. */

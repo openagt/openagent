@@ -123,8 +123,8 @@ export interface ModuleHost {
   /** The address `openSettings` with the same arguments goes to (`/settings/skills`): a link's `href`, for a link that also opens in a new tab. */
   settingsHref(entry: string, item?: string): string
   /**
-   * The accounts behind a project's commit emails at its git host, each with its login and picture:
-   * an email the host knows nobody for, or a project with no git host, is left out. Kept a day.
+   * The accounts behind a project's commit emails at its git host, each with its login and picture,
+   * and whose agent it is when it is one of OpenAgent's: an email the host knows nobody for, or a project with no git host, is left out. Kept a day.
    */
   people(projectId: string, emails: string[]): Promise<ModuleHostPerson[]>
   /**
@@ -176,6 +176,8 @@ export interface ModuleHostPerson {
   login: string
   /** A picture of them: an https address. */
   avatar?: string
+  /** When the account is one of OpenAgent's and works for one person alone: that person's login. */
+  agentOf?: string
 }
 
 /** What the dashboard knows about the module it is serving: every service but the commands and the reads, which it binds to the package. */

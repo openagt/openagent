@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { membersOf, peopleOf, peopleWithRuns, readCommitLines } from './people.js'
+import { contributorsOf, peopleOf, peopleWithRuns, readCommitLines, type AccountBehind, type PersonActivity } from './people.js'
 import { startOfId, type RecordsReader } from '@openagt/agent-driver'
 
 const DAY = 86_400_000
@@ -51,32 +51,32 @@ test('each person who started runs, the busiest first: the runs of the last days
   assert.equal(reader.reads.length, 3)
 })
 
-test('the same person in several projects is one member, their runs added up; whoever has a run going comes first', () => {
+test('the same person in several projects is one contributor, their runs added up; whoever has a run going comes first', () => {
   const ada = { person: 'ada@x.dev', runs: 2, running: 0, waiting: 0, cost: 0.5, commits: 0, lastAt: '2026-10-24T00:00:00.000Z' }
   const rom = { person: 'rom@y.dev', runs: 1, running: 1, waiting: 0, cost: 0.1, commits: 0, lastAt: '2026-10-20T00:00:00.000Z' }
-  const members = membersOf([
+  const contributors = contributorsOf([
     { project: 'alpha', people: [ada, rom] },
     { project: 'beta', people: [{ ...ada, person: 'ADA@x.dev', runs: 3, cost: 0.25, lastAt: '2026-10-25T00:00:00.000Z', you: true }] },
   ])
-  assert.deepEqual(members.map(member => [member.person, member.runs, member.cost, member.lastAt, member.you ?? false, member.projects]), [
+  assert.deepEqual(contributors.map(one => [one.person, one.runs, one.cost, one.lastAt, one.you ?? false, one.projects]), [
     ['rom@y.dev', 1, 0.1, '2026-10-20T00:00:00.000Z', false, ['alpha']],
     ['ada@x.dev', 5, 0.75, '2026-10-25T00:00:00.000Z', true, ['alpha', 'beta']],
   ])
 })
 
-test("a person's two emails on one account at the git host are one member, in one project too", () => {
+test("a person's two emails on one account at the git host are one contributor, in one project too", () => {
   const server = { person: '42+rom@users.noreply.github.com', runs: 1, running: 0, waiting: 1, cost: 0.24, commits: 0, lastAt: '2026-10-29T00:00:00.000Z' }
   const laptop = { person: 'git@y.dev', name: 'Rom B', runs: 2, running: 1, waiting: 1, cost: 0, commits: 2, lastAt: '2026-10-30T00:00:00.000Z' }
   const other = { person: 'ada@x.dev', runs: 1, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: '2026-10-28T00:00:00.000Z' }
   const accounts: Record<string, string> = { '42+rom@users.noreply.github.com': 'rom', 'git@y.dev': 'ROM' }
-  const members = membersOf([{ project: 'alpha', people: [server, laptop, other] }], person => accounts[person])
-  assert.deepEqual(members, [
+  const contributors = contributorsOf([{ project: 'alpha', people: [server, laptop, other] }], person => (accounts[person] !== undefined ? { login: accounts[person] } : undefined))
+  assert.deepEqual(contributors, [
     { ...server, name: 'Rom B', runs: 3, running: 1, waiting: 2, commits: 2, lastAt: '2026-10-30T00:00:00.000Z', projects: ['alpha'] },
     { ...other, projects: ['alpha'] },
   ])
 })
 
-test('whoever committed to the main branch is a member too, by the name of their newest commit; a bot is no one; commits before the days asked for give a name only', async () => {
+test('whoever committed to the main branch is a contributor too, by the name of their newest commit; a bot is no one; commits before the days asked for give a name only', async () => {
   const reader = records({ 'git@brillout.com': [{ at: NOW - 60 * DAY, status: 'done' }] })
   const commits = readCommitLines(
     [
@@ -121,4 +121,27 @@ test("a project's people with their runs counted as the dashboard lists them: th
       ['rom@b.dev', undefined, 2, 0, 1, 1, 0, at(2), undefined],
     ],
   )
+})
+
+test("what a person's agent account did counts as theirs, across projects, its commits said apart; an account whose person did nothing here is a contributor of its own", () => {
+  const did = (person: string, over: Partial<PersonActivity> = {}): PersonActivity => ({ person, runs: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: '2026-10-20T00:00:00.000Z', ...over })
+  const accounts: Record<string, AccountBehind> = {
+    'rom@y.dev': { login: 'Rom' },
+    'bot@y.dev': { login: 'rom-agent', agentOf: 'rom' },
+    'lone@z.dev': { login: 'dani-agent', agentOf: 'dani' },
+    'self@z.dev': { login: 'eve', agentOf: 'eve' },
+  }
+  const contributors = contributorsOf(
+    [
+      // The agent account is read before its person, who is in another project.
+      { project: 'alpha', people: [did('bot@y.dev', { name: 'rom-agent', commits: 5, lastAt: '2026-10-24T00:00:00.000Z' }), did('lone@z.dev', { commits: 2 }), did('self@z.dev', { commits: 1 })] },
+      { project: 'beta', people: [did('rom@y.dev', { runs: 3, cost: 1.5, commits: 4 }), did('bot@y.dev', { commits: 1 })] },
+    ],
+    person => accounts[person],
+  )
+  assert.deepEqual(contributors, [
+    { ...did('rom@y.dev', { runs: 3, cost: 1.5, commits: 10, lastAt: '2026-10-24T00:00:00.000Z' }), projects: ['beta', 'alpha'], agents: [{ login: 'rom-agent', commits: 6 }] },
+    { ...did('lone@z.dev', { commits: 2 }), projects: ['alpha'] },
+    { ...did('self@z.dev', { commits: 1 }), projects: ['alpha'] },
+  ])
 })

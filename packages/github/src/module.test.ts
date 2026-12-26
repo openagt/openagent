@@ -248,10 +248,14 @@ test("outside a run, whether a run could work as an account is asked in a projec
   assert.deepEqual(asked, [`${SHOP.dir} runs`, `${homedir()} stranger`])
 })
 
-test('the people behind commit emails are asked of GitHub for a project on GitHub alone', async () => {
-  const people = githubModule({ onGithub: async dir => dir === SHOP.dir, people: async (_dir, emails) => emails.map(email => ({ email, login: 'rom' })) }).hooks['account.access']?.people
+test("the people behind commit emails are asked of GitHub for a project on GitHub alone, an agent account said with the person it works for", async () => {
+  const people = githubModule({
+    onGithub: async dir => dir === SHOP.dir,
+    people: async (_dir, emails) => emails.map(email => ({ email, login: email.split('@')[0]! })),
+    agentsOf: async () => login => (login === 'rom-agent' ? 'rom' : undefined),
+  }).hooks['account.access']?.people
   assert.ok(people)
-  assert.deepEqual(await people(SHOP.dir, ['rom@y.dev']), [{ email: 'rom@y.dev', login: 'rom' }])
+  assert.deepEqual(await people(SHOP.dir, ['rom@y.dev', 'rom-agent@y.dev']), [{ email: 'rom@y.dev', login: 'rom' }, { email: 'rom-agent@y.dev', login: 'rom-agent', agentOf: 'rom' }])
   assert.equal(await people('/projects/elsewhere', ['rom@y.dev']), undefined)
 })
 

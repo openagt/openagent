@@ -2,13 +2,13 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { ModuleHostContext, type ModuleAgent, type ModuleHost, type ModuleHostPerson } from '@openagt/ui/module'
 import { fakeHost, type FakeHost } from '@openagt/ui/module/testing'
-import { MembersCard } from './MembersCard.js'
+import { ContributorsCard } from './ContributorsCard.js'
 
-// The Overview's Members card, from the server part's `people` in each project and the git host's
+// The Overview's Contributors card, from the server part's `people` in each project and the git host's
 // accounts behind their emails. The tally itself is src/people.test.ts's.
 
 const NOW = new Date().toISOString()
-/** What a member did, as the card's line of facts says it: "3 runs · $1.50 · 2 commits", each fact joined by its one dot. */
+/** What a person did, as the card's line of facts says it: "3 runs · $1.50 · 2 commits", each fact joined by its one dot. */
 const did = (words: string) => (_: string, element: Element | null) => element?.tagName === 'P' && element.textContent === words.replaceAll(' · ', '·')
 const person = (email: string, over: Record<string, unknown> = {}) => ({ person: email, runs: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: NOW, ...over })
 
@@ -27,13 +27,13 @@ function hostWith(people: unknown[], accounts: ModuleHostPerson[], runs?: unknow
 const show = (host: ModuleHost) =>
   render(
     <ModuleHostContext.Provider value={host}>
-      <MembersCard projects={[{ id: 'p1', name: 'alpha', remote: 'github.com/me/project' }]} />
+      <ContributorsCard projects={[{ id: 'p1', name: 'alpha', remote: 'github.com/me/project' }]} />
     </ModuleHostContext.Provider>,
   )
 
 afterEach(cleanup)
 
-test("each member by the name git knows, their picture where the git host knows their account, else two letters; a picture that does not load gives way to the letters", async () => {
+test("each contributor by the name git knows, their picture where the git host knows their account, else two letters; a picture that does not load gives way to the letters", async () => {
   const host = hostWith(
     [person('git@brillout.com', { name: 'Romuald Brillout', commits: 1 }), person('s@a.dev', { name: 'Suleiman Shahbari', runs: 3, cost: 1.5, commits: 2, you: true }), person('new@z.dev')],
     [
@@ -54,7 +54,7 @@ test("each member by the name git knows, their picture where the git host knows 
   expect(within(fresh).getByText('NE')).toBeTruthy()
   // A picture that fails to load: the letters.
   const me = screen.getByRole('listitem', { name: 'Suleiman Shahbari' })
-  expect(within(me).getByText(did('3 runs · $1.50 · 2 commits'))).toBeTruthy()
+  expect(within(me).getByText(did('3 sessions · $1.50 · 2 commits'))).toBeTruthy()
   fireEvent.error(me.querySelector('img')!)
   expect(me.querySelector('img')).toBeNull()
   expect(within(me).getByText('SS')).toBeTruthy()
@@ -69,15 +69,15 @@ test('a person with two emails on one git host account is one row, with their na
     ],
   )
   show(host)
-  // The card opens on the members it remembers: this waits for its own read.
-  await screen.findByText(did('2 runs · $0.24 · 2 commits'))
+  // The card opens on the contributors it remembers: this waits for its own read.
+  await screen.findByText(did('2 sessions · $0.24 · 2 commits'))
   const [rom, ...others] = screen.getAllByRole('listitem')
   expect(others).toHaveLength(0)
   expect(rom!.getAttribute('aria-label')).toBe('Romuald Brillout')
   expect(rom!.querySelector('img')).toBeTruthy()
 })
 
-test("a member's runs are counted as the dashboard lists them: a run its record still calls going is not working when the dashboard says it is not", async () => {
+test("a person's sessions are counted as the dashboard lists them: a run its record still calls going is not working when the dashboard says it is not", async () => {
   // The records are behind the runs: they say one run, going.
   const host = hostWith(
     [person('s@a.dev', { name: 'Suleiman Shahbari', runs: 1, running: 1, waiting: 0, cost: 0.5, commits: 2 })],
@@ -91,7 +91,7 @@ test("a member's runs are counted as the dashboard lists them: a run its record 
   )
   show(host)
   const me = await screen.findByRole('listitem', { name: 'Suleiman Shahbari' })
-  expect(within(me).getByText(did('2 runs · $1.50 · 2 commits'))).toBeTruthy()
+  expect(within(me).getByText(did('2 sessions · $1.50 · 2 commits'))).toBeTruthy()
   expect(within(me).queryByText(/working/)).toBeNull()
   // Only the runs of the days the card counts are asked for: a project keeps hundreds.
   const [[project, wanted]] = vi.mocked(host.agents).mock.calls as [[string, { since: string }]]
@@ -107,7 +107,7 @@ test('a run the dashboard says is going makes its person working, though no reco
   expect(within(me).getByText('working')).toBeTruthy()
 })
 
-test('a member with runs that wait on an answer says so beside the ones working', async () => {
+test('a person with sessions that wait on an answer says so beside the ones working', async () => {
   const host = hostWith(
     [person('s@a.dev', { name: 'Suleiman Shahbari' })],
     [],
@@ -118,10 +118,10 @@ test('a member with runs that wait on an answer says so beside the ones working'
     ],
   )
   show(host)
-  const member = await screen.findByRole('listitem', { name: 'Suleiman Shahbari' })
-  expect(within(member).getByText('working')).toBeTruthy()
+  const suleiman = await screen.findByRole('listitem', { name: 'Suleiman Shahbari' })
+  expect(within(suleiman).getByText('working')).toBeTruthy()
   // In the sidebar's amber for a run that waits: its mark, the hexagon (RunMark).
-  expect(within(member).getByText('2 need an answer').querySelector('svg')!.getAttribute('class')).toMatch(/text-warning/)
+  expect(within(suleiman).getByText('2 need an answer').querySelector('svg')!.getAttribute('class')).toMatch(/text-warning/)
 })
 
 test("each project's people of the last 30 days are read through the server part; a project where it cannot read (the package off there) still counts the runs the dashboard lists, and no commits", async () => {
@@ -135,7 +135,7 @@ test("each project's people of the last 30 days are read through the server part
       : []
   render(
     <ModuleHostContext.Provider value={fakeHost('@openagt/logs', { call, agents, people: async () => [] })}>
-      <MembersCard
+      <ContributorsCard
         projects={[
           { id: 'p1', name: 'alpha', remote: 'github.com/me/project' },
           { id: 'p2', name: 'beta', remote: 'github.com/me/project' },
@@ -145,10 +145,40 @@ test("each project's people of the last 30 days are read through the server part
   )
   expect(await screen.findByText('Suleiman Shahbari')).toBeTruthy()
   const rom = await screen.findByRole('listitem', { name: /rom/ })
-  expect(within(rom).getByText(did('2 runs'))).toBeTruthy()
+  expect(within(rom).getByText(did('2 sessions'))).toBeTruthy()
   expect(within(rom).getByText('working')).toBeTruthy()
   expect(call.mock.calls).toEqual([
     ['p1', 'people', { days: 30 }],
     ['p2', 'people', { days: 30 }],
   ])
+})
+
+test("the commits of a person's agent account are in their row, which says how many it made; the account has no row of its own", async () => {
+  const host = hostWith(
+    [person('git@brillout.com', { name: 'Romuald Brillout', runs: 2, commits: 177 }), person('bot@brillout.com', { name: 'brillout-agent', commits: 237 }), person('s@a.dev', { name: 'Suleiman Shahbari', runs: 1 }), person('bot@a.dev', { name: 'suleimansh-agent', commits: 263 })],
+    [
+      { email: 'git@brillout.com', login: 'brillout' },
+      { email: 'bot@brillout.com', login: 'brillout-agent', agentOf: 'brillout' },
+      { email: 's@a.dev', login: 'suleimansh' },
+      { email: 'bot@a.dev', login: 'suleimansh-agent', agentOf: 'suleimansh' },
+    ],
+  )
+  show(host)
+  const rom = await screen.findByRole('listitem', { name: 'Romuald Brillout' })
+  expect(within(rom).getByText(did('2 sessions · 414 commits, 237 by brillout-agent'))).toBeTruthy()
+  expect(within(screen.getByRole('listitem', { name: 'Suleiman Shahbari' })).getByText(did('1 session · 263 commits by suleimansh-agent'))).toBeTruthy()
+  expect(screen.getAllByRole('listitem')).toHaveLength(2)
+})
+
+test('the card says which days it counts, and on Home that it counts every project', async () => {
+  const card = (...ids: string[]) => (
+    <ModuleHostContext.Provider value={hostWith([person('s@a.dev', { commits: 1 })], [])}>
+      <ContributorsCard projects={ids.map(id => ({ id, name: id, remote: 'github.com/me/project' }))} />
+    </ModuleHostContext.Provider>
+  )
+  const { rerender } = render(card('p1'))
+  expect(await screen.findByText('Last 30 days')).toBeTruthy()
+  rerender(card('p1', 'p2'))
+  expect(await screen.findByText('Last 30 days, all projects')).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'Contributors' })).toBeTruthy()
 })

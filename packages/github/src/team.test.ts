@@ -7,7 +7,7 @@ import { PROFILES, settingsAs, type TeamCaller } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, addingFor, calledAs, defaultLogin, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
+import { accountsFor, addingFor, agentsOf, calledAs, defaultLogin, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's sessions on their own Default profile's.
@@ -174,6 +174,32 @@ test("this OpenAgent's people: on a team its owner and members, else the login o
     assert.deepEqual(await peopleLogins({ team, gh: async () => { throw new Error('gh: not found') } }), [])
     writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z', person: { login: 'Brillout', id: 2 } }, { login: 'rom', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
     assert.deepEqual(await peopleLogins({ team, gh: gh('suleimansh') }), ['nitedani', 'Brillout', 'rom'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("whose agent an account of OpenAgent's is: on a team whoever added it, one from before Team mode its only owner's; none for a shared one, a person's own and one that is not OpenAgent's; with no team, this computer's person's", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'github-agents-'))
+  try {
+    const root = join(dir, 'accounts')
+    for (const login of ['brillout-agent', 'shared-agent', 'old-agent', 'rom']) {
+      mkdirSync(join(root, login), { recursive: true })
+      writeFileSync(join(root, login, 'hosts.yml'), 'github.com:\n')
+    }
+    const picks = join(dir, 'openagent-github.json')
+    writeFileSync(picks, JSON.stringify({ runs: {}, team: { owners: { 'brillout-agent': 'brillout', 'shared-agent': 'nitedani', rom: 'rom' }, shared: ['shared-agent'] } }))
+    const team = join(dir, 'openagent-team.json')
+    const where = { team, root, picks, gh: async () => 'suleimansh\n' }
+    const whose = async (): Promise<(string | undefined)[]> => ['Brillout-Agent', 'shared-agent', 'old-agent', 'rom', 'stranger-agent'].map(await agentsOf(where))
+    assert.deepEqual(await whose(), ['suleimansh', 'suleimansh', 'suleimansh', 'suleimansh', undefined])
+    const member = { login: 'brillout', added: '2026-12-01T00:00:00Z' }
+    const others = [{ login: 'rom', added: '2026-12-01T00:00:00Z' }]
+    writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [member, ...others], sessions: [] }))
+    assert.deepEqual(await whose(), ['brillout', undefined, 'nitedani', undefined, undefined])
+    // A second owner: the account from before Team mode works for both.
+    writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'nitedani', id: 1 }, members: [{ ...member, owner: true }, ...others], sessions: [] }))
+    assert.deepEqual(await whose(), ['brillout', undefined, undefined, undefined, undefined])
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

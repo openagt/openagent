@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { PROFILES, inTurnFor, ownsIt, profileOf, readTeam, sameLogin, settingsAs, teammateOf, teamPath, whoseIs, type Profile, type Settings, type TeamCaller } from '@openagt/hooks'
+import { PROFILES, inTurnFor, ownersOf, ownsIt, profileOf, readTeam, sameLogin, settingsAs, teammateOf, teamPath, whoseIs, type Profile, type Settings, type TeamCaller } from '@openagt/hooks'
 import { isRepoOwner } from '@openagt/projects'
 import { homedir } from 'node:os'
 import { HOST, accountLogins, accountsRoot, changeTeamPicks, isGithubLogin, ownAlone, picksPath, readTeamPicks, type TeamPicks } from './accounts.js'
@@ -90,6 +90,26 @@ export async function peopleLogins(where: { team?: string; gh?: GhRunner } = {})
   const said = await (where.gh ?? nodeGhRunner())(['config', 'get', '-h', HOST, 'user'], homedir(), { GH_CONFIG_DIR: '' }).catch(() => '')
   const login = said.trim()
   return isGithubLogin(login) ? [login] : []
+}
+
+/**
+ * Whose agent an account is, by its login: for one of OpenAgent's accounts on a machine shared by a
+ * team, whoever added it (one from before Team mode: the owner, while there is one alone); else
+ * this computer's person. None for an account that works for more than one person (shared with the
+ * team, or every owner's), and for a person's own account, signed in here as them.
+ */
+export async function agentsOf(where: { team?: string; root?: string; picks?: string; gh?: GhRunner } = {}): Promise<(login: string) => string | undefined> {
+  const [team, people] = await Promise.all([readTeam(where.team ?? teamPath(process.env)), peopleLogins(where)])
+  const picks = readTeamPicks(where.picks ?? picksPath())
+  const owners = ownersOf(team)
+  const agents = accountLogins(where.root ?? accountsRoot()).filter(login => !people.some(person => sameLogin(person, login)))
+  return login => {
+    const agent = agents.find(one => sameLogin(one, login))
+    if (agent === undefined) return undefined
+    if (!team.on) return people[0]
+    if (picks.shared.includes(agent)) return undefined
+    return picks.owners[agent] ?? (owners.length === 1 ? owners[0]!.login : undefined)
+  }
 }
 
 /** The accounts as `caller` sees them: theirs and the shared ones, each saying whose, and "runs" on the one their sessions use where their profile names none. */
