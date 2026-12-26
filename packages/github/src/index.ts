@@ -12,6 +12,6 @@ export { writeComment, commentArgs, commentText, COMMENT_MARK, DIARY_ENV, ASSETS
 export { HOST, accountsRoot, accountDir, accountLogins, asAccount, ghState, gitConfig, runsAccount, runsAccountDir, picksPath, runEnv, startLogin, loginUnderWay, type AccountFacts, type GhAccount, type GhState, type LoggingIn } from './accounts.js'
 export { jobFiles, jobState, startJob, type JobState } from './job.js'
 export { accountNamed, accountToken, ghAs, workingGh } from './working-account.js'
-export { calledAs, defaultLogin, peopleLogins } from './team.js'
+export { adderOf, calledAs, defaultLogin, peopleLogins } from './team.js'
 export { and, checksArgs, parseChecks, listChecks, checksGoing, redChecksLine, conflictLine, fixText, failedLogTail, actionsJobOf, FIX_CHECK_ASK, FIX_CONFLICT_ASK, FIX_COMMENT_ASK, LOG_TAIL_LINES, type RedCheck, type RequestChecks } from './checks.js'
 export { requestsOfSessions, type SessionRequest } from './session-requests.js'

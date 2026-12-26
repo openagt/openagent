@@ -7,7 +7,7 @@ import { PROFILES, settingsAs, type TeamCaller } from '@openagt/hooks'
 import { memorySettings } from '@openagt/hooks/testing'
 import { changeTeamPicks, forgetAccount, readTeamPicks, runsAccount } from './accounts.js'
 import type { GithubAccounts } from './cli.js'
-import { accountsFor, addingFor, calledAs, defaultLogin, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
+import { accountsFor, adderOf, addingFor, calledAs, defaultLogin, loginsFor, mayForget, ownLoginsFor, peopleLogins, shareAs, teamLogin } from './team.js'
 
 // OpenAgent's GitHub accounts on a machine shared by a team: each its adder's, one from before the
 // team owner's; shared or not by its owner; each person's sessions on their own Default profile's.
@@ -157,6 +157,23 @@ test('a run someone called for on GitHub works as the account their call named, 
     assert.equal(await calledAs('passer-by', { ...where, named: 'brillout-agent' }), 'brillout-agent')
     assert.equal(await calledAs('passer-by', { ...where, named: 'left-agent' }), undefined)
     assert.equal(await calledAs('passer-by', where), undefined)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("whose work an agent's account started is: whoever's added it on the team; nobody for one from before Team mode or of someone gone; off a team, this computer's person, unnamed", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'github-adder-'))
+  try {
+    const picks = join(dir, 'openagent-github.json')
+    writeFileSync(picks, JSON.stringify({ runs: {}, team: { owners: { 'brillout-agent': 'brillout', 'left-agent': 'gone' }, shared: [] } }))
+    const team = join(dir, 'openagent-team.json')
+    const where = { team, picks }
+    assert.deepEqual(await adderOf('brillout-agent', where), {})
+    writeFileSync(team, JSON.stringify({ on: true, owner: { login: 'suleimansh', id: 1 }, members: [{ login: 'brillout', added: '2026-12-01T00:00:00Z' }], sessions: [] }))
+    assert.deepEqual(await adderOf('Brillout-Agent', where), { person: 'brillout' })
+    assert.equal(await adderOf('left-agent', where), undefined)
+    assert.equal(await adderOf('old-agent', where), undefined)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

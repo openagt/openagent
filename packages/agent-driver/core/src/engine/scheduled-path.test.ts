@@ -77,3 +77,35 @@ test("a run the scheduler started on its own keeps its command from the tick's m
   }
 })
 
+test("a run an agent's account started keeps that account from the tick's marker to the run list, while it works and once it ended", async () => {
+  const repo = await testRepo()
+  const dir = await mkdtemp(join(tmpdir(), 'scheduled-path-'))
+  const handBack = await distribution(dir)
+  const global = globalThis as { duringRun?: () => Promise<void> }
+  try {
+    const id = '2026-12-11T04-05-59-347Z'
+    const startedAt = '2026-12-11T04:05:59.347Z'
+    const listed = async (): Promise<RunSummary | undefined> => (await listedRuns(repo, 'p', { ids: [id] }, { host: 'here', here: 'test', isAlive: () => true, agents: async () => [] }))[0]
+    // The tick: its marker, then the run's process, spawned with what the tick hands it.
+    await writeMarker(repo, markerCard({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', mark: { host: 'this-box', publish: 'commit', startedBy: 'octo-agent' } }))
+    const argv = runArgs({ id, startedAt, prompt: '/update-tickets', driver: 'claude-code', publish: 'commit', row: 'update-tickets', calledBy: 'octo-agent', startedBy: 'octo-agent' })
+    assert.ok(argv.includes('--by-agent'), 'the command line says no person asked for it')
+    let working: RunSummary | undefined
+    global.duringRun = async () => {
+      working = await listed()
+    }
+    const err: string[] = []
+    const code = await runCli(argv, { cwd: repo, stdout: () => {}, stderr: line => err.push(line) })
+    assert.equal(code, 0, err.join('\n'))
+    assert.equal(working?.status, 'working')
+    assert.equal(working?.startedBy, 'octo-agent', 'while it works')
+    const ended = await listed()
+    assert.notEqual(ended?.status, 'working')
+    assert.equal(ended?.startedBy, 'octo-agent', 'once it ended, from the record its own process wrote')
+  } finally {
+    delete global.duringRun
+    handBack()
+    await rm(dir, { recursive: true, force: true })
+    await removeRepo(repo)
+  }
+})

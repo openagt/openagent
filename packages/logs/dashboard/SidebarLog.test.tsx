@@ -478,6 +478,14 @@ describe('whose run a row is', () => {
     expect(onPeople).not.toHaveBeenCalled()
   })
 
+  test("a run an agent's account started shows its person with a small clock, and says both", () => {
+    const rom = { person: '1005638+brillout@users.noreply.github.com', personName: 'Rom' }
+    render(<List projectId="p1" scope="p1" agents={[agent({ id: 'r1', title: 'Its issue', ...rom, startedBy: 'brillout-agent' }), agent({ id: 'r2', title: 'His call', person: rom.person })]} selectedAgentId={null} />)
+    expect(within(row(/^Its issue/)).getByRole('img', { name: 'Rom · started by brillout-agent' }).querySelector('[data-clocked]')).toBeTruthy()
+    expect(row(/^Its issue/).getAttribute('aria-label')).toContain('Rom · started by brillout-agent')
+    expect(row(/^His call/).querySelector('[data-clocked]')).toBeNull()
+  })
+
   test('a run that names nobody has no mark', () => {
     render(<List projectId="p1" scope="p1" agents={[agent({ title: 'Very old' })]} selectedAgentId={null} />)
     expect(row(/^Very old/).querySelector('[class*="rounded-full"][class*="size-3.5"]')).toBeNull()
