@@ -52,7 +52,7 @@ const ANY_AGENT = { agent: 'claude-code', able: ['claude-code', 'codex'] } as co
 interface Seen {
   markers: RunCard[]
   withdrawn: string[]
-  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row?: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }[]
+  spawned: { id: string; prompt: string; startedAt: string; driver: string; model?: string; effort?: string; publish?: string; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row?: string; startedBy?: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }[]
   checks: string[]
   /** What each check was given as `$LAST_RUN`, in the order of `checks`. */
   since: string[]
@@ -979,7 +979,7 @@ test('a row with each: a run named twice is resumed once with both its words; a 
   const odd = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '{"r1":"hello"}', stderr: '' }) })
   assert.deepEqual((await tick(odd.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: the check printed no list'])
   const half = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[{"run":"r1"}]', stderr: '' }) })
-  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true beside "for" and "by"'])
+  assert.deepEqual((await tick(half.deps)).decisions.map(x => x.outcome), ['check printed no list of runs: an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'])
   const quiet = deps({ commands: [replyRow()], check: async () => ({ ok: true, stdout: '[]', stderr: '' }) })
   assert.deepEqual((await tick(quiet.deps)).decisions.map(x => x.outcome), ['not due'])
 })
@@ -1108,6 +1108,19 @@ test("a run a collaborator on no team starts is theirs as its guest, on the mach
   assert.match((await tick(own.deps)).decisions[0]!.outcome, /^started /)
   assert.deepEqual(own.seen.spawned.map(run => ['caller' in run, run.calledBy, run.account, run.effort]), [[false, 'suleimansh', 'Suleiman', 'high']])
   assert.equal(runnerMark(own.seen.markers[0]!)?.startedFor, undefined)
+})
+
+test("a run an agent's account started, nobody asking, is whoever's added the account, its record naming the account; with no teammate to name, the machine's person's", async () => {
+  const opened = (more: object): Pick<TickDeps, 'check'> => ({ check: async () => ({ ok: true, stdout: JSON.stringify([{ for: 'https://x/issues/3092', text: 'A new issue', by: 'brillout-agent', agent: true, gitAccount: 'brillout-agent', ...more }]), stderr: '' }) })
+  const { deps: d, seen } = deps({ commands: [replyRow()], ...opened({ person: 'brillout' }), ...team() })
+  assert.match((await tick(d)).decisions[0]!.outcome, /^started /)
+  assert.deepEqual(seen.spawned.map(run => [run.caller, run.calledBy, run.startedBy, run.scheduled, run.account]), [[ROM, 'brillout-agent', 'brillout-agent', undefined, 'Dani']])
+  const mark = runnerMark(seen.markers[0]!)
+  assert.deepEqual([mark?.startedFor, mark?.startedBy, mark?.scheduled], [ROM, 'brillout-agent', undefined])
+
+  const alone = deps({ commands: [replyRow()], ...opened({}), ...team() })
+  await tick(alone.deps)
+  assert.deepEqual(alone.seen.spawned.map(run => [run.caller, run.startedBy]), [[undefined, 'brillout-agent']])
 })
 
 test("a teammate's words on a run of another teammate's wake it as that run's person's: it goes on their accounts, and is told whose words they are", async () => {

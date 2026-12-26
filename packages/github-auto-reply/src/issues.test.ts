@@ -355,14 +355,21 @@ test('a run started for an issue is assigned to it while it works, a new issue i
   assert.deepEqual(await listRunsOnIssues('/p', async () => cards), assigned, 'the runs of the project, as read')
 })
 
-test("an issue an agent's account opened starts a run as that account, none of the people's guest (#3093)", async () => {
-  const found = await listNewIssues('/repo', {
-    since: SINCE,
-    gh: async args => (args[1] === 'graphql' ? JSON.stringify(answer([issue(1, { author: { login: 'Brillout-Agent' } })])) : 'HTTP/2.0 200 OK\n\n[]'),
-    runs: async () => [],
-    agents: () => ['brillout-agent'],
-    people: async () => ['brillout'],
-    calledAs: async () => 'someone-else',
-  })
-  assert.deepEqual(found.map(({ by, gitAccount, guest }) => ({ by, gitAccount, guest })), [{ by: 'Brillout-Agent', gitAccount: 'brillout-agent', guest: undefined }])
+test("an issue an agent's account opened starts a run as that account, whoever's added it (#3093, #3199); nobody's when nobody is known; one of an account among the people is that person's", async () => {
+  const look = async (adder: { person?: string } | undefined, people = ['brillout']) => {
+    const found = await listNewIssues('/repo', {
+      since: SINCE,
+      gh: async args => (args[1] === 'graphql' ? JSON.stringify(answer([issue(1, { author: { login: 'Brillout-Agent' } })])) : 'HTTP/2.0 200 OK\n\n[]'),
+      runs: async () => [],
+      agents: () => ['brillout-agent'],
+      people: async () => people,
+      calledAs: async () => 'someone-else',
+      adder: async () => adder,
+    })
+    return found.map(({ for: _, text: __, ...rest }) => rest)
+  }
+  assert.deepEqual(await look({ person: 'brillout' }), [{ by: 'Brillout-Agent', agent: true, person: 'brillout', gitAccount: 'brillout-agent' }])
+  assert.deepEqual(await look({}), [{ by: 'Brillout-Agent', agent: true, gitAccount: 'brillout-agent' }], "this computer's own person's")
+  assert.deepEqual(await look(undefined), [{ gitAccount: 'brillout-agent' }], "the scheduler's own")
+  assert.deepEqual(await look(undefined, ['brillout-agent']), [{ by: 'Brillout-Agent', gitAccount: 'brillout-agent' }])
 })

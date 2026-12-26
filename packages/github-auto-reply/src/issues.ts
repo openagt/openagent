@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
 import type { AssignedAgents } from '@openagt/hooks'
-import { COMMENT_MARK, accountLogins, accountsRoot, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
+import { COMMENT_MARK, accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'
 import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
 import { owe, owedForPath, updateOwed } from './owed.js'
@@ -59,6 +59,8 @@ import { owe, owedForPath, updateOwed } from './owed.js'
  * theirs: on a machine shared by a team, a teammate with an agent account here has their own agent
  * answer it, on their accounts ({@link calledHere}); anyone else, the project's own agent, as the
  * account runs use; someone who is none of this OpenAgent's people as the run's guest.
+ * An issue one of OpenAgent's accounts opened is whoever's added the account ({@link adderOf}), its
+ * run's record naming the account; the scheduler's own when nobody is known (#3199).
  */
 
 /** How many of the issues opened last a look reads: more than open in the seconds between two looks. */
@@ -114,8 +116,11 @@ export function issuesArgs(): string[] {
 export interface NewIssue {
   for: string
   text: string
-  /** Whoever opened it: the run is theirs. */
+  /** Whoever opened it: the run is theirs, but for an agent's account's. None for an agent's account nobody is known to have added: the run is the scheduler's own. */
   by?: string
+  /** `by` is one of OpenAgent's accounts, no person: the run is `person`'s, who added it, else this computer's own person's. */
+  agent?: true
+  person?: string
   gitAccount?: string
   /** Whoever opened it is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts. */
   guest?: true
@@ -273,6 +278,8 @@ export async function listNewIssues(
     agents?: () => readonly string[]
     /** The logins of this OpenAgent's people: one of OpenAgent's accounts among them is a person's own. */
     people?: () => Promise<readonly string[]>
+    /** Whose the run is for an issue one of OpenAgent's accounts opened ({@link adderOf}): none when nobody is known. */
+    adder?: (agent: string) => Promise<{ person?: string } | undefined>
     /** The account an issue's opener's run works as ({@link calledHere}): none for the project's agent. */
     calledAs?: (opener: string) => Promise<string | undefined>
     now?: () => number
@@ -305,8 +312,8 @@ export async function listNewIssues(
   const found = candidates.filter((_, i) => kept[i]).map(({ reported: _, ...issue }) => issue)
   const runsAs = await (deps.runsAs ?? runsHere)()
   // Asked once per opener: a teammate's issue is their agent's; anyone else's, one with no agent account here too, the project's;
-  // an agent's own, that account's. Whoever opened it is its run's: its guest when they are none of this OpenAgent's people, nor
-  // one of its accounts.
+  // an agent's own, that account's. Whoever opened it is its run's: its guest when they are none of this OpenAgent's people. An
+  // agent's own is whoever's added its account (#3199); an account among the people is a person's own, as anyone's.
   const asked = new Map<string, Promise<string | undefined>>()
   const askCalledAs = deps.calledAs ?? (opener => calledHere(opener))
   const told = await Promise.all(
@@ -316,11 +323,14 @@ export async function listNewIssues(
       const agent = agents.find(one => one.toLowerCase() === key)
       if (!asked.has(key)) asked.set(key, agent !== undefined ? Promise.resolve(agent) : askCalledAs(by))
       const login = await asked.get(key)!
-      const guest = agent === undefined && !people.some(person => person.toLowerCase() === key)
+      const isPerson = people.some(person => person.toLowerCase() === key)
+      const guest = agent === undefined && !isPerson
+      const adder = agent !== undefined && !isPerson ? await (deps.adder ?? adderOf)(agent) : undefined
+      const whose = agent === undefined || isPerson ? { by } : adder && { by, agent: true as const, ...adder }
       // One written to a person is that person's (#2597): the run is not told it, and owes nothing for it.
       const itsOwn = comments.map(({ owed, ...comment }): OpenerComment => (owed !== undefined && !toSomeoneElse(comment.body, login ?? runsAs, people) ? { ...comment, owed } : comment))
       const text = [issue.text, ...itsOwn.flatMap(({ owed, body }) => (owed !== undefined ? [`- @${by} commented (${owed.url}):\n${body.trim()}`] : []))].join('\n')
-      return { issue: { ...issue, text, by, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments: itsOwn, call }
+      return { issue: { ...issue, text, ...whose, ...(login !== undefined ? { gitAccount: login } : {}), ...(guest ? { guest: true as const } : {}) }, comments: itsOwn, call }
     }),
   )
   // Each gets its 👀 once, and the cache keeps whose it is first: the next look could not tell it from an agent's elsewhere, and

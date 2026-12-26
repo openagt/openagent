@@ -42,6 +42,7 @@ export const RUN_FLAGS = {
   plugin: { type: 'string' },
   'called-by': { type: 'string' },
   scheduled: { type: 'boolean' },
+  'by-agent': { type: 'boolean' },
   repos: { type: 'string' },
   projects: { type: 'string' },
 } as const
@@ -108,6 +109,7 @@ export function readRunLine(args: string[]): RunLine {
   const calledBy = values['called-by']?.trim()
   if (calledBy !== undefined && (values.row === undefined || byOf({ login: calledBy }) === undefined)) throw new UsageError('--called-by names, with --row, the username on the git host whose words called for the run')
   if (values.scheduled && (values.row === undefined || calledBy !== undefined || values.resume !== undefined)) throw new UsageError('--scheduled says, with --row and no --called-by, that nobody asked for a new run: the row started it on its own')
+  if (values['by-agent'] && (calledBy === undefined || values.resume !== undefined)) throw new UsageError("--by-agent says, with --called-by, that an agent's account, no person, called for a new run")
   const context = values.context !== undefined ? contextPickOf(values.context.trim()) : undefined
   if (values.context !== undefined && context === undefined) throw new UsageError(`--context is a number of tokens of at least ${LEAST_CONTEXT_CAP}, or full, not "${values.context}"`)
   if (values.branch !== undefined && values.base !== undefined) throw new UsageError('--branch takes no --base: the run works on a branch that exists')

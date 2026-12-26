@@ -150,6 +150,7 @@ export function SidebarLog() {
         naming={awaitingName(agent, namesRuns)}
         driver={agent.driver}
         scheduled={agent.scheduled}
+        startedBy={agent.startedBy}
         codingAccount={agent.codingAccount}
         {...(agent.scheduled === undefined ? { person: agent.person, ...personOf(row) } : {})}
         model={agent.model ? modelName(agentOf(codingAgents, agent.driver), agent.model) : undefined}

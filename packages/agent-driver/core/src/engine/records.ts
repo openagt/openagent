@@ -1,6 +1,6 @@
 import { isSkillName } from './names.js'
 import type { DataWrite } from '@openagt/local-data'
-import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
+import { byOf, contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
@@ -95,6 +95,8 @@ export interface Lasting {
   startedFor?: TeamCaller
   /** The scheduler's row that started it on its own, nobody asking, by its command's name (`update-tickets`): none for a run someone's words called for, or a person started by hand. */
   scheduled?: string
+  /** The agent's account that started it, no person asking (an issue the account opened), by its username: a list puts a clock on its person's picture and names it. */
+  startedBy?: string
 }
 
 /** The repos a mark names, as far as they are repos: anything else there is left out. */
@@ -171,6 +173,7 @@ export function lasting(mark: { [K in keyof Lasting]?: unknown }): Lasting {
     ...(installedSkills !== undefined ? { installedSkills } : {}),
     ...(startedFor !== undefined ? { startedFor } : {}),
     ...(typeof mark.scheduled === 'string' && isSkillName(mark.scheduled) ? { scheduled: mark.scheduled } : {}),
+    ...(typeof mark.startedBy === 'string' && byOf({ login: mark.startedBy }) !== undefined ? { startedBy: mark.startedBy } : {}),
   }
 }
 

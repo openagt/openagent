@@ -1,6 +1,7 @@
 import { memo, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { Ellipsis, FilePen, Folder, GitBranch, Laptop } from 'lucide-react'
 import {
+  ClockedPersonMark,
   MENU_SURFACE_CLASS,
   MENU_TRIGGER_OPEN_CLASS,
   PR_MARKS,
@@ -19,12 +20,10 @@ import {
   cn,
   inPlace,
   personName,
-  personSaid,
   runState,
   useAgents,
   type AgentStatus,
   type MenuAt,
-  type ModuleHostPerson,
   type RunPr,
   type WaitingItem,
 } from '@openagt/ui/module'
@@ -120,10 +119,11 @@ function DrawnRow({
   prs = [],
   need,
   person,
-  account,
+  said: personSays,
   name,
   picture,
   scheduled,
+  startedBy,
   codingAccount,
 }: {
   status: AgentStatus
@@ -178,14 +178,16 @@ function DrawnRow({
   need?: WaitingItem | undefined
   /** Whose run it is, by the email its record is kept under. */
   person?: string | undefined
-  /** Their account at the project's git host, when it said: their picture. */
-  account?: ModuleHostPerson | undefined
+  /** Who their mark says it is, and for a run an agent's account started, that account. */
+  said?: string | undefined
   /** Their name, for their mark's letters: the person's own, for their own runs. */
   name?: string | undefined
   /** Their picture: the git host's, else the person's own, for their own runs. */
   picture?: string | undefined
   /** The scheduler's command that started it on its own, nobody asking: its clock stands for a person, and says the command. */
   scheduled?: string | undefined
+  /** The agent's account that started it, no person asking: a small clock goes on the person's picture. */
+  startedBy?: string | undefined
   /** The coding agent's account it ran on, as its record last said: a scheduled run's hover says it. */
   codingAccount?: string | undefined
 }) {
@@ -203,7 +205,8 @@ function DrawnRow({
   const left = need?.mark === 'changes' || need?.mark === 'branch' ? { Icon: need.mark === 'changes' ? FilePen : GitBranch, said: [need.words, need.detail].filter(Boolean).join(' · ') } : undefined
   // A run the scheduler started on its own is nobody's: its clock says the command and the coding agent's account it ran on.
   const schedulerWords = scheduled !== undefined ? ['Scheduler', `/${scheduled}`, ...(codingAccount !== undefined ? [codingAccount] : [])].join(' · ') : undefined
-  const personWords = schedulerWords ?? (person ? personSaid(person, account) : undefined)
+  const personWords = schedulerWords ?? (person ? personSays : undefined)
+  const Mark = startedBy !== undefined ? ClockedPersonMark : PersonMark
   const agentSaid = ran ? [ran.label, ...(model ? [model] : [])].join(' · ') : undefined
   // Everything about the run in one sentence, the row's name for a reader that cannot see its
   // marks or point at it: the word, where the run is and when it started, whose it is, which
@@ -279,7 +282,7 @@ function DrawnRow({
       {show.person && (personWords || standIn) && (
         <span className={cn('relative flex shrink-0', hidden)}>
           {personWords ? (
-            <RowMark said={personWords}>{scheduled !== undefined ? <SchedulerMark className={PERSON_MARK} /> : <PersonMark email={person} name={name} picture={picture} className={PERSON_MARK} />}</RowMark>
+            <RowMark said={personWords}>{scheduled !== undefined ? <SchedulerMark className={PERSON_MARK} /> : <Mark email={person} name={name} picture={picture} className={PERSON_MARK} />}</RowMark>
           ) : (
             <PersonMark className={PERSON_MARK} />
           )}
@@ -364,11 +367,11 @@ function DrawnRow({
                 </>
               ) : person && (
                 <>
-                  <PersonMark email={person} name={name} picture={picture} className="size-7" />
+                  <Mark email={person} name={name} picture={picture} className="size-7" />
                   <span className="flex min-w-0 flex-1 flex-col leading-tight">
                     {/* By their first name, as the sidebar's foot calls them: the foot shares its line with the model. */}
                     <span className="truncate text-sm">{personName(person, name).split(/\s+/)[0]}</span>
-                    <span className="truncate text-xs text-muted-foreground">{person}</span>
+                    <span className="truncate text-xs text-muted-foreground">{startedBy !== undefined ? `Started by ${startedBy}` : person}</span>
                   </span>
                 </>
               )}
