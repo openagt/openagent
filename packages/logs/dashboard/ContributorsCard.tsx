@@ -31,12 +31,12 @@ function commitsSaid({ commits, agents = [] }: Contributor): string {
   return [said, ...agents.map(agent => `${agent.commits} by ${agent.login}`)].join(', ')
 }
 
-/** What a person did in those days, as facts of a line: "63 sessions", "$13.70", "416 commits"; none when they did nothing. */
-function didFacts(contributor: Contributor): string[] {
+/** What a person did in those days, as facts of a line: "63 sessions", "$13.70", "416 commits"; none when they did nothing. The commits wrap where the card is narrow, beside their dot, so the agent account they name is never cut. */
+function didFacts(contributor: Contributor) {
   return [
     contributor.runs > 0 && (contributor.runs === 1 ? '1 session' : `${contributor.runs} sessions`),
     contributor.runs > 0 && contributor.cost > 0 && `$${contributor.cost.toFixed(2)}`,
-    contributor.commits > 0 && commitsSaid(contributor),
+    contributor.commits > 0 && { fact: commitsSaid(contributor), className: 'flex whitespace-normal' },
   ].filter(fact => fact !== false)
 }
 

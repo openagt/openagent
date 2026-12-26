@@ -123,8 +123,9 @@ export interface ModuleHost {
   /** The address `openSettings` with the same arguments goes to (`/settings/skills`): a link's `href`, for a link that also opens in a new tab. */
   settingsHref(entry: string, item?: string): string
   /**
-   * The accounts behind a project's commit emails at its git host, each with its login and picture,
-   * and whose agent it is when it is one of OpenAgent's: an email the host knows nobody for, or a project with no git host, is left out. Kept a day.
+   * The accounts behind a project's commit emails at its git host, each with its login and picture
+   * (kept a day), and whose agent it is when it is one of OpenAgent's: an email the host knows
+   * nobody for, or a project with no git host, is left out.
    */
   people(projectId: string, emails: string[]): Promise<ModuleHostPerson[]>
   /**
