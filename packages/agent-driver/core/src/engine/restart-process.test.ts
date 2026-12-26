@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
+import { constants, getPriority } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -201,7 +202,7 @@ test('a run at work pauses for a restart, keeps its checkout and what its agent 
   }
 })
 
-test('a run whose agent only waits on a command in the background pauses for an update too, the command ended with its turn, and goes on once resumed, told the command was cut off', { timeout: 120_000 }, async () => {
+test('a run whose agent only waits on a command in the background, below the dashboard for the processor as all a run starts is, pauses for an update too, the command ended with its turn, and goes on once resumed, told the command was cut off', { timeout: 120_000 }, async () => {
   const { repo, dir, prompts, done } = await setUp()
   try {
     const id = '2026-12-03T21-10-00-000Z'
@@ -209,6 +210,7 @@ test('a run whose agent only waits on a command in the background pauses for an 
     await until('the command in the background', async () => existsSync(join(dir, 'background.pid')))
     const background = Number(await readFile(join(dir, 'background.pid'), 'utf8'))
     assert.ok(isPidAlive(background))
+    assert.ok(getPriority(background) >= constants.priority.PRIORITY_BELOW_NORMAL, 'what the agent runs is below the dashboard for the processor (#3189)')
 
     const started = Date.now()
     const told = await pauseRuns([repo], { ...PAUSE, updated: {} })

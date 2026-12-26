@@ -2,6 +2,7 @@ import { attachments } from '../inbox.js'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { constants, setPriority } from 'node:os'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { codingAgent } from '../agents.js'
@@ -249,7 +250,24 @@ async function spawnDetached(repo: string, id: string, args: string[], account?:
     child.once('spawn', resolve)
     child.once('error', reject)
   })
+  belowDashboard(child.pid!)
   return child
+}
+
+/**
+ * Put a run's process, just spawned, below the dashboard for the processor: all it starts from then
+ * on inherits it, its agent and the tests, builds and servers the agent runs. A few agents at their
+ * tests fill a machine, and the dashboard on it, with a share no larger than each of theirs, answered
+ * its pages late (#3189). A run gives way only while the machine is full.
+ * Best effort: a process gone already is said by whoever waits on it, and one started by a process
+ * lower still cannot be raised, and need not be.
+ */
+function belowDashboard(pid: number): void {
+  try {
+    setPriority(pid, constants.priority.PRIORITY_BELOW_NORMAL)
+  } catch {
+    // Left as it is.
+  }
 }
 
 /**
