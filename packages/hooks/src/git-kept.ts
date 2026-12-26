@@ -123,6 +123,17 @@ export async function repositoryStamp(cwd: string): Promise<string | undefined> 
   return `${files}\n${await foldersWritten(join(folders.common, 'refs'))}`
 }
 
+/**
+ * The checkout whose top folder is `cwd` as it stands by itself: its HEAD, its index, and the log of
+ * where its HEAD was, which a commit made in it adds to. Not the refs, which it shares with the
+ * repository's other checkouts ({@link repositoryStamp}), nor a file changed and not yet staged.
+ * None for a folder with no `.git` of its own.
+ */
+export async function checkoutStamp(cwd: string): Promise<string | undefined> {
+  const folders = await gitFoldersOf(cwd)
+  return folders && stampOf([join(cwd, '.git'), join(folders.own, 'HEAD'), join(folders.own, 'index'), join(folders.own, 'logs', 'HEAD')])
+}
+
 /** Each folder under `dir`, `dir` among them, by when an entry in it was last made, renamed or removed. */
 async function foldersWritten(dir: string): Promise<string> {
   const [found, entries] = await Promise.all([stat(dir).catch(() => undefined), readdir(dir, { withFileTypes: true }).catch(() => [])])

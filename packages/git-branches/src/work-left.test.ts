@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { GitRunner, ProjectRef, RunSummary } from '@openagt/hooks'
 import { fakeApp } from '@openagt/hooks/testing'
+import { createCheckout } from './checkout.js'
 import { nodeGitRunner } from './git.js'
 import { gitBranchesModule } from './module.js'
 
@@ -100,6 +101,65 @@ test("once a minute old with nothing changed, what the runs left is answered as 
     assert.deepEqual(await waiting(), ['unpushed:run1'])
     assert.equal(reads, 2)
     release()
+  } finally {
+    mock.timers.reset()
+    await rm(project.dir, { recursive: true, force: true })
+    await rm(origin, { recursive: true, force: true })
+  }
+})
+
+test("what a finished run's checkout left uncommitted is asked of git once while other branches move, and again once its run went on or its index changed; five minutes old, the checkouts are read again behind the answer, one after the other", async () => {
+  const { project, origin } = await projectWithOrigin()
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T00:00:00Z') })
+  try {
+    const { path } = await createCheckout(project.dir, { agentId: 'run2' })
+    await createCheckout(project.dir, { agentId: 'run3' })
+    let asked: string[] = []
+    let running = 0
+    let most = 0
+    const countedGit: GitRunner = async (args, cwd) => {
+      if (args[0] !== 'status') return git(args, cwd)
+      asked.push(cwd)
+      most = Math.max(most, ++running)
+      return git(args, cwd).finally(() => running--)
+    }
+    const run2: RunSummary = { id: 'run2', host: 'here', status: 'done', startedAt: '2026-07-16T00:00:00Z', endedAt: '2026-07-16T01:00:00Z', prompt: 'look at the cart', branch: 'agent-run2' }
+    let runs: RunSummary[] = [run2, { ...run2, id: 'run3', branch: 'agent-run3' }]
+    const attention = gitBranchesModule({ git: countedGit }).hooks['app.attention']!
+    const app = fakeApp({ runs: async () => runs })
+    const uncommitted = async () => (await attention({ project }, app)).filter(item => item.kind === 'waiting' && item.id?.startsWith('uncommitted:')).map(item => item.id)
+    const askedSince = () => asked.splice(0).length
+
+    assert.deepEqual(await uncommitted(), [])
+    assert.equal(askedSince(), 2)
+
+    // Another branch is written: the runs' work is read again, neither checkout is.
+    await git(['branch', 'elsewhere'], project.dir)
+    await uncommitted()
+    assert.equal(askedSince(), 0)
+
+    // The run went on, and left a file its index does not know.
+    await writeFile(join(path, 'draft.txt'), 'draft\n')
+    runs = [{ ...run2, endedAt: '2026-07-16T02:00:00Z' }, runs[1]!]
+    assert.deepEqual(await uncommitted(), ['uncommitted:run2'])
+    assert.equal(askedSince(), 1)
+
+    // Staged by hand, then taken back: the index is written each time.
+    await git(['add', '-A'], path)
+    await git(['rm', '-q', '-f', 'draft.txt'], path)
+    assert.deepEqual(await uncommitted(), [])
+    assert.equal(askedSince(), 1)
+
+    // Written by hand, which no stamp sees: found behind an answer once five minutes old.
+    await writeFile(join(path, 'by-hand.txt'), 'mine\n')
+    mock.timers.tick(5 * 60_000 + 1_000)
+    most = 0
+    await git(['branch', 'elsewhere-2'], project.dir)
+    assert.deepEqual(await uncommitted(), [], 'answered as it was')
+    while (asked.length < 2 || running > 0) await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(most, 1, 'one git at a time')
+    await git(['branch', 'elsewhere-3'], project.dir)
+    assert.deepEqual(await uncommitted(), ['uncommitted:run2'])
   } finally {
     mock.timers.reset()
     await rm(project.dir, { recursive: true, force: true })

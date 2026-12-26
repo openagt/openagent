@@ -67,7 +67,7 @@ export { TEAM_FILE, mayEnter, ownersOf, readTeam, teamPath, teammateOf, withRole
 export { projectLabels } from './project-labels.js'
 export { originUrl, projectNameOf, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
 export { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.js'
-export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
+export { checkoutStamp, gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
 export {
   PUBLISH_LEVELS,

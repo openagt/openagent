@@ -1,10 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { execFile, execFileSync } from 'node:child_process'
-import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { gitFoldersOf, keptGit, refFiles } from './git-kept.js'
+import { checkoutStamp, gitFoldersOf, keptGit, refFiles } from './git-kept.js'
 import type { GitRunner } from './origin.js'
 
 async function withRepo(run: (dir: string, repo: string, git: (...args: string[]) => string) => Promise<void>): Promise<void> {
@@ -115,4 +115,23 @@ test('a folder in no repository is answered as none once, and asked again once a
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test("a checkout's stamp stays while another checkout of the repository commits, and changes once something is staged or committed in it", async () => {
+  await withRepo(async (dir, repo, git) => {
+    const tree = join(dir, 'tree')
+    git('worktree', 'add', '-q', '-b', 'agent-x', tree)
+    const inTree = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: tree, stdio: 'pipe' })
+    const first = await checkoutStamp(tree)
+    assert.notEqual(first, undefined)
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'elsewhere')
+    assert.equal(await checkoutStamp(tree), first)
+    await writeFile(join(tree, 'cart.txt'), 'cart\n')
+    inTree('add', '-A')
+    const staged = await checkoutStamp(tree)
+    assert.notEqual(staged, first)
+    inTree('commit', '-q', '-m', 'cart')
+    assert.notEqual(await checkoutStamp(tree), staged)
+    assert.equal(await checkoutStamp(dir), undefined, 'a folder with no .git of its own has none')
+  })
 })
