@@ -45,8 +45,8 @@ function github(listed: GitHostRequest[], older: () => GitHostRequest[]): { gitH
 
 test('the requests sessions name that the listing does not have are read in one read by their numbers; one not merged is read again a minute later, a merged one never; a merged one is still merged after a restart', async () => {
   const store = memoryStore()
-  const lifecycle = githubModule({ merges: () => () => {} }).hooks['app.lifecycle']!
-  await lifecycle.started!(fakeApp({ store }))
+  const lifecycle = githubModule({ merges: () => () => {}, store }).hooks['app.lifecycle']!
+  await lifecycle.started!(fakeApp())
   let state: GitHostRequest['state'] = 'open'
   const { gitHost, asked } = github([request(90, 'open')], () => [request(12, 'merged'), request(13, state)])
   let told = 0
@@ -76,8 +76,8 @@ test('the requests sessions name that the listing does not have are read in one 
   // Another process: its store has a request this one has not read.
   const other = memoryStore()
   await other.save(COMPUTER, { [MERGED_REQUESTS]: JSON.stringify({ [url(14)]: request(14, 'merged') }) })
-  const again = githubModule({ merges: () => () => {} }).hooks['app.lifecycle']!
-  await again.started!(fakeApp({ store: other }))
+  const again = githubModule({ merges: () => () => {}, store: other }).hooks['app.lifecycle']!
+  await again.started!(fakeApp())
   assert.equal(stateOf(14), 'merged')
   await readNamed([url(14)], { cwd, gitHost })
   assert.equal(asked.length, 2, 'kept merged: not asked')

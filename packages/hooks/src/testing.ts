@@ -186,9 +186,8 @@ export function runSummary(given: Partial<RunSummary> = {}): RunSummary {
   return { id: 'run-1', host: LOCAL_HOST, status: 'done', startedAt: '2026-01-01T00:00:00.000Z', prompt: '', ...given }
 }
 
-/** A run's context for a step's tests: what is not given is empty, and the store is kept in memory. */
-export function fakeRun(given: Partial<Omit<RunContext, 'store' | 'settings'>> & { store?: Store } = {}): RunContext {
-  const store = given.store ?? memoryStore()
+/** A run's context for a step's tests: what is not given is empty, and the settings are kept in memory. */
+export function fakeRun(given: Partial<RunContext> = {}): RunContext {
   return {
     id: 'run-1',
     prompt: '',
@@ -198,9 +197,8 @@ export function fakeRun(given: Partial<Omit<RunContext, 'store' | 'settings'>> &
     env: {},
     facts: {},
     signal: new AbortController().signal,
+    settings: memorySettings(),
     ...given,
-    store,
-    settings: settingsIn(store),
   }
 }
 
@@ -230,14 +228,13 @@ export function computerRpcHost(given: Partial<RpcComputerHost> = {}): RpcComput
 }
 
 /**
- * The app a module's life is told (`app.lifecycle`), for its tests: no project, a store and settings
- * in memory, never aborted, and the rest as {@link computerRpcHost}'s, with no skill given and no
+ * The app a module's life is told (`app.lifecycle`), for its tests: no project, settings in
+ * memory, never aborted, and the rest as {@link computerRpcHost}'s, with no skill given and no
  * run, unless `given` says otherwise.
  */
 export function fakeApp(given: Partial<AppContext> = {}): AppContext {
-  const store = given.store ?? memoryStore()
-  const { gitAccess, lifecycle } = computerRpcHost()
-  return { projects: async () => [], store, settings: settingsIn(store), signal: new AbortController().signal, gitAccess, lifecycle, skills: async () => [], runs: async () => [], ...given }
+  const { settings, gitAccess, lifecycle } = computerRpcHost()
+  return { projects: async () => [], settings, signal: new AbortController().signal, gitAccess, lifecycle, skills: async () => [], runs: async () => [], ...given }
 }
 
 /**

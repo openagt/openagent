@@ -54,7 +54,7 @@ test("a run's steps go by order; at the same order, by the distribution's order,
     (await hooks.steps({ options: {} })).map(step => `${step.module}: ${step.name}`),
     ['github: account', 'git-branches: worktree', 'agent-driver: turns', 'agent-driver: record', 'github: pull request', 'git-branches: reclaim'],
   )
-  const result = await hooks.run(fakeRun({ store: hooks.store }))
+  const result = await hooks.run(fakeRun({ settings: hooks.settings }))
   assert.deepEqual(done, ['account', 'worktree', 'turns', 'record', 'pull request', 'reclaim'])
   assert.deepEqual(result, { outcome: { status: 'done' }, errors: [] })
 })
@@ -133,7 +133,7 @@ test("what a step tells the agent is its plugin's, by its package; a core module
     { module: defineModule({ name: 'projects', hooks: { 'run.step': [tells('Your repos are here.')] } }), package: '@openagt/projects' },
     { module: defineModule({ name: 'ask', plugin: { scope: 'project' }, hooks: { 'run.step': [tells('A person answers.')] } }), package: '@openagt/ask', on: true },
   ])
-  const ctx = fakeRun({ project: P1, store: hooks.store })
+  const ctx = fakeRun({ project: P1, settings: hooks.settings })
   await hooks.run(ctx)
   assert.deepEqual(ctx.context, [{ text: 'Your repos are here.' }, { text: 'A person answers.', plugin: '@openagt/ask' }])
 })

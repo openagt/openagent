@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { PROFILES, RunOrder, settingsIn, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
+import { PROFILES, RunOrder, type GithubFacts, type ProjectRef, type PullRequest, type PullRequestCheck, type RunContext, type RunFacts, type RunSummary } from '@openagt/hooks'
 import { COMPUTER } from '@openagt/local-data'
-import { fakeApp, fakeRun, memoryStore } from '@openagt/hooks/testing'
+import { fakeApp, fakeRun, memorySettings, memoryStore } from '@openagt/hooks/testing'
 import { homedir, tmpdir } from 'node:os'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -107,10 +107,10 @@ test("a run on GitHub works as the account picked for it, else the one runs use:
 
 test("with no account picked for it, a run works as the Default profile's; one that cannot be used here gives way to the account runs use, where one picked for it is refused", async () => {
   const step = accountStep([SHOP.dir], { octo: 'octo-token', 'octo-agent': 'agent-token' }, 'octo')
-  const store = memoryStore()
+  const settings = memorySettings()
   const onDefault = async (account: string) => {
-    await settingsIn(store).set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
-    const run = fakeRun({ project: SHOP, store })
+    await settings.set(PROFILES, [{ id: 'default', name: 'Default', options: { github: { account } } }])
+    const run = fakeRun({ project: SHOP, settings })
     await step.run(run)
     return run.facts.github
   }
@@ -779,8 +779,9 @@ test('the pull requests merged while the app was off are told as it starts, from
       },
       tellMerged: async (dir, number) => void closed.push([dir, number]),
       now: () => clock,
+      store,
     }).hooks['app.lifecycle']!
-  const app = fakeApp({ store, projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
+  const app = fakeApp({ projects: async () => [SHOP, { id: 'elsewhere', name: 'elsewhere', dir: '/work/elsewhere' }] })
   const until = async () => JSON.parse((await store.read(COMPUTER, MERGES_WATCHED)) ?? '{}').until as string | undefined
   const settled = () => new Promise(resolve => setTimeout(resolve, 10))
 

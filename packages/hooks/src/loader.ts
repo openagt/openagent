@@ -36,7 +36,7 @@ export interface HandlerError {
 export interface HooksOptions {
   /** Every registered project, for a module's {@link AppContext.projects}; none in a process with no registry, such as a run's own. */
   projects?: () => Promise<ProjectRef[]>
-  /** Where the modules keep their data, for a test: the files on this computer without it. */
+  /** Where the settings are kept, for a test: the files on this computer without it. */
   store?: Store
   /** Told of each handler that threw. Without it, the error goes to stderr. */
   onError?: (error: HandlerError) => void
@@ -60,8 +60,6 @@ export interface GivenSkill extends RunSkill {
 export interface Hooks {
   /** The modules, in the distribution's order. */
   readonly modules: readonly ModuleDefinition[]
-  /** Where the modules keep their data: the files on this computer, unless {@link HooksOptions.store} is given. */
-  readonly store: Store
   readonly settings: Settings
   module(name: string): ModuleDefinition | undefined
   /** The module the distribution's package `name` is the Node part of; none for a package without one. */
@@ -286,7 +284,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
       const flags = await Promise.all(all.map(project => enabled(module.name, project)))
       return all.filter((_, i) => flags[i])
     },
-    store,
     settings,
     get signal() {
       return live.get(module)?.signal ?? app?.signal ?? new AbortController().signal
@@ -333,7 +330,6 @@ export function createHooks(entries: readonly DistributionEntry[], opts: HooksOp
 
   const hooks: Hooks = {
     modules,
-    store,
     settings,
     module: name => byName.get(name),
     ofPackage: name => byPackage.get(name),

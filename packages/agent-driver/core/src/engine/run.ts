@@ -494,7 +494,6 @@ async function runLeg(given: Omit<Leg, 'killed'>, start: LegStart): Promise<RunO
         env: {},
         facts: start.facts,
         signal: stop.signal,
-        store: hooks.store,
         settings: hooks.settings,
       },
       leg,

@@ -5,7 +5,6 @@ import type { ProjectRef } from './project.js'
 import type { GivenSkill } from './loader.js'
 import type { PullRequestRead, RunOptions, RunQuestion, RunSummary, SkillArgs } from './run.js'
 import type { Settings } from './settings.js'
-import type { Store } from '@openagt/local-data'
 
 /** What a module's life in the app is given. */
 export interface AppContext {
@@ -15,7 +14,6 @@ export interface AppContext {
    * Ask again each time: a person may switch it meanwhile.
    */
   projects(): Promise<ProjectRef[]>
-  readonly store: Store
   readonly settings: Settings
   /** Aborted when the app stops, or a plugin kept per person or per computer is switched off: a module's own timers end with it. */
   readonly signal: AbortSignal
