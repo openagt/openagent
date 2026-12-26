@@ -88,7 +88,7 @@ export interface SessionsDeps {
 }
 
 /** A session as read: the project it is in (none: no project), its pull requests, and with no project the projects it has a copy of. */
-interface Read {
+export interface Read {
   project: ProjectRef | undefined
   session: RunSummary
   prs: SessionRequest[]
@@ -159,14 +159,19 @@ export interface FoundSession {
  * them those with no project too, else of these the ones with a copy of one of the projects. A
  * project whose sessions cannot be read has none.
  */
-export async function findSessions(projectIds: readonly string[], deps: SessionsDeps): Promise<FoundSession[]> {
+export async function sessionsOf(projectIds: readonly string[], deps: SessionsDeps): Promise<Read[]> {
   const projects = await deps.projects()
   const asked = new Set(projectIds)
   const read = await Promise.all([
     ...projects.filter(({ id }) => asked.has(id)).map(one => orNone(readIn(one, projects, deps))),
     orNone(readIn(undefined, projects, deps)).then(none => (asked.has(NO_PROJECT) ? none : none.filter(({ under }) => under.some(({ id }) => asked.has(id))))),
   ])
-  return newestFirst(read.flat()).map(({ project, session, prs, under }) => {
+  return newestFirst(read.flat())
+}
+
+/** {@link sessionsOf}, as the search finds them. */
+export async function findSessions(projectIds: readonly string[], deps: SessionsDeps): Promise<FoundSession[]> {
+  return (await sessionsOf(projectIds, deps)).map(({ project, session, prs, under }) => {
     const pr = prs.filter(({ repo }) => repo === undefined).at(-1)
     return {
       id: session.id,

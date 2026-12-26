@@ -23,8 +23,8 @@ describe('readModuleAgents', () => {
     await vi.advanceTimersByTimeAsync(2000)
     await readModuleAgents('p-1', { ids: ['a1'] })
     expect(onModuleAgents).toHaveBeenCalledTimes(1) // answered a moment ago: that answer serves
-    await readModuleAgents('p-1', { since: '2026-09-26T00:00:00.000Z' })
-    expect(onModuleAgents).toHaveBeenLastCalledWith('p-1', { since: '2026-09-26T00:00:00.000Z' })
+    await readModuleAgents('p-1', { ids: ['a2'] })
+    expect(onModuleAgents).toHaveBeenLastCalledWith('p-1', { ids: ['a2'] })
     expect(onModuleAgents).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(3000)
     await readModuleAgents('p-1', { ids: ['a1'] })
