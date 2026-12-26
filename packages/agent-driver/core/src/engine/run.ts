@@ -97,6 +97,8 @@ export interface RunRequest {
   calledBy?: string
   /** The scheduler's row that started it on its own, nobody asking (`run --row <name> --scheduled`), kept on its mark: the run is the scheduler's (`Lasting.scheduled`). */
   scheduled?: string
+  /** The agent's account that started it, no person asking (`run --called-by <login> --by-agent`), kept on its mark (`Lasting.startedBy`). */
+  startedBy?: string
   /** The repos a session has as context (`run --repos`), each copied into its folder; kept on its mark. */
   repos?: SessionRepo[]
   /** The person's projects the session may bring in itself (`run --projects`), by name and folder; kept on its mark. */

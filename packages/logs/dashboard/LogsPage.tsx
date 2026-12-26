@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { ButtonLink, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runState, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessionsAt, type CodingAgent } from '@openagt/ui/module'
+import { ButtonLink, ClockedPersonMark, Empty, Facts, FilterChips, MiddleCut, NO_PROJECT, Page, PanelGroup, PanelGroups, PanelRow, PanelShape, PersonMark, RunMark, SchedulerMark, Skeleton, Slot, WordsShape, formatDateTime, formatDay, formatDuration, runName, runLineTone, runState, useCodingAgents, useIsMobile, runWord, useModuleHost, usePinnedRuns, useSessionsAt, type CodingAgent } from '@openagt/ui/module'
 import { useEndReached } from './log-shown.js'
 import { sortRuns } from './recents-sort.js'
 import { leftOf, sessionKey, useNeeds, useProjectsOf, useSessionPeople, useSessionList, type ListedSession, type SessionPerson, type SessionRow } from './sessions.js'
@@ -254,7 +254,7 @@ export function LogsPage() {
   )
 }
 
-/** Whose run it is; the scheduler's clock for one it started on its own. A very old run names nobody: no mark, and the columns after it stay in line with the others. */
+/** Whose run it is, with a small clock where an agent's account started it; the scheduler's clock for one it started on its own. A very old run names nobody: no mark, and the columns after it stay in line with the others. */
 function RunPerson({ agent, person }: { agent: SessionRow; person: SessionPerson | undefined }) {
   if (agent.scheduled !== undefined)
     return (
@@ -263,5 +263,6 @@ function RunPerson({ agent, person }: { agent: SessionRow; person: SessionPerson
       </span>
     )
   if (!person || !agent.person) return <span aria-hidden className="size-5 shrink-0" />
-  return <PersonMark email={agent.person} name={person.name} picture={person.picture} said={person.said} className="size-5" />
+  const Mark = agent.startedBy !== undefined ? ClockedPersonMark : PersonMark
+  return <Mark email={agent.person} name={person.name} picture={person.picture} said={person.said} className="size-5" />
 }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, agentLabel, personSaid, rpcClient, runCell, runState, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, agentLabel, personName, personSaid, rpcClient, runCell, runState, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
@@ -126,7 +126,7 @@ export function useProjectsOf(): (session: ListedSession) => { id: string; label
 export interface SessionPerson {
   /** Their account at a project's git host, when it said: their picture. */
   account?: ModuleHostPerson
-  /** Their name, for their mark's letters: the person's own, for their own sessions. */
+  /** Their name, for their mark's letters: the person's own, for their own sessions; as the team knows them, for one an agent's account started. */
   name?: string
   /** Their picture: the git host's, else the person's own, for their own sessions. */
   picture?: string
@@ -141,7 +141,8 @@ export interface SessionPerson {
  * are, on another row of the list, so one person has one picture down the list. Between two projects
  * nothing is carried over: a project's host may know another person by the address. Your own
  * sessions are marked as the sidebar's foot marks you: by your own name, not your email, and with no
- * git host to ask, your own picture. A session the scheduler started is nobody's.
+ * git host to ask, your own picture. A session the scheduler started is nobody's; one an agent's
+ * account started is said by its person's name and that account.
  */
 export function useSessionPeople(sessions: readonly ListedSession[], remember: string): (session: ListedSession) => SessionPerson | undefined {
   const host = useModuleHost()
@@ -166,6 +167,9 @@ export function useSessionPeople(sessions: readonly ListedSession[], remember: s
     const account = asked(session, person) ?? (session.projectId === NO_PROJECT ? elsewhere.get(person.toLowerCase()) : undefined)
     const own = me?.email !== undefined && person.toLowerCase() === me.email ? me : undefined
     const picture = account?.avatar ?? own?.avatar
-    return { said: personSaid(person, account), ...(account ? { account } : {}), ...(own ? { name: own.name } : {}), ...(picture !== undefined ? { picture } : {}) }
+    const { startedBy, personName: teamName } = session.agent
+    const name = own?.name ?? teamName
+    const said = startedBy !== undefined ? `${personName(person, name)} · started by ${startedBy}` : personSaid(person, account)
+    return { said, ...(account ? { account } : {}), ...(name !== undefined ? { name } : {}), ...(picture !== undefined ? { picture } : {}) }
   }
 }

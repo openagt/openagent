@@ -1,4 +1,4 @@
-import { CalendarClock } from 'lucide-react'
+import { CalendarClock, Clock } from 'lucide-react'
 import { useState } from 'react'
 import { cn } from '../lib/utils.js'
 
@@ -48,6 +48,19 @@ export function PersonMark({ email, name, picture, you = false, said, className 
     >
       {email && !went?.landed && personLetters(personName(email, name))}
       {picture && went?.landed !== false && <img src={picture} alt="" referrerPolicy="no-referrer" onLoad={() => setSettled({ picture, landed: true })} onError={() => setSettled({ picture, landed: false })} className="absolute inset-0 size-full object-cover" />}
+    </span>
+  )
+}
+
+/** {@link PersonMark} of a person whose session nobody started by hand (an agent's account did): a small clock at its top right, over a coding agent's logo at its lower right. */
+export function ClockedPersonMark({ said, ...person }: Omit<Parameters<typeof PersonMark>[0], 'you'>) {
+  return (
+    <span {...(said ? { role: 'img', 'aria-label': said, title: said } : { 'aria-hidden': true })} data-clocked className="relative flex shrink-0">
+      <PersonMark {...person} />
+      {/* Its own fill, so it reads on a picture and on any surface, light or dark. */}
+      <span className="absolute -top-0.5 -right-0.5 flex size-2 items-center justify-center rounded-full bg-foreground text-background">
+        <Clock className="size-1.5" strokeWidth={3} />
+      </span>
     </span>
   )
 }

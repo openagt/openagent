@@ -498,6 +498,8 @@ export interface RunSummary {
   person?: string
   /** The scheduler's command that started it on its own, nobody asking (`update-tickets`): the run is the scheduler's, whoever's computer it is. */
   scheduled?: string
+  /** The agent's account that started it, no person asking (an issue the account opened), by its username: a list puts a clock on its person's picture and names it. */
+  startedBy?: string
   /** What it cost so far, in US dollars. */
   cost?: number
   /** How much of the model's context the conversation fills, as of its agent's newest model call, while a turn goes on too. */

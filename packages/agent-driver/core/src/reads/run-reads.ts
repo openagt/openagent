@@ -315,6 +315,7 @@ function summaryOf(card: Listed, at: SummaryAt): RunSummary {
     prompt: card.intent ?? '',
     ...(card.person !== undefined ? { person: card.person } : {}),
     ...(kept.scheduled !== undefined ? { scheduled: kept.scheduled } : {}),
+    ...(kept.startedBy !== undefined ? { startedBy: kept.startedBy } : {}),
     ...(card.cost !== undefined ? { cost: card.cost } : {}),
     ...(card.contextTokens !== undefined ? { contextTokens: card.contextTokens } : {}),
     ...(card.contextWindow !== undefined ? { contextWindow: card.contextWindow } : {}),

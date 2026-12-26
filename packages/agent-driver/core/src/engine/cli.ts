@@ -46,6 +46,7 @@ ${helpRows([
   ['--row <name>', `with --row, the run is a scheduler's row's, by its name: its log says the scheduler started it (on a resume, went on with it)`],
   ['--called-by <login>', `with --row, whose words on the git host called for the run, by their username: its log says the scheduler started it (went on with it) for their comment`],
   ['--scheduled', `with --row, nobody asked for the run, neither a person nor someone's words: it is the row's own, and its record keeps the row, so a list shows the scheduler's clock for it, not a person`],
+  ['--by-agent', `with --called-by, that username is an agent's account, no person's: the run's record keeps it, so a list shows a clock on the picture of the person the run is for, and names the account`],
   ['--repos <folders>', `with --repos, each git repository among <folders>, one per line, is copied into the session's folder (below); a branch after a tab on its line is the branch of its origin the copy starts from`],
   ['--projects <json>', `with --projects, a JSON list of { "name", "dir" }, the agent may bring each of those projects into the session itself: \`branches add <name>\` copies one into the session's folder`],
 ])}
@@ -177,6 +178,7 @@ const COMMANDS: Record<string, Command<[CliIo, GitRunner]>> = {
       ...(values.row !== undefined ? { row: values.row } : {}),
       ...(calledBy !== undefined ? { calledBy } : {}),
       ...(values.scheduled && values.row !== undefined ? { scheduled: values.row } : {}),
+      ...(values['by-agent'] && calledBy !== undefined ? { startedBy: calledBy } : {}),
       ...(repos !== undefined ? { repos } : {}),
       ...(projects !== undefined ? { projects } : {}),
     }
