@@ -789,21 +789,6 @@ export interface OptionPlaces {
     issue(project: UiProject, number: number): string | undefined
   }
   /**
-   * A line on the bars of the Overview's usage card, with a handle that moves it: the same line on
-   * every account, each on its own week, as many percentage points from the account's pace (how much
-   * of its week is gone by now). The first module's.
-   */
-  'usage.line': {
-    /** What the line marks, as the card says it before where it is: "Automations stop at" ("61% of this account"). */
-    label: string
-    /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
-    read(host: UiHost): Promise<number>
-    /** Move it: asked once the handle rests. */
-    move(host: UiHost, points: number): Promise<UiActionResult>
-    /** How many points either side of the pace the handle goes. */
-    reach: number
-  }
-  /**
    * What the jump (⌘K, the rail's magnifier) finds of a module's besides the pages and the
    * projects: a project's tickets, say, each a page of the module's, or its sessions. The pages are
    * listed under the module's heading, only for something typed; the sessions among the jump's own
@@ -828,6 +813,21 @@ export interface OptionPlaces {
   'chat.promptCards': {
     /** `prompt` as cards; none when it is not a prompt the module shows as cards, or reads as none of them. */
     cards(prompt: UiPrompt): UiPromptCards | undefined
+  }
+  /**
+   * A line on the bars of the Overview's usage card, with a handle that moves it: the same line on
+   * every account, each on its own week, as many percentage points from the account's pace (how much
+   * of its week is gone by now). The first module's.
+   */
+  'usage.line': {
+    /** What the line marks, as the card says it before where it is: "Automations stop at" ("61% of this account"). */
+    label: string
+    /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
+    read(host: UiHost): Promise<number>
+    /** Move it: asked once the handle rests. */
+    move(host: UiHost, points: number): Promise<UiActionResult>
+    /** How many points either side of the pace the handle goes. */
+    reach: number
   }
 }
 
