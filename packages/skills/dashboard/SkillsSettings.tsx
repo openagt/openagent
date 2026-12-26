@@ -150,11 +150,11 @@ function InstalledRow({ skill, differs, own, again }: { skill: ListedSkill; diff
   const [upToDate, setUpToDate] = useState<string>()
   const { source } = skill
   const stands = `skills:standing:${source?.address}:${source?.commit}`
-  // Nothing until GitHub answered, and where it cannot be read: the commit is then its short hash.
+  // Nothing until GitHub answered, and where it cannot be read: the commit is then its short hash alone.
   const { value: standing } = usePolled<SkillStanding | null>(source ? () => readStanding(host, skill.name) : null, null, STANDING_EVERY_MS, [stands], { remember: stands })
   const facts = [
     // Wraps where it is longer than the line (a phone), so the commit at its end is never cut off.
-    source ? { fact: <From source={source} {...(standing?.name !== undefined ? { name: standing.name } : {})} />, className: 'whitespace-normal' } : 'Pasted',
+    source ? { fact: <From source={source} standing={standing} />, className: 'whitespace-normal' } : 'Pasted',
     <>
       {standing?.newest && <CheckCircle2 role="img" aria-label={`Up to date with ${standing.branch}`} className="mr-1 inline size-3.5 align-text-bottom text-success" />}
       {`${source ? 'Updated' : 'Added'} ${formatRelative(skill.at)}`}
@@ -241,13 +241,16 @@ function Differs({ on, projects }: { on: boolean; projects: readonly UiProject[]
   )
 }
 
-/** Where a skill came from and at which commit, each linked to its page on GitHub: "From brillout/skills/style at main~1". */
-function From({ source, name }: { source: { address: string; commit: string }; name?: string }) {
+/** Where a skill came from, at which commit and where that stands, each linked to its page on GitHub: "From brillout/skills/style at 5452b7b (main~1)". */
+function From({ source, standing }: { source: { address: string; commit: string }; standing: SkillStanding | null }) {
   const repo = GITHUB_ADDRESS.exec(source.address.trim())?.[1]
+  const page = repo !== undefined ? `https://github.com/${repo}` : undefined
+  // The branch, or the tag its address names.
+  const ref = standing?.branch ?? standing?.name
   return (
     <>
       {'From '}
-      {repo !== undefined ? (
+      {page !== undefined ? (
         <a href={source.address.trim()} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
           {sourceSaid(source.address)}
         </a>
@@ -255,7 +258,7 @@ function From({ source, name }: { source: { address: string; commit: string }; n
         source.address
       )}
       {' at '}
-      <Commit id={source.commit} name={name} url={repo !== undefined ? `https://github.com/${repo}/commit/${source.commit}` : undefined} />
+      <Commit id={source.commit} url={page && `${page}/commit/${source.commit}`} name={standing?.name} branchUrl={page && ref && `${page}/commits/${ref}`} />
     </>
   )
 }

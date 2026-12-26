@@ -396,7 +396,7 @@ export { AgentRanOn, RanOn } from '../components/RanOn.js'
 export { addressIn, splitAtAddresses } from '../lib/web-address.js'
 // A "Send as" select of OpenAgent's accounts at a host (`RpcHost.accounts`).
 export { PathStrip } from '../components/PathStrip.js'
-// A commit by its place under its branch (`main~3`), else its short hash, linked to its page.
+// A commit by its short hash, then its place under its branch: "e3ef5ac (main~3)", each linked to its page.
 export { Commit } from '../components/Commit.js'
 
 export { Dialog, BACKDROP_CLASS, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS } from '../components/ui/dialog.js'

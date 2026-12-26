@@ -2,7 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { changeUrl, type UpdateChange, type UpdateFrom, type UpdateSource } from '../update/source.js'
+import { changeUrl, commitUrl, type UpdateChange, type UpdateFrom, type UpdateSource } from '../update/source.js'
 
 /**
  * The demo's updates of OpenAgent (`demo.ts`), offline and the same each time: a git checkout that
@@ -48,7 +48,7 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
   const started = Date.now()
   const changes: UpdateChange[] = TITLES.map((title, at) => ({
     id: from === 'checkout' ? HASHES[at]! : VERSIONS[at]!,
-    ...(from === 'checkout' ? { name: at === 0 ? 'main' : `main~${at}` } : {}),
+    ...(from === 'checkout' ? { name: at === 0 ? 'main' : `main~${at}`, commitUrl: commitUrl(REPO, HASHES[at]!) } : {}),
     title,
     at: new Date(started - AGES[at]! * 60_000).toISOString(),
     url: changeUrl(REPO, HASHES[at]!, title),
@@ -83,6 +83,6 @@ export function demoUpdates(from: UpdateFrom, out: boolean): UpdateSource {
     changes: async (older, newer, max) => (ids.includes(older) && ids.includes(newer) ? between(older, newer).slice(0, max) : []),
     recent: async (to, max) => (ids.includes(to) ? changes.slice(ids.indexOf(to), ids.indexOf(to) + max) : []),
     all: async (older, newer) => (from === 'npm' ? VERSIONS_PAGE : older !== undefined && newer !== undefined ? `${REPO}/compare/${older}...${newer}` : `${REPO}/commits/main`),
-    page: async id => (from === 'npm' ? VERSIONS_PAGE : `${REPO}/commit/${id}`),
+    page: async id => (from === 'npm' ? VERSIONS_PAGE : commitUrl(REPO, id)),
   }
 }

@@ -5,13 +5,12 @@ import { heardBuild, reloadWith, resetBuildWatch } from '../lib/build-watch.js'
 import { forgetRemembered } from '../lib/use-async.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 
-// Settings › Updates (#2452), Suleiman's pick: a card says where the update stands ("Update to main",
+// Settings › Updates (#2452), Suleiman's pick: a card says where the update stands ("Update to 9f2e1a4 (main)",
 // linked), what runs, when it was released and how far behind (#2753), with the one press that fits,
 // Check again over how long ago it looked; rows say where
 // updates come from (GitHub main for a git checkout, npm's releases for an install from npm) and
-// "Update automatically", then the latest updates, or those coming in the one out. A commit of main
-// is named by its place under main's newest (`main~3`), what runs by its hash too
-// (#3182). The page looks for one as it opens. A tab
+// "Update automatically", then the latest updates, or those coming in the one out. A commit
+// is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182). The page looks for one as it opens. A tab
 // OpenAgent was updated under (#2637) loads the new build at once (#2810). A checkout's owner has it
 // follow another branch of GitHub instead of main, and main again (#2855). To a teammate, the card
 // offers Check again in place of Update now and says who updates (#2859).
@@ -150,13 +149,13 @@ test('a commit with no place under main, as of another branch followed, is said 
   await line(await card('Up to date'), 'Currently using 0123456 (released 3h ago)')
 })
 
-test('updates on main: the card says to update to main, linked to its commits, what runs by its hash and its place under main, when it was released and how far behind, Update now starts the update, and the card follows its build', async () => {
+test('updates on main: the card says to update to the newest of main, its hash linked to its page and main to its commits, what runs by its hash and its place under main, when it was released and how far behind, Update now starts the update, and the card follows its build', async () => {
   let pressed = false
   update.onOpenAgentUpdate.mockImplementation(async () => ({ from: 'checkout', running: COMMIT, state: pressed ? { step: 'building', to: NEXT, since: new Date(Date.now() - 72_000).toISOString() } : available }))
   update.onUpdateList.mockResolvedValue({
     running: { id: COMMIT, name: 'main~3', at: ago(26), url: `https://github.com/openagt/openagent/commit/${COMMIT}` },
     coming: true,
-    changes: [{ id: NEXT, name: 'main', title: 'Next' }],
+    changes: [{ id: NEXT, name: 'main', title: 'Next', commitUrl: `https://github.com/openagt/openagent/commit/${NEXT}` }],
     newest: 'https://github.com/openagt/openagent/commits/main',
   })
   update.startOpenAgentUpdate.mockImplementation(async () => {
@@ -164,15 +163,15 @@ test('updates on main: the card says to update to main, linked to its commits, w
     return { step: 'checking' }
   })
   inTeam({ on: false })
-  const status = await card('Update to main')
+  const status = await card('Update to fedcba9 (main)')
   await line(status, 'Currently using 0123456 (main~3 released 1d ago, 3 versions behind)')
   for (const name of ['main', 'main~3']) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe('https://github.com/openagt/openagent/commits/main')
-  expect(within(status).getByRole('link', { name: '0123456' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
+  for (const [name, commit] of [['fedcba9', NEXT], ['0123456', COMMIT]] as const) expect(within(status).getByRole('link', { name }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${commit}`)
   expect(within(status).queryByText(/^Checked /), 'said under Check again only').toBeNull()
   expect(within(status).queryByRole('button', { name: 'Check again' })).toBeNull()
   expect(within(status).queryByText(onlyDan), 'the owner updates').toBeNull()
   fireEvent.click(within(status).getByRole('button', { name: 'Update now' }))
-  await card('Updating to main')
+  await card('Updating to fedcba9 (main)')
   expect(screen.getByText(/^Building… 1m 1\ds$/)).toBeTruthy()
   expect(update.startOpenAgentUpdate).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('button', { name: /Update now|Check again/ })).toBeNull()
@@ -204,7 +203,7 @@ test('an install from npm up to date: the card says the version that runs and wh
 test('a failed build says so on the card with Try again, why, the end of its log, and that OpenAgent goes on as it was', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed: `pnpm build` exited with code 1', at: '2026-12-03T21:00:00Z', log: 'error TS2322: nope', logFile: '/home/me/.local/state/openagent/builds/0f1e2d3c4b5a/fedcba.log' } })
   inTeam({ on: false })
-  const status = await card('The build of main failed')
+  const status = await card('The build of fedcba9 (main) failed')
   expect(within(status).getByText(/OpenAgent goes on as it was$/)).toBeTruthy()
   expect(within(status).getByText('The build of fedcba9 failed: `pnpm build` exited with code 1')).toBeTruthy()
   expect(within(status).getByText('error TS2322: nope')).toBeTruthy()
@@ -223,7 +222,7 @@ test('a look that failed says it could not check, and why', async () => {
 test('a teammate sees the page and checks again, but neither updates nor switches: the card and the switch say who does (#2859)', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: available })
   inTeam(teammate)
-  const status = await card('Update to main')
+  const status = await card('Update to fedcba9 (main)')
   expect(within(status).queryByRole('button', { name: 'Update now' })).toBeNull()
   expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
   expect(within(status).getByText(/^Checked /)).toBeTruthy()
@@ -236,7 +235,7 @@ test('a teammate sees the page and checks again, but neither updates nor switche
 test('a teammate is not offered Try again after a failed build: the card says who updates', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'failed', to: NEXT, error: 'The build of fedcba9 failed', at: '2026-12-03T21:00:00Z' } })
   inTeam(teammate)
-  const status = await card('The build of main failed')
+  const status = await card('The build of fedcba9 (main) failed')
   expect(within(status).queryByRole('button', { name: 'Try again' })).toBeNull()
   expect(within(status).getByRole('button', { name: 'Check again' })).toBeTruthy()
   expect(within(status).getByText(onlyDan)).toBeTruthy()
@@ -264,13 +263,14 @@ test('the owner switches updating automatically, off until then', async () => {
   expect(await screen.findByText('Saved')).toBeTruthy()
 })
 
-test('the latest updates are listed, each its commit by its place under main (else its hash), title and when, linked, then All updates; with one out, those coming in it', async () => {
+test('the latest updates are listed, each its commit by its hash, linked, and its place under main where it has one, title and when, linked, then All updates; with one out, those coming in it', async () => {
   update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'current', at: '2026-12-04T09:00:00Z' } })
-  const runs = { id: COMMIT, name: 'main', title: 'A box follows the other tab (#2729)', at: ago(3), url: 'https://github.com/openagt/openagent/pull/2729' }
+  const runs = { id: COMMIT, name: 'main', title: 'A box follows the other tab (#2729)', at: ago(3), url: 'https://github.com/openagt/openagent/pull/2729', commitUrl: `https://github.com/openagt/openagent/commit/${COMMIT}` }
   update.onUpdateList.mockResolvedValue({ running: runs, coming: false, changes: [runs, { id: NEXT, title: 'Not on main', at: ago(5) }], all: 'https://github.com/openagt/openagent/commits/main' })
   inTeam({ on: false })
   const listed = within((await screen.findByRole('heading', { name: 'Recent updates' })).closest('section')!)
   expect(listed.getByRole('link', { name: 'A box follows the other tab (#2729)' }).getAttribute('href')).toBe('https://github.com/openagt/openagent/pull/2729')
+  expect(listed.getByRole('link', { name: '0123456' }).getAttribute('href')).toBe(`https://github.com/openagt/openagent/commit/${COMMIT}`)
   expect(listed.getByText('main')).toBeTruthy()
   expect(listed.getByText('3h ago')).toBeTruthy()
   expect(listed.getByText('fedcba9')).toBeTruthy()
@@ -300,7 +300,7 @@ describe('the branch a checkout follows (#2855)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Branch' }), { target: { value: ' agent-secure-mode ' } })
     fireEvent.click(follow)
     expect(update.followUpdateBranch).toHaveBeenCalledWith('agent-secure-mode')
-    await card('Update to agent-secure-mode')
+    await card('Update to fedcba9 (agent-secure-mode)')
     expect(screen.getByText((_, element) => element?.tagName === 'SPAN' && element.textContent === 'GitHub branch agent-secure-mode')).toBeTruthy()
     expect(screen.queryByRole('textbox', { name: 'Branch' })).toBeNull()
     expect(screen.getByText(/A branch may change what OpenAgent keeps/)).toBeTruthy()
@@ -367,7 +367,7 @@ describe('whether this page runs the build OpenAgent serves (#2637)', () => {
     heardBuild('aaaa1111')
     update.onOpenAgentUpdate.mockResolvedValue({ from: 'checkout', running: COMMIT, state: { step: 'restarting', to: NEXT } })
     inTeam({ on: false })
-    await card('Updating to main')
+    await card('Updating to fedcba9 (main)')
     expect(screen.getByText('Starting again: the sessions pause, and go on by themselves')).toBeTruthy()
     expect(reload).not.toHaveBeenCalled()
     act(() => heardBuild('bbbb2222'))

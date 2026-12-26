@@ -108,13 +108,15 @@ describe('the installed skills', () => {
     expect(await screen.findByText(/No skill is added yet/)).toBeTruthy()
   })
 
-  test('its source and its commit are links; the commit is named by its place on its branch, with a check for the newest, else Update says the branch it brings (#2919)', async () => {
+  test('its source and its commit are links; the commit is named by its hash, then its place on its branch, with a check for the newest, else Update says the branch it brings (#2919)', async () => {
     const standings: Record<string, SkillStanding> = { 'human-parsable': { name: 'main~1', branch: 'main', newest: false } }
     render({ installed: [STYLE, NOTES], standings })
     const list = within(await screen.findByRole('list', { name: 'Installed skills' }))
     const [row, pasted] = list.getAllByRole('listitem') as [HTMLElement, HTMLElement]
     expect(within(row).getByRole('link', { name: 'brillout/skills/skills/human-parsable' }).getAttribute('href')).toBe(STYLE.source!.address)
-    expect((await within(row).findByRole('link', { name: 'main~1' })).getAttribute('href')).toBe('https://github.com/brillout/skills/commit/5452b7b8feba62c171918642f0f3b38ec9cd954d')
+    expect((await within(row).findByRole('link', { name: 'main~1' })).getAttribute('href')).toBe('https://github.com/brillout/skills/commits/main')
+    expect(within(row).getByRole('link', { name: '5452b7b' }).getAttribute('href')).toBe('https://github.com/brillout/skills/commit/5452b7b8feba62c171918642f0f3b38ec9cd954d')
+    expect(row.textContent).toContain('From brillout/skills/skills/human-parsable at 5452b7b (main~1)')
     expect(within(row).getByRole('button', { name: 'Update to main' })).toBeTruthy()
     expect(within(row).queryByRole('img', { name: /Up to date/ })).toBeNull()
     // Pasted: no source, nothing to stand on.

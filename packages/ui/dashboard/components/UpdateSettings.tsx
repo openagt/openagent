@@ -11,7 +11,6 @@ import {
   setUpdateAutomatically,
   startOpenAgentUpdate,
   type OpenAgentUpdate,
-  type UpdateChange,
   type UpdateList,
   type UpdateStep,
 } from '../rpc/update.js'
@@ -38,13 +37,13 @@ import { useProjectLabel } from '../lib/project-labels.js'
 // Settings › Updates (#2452), Suleiman's pick: one update status, from what OpenAgent is installed
 // as. A git checkout follows GitHub main, an install from npm follows npm's releases; either way an
 // update is made ready beside the one that runs, which then starts again into it. On top, a card says
-// where it stands ("Update to main", linked to where the newest is read), what runs, when it was
+// where it stands ("Update to 9f2e1a4 (main)", linked to where each is read), what runs, when it was
 // released and how far behind it is (#2753), and the one press that fits (Check again, Update now,
 // Try again), Check again over how long ago it last looked. A look keeps the card as it stands, its
 // Check again saying "Checking…", so the card does not jump each time the page opens. Under it, rows
 // say where updates come from and the owners' "Update automatically"; last, the latest updates, or those coming in the one
-// out. A commit of main is named by its place under main's newest (`main~3`), what runs by its hash
-// too (#3182). The page looks for an update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
+// out. A commit is named by its hash, then its place under main's newest: "e3ef5ac (main~3)" (#3182).
+// The page looks for an update as it opens. Being the page about the update, it loads the new build at once when OpenAgent
 // serves another one than it runs (`lib/build-watch.ts`, #2810): updated pressed here, in another
 // tab or automatically. A checkout's owner may have it follow another branch of GitHub instead of
 // main (#2855), such as a pull request's to try it, and main again, each an update at once. Update now and
@@ -261,52 +260,20 @@ interface Status {
   checked?: string
 }
 
-/** What runs, as the card says it, linked to its page: "Currently using e3ef5ac (main~3 released 4h ago, 3 versions behind)", its place under main linked to `newest`, main's commits; "Currently using 0.69.7 (released 2d ago)". */
-function Runs({ running, newest, behind }: { running: UpdateChange; newest: string | undefined; behind?: number }) {
-  const place = running.name !== undefined && <Commit id={running.id} name={running.name} url={newest} />
-  const released = running.at !== undefined && (
-    <>
-      {'released '}
-      <time dateTime={running.at} title={formatDateTime(running.at)}>
-        {formatRelative(running.at)}
-      </time>
-    </>
-  )
-  // Each phrase kept whole on a narrow screen: the line breaks between them, never inside "1h ago".
-  const age = (place || released) && (
-    <span className="whitespace-nowrap">
-      {place}
-      {place && released && ' '}
-      {released}
-    </span>
-  )
-  const lag = behind !== undefined && behind > 0 && <span className="whitespace-nowrap">{`${behind} ${behind === 1 ? 'version' : 'versions'} behind`}</span>
-  return (
-    <>
-      {'Currently using '}
-      <Commit id={running.id} url={running.url} />
-      {(age || lag) && (
-        <>
-          {' ('}
-          {age}
-          {age && lag && ', '}
-          {lag}
-          {')'}
-        </>
-      )}
-    </>
-  )
-}
-
 /** Where the update stands, as the card says it; `list`, what runs and the updates listed, once read; `searching`, the page is looking for one, which only a card with nothing to say yet says in its words. */
 function statusOf(update: OpenAgentUpdate, list: UpdateList | null | undefined, searching: boolean, now: number): Status {
   const { state } = update
   const checkout = update.from === 'checkout'
   const branch = update.branch ?? 'main'
   const busy = { icon: LoaderCircle, tone: 'text-muted-foreground', spin: true }
-  const runs = list ? <Runs running={list.running} newest={list.newest} {...(state.step === 'available' ? { behind: state.behind } : {})} /> : undefined
-  // What an update goes to, linked to where the newest is read: for a checkout, its branch's newest as of the last look; else the release.
-  const target = (to: string) => <Commit id={to} name={checkout ? branch : undefined} url={list?.newest} />
+  const runs = list ? (
+    <>
+      {'Currently using '}
+      <Commit id={list.running.id} url={list.running.url} name={list.running.name} branchUrl={list.newest} at={list.running.at} behind={state.step === 'available' ? state.behind : 0} />
+    </>
+  ) : undefined
+  // What an update goes to: for a checkout, its branch's newest as of the last look, a commit of those listed as coming; else the release.
+  const target = (to: string) => (checkout ? <Commit id={to} url={list?.changes.find(({ id }) => id === to)?.commitUrl} name={branch} branchUrl={list?.newest} /> : <Commit id={to} url={list?.newest} />)
   if (state.step === 'checking' || (searching && state.step === 'idle')) return { ...busy, title: 'Checking for updates', line: runs ?? (checkout ? `Looking at GitHub ${branch}…` : 'Looking at npm’s releases…') }
   switch (state.step) {
     case 'idle':
@@ -392,14 +359,16 @@ function StatusCard({ update, list, searching, ownersOnly, pressed, onCheck, onU
   )
 }
 
-/** The latest updates up to what runs, or those coming in the one out: each its commit (`main~3`, else its hash) or version, its title and when, then where all of them are. */
+/** The latest updates up to what runs, or those coming in the one out: each its commit (`b81c07d (main~1)`) or version, its title and when, then where all of them are. */
 function Updates({ list }: { list: UpdateList }) {
+  // Room for a commit's place beside its hash; on a phone it goes under it.
+  const placed = list.changes.some(change => change.name !== undefined)
   return (
     <Section title={list.coming ? 'Coming in this update' : 'Recent updates'}>
       <ul className="divide-y divide-hairline">
         {list.changes.map(change => (
           <li key={change.id} className="flex min-w-0 items-baseline gap-3 py-3 text-sm">
-            <Commit id={change.id} name={change.name} className="w-16 shrink-0 text-xs text-muted-foreground" />
+            <Commit id={change.id} url={change.commitUrl} name={change.name} className={cn('w-16 shrink-0 text-xs text-muted-foreground', placed && 'sm:w-32')} />
             {change.url !== undefined ? (
               <a href={change.url} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline">
                 {change.title ?? ''}
