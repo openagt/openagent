@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { probeCli } from '@openagt/agent-driver'
 import type { AgentAccount, AgentLogins, DriverQuota, LoginWho, UsageWindow } from '@openagt/hooks'
-import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, personalClaudeDir } from './claude-accounts.js'
+import { accountFolder, CLAUDE_ENV_LOGINS, claudeAccountHere, claudeAccountsDir, folderAccountId, folderEnv, isFolderAccount, linkShared, loginEnded, personalClaudeDir } from './claude-accounts.js'
 import { ClaudeCodeDriver } from './claude-code.js'
 import { claudeUsagePath, keptClaudeReading, readClaudeQuota } from './claude-code-quota.js'
 import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
@@ -13,8 +13,9 @@ import { isSignInCode, mintClaude, type Mint } from './claude-login.js'
 // Claude Code's accounts (`RunAgent.accounts`, the list `claude`): the person's own login, which
 // Claude Code keeps, and the ones added beside it, each a whole login of Claude Code's own in a
 // folder of its own (`claude auth login`, `claude-accounts.ts`), which Claude Code renews as it
-// uses it. Taking one off the list logs it out there and takes its folder away. One whose login
-// is gone is said signed out: signed in to again, it keeps its place on the list.
+// uses it, until the login reaches its time limit. Taking one off the list logs it out there and
+// takes its folder away. One whose login is gone or has ended is said signed out: signed in to
+// again, it keeps its place on the list.
 //
 // How full a login is, Claude Code says through `/usage`, and it refuses `/usage` when asked too
 // often, for minutes, whoever asks: every tab of a card and OpenAgent's own poller count against
@@ -98,11 +99,16 @@ export function claudeLogins(deps: ClaudeLoginsDeps = {}): AgentLogins {
   const quotaIn = deps.quotaIn ?? ((env, keptIn) => readClaudeQuota({ env, keptIn }))
   const logOutIn = deps.logOutIn ?? claudeLogOut
   const now = deps.now ?? Date.now
-  /** Whether an added account's folder keeps a login: none for one signed out, nor for one with no folder here. */
-  const addedLoginThere = (account: AgentAccount, env: NodeJS.ProcessEnv): boolean => isFolderAccount(account) && folderAccountId(accountFolder(account, env)) !== undefined
+  /** Whether an added account's folder keeps a login: none for one signed out or whose login ended, nor for one with no folder here. */
+  const addedLoginThere = (account: AgentAccount, env: NodeJS.ProcessEnv): boolean => {
+    if (!isFolderAccount(account)) return false
+    const folder = accountFolder(account, env)
+    return folderAccountId(folder) !== undefined && !loginEnded(folder)
+  }
   const ownLoginThere = (env: NodeJS.ProcessEnv): boolean => {
+    if (CLAUDE_ENV_LOGINS.some(name => env[name])) return true
     const who = whoIn(ownDir(env))
-    return CLAUDE_ENV_LOGINS.some(name => env[name]) || who.name !== undefined || who.email !== undefined
+    return (who.name !== undefined || who.email !== undefined) && !loginEnded(env['CLAUDE_CONFIG_DIR'] ?? join(ownDir(env), '.claude'))
   }
   return {
     list: 'claude',

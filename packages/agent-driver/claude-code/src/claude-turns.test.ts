@@ -154,6 +154,57 @@ test('an account Claude Code refuses (its plan, its payment) is passed over as a
   assert.equal(read, 0)
 }))
 
+/** What Claude Code says of a sign-in that fails, as a real turn on a login past its time limit said it (#3179): the agent's message with `error: authentication_failed`, `login_expired` where the login has ended, and the turn failing. */
+const ENDED = 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again, or use `claude setup-token` and set CLAUDE_CODE_OAUTH_TOKEN for unattended jobs'
+const SIGN_IN_FAILED = (params?: Record<string, unknown>): string[] => [
+  JSON.stringify({ type: 'system', subtype: 'init', session_id: 's1' }),
+  JSON.stringify({ type: 'assistant', message: { model: '<synthetic>', content: [{ type: 'text', text: ENDED }] }, session_id: 's1', error: 'authentication_failed', is_api_error_message: true, ...(params ? { api_error_params: params } : {}) }),
+  JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: ENDED, session_id: 's1', api_error_status: null, terminal_reason: 'api_error' }),
+]
+
+test('an account whose login reached its time limit is passed over: the same conversation goes on with the next account, and no later turn tries it (#3179)', withFile(async (path, home) => {
+  const folder = home.add('Suleiman', DANI)
+  home.add('Rom', ROM)
+  const seen: Spawned[] = []
+  const events: DriverEvent[] = []
+  const answers = turns([{ lines: SIGN_IN_FAILED({ login_expired: true }), code: 1 }, { lines: DONE('answered') }], seen)
+  // Claude Code empties the login as it finds it ended, and writes why: here as the first turn starts.
+  const spawn: SpawnLike = (cmd, args, opts) => {
+    if (seen.length === 0) writeFileSync(join(folder, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: '', refreshToken: '', expiresAt: 0, loginEnded: 'time_limit' } }))
+    return answers(cmd, args, opts)
+  }
+  const accounts = accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW })
+  const session = await new ClaudeCodeDriver({ spawn, env: home.env, accounts }).start({ cwd: '/ws', onEvent: e => events.push(e) })
+  assert.equal((await session.prompt('answer the comment')).text, 'answered')
+  assert.deepEqual(seen.map(on), [DANI, ROM])
+  assert.deepEqual(seen[1]!.args.slice(seen[1]!.args.indexOf('--resume'), seen[1]!.args.indexOf('--resume') + 2), ['--resume', 's1'])
+  // Signed out, it is tried again once it is signed in to again, not after some hours: the notice names no time.
+  assert.deepEqual(events.filter(e => e.type === 'notice'), [{ type: 'notice', message: "↻ Switched to Rom's Claude: Claude refused Suleiman's." }])
+  // A new session prefers Suleiman still, days later too: signed out, it is not tried.
+  const later: Spawned[] = []
+  const again = accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW + 72 * HOUR })
+  assert.equal((await (await new ClaudeCodeDriver({ spawn: turns([{ lines: DONE('again') }], later), env: home.env, accounts: again }).start({ cwd: '/ws' })).prompt('next')).text, 'again')
+  assert.deepEqual(later.map(on), [ROM])
+}))
+
+test("an ended login Claude Code keeps outside its folder (the Mac's Keychain) is kept out a few hours by what its turn said; a sign-in that failed on anything else fails the turn (#3179)", withFile(async (path, home) => {
+  home.add('Suleiman', DANI)
+  home.add('Rom', ROM)
+  const accounts = accountRotation(claudeLogins(), { ownLoginThere: () => false, path, prefer: 'Suleiman', now: () => NOW })
+  const failed: Spawned[] = []
+  const other = await new ClaudeCodeDriver({ spawn: turns([{ lines: SIGN_IN_FAILED(), code: 1 }], failed), env: home.env, accounts }).start({ cwd: '/ws' })
+  await assert.rejects(other.prompt('go'))
+  assert.deepEqual(failed.map(on), [DANI])
+  assert.equal(readAccounts(path).some(a => a.refused !== undefined), false)
+
+  const seen: Spawned[] = []
+  const session = await new ClaudeCodeDriver({ spawn: turns([{ lines: SIGN_IN_FAILED({ login_expired: true }), code: 1 }, { lines: DONE('answered') }], seen), env: home.env, accounts }).start({ cwd: '/ws' })
+  assert.equal((await session.prompt('go')).text, 'answered')
+  assert.deepEqual(seen.map(on), [DANI, ROM])
+  const out = readAccounts(path).find(a => a.name === 'Suleiman')!
+  assert.deepEqual([out.limitedUntil, out.refused], [NOW + 5 * HOUR, ENDED])
+}))
+
 test("with one account a refused turn fails as before, and the account is kept out of unattended work (#3014)", withFile(async (path, home) => {
   home.add('Dani_4', DANI)
   home.add('Dani', ROM)
