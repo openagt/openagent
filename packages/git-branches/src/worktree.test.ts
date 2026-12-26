@@ -331,6 +331,32 @@ test('isWorktreeRoot is true for the main checkout and a linked worktree, false 
   }
 })
 
+test('worktreeBranch reads the branch a checkout has out with no git started, none when it is detached; a repository whose refs are in a reftable is asked through git', async t => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'openagent-branch-read-')))
+  const git = nodeGitRunner()
+  try {
+    const made = async (name: string, ...format: string[]): Promise<{ repo: string; path: string }> => {
+      const repo = join(base, name)
+      await git(['init', '-q', '-b', 'main', ...format, repo], base)
+      await git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'first'], repo)
+      return { repo, path: (await addWorktree(repo, { agentId: 'run1', branch: 'agent-run1' }, git)).path }
+    }
+    const { repo, path } = await made('files')
+    assert.equal(await worktreeBranch(path, failingGit), 'agent-run1')
+    assert.equal(await worktreeBranch(repo, failingGit), 'main')
+    await git(['branch', '-m', 'agent-cart'], path)
+    assert.equal(await worktreeBranch(path, failingGit), 'agent-cart')
+    await git(['checkout', '-q', '--detach'], path)
+    assert.equal(await worktreeBranch(path, failingGit), undefined)
+
+    const reftable = await made('reftable', '--ref-format=reftable').catch(() => undefined)
+    if (!reftable) return t.diagnostic('this git has no reftable')
+    assert.equal(await worktreeBranch(reftable.path, git), 'agent-run1')
+  } finally {
+    await rm(base, { recursive: true, force: true })
+  }
+})
+
 test('removeWorktree tries a plain removal before forcing (#786)', async () => {
   const git = recordingGit()
   await removeWorktree(REPO, '/wt', git)

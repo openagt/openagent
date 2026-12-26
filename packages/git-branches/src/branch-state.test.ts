@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
 import { createCheckout } from './checkout.js'
 import { nameBranch } from './name.js'
-import { forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
+import { checkoutStamp, forgetAddressTips, parseCommits, parseNumstat, parsePorcelain, readBranchStates } from './branch-state.js'
 import { runCli } from './cli.js'
 
 // What a branch holds and where it stands (#1774): the caller's read of a finished agent's
@@ -341,6 +341,27 @@ test('show --from: a branch started from another branch is measured from the com
     // Only a full commit id is read so: a short one, or any other name, is a branch that is gone.
     const [short] = await readBranchStates(repo, [tip.slice(0, 12)], git, start)
     assert.equal(short!.exists, false)
+  } finally {
+    await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
+  }
+})
+
+test("a checkout's stamp stays while another branch of the repository moves, and changes once something is staged or committed in it", async () => {
+  const repo = await repoWithOrigin()
+  try {
+    const { path } = await createCheckout(repo, { agentId: 'a1' })
+    const first = await checkoutStamp(path)
+    assert.notEqual(first, undefined)
+    await commit(repo, 'elsewhere.md', 'elsewhere\n', 'elsewhere')
+    assert.equal(await checkoutStamp(path), first)
+    await writeFile(join(path, 'cart.txt'), 'cart\n')
+    assert.equal(await checkoutStamp(path), first, 'a file not staged is not seen')
+    await git(['add', '-A'], path)
+    const staged = await checkoutStamp(path)
+    assert.notEqual(staged, first)
+    await commit(path, 'cart.txt', 'a cart\n', 'cart')
+    assert.notEqual(await checkoutStamp(path), staged)
+    assert.equal(await checkoutStamp(join(path, '..')), undefined, 'a folder with no .git of its own has none')
   } finally {
     await rm(join(repo, '..'), { recursive: true, force: true, maxRetries: 10 })
   }

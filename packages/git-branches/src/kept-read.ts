@@ -9,13 +9,14 @@ export interface Kept<T> {
 /**
  * `read`'s answer, read again only once what it is read from changed (`stamp`). Once `freshMs` old
  * with nothing changed, for what no stamp sees, it is answered as it was and read again behind the
- * answer, which the next ask gets: no caller waits on that read. A read that failed is not kept.
+ * answer, which the next ask gets: no caller waits on that read, made with `readBehind` when it is
+ * given. A read that failed is not kept.
  */
-export function keptRead<T>(reads: Map<string, Kept<T>>, key: string, stamp: string, freshMs: number, read: () => Promise<T>): Promise<T> {
+export function keptRead<T>(reads: Map<string, Kept<T>>, key: string, stamp: string, freshMs: number, read: () => Promise<T>, readBehind: () => Promise<T> = read): Promise<T> {
   const known = reads.get(key)
   if (known?.stamp === stamp) {
     if (Date.now() - known.at >= freshMs && !known.again) {
-      const again = read()
+      const again = readBehind()
       known.again = again
       again.then(
         () => {

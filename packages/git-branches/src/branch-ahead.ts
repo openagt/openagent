@@ -40,9 +40,10 @@ const SEP = String.fromCharCode(31)
 
 /**
  * Each branch named, in that order. `from` is the commit they were made at, when the caller knows
- * it; one this machine does not have counts from the default branch alone.
+ * it; one this machine does not have counts from the default branch alone. `uncommittedIn` counts
+ * what a checkout left uncommitted: a caller that asks often keeps what it answered.
  */
-export async function readBranchesAhead(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string): Promise<BranchAhead[]> {
+export async function readBranchesAhead(repo: string, branches: readonly string[], git: GitRunner = nodeGitRunner(), from?: string, uncommittedIn: UncommittedIn = checkout => uncommittedNow(checkout, git)): Promise<BranchAhead[]> {
   const ask = soft(git, repo)
   const [hasRemote, base, start] = await Promise.all([repoHasRemote(repo, git), detectBase(git, repo), from !== undefined ? commitOf(ask, from) : undefined])
   const bases = [base, start].flatMap(rev => (rev === undefined ? [] : [rev]))
@@ -64,12 +65,12 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
       if (to !== undefined && !pushTips.has(to)) pushTips.set(to, refs.get(to)?.tip ?? (await commitOf(ask, to)))
     }),
   )
-  // A `git status` only for a branch whose checkout is still there.
+  // Asked only for a branch whose checkout is still there; one that cannot be read counts as nothing left.
   const uncommitted = new Map<string, number>()
   await Promise.all(
     asked.map(async branch => {
       const checkout = checkouts.get(branch)
-      if (checkout !== undefined) uncommitted.set(branch, parsePorcelain(await git(['status', '--porcelain'], checkout).catch(() => '')).length)
+      if (checkout !== undefined) uncommitted.set(branch, await uncommittedIn(checkout).catch(() => 0))
     }),
   )
   return branches.map(branch => {
@@ -90,6 +91,14 @@ export async function readBranchesAhead(repo: string, branches: readonly string[
       uncommitted: uncommitted.get(branch) ?? 0,
     }
   })
+}
+
+/** How many paths the checkout in this folder left uncommitted. */
+export type UncommittedIn = (checkout: string) => Promise<number>
+
+/** {@link UncommittedIn} as git says it now: one `git status`. */
+export async function uncommittedNow(checkout: string, git: GitRunner): Promise<number> {
+  return parsePorcelain(await git(['status', '--porcelain'], checkout)).length
 }
 
 interface Ref {

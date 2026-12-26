@@ -1,9 +1,10 @@
 import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { errorMessage, nodeGitRunner } from './git.js'
 import { type GitRunner, START_FROM, defineModule, isBranchName, RunOrder, type AppContext, type AttentionArgs, type AttentionItem, type ModuleDefinition, type ProjectRef, type RunContext, type Settings, sessionsHome, PROJECTS, projectLabels, projectNameOf, repositoryAddress, repositoryStamp, runName, type RunSummary, worksInFolder } from '@openagt/hooks'
-import { publishedBase, agentBranchName } from './branch-names.js'
-import { readBranchesAhead } from './branch-ahead.js'
+import { publishedBase, agentBranchName, agentIdFromWorktreeDir } from './branch-names.js'
+import { readBranchesAhead, uncommittedNow } from './branch-ahead.js'
+import { checkoutStamp } from './branch-state.js'
 import { attachCheckout, createCheckout } from './checkout.js'
 import { cleanup } from './cleanup.js'
 import { syncProjectFolder } from './folder-behind.js'
@@ -298,8 +299,7 @@ async function attention(args: AttentionArgs, app: AppContext, git: GitRunner): 
 
 /**
  * How long what the runs left is taken as it stands, per project, while nothing it is read from
- * changed ({@link workStamp}): what no stamp sees, a file of a finished run's checkout changed by
- * hand, is read again after it, behind the answer.
+ * changed ({@link workStamp}): what no stamp sees is read again after it, behind the answer.
  */
 const LEFT_KEPT_MS = 60_000
 const left = new Map<string, Kept<AttentionItem[]>>()
@@ -318,21 +318,50 @@ async function workLeft(project: ProjectRef | undefined, app: AppContext, git: G
 }
 
 async function readWorkLeft(project: ProjectRef | undefined, runs: RunSummary[], git: GitRunner): Promise<AttentionItem[]> {
-  const own = project ? await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from)) : new Map<string, Unpublished>()
+  const own = project ? await unpublishedRuns(runs, (branches, from) => readBranchesAhead(project.dir, branches, git, from, checkout => uncommittedLeft(checkout, runs, git))) : new Map<string, Unpublished>()
   // A session's mark counts its copies of other repositories too.
   const all = await withCopies(own, runs, runId => sessionCopies(runId), (runId, repo) => copyWork(project?.dir ?? '', runId, repo, git))
   return unpublishedItems(runs, all)
+}
+
+/** How many files each run's checkout left uncommitted, by its folder. */
+const uncommittedRead = new Map<string, Kept<number>>()
+
+/**
+ * How many files the checkout of one of `runs` left uncommitted, asked of git again only once its
+ * run went on or the checkout's own git files changed (`keptRead`). A project keeps the checkout of
+ * every run that committed nothing for a week, over a hundred of them with automations at work, and
+ * a `git status` in each, at every ref written anywhere in the repository, held every page for
+ * seconds: each git started holds the daemon while it forks.
+ */
+async function uncommittedLeft(checkout: string, runs: readonly RunSummary[], git: GitRunner): Promise<number> {
+  const read = (): Promise<number> => uncommittedNow(checkout, git)
+  const stamp = await checkoutStamp(checkout)
+  if (stamp === undefined) return read()
+  const id = agentIdFromWorktreeDir(basename(checkout))
+  const run = runs.find(one => one.id === id)
+  return keptRead(uncommittedRead, checkout, `${JSON.stringify([run?.status, run?.promptedAt, run?.endedAt])}\n${stamp}`, CHECKOUT_KEPT_MS, read, () => inTurn(read))
+}
+
+/** The last read made behind an answer: the next one starts after it. */
+let behind: Promise<unknown> = Promise.resolve()
+
+/** `read` once the reads asked before it are done: every checkout is due at the same time, and their gits started together would hold the daemon for seconds. */
+function inTurn<T>(read: () => Promise<T>): Promise<T> {
+  const turn = behind.then(read)
+  behind = turn.catch(() => undefined)
+  return turn
 }
 
 /** What each session's copy of a repo holds, by its folder. */
 const copiesRead = new Map<string, Kept<CopyWork | undefined>>()
 
 /**
- * How long a session's copy of a repo is taken as it stands while its repository did not change:
- * a finished session's copy is seldom changed by hand, and reading one is about 15 git processes,
- * started together for every copy once they are all due.
+ * How long a finished session's checkout, or its copy of a repo, is taken as it stands while its
+ * git files did not change: its files are seldom changed by hand, and reading a copy is about 15
+ * git processes, started together for every copy once they are all due.
  */
-const COPY_KEPT_MS = 5 * 60_000
+const CHECKOUT_KEPT_MS = 5 * 60_000
 
 /** What a session's copy of a repo holds (`readHandoff`), read again only once its repository changed (`keptRead`). */
 async function copyWork(root: string, runId: string, repo: string, git: GitRunner): Promise<CopyWork | undefined> {
@@ -342,7 +371,7 @@ async function copyWork(root: string, runId: string, repo: string, git: GitRunne
     return at ? ((await readHandoff(at, git)) ?? undefined) : undefined
   }
   const stamp = await repositoryStamp(folder)
-  return stamp === undefined ? read() : keptRead(copiesRead, folder, stamp, COPY_KEPT_MS, read)
+  return stamp === undefined ? read() : keptRead(copiesRead, folder, stamp, CHECKOUT_KEPT_MS, read)
 }
 
 /**
@@ -358,8 +387,9 @@ async function workStamp(project: ProjectRef | undefined, runs: readonly RunSumm
   const copies = await Promise.all(
     runs.filter(run => finished.has(run.id) && (run.options?.['git-branches']?.repos?.length ?? 0) > 0).map(async run => (await sessionCopies(run.id).catch(() => [])).map(repo => join(sessionFolder(sessionsHome(), run.id), repo))),
   )
-  const repos = [...(project ? [project.dir] : []), ...checkouts, ...copies.flat()]
-  const stamps = await Promise.all(repos.map(async repo => `${repo}\n${(await repositoryStamp(repo)) ?? '-'}`))
+  const repos = [...(project ? [project.dir] : []), ...copies.flat()]
+  // The refs are the project's, stamped once with it: a checkout's own stamp leaves them out.
+  const stamps = await Promise.all([...repos.map(async repo => `${repo}\n${(await repositoryStamp(repo)) ?? '-'}`), ...checkouts.map(async checkout => `${checkout}\n${(await checkoutStamp(checkout)) ?? '-'}`)])
   return `${JSON.stringify(said)}\n${stamps.join('\n')}`
 }
 

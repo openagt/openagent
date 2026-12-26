@@ -45,12 +45,12 @@ export function standing(record: RunCard | undefined, live: RunCard | undefined)
 export async function runFolders(dir: string): Promise<RunFolder[]> {
   const home = await sessionsHomeOf(dir)
   if (home !== undefined) return listSessionFolders(home)
-  const folders: RunFolder[] = []
-  for (const entry of await worktreeDirEntries(dir)) {
-    const branch = await worktreeBranch(entry.path).catch(() => undefined)
-    folders.push({ id: entry.agentId, path: entry.path, ...(branch !== undefined ? { branch } : {}) })
-  }
-  return folders
+  return Promise.all(
+    (await worktreeDirEntries(dir)).map(async entry => {
+      const branch = await worktreeBranch(entry.path).catch(() => undefined)
+      return { id: entry.agentId, path: entry.path, ...(branch !== undefined ? { branch } : {}) }
+    }),
+  )
 }
 
 /** The run's folder while it is there: see {@link runFolders}. */

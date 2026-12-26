@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
-import { readdir, realpath, stat } from 'node:fs/promises'
+import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { nodeGitRunner, checkoutRoot, gitReason, originDefaultBranch } from './git.js'
-import { keptGit, remoteNames, type GitRunner } from '@openagt/hooks'
+import { gitFoldersOf, keptGit, remoteNames, type GitRunner } from '@openagt/hooks'
 import { BRANCHES_DIR, isSafeAgentId, isAgentBranch, agentBranchName, agentIdFromWorktreeDir, publishedBranch } from './branch-names.js'
 
 /**
@@ -305,11 +305,21 @@ export async function isWorktreeRoot(path: string, git: GitRunner = nodeGitRunne
 /**
  * The branch checked out at `path` when `path` is a worktree root (#1654), else `undefined` —
  * the read every consumer of a `.branches/<agent>` directory wants, so none of them can take the
- * enclosing repo's branch for the run's.
+ * enclosing repo's branch for the run's. Read off the checkout's own HEAD, with no git started: a
+ * list of runs asks it of every checkout, a project keeps over a hundred, and two gits for each
+ * held the first list after a start for seconds. Only a repository that keeps its refs in a
+ * reftable, whose HEAD file names no branch, is asked through git.
  */
 export async function worktreeBranch(path: string, git: GitRunner = nodeGitRunner()): Promise<string | undefined> {
+  const folders = await gitFoldersOf(path)
+  const head = folders && (await readFile(join(folders.own, 'HEAD'), 'utf8').catch(() => undefined))
+  const branch = head === undefined ? undefined : /^ref: refs\/heads\/(.+)$/m.exec(head)?.[1]
+  if (branch !== REFTABLE_HEAD) return branch
   return (await isWorktreeRoot(path, git)) ? currentBranch(path, git) : undefined
 }
+
+/** The branch git writes in the HEAD file of a repository that keeps its refs in a reftable: no branch can have this name. */
+const REFTABLE_HEAD = '.invalid'
 
 /**
  * The agent's checkout under `.branches/` that is on `branch`, when one still is: a command that
