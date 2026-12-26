@@ -44,13 +44,11 @@ export interface ModuleAgent {
 
 /**
  * Which of a project's runs a module asks for, when not all of them: a project keeps every run it
- * ever made, hundreds, and a card shows a few. Both given, a run must be both.
+ * ever made, hundreds, and a card shows a few.
  */
 export interface ModuleAgentsWanted {
   /** These runs only, by id: the ones holding a claim. */
   ids?: string[]
-  /** The runs started at this time or later, ISO 8601: the last 30 days. */
-  since?: string
 }
 
 /** A run as a module sees it. */
@@ -87,6 +85,5 @@ function prsOf(agent: AgentMeta): Pick<ModuleAgent, 'prs'> {
 /** The runs a module asked for, as it sees them. */
 export function moduleAgents(agents: readonly AgentMeta[], wanted: ModuleAgentsWanted = {}): ModuleAgent[] {
   const ids = wanted.ids ? new Set(wanted.ids) : undefined
-  const since = wanted.since !== undefined ? Date.parse(wanted.since) : undefined
-  return agents.filter(agent => (!ids || ids.has(agent.id)) && (since === undefined || Date.parse(agent.startedAt) >= since)).map(moduleAgentOf)
+  return agents.filter(agent => !ids || ids.has(agent.id)).map(moduleAgentOf)
 }

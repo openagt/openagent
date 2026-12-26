@@ -45,7 +45,7 @@ export function readCommitLines(text: string): CommitLine[] {
   })
 }
 
-/** An address no person reads (a bot's, a tool's): its commits are no member's. */
+/** An address no person reads (a bot's, a tool's): its commits are no person's. */
 const NO_PERSON = /noreply|no-reply|\[bot\]/i
 
 /** GitHub's own address for a person's account, what a server's git signs with: it says no-reply, and is theirs. A bot's has `[bot]` in it. */
@@ -108,70 +108,4 @@ export async function peopleOf(reader: RecordsReader, dir: string, since: number
     if (you) you.name ??= me.name
   }
   return [...byEmail.values()].sort(busiestFirst)
-}
-
-/** A run as the dashboard lists it: whose it is, when it started, how it stands, what it cost. */
-export interface RunAsListed {
-  person?: string
-  startedAt: string
-  status: string
-  cost?: number
-}
-
-/**
- * A project's people with their runs counted from the runs as the dashboard lists them, not from
- * the records: a record stops at what was written last, and the dashboard reads how
- * the runs stand. Their commits and names stay as git says them; a
- * person with runs since `since` that no record has yet is added.
- */
-export function peopleWithRuns(people: readonly PersonActivity[], runs: readonly RunAsListed[], since: number): PersonActivity[] {
-  const byEmail = new Map(people.map(person => [person.person.toLowerCase(), { ...person, runs: 0, running: 0, waiting: 0, cost: 0 }]))
-  for (const run of runs) {
-    if (run.person === undefined || !(Date.parse(run.startedAt) >= since)) continue
-    const key = run.person.toLowerCase()
-    let person = byEmail.get(key)
-    if (!person) byEmail.set(key, (person = { person: run.person, runs: 0, running: 0, waiting: 0, cost: 0, commits: 0, lastAt: run.startedAt }))
-    person.runs++
-    if (run.status === 'running') person.running++
-    if (run.status === 'waiting') person.waiting++
-    person.cost += run.cost ?? 0
-    if (run.startedAt > person.lastAt) person.lastAt = run.startedAt
-  }
-  return [...byEmail.values()]
-    .map(person => ({ ...person, cost: toCents(person.cost) }))
-    .sort(busiestFirst)
-}
-
-/** One person, over every project shown. */
-export interface Member extends PersonActivity {
-  /** The projects they ran in, by name. */
-  projects: string[]
-}
-
-/**
- * The same person's activity in several projects, as one. `account` says the git host's account
- * behind an email, when it knows one: a person's two emails on one account are one person too, as
- * when a server signs with GitHub's own address and their laptop with their own.
- */
-export function membersOf(reads: { project: string; people: PersonActivity[] }[], account: (person: string) => string | undefined = () => undefined): Member[] {
-  const byPerson = new Map<string, Member>()
-  for (const { project, people } of reads)
-    for (const activity of people) {
-      const key = (account(activity.person) ?? activity.person).toLowerCase()
-      const known = byPerson.get(key)
-      if (!known) {
-        byPerson.set(key, { ...activity, projects: [project] })
-        continue
-      }
-      known.runs += activity.runs
-      known.commits += activity.commits
-      if (known.name === undefined && activity.name !== undefined) known.name = activity.name
-      known.running += activity.running
-      known.waiting += activity.waiting
-      known.cost = toCents(known.cost + activity.cost)
-      if (activity.lastAt > known.lastAt) known.lastAt = activity.lastAt
-      if (activity.you) known.you = true
-      if (!known.projects.includes(project)) known.projects.push(project)
-    }
-  return [...byPerson.values()].sort((a, b) => Number(b.running > 0) - Number(a.running > 0) || busiestFirst(a, b))
 }

@@ -19,14 +19,7 @@ test('a module is sent only the runs it asked for, each in the fields a module r
     'nothing asked: every run',
   )
   assert.deepEqual(moduleAgents(RUNS, { ids: ['holder', 'gone'] }), [{ id: 'holder', status: 'waiting', startedAt: '2026-09-01T10:00:00.000Z' }])
-  assert.deepEqual(
-    moduleAgents(RUNS, { since: '2026-09-26T00:00:00.000Z' }),
-    [
-      { id: 'recent', status: 'done', startedAt: '2026-10-20T10:00:00.000Z', person: 'ada@example.com', cost: 1.5 },
-      { id: 'newest', status: 'done', startedAt: '2026-10-21T10:00:00.000Z' },
-    ],
-  )
-  assert.deepEqual(moduleAgents(RUNS, { ids: ['old', 'recent'], since: '2026-09-26T00:00:00.000Z' }).map(agent => agent.id), ['recent'], 'both asked: a run must be both')
+  assert.deepEqual(moduleAgents(RUNS, { ids: ['recent'] }), [{ id: 'recent', status: 'done', startedAt: '2026-10-20T10:00:00.000Z', person: 'ada@example.com', cost: 1.5 }])
   // The record's own fields (its checkout, its session, its runner) are no module's.
   assert.deepEqual(moduleAgents(RUNS, { ids: ['old'] }), [{ id: 'old', status: 'done', startedAt: '2026-08-01T10:00:00.000Z', name: 'agent-old', ask: 'an old ask' }])
 })
