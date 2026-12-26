@@ -3,7 +3,7 @@
 - Testing
   - `pnpm build` first: the packages import each other's builds
   - You can skip running the tests locally (to avoid slowing down the other agents on this machine): GitHub CI already runs them (you'll be pinged if CI fails)
-    - `pnpm typecheck` is cheap, though, so consider running it neverthless
+    - `pnpm typecheck` is cheap, though, so consider running it nevertheless
   - To see a flow work in the real dashboard, offline, with a scripted agent: `pnpm demo` (`packages/ui/src/e2e/README.md`)
   - The tests that reach the network run with `OPENAGENT_NETWORK_TESTS=1`
   - No test starts a real coding agent: the node tests find refusing stand-ins for `claude` and `codex` first on PATH (`scripts/test-node.mjs`), so a test gives its own (a `spawn`, a fake driver, a quota source); only the wire tests (`*-wire.test.ts`: Claude Code's questions and steering, Codex's message shapes) run the real one, with `OPENAGENT_NETWORK_TESTS=1`
