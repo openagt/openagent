@@ -92,6 +92,20 @@ export async function peopleLogins(where: { team?: string; gh?: GhRunner } = {})
   return isGithubLogin(login) ? [login] : []
 }
 
+/**
+ * Whose the work is that OpenAgent's account `login` started, nobody asking (a session for an issue
+ * it opened): on a machine shared by a team, the teammate who added the account in Settings ›
+ * Accounts; else this computer's own person, with no `person` to name. None when the team knows
+ * nobody: an account from before Team mode, or of someone no longer on the team.
+ */
+export async function adderOf(login: string, where: { team?: string; picks?: string } = {}): Promise<{ person?: string } | undefined> {
+  const team = await readTeam(where.team ?? teamPath(process.env))
+  if (!team.on) return {}
+  const added = Object.entries(readTeamPicks(where.picks ?? picksPath()).owners).find(([one]) => sameLogin(one, login))?.[1]
+  const adder = added !== undefined ? teammateOf(team, added) : undefined
+  return adder && { person: adder.login }
+}
+
 /** The accounts as `caller` sees them: theirs and the shared ones, each saying whose, and "runs" on the one their sessions use where their profile names none. */
 export function accountsFor(read: GithubAccounts, caller: TeamCaller | undefined, path: string = picksPath()): GithubAccounts {
   if (!caller) return read

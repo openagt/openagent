@@ -69,8 +69,8 @@ export interface TickDeps {
   callerOf?: (login: string, guest: boolean) => Promise<TeamCaller | undefined>
   /** The person a run is for, with their role on the team as it stands now, not as the run's record has it. */
   roleNow?: (caller: TeamCaller) => Promise<TeamCaller>
-  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `task` the one it is started for and `items` what it works on, either of which it is named after, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `caller` the teammate the run is for, when those words are a teammate's. */
-  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
+  /** Start the run's process, detached; resolves once it is spawned. `startedAt` is the start its record keeps, `attached` what the agent is handed with the prompt, `task` the one it is started for and `items` what it works on, either of which it is named after, `branch` the existing branch it works on, `for` what it is for, `row` the command's row, `calledBy` whose words called for it, `startedBy` the same when it is an agent's account, `caller` the teammate the run is for, when those words are a teammate's. */
+  spawn: (run: { id: string; prompt: string; startedAt: string; driver: AgentName; model?: string; effort?: string; publish?: Publish; attached?: string; task?: string; items?: string[]; branch?: string; for?: string; row: string; calledBy?: string; scheduled?: string; startedBy?: string; caller?: TeamCaller; account?: string; gitAccount?: string }) => Promise<void>
   /**
    * Continue an ended run in its own process, with the text it is told and the row that resumes it, and the plugin whose
    * skill gives the row, which it goes on with wherever it is (a run of another project, #2770), for whose words when one
@@ -221,7 +221,8 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // A run a teammate's words started is theirs, whichever agent account they called (#2671's `@suleimansh-agent` of
   // brillout's is brillout's session): on their own Default profile and accounts, its record and its commits theirs.
   // Someone who is none of this OpenAgent's people is the run's guest: theirs, on this computer's Default profile and accounts.
-  const whose = item?.start.by
+  // One an agent's account started, nobody asking (an issue it opened), is whoever's added the account, and its record names the account.
+  const whose = item?.start.agent ? item.start.person : item?.start.by
   const caller = whose !== undefined ? await deps.callerOf?.(whose, item?.start.guest === true).catch(() => undefined) : undefined
   const agent = agentInForce(deps.state, command)
   const own = await deps.picked(agent, caller).catch(() => ({}) as { model?: string; effort?: string })
@@ -265,7 +266,8 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
   // Whom it is for goes on its marker too: a run is recorded where its marker sits, the teammate's folder.
   // A run nobody asked for, neither a person's press nor someone's words, is the scheduler's own: the sidebar shows its clock.
   const unasked = !byHand && item?.start.by === undefined
-  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(caller !== undefined ? { startedFor: caller } : {}), ...(unasked ? { scheduled: command.name } : {}) }
+  const startedBy = item?.start.agent ? item.start.by : undefined
+  const mark: RunnerMark = { host: deps.host, ...publish, ...(item ? { for: item.start.for } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(caller !== undefined ? { startedFor: caller } : {}), ...(unasked ? { scheduled: command.name } : {}), ...(startedBy !== undefined ? { startedBy } : {}) }
   const marked = await deps.writeMarker(markerCard({ id, startedAt: now.toISOString(), prompt, driver: agent, ...(model !== undefined ? { model } : {}), mark }))
   if (!marked.ok) {
     // Whatever of it was written is taken back, so no record says running for a run that never was.
@@ -293,7 +295,7 @@ async function start(deps: TickDeps, command: ScheduledCommand, { now, found }: 
     return { outcome: `another start got there first: run ${first} is for ${item!.start.for}` }
   }
   try {
-    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...tasks, ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(unasked ? { scheduled: command.name } : {}), ...(caller !== undefined ? { caller } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
+    await deps.spawn({ id, prompt, startedAt: now.toISOString(), driver: agent, ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}), ...publish, ...(attached !== undefined ? { attached } : {}), ...tasks, ...(item?.start.branch !== undefined ? { branch: item.start.branch } : {}), ...(item ? { for: item.start.for } : {}), row: command.name, ...(item?.start.by !== undefined ? { calledBy: item.start.by } : {}), ...(unasked ? { scheduled: command.name } : {}), ...(startedBy !== undefined ? { startedBy } : {}), ...(caller !== undefined ? { caller } : {}), ...(item?.start.gitAccount !== undefined ? { gitAccount: item.start.gitAccount } : {}), ...(may.account !== undefined ? { account: may.account } : account !== undefined ? { account } : {}) })
     return { outcome: `started ${id}`, started: { id, at: now.toISOString() } }
   } catch (err) {
     // No record says running for a run that never was.

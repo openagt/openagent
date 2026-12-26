@@ -127,6 +127,9 @@ export interface StartItem {
   gitAccount?: string
   /** Whose words on the git host called for the run, by their username: the run is theirs, and its log says the scheduler started it for them. */
   by?: string
+  /** `by` is one of OpenAgent's accounts, no person: nobody asked for the run, which is `person`'s, else this computer's own person's, and its record says the account started it. */
+  agent?: true
+  person?: string
   /** `by` is none of this OpenAgent's people: the run is theirs as its guest, on this computer's accounts and picks. */
   guest?: true
 }
@@ -147,16 +150,17 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
   }
   if (!Array.isArray(value)) return 'the check printed no list'
   const runs = new Map<string, { texts: string[]; by: (string | undefined)[] }>()
-  const starts = new Map<string, { for: string; texts: string[]; branch?: string; gitAccount?: string; by: (string | undefined)[]; guest: boolean[] }>()
+  const starts = new Map<string, { for: string; texts: string[]; branch?: string; gitAccount?: string; callers: (Pick<StartItem, 'by' | 'agent' | 'person' | 'guest'> | undefined)[] }>()
   for (const item of value) {
     const said = typeof item === 'object' && item !== null ? (item as Record<string, unknown>) : {}
     const field = (key: string): string | undefined => (typeof said[key] === 'string' && said[key].trim() ? said[key].trim() : undefined)
-    const [text, run, what, branch, gitAccount, by] = [field('text'), field('run'), field('for'), field('branch'), field('gitAccount'), field('by')]
+    const [text, run, what, branch, gitAccount, by, person] = [field('text'), field('run'), field('for'), field('branch'), field('gitAccount'), field('by'), field('person')]
     const named = said['branch'] !== undefined
     const as = said['gitAccount'] !== undefined
     const guest = said['guest'] !== undefined
-    if (text === undefined || (run === undefined) === (what === undefined) || (named && (branch === undefined || run !== undefined)) || (as && (gitAccount === undefined || /\s/.test(gitAccount) || run !== undefined)) || (said['by'] !== undefined && (by === undefined || /\s/.test(by))) || (guest && (said['guest'] !== true || by === undefined || run !== undefined)))
-      return 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true beside "for" and "by"'
+    const agent = said['agent'] !== undefined
+    if (text === undefined || (run === undefined) === (what === undefined) || (named && (branch === undefined || run !== undefined)) || (as && (gitAccount === undefined || /\s/.test(gitAccount) || run !== undefined)) || (said['by'] !== undefined && (by === undefined || /\s/.test(by))) || (guest && (said['guest'] !== true || by === undefined || run !== undefined)) || (agent && (said['agent'] !== true || by === undefined || run !== undefined || guest)) || (said['person'] !== undefined && (person === undefined || /\s/.test(person) || !agent)))
+      return 'an item of the list is no { "run": "<id>", "text": "…" } and no { "for": "<what>", "text": "…" }, with "branch" and "gitAccount" (a username) only beside "for", "by" a username beside either, and "guest": true, or "agent": true with "person" (a username), beside "for" and "by"'
     if (run !== undefined) {
       const before = runs.get(run)
       runs.set(run, { texts: [...(before?.texts ?? []), text], by: [...(before?.by ?? []), by] })
@@ -165,16 +169,13 @@ export function eachItems(stdout: string): { resumes: ResumeItem[]; starts: Star
       const key = `${what}\n${gitAccount?.toLowerCase() ?? ''}`
       const before = starts.get(key)
       const on = before?.branch ?? branch
-      starts.set(key, { for: what!, texts: [...(before?.texts ?? []), text], ...(on !== undefined ? { branch: on } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), by: [...(before?.by ?? []), by], guest: [...(before?.guest ?? []), guest] })
+      starts.set(key, { for: what!, texts: [...(before?.texts ?? []), text], ...(on !== undefined ? { branch: on } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), callers: [...(before?.callers ?? []), by !== undefined ? { by, ...(agent ? { agent: true as const } : {}), ...(person !== undefined ? { person } : {}), ...(guest ? { guest: true as const } : {}) } : undefined] })
     }
   }
   return {
     resumes: [...runs].map(([run, { texts, by }]) => ({ run, text: texts.join('\n\n'), ...onePerson(by) })),
     // A new run is its first caller's, when several called for it at once.
-    starts: [...starts.values()].map(({ for: what, texts, branch, gitAccount, by, guest }) => {
-      const first = by.findIndex(one => one !== undefined)
-      return { for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...(first >= 0 ? { by: by[first]!, ...(guest[first] ? { guest: true as const } : {}) } : {}) }
-    }),
+    starts: [...starts.values()].map(({ for: what, texts, branch, gitAccount, callers }) => ({ for: what, text: texts.join('\n\n'), ...(branch !== undefined ? { branch } : {}), ...(gitAccount !== undefined ? { gitAccount } : {}), ...callers.find(one => one !== undefined) })),
   }
 }
 

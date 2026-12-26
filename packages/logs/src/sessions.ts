@@ -25,6 +25,10 @@ export interface SessionRow {
   person?: string
   /** The scheduler's command that started it, nobody asking. */
   scheduled?: string
+  /** The agent's account that started it, no person asking, by its username: a clock goes on the person's picture. */
+  startedBy?: string
+  /** With {@link startedBy}: the name of the person whose it is, as the team knows them. */
+  personName?: string
   cost?: number
   driver?: string
   model?: string
@@ -207,6 +211,7 @@ function rowOf({ session, prs, under }: Omit<Read, 'project'>, here: string): Se
     ...(session.prompt ? { intent: session.prompt.length > INTENT_CHARS ? `${session.prompt.slice(0, INTENT_CHARS)}…` : session.prompt } : {}),
     ...(session.person !== undefined ? { person: session.person } : {}),
     ...(session.scheduled !== undefined ? { scheduled: session.scheduled } : {}),
+    ...(session.startedBy !== undefined ? { startedBy: session.startedBy, ...(session.options?.caller?.name !== undefined ? { personName: session.options.caller.name } : {}) } : {}),
     ...(session.cost !== undefined ? { cost: session.cost } : {}),
     ...(agent !== undefined ? { driver: agent.id } : {}),
     ...(agent?.model !== undefined ? { model: agent.model } : {}),

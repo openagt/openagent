@@ -62,6 +62,9 @@ test('usage errors exit 2 with what was wrong on stderr and nothing on stdout; o
       assert.equal(unasked.code, 2, argv.join(' '))
       assert.match(unasked.err, /--scheduled says, with --row and no --called-by, that nobody asked for a new run/)
     }
+    const byAgent = await run(repo, 'run', 'go on', '--row', 'reply', '--by-agent')
+    assert.equal(byAgent.code, 2)
+    assert.match(byAgent.err, /--by-agent says, with --called-by/)
     const pathed = await run(repo, 'run', 'What does it say?', '--image', '/etc/passwd')
     assert.equal(pathed.code, 2)
     assert.match(pathed.err, /--image names a PNG, JPEG, GIF or WebP image of the image store/)

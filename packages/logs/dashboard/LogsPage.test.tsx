@@ -246,6 +246,12 @@ test("each run says whose it is: their picture where the project's git host know
   expect(vi.mocked(host.people).mock.calls.at(-1)).toEqual(['p1', ['ada@x.dev', 'git@brillout.com']])
 })
 
+test("a run an agent's account started shows its person with a small clock, and says both", () => {
+  render(inShell(ofAlpha(run('r1', 1000, { title: 'Its issue', person: '1005638+brillout@users.noreply.github.com', personName: 'Rom', startedBy: 'brillout-agent' }), run('r2', 2000, { title: 'Hers', person: 'ada@x.dev' }))))
+  expect(within(row('Its issue')).getByRole('img', { name: 'Rom · started by brillout-agent' }).hasAttribute('data-clocked')).toBe(true)
+  expect(row('Hers').querySelector('[data-clocked]')).toBeNull()
+})
+
 test('a run whose work never left this computer says what it needs as what waits on its run says it, and how much', () => {
   const runs = [run('r1', 3000, { title: 'Committed a login page' }), run('r2', 2000, { title: 'Left files' }), run('r3', 1000, { title: 'Pushed' })]
   render(inShell(ofAlpha(...runs), { waiting: [needs('r1', 'Needs push', '1 commit', 'branch'), needs('r2', 'Needs commit', '2 files', 'changes')] }))
