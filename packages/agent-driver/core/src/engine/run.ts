@@ -4,7 +4,7 @@ import { findRun, readDiary } from '../record-store.js'
 import { type RunCard, type RunStatus } from '../record.js'
 import { runProcess, withLeg, type Leg, type RunDeps } from './leg.js'
 import { earlierPrs, isPublish, lasting, markOptions, markerCard, NO_PUBLISH, projectFolders, runnerMark, type Publish, type RunnerMark } from './records.js'
-import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachmentsOf, promptLines, takeInbox, type AgentPick } from '../inbox.js'
+import { appendInbox, attachments, givenAccount, givenAgent, givenContext, givenRepos, attachmentsOf, promptLines, takeInbox, type AgentPick } from '../inbox.js'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { waitingPath, withRunLock } from './run-lock.js'
 import { askName, isBareCommand, type AskedName } from './title.js'
@@ -235,6 +235,8 @@ export interface ResumeOptions extends RunDeps, OnProfile {
   model?: string
   /** How hard the model may think from this leg on (`run --resume --effort`); the record's own when absent, or the model's default when a model is given. */
   effort?: string
+  /** The coding agent's account the session goes on on from this leg's first prompt, by its name, where it may use it; the one it was on when absent. */
+  account?: string
   /** The repos the message gives the session, by their folders: named beside the ones its record names, and copied as its modules start the leg. */
   repos?: string[]
   /** How much conversation the session holds from here on, as the message gives it (the session box's Context); the one its record keeps when absent. */
@@ -269,6 +271,12 @@ function contextOf(line: PromptLine): Pick<ResumeOptions, 'context'> {
 /** The model and the effort a line gives the session from it on, as a resume is given them. */
 function agentOf(line: PromptLine): Pick<ResumeOptions, 'model' | 'effort'> {
   return givenAgent(line) ?? {}
+}
+
+/** The coding agent's account a line moves the session to, as a resume is given it. */
+function accountOf(line: PromptLine): Pick<ResumeOptions, 'account'> {
+  const account = givenAccount(line)
+  return account !== undefined ? { account } : {}
 }
 
 /** The level a line takes the run to from it on, as a resume is given it. */
@@ -315,7 +323,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
       if (waiting === undefined) return { id: opts.id, status: card.status as RunOutcome['status'], checkout: { reclaimed: false, reason: 'nothing waited for it' } }
       const [first, ...rest] = waiting
       queued = rest
-      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...publishOf(first), ...byField(first.by) }
+      opts = { ...opts, ...(first.kind === 'answer' ? { answer: first.answer } : { text: first.text, ...attachmentsOf(first), ...(givenRepos(first).length > 0 ? { repos: givenRepos(first) } : {}) }), ...contextOf(first), ...agentOf(first), ...accountOf(first), ...publishOf(first), ...byField(first.by) }
     }
 
     // A resume its scheduler's row asks for is the scheduler's.
@@ -359,6 +367,7 @@ export async function resumeRun(repo: string, opts: ResumeOptions): Promise<RunO
         ...(model !== undefined ? { model } : {}),
         ...(effort !== undefined ? { effort } : {}),
         ...(pick !== undefined ? { pick } : {}),
+        ...(opts.account !== undefined ? { account: opts.account } : {}),
         prompt,
         ...byField(opts.by),
         ...(queued.length > 0 ? { queued } : {}),

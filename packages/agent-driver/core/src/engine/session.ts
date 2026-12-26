@@ -1,6 +1,6 @@
 import { AgentExitError } from '../cli-session.js'
 import { ConversationGoneError } from '../gone.js'
-import { appendInbox, attachments, givenAgent, givenContext, givenRepos, attachmentsOf, pickedFrom, promptLines, promptOf, takeInbox, type AgentPick } from '../inbox.js'
+import { appendInbox, attachments, givenAccount, givenAgent, givenContext, givenRepos, attachmentsOf, pickedFrom, promptLines, promptOf, takeInbox, type AgentPick } from '../inbox.js'
 import { waitingPath } from './run-lock.js'
 import { capWords, contextCapOf, type ContextPick, type DriverModel, type RunRepos, type SessionRepo } from '@openagt/hooks'
 import { errorMessage } from '../error-message.js'
@@ -166,6 +166,8 @@ interface Queued {
   context?: ContextPick
   /** The model and the effort its message gives the session from it on. */
   agent?: AgentPick
+  /** The coding agent's account its message moves the session to, by its name. */
+  account?: string
   /** The images it goes with, by their names in the image store. */
   images?: string[]
   /** The files it goes with, by their names in the file store. */
@@ -185,6 +187,7 @@ function queued(line: PromptLine): Queued {
     ...(givenRepos(line).length > 0 ? { repos: givenRepos(line) } : {}),
     ...(givenContext(line) !== undefined ? { context: givenContext(line)! } : {}),
     ...(givenAgent(line) !== undefined ? { agent: givenAgent(line)! } : {}),
+    ...(givenAccount(line) !== undefined ? { account: givenAccount(line)! } : {}),
     ...attachmentsOf(line),
     ...byField(line.by),
   }
@@ -230,19 +233,23 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
   const level = publishLevel(leg, driverSession, copies, repos, told)
   const context = sessionContext(leg, driverSession)
   const agent = sessionAgent(leg, driverSession)
-  // A line the driver takes from the inbox: what it changes of the level and the repos, then of the Context, the model and the effort, and the ones in force from it on.
+  // A line the driver takes from the inbox: what it changes of the level and the repos, then of the Context, the model and the effort, and the ones in force from it on;
+  // the account it picks goes with it alone, as the session stays on the account its turn takes.
   const onInboxLine = async (line: PromptLine, sent: DriverPromptOptions): Promise<DriverPromptOptions> => {
-    const said = await level.onInboxLine(line, sent)
+    const { account: _account, ...before } = sent
+    const said = await level.onInboxLine(line, before)
     await context.take(givenContext(line))
     await agent.take(givenAgent(line))
-    return agent.on(context.capped(said))
+    return { ...agent.on(context.capped(said)), ...accountOf(givenAccount(line)) }
   }
+  // A message read while the turn runs that picks another model, effort or account ends it, and goes as the next prompt.
+  const ownTurn = (line: Extract<PromptLine, { kind: 'message' }>): boolean => agent.changes(line) || movesAccount(line, driverSession)
   const unwatch = repos.watch()
   try {
     // The prompts this process owes the agent: the run's own, then the lines that reached the
     // inbox after the last turn took it but while the card still said running. Whoever wrote
     // them was told the run has them, so this process sends them before it lets the run go.
-    let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...(leg.pick !== undefined ? { agent: leg.pick } : {}), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
+    let queue: Queued[] = [{ prompt: leg.prompt, ...attachments(leg), ...(leg.pick !== undefined ? { agent: leg.pick } : {}), ...accountOf(leg.account), ...byField(leg.by) }, ...(leg.queued ?? []).map(queued)]
     // A continued run whose agent never took a prompt had no conversation: it begins one, as a fresh run does.
     let resume = continued && (resumeSessionId !== undefined || (leg.earlier?.diary.some(line => line.kind === 'start') ?? false))
     // A continued run whose record names no conversation it had has none to go on with: it starts afresh.
@@ -263,7 +270,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       // How many of the queue's prompts were sent: a pause keeps the ones after them for when the run goes on.
       let sentCount = 0
       try {
-        for (const [i, { prompt, publish, images, files, repos: given, context: pick, agent: picked, by }] of queue.entries()) {
+        for (const [i, { prompt, publish, images, files, repos: given, context: pick, agent: picked, account, by }] of queue.entries()) {
           // Stopped between two prompts: the rest are not sent.
           if (stopped.aborted) break
           sentCount = i + 1
@@ -287,8 +294,8 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
             return { ...(handed.length > 0 ? { attached: handed } : {}), ...found, ...level.added() }
           }
           const base = agent.on(context.capped({
-            // A message read while the turn runs that picks another model or effort ends it, and goes as the next prompt.
-            ...(last ? { inbox, onInboxLine, ownTurn: agent.changes } : {}),
+            ...(last ? { inbox, onInboxLine, ownTurn } : {}),
+            ...accountOf(account),
             ...(resume ? { resume: true } : {}),
             ...(images !== undefined ? { images } : {}),
             ...(files !== undefined ? { files } : {}),
@@ -512,6 +519,21 @@ function sessionContext(leg: Leg, session: DriverSession | undefined): { take(pi
       return cap !== undefined ? { ...rest, contextCap: cap } : rest
     },
   }
+}
+
+/** The account a prompt picks, as its options name it. */
+function accountOf(account: string | undefined): { account?: string } {
+  return account !== undefined ? { account } : {}
+}
+
+/**
+ * Whether a message moves the session to another account than the one its record says it is on:
+ * the turn under way keeps its account to its end, as a turn's process is logged in to one. Where
+ * the record says none yet, any account picked is another.
+ */
+function movesAccount(line: PromptLine, session: DriverSession | undefined): boolean {
+  const account = givenAccount(line)
+  return account !== undefined && account !== session?.log?.card.account
 }
 
 /**

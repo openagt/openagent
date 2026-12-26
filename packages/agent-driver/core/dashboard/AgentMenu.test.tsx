@@ -505,6 +505,28 @@ describe('the control under the message box', () => {
     expect(screen.getByText('Ada').closest('[data-setup-line]')?.textContent).toMatch(/Ada·22%/)
   })
 
+  test("in a session its account is a pick among its agent's (#3017): the one its record says lit; another goes with the next message, and says so; one at its limit, or refused, says it, and can be picked", async () => {
+    const hour = 60 * 60_000
+    const { host } = hostFor({ list: { ...LISTED, claude: [LISTED.claude[0], { ...LISTED.claude[1], limitedUntil: Date.now() + hour }, { name: 'Rom', own: false, limitedUntil: Date.now() + 5 * hour, refused: 'Your plan has ended' }] } })
+    const seen = vi.fn()
+    const say = vi.fn()
+    const start: RunOptions = { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'This computer' } }
+    renderWithHost(<Box box="session" codingAccount="This computer" seen={seen} say={say} start={start} />, host)
+    await waitFor(() => expect(pickedIn('Account')).toBe('Ada 22%'))
+    expect(within(segments('Account')).getAllByRole('radio').map(radio => radio.textContent)).toEqual(['Ada 22%', 'Dani limited', 'Rom refused'])
+    expect(screen.queryByText('From your next message on')).toBeNull()
+    // No account is added from a session: that is the launcher's.
+    expect(screen.queryByRole('link', { name: 'Add account' })).toBeNull()
+    fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Dani/ }))
+    expect(seen).toHaveBeenLastCalledWith({ 'agent-driver': { ...start['agent-driver'], account: 'Dani' } })
+    await waitFor(() => expect(pickedIn('Account')).toBe('Dani limited'))
+    expect(screen.getAllByText('From your next message on')).toHaveLength(1)
+    expect(say.mock.lastCall?.[0]?.words).toContain('Account: Dani, limited')
+    // The one it is on, picked again, is no change.
+    fireEvent.click(within(segments('Account')).getByRole('radio', { name: /Ada/ }))
+    await waitFor(() => expect(screen.queryByText('From your next message on')).toBeNull())
+  })
+
   test("a session whose account is not on this computer's list says it without how full it is", async () => {
     const { host } = hostFor()
     const say = vi.fn()

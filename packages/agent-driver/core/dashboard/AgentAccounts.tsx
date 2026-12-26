@@ -37,12 +37,32 @@ export function fullWords(windows: readonly AccountWindow[], now: number): strin
  * full it is, the one the session starts on lit (the first with room, as the launcher's line names
  * it). After them a press that asks the agent again, now, whether an account said limited still is
  * (a limit can go before its time: a bigger plan), turning while it asks, and, in the
- * launcher, one that adds an account in Settings › Accounts.
+ * launcher, one that adds an account in Settings › Accounts. In a started session, the account it
+ * is on is lit, and another picked goes with its next message.
  */
-export function AgentAccountsRow({ view, busy, onPick, add, onRecheck }: { view: AccountsView; busy: boolean; onPick: (account: string) => void; /** Add account: a link where it goes. */ add?: { href: string; onGo: () => void }; onRecheck: () => Promise<void> }) {
+export function AgentAccountsRow({
+  view,
+  value,
+  busy,
+  note,
+  onPick,
+  add,
+  onRecheck,
+}: {
+  view: AccountsView
+  /** The account lit, by its name: a started session's, whatever a limit says of it. Unsaid, the one a session starts on. */
+  value?: string | undefined
+  busy: boolean
+  /** Said beside the row's label: "From your next message on", for a session's pick. */
+  note?: string
+  onPick: (account: string) => void
+  /** Add account: a link where it goes. */
+  add?: { href: string; onGo: () => void }
+  onRecheck: () => Promise<void>
+}) {
   const [checking, setChecking] = useState(false)
   const menu = useBoxMenu()
-  const taken = takenAccount(view)
+  const lit = value ?? takenAccount(view)?.id
   const recheck = (): void => {
     if (checking) return
     setChecking(true)
@@ -51,13 +71,13 @@ export function AgentAccountsRow({ view, busy, onPick, add, onRecheck }: { view:
       .finally(() => setChecking(false))
   }
   return (
-    <SetupRow icon={<UserRound aria-hidden />} label="Account">
+    <SetupRow icon={<UserRound aria-hidden />} label="Account" {...(note !== undefined ? { note } : {})}>
       {/* The presses stay beside the accounts: where the row is narrow, the accounts wrap among themselves, as the Model row's do. */}
       <span className="flex min-w-0 items-center gap-1.5">
         <Segmented
           size="sm"
           label="Account"
-          value={taken?.id ?? null}
+          value={lit ?? null}
           disabled={busy}
           className="min-w-0"
           options={runAccounts(view).map(account => {

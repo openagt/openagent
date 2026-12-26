@@ -172,7 +172,7 @@ export function longest(account: AccountRow): AccountWindow | undefined {
   return account.windows[account.windows.length - 1]
 }
 
-/** How full an account is, by its longest window: in words ("16%", or "limited" while a limit keeps it out), and as a share, 0-100, for a ring; neither before anything said it. */
+/** How full an account is, by its longest window: in words ("16%", or "limited" while a limit keeps it out, "refused" while its agent's refusal does), and as a share, 0-100, for a ring; neither before anything said it. */
 export interface AccountUse {
   percent: string | undefined
   share: number | undefined
@@ -181,7 +181,7 @@ export interface AccountUse {
 /** How full `account` is, as the menu and the box's menu button say it. */
 export function accountUse(account: AccountRow): AccountUse {
   const window = longest(account)
-  if (account.state === 'limited') return { percent: 'limited', share: 100 }
+  if (account.state === 'limited') return { percent: account.refused !== undefined ? 'refused' : 'limited', share: 100 }
   return window !== undefined ? { percent: `${Math.round(window.percent)}%`, share: window.percent } : { percent: undefined, share: undefined }
 }
 
