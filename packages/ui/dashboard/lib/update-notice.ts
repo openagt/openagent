@@ -46,7 +46,7 @@ export interface UpdateNotice {
   see: () => void
   /** The modules' updates of what is on this computer (a coding agent's newer version): each a note that is an `update`, its `fix` the Settings entry it is pressed in. */
   others: readonly Attention[]
-  /** What OpenAgent runs, as a person names it: a release's version, a commit by its place under main (`main~3`), else its short hash. */
+  /** What OpenAgent runs, as a person names it: a release's version, a commit's short hash and its place under main: `e3ef5ac (main~3)`. */
   version?: string
   /** An update of OpenAgent does not run yet: out, being made ready, or failed to be. */
   behind?: true
@@ -149,7 +149,7 @@ export function useUpdateNoticeOf(down: boolean, modules: Pick<MountedModules, '
   const unseen = !updating && commit !== undefined && seen !== null && seen !== commit
   const updatedUnder = !updating && !unseen && outdated
   const out = updating || !update ? undefined : outWords(update)
-  const version = update ? (update.name ?? shortId(update.running)) : undefined
+  const version = update ? `${shortId(update.running)}${update.name !== undefined ? ` (${update.name})` : ''}` : undefined
   const behind = update ? 'to' in update.state : false
   const modulesUpToDate = useModulesUpToDate(modules, services, others)
   const upToDate = step === 'current' && modulesUpToDate && others.length === 0

@@ -24,6 +24,8 @@ export interface UpdateChange {
   at?: string
   /** Where it is read: its pull request, else its commit. */
   url?: string
+  /** The commit's own page on GitHub; none for a release. */
+  commitUrl?: string
 }
 
 /** The newest update out: `to`, `behind` updates past what runs; none past it is 0. */
@@ -75,10 +77,15 @@ export function short(id: string): string {
 /** The pull request a squash merge's title names last: "Fix it (#2630) (#2632)" is #2632's. */
 const PULL = /\(#(\d+)\)\s*$/
 
-/** The page of the commit `hash` of the GitHub repository at `repo` (`https://github.com/o/r`), or its pull request when its title names one. */
+/** The page of the commit `hash` of the GitHub repository at `repo` (`https://github.com/o/r`). */
+export function commitUrl(repo: string, hash: string): string {
+  return `${repo}/commit/${hash}`
+}
+
+/** Where the commit `hash` of the GitHub repository at `repo` is read: its pull request when its title names one, else its page. */
 export function changeUrl(repo: string, hash: string, title: string): string {
   const pull = PULL.exec(title)?.[1]
-  return pull !== undefined ? `${repo}/pull/${pull}` : `${repo}/commit/${hash}`
+  return pull !== undefined ? `${repo}/pull/${pull}` : commitUrl(repo, hash)
 }
 
 /** Run a command in `cwd`, its output appended to `log`; rejects when it fails. */
