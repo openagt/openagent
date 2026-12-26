@@ -1,8 +1,7 @@
 import { execFile } from 'node:child_process'
 import { basename, dirname, join, resolve } from 'node:path'
 import { nodeDataFiles, dataDir, writeData, type DataFiles, type DataWrite } from '@openagt/local-data'
-import { nodeGitRunner } from '@openagt/git-branches'
-import { addressOfRemote, noreplyEmail, repositoryAddress, sessionsHome, teamCallerOf, sessionsHomeOf, dataScopeAt, type GitRunner, type TeamCaller } from '@openagt/hooks'
+import { addressOfRemote, noreplyEmail, readGit, repositoryAddress, sessionsHome, teamCallerOf, sessionsHomeOf, dataScopeAt, type GitRunner, type TeamCaller } from '@openagt/hooks'
 import {
   COPIES_DIR,
   RUNS_DIR,
@@ -60,7 +59,7 @@ export function resolveRecordDeps(deps: RecordDeps): RecordFiles & { funnel: Rec
     remove: deps.remove ?? fs.remove,
     list: deps.list ?? fs.list,
     funnel: deps.funnel ?? recordFunnel,
-    git: deps.git ?? nodeGitRunner(),
+    git: deps.git ?? readGit,
   }
 }
 
@@ -70,7 +69,7 @@ function runsDir(data: string): string {
 }
 
 /** The project's runs directory, from anywhere in the project's clone. */
-export async function runsPath(root: string, git: GitRunner = nodeGitRunner()): Promise<string> {
+export async function runsPath(root: string, git: GitRunner = readGit): Promise<string> {
   return runsDir(await dataDir(await dataScopeAt(root, git)))
 }
 

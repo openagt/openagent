@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { FakeDriver, type FakeDriverSession } from '../fake.js'
 import { findRun } from '../record-store.js'
 import { accountsPath, addAccount } from '../accounts/accounts.js'
-import { CALLER_ENV, callerFromEnv, teamPath, type TeamCaller, PROFILES, RunOrder, settingsIn, type DistributionEntry, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
+import { CALLER_ENV, callerFromEnv, DISTRIBUTION_ENV, teamPath, type TeamCaller, PROFILES, RunOrder, settingsIn, type DistributionEntry, type RunContext, type RunAgent, type RunOptions, type AccountRotation, type Driver, type DriverTurn } from '@openagt/hooks'
 import { localStore } from '@openagt/local-data'
 import { markerCard, runnerMark, writeMarker } from './records.js'
 import { runCommand } from './run.js'
@@ -427,12 +427,15 @@ test("a start whose command line the run refuses is refused at once, in the star
 
 test("a start whose run's process ended before it took the run is refused with what the process said; it is no run", async () => {
   const repo = await testRepo()
+  const handed = process.env[DISTRIBUTION_ENV]
   try {
+    delete process.env[DISTRIBUTION_ENV]
     // A line every run takes, in a process handed no distribution: the real agent-runner refuses it as it reads it.
     await assert.rejects(startRun(repo, { id: 'r1', prompt: '/reply', for: 'https://github.com/o/r/issues/58', row: 'reply', calledBy: 'rom', mark: true }, { pollMs: 20 }), /the run's process ended before it took the run: no distribution was handed down to this process/)
     assert.equal(await findRun(repo, 'r1'), undefined)
     assert.equal(await lockHolder(repo, 'r1', isPidAlive), undefined)
   } finally {
+    process.env[DISTRIBUTION_ENV] = handed
     await removeRepo(repo)
   }
 })

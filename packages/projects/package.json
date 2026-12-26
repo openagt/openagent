@@ -1,7 +1,7 @@
 {
   "name": "@openagt/projects",
   "version": "0.0.1",
-  "description": "The projects of OpenAgent: the list of projects on this computer, a project added by its folder, by its repository's address (cloned) or from the folder the openagent command was typed in, and removed with what each module kept for it; the project picker with the repos on this computer, Settings › Repos' folders, and the run's step that tells the agent where its repos are.",
+  "description": "The projects of OpenAgent: the list of projects on this computer, a project added by its folder, by its repository's address (cloned) or from the folder the openagent command was typed in, and removed with what each module kept for it; the project picker with the repos on this computer, Settings › Repos' folders, the notice of a disk almost full, and the run's step that tells the agent where its repos are.",
   "license": "MIT",
   "repository": {
     "type": "git",

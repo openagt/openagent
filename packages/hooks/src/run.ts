@@ -152,12 +152,32 @@ export interface GitBranchesOptions {
    * project works, beside the checkout of a run in a project. `base` is the branch of its origin a
    * copy starts from, by its name; origin's default branch when none is named.
    */
-  repos?: { name: string; from: string; base?: string }[]
+  repos?: SessionRepo[]
   /**
    * The person's projects the session may bring in itself, each by its name and folder (Auto): its
    * agent is told their names, and its `add` command copies one into the session's folder.
    */
-  projects?: { name: string; dir: string }[]
+  projects?: SessionProject[]
+}
+
+/**
+ * A repo a session has as context: the folder it is copied from, the name of its copy in the
+ * session's folder, and the branch of origin's its copy starts from, by its name; origin's default
+ * branch when none is named.
+ */
+export interface SessionRepo {
+  name: string
+  from: string
+  base?: string
+}
+
+/**
+ * A project the person has, which a session may bring in itself (Auto): its name, as the person
+ * knows it, and its folder on this computer.
+ */
+export interface SessionProject {
+  name: string
+  dir: string
 }
 
 /** skills' slice: which of the project's own skills the run gets, and which of the skills installed on the computer. The modules' skills are their plugins' to switch (`PluginsOptions`). */
@@ -231,6 +251,9 @@ export interface ProjectsFacts {
   beside?: string[]
 }
 
+/** How a run's folder went once nothing works in it: reclaimed, with the branches that went with it, or kept and why. */
+export type Reclaimed = { reclaimed: true; deleted?: string[] } | { reclaimed: false; reason: string }
+
 /** git-branches' facts: the run's branch and where its own work begins on it, and how its checkout went. */
 export interface GitBranchesFacts {
   /** The branch the run's work is on: the one its checkout was made on, then the one the agent left it on. None for a folder with no branch. */
@@ -241,8 +264,8 @@ export interface GitBranchesFacts {
   landed?: string
   /** The run's branch was gone everywhere, and was made again for this resume from where its base is now. */
   again?: true
-  /** How the run's checkout went once the run ended: reclaimed, with the branches that went with it, or kept and why. */
-  reclaimed?: { reclaimed: true; deleted?: string[] } | { reclaimed: false; reason: string }
+  /** How the run's checkout went once the run ended. */
+  reclaimed?: Reclaimed
   /**
    * The copies of the run's repos (`GitBranchesOptions.repos`) made for this start of a run in a
    * project, beside its checkout: the folder they are in, the branch each is on, and the repos
@@ -250,7 +273,9 @@ export interface GitBranchesFacts {
    */
   copies?: { folder: string; branch: string; made: { name: string; from: string }[] }
   /** Every repo the session has a copy of, where its project adds some beside the ones its options name: what its record keeps. */
-  repos?: { name: string; from: string; base?: string }[]
+  repos?: SessionRepo[]
+  /** The agent may bring in projects of the person's itself (`GitBranchesOptions.projects`): it was handed their names and folders. */
+  bringsIn?: true
   /**
    * The work the person discarded, by the last commit of each branch it was on (the run's own, a
    * copy's): it no longer waits on them. The branch and its commits stay, and a commit made on it
@@ -450,6 +475,73 @@ export interface SkillArgs {
 
 /** A module's skills for a run: none where they do not apply (github's on a project that is not on GitHub). */
 export type RunSkills = (args: SkillArgs) => RunSkill[] | Promise<RunSkill[]>
+
+/** A run's own folder, while it has one: where its live record is, and its work too unless it works in the project's own. */
+export interface RunFolder {
+  /** The run's id. */
+  id: string
+  /** The folder, an absolute path. */
+  path: string
+  /** The branch it has out now, for one that has branches. */
+  branch?: string
+  /** The folder the run's work is in: this one, or the project's own for a run that works there. None where no work can be left, as in what stayed of a folder half removed. */
+  work?: string
+}
+
+/** What the module that keeps the runs' folders is told of a run it may reclaim the folder of. */
+export interface ReclaimedRun {
+  /** Its record says how it ended. */
+  recorded: boolean
+  /** It had a message lately: a folder that holds no work is kept for its next one, with what it installed and built. */
+  lately: boolean
+  /** The commit its own branch was made at, when its record names one ({@link GitBranchesFacts.baseCommit}). */
+  baseCommit?: string
+  /** Whether the pull request of `branch` was merged with `tip` as the branch's last commit, asked of its git host. */
+  merged(branch: string, tip: string): Promise<boolean>
+}
+
+/**
+ * The runs' own folders (`run.folder`), as the module that makes them keeps them: a step of its own
+ * makes a run's (`RunOrder.WORKSPACE`), and this finds it again and lets it go, in any process.
+ * `place` is where runs are started: a project's folder, or the sessions home for the sessions with
+ * no project. Without such a module, a run works in its place, and its host keeps its live record.
+ */
+export interface RunFolders {
+  /** The place `folder` is in, from a run's own folder in it too: where a command started there finds its runs. Rejects outside every place. */
+  placeOf(folder: string): Promise<string>
+  /** The run's folder while it is there. */
+  find(place: string, id: string): Promise<RunFolder | undefined>
+  /** Every run's folder in `place` that is there now. */
+  list(place: string): Promise<RunFolder[]>
+  /** The run is deleted: its folder goes, whatever it holds. Throws, in words for the person, where it is left alone. */
+  remove(place: string, id: string): Promise<void>
+  /** Nothing of the run works any more, and it ended for good: its folder goes, unless it holds something still needed. */
+  reclaim(place: string, id: string, run: ReclaimedRun): Promise<Reclaimed>
+}
+
+/** A run with repos beside its project, as the module that copies them is asked about it: its id, and the repos it has. */
+export interface RunWithRepos {
+  id: string
+  repos: readonly SessionRepo[]
+}
+
+/**
+ * The repos a session has beside its project (`run.repos`), as the module that copies them into it
+ * keeps them. The ones a run starts with are that module's step's to copy; these are given to a run
+ * already started. A repo the run has is not given again.
+ */
+export interface RunRepos {
+  /** The repos in `folders`, as a run's options name them, beside the ones `run` has: the new ones alone, none copied. Throws, saying which, for a folder that is no repository. */
+  named(folders: readonly string[], run?: RunWithRepos): Promise<SessionRepo[]>
+  /** Copy the repos in `folders` into the session: the ones it has now, and what its agent is told of the copies made. */
+  add(run: RunWithRepos, folders: readonly string[]): Promise<{ repos: SessionRepo[]; told?: string }>
+  /** The repos its agent brought in itself, which `run` does not name yet. */
+  found(run: RunWithRepos): Promise<SessionRepo[]>
+  /** The folder of its copy named `name`. */
+  folderOf(id: string, name: string): string
+  /** Call `changed` when its agent may have brought one in, until the answer is called. */
+  watch(id: string, changed: () => void): () => void
+}
 
 /** Starting a run, as a host is asked it. */
 export interface RunRequest {

@@ -6,7 +6,7 @@ import type { IssueAssignedAgents } from './issue.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestMerged } from './pull-request.js'
 import type { RunAgent } from './agent.js'
-import type { RunHost, RunSkills, RunStep } from './run.js'
+import type { RunFolders, RunHost, RunRepos, RunSkills, RunStep } from './run.js'
 import type { SettingScope } from './settings.js'
 
 /** The hooks a module's Node part fills, by name. */
@@ -19,6 +19,10 @@ export interface NodeHooks {
   'run.host'?: readonly RunHost[]
   /** Its skills for a run. */
   'run.skills'?: RunSkills
+  /** The runs' own folders, found and let go, where it is the one that makes them. */
+  'run.folder'?: RunFolders
+  /** The repos a session has beside its project, where it is the one that copies them. */
+  'run.repos'?: RunRepos
   /** Its accounts, used outside a run. */
   'account.access'?: AccountAccess
   /** Its part in the app's life. */
@@ -41,7 +45,7 @@ export interface NodeHooks {
 
 export type HookName = keyof NodeHooks
 
-export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
+export const HOOK_NAMES: readonly HookName[] = ['run.step', 'run.agent', 'run.host', 'run.skills', 'run.folder', 'run.repos', 'account.access', 'app.lifecycle', 'app.attention', 'app.route', 'automation.limit', 'issue.assignedAgents', 'pullRequest.merged', 'cli.command', 'app.uninstall']
 
 /**
  * What makes a module a plugin: an Enabled row, a setting kept per person, per computer or per

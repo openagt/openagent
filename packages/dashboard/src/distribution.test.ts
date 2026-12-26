@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHandedDown, packageDirOf } from '@openagt/hooks'
+import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHandedDown, packageDirOf, RunOrder } from '@openagt/hooks'
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
@@ -45,6 +45,15 @@ test("the distribution's modules load from its own install, and this computer's 
   assert.equal(modules!.find(entry => entry.module.name === 'usage-limit')?.module.plugin?.scope, 'computer', 'usage-limit is kept per computer: one line for every account of this computer')
   assert.equal(modules!.find(entry => entry.module.name === 'designs')?.module.plugin?.scope, 'project', 'designs is kept per project, as tickets is')
   assert.deepEqual((await createHooks(modules!).hosts()).map(host => host.id), [LOCAL_HOST])
+})
+
+test("a session gets its checkout: the distribution has a step that makes it, and a module that keeps it (`run.folder`) and the copies of repos beside it (`run.repos`)", async () => {
+  // agent-driver works without any: a session then edits the project's own folder, which nothing else would say went wrong.
+  const hooks = createHooks((await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION }))!)
+  const branches = hooks.module('git-branches')!.hooks
+  assert.ok(branches['run.step']?.some(step => step.name === 'make the checkout' && step.order < RunOrder.RUN))
+  assert.equal(await hooks.folders(), branches['run.folder'])
+  assert.equal(await hooks.repos(), branches['run.repos'])
 })
 
 test('every package the distribution lists is one of its own dependencies, installed beside it', async () => {

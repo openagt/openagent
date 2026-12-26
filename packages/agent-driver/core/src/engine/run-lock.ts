@@ -1,6 +1,5 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { excludeFromGit } from '@openagt/git-branches'
 import { RUNNER_DIR, RUNS_DIR } from './names.js'
 
 /**
@@ -66,6 +65,16 @@ export async function runsAlive(repo: string, isAlive: (pid: number) => boolean 
   return held.flat()
 }
 
+/** What the tool's directory holds to be hidden from git, all of it: a `.gitignore` of this. */
+export const HIDDEN = '*\n'
+
+/** Keep the tool's directory in `repo` out of git, so it never dirties the tree. A `.gitignore` already there is kept as it is. */
+export async function hideRunnerDir(repo: string): Promise<void> {
+  await writeFile(join(repo, RUNNER_DIR, '.gitignore'), HIDDEN, { flag: 'wx' }).catch((err: NodeJS.ErrnoException) => {
+    if (err.code !== 'EEXIST') throw err
+  })
+}
+
 /** Take the run's lock for `pid`, waiting while another live process holds it. A lock already naming `pid` is its own. */
 export async function acquireRunLock(
   repo: string,
@@ -74,8 +83,7 @@ export async function acquireRunLock(
 ): Promise<void> {
   const path = runLockPath(repo, id)
   await mkdir(dirname(path), { recursive: true })
-  // Hidden from git: the tool's directory must not dirty the tree.
-  await excludeFromGit(repo, `/${RUNNER_DIR}`).catch(() => {})
+  await hideRunnerDir(repo).catch(() => {})
   for (;;) {
     try {
       await writeFile(path, `${opts.pid}\n`, { flag: 'wx' })

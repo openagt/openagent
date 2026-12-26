@@ -60,12 +60,13 @@ export {
 } from './agent.js'
 export { saidCall, type AgentCalls, type CallFamily, type CallKind, type CallWords, type SaidCall } from './calls.js'
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'
+export { projectId } from './project-id.js'
 export { sessionsHome, sessionsHomeOf } from './sessions-home.js'
 export { CALLER_ENV, callerEnv, callerFromEnv, callerNow, readCallersWith, guestOf, noreplyEmail, anyOwner, inTurnFor, ownedFor, ownsIt, whoseIs, sameLogin, teamCallerOf, type TeamCaller } from './team.js'
 export { byField, byOf, byWords, isOpenAgent, personOf, sameBy, updatedCommitsOf, type By, type OpenAgentDid, type Person, type UpdatedCommits } from './by.js'
 export { TEAM_FILE, mayEnter, ownersOf, readTeam, teamPath, teammateOf, withRoleNow, type Team, type TeamMember, type TeamPerson, type TeamSession } from './team-file.js'
 export { projectLabels } from './project-labels.js'
-export { originUrl, projectNameOf, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
+export { originUrl, projectNameOf, readGit, remoteNames, repositoryAddress, repositorySpelling, type GitRunner } from './origin.js'
 export { IMAGE_FILE_MAX_BYTES, imageDataUrl, imageFileType } from './image-file.js'
 export { gitFoldersOf, keptGit, refFiles, repositoryStamp, type GitFolders } from './git-kept.js'
 export { addressOfRemote, remoteHostOf, spellingOfRemote, typedRepository, type TypedRepository } from './repository-address.js'
@@ -122,6 +123,14 @@ export {
   type RunsWanted,
   type RunAct,
   type RunHost,
+  type RunFolder,
+  type RunFolders,
+  type ReclaimedRun,
+  type Reclaimed,
+  type RunRepos,
+  type RunWithRepos,
+  type SessionRepo,
+  type SessionProject,
   LOCAL_HOST,
 } from './run.js'
 export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy, QuestionAnswered } from './run-event.js'

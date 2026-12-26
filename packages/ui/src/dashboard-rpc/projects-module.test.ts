@@ -80,7 +80,8 @@ async function usedProject(folder: string): Promise<void> {
   await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
   await writeFile(join(folder, '.agent-runner', 'runs', 'r1.stderr'), 'a warning\n')
   // Hidden from git, as the tools hide their own.
-  for (const rule of ['/.agent-runner', '/.branches']) await excludeFromGit(folder, rule)
+  await writeFile(join(folder, '.agent-runner', '.gitignore'), '*\n')
+  await excludeFromGit(folder, '/.branches')
 }
 
 test('removing a project with its files: OpenAgent\'s own go, each named; the person\'s files, commits, a branch with work and the remote stay', async () => {

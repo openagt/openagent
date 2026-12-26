@@ -4,11 +4,12 @@ import { findRun } from '../record-store.js'
 import { logDiaryFile } from '../session-log.js'
 import { takeInbox } from '../inbox.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
-import { errorMessage, projectsOf, sessionFolder, liftSkillRules, skillLink } from '@openagt/git-branches'
-import { sessionsHome, defineModule, RunOrder, type AppContext, type ProjectCleanup, type ProjectRef, type RunContext, type RunOutcome } from '@openagt/hooks'
+import { errorMessage } from '../error-message.js'
+import { openOwnFolder, ownFolders, runFolders } from '../run-folders.js'
+import { sessionsHome, defineModule, RunOrder, type ProjectCleanup, type ProjectRef, type RunContext, type RunOutcome } from '@openagt/hooks'
 import { cleanup } from './cleanup.js'
 import { runsAlive } from './run-lock.js'
-import { checkoutOf, localHost, type LocalHostDeps } from './host.js'
+import { localHost, type LocalHostDeps } from './host.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from '../images-route.js'
 import { filesRoute } from '../files-route.js'
@@ -48,14 +49,14 @@ export function agentDriverWith(deps: LocalHostDeps = {}) {
         // Once the app is back, the runs it paused to start again go on; as it stops to start again, it pauses them (`restart.ts`).
         started: app => {
           sweepSessions(app)
-          void runFolders().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, deps.spawnResume ? { spawn: deps.spawnResume } : {}) }))
+          void runPlaces().then(dirs => resumePaused(dirs, { log: console.log, resume: (repo, run) => detachResume(repo, run, deps.spawnResume ? { spawn: deps.spawnResume } : {}) }))
         },
         stopping: async how => {
           endInstalls()
-          if (how?.restart) await pauseRuns(await runFolders(), how.updated !== undefined ? { updated: how.updated } : {})
+          if (how?.restart) await pauseRuns(await runPlaces(), how.updated !== undefined ? { updated: how.updated } : {})
         },
         refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
-        projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
+        projectRemoved: (project, _app, { files }) => (files ? removeOwnFiles(project) : undefined),
       },
       'app.route': [imagesRoute, filesRoute],
       'run.host': [localHost(deps)],
@@ -74,21 +75,15 @@ const agentDriver = agentDriverWith()
 export default agentDriver
 
 /** Where this computer's runs are: the projects on its list, and the sessions home. */
-async function runFolders(): Promise<string[]> {
+async function runPlaces(): Promise<string[]> {
   const projects = await projectFolders(() => handedDownSettings())().catch((): string[] => [])
   return [...projects, sessionsHome()]
 }
 
-/**
- * What this tool left in `project`, removed (`cleanup.ts`), and the rules that hid the links of the
- * skills the runs there got: whichever modules were on for them, every module's. Refused while a
- * run's process is alive there: nothing is removed.
- */
-async function removeOwnFiles(project: ProjectRef, app: AppContext): Promise<ProjectCleanup> {
+/** What this tool left in `project`, removed (`cleanup.ts`). Refused while a run's process is alive there: nothing is removed. */
+async function removeOwnFiles(project: ProjectRef): Promise<ProjectCleanup> {
   const outcome = await cleanup(project.dir)
   if (!outcome.ok) throw new Error(`a run is still working here (${outcome.runs.join(', ')}): stop it first`)
-  const given = await app.skills({ project }, { every: true })
-  await liftSkillRules(project.dir, await Promise.all(given.map(skillLink)))
   return { removed: outcome.removed, kept: outcome.kept }
 }
 
@@ -136,21 +131,22 @@ function endOf(ctx: RunContext): RunOutcome {
 
 /**
  * The session keeps the run's live record itself, the card and the diary under `.openagent/` in
- * the run's own folder ({@link checkoutOf}: the folder it works in, but for a run that works in the
+ * the run's own folder ({@link folderFor}: the folder it works in, but for a run that works in the
  * project's own, which is no run's), in the run record's shape; this process adds its mark, the pid and
  * the host. A continued run's diary is written there before the session opens, and goes on from
  * where it stopped.
+ *
+ * Where no module made the run a folder to work in, its agent works in the one it was started in.
  */
 async function runAgent(ctx: RunContext): Promise<void> {
   const leg = legOf(ctx)
-  const workspace = ctx.workspace
-  if (workspace === undefined) throw new Error('the run has nowhere to work')
+  const workspace = (ctx.workspace ??= leg.repo)
   const branches = ctx.facts['git-branches']
   // Where the run's own work begins, once its checkout says: on its mark for its whole life.
   if (branches?.baseCommit !== undefined) leg.mark = { ...leg.mark, baseCommit: branches.baseCommit }
   // The repos its project added beside the picked ones are the session's as much: on its mark, as one given later is.
   if (branches?.repos !== undefined) leg.mark = { ...leg.mark, repos: branches.repos }
-  const own = await checkoutOf(leg.repo, leg.id)
+  const own = await folderFor(leg)
   leg.card = leg.earlier ? await reopenedCard(leg, workspace, own, leg.earlier, branches?.again === true) : await freshCard(leg, workspace, branches?.branch)
   const dir = liveDir(own)
   if (leg.earlier) {
@@ -159,10 +155,19 @@ async function runAgent(ctx: RunContext): Promise<void> {
   }
   // A checkout with an untracked directory in it is a dirty tree, which the branches rule never reclaims.
   await hideLiveDir(own).catch(() => {})
-  // The copies of the run's repos, in its session folder: all it has to publish with no project, beside its checkout in one.
-  const session = sessionFolder(sessionsHome(), ctx.id)
-  const copies = { folders: (leg.mark.repos ?? []).map(repo => join(session, repo.name)), alone: !ctx.project, bringsIn: projectsOf(ctx.env).length > 0 }
+  // The copies of the run's repos: all it has to publish with no project, beside its checkout in one.
+  const repos = await leg.here.hooks.repos()
+  const copies = { folders: repos ? (leg.mark.repos ?? []).map(repo => repos.folderOf(ctx.id, repo.name)) : [], alone: !ctx.project, bringsIn: branches?.bringsIn === true }
   ctx.outcome = await sessionTurns(leg, { workspace, own }, dir, ctx.signal, ctx.env, ctx.asking, ctx.context, copies)
+}
+
+/** The run's own folder, which holds its live record: the one its module made it before this step, or agent-driver's own where none makes any. */
+async function folderFor(leg: Leg): Promise<string> {
+  const folders = await runFolders(leg.here.hooks)
+  if (folders === ownFolders) return openOwnFolder(leg.repo, leg.id)
+  const folder = await folders.find(leg.repo, leg.id)
+  if (folder === undefined) throw new Error('no folder was made for the run')
+  return folder.path
 }
 
 /**
@@ -248,9 +253,10 @@ async function saveRecord(ctx: RunContext): Promise<void> {
   if (live && ctx.workspace !== undefined) {
     await live.patch({ ...where, ...(keeps ? { caller: callerFacts } : {}) })
     await live.settled()
-    const own = await checkoutOf(leg.repo, leg.id)
-    kept = await readLiveCard(own, leg.id)
-    diary = await readLiveDiary(own, leg.id)
+    // Gone while it worked, its live record with it: how it went is recorded all the same.
+    const own = await (await runFolders(here.hooks)).find(leg.repo, leg.id)
+    kept = own && (await readLiveCard(own.path, leg.id))
+    diary = own && (await readLiveDiary(own.path, leg.id))
   }
   const card = kept ?? { ...leg.card, status: end.status, endedAt: here.clock(), ...where, ...(keeps ? { caller: { ...leg.card.caller, ...callerFacts } } : {}) }
   const detail = detailOf(end)

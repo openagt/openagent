@@ -1,4 +1,4 @@
-import { appendFile, rm, stat } from 'node:fs/promises'
+import { appendFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import { appendInbox, attachments, givenRepos, promptLines, takeInbox } from '../inbox.js'
@@ -6,9 +6,9 @@ import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../r
 import { logDiaryFile } from '../session-log.js'
 import { isCommitId, isRunId, type RunCard, type RunPatch } from '../record.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, type RunSummary, type RunsWanted, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
-import { dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
-import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
+import { callerEnv, callerNow, originUrl, LOCAL_HOST, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, type Profile, type ProjectRef, type Settings, type RunAct, type RunFacts, type RunHost, type RunInput, type RunOptions, type RunReadiness, type RunRef, type RunRequest, type InboxLine, type PromptLine, type RunAgent, type RunSummary, type RunsWanted, sessionsHome, byField, STOPPED_ACT, worksInFolder } from '@openagt/hooks'
+import { runFolders } from '../run-folders.js'
+import { copyPullRequests, folderOf, listedRuns, liveCard, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { isPublish, NO_PUBLISH, projectFolders } from './records.js'
@@ -263,7 +263,8 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
       // What it left running goes with it: the only stop nobody asks for (#2608). A process working
       // in its folder would also hold the folder.
       await stopLeft([{ dir, ...(run.project ? { projectId: run.project.id } : {}) }], run.id, undefined, deps.leftovers)
-      await dropFolder(dir, run.id)
+      // Its own folder, whatever it holds: what of its work stays (its branch and its commits) is said by the module that made it.
+      await (await runFolders()).remove(dir, run.id)
       // Then the record that put the row in the list. A run with none (its checkout was all there
       // was, or a delete stopped half-way) is done once its folder is.
       if (await findRun(dir, run.id).catch(() => undefined)) {
@@ -291,15 +292,15 @@ export function localHost(deps: LocalHostDeps = {}): RunHost {
   }
 }
 
-/** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
 /**
  * Write in a run's log what was done to it from outside its agent (`RunHost.note`): in the diary of
- * its checkout while it has one, which its process copies onto its record as each leg ends; and on
+ * its own folder while it has one, which its process copies onto its record as each leg ends; and on
  * its record too, once it ended, when no process of it will. Never throws: the deed is done.
  */
 async function noteOn(dir: string, id: string, act: RunAct, logs: RecordDeps): Promise<void> {
   const line = { kind: 'act', ...act, at: new Date().toISOString() }
-  const folder = await ownFolder(dir, id).catch(() => undefined)
+  // A folder half removed holds none of the run's work: its log is its record's.
+  const folder = await folderOf(dir, id).then(found => (found?.work !== undefined ? found : undefined), () => undefined)
   if (folder !== undefined) await appendFile(join(liveDir(folder.path), logDiaryFile(id)), JSON.stringify(line) + '\n').catch(() => {})
   const live = folder !== undefined ? await liveCard(folder.path, id) : undefined
   if (live?.status !== 'running') await appendDiary(dir, id, [line], logs).catch(() => false)
@@ -307,7 +308,7 @@ async function noteOn(dir: string, id: string, act: RunAct, logs: RecordDeps): P
 
 /** Whether the run's live card says it is working, on `here`, under a process that is alive. */
 async function workingHere(dir: string, id: string, here: string, isAlive: (pid: number) => boolean): Promise<boolean> {
-  const card = await liveCard(await checkoutOf(dir, id), id)
+  const card = await liveCardOf(dir, id)
   const { pid, host } = processOf(card)
   return card?.status === 'running' && pid !== undefined && host === here && isAlive(pid)
 }
@@ -319,8 +320,9 @@ async function workingHere(dir: string, id: string, here: string, isAlive: (pid:
  * is taken back, `left`, for the caller to have wait for the run's next leg.
  */
 async function intoInbox(dir: string, id: string, lines: readonly InboxLine[], here: string, isAlive: (pid: number) => boolean): Promise<'taken' | 'idle' | { left: InboxLine[] }> {
-  if (!(await workingHere(dir, id, here, isAlive))) return 'idle'
-  const inbox = inboxPath(await checkoutOf(dir, id))
+  const folder = await folderOf(dir, id)
+  if (folder === undefined || !(await workingHere(dir, id, here, isAlive))) return 'idle'
+  const inbox = inboxPath(folder.path)
   for (const line of lines) await appendInbox(inbox, line)
   if (await workingHere(dir, id, here, isAlive)) return 'taken'
   return { left: await takeInbox(inbox) }
@@ -366,38 +368,9 @@ export async function listSessions(project: ProjectRef | undefined, wanted: Runs
   return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, OWN_READS))
 }
 
+/** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
 function placeOf(project: ProjectRef | undefined): string {
   return project?.dir ?? sessionsHome()
-}
-
-/** The own folder of a run, which holds its live record: its checkout of the project, the folder in its place of a run that works in the project's own, or a session's folder. */
-export async function checkoutOf(dir: string, id: string): Promise<string> {
-  const home = await sessionsHomeOf(dir)
-  return home !== undefined ? sessionFolder(home, id) : worktreePath(dir, id)
-}
-
-/**
- * A deleted run's folder gone, whatever it holds: a session's folder in the sessions home, or the
- * run's checkout of the project, its uncommitted work with it, and its scratch folder (the session is being thrown away;
- * git-branches' Remove worktree would keep a checkout holding any). Its branch and its commits
- * stay: a branch may carry merged work or an open pull request, and that is git's. A folder that is
- * no git worktree is left alone, and the delete refused.
- */
-async function dropFolder(dir: string, id: string): Promise<void> {
-  const home = await sessionsHomeOf(dir)
-  if (home !== undefined) {
-    await rm(sessionFolder(home, id), { recursive: true, force: true })
-    return
-  }
-  // One that worked in the project's folder has no checkout: what it did there is the person's now, and stays.
-  if (await dropInFolder(dir, id, 'all')) return
-  const checkout = worktreePath(dir, id)
-  if (await stat(checkout).then(found => found.isDirectory(), () => false)) {
-    const dropped = await discardWorktree(dir, checkout)
-    if (!dropped.ok) throw new Error(`its folder ${checkout} is not a git worktree; left alone`)
-  }
-  // Its scratch folder, in its session's folder, whatever still uses it, and whether its checkout went now or before.
-  await dropScratch(sessionsHome(), id, 'all')
 }
 
 /**
@@ -415,9 +388,15 @@ function patchOf(facts: RunFacts): RunPatch | undefined {
   return { ...(pr ? { pr: { number: pr.number, url: pr.url } } : {}), ...(landed ? { landed } : {}), ...(copyPrs ? { copyPrs } : {}), ...(setAside?.length ? { setAside } : {}) }
 }
 
-/** A run's card as it stands: its live one while it has a checkout, its record's once it has none. */
+/** A run's card as it stands: its live one while it has a folder of its own, its record's once it has none. */
 export async function cardOf(dir: string, id: string): Promise<RunCard | undefined> {
-  return (await liveCard(await checkoutOf(dir, id), id)) ?? (await findRun(dir, id))
+  return (await liveCardOf(dir, id)) ?? (await findRun(dir, id))
+}
+
+/** A run's live card, in its own folder while it has one. */
+async function liveCardOf(dir: string, id: string): Promise<RunCard | undefined> {
+  const folder = await folderOf(dir, id)
+  return folder && liveCard(folder.path, id)
 }
 
 /** The process a card names, and the computer it is on: any tool's, as a reader of the card finds them. */

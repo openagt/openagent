@@ -1,8 +1,7 @@
 import { isSkillName } from './names.js'
 import type { DataWrite } from '@openagt/local-data'
-import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
+import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type ReclaimedRun, type RunOptions, type SessionProject, type SessionRepo, type Settings, type TeamCaller } from '@openagt/hooks'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
-import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
 import { type AnyDiaryLine, type RunCard } from '../record.js'
 import type { AgentPick } from '../inbox.js'
@@ -60,7 +59,7 @@ export interface RunnerMark extends Lasting {
 export interface Lasting {
   /** How far the run takes its work when its agent finishes (`run --publish`): a commit, the branch, its pull request, or the request set to merge; absent, only what its prompt asks. */
   publish?: Publish
-  /** What this run's own branch started from (`run --base`): a branch of this clone, or origin's copy of one (`publishedBase`); origin's default branch when absent. */
+  /** What this run's own branch started from (`run --base`): a branch of this clone, or origin's copy of one (`refs/remotes/origin/<branch>`, {@link originBranch}); origin's default branch when absent. */
   base?: string
   /** The run works in the project's own folder (`run --in-folder`), on the branch it has out; in a checkout and on a branch of its own when absent. */
   inFolder?: true
@@ -200,7 +199,7 @@ export function forReaders(mark: Lasting, agent: AgentDriverOptions = {}): Lasti
   const options = { ...(Object.keys(agent).length > 0 ? { 'agent-driver': agent } : {}), ...markOptions(mark) }
   return {
     ...(Object.keys(options).length > 0 ? { options } : {}),
-    ...(mark.base !== undefined ? { base: publishedBranch(mark.base) ?? mark.base } : {}),
+    ...(mark.base !== undefined ? { base: originBranch(mark.base) ?? mark.base } : {}),
     ...(mark.prBase !== undefined ? { prBase: mark.prBase } : {}),
     ...(mark.gitAccount !== undefined ? { gitAccount: mark.gitAccount } : {}),
     ...(mark.baseCommit !== undefined ? { baseCommit: mark.baseCommit } : {}),
@@ -242,10 +241,15 @@ export function markOptions(mark: Lasting): RunOptions {
   }
 }
 
-/** What the reclaim of a run's checkout is told: the commit its branch was made at, when its mark names one. */
-export function startOf(card: RunCard): { from?: string } {
-  const from = runnerMark(card)?.baseCommit
-  return from !== undefined ? { from } : {}
+/** The branch of origin's a base names by its full name (`refs/remotes/origin/main`), as a person reads it; nothing for a branch of this clone. */
+export function originBranch(base: string): string | undefined {
+  return /^refs\/remotes\/origin\/(.+)$/.exec(base)?.[1]
+}
+
+/** What the reclaim of a run's folder is told: the commit its branch was made at, when its mark names one. */
+export function startOf(card: RunCard): Pick<ReclaimedRun, 'baseCommit'> {
+  const baseCommit = runnerMark(card)?.baseCommit
+  return baseCommit !== undefined ? { baseCommit } : {}
 }
 
 /**

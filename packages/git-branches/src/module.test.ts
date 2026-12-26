@@ -5,10 +5,10 @@ import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { nodeGitRunner } from './git.js'
-import { PROJECTS, RunOrder, type GitBranchesFacts, type ProjectRef, type RunContext, type RunStep, type RunSummary } from '@openagt/hooks'
+import { PROJECTS, RunOrder, type AppContext, type GitBranchesFacts, type ProjectRef, type RunContext, type RunStep, type RunSummary } from '@openagt/hooks'
 import { fakeApp, fakeRun } from '@openagt/hooks/testing'
 import { gitBranchesModule } from './module.js'
-import { dropLeftScratches } from './scratch.js'
+import { dropLeftScratches, openScratch, SCRATCH_GOES } from './scratch.js'
 import { addSessionRepos, SESSION_FOLDER_STAYS } from './session-folder.js'
 import { addProject, PROJECTS_ENV, projectsLine, projectsOf, SESSION_ENV } from './add.js'
 import { worktreePath } from './worktree.js'
@@ -423,5 +423,27 @@ test('with "Any projects", two projects of one name are offered as the dashboard
     assert.equal(handed.find(project => project.name === 'openagt/skills')?.dir, join(dir, 'openagt-skills'))
   } finally {
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('while the app runs, a scratch folder left in use by a session whose checkout went goes once nothing uses it', async () => {
+  const base = await realpath(await mkdtemp(join(tmpdir(), 'git-branches-sweep-')))
+  const before = process.env.XDG_CONFIG_HOME
+  process.env.XDG_CONFIG_HOME = base
+  const app = new AbortController()
+  try {
+    const home = join(base, 'openagent-sessions')
+    await writeFile(join(await openScratch(home, 'left'), 'shot.png'), 'png')
+    await writeFile(join(home, 'left', SCRATCH_GOES), '')
+    await writeFile(join(await openScratch(home, 'kept'), 'shot.png'), 'png')
+    await gitBranchesModule().hooks['app.lifecycle']!.started!({ signal: app.signal } as AppContext)
+    for (let i = 0; i < 100 && (await exists(join(home, 'left'))); i++) await new Promise(resolve => setTimeout(resolve, 20))
+    assert.equal(await exists(join(home, 'left')), false)
+    assert.equal(await exists(join(home, 'kept', 'tmp', 'shot.png')), true, "a session's own stays")
+  } finally {
+    app.abort()
+    if (before === undefined) delete process.env.XDG_CONFIG_HOME
+    else process.env.XDG_CONFIG_HOME = before
+    await rm(base, { recursive: true, force: true })
   }
 })

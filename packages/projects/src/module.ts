@@ -1,5 +1,4 @@
-import { join } from 'node:path'
-import { nodeGitRunner } from '@openagt/git-branches'
+import { copiesLine, nodeGitRunner } from '@openagt/git-branches'
 import { type GitRunner, defineModule, PROJECTS, RunOrder, type ModuleDefinition, type RunContext } from '@openagt/hooks'
 import { givenFolder } from './add.js'
 import { noProjectYet } from './attention.js'
@@ -12,7 +11,7 @@ import { notActivated } from './not-activated.js'
  * typed in) and removed, each module cleaning up its own data. In a run: the project's repository
  * is there before anything is made of it (`CLONE`), so are the repos it adds beside its own, and the agent is told where the copies of the
  * run's repos are (`CONTEXT`). Its server part (`server.ts`) is what the dashboard's picker, Add
- * project, Remove project and Settings › Repos call.
+ * project, Remove project, Settings › Repos and the notice of a disk almost full call.
  */
 
 /** What the module works with; the real one when absent. */
@@ -68,10 +67,4 @@ function told(ctx: RunContext): void {
   const copies = ctx.facts['git-branches']?.copies
   if (!copies || copies.made.length === 0 || (!ctx.project && !ctx.resume)) return
   ctx.context.push({ text: copiesLine(copies.folder, copies.branch, copies.made) })
-}
-
-/** The line a run in a project is handed about the copies just made for it. */
-export function copiesLine(folder: string, branch: string, made: readonly { name: string; from: string }[]): string {
-  const copies = made.map(repo => `${join(folder, repo.name)} (copied from ${repo.from})`).join(', ')
-  return `Context: this session has its own ${made.length === 1 ? 'copy of a repo' : 'copies of repos'}, on the branch ${branch}: ${copies}. Read and change ${made.length === 1 ? 'it' : 'them'} there, not in the folder${made.length === 1 ? '' : 's'} copied from.`
 }

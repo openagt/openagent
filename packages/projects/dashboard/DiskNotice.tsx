@@ -1,7 +1,7 @@
 import { HardDrive } from 'lucide-react'
 import { formatBytes, useModuleHost, usePolled, type UiCardProps } from '@openagt/ui/module'
 import type { LowDisk } from '../src/disk.js'
-import { server } from './reads.js'
+import { readLowDisks } from './calls.js'
 
 // The Overview's notice of a disk almost full (#2608): one a project or the sessions work on, with
 // under a tenth of it free or under 5 GB, and what each project's checkouts take there, since
@@ -21,7 +21,7 @@ export function lowDiskSaid(disk: LowDisk): string {
 
 export function DiskNotice(_props: UiCardProps) {
   const host = useModuleHost()
-  const disks = usePolled<LowDisk[]>(() => server(host).lowDisk({}), NONE, EVERY_MS, [], { remember: 'agent-driver:low-disk' }).value
+  const disks = usePolled<LowDisk[]>(() => readLowDisks(host), NONE, EVERY_MS, [], { remember: 'projects:low-disk' }).value
   if (disks.length === 0) return null
   return (
     <>

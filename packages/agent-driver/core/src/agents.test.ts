@@ -44,7 +44,7 @@ test('with no modules given, the agents are those of the distribution handed dow
     )
     process.env[DISTRIBUTION_ENV] = file
     assert.deepEqual((await codingAgents()).map(one => one.id), ['claude-code', 'codex'])
-    assert.equal(await codingAgents(), await codingAgents(), 'the same answer, not read again')
+    assert.equal((await codingAgents())[0], (await codingAgents())[0], 'the same agent, its module not loaded again')
   } finally {
     if (before === undefined) delete process.env[DISTRIBUTION_ENV]
     else process.env[DISTRIBUTION_ENV] = before

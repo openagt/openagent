@@ -1,4 +1,5 @@
-import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, type RunAgent } from '@openagt/hooks'
+import { createHooks, DISTRIBUTION_ENV, type DistributionEntry, type RunAgent } from '@openagt/hooks'
+import { handedDownHooks } from './handed-down.js'
 
 /**
  * The coding agents a run can be on (#2394): those the modules of its distribution fill `run.agent`
@@ -6,25 +7,9 @@ import { createHooks, DISTRIBUTION_ENV, loadHandedDown, type DistributionEntry, 
  * named agent is on the distribution's first.
  */
 
-/** The coding agents of the distribution handed down to this process, as read last, by the file they were read off. */
-let read: { file: string; agents: Promise<RunAgent[]> } | undefined
-
-/**
- * The coding agents of `modules`, else of the distribution handed down to this process
- * ({@link DISTRIBUTION_ENV}), read once for each distribution file; none where none was handed down.
- */
-export function codingAgents(modules?: readonly DistributionEntry[], env: NodeJS.ProcessEnv = process.env): Promise<RunAgent[]> {
-  if (modules) return createHooks(modules).agents()
-  const file = env[DISTRIBUTION_ENV] ?? ''
-  if (read?.file !== file) {
-    const agents = loadHandedDown(env).then(handed => (handed ? createHooks(handed).agents() : []))
-    // A distribution that did not load is read again at the next call, not kept as its answer.
-    agents.catch(() => {
-      if (read?.agents === agents) read = undefined
-    })
-    read = { file, agents }
-  }
-  return read.agents
+/** The coding agents of `modules`, else of the distribution handed down to this process; none where none was handed down. */
+export async function codingAgents(modules?: readonly DistributionEntry[], env: NodeJS.ProcessEnv = process.env): Promise<RunAgent[]> {
+  return (await (modules ? createHooks(modules) : await handedDownHooks(env))?.agents()) ?? []
 }
 
 /** A coding agent no module of the distribution fills `run.agent` with. */

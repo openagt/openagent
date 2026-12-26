@@ -1,7 +1,6 @@
 import { Refused, UsageError, parseCommandArgs, runCommandLine, helpRows, helpText, type Command, type Failure } from '@openagt/hooks/command'
 import { errorMessage, followMerge, nodeGitRunner, projectRoot, worktreePath } from '@openagt/git-branches'
-import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, sessionsHomeOf, type GitRunner, type MergedPullRequest, type PullRequestMergedArgs } from '@openagt/hooks'
-import { projectId } from '@openagt/projects'
+import { createHooks, loadHandedDown, projectNameOf, repositoryAddress, sessionsHomeOf, type GitRunner, type MergedPullRequest, type PullRequestMergedArgs, projectId } from '@openagt/hooks'
 import { dashboardUrl } from '@openagt/hooks/secure-address'
 import { hasBrew, installCommand, nodeGhRunner, type GhRunner } from './gh.js'
 import { listRequests } from './requests.js'

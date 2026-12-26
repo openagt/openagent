@@ -1,5 +1,6 @@
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { DEFAULT_PROFILE, DISTRIBUTION_ENV, MODULE_NAME, PROFILES, createHooks, isProfileId, loadHandedDown, profileOf, profileOptions, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
+import { DEFAULT_PROFILE, MODULE_NAME, PROFILES, createHooks, isProfileId, profileOf, profileOptions, type Profile, type Settings, type SkillsOptions } from '@openagt/hooks'
+import { handedDownHooks } from '../handed-down.js'
 
 /**
  * The profile a run is on (#2394): a name and a saved set of run options, kept with the person (the
@@ -31,26 +32,12 @@ export async function runProfile(id: string | undefined, settings: Settings, log
   return { ...profile, options: { ...options, ...(account !== undefined ? { github: { account } } : {}) } }
 }
 
-/** The settings of the distribution handed down to this process, as read last, by the file they were read off. */
-let read: { file: string; settings: Promise<Settings> } | undefined
-
 /**
  * The settings of the distribution handed down to this process, which the person's profiles are
- * read through, read once for each distribution file: its modules were found and loaded again at
- * every call, a thousand file calls of each page's first batch. With none handed down, none to
- * read, and a run is on Default.
+ * read through. With none handed down, those of no module: none is saved, and a run is on Default.
  */
-export function handedDownSettings(env: NodeJS.ProcessEnv = process.env): Promise<Settings> {
-  const file = env[DISTRIBUTION_ENV] ?? ''
-  if (read?.file !== file) {
-    const settings = loadHandedDown(env).then(modules => createHooks(modules ?? []).settings)
-    // A distribution that did not load is read again at the next call, not kept as its answer.
-    settings.catch(() => {
-      if (read?.settings === settings) read = undefined
-    })
-    read = { file, settings }
-  }
-  return read.settings
+export async function handedDownSettings(env: NodeJS.ProcessEnv = process.env): Promise<Settings> {
+  return ((await handedDownHooks(env)) ?? createHooks([])).settings
 }
 
 /** Which of the project's own skills a run gets: every one, none, or the ones named; its profile's when absent. */

@@ -1,6 +1,6 @@
 import { commandReader } from '@openagt/hooks/command'
 import { nodeGitRunner } from '@openagt/git-branches'
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/hooks'
 import { SCHEDULED_COMMANDS, type SchedulePace } from '@openagt/hooks'
 import { read } from '@openagt/hooks/rpc'
 import { QUEUE_COMMAND } from './module.js'

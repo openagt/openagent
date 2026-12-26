@@ -56,3 +56,6 @@ export const readRepoFolders = (host: Pick<ModuleHost, 'callComputer'>) => serve
 
 /** How many checkouts each project has, and the disk they take, by its id. */
 export const readCheckouts = (host: Pick<ModuleHost, 'callComputer'>, projectIds: string[]) => server(host).checkouts({ projectIds })
+
+/** The disks the projects and the sessions work on that are almost full, each with the space its projects' checkouts take. */
+export const readLowDisks = (host: Pick<ModuleHost, 'callComputer'>) => server(host).lowDisk({})

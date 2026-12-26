@@ -1,5 +1,5 @@
 import type { RunContext } from '@openagt/hooks'
-import { projectId } from '@openagt/projects'
+import { projectId } from '@openagt/hooks'
 import { projectUrl } from './comment.js'
 
 /**

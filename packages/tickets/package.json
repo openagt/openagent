@@ -55,7 +55,6 @@
   "dependencies": {
     "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
-    "@openagt/projects": "workspace:*",
     "@openagt/local-data": "workspace:*"
   },
   "devDependencies": {

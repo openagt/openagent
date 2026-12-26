@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { frontMatter } from '@openagt/skills'
+import { parse as parseYaml } from 'yaml'
 import type { DriverEvent, GivenItem } from '@openagt/hooks'
 import { keepSkillFile } from './skill-files.js'
 
@@ -176,6 +176,13 @@ function descriptionIn(text: string): string | undefined {
 /** The front matter of a Markdown file; empty for one that cannot be read. */
 function frontMatterOf(path: string): Record<string, unknown> {
   return frontMatter(textOf(path) ?? '')
+}
+
+/** The YAML front matter of a Markdown text as a map; none, or one that does not parse, is empty. */
+function frontMatter(text: string): Record<string, unknown> {
+  const yaml = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1]
+  const data: unknown = yaml === undefined ? undefined : attempt(() => parseYaml(yaml))
+  return data !== null && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
 }
 
 /** What a file says; undefined for one that cannot be read. */
