@@ -127,6 +127,21 @@ export function folderAccountId(folder: string): string | undefined {
 }
 
 /**
+ * Whether the login Claude Code keeps in `dir` has ended: it reached its time limit, and Claude Code
+ * emptied it and wrote why (`loginEnded`). Who it was stays in `.claude.json`, so that file alone
+ * says a login is there that no turn can run on (#3179). Where Claude Code keeps its logins
+ * elsewhere (the Mac's Keychain) nothing says so, and a turn on it does.
+ */
+export function loginEnded(dir: string): boolean {
+  try {
+    const ended = (JSON.parse(readFileSync(join(dir, '.credentials.json'), 'utf8')) as { claudeAiOauth?: { loginEnded?: unknown } }).claudeAiOauth?.loginEnded
+    return typeof ended === 'string' && ended !== ''
+  } catch {
+    return false
+  }
+}
+
+/**
  * Who the person's own Claude login on this computer is, as Claude Code keeps it after a browser
  * login: what a login this computer makes for another goes with. Nothing when it is logged in to
  * no account, or keeps no id.

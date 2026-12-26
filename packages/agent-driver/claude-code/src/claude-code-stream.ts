@@ -202,7 +202,7 @@ export class StreamJsonParser {
   private readonly saidBy = new Set<string>()
   /** The agent's message is the CLI's own "You've hit your limit" (`error: "rate_limit"`): the account's limit stopped the turn. */
   private stoppedByLimit = false
-  /** Claude Code refused the account itself (its plan ended, a payment is past due), the agent's message's `error` said ({@link REFUSALS}): what it said. */
+  /** Claude Code refused the account itself (its plan ended, a payment is past due, its login ended), the agent's message said ({@link refusal}): what it said. */
   private refused: string | undefined
   /** A rate-limit line said `rejected`: a turn that failed after it failed on the account's limit. When it frees, where said. */
   private rejected: { resetsAt?: number } | undefined
@@ -535,7 +535,7 @@ export class StreamJsonParser {
       this.stoppedByLimit = true
       this.rejected = { ...this.rejected, ...limitFrees(obj) }
     }
-    if (type === 'assistant' && REFUSALS.has(obj['error'] as string)) this.refused = resultText((obj['message'] as Record<string, unknown> | undefined)?.['content']).trim() || String(obj['error'])
+    if (type === 'assistant' && refusal(obj)) this.refused = resultText((obj['message'] as Record<string, unknown> | undefined)?.['content']).trim() || String(obj['error'])
     if (type === 'assistant') return [...announced, ...this.handleAssistant(obj)]
     // A user line the CLI repeats is one it read: a message handed over while the turn ran landed
     // here. The CLI repeats its own lines too (the prompt, a background task's note): not the person's.
@@ -901,12 +901,16 @@ function parseRateLimit(obj: Record<string, unknown>): DriverRateLimit | undefin
 }
 
 /**
- * The `error` of the agent's message when Claude Code refuses the account itself, no limit: its plan
- * ended or a payment is past due ("Claude Code can't use your Claude subscription…", the API's 403
- * `oauth_not_allowed_for_organization`), as a real turn on such an account said it (#3015). The
- * kind, not the words, which Claude Code rewords.
+ * Whether the agent's message is Claude Code refusing the account itself, no limit, as real turns on
+ * such accounts said it: its plan ended or a payment is past due ("Claude Code can't use your Claude
+ * subscription…", the API's 403 `oauth_not_allowed_for_organization`, #3015), or its login reached
+ * its time limit ("Failed to authenticate: this login reached its time limit…", #3179). Any other
+ * failed sign-in may pass, so it is none. The kind, not the words, which Claude Code rewords.
  */
-const REFUSALS = new Set(['oauth_org_not_allowed'])
+function refusal(obj: Record<string, unknown>): boolean {
+  if (obj['error'] === 'oauth_org_not_allowed') return true
+  return obj['error'] === 'authentication_failed' && (obj['api_error_params'] as Record<string, unknown> | undefined)?.['login_expired'] === true
+}
 
 /** When the limit an agent's "You've hit your limit" message is about frees, where the message's `apiErrorParams` say. */
 function limitFrees(obj: Record<string, unknown>): { resetsAt?: number } {
