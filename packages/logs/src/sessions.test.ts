@@ -100,5 +100,5 @@ test('the search is told a session\'s prompt whole, and the pull request its wor
   const pr = (number: number, more: object = {}) => ({ number, url: `u${number}`, ...more })
   const prompt = 'x '.repeat(INTENT_CHARS)
   const from = deps({ shop: [session('a', '2026-01-02T00:00:00Z', { status: 'working', prompt, title: 'Cart', branch: 'agent-cart' })] }, { requests: () => new Map([['a', [pr(1), pr(2, { title: 'Add a cart', state: 'open' as const }), pr(3, { repo: 'site' })]]]) })
-  assert.deepEqual(await findSessions(['shop-1'], from), [{ id: 'a', projectId: 'shop-1', status: 'working', startedAt: '2026-01-02T00:00:00Z', title: 'Cart', prompt, branch: 'agent-cart', pr: { number: 2, title: 'Add a cart', state: 'open' } }])
+  assert.deepEqual(await findSessions(['shop-1'], from), [{ id: 'a', projectId: 'shop-1', status: 'running', startedAt: '2026-01-02T00:00:00Z', title: 'Cart', prompt, branch: 'agent-cart', pr: { number: 2, title: 'Add a cart', state: 'open' } }])
 })

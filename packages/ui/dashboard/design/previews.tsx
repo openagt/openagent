@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type { UiWorkState } from '@openagt/hooks/ui'
 import { Button } from '../components/ui/button.js'
 import { Segmented } from '../components/ui/segmented.js'
 import { Card, CardContent, CardHeader, CardTitle, PageLink } from '../components/ui/card.js'
@@ -16,7 +17,7 @@ import { DisclosureToggle } from '../components/DisclosureToggle.js'
 import { Section } from '../components/ui/section.js'
 import { List, Row } from '../components/ui/list.js'
 import { Facts, Panel, PanelGroup, PanelMore, PanelNote, PanelRow } from '../components/ui/panel.js'
-import { PriorityBadge, StateCell, StatePill, type WorkState } from '../components/ui/state.js'
+import { PriorityBadge, StateCell, StatePill } from '../components/ui/state.js'
 import { Stepper } from '../components/ui/stepper.js'
 import { ButtonGroup } from '../components/ui/button-group.js'
 import { ComposedField, ComposedFieldFoot, ComposedFieldInput } from '../components/ui/composed-field.js'
@@ -534,7 +535,7 @@ function EmptyStates() {
 
 // ---------------------------------------------------------------- the look's parts
 
-const STATES: WorkState[] = ['working', 'waiting', 'unlanded', 'queued', 'done', 'landed', 'failed', 'stopped', 'idle']
+const STATES: UiWorkState[] = ['working', 'waiting', 'unlanded', 'queued', 'done', 'landed', 'failed', 'stopped', 'idle']
 
 function States() {
   return (

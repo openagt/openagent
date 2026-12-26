@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, agentLabel, personSaid, rpcClient, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpSession, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, agentLabel, personSaid, rpcClient, runCell, runState, runsAgain, useModuleHost, useNamesRuns, awaitingName, usePeople, usePerson, usePinnedRuns, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
 // What the sidebar's Log and the Logs page both say of a session, and the read of the sessions each
@@ -72,18 +72,31 @@ export function useSessionList(list: string, count: number): { sessions: readonl
   return { sessions, state, reach: read.whole ? Infinity : read.limit }
 }
 
-/** Every session of the projects `projectIds`, as the search finds them (`jump.places`). */
-export async function sessionsToFind(host: UiHost, projectIds: readonly string[]): Promise<UiJumpSession[]> {
+/**
+ * Every session of the projects `projectIds`, as the search finds and says them (`jump.places`):
+ * found by its name, its branch, its pull request and any word of its prompt.
+ */
+export async function sessionsToFind(host: UiHost, projectIds: readonly string[]): Promise<UiJumpResult[]> {
   // Asked in any place that has this module on: the server reads them all in one call.
   const [place] = projectIds
   if (place === undefined) return []
   const found = await rpcClient<Server>(host).found(place, { projects: [...projectIds] })
-  return found.map(({ id, title, prompt, ...session }) => ({
-    ...session,
-    session: id,
-    name: agentLabel({ id, startedAt: session.startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(session.branch !== undefined ? { branch: session.branch } : {}) }),
-    ...(prompt !== undefined ? { asked: prompt } : {}),
-  }))
+  return found.map(({ id, projectId, under, status, startedAt, title, prompt, branch, backgroundSince, saving, pr }) => {
+    const { state, word } = runState({ status, backgroundSince, saving, prs: pr ? [pr] : [] })
+    const number = pr && `#${pr.number}`
+    return {
+      name: agentLabel({ id, startedAt, ...(title !== undefined ? { title } : {}), ...(prompt !== undefined ? { intent: prompt } : {}), ...(branch !== undefined ? { branch } : {}) }),
+      also: [branch, number, pr?.title, prompt].filter(text => text !== undefined),
+      projectId,
+      ...(under !== undefined ? { under } : {}),
+      opens: { session: id },
+      state: { mark: runCell(state), word },
+      ...(number !== undefined ? { note: number } : {}),
+      date: { label: 'Started', at: startedAt },
+      facts: [...(branch !== undefined ? [{ label: 'Branch', text: branch, code: true as const }] : []), ...(number !== undefined ? [{ label: 'Pull request', text: [number, pr?.title].filter(Boolean).join(' · ') }] : [])],
+      ...(prompt !== undefined ? { text: { heading: 'Asked', body: prompt } } : {}),
+    }
+  })
 }
 
 /** What a session is known by in a list: a run's id alone may be in two projects. */

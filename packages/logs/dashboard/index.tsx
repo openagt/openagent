@@ -17,6 +17,6 @@ export default defineUiModule({
       { place: 'app.page', id: 'logs', label: 'Logs', icon: ScrollText, View: LogsPage },
       { place: 'overview.card', id: 'members', label: 'Members', order: 45, width: '1/3', minWidth: '1/4', everyProject: true, View: MembersCard },
     ],
-    'ui.option': [{ place: 'jump.places', id: 'sessions', label: 'Sessions', list: sessionsToFind }],
+    'ui.option': [{ place: 'jump.places', id: 'sessions', label: 'Sessions', recent: true, list: sessionsToFind }],
   },
 })

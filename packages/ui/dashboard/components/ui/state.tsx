@@ -1,16 +1,11 @@
 import type { ReactNode } from 'react'
+import type { UiWorkState } from '@openagt/hooks/ui'
 import { cn } from '../../lib/utils.js'
 
 // What an agent's work is doing, drawn from the logo's hexagon: the one place the knot's hues
 // appear in the frame, always beside words (a pill, a row's meta line, a heading), never alone.
 
-/**
- * Where a piece of work stands. `waiting` waits on the person's answer; `unlanded` on their commit,
- * push or merge; `landed` is done with a pull request of it merged.
- */
-export type WorkState = 'working' | 'waiting' | 'unlanded' | 'queued' | 'done' | 'landed' | 'failed' | 'stopped' | 'idle'
-
-const HUE: Record<WorkState, string> = {
+const HUE: Record<UiWorkState, string> = {
   working: 'text-info',
   waiting: 'text-warning',
   unlanded: 'text-success',
@@ -36,7 +31,7 @@ function hexagon(r: number): string {
  * stop button (his picks, #3161), queued a dashed outline, idle an outline a little smaller than
  * done's. 14 square; `className` sizes it.
  */
-export function StateCell({ state, className }: { state: WorkState; className?: string | undefined }) {
+export function StateCell({ state, className }: { state: UiWorkState; className?: string | undefined }) {
   return (
     <svg viewBox="0 0 16 16" aria-hidden className={cn('size-3.5 shrink-0 overflow-visible', HUE[state], (state === 'waiting' || state === 'unlanded') && 'motion-safe:animate-pulse', className)}>
       {SHAPE[state]}
@@ -47,7 +42,7 @@ export function StateCell({ state, className }: { state: WorkState; className?: 
 const CELL = <polygon points={hexagon(5.2)} fill="currentColor" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" />
 const DONE = <polygon points={hexagon(6)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" opacity={0.7} />
 
-const SHAPE: Record<WorkState, ReactNode> = {
+const SHAPE: Record<UiWorkState, ReactNode> = {
   working: (
     <>
       <polygon points={hexagon(6.4)} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" opacity={0.28} />
@@ -89,7 +84,7 @@ export function WorkingBadge() {
   )
 }
 
-const PILL: Record<WorkState, string> = {
+const PILL: Record<UiWorkState, string> = {
   working: 'bg-info/10 text-info',
   waiting: 'bg-warning/15 text-warning',
   unlanded: 'bg-success/10 text-success',
@@ -102,7 +97,7 @@ const PILL: Record<WorkState, string> = {
 }
 
 /** A state said in words on its own soft fill, its mark before them: "Working · 7m", "Needs you". */
-export function StatePill({ state, children, className }: { state: WorkState; children: ReactNode; className?: string }) {
+export function StatePill({ state, children, className }: { state: UiWorkState; children: ReactNode; className?: string }) {
   return (
     <span className={cn('inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-full pr-2 pl-1.5 text-xs font-medium whitespace-nowrap', PILL[state], className)}>
       {/* In the pill's own colour. */}

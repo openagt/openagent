@@ -142,7 +142,7 @@ export interface FoundSession {
   projectId: string
   /** With no project: the projects it has a copy of, by id. */
   under?: string[]
-  status: RunSummary['status']
+  status: SessionRow['status']
   startedAt: string
   title?: string
   /** What it was asked, whole: it is found by any word of it. */
@@ -177,7 +177,7 @@ export async function findSessions(projectIds: readonly string[], deps: Sessions
       id: session.id,
       projectId: project?.id ?? NO_PROJECT,
       ...(under.length > 0 ? { under: under.map(({ id }) => id) } : {}),
-      status: session.status,
+      status: statusOf(session),
       startedAt: session.startedAt,
       ...(session.title !== undefined ? { title: session.title } : {}),
       ...(session.prompt ? { prompt: session.prompt } : {}),
@@ -189,12 +189,15 @@ export async function findSessions(projectIds: readonly string[], deps: Sessions
   })
 }
 
+/** A session's status as the dashboard's words for it know it. */
+const statusOf = ({ status }: RunSummary): SessionRow['status'] => (status === 'working' ? 'running' : status)
+
 /** A session as a list's row, `here` this computer's name. */
 function rowOf({ session, prs, under }: Omit<Read, 'project'>, here: string): SessionRow {
   const { agent, base, computer } = session
   return {
     id: session.id,
-    status: session.status === 'working' ? 'running' : session.status,
+    status: statusOf(session),
     startedAt: session.startedAt,
     promptedAt: promptedAt(session),
     updatedAt: session.endedAt ?? session.startedAt,
