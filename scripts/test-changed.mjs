@@ -1,5 +1,5 @@
-// The tests to run before a push (AGENTS.md): those of the packages the change touches, and of the
-// packages that depend on them. `pnpm test:changed`, in the checkout of the change.
+// The tests of the packages the change touches, and of the packages that depend on them.
+// `pnpm test:changed`, in the checkout of the change.
 //
 // The change is everything this checkout has that its fork from origin's main has not: commits,
 // staged and unstaged edits, and new files. pnpm's own `--filter '...[origin/main]'` is not enough:
