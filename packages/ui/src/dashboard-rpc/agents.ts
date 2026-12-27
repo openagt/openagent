@@ -1,5 +1,6 @@
 import { NAME_RUNS, type AgentCalls, type DriverModel } from '@openagt/hooks'
 import { distributionHooks, distributionSettings } from '../distribution-hooks.js'
+import { contextHost } from './context.js'
 
 // What a run's agent says of itself (`run.agent`, #2394), for every page that shows a run: its
 // name, its mark, its models and how its calls read, read off the distribution's coding agents.
@@ -22,17 +23,18 @@ export interface AgentSaid {
   calls?: AgentCalls
 }
 
-/** The coding agents of the distribution, in its order, each with the models it offers. */
+/** The coding agents of the distribution, in its order, each with the models a run on this computer can be on. */
 export async function onCodingAgents(): Promise<AgentSaid[]> {
+  const host = contextHost()
   const agents = await (await distributionHooks()).agents()
   return Promise.all(
     agents.map(async (agent): Promise<AgentSaid> => {
-      const models: AgentModelsSaid = agent.models
-        ? await agent.models().then(
+      const models: AgentModelsSaid = host.models
+        ? await host.models(agent.id).then(
             listed => ({ models: listed }),
             (err: unknown) => ({ models: [] as [], error: err instanceof Error ? err.message : String(err), ...(['ENOENT', 'EACCES'].includes(String((err as NodeJS.ErrnoException).code)) ? { missing: true as const } : {}) }),
           )
-        : { models: [], error: 'it cannot list its models' }
+        : { models: [], error: 'this computer lists no models' }
       return { id: agent.id, label: agent.label, ...(agent.logo !== undefined ? { logo: agent.logo } : {}), models, ...(agent.calls !== undefined ? { calls: agent.calls } : {}) }
     }),
   )

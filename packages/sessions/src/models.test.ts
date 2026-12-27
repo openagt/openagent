@@ -3,9 +3,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { MODELS_FRESH_MS, firstAccountOf, keptModels, modelsAccountOf, modelsOf } from './models.js'
+import { MODELS_FRESH_MS, agentModels, firstAccountOf, keptModels, modelsAccountOf, modelsOf } from './models.js'
 import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
-import { testLogins } from './testing.js'
+import { testLogins } from './accounts/test-logins.js'
 import type { DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */
@@ -21,9 +21,9 @@ function asking(...answers: Array<DriverModel[] | Error>) {
   return counted
 }
 
-/** A coding agent whose models are `read`. */
-function agent(read?: RunAgent['models']): RunAgent {
-  return { id: 'codex', label: 'Codex', ready: async () => ({ problems: [], warnings: [] }), driver: () => ({}) as never, ...(read ? { models: read } : {}) }
+/** A coding agent whose driver lists `models`; none: one that cannot list them. */
+function agent(models?: () => Promise<DriverModel[]>): RunAgent {
+  return { id: 'codex', label: 'Codex', ready: async () => ({ problems: [], warnings: [] }), driver: () => (models ? { listModels: models } : {}) as never }
 }
 
 test('an agent is asked once, and its answer is kept', async () => {
@@ -173,4 +173,33 @@ test("each account's models are kept apart: a caller on another account reads it
   await models.read({ fresh: true })
   assert.deepEqual(await models.read({ caller: ROM }), pro)
   assert.deepEqual(asked, ['nobody', 'brillout', 'nobody', 'brillout'])
+})
+
+test("an agent's models are asked of its driver, on a rotation that starts on the account a session takes first; an answer is kept for each account, and what its program ships with once for all", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'models-asked-'))
+  const before = process.env['XDG_CONFIG_HOME']
+  process.env['XDG_CONFIG_HOME'] = dir
+  try {
+    addAccount('Dani', 'codex-dani', accountsPath('codex'))
+    const asked: (string | undefined)[] = []
+    let shipped = 0
+    const codex: RunAgent = {
+      ...agent(),
+      accounts: testLogins('codex'),
+      driver: ({ env, accounts }) => ({ listModels: async () => (asked.push(accounts?.first(env)?.name), [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }]) }) as never,
+      shippedModels: async () => (shipped++, []),
+    }
+    await agentModels(codex)
+    await modelsOf(codex)
+    await modelsOf(codex, { account: 'Dani' })
+    await agentModels(codex, { account: 'Dani' })
+    assert.deepEqual(asked, [OWN_NAME, 'Dani'])
+    assert.equal(shipped, 1)
+    await agentModels(codex, { fresh: true })
+    assert.deepEqual(asked, [OWN_NAME, 'Dani', OWN_NAME])
+  } finally {
+    if (before === undefined) delete process.env['XDG_CONFIG_HOME']
+    else process.env['XDG_CONFIG_HOME'] = before
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

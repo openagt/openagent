@@ -1,4 +1,6 @@
-import { attachments, isPidAlive, accountRotation, accountsPath, hasAddedAccount, readAccounts } from '@openagt/agent-driver'
+import { attachments, isPidAlive } from '@openagt/agent-driver'
+import { accountRotation } from '../accounts/rotation.js'
+import { accountsPath, hasAddedAccount, readAccounts } from '../accounts/accounts.js'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { closeSync, existsSync, mkdirSync, openSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'

@@ -184,7 +184,7 @@ export function givenAgent(line: PromptLine): AgentPick | undefined {
 /**
  * The account a message moves the session to (the session box's Account), by its name on the
  * coding agent's list: none for a message that names none. The name only picks among the accounts
- * the session may use (`accounts/rotation.ts`): it goes on no command line.
+ * the session may use (`AccountRotation`): it goes on no command line.
  */
 export function givenAccount(line: PromptLine): string | undefined {
   if (line.kind !== 'message') return undefined

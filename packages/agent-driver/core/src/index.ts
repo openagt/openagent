@@ -1,6 +1,7 @@
 // Runs a coding agent in a folder: starts it, sends it prompts, steers, stops and resumes it, and keeps
-// the log of what it did. It knows nothing of projects, branches, skills or settings: whoever starts an
-// agent hands it what it works with (`DriverStartOptions`). The agents themselves are
+// the log of what it did. It knows nothing of projects, branches, skills, settings or the person's
+// accounts: whoever starts an agent hands it what it works with (`DriverStartOptions`), and what picks
+// the account of each turn (`AccountRotation`). The agents themselves are
 // @openagt/agent-driver-<name>, each a `Driver` built with what is here.
 
 // What an adapter package builds its driver with: the session with the agent's CLI, its event stream,
@@ -26,14 +27,8 @@ export { imagesDir, isImageName, isAgentImage, imageFile, imageMediaType, readIm
 // And the files, of any other kind.
 export { filesDir, isFileName, fileNameOf, keptFilePath, hasFile, keepFile, refusedFiles, filesPart } from './files.js'
 export { configFile, writePrivate } from './private-files.js'
-// The models a coding agent offers, as its adapter asks it once per account.
-export { keptModels, modelsOnAccounts, modelsAccountOf, firstAccountOf, modelsOf, type AgentModels, type ModelsAccount, type KeptModels, type ModelsRead } from './models.js'
-// The coding agents' accounts and their rotation (#2394): the lists, the order sessions take them in,
-// the limits, and the next free one taking over a turn at a usage limit.
-export { accountsPath, accountsFor, preferredFirst, hasAddedAccount, readAccounts, changeAccounts, addAccount, removeAccount, renameAccount, isLimited, usableAccounts, pickAccount, markLimited, noteWindows, freesIn, OWN_NAME, markFree, nameRefused, replaceLogin, shareAccount, shownAccounts, type ShownAccount, withLogin } from './accounts/accounts.js'
-export { readingHasRoom } from './accounts/recheck.js'
-export { accountRotation, UsageLimitError, type AccountsOption } from './accounts/rotation.js'
-export { accountTurn } from './accounts/turn.js'
+// A turn on one account: which account takes it is picked by whoever starts the agent (`AccountRotation`).
+export { accountTurn } from './account-turn.js'
 export { parseResetsAt } from './usage/quota-boundary.js'
 // A driver with no agent behind it, for tests and the demo.
 export { FakeDriver, FakeDriverSession, type FakeTurn, type FakeDriverOptions } from './fake.js'

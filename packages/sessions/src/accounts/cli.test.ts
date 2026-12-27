@@ -5,9 +5,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import type { AgentAccount, AgentLogins, SignInSaid } from '@openagt/hooks'
 import { runAdding, type AddingNow } from './adding.js'
-import { accountsPath, addAccount, markLimited, OWN_NAME, readAccounts, renameAccount } from '@openagt/agent-driver'
+import { accountsPath, addAccount, markLimited, OWN_NAME, readAccounts, renameAccount } from './accounts.js'
 import { runCli, USAGE } from './cli.js'
-import { testLogins } from '@openagt/agent-driver/testing'
+import { testLogins } from './test-logins.js'
 import { loginWiring, type LoginWiring } from './wiring.js'
 
 // The command, on coding agents of a test's own (`test-logins.ts`): what each agent does with its

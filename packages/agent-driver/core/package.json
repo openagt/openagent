@@ -1,7 +1,7 @@
 {
   "name": "@openagt/agent-driver",
   "version": "0.1.0",
-  "description": "Runs a coding agent in a folder: starts it, prompts it, steers, stops and resumes it, keeps the log of what it did, and has the next free account take over at a usage limit. The agents themselves come from @openagt/agent-driver-<name>.",
+  "description": "Runs a coding agent in a folder: starts it, prompts it, steers, stops and resumes it, and keeps the log of what it did. The agents themselves come from @openagt/agent-driver-<name>.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -27,10 +27,6 @@
     "./browser": {
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
-    },
-    "./testing": {
-      "types": "./dist/testing.d.ts",
-      "default": "./dist/testing.js"
     },
     "./package.json": "./package.json"
   },

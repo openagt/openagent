@@ -30,5 +30,7 @@ export { standing, workingCard, wholeDiary, runEvents, workedIn } from './reads/
 export { codingAgent, codingAgents, agentNames, UnknownAgent } from './agents.js'
 export { defaultsFor } from './profile-agent.js'
 export { startsOn } from './in-force.js'
+// Their accounts: the lists, the order sessions take them in, and their limits.
+export { accountsFor, accountsPath, freesIn, isLimited, preferredFirst, readAccounts } from './accounts/accounts.js'
 export { removeAdded } from './accounts/login.js'
 export { loginWiring, type LoginWiring } from './accounts/wiring.js'

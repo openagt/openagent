@@ -1,9 +1,10 @@
 import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent, TeamCaller } from '@openagt/hooks'
 import { accountRotation } from './accounts/rotation.js'
+import { OWN_SETUP } from './engine/config.js'
 
-// Which models a coding agent offers (`RunAgent.models`), as the agent itself answers. Each question
-// starts its CLI, so an adapter keeps the answer for each account, and every surface that names a
-// model reads it freely. The list changes with a new CLI version, a new login or another account,
+// Which models a coding agent offers, as its driver lists them (`Driver.listModels`) on the account a
+// session takes first. Each question starts its CLI, so the answer is kept for each account, and every
+// surface that names a model reads it freely. The list changes with a new CLI version, a new login or another account,
 // and on its own when a model comes out (#3202), so an old answer is asked again, behind the read
 // it answers: a menu opened again never waits on one.
 
@@ -85,7 +86,7 @@ export interface ModelsAccount {
   plan?: string
 }
 
-/** The account {@link modelsOnAccounts} asks the models on, with who it is (#2523: a model it does not offer names its email); none when every one is at a limit. */
+/** The account {@link agentModels} asks the models on, with who it is (#2523: a model it does not offer names its email); none when every one is at a limit. */
 export async function modelsAccountOf(logins: AgentLogins, on: OnAccount = {}, env: NodeJS.ProcessEnv = process.env): Promise<ModelsAccount | undefined> {
   const account = firstAccountOf(logins, on, env)
   if (!account) return undefined
@@ -93,19 +94,41 @@ export async function modelsAccountOf(logins: AgentLogins, on: OnAccount = {}, e
   return { name: account.name, ...(who.email !== undefined ? { email: who.email } : {}), ...(who.plan !== undefined ? { plan: who.plan } : {}) }
 }
 
+/** Ask an agent its models, through a driver whose rotation starts on the account `on` names. */
+async function askModels(agent: RunAgent, on: OnAccount): Promise<DriverModel[]> {
+  const driver = agent.driver({ env: process.env, personal: OWN_SETUP, ...(agent.accounts ? { accounts: rotationOn(agent.accounts, on) } : {}) })
+  if (!driver.listModels) throw new Error('this agent cannot list its models')
+  return driver.listModels()
+}
+
+/** Two accounts, or one signed in again, are told apart by their name and login. */
+function accountKey(logins: AgentLogins | undefined, on: OnAccount): string {
+  const first = logins && firstAccountOf(logins, on)
+  return first ? JSON.stringify([first.name, first.login ?? null, first.accountId ?? null]) : ''
+}
+
+/** What each coding agent answered, kept for this process's life: its models by account, and the ones its program ships with, the same for every account. */
+const answers = new WeakMap<RunAgent, { models: KeptModels; shipped?: KeptModels }>()
+
+function answersOf(agent: RunAgent): { models: KeptModels; shipped?: KeptModels } {
+  const known = answers.get(agent)
+  if (known) return known
+  const { shippedModels } = agent
+  const made = {
+    models: keptModels(on => askModels(agent, on), on => accountKey(agent.accounts, on)),
+    ...(shippedModels ? { shipped: keptModels(() => shippedModels.call(agent)) } : {}),
+  }
+  answers.set(agent, made)
+  return made
+}
+
 /**
- * An agent's models asked on the account a session takes first, the one picked for it among its
- * person's: `ask` is given the rotation to ask through, which starts on that account. Two
- * accounts, or one signed in again, are told apart by their name and login.
+ * The models `agent` offers on the account a session takes first, the one picked for it among its
+ * person's, as kept ({@link keptModels}). Rejects where it cannot say, with the error's `code`
+ * `ENOENT` where its program is not on this computer.
  */
-export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRotation) => Promise<DriverModel[]>): KeptModels {
-  return keptModels(
-    on => ask(rotationOn(logins, on)),
-    on => {
-      const first = firstAccountOf(logins, on)
-      return first ? JSON.stringify([first.name, first.login ?? null, first.accountId ?? null]) : ''
-    },
-  )
+export function agentModels(agent: RunAgent, opts: ModelsRead = {}): Promise<DriverModel[]> {
+  return answersOf(agent).models.read(opts)
 }
 
 /**
@@ -113,9 +136,8 @@ export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRot
  * it could not say: in words, and whether its program is missing.
  */
 export async function modelsOf(agent: RunAgent, opts: ModelsRead = {}): Promise<AgentModels> {
-  if (!agent.models) return { models: [], error: 'this agent cannot list its models' }
-  const shipped = agent.shippedModels?.().catch(() => undefined)
-  return agent.models(opts).then(
+  const shipped = answersOf(agent).shipped?.read().catch(() => undefined)
+  return agentModels(agent, opts).then(
     async models => {
       const ships = await shipped
       return { models, ...(ships !== undefined ? { shipped: ships } : {}) }

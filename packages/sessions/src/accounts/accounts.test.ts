@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { addAccount, accountsPath, hasAddedAccount, freesIn, markLimited, OWN_NAME, pickAccount, readAccounts, removeAccount, renameAccount, shownAccounts } from './accounts.js'
 import { accountRotation } from './rotation.js'
-import { testLogins } from '../testing.js'
+import { testLogins } from './test-logins.js'
 
 const HOUR = 60 * 60_000
 const NOW = Date.parse('2026-10-22T12:00:00Z')

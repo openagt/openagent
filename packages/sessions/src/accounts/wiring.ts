@@ -1,6 +1,6 @@
 import { codingAgents } from '../agents.js'
 import type { AgentLogins } from '@openagt/hooks'
-import { accountsPath } from '@openagt/agent-driver'
+import { accountsPath } from './accounts.js'
 import { addingPath, startAddingProcess } from './adding.js'
 
 // Everything adding, removing and reading the accounts reach for beyond the list itself, in one

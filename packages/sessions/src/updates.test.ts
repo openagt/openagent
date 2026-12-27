@@ -19,15 +19,14 @@ function programs(have: Record<string, string | Error>, after: Record<string, st
   }
 }
 
-/** The two coding agents, as their adapters say their programs; `fresh` is told each agent asked for its models again. */
+/** The two coding agents, as their adapters say their programs; `fresh` is told each agent asked for its models. */
 function agents(fresh: string[] = []): () => Promise<RunAgent[]> {
   const agent = (id: string, label: string, bin: string, npm: string): RunAgent => ({
     id,
     label,
     program: { bin, npm },
-    models: async opts => (opts?.fresh && fresh.push(id), []),
     ready: async () => ({ problems: [], warnings: [] }),
-    driver: () => ({}) as never,
+    driver: () => ({ listModels: async () => (fresh.push(id), []) }) as never,
   })
   return async () => [agent('claude-code', 'Claude Code', 'claude', '@anthropic-ai/claude-code'), agent('codex', 'Codex', 'codex', '@openai/codex')]
 }

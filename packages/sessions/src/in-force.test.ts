@@ -16,7 +16,7 @@ const MODELS: DriverModel[] = [
   { id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', efforts: LEVELS, defaultEffort: 'medium', recommended: true },
   { id: 'claude-haiku-4-5', name: 'Haiku 4.5' },
 ]
-const agent = (models: () => Promise<DriverModel[]>, saved?: AgentSaved) => ({ ...testAgent('claude-code'), models, ...(saved ? { saved: async () => saved } : {}) })
+const agent = (models: () => Promise<DriverModel[]>, saved?: AgentSaved) => ({ ...testAgent('claude-code', { models }), ...(saved ? { saved: async () => saved } : {}) })
 const read = (saved?: AgentSaved, models = MODELS) => agentDefaults(agent(async () => models, saved), { personal: PERSONAL })
 
 test('with no settings, the model is the recommended one, else the first listed, each model at its own level', async () => {

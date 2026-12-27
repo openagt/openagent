@@ -1,6 +1,6 @@
 import type { TeamCaller } from './team.js'
 import type { By } from './by.js'
-import type { DriverReadiness, InboxLine, Question, RunAgent } from './agent.js'
+import type { DriverModel, DriverReadiness, InboxLine, Question, RunAgent } from './agent.js'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
 import type { ToldPart } from './told-part.js'
@@ -575,6 +575,13 @@ export interface RunHost {
   label: string
   /** What would stop a run started here with these options, asked before the Start. */
   check?(request: Pick<RunRequest, 'project' | 'options'>): Promise<RunReadiness>
+  /**
+   * The models a run here can be on, for the coding agent with the id `agent`: as the agent lists them on
+   * the account its runs take first, kept, and asked again once in a while behind the answer.
+   * Rejects where it cannot say, with the error's `code` `ENOENT` where the agent's program is not on the
+   * host's computer. None for a host that lists no models.
+   */
+  models?(agent: string): Promise<DriverModel[]>
   /** Start a run, answered as soon as the run has its id: the run goes on on its own. */
   start(request: RunRequest): Promise<{ id: string }>
   /** Go on with a run that ended or stopped on a question. */

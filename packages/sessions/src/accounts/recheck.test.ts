@@ -7,7 +7,7 @@ import type { AgentAccount, RotatedTurn, UsageWindow } from '@openagt/hooks'
 import { addAccount, markLimited, OWN_NAME, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
 import { accountRotation, UsageLimitError } from './rotation.js'
-import { testLogins } from '../testing.js'
+import { testLogins } from './test-logins.js'
 
 // An account a limit keeps out is asked of its agent before a session passes it over: the limit
 // may be gone before the time it said (the person moved to a bigger plan).
