@@ -43,6 +43,12 @@ export function TeamSignInPage({ team }: { team: Extract<TeamState, { on: true }
   )
 }
 
+/** Which account signs in: whoever has one for their agents too wonders (#3201). */
+const OWN_ACCOUNT = <b className="font-medium text-foreground">Use your own GitHub account, not your agent’s.</b>
+
+/** What signing in gives OpenAgent. */
+const NO_ACCESS = <p className="text-xs text-muted-foreground">GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.</p>
+
 /**
  * The steps: the press, GitHub's code while it waits, and how it ended when it did not sign in.
  * `turnOn`: asked to turn Team mode on, whoever signs in is its first owner.
@@ -77,6 +83,7 @@ export function SignInSteps({
     return (
       <div role="status" className={column}>
         <p className={titled}>Paste this code on GitHub</p>
+        <p className="text-sm">{OWN_ACCOUNT}</p>
         <div className="flex items-center gap-2">
           <code className="rounded-md bg-muted px-4 py-2 font-mono text-2xl font-medium tracking-widest">{code.userCode}</code>
           <CopyButton text={code.userCode} label="Copy the code" />
@@ -84,6 +91,8 @@ export function SignInSteps({
         <a href={code.verificationUri} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
           Open {code.verificationUri.replace(/^https:\/\//, '')}
         </a>
+        {/* Said here too: a code to paste looks like the login that gives an agent its account's repos (#3201). */}
+        {NO_ACCESS}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
           Waiting for GitHub. This goes on by itself once you approve.
@@ -110,7 +119,9 @@ export function SignInSteps({
   return (
     <div className={column}>
       <p className={titled}>{title}</p>
-      <p className="text-sm text-muted-foreground">{words}</p>
+      <p className="text-sm text-muted-foreground">
+        {words} {OWN_ACCOUNT}
+      </p>
       <Button className="w-full" size="lg" loading={asking} onClick={() => void start()}>
         {asking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <GitHubMark className="size-4" />}
         Sign in with GitHub
@@ -121,7 +132,7 @@ export function SignInSteps({
           {end.words}
         </p>
       ) : (
-        <p className="text-xs text-muted-foreground">GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.</p>
+        NO_ACCESS
       )}
     </div>
   )

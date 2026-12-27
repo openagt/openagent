@@ -51,10 +51,15 @@ describe('the sign-in page', () => {
     answers['/sign-in/wait'] = [{ state: 'pending', interval: 0 }, { state: 'done', person: SULEIMAN }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     expect(screen.getByText('Sign in to experiment')).toBeTruthy()
+    // Which account signs in: theirs, never the one their agents work as (#3201).
+    expect(screen.getByText('Use your own GitHub account, not your agent’s.')).toBeTruthy()
     // GitHub says who they are, and that is all: no access to their account or repos.
     expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
+    // Both are said beside the code too, where the person goes on to GitHub.
+    expect(screen.getByText('Use your own GitHub account, not your agent’s.')).toBeTruthy()
+    expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open github.com/login/device' }).getAttribute('href')).toBe('https://github.com/login/device')
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: false })
@@ -93,6 +98,7 @@ describe('Settings › Team', () => {
     expect(screen.queryByRole('button', { name: 'Sign in with GitHub' })).toBeNull()
     fireEvent.click(screen.getByRole('switch'))
     expect(screen.getByText('Sign in with GitHub first')).toBeTruthy()
+    expect(screen.getByText('Use your own GitHub account, not your agent’s.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: true })
