@@ -8,6 +8,13 @@ import type { DriverEffort, DriverModel } from '@openagt/hooks'
 /** How long {@link readClaudeModels} waits for the CLI's answer. */
 export const MODELS_TIMEOUT_MS = 30_000
 
+/**
+ * How long the CLI is left running once it has answered. It answers from the list its folder keeps,
+ * also when that one has expired, and only then fetches the new one, which its next answer is from
+ * (2.1.356: 0.3 s later). Stopped as it answers, it would say the expired list at every ask (#3202).
+ */
+export const REFRESH_MS = 5_000
+
 /** The request that asks the CLI for its session setup, the model list among it. */
 const INITIALIZE = { type: 'control_request', request_id: 'models', request: { subtype: 'initialize' } }
 
@@ -25,11 +32,12 @@ export interface ReadClaudeModelsOptions {
   signal?: AbortSignal
   /** Override the timeout. Default {@link MODELS_TIMEOUT_MS}. */
   timeoutMs?: number
+  /** Override how long the CLI is left running after its answer. Default {@link REFRESH_MS}. */
+  refreshMs?: number
   /**
    * Ask in an empty Claude Code folder of its own (`CLAUDE_CONFIG_DIR`), removed once the CLI has
-   * exited. Claude Code answers the list from what its folder keeps of an earlier ask, and is
-   * stopped before it refreshes that: for a login in the environment, which keeps nothing there,
-   * the folder's would be whatever login asked first.
+   * exited. Claude Code answers the list from what its folder keeps of an earlier ask: for a login
+   * in the environment, which keeps nothing there, the folder's would be whatever login asked first.
    */
   freshFolder?: boolean
 }
@@ -37,8 +45,8 @@ export interface ReadClaudeModelsOptions {
 /**
  * Ask Claude Code which models it offers: the list its own `/model` picker shows, for the person's
  * login. The CLI is started in its stream-json mode and sent only its `initialize` control request,
- * whose answer carries the list; no prompt is sent, so no model runs. The CLI is stopped once it
- * has answered.
+ * whose answer carries the list; no prompt is sent, so no model runs. The CLI is stopped
+ * {@link REFRESH_MS} after it answered, which nobody waits for; at once in a `freshFolder`, whose list is not kept.
  */
 export function readClaudeModels(opts: ReadClaudeModelsOptions = {}): Promise<DriverModel[]> {
   return new Promise<DriverModel[]>((resolvePromise, rejectPromise) => {
@@ -56,12 +64,15 @@ export function readClaudeModels(opts: ReadClaudeModelsOptions = {}): Promise<Dr
     }
 
     let settled = false
+    let refreshing: NodeJS.Timeout | undefined
     const settle = (answer: { models: DriverModel[] } | { error: string; code?: string }) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
       opts.signal?.removeEventListener('abort', onAbort)
-      child.kill('SIGTERM')
+      // Unref'd: only a CLI still running holds a command that is done open, until it is stopped here.
+      if ('models' in answer && folder === undefined) refreshing = setTimeout(() => child.kill('SIGTERM'), opts.refreshMs ?? REFRESH_MS).unref()
+      else child.kill('SIGTERM')
       if ('models' in answer) resolvePromise(answer.models)
       else rejectPromise(Object.assign(new Error(answer.error), answer.code !== undefined ? { code: answer.code } : {}))
     }
@@ -90,6 +101,7 @@ export function readClaudeModels(opts: ReadClaudeModelsOptions = {}): Promise<Dr
     })
     // Removed once the CLI is gone, not when it answered: until then it may still write there.
     child.on('close', code => {
+      clearTimeout(refreshing)
       removeFolder()
       settle({ error: `Claude Code exited (code ${code}) before it listed its models` })
     })
@@ -175,10 +187,11 @@ function effortOf(id: string): DriverEffort {
 /**
  * How much conversation a Claude model holds, until a run on it says (the CLI tells it in each
  * turn's result, `contextWindowIn`, but not in its model list): the number that turns tokens into
- * "how full is this session". Only what the CLI was seen to say of each model (2.1.318, 2026-12):
+ * "how full is this session". Only what the CLI was seen to say of each model (2.1.318 and 2.1.356, 2026-12):
  * a model this does not know shows no fullness until its first turn says it, which is honest.
  */
 const CONTEXT_WINDOWS: { match: RegExp; tokens: number }[] = [
+  { match: /^claude-(opus|sonnet)-5-6($|-)/, tokens: 1_000_000 },
   { match: /^claude-(opus|sonnet|haiku)-5-5($|-)/, tokens: 1_000_000 },
   { match: /^claude-fable-5-[12]($|-)/, tokens: 1_000_000 },
   { match: /^claude-(opus|sonnet|haiku)-4-/, tokens: 200_000 },

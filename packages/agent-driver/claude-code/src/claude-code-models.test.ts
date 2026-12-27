@@ -38,7 +38,7 @@ test('parseInitializeLine reads the models in the CLI\'s order, "default" saying
   })
   assert.equal(contextWindowOf('gpt-5.6-terra'), undefined, 'a model this does not know says nothing')
   // What the CLI said of each model in a turn's result (2.1.318): a million for the current ones, so a session at 224k is not "100% used".
-  for (const id of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2']) assert.equal(contextWindowOf(id), 1_000_000, id)
+  for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-fable-5-2']) assert.equal(contextWindowOf(id), 1_000_000, id)
   assert.equal(contextWindowOf('claude-opus-4-6'), 200_000)
   assert.equal(contextWindowOf('claude-opus-5'), undefined, 'one the CLI was not seen to say waits for its first turn to say it')
 })
@@ -85,12 +85,14 @@ function fakeCli(lines: string[], seen: Seen): SpawnLike {
   }
 }
 
-test('readClaudeModels sends only the initialize request, answers the list, and stops the CLI', async () => {
+test('readClaudeModels sends only the initialize request, answers the list, and stops the CLI a while later, so it can fetch a new list (#3202)', async () => {
   const seen: Seen = { sent: [], killed: false }
-  const models = await readClaudeModels({ spawn: fakeCli(['{"type":"system"}', ANSWER], seen) })
+  const models = await readClaudeModels({ spawn: fakeCli(['{"type":"system"}', ANSWER], seen), refreshMs: 20 })
   assert.equal(models.length, 3)
   assert.deepEqual(seen.sent.map(line => JSON.parse(line).request.subtype), ['initialize'])
   assert.ok(seen.args?.includes('--input-format'))
+  assert.equal(seen.killed, false, 'left running as it answers')
+  await new Promise(resolve => setTimeout(resolve, 60))
   assert.equal(seen.killed, true)
 })
 
@@ -115,6 +117,7 @@ test('readClaudeModels rejects with the code of a CLI that is not on this comput
 test('readClaudeModels asks in a fresh folder when told, and removes it once the CLI is gone, not when it answered', async () => {
   let env: NodeJS.ProcessEnv = {}
   let close: (code: number | null) => void = () => undefined
+  let killed = 0
   const spawn: SpawnLike = (_command, _args, opts) => {
     env = opts.env ?? {}
     const out = new Readable({ read: () => undefined })
@@ -126,13 +129,14 @@ test('readClaudeModels asks in a fresh folder when told, and removes it once the
         if (event === 'close') close = listener as (code: number | null) => void
         return proc
       },
-      kill: () => undefined,
+      kill: () => killed++,
     }
     return proc
   }
   await readClaudeModels({ spawn, env: { CLAUDE_CONFIG_DIR: '/the/persons/own' }, freshFolder: true })
   const folder = env['CLAUDE_CONFIG_DIR']
   assert.ok(folder !== undefined && folder !== '/the/persons/own' && existsSync(folder), 'the CLI asks in a folder of its own, there while it runs')
+  assert.equal(killed, 1, 'stopped as it answers: the list it would fetch is not kept')
   close(0)
   assert.equal(existsSync(folder), false, 'removed once the CLI has exited')
 

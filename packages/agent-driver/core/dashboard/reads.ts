@@ -15,6 +15,9 @@ const BUSY_MS = 2_000
 const MISSING_MS = 8_000
 const SELDOM_MS = 30_000
 
+/** How often an open page asks for the models again, so one that came out shows in it (#3202): the server asks each agent about as often. */
+const MODELS_MS = 15 * 60_000
+
 /**
  * The coding agents with the models each offers, by their names; `undefined` until answered. Each
  * account offers its own (#2523): the ones of the agent `on` names are asked on the account it
@@ -25,7 +28,7 @@ const SELDOM_MS = 30_000
 export function useAgentsOffered(host: ModuleHost, { driver, account }: Pick<AgentDriverOptions, 'driver' | 'account'> = {}): { agents: AgentOffered[] | undefined; loading: boolean } {
   const on = driver !== undefined && account !== undefined ? { driver, account } : {}
   const key = Object.values(on).join('/')
-  const { value, failing } = usePolled<AgentOffered[] | undefined>(() => server(host).agents(on), undefined, 60 * 60_000, [key], { remember: `agent-driver:agents:${key}` })
+  const { value, failing } = usePolled<AgentOffered[] | undefined>(() => server(host).agents(on), undefined, MODELS_MS, [key], { remember: `agent-driver:agents:${key}` })
   const last = useRef(value)
   if (value !== undefined) last.current = value
   return { agents: last.current, loading: last.current === undefined && !failing }

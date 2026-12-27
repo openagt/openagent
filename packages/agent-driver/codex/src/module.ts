@@ -1,4 +1,4 @@
-import { inFolder, modelsAskedOnce, modelsOnAccounts } from '@openagt/agent-driver'
+import { inFolder, keptModels, modelsOnAccounts } from '@openagt/agent-driver'
 import { defineModule, type RunAgent } from '@openagt/hooks'
 import { CODEX_CALLS } from './calls.js'
 import { CodexDriver, codexReady, type CodexReadyOptions } from './codex.js'
@@ -14,8 +14,8 @@ import { codexLogins } from './logins.js'
  */
 export function codexAgent(checks: Pick<CodexReadyOptions, 'probe' | 'isRoot' | 'agentsSkills'> = {}): RunAgent {
   const models = modelsOnAccounts(codexLogins(), accounts => new CodexDriver({ accounts }).listModels())
-  // What Codex ships with is the same for every login: asked once, and again after a failure.
-  const bundled = modelsAskedOnce(() => new CodexDriver().bundledModels())
+  // What Codex ships with is the same for every login.
+  const bundled = keptModels(() => new CodexDriver().bundledModels())
   return {
     id: 'codex',
     label: 'Codex',
