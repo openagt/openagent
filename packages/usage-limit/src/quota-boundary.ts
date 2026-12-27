@@ -9,7 +9,7 @@ import type { DriverQuotaWindow } from '@openagt/hooks'
  * fall out of it: nothing is left on the floor, since the boundary reaches the full allowance
  * exactly as the week resets; and work a person asks for cannot be starved by work nobody asked
  * for. Copied rather than imported because this plugin depends on the agents' own packages, which
- * read the windows, and not on agent-driver, which runs the runs.
+ * read the windows, and not on agent-driver itself.
  */
 
 

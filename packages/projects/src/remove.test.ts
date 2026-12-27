@@ -88,10 +88,10 @@ test("with its files: the modules' report, then the dashboard's own directory; a
     assert.ok(outcome.cleanup?.removed.includes(OPENAGENT_DIR), "the dashboard's own directory went")
     assert.deepEqual(outcome.cleanup?.kept, [{ path: '.agent-runner/config.yml', reason: 'your settings for agent-runner' }])
 
-    const failed = app({ removed: [], kept: [], failed: ['agent-driver: a run is still working here (booting): stop it first'] })
+    const failed = app({ removed: [], kept: [], failed: ['sessions: a run is still working here (booting): stop it first'] })
     const kept = await removeListed({ settings: failing.settings, lifecycle: failed.lifecycle }, failing.id, true)
     assert.ok(kept.ok)
-    assert.deepEqual(kept.cleanup?.failed, ['agent-driver: a run is still working here (booting): stop it first'])
+    assert.deepEqual(kept.cleanup?.failed, ['sessions: a run is still working here (booting): stop it first'])
     assert.deepEqual(kept.cleanup?.kept.find(entry => entry.path === OPENAGENT_DIR), { path: OPENAGENT_DIR, reason: 'a clean-up before it did not finish' })
     assert.equal(await readFile(join(failing.dir, OPENAGENT_DIR, '.gitignore'), 'utf8').then(() => true, () => false), true, "the dashboard's directory stays")
   } finally {

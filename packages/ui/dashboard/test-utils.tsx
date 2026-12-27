@@ -31,7 +31,7 @@ export const SAMPLE_CALLS: AgentCalls = {
 }
 
 /**
- * A module that keeps the images a message goes with (`composer.attachments`), as agent-driver's does:
+ * A module that keeps the images a message goes with (`composer.attachments`), as sessions' does:
  * `keep` stands in for its server part, and a kept image is shown from `/_images/<name>`.
  */
 export function imageStore(keep: MountedOption<'composer.attachments'>['keep'] = async () => ({ ok: false, error: 'not kept' })): MountedOption<'composer.attachments'> {
@@ -50,7 +50,7 @@ export function imageStore(keep: MountedOption<'composer.attachments'>['keep'] =
 }
 
 /**
- * A module that keeps the files a message goes with (`composer.attachments`), as agent-driver's does:
+ * A module that keeps the files a message goes with (`composer.attachments`), as sessions' does:
  * `keep` stands in for its route, and a kept file downloads from `/_files/<name>`.
  */
 export function fileStore(keep: MountedOption<'composer.attachments'>['keep'] = async () => ({ ok: false, error: 'not kept' }), maxBytes = 100 * 1024 * 1024): MountedOption<'composer.attachments'> {

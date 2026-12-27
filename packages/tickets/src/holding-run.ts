@@ -3,7 +3,7 @@ import { nodeTicketsFs } from './tickets.js'
 
 // The run behind a claim, read off its card in the project's data, in the format the `logs` skill
 // documents: `agents/<who>/<id>.json`, or `sessions/<who>/<id>.json` for a session with no project
-// that worked on a copy of it. The card is read here rather than with agent-driver, whose own tests
+// that worked on a copy of it. The card is read here rather than with sessions, whose own tests
 // need the github package, which needs this one.
 
 const RUN_DIRS = ['agents', 'sessions'] as const

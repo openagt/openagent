@@ -46,13 +46,13 @@ test('a distribution that is wrong is refused, saying what is wrong', () => {
 test("a run's steps go by order; at the same order, by the distribution's order, then by each module's own", async () => {
   const done: string[] = []
   const hooks = hooksOf([
-    { module: defineModule({ name: 'agent-driver', hooks: { 'run.step': [marker('turns', RunOrder.RUN, done), marker('record', RunOrder.RECORD, done)] } }) },
+    { module: defineModule({ name: 'sessions', hooks: { 'run.step': [marker('turns', RunOrder.RUN, done), marker('record', RunOrder.RECORD, done)] } }) },
     { module: defineModule({ name: 'git-branches', hooks: { 'run.step': [marker('reclaim', RunOrder.CLEANUP, done), marker('worktree', RunOrder.WORKSPACE, done)] } }) },
     { module: defineModule({ name: 'github', hooks: { 'run.step': [marker('pull request', RunOrder.RECORD, done), marker('account', RunOrder.ACCOUNTS, done)] } }) },
   ])
   assert.deepEqual(
     (await hooks.steps({ options: {} })).map(step => `${step.module}: ${step.name}`),
-    ['github: account', 'git-branches: worktree', 'agent-driver: turns', 'agent-driver: record', 'github: pull request', 'git-branches: reclaim'],
+    ['github: account', 'git-branches: worktree', 'sessions: turns', 'sessions: record', 'github: pull request', 'git-branches: reclaim'],
   )
   const result = await hooks.run(fakeRun({ settings: hooks.settings }))
   assert.deepEqual(done, ['account', 'worktree', 'turns', 'record', 'pull request', 'reclaim'])
@@ -590,7 +590,7 @@ test('a project removed with its files: each module answers what it removed and 
       { module: defineModule({ name: 'git-branches', hooks: { 'app.lifecycle': { projectRemoved: (_project, _app, { files }) => (said.push(files), files ? { removed: ['.branches'], kept: [{ path: '.branches/agent-1', reason: 'uncommitted work' }] } : undefined) } } }) },
       {
         module: defineModule({
-          name: 'agent-driver',
+          name: 'sessions',
           hooks: {
             'app.lifecycle': {
               projectRemoved: () => {
@@ -607,9 +607,9 @@ test('a project removed with its files: each module answers what it removed and 
   assert.deepEqual(await hooks.projectRemoved(P1, { files: true }), {
     removed: ['.branches', '.scheduler'],
     kept: [{ path: '.branches/agent-1', reason: 'uncommitted work' }],
-    failed: ['agent-driver: a run is still working here'],
+    failed: ['sessions: a run is still working here'],
   })
-  assert.deepEqual(await hooks.projectRemoved(P1), { removed: ['.scheduler'], kept: [], failed: ['agent-driver: a run is still working here'] })
+  assert.deepEqual(await hooks.projectRemoved(P1), { removed: ['.scheduler'], kept: [], failed: ['sessions: a run is still working here'] })
   assert.deepEqual(said, [true, false])
 })
 
@@ -646,7 +646,7 @@ test("a module's app lists the runs of a project, or of no project, as every hos
   const there = fakeHost({ id: 'there' })
   const seen: AppContext[] = []
   const hooks = hooksOf([
-    { module: defineModule({ name: 'agent-driver', hooks: { 'run.host': [here] } }) },
+    { module: defineModule({ name: 'sessions', hooks: { 'run.host': [here] } }) },
     { module: defineModule({ name: 'host-elsewhere', hooks: { 'run.host': [there] } }) },
     { module: defineModule({ name: 'git-branches', hooks: { 'app.attention': (_args, app) => (seen.push(app), []) } }) },
   ])

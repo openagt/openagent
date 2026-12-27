@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { peopleOf, readCommitLines } from './people.js'
-import { startOfId, type RecordsReader } from '@openagt/agent-driver'
+import { startOfId } from '@openagt/agent-driver'
+import type { RecordsReader } from '@openagt/sessions'
 
 const DAY = 86_400_000
 const NOW = Date.parse('2026-10-25T12:00:00.000Z')

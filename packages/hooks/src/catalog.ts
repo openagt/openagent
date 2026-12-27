@@ -208,7 +208,7 @@ function reposFrom(value: unknown): NonNullable<GitBranchesOptions['repos']> | u
 }
 
 /**
- * agent-driver's: each run started on this computer is named by a small model, in a few words; off,
+ * sessions': each run started on this computer is named by a small model, in a few words; off,
  * a run is listed by what it was asked. A Start that brings a name of its own is named that.
  */
 export const NAME_RUNS = defineSetting<boolean>({

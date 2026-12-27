@@ -256,7 +256,7 @@ describe('the Settings list', () => {
     { place: 'settings.section', id: 'github', title: 'GitHub', icon: Globe, person: true, View: ({ projects }) => <p>{`github for: ${projects.map(p => p.name).join(', ') || 'no project'}`}</p>, package: '@openagt/github', projects: ['p1'] },
     // Parts of the dashboard's own entries: drawn in them, and no entry of the list nor tab of a project.
     { place: 'settings.section', in: 'accounts', id: 'git-accounts', title: 'Git host accounts', View: Given, package: '@openagt/github', projects: ['p1'] },
-    { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: async () => true, View: Given, package: '@openagt/agent-driver', projects: [], computer: true },
+    { place: 'settings.section', in: 'updates', id: 'agents', title: 'Coding agents', upToDate: async () => true, View: Given, package: '@openagt/sessions', projects: [], computer: true },
   ])
   const show = (entry: string, scope: string | null = null, item?: string, modules = MODULES) =>
     render(
@@ -281,7 +281,7 @@ describe('the Settings list', () => {
   })
 
   test('the Updates row says the version that runs, then how many updates are out in orange, or a green check once all is up to date (#2755); the badge while one goes (#2637)', () => {
-    const codex = { kind: 'note' as const, scope: 'computer' as const, id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'agent-driver' }
+    const codex = { kind: 'note' as const, scope: 'computer' as const, id: 'update:codex', words: 'Codex 0.172.0 is out', update: {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'sessions' }
     const none: UpdateNotice = { updating: false, see: () => {}, others: [] }
     const list = (notice: UpdateNotice) => (
       <UpdateNoticeContext.Provider value={notice}>

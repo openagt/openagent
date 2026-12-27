@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { join } from 'node:path'
-import { writeRun } from '@openagt/agent-driver'
+import { writeRun } from '@openagt/sessions'
 import type { Page } from 'playwright-core'
 import type { Demo } from './demo.js'
 import { needsChrome, smoke } from './smoke.js'

@@ -554,7 +554,7 @@ export interface RunsWanted {
   since?: string
 }
 
-/** This computer's host, agent-driver's, by its id: where a run runs when no other host is picked. */
+/** This computer's host, sessions', by its id: where a run runs when no other host is picked. */
 export const LOCAL_HOST = 'here'
 
 /**

@@ -94,7 +94,7 @@ vi.mock('./Composer.js', async () => {
 
 /** What a module's control under the box picks for the next run, as a person's pick there would. */
 const pickOptions = (options: object) => act(() => (composerProps.current.controlBox as { onChange: (options: object) => void }).onChange(options))
-/** Codex and its model, as agent-driver's control picks them. */
+/** Codex and its model, as sessions' control picks them. */
 const ON_CODEX = { 'agent-driver': { driver: 'codex', model: 'gpt-5' } }
 
 /** Where the agent starts, as the row above the box says it. */
@@ -277,7 +277,7 @@ describe('StartAgentForm (#1774)', () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: true })
     const step = { module: 'github', kind: 'setup', scope: 'computer', id: 'no-account', words: 'Connect GitHub', fix: { label: 'Add a GitHub account', action: 'add-account' } }
     const again = { module: 'github', kind: 'setup', scope: 'run', id: 'run-account', words: 'Connect GitHub', detail: 'An account of its own.', fix: { label: 'Connect GitHub', action: 'add-account' }, step: 'no-account' }
-    const other = { module: 'agent-driver', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.' }
+    const other = { module: 'sessions', kind: 'setup', scope: 'run', id: 'agent:codex', words: 'Codex is not logged in.' }
     onAttention.mockImplementation(async (projectId: string | null) => ({ items: projectId === null ? [step] : [again, other], whole: true }))
     const { unmount } = render(<StartAgentForm {...props} onOverview />)
     await screen.findByRole('region', { name: '1 step to start a session' })
@@ -600,7 +600,7 @@ describe('StartAgentForm (#1774)', () => {
     onCommands.mockResolvedValue({ commands: [], gitHost: true })
     const line = '`claude` is not logged in. Run `claude auth login`, then start again.'
     onStartCheck.mockResolvedValue({ problems: [line], warnings: [], fix: { kind: 'log-in', command: 'claude auth login', problem: line } })
-    const item = { module: '@openagt/agent-driver', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not logged in', fix: { label: 'Add account', href: '/accounts' } }
+    const item = { module: '@openagt/sessions', kind: 'setup', scope: 'run', id: 'agent:claude-code', words: 'Claude Code is not logged in', fix: { label: 'Add account', href: '/accounts' } }
     onAttention.mockResolvedValue({ items: [item], whole: true })
     render(<StartAgentForm {...props} />)
     const press = await screen.findByRole('link', { name: 'Add account' })

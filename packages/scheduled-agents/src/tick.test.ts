@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { runnerMark, type RunCard, type RunnerMark } from '@openagt/agent-driver'
+import { runnerMark, type RunnerMark } from '@openagt/sessions'
+import type { RunCard } from '@openagt/agent-driver'
 import { guestOf, type AgentAccount, type AutomationLimitArgs, type AutomationRoom, type TeamCaller } from '@openagt/hooks'
 import { DEFAULT_STATE, type State } from './state.js'
 import { parseInterval, type Interval } from './pace.js'

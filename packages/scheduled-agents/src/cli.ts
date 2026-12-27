@@ -1,7 +1,7 @@
 import { Refused, UsageError, inRepo, parseCommandArgs, runCommandLine, helpRows, helpText, type Command } from '@openagt/hooks/command'
 import { nodeGitRunner, projectRoot } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
-import { codingAgent, driverFor } from '@openagt/agent-driver'
+import { codingAgent, driverFor } from '@openagt/sessions'
 import { checkAsRuns, runNow, schedulerStatus, startScheduler, stopScheduler, tickProject } from './scheduler.js'
 import { readState, updateState, withoutCommand, withoutListed, withSwitchedOff, withSwitchedOn, switcherOf, type State } from './state.js'
 import { SETTINGS, SETTING_NAMES, type SettingName, type Target } from './settings.js'

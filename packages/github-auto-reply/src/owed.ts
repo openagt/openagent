@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import { waitingPath } from '@openagt/agent-driver'
+import { waitingPath } from '@openagt/sessions'
 
 /**
  * What a run owes on GitHub (#3841): each comment OpenAgent handed it, as a message while it worked

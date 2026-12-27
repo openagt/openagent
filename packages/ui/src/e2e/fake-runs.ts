@@ -1,11 +1,12 @@
 // The run host of the E2E stories and the demo (see README.md): this computer's own host,
-// agent-driver's, with its checks, its steering and its Stop, whose runs' processes are
+// sessions', with its checks, its steering and its Stop, whose runs' processes are
 // `fake-run-bin.js` in place of `agent-runner run`. So a Start goes the whole production way (the
 // dashboard's call, the host, a detached run writing the files the dashboard reads) offline, and
 // only the coding agent is scripted.
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
-import { appendInbox, localHost, promptLines, takeInbox, waitingPath, type LocalHostDeps, type SpawnedResume, type SpawnedRun } from '@openagt/agent-driver'
+import { appendInbox, promptLines, takeInbox } from '@openagt/agent-driver'
+import { localHost, waitingPath, type LocalHostDeps, type SpawnedResume, type SpawnedRun } from '@openagt/sessions'
 import { AGENT_ID_ENV, sessionsHomeOf, type DriverModel, type ModuleDefinition, type RunHost } from '@openagt/hooks'
 import { FAKE_RUN } from './fixture.js'
 

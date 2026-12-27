@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import { frontMatter } from '@openagt/skills'
+import { parse as parseYaml } from 'yaml'
 import type { DriverEvent, GivenItem } from '@openagt/hooks'
 import { keepSkillFile } from './skill-files.js'
 
@@ -188,5 +188,17 @@ function attempt<T>(read: () => T): T | undefined {
     return read()
   } catch {
     return undefined
+  }
+}
+
+/** The YAML front matter of a markdown file as a map; none, or one that does not parse, is empty. */
+function frontMatter(text: string): Record<string, unknown> {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text)
+  if (!match) return {}
+  try {
+    const data: unknown = parseYaml(match[1]!)
+    return data && typeof data === 'object' && !Array.isArray(data) ? (data as Record<string, unknown>) : {}
+  } catch {
+    return {}
   }
 }

@@ -6,7 +6,7 @@
  */
 export const RunOrder = {
   /**
-   * github, agent-driver: the accounts the run works as, first of all: everything of the run that
+   * github, sessions: the accounts the run works as, first of all: everything of the run that
    * reaches a remote goes as them, from the project's clone and its checkout's fetch on.
    */
   ACCOUNTS: -600,
@@ -18,7 +18,7 @@ export const RunOrder = {
   SKILLS: -300,
   /** What the prompt gets before the agent starts. */
   CONTEXT: -100,
-  /** agent-driver: the agent's turns. */
+  /** sessions: the agent's turns. */
   RUN: 0,
   /** The run's record saved, its pull request read back. */
   RECORD: 100,

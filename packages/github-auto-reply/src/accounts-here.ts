@@ -1,4 +1,4 @@
-import { handedDownSettings } from '@openagt/agent-driver'
+import { handedDownSettings } from '@openagt/sessions'
 import { accountLogins, accountsRoot, calledAs, defaultLogin, runsAccountDir } from '@openagt/github'
 
 // Which of OpenAgent's GitHub accounts answers on this computer, by its people's own word: the

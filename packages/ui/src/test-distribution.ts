@@ -5,7 +5,7 @@ import { DISTRIBUTION_ENV, packageDirOf } from '@openagt/hooks'
 import type { DashboardDistribution, DashboardPackage } from './distribution-packages.js'
 
 /**
- * The packages `@openagt/dashboard`'s distribution lists, but agent-driver, whose module a demo
+ * The packages `@openagt/dashboard`'s distribution lists, but sessions, whose module a demo
  * gives a run host of its own, and safe, which is built on the install, itself built on this
  * package: what this package's demo and tests run, resolved from this
  * package's install (its devDependencies), with whose each is, and which plugin starts on, as the
@@ -42,8 +42,8 @@ export const DASHBOARD_PACKAGES: DashboardDistribution = [
   { package: '@openagt/github-auto-reply' },
 ]
 
-/** The tests' distribution: `@openagt/dashboard`'s packages, agent-driver's among them. */
-const TEST_DISTRIBUTION: DashboardDistribution = [...DASHBOARD_PACKAGES, { package: '@openagt/agent-driver', for: 'computer' }]
+/** The tests' distribution: `@openagt/dashboard`'s packages, sessions among them. */
+const TEST_DISTRIBUTION: DashboardDistribution = [...DASHBOARD_PACKAGES, { package: '@openagt/sessions', for: 'computer' }]
 
 export default TEST_DISTRIBUTION
 
