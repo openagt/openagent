@@ -2,7 +2,7 @@ import type { TeamPerson } from '@openagt/hooks'
 
 // Sign in with GitHub, by its device flow: GitHub gives a code, the person enters it at
 // github.com/login/device, and OpenAgent asks until GitHub says yes. It asks for no scope: the
-// token only reads who the person is, once, and is let go. The app is OpenAgent's own, owned by
+// token only reads who the person is, and is then let go. The app is OpenAgent's own, owned by
 // the openagt organization; a device flow needs no secret, so its ID is all this side knows.
 
 /** OpenAgent's OAuth app on GitHub (openagt). */
@@ -19,12 +19,14 @@ export interface DeviceCode {
   interval: number
 }
 
-/** What one ask says: still waiting, ask slower, the end of it, or the person. */
-export type Poll = { state: 'pending' } | { state: 'slow-down'; interval: number } | { state: 'ended'; reason: string } | { state: 'done'; person: TeamPerson }
+/** What one ask says: still waiting, ask slower, the end of it, or the token GitHub gives, once. */
+export type Poll = { state: 'pending' } | { state: 'slow-down'; interval: number } | { state: 'ended'; reason: string } | { state: 'done'; token: string }
 
 export interface GitHubSignIn {
   start(): Promise<DeviceCode>
   poll(deviceCode: string): Promise<Poll>
+  /** Who a token is GitHub's account of. */
+  who(token: string): Promise<TeamPerson>
 }
 
 type Fetch = typeof fetch
@@ -68,12 +70,12 @@ export function githubSignIn(fetchImpl: Fetch = fetch, clientId = GITHUB_CLIENT_
       if (body.error === 'access_denied') return { state: 'ended', reason: 'GitHub was told no.' }
       if (typeof body.error === 'string') return { state: 'ended', reason: typeof body.error_description === 'string' ? body.error_description : body.error }
       if (typeof body.access_token !== 'string') return { state: 'ended', reason: 'GitHub gave no token.' }
-      return { state: 'done', person: await whoIs(fetchImpl, body.access_token) }
+      return { state: 'done', token: body.access_token }
     },
+    who: token => whoIs(fetchImpl, token),
   }
 }
 
-/** Who a token is GitHub's account of. */
 async function whoIs(fetchImpl: Fetch, token: string): Promise<TeamPerson> {
   const res = await fetchImpl('https://api.github.com/user', {
     headers: { accept: 'application/vnd.github+json', authorization: `Bearer ${token}`, 'user-agent': 'OpenAgent' },
