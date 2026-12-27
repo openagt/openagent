@@ -70,6 +70,23 @@ describe('the sign-in page', () => {
     expect(screen.getByRole('img', { name: 'OpenAgent' }).getAttribute('src')).toBe('/logo.svg')
   })
 
+  test('says the code is copied once the clipboard took it, and nothing of it where the browser refused', async () => {
+    answers['/sign-in'] = [{ ...CODE, interval: 60 }]
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }))
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+    expect(await screen.findByText(/It’s already copied\./)).toBeTruthy()
+    expect(writeText).toHaveBeenCalledWith('K7QM-2XRD')
+    cleanup()
+    writeText.mockRejectedValueOnce(new Error('not allowed'))
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+    expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(/already copied/)).toBeNull()
+  })
+
   test('cancelled, the server stops waiting on the code', async () => {
     answers['/sign-in'] = [{ ...CODE, interval: 60 }]
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
