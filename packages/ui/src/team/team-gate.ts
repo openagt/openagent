@@ -73,6 +73,8 @@ interface Pending {
   ends: number
   /** Asked for to turn Team mode on: whoever signs in is its first owner. */
   turnOn: boolean
+  /** What GitHub gave once it said yes, which it gives once: kept until it has said who they are. */
+  token?: string
 }
 
 /** A GitHub username as GitHub allows one. */
@@ -143,19 +145,24 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
     }
     // Asked again before GitHub allows: told to wait, GitHub not asked.
     if (now() < p.next) return { state: 'pending', interval: p.interval }
-    const poll = await github.poll(p.deviceCode)
-    if (poll.state === 'pending' || poll.state === 'slow-down') {
-      if (poll.state === 'slow-down') p.interval = poll.interval
-      p.next = now() + p.interval * 1000
-      return { state: 'pending', interval: p.interval }
+    // Set before GitHub answers: another tab waiting on the same code does not ask it beside this one.
+    p.next = now() + p.interval * 1000
+    if (p.token === undefined) {
+      const poll = await github.poll(p.deviceCode)
+      if (poll.state === 'pending' || poll.state === 'slow-down') {
+        if (poll.state === 'slow-down') p.interval = poll.interval
+        p.next = now() + p.interval * 1000
+        return { state: 'pending', interval: p.interval }
+      }
+      if (poll.state === 'ended') {
+        forget(id)
+        return { state: 'ended', reason: poll.reason }
+      }
+      p.token = poll.token
     }
-    if (poll.state === 'ended') {
-      forget(id)
-      return { state: 'ended', reason: poll.reason }
-    }
-    // Answered once: a second wait on the same code finds it gone.
-    pending.delete(id)
-    const person = poll.person
+    const person = await github.who(p.token)
+    // Answered once: a second wait on the same code finds it gone, as does one cancelled meanwhile.
+    if (!pending.delete(id)) return { state: 'ended', reason: 'The code ran out. Start again.' }
     const key = newKey()
     let refused: { login: string; owners: string[] } | undefined
     const team = await store.change(team => {
@@ -281,7 +288,9 @@ export function teamGate(store: TeamStore, github: GitHubSignIn, now: () => numb
       if (path === '/off') return caller.first ? send(res, 200, await turnOff()) : send(res, 403, { error: `Only ${anyOwner(caller.owners.slice(0, 1))} turns Team mode off.` })
       return send(res, 404, { error: 'not found' })
     } catch (err) {
-      return send(res, 502, { error: err instanceof Error ? err.message : String(err) })
+      const error = err instanceof Error ? err.message : String(err)
+      console.log(`[openagent] ${pathname} failed: ${error}`)
+      return send(res, 502, { error })
     }
   }
 

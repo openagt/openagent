@@ -24,11 +24,17 @@ async function rig() {
   let clock = 1_000_000
   let next: Poll = { state: 'pending' }
   let polls = 0
+  let whoFails = false
   const github: GitHubSignIn = {
     start: async () => ({ deviceCode: 'dev', userCode: 'K7QM-2XRD', verificationUri: 'https://github.com/login/device', expiresIn: 900, interval: 5 }),
     poll: async () => {
       polls++
       return next
+    },
+    // A token here is its person's username.
+    who: async token => {
+      if (whoFails) throw new Error('GitHub did not say who you are (502)')
+      return [DANI, SULEIMAN, JO].find(person => person.login === token)!
     },
   }
   const routes: AppRoute[] = [
@@ -57,7 +63,7 @@ async function rig() {
   const signIn = async (person: TeamPerson, turnOn = false): Promise<{ wait: SignInWait; cookie?: string }> => {
     const code = (await call('/_team/sign-in', { body: { turnOn } })).json as SignInCode
     assert.equal(code.userCode, 'K7QM-2XRD')
-    next = { state: 'done', person }
+    next = { state: 'done', token: person.login }
     clock += 5_000
     const answer = await call('/_team/sign-in/wait', { body: { id: code.id } })
     const cookie = answer.setCookie?.split(';')[0]
@@ -72,6 +78,7 @@ async function rig() {
     tick: (ms: number) => void (clock += ms),
     now: () => clock,
     setNext: (poll: Poll) => void (next = poll),
+    failWho: (fails: boolean) => void (whoFails = fails),
     close: async () => {
       await dashboard.close()
       await rm(dir, { recursive: true, force: true })
@@ -102,7 +109,7 @@ test('turning it on is signing in: the one who signs in owns it, and this browse
     assert.deepEqual((await r.call('/_team/sign-in/wait', { body: { id: code.id } })).json, { state: 'pending', interval: 5 })
     assert.equal(r.polls(), 0)
     r.tick(5_000)
-    r.setNext({ state: 'done', person: DANI })
+    r.setNext({ state: 'done', token: 'nitedani' })
     const done = await r.call('/_team/sign-in/wait', { body: { id: code.id } })
     assert.deepEqual(done.json, { state: 'done', person: DANI })
     assert.match(done.setCookie ?? '', /^openagent-session=[\w-]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000$/)
@@ -162,6 +169,29 @@ test('whom a page may be opened by: nobody named with Team mode off; with it on,
     // The owner stays: a program of this computer's calls as them.
     r.tick(40 * 24 * 60 * 60 * 1000)
     assert.deepEqual((await pageCallers(store, r.now)).map(caller => caller?.login), ['nitedani'])
+  } finally {
+    await r.close()
+  }
+})
+
+test('GitHub said yes, then failed to say who they are: the next wait signs them in, on the token it gave once (#3206)', async () => {
+  const r = await rig()
+  try {
+    const code = (await r.call('/_team/sign-in', { body: { turnOn: true } })).json as SignInCode
+    const wait = () => r.call('/_team/sign-in/wait', { body: { id: code.id } })
+    r.tick(5_000)
+    r.setNext({ state: 'done', token: 'nitedani' })
+    r.failWho(true)
+    const failed = await wait()
+    assert.deepEqual([failed.status, failed.json, failed.setCookie], [502, { error: 'GitHub did not say who you are (502)' }, undefined])
+    // The code is used by now: GitHub, asked for it again, would refuse it.
+    r.setNext({ state: 'ended', reason: 'The device_code provided is not valid.' })
+    r.failWho(false)
+    r.tick(5_000)
+    const done = await wait()
+    assert.deepEqual(done.json, { state: 'done', person: DANI })
+    assert.ok(done.setCookie)
+    assert.equal(r.polls(), 1)
   } finally {
     await r.close()
   }

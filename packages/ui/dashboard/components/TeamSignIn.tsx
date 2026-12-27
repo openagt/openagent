@@ -71,9 +71,9 @@ export function SignInSteps({
 }) {
   const titled = cn('font-semibold text-balance', align === 'center' ? 'text-xl' : 'text-base')
   const column = cn('flex w-full flex-col gap-4', align === 'center' ? 'items-center text-center' : 'items-start text-left')
-  const { code, asking, end, start, cancel } = useSignIn(turnOn, onDone)
-  // The press copies the code: what is left on GitHub's page is a paste.
-  const copying = useRef<string | undefined>(undefined)
+  const { code, asking, retrying, end, start, cancel } = useSignIn(turnOn, onDone)
+  // The press copies the code: what is left on GitHub's page is a paste. One kept from an earlier page was copied there.
+  const copying = useRef(code?.id)
   /** The code the clipboard took: a browser may refuse it, and the page then says nothing of it. */
   const [copied, setCopied] = useState<string | undefined>()
   useEffect(() => {
@@ -103,7 +103,7 @@ export function SignInSteps({
         {NO_ACCESS}
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          Waiting for GitHub. This goes on by itself once you approve.
+          {retrying ? 'GitHub’s answer didn’t come through. Trying again…' : 'Waiting for GitHub. This goes on by itself once you approve.'}
         </p>
         <Button variant="ghost" size="sm" onClick={() => (cancel(), onCancel?.())}>
           Cancel

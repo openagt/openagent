@@ -13,7 +13,7 @@ function playGitHub(answers: Record<string, unknown>) {
   return { asked, fetchImpl }
 }
 
-test('the sign-in asks GitHub for no scope at all, reads who the person is once, and keeps no token', async () => {
+test('the sign-in asks GitHub for no scope at all, and its token only reads who the person is', async () => {
   const { asked, fetchImpl } = playGitHub({
     'https://github.com/login/device/code': { device_code: 'dev', user_code: 'K7QM-2XRD', verification_uri: 'https://github.com/login/device', expires_in: 900, interval: 5 },
     'https://github.com/login/oauth/access_token': { access_token: 'gho_identity', token_type: 'bearer', scope: '' },
@@ -25,11 +25,10 @@ test('the sign-in asks GitHub for no scope at all, reads who the person is once,
   // An empty scope: GitHub's page lists no access to the account, its repositories, keys or organizations.
   assert.equal(new URLSearchParams(asked[0]!.body).get('scope'), '')
   const poll = await signIn.poll(code.deviceCode)
-  assert.deepEqual(poll, { state: 'done', person: { login: 'nitedani', id: 1, name: 'Dani', avatar: 'https://avatars.githubusercontent.com/u/1' } })
-  // The token reads the person once, and is in nothing the sign-in answers.
+  assert.deepEqual(poll, { state: 'done', token: 'gho_identity' })
+  assert.deepEqual(await signIn.who('gho_identity'), { login: 'nitedani', id: 1, name: 'Dani', avatar: 'https://avatars.githubusercontent.com/u/1' })
   assert.deepEqual(
     asked.filter(one => one.authorization).map(one => one.url),
     ['https://api.github.com/user'],
   )
-  assert.ok(!JSON.stringify(poll).includes('gho_identity'))
 })

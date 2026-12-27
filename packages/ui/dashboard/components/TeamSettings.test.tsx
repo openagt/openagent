@@ -37,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
   reload.mockReset()
 })
@@ -79,6 +80,7 @@ describe('the sign-in page', () => {
     expect(await screen.findByText(/It’s already copied\./)).toBeTruthy()
     expect(writeText).toHaveBeenCalledWith('K7QM-2XRD')
     cleanup()
+    localStorage.clear()
     writeText.mockRejectedValueOnce(new Error('not allowed'))
     render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
@@ -94,6 +96,48 @@ describe('the sign-in page', () => {
     expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(calls.find(c => c.path === '/sign-in/cancel')?.body).toEqual({ id: 'abc' }))
+  })
+
+  test('one wait that fails is asked again: GitHub’s yes still signs in (#3206)', async () => {
+    answers['/sign-in'] = [CODE]
+    answers['/sign-in/wait'] = [{ error: 'GitHub answered 502' }, { state: 'done', person: SULEIMAN }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+  })
+
+  test('a wait that keeps failing says so beside the code, and says why once the code ran out', async () => {
+    answers['/sign-in'] = [{ ...CODE, expiresIn: 0.2 }]
+    answers['/sign-in/wait'] = [{ error: 'GitHub answered 502' }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+    expect(await screen.findByText('GitHub’s answer didn’t come through. Trying again…')).toBeTruthy()
+    expect(screen.getByText('K7QM-2XRD')).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toBe('GitHub answered 502')
+  })
+
+  test('a code another tab signed in with signs this one in too', async () => {
+    answers['/sign-in'] = [CODE]
+    answers['/sign-in/wait'] = [{ state: 'ended', reason: 'The code ran out. Start again.' }]
+    answers['/me'] = [{ on: true, name: 'experiment', owners: [DANI], person: DANI }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  test('reloaded while it waits, the page goes on with the same code (#3206)', async () => {
+    answers['/sign-in'] = [{ ...CODE, interval: 60 }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
+    expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
+    cleanup()
+    answers['/sign-in/wait'] = [{ state: 'done', person: SULEIMAN }]
+    render(<TeamSignInPage team={{ on: true, name: 'experiment', owners: [DANI] }} />)
+    expect(screen.getByText('K7QM-2XRD')).toBeTruthy()
+    await waitFor(() => expect(reload).toHaveBeenCalled())
+    expect(calls.filter(c => c.path === '/sign-in')).toHaveLength(1)
+    expect(calls.find(c => c.path === '/sign-in/wait')?.body).toEqual({ id: 'abc' })
   })
 
   test('someone no owner has added is told whom to ask', async () => {
