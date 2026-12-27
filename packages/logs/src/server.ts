@@ -1,4 +1,4 @@
-import { listSessions } from '@openagt/agent-driver'
+import { listSessions } from '@openagt/sessions'
 import { requestsOfSessions } from '@openagt/github'
 import { readTeam, teamPath } from '@openagt/hooks'
 import { read, type RpcHost } from '@openagt/hooks/rpc'

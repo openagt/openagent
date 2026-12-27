@@ -86,7 +86,7 @@ export function useCodingAgents(): CodingAgent[] {
   }))
 }
 
-/** Whether each run started on this computer is named as it starts (agent-driver's setting): a list holds a new run's place for its name. */
+/** Whether each run started on this computer is named as it starts (a setting of the sessions package's): a list holds a new run's place for its name. */
 export function useNamesRuns(): boolean {
   return useLoaded<boolean>(onNamesRuns, true, [], { remember: 'names-runs', stored: true })
 }

@@ -59,3 +59,13 @@ function installExitHook(): void {
     for (const pid of live) killTree(pid, 'SIGKILL')
   })
 }
+
+/** Whether `pid` is a live process on this host. A pid on another host is unknowable here. */
+export function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (err) {
+    return (err as { code?: string }).code === 'EPERM'
+  }
+}

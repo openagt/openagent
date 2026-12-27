@@ -151,3 +151,10 @@ export function hunkLines(diff: string): string[] | undefined {
   const first = lines.findIndex(line => line.startsWith('@@'))
   return first === -1 ? undefined : lines.slice(first)
 }
+
+/** `command` run in `cwd`, the folder made again first when it is gone: where a coding agent finds its session. Quoted, so a space in the path does not split it. */
+export function inFolder(cwd: string | undefined, command: string): string {
+  if (!cwd) return command
+  const quoted = `'${cwd.replaceAll("'", `'\\''`)}'`
+  return `mkdir -p ${quoted} && cd ${quoted} && ${command}`
+}

@@ -1,7 +1,7 @@
 {
   "name": "@openagt/logs",
   "version": "0.1.15",
-  "description": "The agent logs for coding agents: looking back at the runs made on a project, their cards and their diaries as agent-driver records them, read with the logs command.",
+  "description": "The agent logs for coding agents: looking back at the runs made on a project, their cards and their diaries as OpenAgent records them, read with the logs command.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -46,6 +46,7 @@
   },
   "dependencies": {
     "@openagt/agent-driver": "workspace:*",
+    "@openagt/sessions": "workspace:*",
     "@openagt/git-branches": "workspace:*",
     "@openagt/github": "workspace:*",
     "@openagt/hooks": "workspace:*",

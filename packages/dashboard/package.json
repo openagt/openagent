@@ -43,7 +43,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/agent-driver": "workspace:*",
+    "@openagt/sessions": "workspace:*",
     "@openagt/agent-driver-claude-code": "workspace:*",
     "@openagt/agent-driver-codex": "workspace:*",
     "@openagt/ask": "workspace:*",

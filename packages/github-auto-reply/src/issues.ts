@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { listCopiedRuns, listRuns, type RunCard } from '@openagt/agent-driver'
+import { listCopiedRuns, listRuns } from '@openagt/sessions'
+import type { RunCard } from '@openagt/agent-driver'
 import type { AssignedAgents } from '@openagt/hooks'
 import { COMMENT_MARK, accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'

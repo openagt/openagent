@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import type { SessionRequest } from '@openagt/github'
 import { worksInFolder, type ProjectRef, type RunSummary, type RunsWanted } from '@openagt/hooks'
 
-// The sessions the sidebar's Log and the Logs page list, and the search finds: agent-driver's sessions of one project,
+// The sessions the sidebar's Log and the Logs page list, and the search finds: the sessions package's of one project,
 // or of every one, each with its pull requests as github last read them.
 
 /** A session, as a row of a list says it. */

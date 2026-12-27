@@ -87,11 +87,11 @@ test('the dashboard\'s modules are every registered project\'s, one per package,
       await switchOn(b, 'queue')
       // The computer's modules (the tips, the notifications, the accounts, the agent profiles, "Waiting on human", how markdown looks, Profile) come first, and are no project's. Then the ones every project has, from the first, which the sessions with no project have too; then queue, which only the project it is on in has.
       assert.deepEqual(await listed(), [
-        { package: '@openagt/agent-driver', url: '/_computer-modules/%40openagt%2Fagent-driver/dashboard.js', projects: [], computer: true },
         { package: '@openagt/discover', url: '/_computer-modules/%40openagt%2Fdiscover/dashboard.js', projects: [], computer: true },
         { package: '@openagt/notifications-browser', url: '/_computer-modules/%40openagt%2Fnotifications-browser/dashboard.js', projects: [], computer: true },
         { package: '@openagt/profiles', url: '/_computer-modules/%40openagt%2Fprofiles/dashboard.js', projects: [], computer: true },
         { package: '@openagt/projects', url: '/_computer-modules/%40openagt%2Fprojects/dashboard.js', projects: [], computer: true },
+        { package: '@openagt/sessions', url: '/_computer-modules/%40openagt%2Fsessions/dashboard.js', projects: [], computer: true },
         { package: '@openagt/ui-card-waiting', url: '/_computer-modules/%40openagt%2Fui-card-waiting/dashboard.js', projects: [], computer: true },
         { package: '@openagt/ui-renderer-markdown', url: '/_computer-modules/%40openagt%2Fui-renderer-markdown/dashboard.js', projects: [], computer: true },
         { package: '@openagt/user-info', url: '/_computer-modules/%40openagt%2Fuser-info/dashboard.js', projects: [], computer: true },
@@ -123,11 +123,11 @@ test("with no project added, the computer's modules are there and run their own 
     await install(dir, { queue: module('queue') })
     await withDistribution(dir, [...COMPUTER, '@openagt/ui-pane-files', 'queue'], async () => {
       assert.deepEqual(await listed(), [
-        { package: '@openagt/agent-driver', url: '/_computer-modules/%40openagt%2Fagent-driver/dashboard.js', projects: [], computer: true },
         { package: '@openagt/discover', url: '/_computer-modules/%40openagt%2Fdiscover/dashboard.js', projects: [], computer: true },
         { package: '@openagt/notifications-browser', url: '/_computer-modules/%40openagt%2Fnotifications-browser/dashboard.js', projects: [], computer: true },
         { package: '@openagt/profiles', url: '/_computer-modules/%40openagt%2Fprofiles/dashboard.js', projects: [], computer: true },
         { package: '@openagt/projects', url: '/_computer-modules/%40openagt%2Fprojects/dashboard.js', projects: [], computer: true },
+        { package: '@openagt/sessions', url: '/_computer-modules/%40openagt%2Fsessions/dashboard.js', projects: [], computer: true },
         { package: '@openagt/ui-card-waiting', url: '/_computer-modules/%40openagt%2Fui-card-waiting/dashboard.js', projects: [], computer: true },
         { package: '@openagt/ui-renderer-markdown', url: '/_computer-modules/%40openagt%2Fui-renderer-markdown/dashboard.js', projects: [], computer: true },
         { package: '@openagt/user-info', url: '/_computer-modules/%40openagt%2Fuser-info/dashboard.js', projects: [], computer: true },
@@ -136,17 +136,17 @@ test("with no project added, the computer's modules are there and run their own 
       ])
       // Which of a module's server functions only read: a page asks each once at a time. One with no server part has none.
       const reads = await readsListed()
-      assert.ok(reads['@openagt/agent-driver']?.includes('usage'))
-      assert.ok(!reads['@openagt/agent-driver']?.includes('recheck'), 'an act is no read')
+      assert.ok(reads['@openagt/sessions']?.includes('usage'))
+      assert.ok(!reads['@openagt/sessions']?.includes('recheck'), 'an act is no read')
       assert.ok(reads['@openagt/projects']?.includes('repos'))
       assert.deepEqual(reads['queue'], [])
-      // agent-driver's own command, answering what it keeps for this computer: no sign-in under way,
+      // sessions' own command, answering what it keeps for this computer: no sign-in under way,
       // and, on Linux with no display, no browser to sign in with.
       const where = process.platform === 'linux' && !process.env['DISPLAY'] && !process.env['WAYLAND_DISPLAY'] ? { noBrowser: true } : {}
-      assert.deepEqual(await runComputerCommand('@openagt/agent-driver', ['adding'], 'account-rotation'), { ok: true, output: { claude: where, codex: where } })
-      assert.deepEqual(await runComputerCommand('@openagt/agent-driver', ['adding'], 'servers'), { ok: false, error: '@openagt/agent-driver has no command servers' })
+      assert.deepEqual(await runComputerCommand('@openagt/sessions', ['adding'], 'account-rotation'), { ok: true, output: { claude: where, codex: where } })
+      assert.deepEqual(await runComputerCommand('@openagt/sessions', ['adding'], 'servers'), { ok: false, error: '@openagt/sessions has no command servers' })
       // A command that reads standard input is handed it, and answers: here a code, with no sign-in waiting for one.
-      assert.deepEqual(await runComputerCommand('@openagt/agent-driver', ['add-code', 'claude'], 'account-rotation', 'KQ7M-4XPD'), { ok: false, error: 'No login waits for a code: start it again.' })
+      assert.deepEqual(await runComputerCommand('@openagt/sessions', ['add-code', 'claude'], 'account-rotation', 'KQ7M-4XPD'), { ok: false, error: 'No login waits for a code: start it again.' })
       assert.deepEqual(await runComputerCommand('@openagt/ui-pane-files', []), { ok: false, error: "@openagt/ui-pane-files is not this computer's" })
       assert.deepEqual(await runComputerCommand('queue', []), { ok: false, error: "queue is not this computer's" })
 
@@ -154,7 +154,7 @@ test("with no project added, the computer's modules are there and run their own 
       await project(a)
       await listTestProject(a, '2026-09-19T00:00:00.000Z')
       assert.deepEqual(await runComputerCommand('queue', []), { ok: false, error: "queue is not this computer's" })
-      assert.deepEqual(await runModuleCommand(projectId(a), '@openagt/agent-driver', ['adding']), { ok: false, error: '@openagt/agent-driver brings no module to this project' })
+      assert.deepEqual(await runModuleCommand(projectId(a), '@openagt/sessions', ['adding']), { ok: false, error: '@openagt/sessions brings no module to this project' })
     })
   } finally {
     if (previous === undefined) delete process.env.XDG_CONFIG_HOME

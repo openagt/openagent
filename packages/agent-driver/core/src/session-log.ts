@@ -1,6 +1,6 @@
 import { appendFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeFileWhole } from '@openagt/local-data'
+import { writeFileWhole } from './write-whole.js'
 import type { BackgroundTask, By, DriverEvent, LogCard, LogEndStatus, SessionLog, SessionLogOptions, WrittenCard } from '@openagt/hooks'
 import { withKnownTexts, type LoadedEvent } from './loaded.js'
 import { fromDiaryLine } from './reads/run-events.js'

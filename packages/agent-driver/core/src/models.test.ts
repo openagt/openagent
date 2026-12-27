@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { MODELS_FRESH_MS, firstAccountOf, keptModels, modelsAccountOf, modelsOf } from './models.js'
 import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
-import { testLogins } from './accounts/test-logins.js'
+import { testLogins } from './testing.js'
 import type { DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
 
 /** An agent's question that answers each ask with the next of `answers`, counting the asks. */

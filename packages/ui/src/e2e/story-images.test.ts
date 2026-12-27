@@ -10,7 +10,7 @@ import { sendMessage } from '../dashboard-rpc/control.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // An image dropped or pasted into the box (README.md): the page sends its bytes once, the module
-// that keeps images (agent-driver's `composer.attachments`) keeps it on this computer under its hash, and
+// that keeps images (sessions' `composer.attachments`) keeps it on this computer under its hash, and
 // a Start or a message names it. The run
 // is handed the names, its record keeps them with the prompt they went with, and the image itself
 // stays in the image store: never in the run's checkout, never in the project's records.
@@ -28,9 +28,9 @@ test('a screenshot goes with the start and with a message to the ended run, and 
   const rpc = world.rpc
   try {
     const project = await world.addProject()
-    // What the box's keep calls: agent-driver's server part, in no project.
+    // What the box's keep calls: sessions' server part, in no project.
     const keep = async (type: string, data: string): Promise<Kept> => {
-      const called = await rpc(callModule)(null, '@openagt/agent-driver', 'keepImage', { type, data })
+      const called = await rpc(callModule)(null, '@openagt/sessions', 'keepImage', { type, data })
       if (!called.ok) throw new Error(called.error)
       return called.output as Kept
     }

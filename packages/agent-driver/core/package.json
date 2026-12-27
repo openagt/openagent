@@ -1,7 +1,7 @@
 {
   "name": "@openagt/agent-driver",
   "version": "0.1.0",
-  "description": "OpenAgent's runs: a coding agent run from start to end in its own checkout over the distribution's steps, steered, stopped and resumed; this computer as their host, which deletes them too and sweeps the sessions with no project; the images and the files a person's messages go with; the run's record, its card and its diary; and the coding agents' accounts, the next free one taking over at a usage limit, with the skill that tells an agent how to add and list them. The coding agents themselves come from @openagt/agent-driver-<name>.",
+  "description": "Runs a coding agent in a folder: starts it, prompts it, steers, stops and resumes it, keeps the log of what it did, and has the next free account take over at a usage limit. The agents themselves come from @openagt/agent-driver-<name>.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -13,15 +13,8 @@
     "node": ">=22.13.0"
   },
   "files": [
-    "dist",
-    "bin/agent-runner",
-    "bin/account-rotation",
-    "SKILL.md"
+    "dist"
   ],
-  "bin": {
-    "agent-runner": "bin/agent-runner",
-    "account-rotation": "bin/account-rotation"
-  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -31,46 +24,30 @@
       "types": "./dist/run-record.d.ts",
       "default": "./dist/run-record.js"
     },
-    "./module": {
-      "types": "./dist/engine/module.d.ts",
-      "default": "./dist/engine/module.js"
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "default": "./dist/browser.js"
     },
-    "./server": "./dist/server.js",
-    "./dashboard": "./dist/dashboard/dashboard.js",
-    "./SKILL.md": "./SKILL.md",
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && vite build -c dashboard/vite.config.ts",
+    "build": "tsc -p tsconfig.build.json",
     "prepack": "node -e \"if(!process.env.npm_config_user_agent?.startsWith('pnpm/')){console.error('Pack and publish with pnpm: it replaces workspace:* with the real version, npm does not');process.exit(1)}\"",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p dashboard/tsconfig.json",
-    "test": "tsc -p tsconfig.test.json && node ../../../scripts/test-node.mjs && cd dashboard && vitest run",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node ../../../scripts/test-node.mjs",
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
-    "@openagt/git-branches": "workspace:*",
     "@openagt/hooks": "workspace:*",
-    "@openagt/projects": "workspace:*",
-    "@openagt/skills": "workspace:*",
-    "@openagt/local-data": "workspace:*",
     "yaml": "^2.5.0"
   },
   "devDependencies": {
-    "@openagt/github": "workspace:*",
-    "@tailwindcss/vite": "^4.0.0",
-    "@testing-library/dom": "^10.4.1",
-    "@testing-library/react": "^16.3.2",
     "@types/node": "^20.0.0",
-    "@types/react": "^19.2.0",
-    "@vitejs/plugin-react": "^6.0.3",
-    "jsdom": "^29.1.1",
-    "lucide-react": "^0.469.0",
-    "react": "^19.2.0",
-    "react-dom": "^19.2.0",
-    "tailwindcss": "^4.0.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.10"
+    "typescript": "^7.0.2"
   },
   "publishConfig": {
     "access": "public"

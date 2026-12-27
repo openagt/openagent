@@ -1,5 +1,5 @@
 // A run's process in the E2E stories and the demo (see README.md): the scripted host
-// (`fake-runs.ts`) spawns it detached, as agent-driver's host spawns `agent-runner run`, with
+// (`fake-runs.ts`) spawns it detached, as sessions' host spawns `agent-runner run`, with
 //
 //   node <this file> run <id>        a fresh run: PROMPT, DRIVER, MODEL, PUBLISH in its environment, and
 //                                    IN_FOLDER for one that works in the project's own folder
@@ -47,7 +47,8 @@ import { execFile, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { BACKGROUND_WAITS, FakeDriver, Told, loadedEvents, acquireRunLock, isPidAlive, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, pausedFor, addedLine, appendInbox, readInbox, findRun, logDiaryFile, parseRunCard, readDiary, startEvent, writeRun, type AnyDiaryLine, type PromptExtras, type RunCard, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/agent-driver'
+import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, pausedFor, addedLine, findRun, readDiary, writeRun, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/sessions'
+import { FakeDriver, loadedEvents, isPidAlive, appendInbox, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'

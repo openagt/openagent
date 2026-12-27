@@ -271,7 +271,7 @@ describe("ProjectRail's Settings gear and an update of OpenAgent", () => {
     expect(within(list).getByText('main')).toBeTruthy()
   })
 
-  const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'agent-driver' })
+  const codex = (updating: boolean): Attention => ({ kind: 'note', scope: 'computer', id: 'update:codex', words: updating ? 'Updating Codex…' : 'Codex 0.172.0 is out', update: updating ? { updating: true } : {}, fix: { label: 'Settings › Updates', settings: 'updates' }, module: 'sessions' })
 
   test("a coding agent's newer version is the gear's too: the dot, its hover line opening Settings › Updates; installing, the badge", async () => {
     const onSettings = vi.fn()

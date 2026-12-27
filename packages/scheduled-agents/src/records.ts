@@ -1,4 +1,5 @@
-import { runnerMark, listRuns, type RecordDeps, type RunCard } from '@openagt/agent-driver'
+import { runnerMark, listRuns, type RecordDeps } from '@openagt/sessions'
+import type { RunCard } from '@openagt/agent-driver'
 import { isTime } from './names.js'
 import { promptCommand, type Schedule } from './schedule.js'
 

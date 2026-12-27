@@ -8,14 +8,14 @@ import { createHooks, DISTRIBUTION_ENV, LOCAL_HOST, distributionItems, loadHande
 
 const DISTRIBUTION = fileURLToPath(new URL('./distribution.js', import.meta.url))
 
-test("the distribution's modules load from its own install, and this computer's host is agent-driver's; ask, logs, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
+test("the distribution's modules load from its own install, and this computer's host is sessions'; ask, logs, notifications-browser and discover are the plugins it starts on, safe, notifications-command, report, ui-renderer-mermaid, usage-limit and designs among those off", async () => {
   const modules = await loadHandedDown({ [DISTRIBUTION_ENV]: DISTRIBUTION })
   assert.deepEqual(modules?.map(entry => entry.module.name), [
     'projects',
     'git-branches',
     'github',
     'skills',
-    'agent-driver',
+    'sessions',
     'agent-driver-claude-code',
     'agent-driver-codex',
     'safe',

@@ -710,7 +710,7 @@ export interface UiImageBounds {
 export interface OptionPlaces {
   /**
    * The Auto menu's levels: how far a run takes its work (the sentence each adds to the prompt is
-   * agent-driver's, `PUBLISH_LINES`). The option's id is the level it picks (`RunOptions.publish`); a project is offered
+   * sessions', `PUBLISH_LINES`). The option's id is the level it picks (`RunOptions.publish`); a project is offered
    * it where `offered` says so (a pull request where the project is on the module's git host), and a session with no project
    * (`project` none) where its copies of repos may be.
    */

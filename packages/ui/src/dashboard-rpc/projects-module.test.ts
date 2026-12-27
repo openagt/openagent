@@ -15,7 +15,7 @@ handDownTestDistribution()
 
 // Add project and Remove project, as the dashboard calls them: the projects module's functions
 // (`@openagt/projects`), with the distribution's modules behind them. The app says whether a
-// project may go (agent-driver's: an agent at work there), and each module cleans up what it left in the folder.
+// project may go (sessions': an agent at work there), and each module cleans up what it left in the folder.
 
 /** A function of the projects module, called as the page calls it; its answer, or the call's failure thrown. */
 async function projects<T>(name: string, input: object): Promise<T> {
@@ -37,7 +37,7 @@ test('a project with an agent at work is not removed, a lock a dead process left
   try {
     assert.deepEqual(await addProject(folder), { ok: true, path: folder })
     const [project] = await listProjects()
-    // A run's lock, as agent-driver keeps one while the run's process is alive: this process stands in for it.
+    // A run's lock, as sessions keeps one while the run's process is alive: this process stands in for it.
     const lock = join(folder, '.agent-runner', 'runs', '2026-10-06T10-00-00-000Z.lock')
     await mkdir(join(folder, '.agent-runner', 'runs'), { recursive: true })
     await writeFile(lock, `${process.pid}\n`)
