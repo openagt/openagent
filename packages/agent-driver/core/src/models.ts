@@ -1,10 +1,11 @@
 import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent, TeamCaller } from '@openagt/hooks'
 import { accountRotation } from './accounts/rotation.js'
 
-// Which models a coding agent offers (`RunAgent.models`), as the agent itself answers. An adapter
-// asks its agent once per account, so every surface that names a model reads it freely: the list
-// changes only with a new CLI version, a new login or another account, and each question starts a
-// CLI, so a menu opened again never waits on one.
+// Which models a coding agent offers (`RunAgent.models`), as the agent itself answers. Each question
+// starts its CLI, so an adapter keeps the answer for each account, and every surface that names a
+// model reads it freely. The list changes with a new CLI version, a new login or another account,
+// and on its own when a model comes out (#3202), so an old answer is asked again, behind the read
+// it answers: a menu opened again never waits on one.
 
 /**
  * What one coding agent offers: its models, and the ones its program ships with where it says
@@ -23,32 +24,48 @@ export interface ModelsRead {
 /** Whose account a read is asked on. */
 type OnAccount = Pick<ModelsRead, 'caller' | 'account'>
 
-/** An agent's models as asked once per account: `read` answers what the account a read's runs take first said; `fresh` asks again. */
-export interface ModelsAsked {
+/** An agent's models, kept for each account: `read` answers what the account a read's runs take first last said; `fresh` waits for a new answer. */
+export interface KeptModels {
   read(opts?: ModelsRead): Promise<DriverModel[]>
 }
 
+/** How long an answer is kept before a read asks again behind it. */
+export const MODELS_FRESH_MS = 15 * 60_000
+
 /**
- * Ask a coding agent for its models (`ask`), once per account: `whose` names the account a read's
- * runs take first, its caller's on a machine shared by a team, and each account's answer is kept,
- * so two teammates on two accounts each read their own (#2523: a free plan's two models are not a
- * pro plan's eight). An answer that could not say is asked again at the next read, so a CLI
- * installed or logged in since is found; a read with `fresh` asks again whatever any said, as after an update.
+ * Keep what a coding agent answers of its models (`ask`), for each account: `whose` names the
+ * account a read's runs take first, its caller's on a machine shared by a team, so two teammates on
+ * two accounts each read their own (#2523: a free plan's two models are not a pro plan's eight). An
+ * answer {@link MODELS_FRESH_MS} old still answers at once, and the agent is asked again behind it:
+ * the next read gets what it says then, or the same answer where it could not say. With no answer
+ * yet, one that could not say is asked again at the next read, so a CLI installed or logged in since
+ * is found; a read with `fresh` forgets every answer, as after an update.
  */
-export function modelsAskedOnce(ask: (on: OnAccount) => Promise<DriverModel[]>, whose: (on: OnAccount) => string = () => ''): ModelsAsked {
-  const kept = new Map<string, Promise<DriverModel[]>>()
+export function keptModels(ask: (on: OnAccount) => Promise<DriverModel[]>, whose: (on: OnAccount) => string = () => '', now: () => number = Date.now): KeptModels {
+  const kept = new Map<string, { at: number; answer: Promise<DriverModel[]> }>()
   return {
     read({ fresh = false, ...on } = {}) {
       if (fresh) kept.clear()
       const account = whose(on)
       const known = kept.get(account)
-      if (known) return known
-      const answer = ask(on)
-      kept.set(account, answer)
-      answer.catch(() => {
-        if (kept.get(account) === answer) kept.delete(account)
+      if (known && now() - known.at < MODELS_FRESH_MS) return known.answer
+      const asked = { at: now(), answer: ask(on) }
+      if (known) {
+        // Not asked again by the reads that come before this answer, nor right after one that failed.
+        known.at = asked.at
+        asked.answer.then(
+          () => {
+            if (kept.get(account) === known) kept.set(account, asked)
+          },
+          () => undefined,
+        )
+        return known.answer
+      }
+      kept.set(account, asked)
+      asked.answer.catch(() => {
+        if (kept.get(account) === asked) kept.delete(account)
       })
-      return answer
+      return asked.answer
     },
   }
 }
@@ -81,8 +98,8 @@ export async function modelsAccountOf(logins: AgentLogins, on: OnAccount = {}, e
  * person's: `ask` is given the rotation to ask through, which starts on that account. Two
  * accounts, or one signed in again, are told apart by their name and login.
  */
-export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRotation) => Promise<DriverModel[]>): ModelsAsked {
-  return modelsAskedOnce(
+export function modelsOnAccounts(logins: AgentLogins, ask: (accounts: AccountRotation) => Promise<DriverModel[]>): KeptModels {
+  return keptModels(
     on => ask(rotationOn(logins, on)),
     on => {
       const first = firstAccountOf(logins, on)

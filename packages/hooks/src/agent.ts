@@ -105,8 +105,9 @@ export interface RunAgent {
   readonly accounts?: AgentLogins
   /**
    * The models it offers, by its own names, as it lists them on the account its runs take first:
-   * `account`, where a session is to start on that one, among `caller`'s on a machine shared by a team. Asked once for each
-   * account, as its picker would, and again with `fresh` (a new version can offer other models).
+   * `account`, where a session is to start on that one, among `caller`'s on a machine shared by a team. Kept for
+   * each account, and asked again once in a while behind the answer; `fresh` waits for a new one (a
+   * new version can offer other models).
    * Rejects where it cannot say, with the error's `code` `ENOENT` where its program is not on this computer.
    */
   models?(opts?: { fresh?: boolean; caller?: TeamCaller; account?: string }): Promise<DriverModel[]>

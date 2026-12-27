@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { firstAccountOf, modelsAccountOf, modelsAskedOnce, modelsOf } from './models.js'
+import { MODELS_FRESH_MS, firstAccountOf, keptModels, modelsAccountOf, modelsOf } from './models.js'
 import { OWN_NAME, accountsPath, addAccount, shareAccount } from './accounts/accounts.js'
 import { testLogins } from './accounts/test-logins.js'
 import type { DriverModel, RunAgent, TeamCaller } from '@openagt/hooks'
@@ -28,7 +28,7 @@ function agent(read?: RunAgent['models']): RunAgent {
 
 test('an agent is asked once, and its answer is kept', async () => {
   const claude = asking([{ id: 'opus', name: 'Opus 5.5' }])
-  const models = modelsAskedOnce(claude.ask)
+  const models = keptModels(claude.ask)
   const [first, second] = await Promise.all([models.read(), models.read()])
   assert.deepEqual(first, [{ id: 'opus', name: 'Opus 5.5' }])
   assert.deepEqual(await models.read(), second)
@@ -37,16 +37,37 @@ test('an agent is asked once, and its answer is kept', async () => {
 
 test('an agent that could not say is asked again at the next read', async () => {
   const codex = asking(new Error('`codex` could not start: ENOENT'), [{ id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra' }])
-  const models = modelsAskedOnce(codex.ask)
+  const models = keptModels(codex.ask)
   await assert.rejects(models.read(), /could not start/)
   assert.deepEqual(await models.read(), [{ id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra' }])
   assert.equal(codex.asks, 2)
 })
 
+test('an old answer still answers at once, and the agent is asked again behind it: a model that came out shows at the next read (#3202)', async () => {
+  const old = [{ id: 'opus', name: 'Opus 5.5' }]
+  const latest = [{ id: 'opus', name: 'Opus 5.6' }]
+  const claude = asking(old, new Error('it said no'), latest)
+  let now = 0
+  const models = keptModels(claude.ask, undefined, () => now)
+  assert.deepEqual(await models.read(), old)
+  now += MODELS_FRESH_MS - 1
+  assert.deepEqual(await models.read(), old)
+  assert.equal(claude.asks, 1, 'not asked again while its answer is fresh')
+  now += 1
+  assert.deepEqual(await Promise.all([models.read(), models.read()]), [old, old])
+  assert.equal(claude.asks, 2, 'asked again once, whoever reads meanwhile')
+  assert.deepEqual(await models.read(), old, 'one that could not say leaves the answer known')
+  assert.equal(claude.asks, 2)
+  now += MODELS_FRESH_MS
+  assert.deepEqual(await models.read(), old)
+  assert.deepEqual(await models.read(), latest)
+  assert.equal(claude.asks, 3)
+})
+
 test('an agent is asked again once its runs take another account first: each account lists what it may use', async () => {
   const claude = asking([{ id: 'opus', name: 'Opus' }], [{ id: 'opus', name: 'Opus 5.5' }])
   let first = 'This computer'
-  const models = modelsAskedOnce(claude.ask, () => first)
+  const models = keptModels(claude.ask, () => first)
   assert.deepEqual(await models.read(), [{ id: 'opus', name: 'Opus' }])
   assert.deepEqual(await models.read(), [{ id: 'opus', name: 'Opus' }])
   first = 'Suleiman'
@@ -56,7 +77,7 @@ test('an agent is asked again once its runs take another account first: each acc
 
 test('a fresh read asks again: a new version can offer other models', async () => {
   const codex = asking([{ id: 'gpt-5.6-terra', name: 'GPT-5.6-Terra' }], [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }])
-  const models = modelsAskedOnce(codex.ask)
+  const models = keptModels(codex.ask)
   await models.read()
   assert.deepEqual(await models.read({ fresh: true }), [{ id: 'gpt-6-luna', name: 'GPT-6-Luna' }])
   assert.equal(codex.asks, 2)
@@ -136,7 +157,7 @@ test("each account's models are kept apart: a caller on another account reads it
   const pro = [{ id: 'gpt-6.2-sol', name: 'GPT-6.2-Sol' }, ...free]
   const ROM: TeamCaller = { login: 'brillout', owner: false, owners: ['suleimansh'] }
   const asked: string[] = []
-  const models = modelsAskedOnce(
+  const models = keptModels(
     async ({ caller }) => {
       asked.push(caller?.login ?? 'nobody')
       return caller ? pro : free
