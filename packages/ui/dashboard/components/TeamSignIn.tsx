@@ -88,7 +88,7 @@ export function SignInSteps({
     return (
       <div role="status" className={column}>
         <p className={titled}>Paste this code on GitHub</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-balance text-muted-foreground">
           {copied === code.id && 'It’s already copied. '}
           {OWN_ACCOUNT}
         </p>
