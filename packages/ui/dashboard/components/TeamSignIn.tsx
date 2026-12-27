@@ -110,7 +110,10 @@ export function SignInSteps({
   return (
     <div className={column}>
       <p className={titled}>{title}</p>
-      <p className="text-sm text-muted-foreground">{words}</p>
+      <p className="text-sm text-muted-foreground">
+        {/* Whoever has an account for their agents too wonders which one signs in (#3201). */}
+        {words} <b className="font-medium text-foreground">Use your own GitHub account, not your agent’s.</b>
+      </p>
       <Button className="w-full" size="lg" loading={asking} onClick={() => void start()}>
         {asking ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <GitHubMark className="size-4" />}
         Sign in with GitHub
