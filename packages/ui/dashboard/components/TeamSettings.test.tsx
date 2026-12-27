@@ -57,6 +57,9 @@ describe('the sign-in page', () => {
     expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with GitHub' }))
     expect(await screen.findByText('K7QM-2XRD')).toBeTruthy()
+    // Both are said beside the code too, where the person goes on to GitHub.
+    expect(screen.getByText('Use your own GitHub account, not your agent’s.')).toBeTruthy()
+    expect(screen.getByText('GitHub only tells OpenAgent who you are: it gets no access to your account or your repos.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Open github.com/login/device' }).getAttribute('href')).toBe('https://github.com/login/device')
     await waitFor(() => expect(reload).toHaveBeenCalled())
     expect(calls.find(c => c.path === '/sign-in')?.body).toEqual({ turnOn: false })
