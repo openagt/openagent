@@ -54,7 +54,7 @@ export interface UpdateSource {
   prepare(to: string, folder: string, logFile: string): Promise<void>
   /** OpenAgent runs `to` from its next start on. */
   pointAt(to: string): Promise<void>
-  /** Every folder made ready but those of `keep`, gone. */
+  /** Every folder made ready but those of `keep` and those a process runs from (`in-use.ts`), gone. */
   drop(keep: readonly string[]): Promise<void>
   /** The updates from `from` (not in it) to `to`, newest first, at most `max`; none when either is unknown. */
   changes(from: string, to: string, max: number): Promise<UpdateChange[]>

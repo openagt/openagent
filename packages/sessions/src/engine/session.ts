@@ -13,7 +13,6 @@ import { publishChange, type Publish } from './records.js'
 import { namesNoWork, itemsToName, nameRun, type NamedFrom } from './title.js'
 import { Told } from './told.js'
 import { fromLine } from './who.js'
-import { pausedFor } from './paused-for.js'
 
 /**
  * The agent's session: its turns from the first prompt this process sends to the end of the last
@@ -338,8 +337,8 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
       if (!live) break
       // The ended line leaves out a reason the diary already holds: the agent's error line, written
       // just before its process exited, says it, so the ended line says only that the agent exited.
-      // A pause is OpenAgent's: its log says why it paused the run.
-      await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end), end.status === 'paused' ? await pausedFor(leg.repo, leg.id) : undefined)
+      // A pause is OpenAgent's: the run's log says so.
+      await live.end(end.status, end.status === 'failed' && failure instanceof AgentExitError ? failure.exit : detailOf(end), end.status === 'paused' ? { openagent: 'restart' } : undefined)
       await live.settled()
 
       // The card says ended now, so a line written from here on goes to the project's resume
@@ -390,7 +389,7 @@ export async function sessionTurns(leg: Leg, { workspace, own }: { workspace: st
  * for items that are known (`run --item`: the tickets `/plan-tickets` was handed), after its command and them.
  *
  * A bare command still unnamed is named from the report of whichever leg first ends done, not the
- * first leg's alone: a run an update paused in its first minute (#2452), or one that ended on a
+ * first leg's alone: a run OpenAgent paused in its first minute (#2452), or one that ended on a
  * question, ends that leg with no report of its work, and its next leg, the one that does the work,
  * was never named, so the run kept its command ("/work-queue · Needs merge").
  */

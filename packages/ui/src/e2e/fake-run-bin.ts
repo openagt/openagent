@@ -48,7 +48,7 @@ import { execFile, spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
-import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, pausedFor, addedLine, findRun, readDiary, writeRun, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/sessions'
+import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, addedLine, findRun, readDiary, writeRun, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/sessions'
 import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard, type DriverEvent, type LogEndStatus, type Question, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
 import { AGENT_ID_ENV, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
@@ -446,7 +446,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
   else if (status === 'done' && parseQuestion(lastText)) status = 'waiting'
 
   if (!inFolder) await log.patch({ branch: (await worktreeBranch(checkout, git).catch(() => undefined)) ?? agentBranchName(id) })
-  await log.end(status, undefined, status === 'paused' ? await pausedFor(repo, id) : undefined)
+  await log.end(status, undefined, status === 'paused' ? { openagent: 'restart' } : undefined)
   // On the card before the record is copied, as agent-runner has it.
   await named
   await log.settled()

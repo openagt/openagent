@@ -75,5 +75,5 @@ test('a restart while the agent idles on a command in the background ends the co
   assert.equal(seen.killed, false, 'the CLI exited on its own, not killed after the grace')
   assert.ok(Date.now() - started < 5_000, `ended in ${Date.now() - started} ms`)
   assert.deepEqual(turn.cutOff, ['sleep 150 && echo finished'])
-  assert.deepEqual(restartOf(restartedPrompt(turn.cutOff ?? [], true))?.cutOff, ['sleep 150 && echo finished'])
+  assert.deepEqual(restartOf(restartedPrompt(turn.cutOff ?? []))?.cutOff, ['sleep 150 && echo finished'])
 })

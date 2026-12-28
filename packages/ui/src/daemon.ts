@@ -5,9 +5,8 @@ import { createProjectRuntime } from './daemon-runtime.js'
 import { projectStateReader } from './project-state.js'
 import { resolveDashboardBundle } from './dashboard/bundle.js'
 import { readySessionsHome } from './sessions-home.js'
-import { distributionHooks, listedProjects, localHostOf } from './distribution-hooks.js'
+import { distributionHooks, localHostOf } from './distribution-hooks.js'
 import { readCallersWith, teamPath, type Hooks, type ProjectRef, type RunHost, sessionsHome } from '@openagt/hooks'
-import type { UpdatedCommits } from '@openagt/agent-driver'
 import { readSecureAddress, SECURE_PORT, type SecureAddress } from '@openagt/hooks/secure-address'
 import type { StartedProject } from './dashboard/types.js'
 import { pageCallers, teamGate } from './team/team-gate.js'
@@ -71,7 +70,7 @@ export interface RunDaemonOptions {
   project?: string
   /** Called once {@link project} was asked about: its id, which always opens its page, the address the page shows, and whether it was added now; none for a folder that is no project, outside any repository. */
   onProject?: (project: StartedProject | undefined) => void
-  /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}, {@link RESTART_DEADLINE_MS} before a restart. For tests. */
+  /** How long the teardown after Ctrl+C may take; default {@link SHUTDOWN_DEADLINE_MS}, {@link PAUSE_DEADLINE_MS} after a SIGTERM. For tests. */
   shutdownDeadlineMs?: number
   /** The modules the dashboard runs, loaded; its distribution's when unsaid (`distribution-hooks.ts`). For tests. */
   hooks?: Hooks
@@ -82,8 +81,8 @@ export interface RunDaemonOptions {
 /** How long the teardown after Ctrl+C may take before the daemon ends without what is still running. */
 const SHUTDOWN_DEADLINE_MS = 10_000
 
-/** How long the teardown before a restart may take: the runs pause meanwhile, within a service's stop timeout (90 s by default). */
-const RESTART_DEADLINE_MS = 75_000
+/** How long the teardown after a SIGTERM may take: the runs pause meanwhile, within a service's stop timeout (90 s by default). */
+const PAUSE_DEADLINE_MS = 75_000
 
 /** How the daemon ended: stopped, or to be started again by its launcher into a new build (`update/launcher.ts`). */
 export type DaemonEnd = 'stopped' | 'restart'
@@ -185,39 +184,30 @@ export async function runDaemon(cwd: string, opts: RunDaemonOptions = {}): Promi
   const lifecycle = new AbortController()
   await hooks.started({ signal: lifecycle.signal, url: dashboard.url })
   // It looks for its updates by itself, and with its owner's switch on, updates itself.
-  // An automatic update waits while a session works on this computer: starting again would end what it runs (#3095).
-  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal, { atWork: () => sessionAtWork(host, env), log: line => console.log(line) })
+  if (openAgentUpdate) watchUpdates(openAgentUpdate, hooks.settings, lifecycle.signal)
 
   const ended = await waitForShutdown(opts.signal, restart.signal)
-  // Stopped to start again, the runs at work pause where they can go on, and go on once it is back (#2452): after an
-  // update, and on a SIGTERM, a service's stop, which would end them otherwise. Ctrl+C leaves them at work, as their
-  // processes outlive the dashboard's.
-  const restarting = ended === 'update' || ended === 'terminate'
+  // On a SIGTERM, a service's stop, the runs at work pause where they can go on, and go on once OpenAgent is back
+  // (#2452): the computer may be going down. Ctrl+C and an update leave them at work, as their processes outlive the
+  // dashboard's: the next one finds them by their files (#3244).
+  const pausing = ended === 'terminate'
 
-  await stopWithin(opts.shutdownDeadlineMs ?? (restarting ? RESTART_DEADLINE_MS : SHUTDOWN_DEADLINE_MS), async step => {
-    // Before a restart the dashboard goes first: nobody says anything to a run while it pauses.
-    if (restarting) {
+  await stopWithin(opts.shutdownDeadlineMs ?? (pausing ? PAUSE_DEADLINE_MS : SHUTDOWN_DEADLINE_MS), async step => {
+    // Before the runs pause the dashboard goes: nobody says anything to a run while it pauses.
+    if (pausing) {
       step('the dashboard')
       await dashboard.close()
     }
-    step(restarting ? "the modules' own work, the runs pausing" : "the modules' own work")
+    step(pausing ? "the modules' own work, the runs pausing" : "the modules' own work")
     lifecycle.abort()
-    await hooks.stopping({ restart: restarting, ...(ended === 'update' ? { updated: await updatedCommits(openAgentUpdate) } : {}) })
-    if (restarting) return
+    await hooks.stopping({ pause: pausing })
+    if (pausing) return
     // The dashboard goes first after it: the port is free again, and an open tab sees the
     // dashboard is gone, while what is left stops behind it.
     step('the dashboard')
     await dashboard.close()
   })
   return ended === 'update' ? 'restart' : 'stopped'
-}
-
-/** Whether a run works on `host`, this computer's: in one of the projects on its list, or with no project. A restart would pause it. */
-async function sessionAtWork(host: RunHost, env: NodeJS.ProcessEnv): Promise<boolean> {
-  for (const project of [undefined, ...(await listedProjects(env))]) {
-    if ((await host.list(project)).some(run => run.status === 'working' && !run.gone)) return true
-  }
-  return false
 }
 
 /**
@@ -230,13 +220,6 @@ function updaterOf(env: NodeJS.ProcessEnv, updates: UpdateSource | undefined, re
   const source = updates ?? (own ? updateSourceOf(own, home, env) : undefined)
   if (source === undefined) return null
   return updater({ source, ...(home !== undefined ? { restart } : {}), log: line => console.log(line) })
-}
-
-/** The commits (or versions) an update starts again from and to, as far as its updater knows them: the runs it pauses say them. */
-async function updatedCommits(update: Updater | null): Promise<UpdatedCommits> {
-  const read = await update?.read().catch(() => undefined)
-  if (read === undefined) return {}
-  return { from: read.running, ...(read.state.step === 'restarting' ? { to: read.state.to } : {}) }
 }
 
 /**

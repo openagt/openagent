@@ -15,9 +15,9 @@ describe('a run whose agent ended its turn and waits, idle, on commands in the b
   })
 })
 
-describe('a run paused for an OpenAgent update (#2452)', () => {
-  test('says it is paused for the update, stands with the runs at work, and is neither stopped nor failed', () => {
-    expect(runState({ status: 'paused' })).toEqual({ state: 'paused', word: 'paused for update' })
+describe('a run paused for an OpenAgent restart (#2452)', () => {
+  test('says it is paused for the restart, stands with the runs at work, and is neither stopped nor failed', () => {
+    expect(runState({ status: 'paused' })).toEqual({ state: 'paused', word: 'paused for restart' })
     expect(stateGroupOf({ status: 'paused' })).toBe('Working')
     expect(stateGroupOf({ status: 'stopped' })).toBe('Done')
   })

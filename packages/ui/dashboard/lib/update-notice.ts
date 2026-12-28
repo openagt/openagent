@@ -11,7 +11,7 @@ import { useSettingsParts, type MountedModules } from './use-modules.js'
 
 // An update of OpenAgent as the rail's Settings gear says it (Rom's pick D2):
 // while one is out, a still blue dot, the one place it shows (no notice on the Overview); while
-// OpenAgent starts again into it, its sessions paused, a blue badge with an up arrow; after, the dot
+// OpenAgent starts again into it, a blue badge with an up arrow; after, the dot
 // until Settings › Updates is opened. The session's chat says nothing of it. "After" is this
 // browser's: the commit (or version) it last saw in Settings › Updates is kept here, and one that
 // runs since is an update not seen yet, whenever and however it came (an update pressed elsewhere,
@@ -36,7 +36,7 @@ const SEEN_KEY = 'openagent:update-seen'
 
 /** The updates on this computer, as the page says them: OpenAgent's own, and the modules'. */
 export interface UpdateNotice {
-  /** OpenAgent is starting again into an update: the sessions are paused, and go on by themselves. */
+  /** OpenAgent is starting again into an update: the sessions at work go on meanwhile. */
   updating: boolean
   /** It was updated, and Settings › Updates was not opened since: to the commit (or version) `to` from `from`. */
   updated?: { from?: string; to?: string }

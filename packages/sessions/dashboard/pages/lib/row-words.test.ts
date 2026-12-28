@@ -4,6 +4,9 @@ import { formatRunEvent } from '../../../../ui/src/client.js'
 import { formatResetMoment } from '../../../../ui/dashboard/lib/format-date.js'
 import { isOpenAgentsPrompt, rowWords } from './row-words.js'
 
+/** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
+const updatedPrompt = (cutOff: string[]): string => restartedPrompt(cutOff).replace('OpenAgent restarted', 'OpenAgent restarted (it was updated)')
+
 // The chat's words for the rows the terminal writes with glyphs. Each is said as a chat says
 // things — no ■ ◆ ✗, no indent, no machine's spelling of a time — and anything this does not name
 // keeps the terminal's line, so no row can come out empty.
@@ -32,13 +35,13 @@ describe('the chat says a row in its own words', () => {
     expect(rowWords({ kind: 'log', message: 'the checkout was reclaimed' })).toEqual({ said: 'the checkout was reclaimed' })
     expect(rowWords({ kind: 'driver', event: { type: 'notice', message: 'resumed from the record' } })).toEqual({ said: 'resumed from the record' })
     // OpenAgent's prompt to a run it restarted is said by its stop's rule (`restart-stop.ts`), no row words; nor the person's own prompt.
-    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test'], true) } })).toBeUndefined()
+    expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']) } })).toBeUndefined()
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: 'fix the parser' } })).toBeUndefined()
     // OpenAgent's prompts after a usage limit are its notes too: on another account, and on the same one with room again.
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude') } })).toEqual({ said: 'A usage limit stopped the agent, and OpenAgent went on with another Claude account.' })
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: switchedAccountPrompt('Claude', true) } })).toEqual({ said: 'Claude refused the account, and OpenAgent went on with another Claude account.' })
     expect(rowWords({ kind: 'driver', event: { type: 'start', prompt: ROOM_AGAIN_PROMPT } })).toEqual({ said: 'The usage limit has room again, and the agent went on where it stopped.' })
-    expect([restartedPrompt([]), restartedPrompt([], true), switchedAccountPrompt('Codex'), switchedAccountPrompt('Codex', true), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
+    expect([restartedPrompt([]), updatedPrompt([]), switchedAccountPrompt('Codex'), switchedAccountPrompt('Codex', true), ROOM_AGAIN_PROMPT].every(isOpenAgentsPrompt)).toBe(true)
     expect(isOpenAgentsPrompt('A usage limit stopped you. Why?')).toBe(false)
     expect(rowWords({ kind: 'error', headline: 'gh is not logged in', detail: 'run gh auth login' })).toEqual({
       said: 'gh is not logged in',

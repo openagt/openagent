@@ -12,6 +12,9 @@ import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../../.
 import { windowOf } from '../../../../ui/src/log-window.js'
 import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
 
+/** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
+const updatedPrompt = (cutOff: string[]): string => restartedPrompt(cutOff).replace('OpenAgent restarted', 'OpenAgent restarted (it was updated)')
+
 /** What a reader gets of the chat's moving row: its words less their copy the band of light shows. */
 const shownText = (el: Element): string | null => {
   const copy = el.cloneNode(true) as Element
@@ -601,13 +604,13 @@ describe('EventList question and answer', () => {
     expect(screen.queryByText(/OpenAgent/)).toBeNull()
     expect(screen.queryByText('Stopped')).toBeNull()
 
-    const after: RunEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: restartedPrompt(['pnpm test'], true), by }, at: '2026-12-09T15:34:54.000Z' }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
+    const after: RunEvent[] = [...before, { kind: 'driver', event: { type: 'start', prompt: updatedPrompt(['pnpm test']), by }, at: '2026-12-09T15:34:54.000Z' }, { kind: 'driver', event: { type: 'text', text: 'Going on with the parser.' } }]
     rerender(<EventList events={after} stick={false} />)
     expect(screen.queryByTestId('restart-card')).toBeNull()
     expect(screen.queryByText(/OpenAgent/)).toBeNull()
     // One message is mine; the words OpenAgent told the agent are no bubble of mine, nor a row of their own.
     expect(screen.getAllByRole('group', { name: 'Your message' })).toHaveLength(1)
-    expect(screen.queryByText(restartedPrompt(['pnpm test'], true))).toBeNull()
+    expect(screen.queryByText(updatedPrompt(['pnpm test']))).toBeNull()
     expect(screen.getByText('Going on with the parser.')).toBeTruthy()
   })
 

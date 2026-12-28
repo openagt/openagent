@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { addressOfRemote, originUrl } from '@openagt/hooks'
 import { errorMessage } from '../error-message.js'
+import { unusedOf } from './in-use.js'
 import { READY_MARK, changeUrl, commitUrl, execLogged, short, type Exec, type UpdateChange, type UpdateSource } from './source.js'
 
 /**
@@ -246,11 +247,11 @@ export function checkoutSource(opts: CheckoutSourceOptions): UpdateSource {
     pointAt: async to => pointAt(opts.home, to, await followedBranch(opts.home)),
     async drop(keep) {
       const builds = await buildsOf(opts.home)
-      for (const entry of await readdir(builds).catch(() => [])) {
-        const commit = entry.replace(/\.log$/, '')
-        if (keep.includes(commit) || !/^[0-9a-f]{40,64}$/.test(commit)) continue
-        if (entry.endsWith('.log')) await rm(join(builds, entry), { force: true })
-        else await dropFolder(opts.home, join(builds, entry))
+      const commits = new Set((await readdir(builds).catch(() => [])).map(entry => entry.replace(/\.log$/, '')))
+      const old = [...commits].filter(commit => !keep.includes(commit) && /^[0-9a-f]{40,64}$/.test(commit))
+      for (const folder of await unusedOf(old.map(commit => buildFolder(builds, commit)))) {
+        await rm(`${folder}.log`, { force: true })
+        await dropFolder(opts.home, folder)
       }
     },
     changes: (from, to, max) => (COMMIT.test(from) && COMMIT.test(to) ? log(`${from}..${to}`, max) : Promise.resolve([])),
