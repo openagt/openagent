@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { errorMessage } from '../error-message.js'
-import { READY_MARK, short, type UpdateChange, type UpdateFrom, type UpdateSource } from './source.js'
+import { READY_MARK, short, type Newest, type UpdateChange, type UpdateFrom, type UpdateSource } from './source.js'
 
 /**
  * The update of OpenAgent (#2452), from where it follows (`source.ts`): GitHub main, or the branch
@@ -26,10 +26,18 @@ export type UpdateStep =
   | { step: 'built'; to: string }
   /** What runs is the newest, as of `at`. */
   | { step: 'current'; at: string }
-  /** `to` is out, `behind` updates past what runs, as of `at`: an update would make it ready. */
-  | { step: 'available'; to: string; behind: number; at: string }
+  /** `to` is out, `behind` updates past what runs, as of `at`: an update would make it ready; an automatic one leaves it when `diverged` (`Newest`). */
+  | { step: 'available'; to: string; behind: number; at: string; diverged?: true }
   /** It failed at `at`, and nothing changed: why, and the end of the log, kept at `logFile`; `to`, the one that failed to get ready. */
   | { step: 'failed'; error: string; at: string; to?: string; log?: string; logFile?: string }
+
+/** When OpenAgent next updates by itself, its owner's switch on (`auto-update.ts`). */
+export interface NextUpdate {
+  /** When it next looks for an update, and takes the one out (ISO); when it `waits`, when it takes it at the latest. */
+  at: string
+  /** An update is out and waits while a session works: it is taken as soon as none does. */
+  waits?: true
+}
 
 /** OpenAgent's update as the page and the command read it: what it follows, what runs, and the update's step. */
 export interface OpenAgentUpdate {
@@ -41,6 +49,8 @@ export interface OpenAgentUpdate {
   /** The commit that runs by its place under main's newest, as a person names it (`main~3`); none for a release, or a commit with no such place. */
   name?: string
   state: UpdateStep
+  /** The next automatic update, were the owner's switch on; none while nothing looks for one by itself. */
+  next?: NextUpdate
 }
 
 /** The updates Settings lists: those coming in the update out (`coming`), else the last ones up to what runs; and where all of them are read. */
@@ -75,6 +85,8 @@ export interface Updater {
   list(): Promise<UpdateList>
   /** A checkout follows `branch` of origin from now on, or main again: refused while an update is under way, for an install from npm, or for a branch origin lacks. */
   follow(branch: string): Promise<void>
+  /** The next automatic update is `next` from now on, for `read` to say. */
+  plan(next: NextUpdate): void
 }
 
 export interface UpdaterOptions {
@@ -103,6 +115,8 @@ export function updater(opts: UpdaterOptions): Updater {
   let job: Promise<UpdateStep> | undefined
   /** The one whose build failed last. */
   let broken: string | undefined
+  /** The next automatic update, as `auto-update.ts` plans it. */
+  let planned: NextUpdate | undefined
   /** A look under way: an update waits for it, so two never race (on the same ref, for a checkout). */
   let looking: Promise<UpdateStep> | undefined
 
@@ -118,14 +132,17 @@ export function updater(opts: UpdaterOptions): Updater {
     return next
   }
 
+  const available = ({ to, behind, diverged }: Newest): UpdateStep => set({ step: 'available', to, behind, at: now().toISOString(), ...(diverged ? { diverged } : {}) })
+
   const look = async (): Promise<UpdateStep> => {
     try {
-      const { to, behind } = await source.newest()
+      const newest = await source.newest()
+      const { to, behind } = newest
       // An update that started meanwhile, or one starting OpenAgent again, says more than this look.
       if (job || state.step === 'restarting') return state
       if (behind === 0) return set({ step: 'current', at: now().toISOString() })
       if ((state.step === 'failed' || state.step === 'built') && state.to === to) return state
-      return set({ step: 'available', to, behind, at: now().toISOString() })
+      return available(newest)
     } catch (err) {
       if (job) return state
       return set({ step: 'failed', error: errorMessage(err), at: now().toISOString() })
@@ -143,7 +160,7 @@ export function updater(opts: UpdaterOptions): Updater {
       to = newest.to
       if (newest.behind === 0) return set({ step: 'current', at: now().toISOString() })
       if (auto && to === broken) return set(before)
-      if (auto && newest.diverged) return set({ step: 'available', to, behind: newest.behind, at: now().toISOString() })
+      if (auto && newest.diverged) return available(newest)
       const folder = await source.folder(to)
       if (!existsSync(join(folder, READY_MARK))) {
         set({ step: 'building', to, since: now().toISOString() })
@@ -175,7 +192,7 @@ export function updater(opts: UpdaterOptions): Updater {
       const branch = await source.branch?.()
       const running = await source.running()
       const name = await nameOf(running)
-      return { from: source.from, ...(branch !== undefined ? { branch } : {}), running, ...(name !== undefined ? { name } : {}), state }
+      return { from: source.from, ...(branch !== undefined ? { branch } : {}), running, ...(name !== undefined ? { name } : {}), state, ...(planned !== undefined ? { next: planned } : {}) }
     },
     check() {
       if (job || state.step === 'restarting') return Promise.resolve(state)
@@ -215,6 +232,9 @@ export function updater(opts: UpdaterOptions): Updater {
       // What was said of the branch followed before says nothing of this one.
       broken = undefined
       set({ step: 'idle' })
+    },
+    plan(next) {
+      planned = next
     },
   }
 }

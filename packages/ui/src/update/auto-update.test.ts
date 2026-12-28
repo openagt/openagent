@@ -2,15 +2,16 @@ import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import type { Settings } from '@openagt/hooks'
 import { LOOKS_EVERY, UPDATE_AUTOMATICALLY, watchUpdates } from './auto-update.js'
-import type { Updater, UpdateStep } from './updater.js'
+import type { NextUpdate, Updater, UpdateStep } from './updater.js'
 
 // OpenAgent looks for its updates by itself: a while after it starts and every so often while
 // "Update automatically" is off, so the gear says one is out; on, it updates at each look, unless a
-// session works: then the update that is out waits for it, for so long at most (#3095).
+// session works: then the update that is out waits for it, for so long at most (#3095). It tells the
+// updater when the next automatic update is (#3216).
 
 /** An updater that counts its looks and its updates, with the switch at `on`, and each tick counted. */
 function watched() {
-  const seen = { ticks: 0, checks: 0, updates: [] as unknown[], on: false, atWork: false, out: false }
+  const seen = { ticks: 0, checks: 0, updates: [] as unknown[], next: undefined as NextUpdate | undefined, on: false, atWork: false, out: false }
   const updater: Updater = {
     read: async () => ({ from: 'checkout', running: 'a'.repeat(40), state: { step: 'idle' } }),
     check: async () => (seen.checks++, seen.out ? { step: 'available', to: 'b'.repeat(40), behind: 1, at: 'now' } : { step: 'current', at: 'now' }),
@@ -18,6 +19,7 @@ function watched() {
     changes: async () => [],
     list: async () => ({ running: { id: 'a'.repeat(40) }, coming: false, changes: [] }),
     follow: async () => {},
+    plan: next => void (seen.next = next),
   }
   const settings = {
     get: async (setting: typeof UPDATE_AUTOMATICALLY) => {
@@ -112,5 +114,29 @@ test('a session whose work cannot be read counts as at work: the update waits', 
   await until(() => seen.checks >= 1)
   await new Promise(resolve => setTimeout(resolve, 20))
   assert.deepEqual(seen.updates, [])
+  app.abort()
+})
+
+test('the next automatic update is the first look, then the next tick; one that waits for a session says so, and when it goes at the latest', async () => {
+  const { seen, updater, settings, atWork } = watched()
+  Object.assign(seen, { on: true, atWork: true })
+  const app = new AbortController()
+  const started = Date.now()
+  /** How long after the start the next one is, and whether it waits. */
+  const next = (): { ms: number; waits: boolean } => ({ ms: Date.parse(seen.next!.at) - started, waits: seen.next!.waits === true })
+  watchUpdates(updater, settings, app.signal, { atWork, everyMs: 200, firstMs: 50, holdLookMs: 2, holdMaxMs: 60_000 })
+  const first = next()
+  assert.ok(first.ms >= 50 && first.ms < 150, `the first look, not in ${first.ms} ms`)
+  assert.equal(first.waits, false)
+  await until(() => seen.checks >= 1)
+  assert.ok(next().ms >= 240, 'then the next tick')
+  assert.equal(next().waits, false, 'none is out: none waits')
+  seen.out = true
+  await until(() => next().waits)
+  assert.ok(next().ms >= 60_000, 'at the latest once it waited the longest it may')
+  seen.atWork = false
+  await until(() => seen.updates.length >= 1)
+  assert.equal(next().waits, false)
+  assert.ok(next().ms < 60_000, 'it went: the next tick again')
   app.abort()
 })
