@@ -1,7 +1,8 @@
-import { isValidElement, useEffect, useState, type DragEvent, type ReactNode } from 'react'
+import { isValidElement, useRef, useState, type DragEvent, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { ChevronLeft, ChevronRight, GripVertical, Plus, X } from 'lucide-react'
 import { widthsFor, type CardWidth, type OverviewLayouts } from '../../src/client.js'
+import { usePageDrag } from '../lib/page-drag.js'
 import { updatePreferences } from '../lib/preferences.js'
 import { cn } from '../lib/utils.js'
 import type { OverviewCard } from './ModuleCards.js'
@@ -56,11 +57,11 @@ function withUnder<T extends { card: OverviewCard }>(cards: T[], under: Under, d
   return drawn
 }
 
-function Grid({ children, onDragOver, onDrop }: { children: ReactNode; onDragOver?: (event: DragEvent) => void; onDrop?: (event: DragEvent) => void }) {
+function Grid({ children, rows }: { children: ReactNode; rows?: RefObject<HTMLDivElement | null> }) {
   return (
     <div className="@container">
       {/* 40 down between the rows of parts, 32 across: space, not lines, sets them apart. */}
-      <div className="flex flex-wrap gap-x-8 gap-y-10" onDragOver={onDragOver} onDrop={onDrop}>
+      <div ref={rows} className="flex flex-wrap gap-x-8 gap-y-10">
         {children}
       </div>
     </div>
@@ -76,6 +77,15 @@ type Dragging = { id: string; from: 'page' | 'tray' }
 type Aim = { id: string; side: 'before' | 'after' } | 'end'
 
 const sameAim = (a: Aim, b: Aim): boolean => (a === 'end' || b === 'end' ? a === b : a.id === b.id && a.side === b.side)
+
+/** Where a card dragged to (`x`, `y`) lands among the cards drawn in `rows`: beside the nearest one, before it by its first half and after it by its second, or at the end, below them all. */
+function aimAt(rows: Element | null, x: number, y: number): Aim {
+  const boxes = [...(rows?.querySelectorAll<HTMLElement>(':scope > [data-card]') ?? [])].map(card => ({ id: card.dataset.card!, box: card.getBoundingClientRect() }))
+  if (boxes.every(({ box }) => y > box.bottom)) return 'end'
+  const away = ({ box }: { box: DOMRect }): number => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom))
+  const { id, box } = boxes.reduce((nearest, card) => (away(card) < away(nearest) ? card : nearest))
+  return { id, side: x > box.left + box.width / 2 ? 'after' : 'before' }
+}
 
 /** A card's name for the view transition that slides it: its id, in the letters a name may have. */
 const transitionName = (id: string): string => `card-${id.replace(/[^a-zA-Z0-9_-]/g, '-')}`
@@ -106,7 +116,8 @@ export interface Arranging {
  * either side), the widths it fits, and ✕, which puts it in the tray. The tray, under the cards,
  * holds the ones not on the page: dragged onto the page, one lands where its bar shows; its + puts
  * it back where it stood; a card dragged onto the tray leaves the page. While a card is dragged, from the
- * tray or on the page, the page stands still and a bar in a gap shows where it lands. The cards'
+ * tray or on the page, the cards stand still and a bar in a gap shows where it lands: wherever the
+ * pointer is, over the sidebar too, beside the card nearest to it. The cards'
  * own buttons do nothing meanwhile, and the cards are the same ones throughout: none is read again
  * or loses what was typed in it. Every change is the layout at once, the cards sliding to their
  * new places: this page's (the picked project's, or the one of every project, which also lays out a
@@ -125,17 +136,15 @@ export function OverviewCards({
   arranging?: Arranging | undefined
 }) {
   const [dragging, setDragging] = useState<Dragging | null>(null)
-  // Where the card being dragged lands: beside one card (before or after it, by which half of it the
-  // pointer is over), or at the end, over the page's empty room. It is drawn as a bar in the gap,
+  const rows = useRef<HTMLDivElement>(null)
+  const trayBox = useRef<HTMLElement>(null)
+  // Where the card being dragged lands ({@link aimAt}), none while it is over the tray. It is drawn as a bar in the gap,
   // over the page, never as room in the grid: a slot that took room pushed the cards from under the
   // pointer, which then aimed elsewhere, and the slot flickered between the two.
   const [aimed, setAimed] = useState<Aim | undefined>(undefined)
   const endDrag = (): void => {
     setDragging(null)
     setAimed(undefined)
-  }
-  const aim = (to: Aim): void => {
-    if (aimed === undefined || !sameAim(aimed, to)) setAimed(to)
   }
   /** The layout changed: by a press or a key, the cards stand in their new places at once. None (the card moved is gone): nothing is written. */
   const write = (next: Placed[] | undefined): void => {
@@ -180,19 +189,30 @@ export function OverviewCards({
     // Before the card it passes when moving up; before the one after that when moving down.
     write(moved(id, by < 0 ? shown[to]!.card.id : shown[to + 1]?.card.id, false))
   }
-  const drop = (event: DragEvent): void => {
-    event.preventDefault()
-    event.stopPropagation()
-    if (dragging && aimed !== undefined) {
-      const at = aimed === 'end' ? undefined : aimed
-      // Dropped beside itself: it stays where it was.
-      if (at?.id !== dragging.id) {
-        const before = at === undefined ? undefined : at.side === 'before' ? at.id : shown.slice(shown.findIndex(placed => placed.card.id === at.id) + 1).find(placed => placed.card.id !== dragging.id)?.card.id
-        if (before !== dragging.id) slide(moved(dragging.id, before, false))
-      }
-    }
-    endDrag()
+  /** Put the dragged card where it is aimed. */
+  const land = ({ id }: Dragging, to: Aim): void => {
+    if (to === 'end') return slide(moved(id, undefined, false))
+    // Dropped beside itself: it stays where it was.
+    if (to.id === id) return
+    const at = shown.findIndex(placed => placed.card.id === to.id)
+    const before = to.side === 'before' ? to.id : shown.slice(at + 1).find(placed => placed.card.id !== id)?.card.id
+    slide(moved(id, before, false))
   }
+  usePageDrag(dragging !== null, rows, {
+    over: event => {
+      const overTray = event.target instanceof Node && trayBox.current?.contains(event.target) === true
+      const to = overTray ? undefined : aimAt(rows.current, event.clientX, event.clientY)
+      setAimed(was => (was !== undefined && to !== undefined && sameAim(was, to) ? was : to))
+      // A card of the tray dropped on the tray stays there.
+      return !overTray || dragging?.from === 'page'
+    },
+    drop: () => {
+      if (dragging && aimed !== undefined) land(dragging, aimed)
+      // On the tray: the card leaves the page.
+      else if (dragging?.from === 'page') slide(changed(dragging.id, { hidden: true }))
+      endDrag()
+    },
+  })
   const last = shown.at(-1)?.card.id
   const cards = withUnder(shown, under, ({ card, width }, at) => (
     <FadeWhileStale
@@ -207,14 +227,6 @@ export function OverviewCards({
           event.dataTransfer.effectAllowed = 'move'
           setDragging({ id: card.id, from: 'page' })
         },
-        onDragOver: (event: DragEvent) => {
-          event.preventDefault()
-          event.stopPropagation()
-          // Over a card's first half the card lands before it, over its second half after it.
-          const box = event.currentTarget.getBoundingClientRect()
-          aim({ id: card.id, side: event.clientX > box.left + box.width / 2 ? 'after' : 'before' })
-        },
-        onDrop: drop,
         onDragEnd: endDrag,
         style: { viewTransitionName: transitionName(card.id) },
       })}
@@ -246,29 +258,11 @@ export function OverviewCards({
 
   return (
     <div className="space-y-10">
-      <Grid
-        {...(arranging && {
-          onDragOver: (event: DragEvent) => {
-            if (dragging === null) return
-            event.preventDefault()
-            // Over the page's empty room, past its last card: the card lands at the end.
-            aim('end')
-          },
-          onDrop: drop,
-        })}
-      >
+      <Grid rows={rows}>
         {/* No card on the page: the room they would stand in, to drop the first one into. */}
         {arranging && shown.length === 0 && (
           <div
             data-empty
-            onDragOver={event => {
-              if (dragging === null) return
-              event.preventDefault()
-              event.stopPropagation()
-              aim('end')
-            }}
-            onDragLeave={() => setAimed(undefined)}
-            onDrop={drop}
             className={cn('flex min-h-40 basis-full items-center justify-center rounded-lg border-2 border-dashed text-sm text-muted-foreground transition-colors', dragging && aimed === 'end' ? 'border-primary bg-primary/5 text-primary' : 'border-border')}
           >
             No card on the page. Drag one here, or press its +.
@@ -281,12 +275,7 @@ export function OverviewCards({
           {/* Under the parts, so arranging moves none of them: what it does, and the tray of the cards not on the page. A card dragged here leaves the page. */}
           <section
             aria-label="Cards not on the page"
-            onDragOver={event => dragging?.from === 'page' && event.preventDefault()}
-            onDrop={event => {
-              event.preventDefault()
-              if (dragging?.from === 'page') slide(changed(dragging.id, { hidden: true }))
-              endDrag()
-            }}
+            ref={trayBox}
             className={cn('rounded-lg border border-dashed border-border px-3 py-3', dragging?.from === 'page' && 'border-primary bg-accent/40')}
           >
             <p role="status" className="mb-2 text-sm text-muted-foreground">

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useContext, useEffect } from 'react'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { hiddenAtRest } from '../test-controls.js'
@@ -283,6 +283,19 @@ describe('the Overview', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Customize' }))
   })
 
+  // jsdom has no DragEvent, and what stands in for it says no pointer position.
+  beforeAll(() => vi.stubGlobal('DragEvent', class extends MouseEvent {}))
+
+  /** Stand the page's cards one under the other, each 100 tall and 200 wide from (300, 100), 20 apart: jsdom lays nothing out. */
+  const standCards = (): void => {
+    for (const [at, card] of document.querySelectorAll<HTMLElement>('[data-card]').entries()) card.getBoundingClientRect = () => new DOMRect(300, 100 + at * 120, 200, 100)
+  }
+  /** The pointer over the first half of the card `id`. */
+  const over = (id: string): { clientX: number; clientY: number } => {
+    const box = document.querySelector(`[data-card="${id}"]`)!.getBoundingClientRect()
+    return { clientX: box.left + 10, clientY: box.top + 50 }
+  }
+
   test('a card dragged from the tray shows where it lands, a bar beside the card under the pointer or at the end, and lands there', async () => {
     prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
     show()
@@ -294,7 +307,8 @@ describe('the Overview', () => {
     // Over a card's first half: the bar stands at its start, and nothing on the page moves.
     const ids = drawn().map(card => card.id)
     const usage = document.querySelector('[data-card="@x/usage"]')!
-    fireEvent.dragOver(usage, { ...transfer, clientX: 0 })
+    standCards()
+    fireEvent.dragOver(usage, { ...transfer, ...over('@x/usage') })
     expect(usage.querySelector('[data-drop="before"]')).toBeTruthy()
     expect(document.querySelectorAll('[data-drop]')).toHaveLength(1)
     expect(drawn().map(card => card.id)).toEqual(ids)
@@ -304,10 +318,55 @@ describe('the Overview', () => {
     expect(order.indexOf('@x/notes/recent')).toBe(order.indexOf('@x/usage') - 1)
     expect(saved['*']!.find(place => place.id === '@x/notes/recent')).toEqual({ id: '@x/notes/recent' })
     expect(document.querySelector('[data-drop]')).toBeNull()
-    // Over the page's empty room: at the end, the bar after the last card.
+    // Below every card: at the end, the bar after the last card.
     fireEvent.dragStart(chip, transfer)
-    fireEvent.dragOver(usage.parentElement!, transfer)
+    fireEvent.dragOver(usage.parentElement!, { ...transfer, clientX: 310, clientY: 5000 })
     expect(document.querySelector('[data-card]:last-child [data-drop="after"]')).toBeTruthy()
+  })
+
+  test('a card dragged is dropped wherever the pointer is, off the cards too: it lands beside the nearest one', async () => {
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    standCards()
+    const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
+    fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
+    // Right of the cards, outside what holds them.
+    const beside = { ...transfer, clientX: 2000, clientY: over('waiting-on-human').clientY }
+    // Not canceled is refused by the browser.
+    expect(fireEvent.dragOver(document.body, beside)).toBe(false)
+    expect(document.querySelector('[data-card="waiting-on-human"] [data-drop="after"]')).toBeTruthy()
+    // Above and left of them all: before the first.
+    fireEvent.dragOver(document.body, { ...transfer, clientX: 0, clientY: 0 })
+    expect(document.querySelector('[data-card="start"] [data-drop="before"]')).toBeTruthy()
+    expect(document.querySelectorAll('[data-drop]')).toHaveLength(1)
+    fireEvent.dragOver(document.body, beside)
+    fireEvent.drop(document.body, beside)
+    const order = (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string }[]> }).overviewLayouts['*']!.map(place => place.id)
+    expect(order).toEqual(['start', 'waiting-on-human', '@x/notes/recent', '@x/working', '@x/usage', '@x/tickets/hot'])
+    // Once dropped, nothing on the page is a drop place any more.
+    expect(fireEvent.dragOver(document.body, beside)).toBe(true)
+  })
+
+  test('over the tray no bar shows: a card of the page dropped there leaves it, one of the tray stays', async () => {
+    prefs.value = { onboardingDismissed: true, overviewLayouts: { '*': [{ id: '@x/notes/recent', hidden: true }] } }
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
+    standCards()
+    const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
+    const tray = screen.getByRole('region', { name: 'Cards not on the page' })
+    const chip = within(tray).getByRole('listitem', { name: 'Notes' })
+    fireEvent.dragStart(chip, transfer)
+    fireEvent.dragOver(document.body, { ...transfer, ...over('@x/usage') })
+    expect(document.querySelectorAll('[data-drop]')).toHaveLength(1)
+    expect(fireEvent.dragOver(tray, transfer)).toBe(true)
+    expect(document.querySelector('[data-drop]')).toBeNull()
+    fireEvent.dragEnd(chip, transfer)
+    expect(prefs.updatePreferences).not.toHaveBeenCalled()
+    fireEvent.dragStart(document.querySelector('[data-card="@x/usage"]')!, transfer)
+    expect(fireEvent.dragOver(tray, transfer)).toBe(false)
+    fireEvent.drop(tray, transfer)
+    const saved = (prefs.updatePreferences.mock.lastCall![0] as { overviewLayouts: Record<string, { id: string; hidden?: true }[]> }).overviewLayouts['*']!
+    expect(saved.find(place => place.id === '@x/usage')).toEqual({ id: '@x/usage', hidden: true })
   })
 
   test('a card that leaves the page while it is dragged (its package removed) is dropped on nothing: no layout is written', async () => {
@@ -325,7 +384,8 @@ describe('the Overview', () => {
       event.preventDefault()
     }
     window.addEventListener('error', caught)
-    fireEvent.dragOver(usage, { ...transfer, clientX: 0 })
+    standCards()
+    fireEvent.dragOver(usage, { ...transfer, ...over('@x/usage') })
     fireEvent.drop(usage, transfer)
     window.removeEventListener('error', caught)
     expect(thrown).toEqual([])
@@ -338,8 +398,9 @@ describe('the Overview', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Customize' }))
     const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
     const before = drawn().map(card => card.id)
+    standCards()
     fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
-    fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, clientX: 0 })
+    fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, ...over('waiting-on-human') })
     // Nothing has moved; the bar says where it goes.
     expect(drawn().map(card => card.id)).toEqual(before)
     expect(document.querySelector('[data-card="waiting-on-human"] [data-drop="before"]')).toBeTruthy()
@@ -360,15 +421,16 @@ describe('the Overview', () => {
       fireEvent.keyDown(screen.getByRole('button', { name: 'Move Usage: arrow keys' }), { key: 'ArrowRight' })
       fireEvent.click(screen.getByRole('button', { name: 'Take Notes off the page' }))
       expect(slide).not.toHaveBeenCalled()
+      standCards()
       const transfer = { dataTransfer: { effectAllowed: '', setData: () => {} } }
       fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
-      fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, clientX: 0 })
+      fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, ...over('waiting-on-human') })
       fireEvent.drop(document.querySelector('[data-card="waiting-on-human"]')!, transfer)
       expect(slide).toHaveBeenCalledTimes(1)
       // Under reduced motion a drag moves the cards with no slide.
       window.matchMedia = reduced
       fireEvent.dragStart(document.querySelector('[data-card="@x/notes/recent"]')!, transfer)
-      fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, clientX: 0 })
+      fireEvent.dragOver(document.querySelector('[data-card="waiting-on-human"]')!, { ...transfer, ...over('waiting-on-human') })
       fireEvent.drop(document.querySelector('[data-card="waiting-on-human"]')!, transfer)
       expect(slide).toHaveBeenCalledTimes(1)
       expect(prefs.updatePreferences).toHaveBeenCalledTimes(4)
