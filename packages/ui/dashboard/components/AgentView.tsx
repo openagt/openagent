@@ -190,7 +190,7 @@ export function AgentView({
   const replaying = working && !replayed
   const standIn = card?.intent ?? startedWith
   // Nor over lines that start after the log's first: the prompt is before them.
-  const standsIn = standIn !== undefined && window.from === 0 && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(isPrompt)
+  const standsIn = standIn !== undefined && standIn !== '' && window.from === 0 && !replaying && !(live !== false && startedWith !== undefined) && !shown.some(isPrompt)
   const startedAt = card?.startedAt
   const chat = useMemo<RunEvent[]>(
     () => (standsIn ? [{ kind: 'driver', event: { type: 'start', prompt: standIn }, ...(startedAt !== undefined ? { at: startedAt } : {}) }, ...shown] : shown),

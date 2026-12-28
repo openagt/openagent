@@ -1,7 +1,7 @@
 import { readPersonal } from './config.js'
 import { codingAgent } from '../agents.js'
 import { driverFor } from './runner.js'
-import { isBareCommand, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
+import { namesNoWork, startNaming, titleOf, titlePrompt, type NamingSession } from './title.js'
 import type { Driver, ReadyPrompt } from '@openagt/hooks'
 
 // A run's name, ready the moment the run is started: what keeps a session's row from waiting
@@ -93,9 +93,9 @@ export class ReadyNaming {
     this.timer.unref()
   }
 
-  /** Whether a run started with `prompt` is named here: not a bare command, which is named from its report. */
+  /** Whether a run started with `prompt` is named here: not one whose prompt says nothing of the work, which is named from its report. */
   names(prompt: string): boolean {
-    return !this.closed && !isBareCommand(prompt)
+    return !this.closed && !namesNoWork(prompt)
   }
 
   /** Have a naming session waiting for runs of `driver` in `repo`, unless one waits already. Never throws. */

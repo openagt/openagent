@@ -6,6 +6,7 @@ import type { WaitingMessage } from '../components/ChatMessages.js'
 import type { QueuedRow } from '../components/QueuedBar.js'
 import { sendNow, withdrawMessage } from '../rpc/control.js'
 import { keepSending, keepWaiting, keptSending, keptWaiting, onKeptWaiting } from './draft-handoff.js'
+import { messageWords } from './attachments.js'
 import { queuedInLog } from './queued-log.js'
 import { dropSentPick, sentPickRead, useSentPick } from './next-options.js'
 import { useAction } from './use-action.js'
@@ -155,7 +156,7 @@ export function useMessagesOnTheirWay(
       () => {
         const fates = new Map(unreadNow.current.map(message => [message.id, fateOf(message, promptsNow.current, endsNow.current)]))
         const lost = unreadNow.current.filter(message => fates.get(message.id) === 'stopped' || fates.get(message.id) === 'failed')
-        if (lost.length > 0) giveBack.current?.(lost.map(message => message.text).join('\n\n'), lost.flatMap(message => message.attachments ?? []), stopped ? 'stopped' : 'failed')
+        if (lost.length > 0) giveBack.current?.(lost.flatMap(message => (message.text !== '' ? [message.text] : [])).join('\n\n'), lost.flatMap(message => message.attachments ?? []), stopped ? 'stopped' : 'failed')
         setQueued(was => was.filter(message => (fates.get(message.id) ?? 'waits') === 'waits'))
       },
       stopped ? 0 : QUEUED_UNREAD_MS,
@@ -224,7 +225,7 @@ export function useMessagesOnTheirWay(
     .filter(message => message.later && !logged.said.has(message.id))
     .map(message => ({
       id: message.id,
-      text: message.text,
+      text: messageWords(message.text, message.attachments),
       onSendNow: sendQueuedNow(message.id, true),
       onEdit: () => takeBack(message, true),
       onRemove: () => takeBack(message, false),
@@ -235,7 +236,7 @@ export function useMessagesOnTheirWay(
       const own = queued.find(other => other.id === message.id)
       return {
         id: message.id,
-        text: message.text,
+        text: messageWords(message.text, message.attachments),
         onSendNow: sendQueuedNow(message.id, own !== undefined, () => handle(message.id)),
         onEdit: () => {
           handle(message.id)
@@ -259,8 +260,8 @@ export function useMessagesOnTheirWay(
     // A run just started writes its prompt line only once its record is saved and its checkout made.
     // Told apart from the prompts in the same draw that brings the prompt's line, not an effect
     // later: for that one frame the message was in the chat twice.
-    sending: pending?.text ?? (startedWith && prompts === 0 ? startedWith : undefined),
-    sendingAttachments: pending ? pending.attachments : startedWith && prompts === 0 ? startedAttachments : undefined,
+    sending: pending?.text ?? (startedWith !== undefined && prompts === 0 ? startedWith : undefined),
+    sendingAttachments: pending ? pending.attachments : startedWith !== undefined && prompts === 0 ? startedAttachments : undefined,
     sentAt: pending?.at,
     onSending,
     waiting,

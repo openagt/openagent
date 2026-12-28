@@ -48,7 +48,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, pausedFor, addedLine, findRun, readDiary, writeRun, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/sessions'
-import { FakeDriver, loadedEvents, isPidAlive, appendInbox, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard } from '@openagt/agent-driver'
+import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard } from '@openagt/agent-driver'
 import { type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, AGENT_ID_ENV, FOR_RESTART, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
@@ -356,7 +356,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
         inbox,
         {
           steer: message => {
-            const landed = { type: 'steered' as const, text: message.text, id: message.id, ...(message.added !== undefined ? { added: message.added } : {}) }
+            const landed = { type: 'steered' as const, text: message.text, id: message.id, ...(message.added !== undefined ? { added: message.added } : {}), ...attachments(message) }
             told.heard(landed)
             void log.record(landed).then(() => reading.landed(message.id))
             return true

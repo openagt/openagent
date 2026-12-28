@@ -43,6 +43,9 @@ import type { RunRequest, Driver, DriverSession, ReadyPrompt } from '@openagt/ho
 // time ("Work queue setup", "Work Queue Command") and none said what was worked on. Such a run
 // keeps its command while it works, and is named once, from what its agent reported at the end.
 //
+// A run started with images or files alone has no words to be named from: it is named from its
+// report too.
+//
 // Not a bare command started for a task that is known already (`run --task`): the scheduler hands
 // `/work-queue` the queue entry it is to work, and the run is named after that as it starts. Nor
 // one started for the items it works on (`run --item`): the scheduler hands `/plan-tickets` and
@@ -74,6 +77,14 @@ export const MAX_TITLE = 60
  */
 export function isBareCommand(prompt: string): boolean {
   return /^\/[\w:.-]+(?:[ \t]+[\w-]+)?$/.test(prompt.trim())
+}
+
+/**
+ * Whether an ask says nothing of the work, so the run is named from its report: a bare command
+ * ({@link isBareCommand}), or images and files sent with no words.
+ */
+export function namesNoWork(prompt: string): boolean {
+  return prompt.trim() === '' || isBareCommand(prompt)
 }
 
 /** What a run's name is asked from: what the person asked, what a bare command was handed with it (`/reply`'s comment), the task it is started for (`/work-queue`'s entry), its command and the items that command works on (`/plan-tickets`' tickets, {@link itemsToName}), or what the run's agent reported at its end. */
