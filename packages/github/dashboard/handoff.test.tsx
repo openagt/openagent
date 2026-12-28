@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { ModuleCallResult, UiHost } from '@openagt/ui/module'
+import type { ModuleCallResult } from '@openagt/ui/module'
 import { fakeHost } from '@openagt/ui/module/testing'
 import type { PrHandoff } from './calls.js'
 import { handoffActions, prPresses } from './handoff.js'
@@ -78,7 +78,7 @@ describe('the presses', () => {
     if (name === 'repositoryOffer') return { ok: true, output: { repository: 'octo/shop' } }
     return { ok: false, error: `no ${name} here` }
   })
-  const host = fakeHost('@openagt/github', { call }) as unknown as UiHost
+  const host = fakeHost('@openagt/github', { call })
   const action = (id: string) => handoffActions.find(one => one.id === id)!
   afterEach(() => call.mockClear())
 

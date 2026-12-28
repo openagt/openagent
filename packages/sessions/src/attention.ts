@@ -1,5 +1,4 @@
 import { type AttentionArgs, type AttentionItem, type Settings } from '@openagt/hooks'
-import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
 import { agentStates, type AgentState } from './setup.js'
 import { CONNECT_ITEM, agentItem, loggedOut, notInstalled, updateItem } from './attention-items.js'
 import { profileAgent } from './profile-agent.js'
@@ -33,7 +32,7 @@ function updatesSoon(): Promise<AgentUpdate[]> {
 export function updateNote(update: AgentUpdate): AttentionItem {
   const detail = `${update.label} ${update.latest} is out. This computer has ${update.installed}.`
   const said = update.updating ? { words: `Updating ${update.label}…`, update: { updating: true as const } } : { words: `${update.label} ${update.latest} is out`, update: {} }
-  return { kind: 'note', scope: 'computer', id: updateItem(update.agent), ...said, detail, fix: { label: 'Settings › Updates', settings: UPDATES_SETTINGS } }
+  return { kind: 'note', scope: 'computer', id: updateItem(update.agent), ...said, detail, fix: { label: 'Settings › Updates', settings: 'updates' } }
 }
 
 /** What is in the way of the agent, in words. */

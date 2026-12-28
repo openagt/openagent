@@ -1,4 +1,4 @@
-import { ACCOUNTS_SETTINGS } from '@openagt/hooks/ui'
+import { ACCOUNTS_SETTINGS } from '../module/places.js'
 import { Skeleton } from './ui/skeleton.js'
 import { SentenceShape, Slot } from './ui/slot.js'
 import { useMountedModules, useSettingsParts } from '../lib/use-modules.js'

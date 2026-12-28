@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import type { UiJumpResult, UiJumpState, UiWorkState } from '@openagt/hooks/ui'
+import type { UiJumpResult, UiJumpState, UiWorkState } from '../module/places.js'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import { formatAge } from '../lib/format-date.js'
 import { needState } from '../lib/use-waiting.js'

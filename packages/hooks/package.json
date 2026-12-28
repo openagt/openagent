@@ -1,6 +1,6 @@
 {
   "name": "@openagt/hooks",
-  "description": "OpenAgent's hooks: the contracts every module plugs in through (the app's life, what needs the person, addresses, commands, and the UI's places), a module's server functions, read or act, the run options, the settings catalog, and the loader that calls them in order. Beside them the conventions the app and its modules share: a repository's address, the .openagent folder, the sessions home, and what every module's command keeps (./command). No features of its own.",
+  "description": "OpenAgent's hooks: the contracts every module plugs in through (the app's life, what needs the person, addresses, and commands), a module's server functions, read or act, the run options, the settings catalog, and the loader that calls them in order. Beside them the conventions the app and its modules share: a repository's address, the .openagent folder, the sessions home, and what every module's command keeps (./command). No features of its own.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -22,10 +22,6 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
-    },
-    "./ui": {
-      "types": "./dist/ui.d.ts",
-      "default": "./dist/ui.js"
     },
     "./rpc": {
       "types": "./dist/rpc.d.ts",
@@ -56,7 +52,6 @@
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "@types/react": "^19.2.0",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

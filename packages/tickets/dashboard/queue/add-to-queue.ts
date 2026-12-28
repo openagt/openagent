@@ -1,10 +1,10 @@
 import { ListPlus } from 'lucide-react'
-import { rpcClient, type UiActionAt, type UiHost } from '@openagt/ui/module'
+import { rpcClient, type ModuleHost, type UiActionAt } from '@openagt/ui/module'
 import { linkPriority } from '../../src/module.js'
 import { addToQueue, alreadyQueued } from '../../src/queue/module.js'
 import { listTickets } from '../lib/list.js'
 
-const server = (host: UiHost) => rpcClient<typeof import('../../src/server.js')>(host)
+const server = (host: ModuleHost) => rpcClient<typeof import('../../src/server.js')>(host)
 
 /**
  * The module's one link action: "Add to queue" on any link a dashboard page shows, in a project

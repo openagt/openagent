@@ -25,7 +25,7 @@ vi.mock('../../../../ui/dashboard/lib/editors.js', () => ({ useDetectedEditors: 
 
 const { AgentActionsMenu } = await import('./AgentActionsMenu.js')
 const { ModulesContext, mountedOf } = await import('../../../../ui/dashboard/lib/use-modules.js')
-type MountedAction<P extends import('@openagt/hooks/ui').ActionPlace> = import('../../../../ui/dashboard/lib/use-modules.js').MountedAction<P>
+type MountedAction<P extends import('@openagt/ui/module').ActionPlace> = import('../../../../ui/dashboard/lib/use-modules.js').MountedAction<P>
 const { useStop } = await import('@openagt/sessions/parts')
 
 const { ModuleHostContext } = await import('@openagt/ui/module')

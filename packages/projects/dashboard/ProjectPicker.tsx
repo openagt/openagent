@@ -23,10 +23,9 @@ import {
   useOptionsAt,
   useProjectLabel,
   useProjects,
-  type ProjectSummary,
   type ModuleHost,
+  type ProjectSummary,
   type UiComposerControlProps,
-  type UiHost,
   type UiSidebarProjectProps,
   type UiWhereRepo,
 } from '@openagt/ui/module'
@@ -215,8 +214,8 @@ export function useWhere(open: boolean, again: number, known: ReadonlySet<string
 }
 
 /** This computer's repos that are not projects yet, as the list shows a module's (`composer.where`): each by its folder. */
-export async function reposHere(host: UiHost): Promise<{ repos: UiWhereRepo[]; loading: boolean }> {
-  const read = await readRepos(host as unknown as ModuleHost)
+export async function reposHere(host: ModuleHost): Promise<{ repos: UiWhereRepo[]; loading: boolean }> {
+  const read = await readRepos(host)
   return {
     repos: read.repos.map(repo => {
       const address = repo.url ? addressOfRemote(repo.url) : undefined

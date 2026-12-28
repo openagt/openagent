@@ -1,8 +1,8 @@
 // `@openagt/hooks`: every contract a module plugs into OpenAgent through, and the loader that
 // calls them. A module's Node part default-exports `defineModule({ name, hooks })` from its
 // package's `./module` entry; a distribution lists the modules, and `loadDistribution` loads them.
-// Its UI part's hooks, the places of the shell they fill, are `@openagt/hooks/ui` (`./ui.ts`), and
-// its server part's functions, which the UI part calls, `@openagt/hooks/rpc` (`./rpc.ts`). The
+// Its UI part's hooks, the places of the dashboard they fill, are the dashboard's (`@openagt/ui/module`).
+// Its server part's functions, which the UI part calls, are `@openagt/hooks/rpc` (`./rpc.ts`). The
 // conventions every module's command keeps are `@openagt/hooks/command` (`./command.ts`), and a
 // repository's address, read without git for browser-side code too, `@openagt/hooks/repository-address`.
 export { OPENAGENT_DIR, type ProjectRef } from './project.js'

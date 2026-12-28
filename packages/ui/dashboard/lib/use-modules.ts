@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { flushSync } from 'react-dom'
-import { RENDER_KINDS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
+import { RENDER_KINDS, UPDATES_SETTINGS } from '../module/places.js'
 import { onModules, type DashboardModule } from '../rpc/modules.js'
 import type { ActionPlace, UiSessions, OptionPlace, RenderKind, RenderKinds, UiAction, UiActionAt, UiModuleDefinition, UiOption, UiRender, UiSettingsEntry, UiSettingsPart, UiTextRender, UiView, ViewPlace } from '../module/index.js'
 import { storedAnswer, usePolled } from './use-async.js'

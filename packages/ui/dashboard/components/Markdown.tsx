@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { UiMarkdownProps } from '@openagt/hooks/ui'
+import type { UiMarkdownProps } from '../module/places.js'
 import { blockRender, renderFor, useMountedModules } from '../lib/use-modules.js'
 import { cn } from '../lib/utils.js'
 import { ModuleSlot } from './ModulePageView.js'

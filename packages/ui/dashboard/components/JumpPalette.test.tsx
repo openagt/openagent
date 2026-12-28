@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import type { UiJumpResult } from '@openagt/hooks/ui'
+import type { UiJumpResult } from '../module/places.js'
 import type { ProjectSummary, Waiting } from '../../src/index.js'
 import type { Route } from '../lib/route.js'
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { UiWorkState } from '@openagt/hooks/ui'
+import type { UiWorkState } from '../../module/places.js'
 import { cn } from '../../lib/utils.js'
 
 // What an agent's work is doing, drawn from the logo's hexagon: the one place the knot's hues

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import type { UiMarkdownProps } from '@openagt/hooks/ui'
+import type { UiMarkdownProps } from '../module/places.js'
 import { InlineMarkdown, Markdown, ModuleBlock } from './Markdown.js'
 import { ModulesContext, mountedOf } from '../lib/use-modules.js'
 

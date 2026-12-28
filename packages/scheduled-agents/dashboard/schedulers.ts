@@ -1,4 +1,4 @@
-import { rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
+import { rpcClient, type ModuleCommandResult, type ModuleHost, type UiProject } from '@openagt/ui/module'
 import { effortLabel } from '@openagt/sessions/parts'
 import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
@@ -333,10 +333,10 @@ export function schedulersKey(projectIds: string): string {
 }
 
 /** The module's server part, called from the page: typed by its file. */
-export const server = (host: Pick<UiHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
+export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
 /** Every project's scheduler, one row per project in the order given: the server part's `status` read in each. */
-export function readSchedulers(host: UiHost, projects: readonly UiProject[]): Promise<SchedulerRow[]> {
+export function readSchedulers(host: ModuleHost, projects: readonly UiProject[]): Promise<SchedulerRow[]> {
   return Promise.all(
     projects.map(project =>
       server(host)

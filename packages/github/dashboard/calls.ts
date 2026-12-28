@@ -8,7 +8,7 @@ import type { AccountsRead } from '../src/server.js'
 
 export type { AccountsRead, Carries, GithubAccount, PrHandoff, Pressed } from '../src/server.js'
 
-/** The client of the server part, for a host that calls in a project: a place's (`UiHost`) or a view's (`ModuleHost`). */
+/** The client of the server part, for a host that calls in a project. */
 export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
 /** OpenAgent's GitHub accounts, read once. */

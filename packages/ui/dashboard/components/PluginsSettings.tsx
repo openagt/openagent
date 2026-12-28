@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Linked } from './Logins.js'
 import type { ProjectSummary } from '../../src/index.js'
-import { PLUGINS_SETTINGS } from '@openagt/hooks/ui'
+import { PLUGINS_SETTINGS } from '../module/places.js'
 import { onPlugins, onProjectPlugins, sendSwitchPlugin, type PluginRow, type Plugins, type ProjectPluginRow } from '../rpc/plugins.js'
 import { usePolled } from '../lib/use-async.js'
 import { useAction } from '../lib/use-action.js'

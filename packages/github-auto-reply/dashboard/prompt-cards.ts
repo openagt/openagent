@@ -5,7 +5,7 @@
 // and have not cleared them:`, the words an ended session is woken for, which it was handed before
 // (`- @suleimansh on #2725: <words> (<url>)`), are owed, not news: no card, and a prompt of them alone says how many under
 // it, no more, as the session's Owed on GitHub list names them. An output read as no such thing is shown as text.
-import type { UiPrompt, UiPromptCard, UiPromptCardLine, UiPromptCards } from '@openagt/hooks/ui'
+import type { UiPrompt, UiPromptCard, UiPromptCardLine, UiPromptCards } from '@openagt/ui/module'
 import { GitHubMark } from './GitHubMark.js'
 
 /** Where a thing is: a pull request, an issue or a discussion by its number, or a file and its line; its address, and a line comment's whole path. */

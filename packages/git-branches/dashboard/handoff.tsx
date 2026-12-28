@@ -1,5 +1,5 @@
 import { Archive, GitBranchPlus, GitCommitHorizontal, GitMerge, Undo2, Upload } from 'lucide-react'
-import type { UiActionAt, UiActionResult, UiHost, UiOffer } from '@openagt/ui/module'
+import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/ui/module'
 import { forgetHandoff, mainBranchName, readHandoff, server, type Handoff, type Pressed, type WorkOn } from './calls.js'
 
 // The next steps of an ended run's work, in the bar above its message box (`chat.handoff`): for
@@ -99,7 +99,7 @@ function step(id: StepId, action: Omit<UiActionAt<'chat.handoff'>, 'place' | 'id
     id,
     ...action,
     // An earlier pull request's row offers that request's steps alone: the branch's are its last row's.
-    offer: async (host: UiHost, on) => (on.pr !== undefined ? undefined : nextSteps(await readHandoff(host, on), on.repo)[id]),
+    offer: async (host: ModuleHost, on) => (on.pr !== undefined ? undefined : nextSteps(await readHandoff(host, on), on.repo)[id]),
   }
 }
 

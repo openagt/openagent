@@ -1,5 +1,5 @@
 import type { RunEvent } from '@openagt/sessions'
-import type { UiPrompt, UiPromptCard } from '@openagt/hooks/ui'
+import type { UiPrompt, UiPromptCard } from '@openagt/ui/module'
 import { expect, test } from 'vitest'
 import { ListTodo } from 'lucide-react'
 import { queueCards } from './prompt-cards.js'

@@ -3,8 +3,8 @@
 // A module is a package that adds to the dashboard; its browser part is the file it exports as
 // `./dashboard`. The dashboard finds it among the distribution's packages (#2394), imports it at
 // runtime, and reads its default export, a
-// `UiModuleDefinition`: the UI hooks it fills, each at a place of the shell's, as `@openagt/hooks/ui`
-// declares them and this file offers them, beside the shell's host and its design kit (#2394). The
+// `UiModuleDefinition`: the UI hooks it fills, each at a place of the dashboard's, as
+// `./places.ts` declares them, beside the dashboard's host and its design kit (#2394). The
 // browser part imports `react` and this file as bare names and bundles neither: the dashboard's
 // import map points both at the dashboard's own running copies, so a module renders inside the same
 // React tree and uses the same components as the rest of the page.
@@ -20,27 +20,12 @@ import { DaemonDown } from '../lib/use-daemon-health.js'
 import { joinLive, type LiveConnection, type LivePerson } from '../lib/live.js'
 import { panesPage, setPaneOpen } from '../lib/panes.js'
 import { SESSIONS_ID } from '../../src/project-address.js'
-import type { UiHooks, UiModuleDefinition as HookedModule } from '@openagt/hooks/ui'
-import type { UiSessions } from './session-pages.js'
 
 /** Yjs, the one copy the page runs: a module's live room (`ModuleHost.live`) is a document of it, and two copies of Yjs do not read each other's. */
 export * as Y from 'yjs'
 export type { LiveConnection, LivePerson, ModuleCallResult, ModuleCommandResult, ActivityItem, AgentStatus, ModuleAgent, ModuleAgentsWanted, ProjectionRead, WaitingItem }
-export type * from '@openagt/hooks/ui'
-export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, UPDATES_SETTINGS } from '@openagt/hooks/ui'
-
-/** A module's UI part: the hooks of `@openagt/hooks/ui`, and the dashboard's own, which its one module fills. */
-export interface UiModuleDefinition extends HookedModule {
-  hooks: UiHooks & {
-    /** The pages of sessions: `@openagt/sessions` has them. */
-    'ui.sessions'?: UiSessions
-  }
-}
-
-/** Types a module's UI part: `export default defineUiModule({ name, hooks: { … } })`. */
-export function defineUiModule(definition: UiModuleDefinition): UiModuleDefinition {
-  return definition
-}
+export type * from './places.js'
+export { ACCOUNTS_SETTINGS, PLUGINS_SETTINGS, PROJECT_SETTINGS, TEAM_SETTINGS, UPDATES_SETTINGS, defineUiModule } from './places.js'
 
 /**
  * The project a module's server part is called in where its box has no project of its own: a

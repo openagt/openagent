@@ -7,7 +7,7 @@ import type { Handoff, Worktree } from '../src/server.js'
 
 export type { Handoff, HandoffCommit, HandoffFile, Pressed, StartFrom, StartPlaces, Worktree } from '../src/server.js'
 
-/** The client of the server part, for a host that calls in a project: a place's (`UiHost`) or a view's (`ModuleHost`). */
+/** The client of the server part, for a host that calls in a project. */
 export const server = (host: Pick<ModuleHost, 'call'>) => rpcClient<typeof import('../src/server.js')>(host)
 
 /** A run, or one of its copies of repos (`repo`), as a place names it. */

@@ -6,7 +6,7 @@ import { moduleHost } from '../module/index.js'
 import type { HostServices } from './host-services.js'
 import { usePolled } from './use-async.js'
 import { useAttention } from './use-attention.js'
-import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
+import { UPDATES_SETTINGS } from '../module/places.js'
 import { useSettingsParts, type MountedModules } from './use-modules.js'
 
 // An update of OpenAgent as the rail's Settings gear says it (Rom's pick D2):

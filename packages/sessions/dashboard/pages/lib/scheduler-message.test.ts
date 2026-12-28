@@ -1,5 +1,5 @@
 import type { RunEvent } from '../../../src/log/run-event.js'
-import type { UiPrompt } from '@openagt/hooks/ui'
+import type { UiPrompt } from '@openagt/ui/module'
 import { ListTodo } from 'lucide-react'
 import { expect, test } from 'vitest'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from './scheduler-message.js'
