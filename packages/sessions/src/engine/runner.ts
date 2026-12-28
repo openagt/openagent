@@ -469,10 +469,9 @@ export function accountsOn(profile: Pick<Profile, 'options'>, agent: Pick<RunAge
   return kept.length > 0 ? kept : undefined
 }
 
-/** The account of `agent`'s the run's profile starts on, by its name: named for the profile's own coding agent, so none for a run on another. */
+/** The account of `agent`'s the run's profile starts on, by its name. */
 export function accountOn(profile: Pick<Profile, 'options'>, agent: Pick<RunAgent, 'id'>): string | undefined {
-  const { driver, account } = profile.options['agent-driver'] ?? {}
-  return driver === agent.id ? account : undefined
+  return profile.options['agent-driver']?.agents?.[agent.id]?.account
 }
 
 /** The repos the run's profile gives a run of `repo`, those this computer has: `repo` itself is the run's checkout, no copy. */
