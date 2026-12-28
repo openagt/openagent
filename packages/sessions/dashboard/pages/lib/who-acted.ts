@@ -1,7 +1,7 @@
 import type { RunEvent } from '@openagt/hooks'
 import { STOPPED_ACT } from '../../../src/stopped.js'
 import type { By } from '@openagt/agent-driver/browser'
-import { isPrompt } from '@openagt/ui/module'
+import { isPrompt } from '../../../src/log/log-window.js'
 
 // Who acted on a session, as its chat says it: a Stop's bubble names who pressed it, and when. A Stop
 // is written in the log as an `act` before the end the run's process writes once its agent heard it:

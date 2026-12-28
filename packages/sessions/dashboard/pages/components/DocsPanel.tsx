@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, cn, Markdown, PaneNote, ScrollArea, Skeleton, Waiting, type WorkspaceDoc } from '@openagt/ui/module'
+import { Button, cn, Markdown, PaneNote, ScrollArea, Skeleton, Waiting } from '@openagt/ui/module'
+import type { WorkspaceDoc } from '../../../src/docs.js'
 
 // The surfaced documents (#319/#328): the PLAN/TODO the agent writes, rendered beside the agent.
 // The read lives in the rail (#1146), which needs to know whether there are any docs before it

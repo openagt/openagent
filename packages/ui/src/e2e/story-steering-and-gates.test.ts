@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { makeWorld, waitFor, release } from './harness.js'
-import { onWaiting, onModuleAgents, onAgent, onRunCheckout } from '../dashboard-rpc/reads.js'
+import { onWaiting, onModuleAgents } from '../dashboard-rpc/reads.js'
 import { onPreferences, pinSession, unpinDeleted } from '../dashboard-rpc/preferences.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
@@ -27,7 +27,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     if (gate.kind !== 'choice') return
     assert.deepEqual(gate.options.map(o => o.label), ['Left', 'Right'])
     await world.waitAgent(project, agentId, 'waiting')
-    assert.notEqual(await rpc(onRunCheckout)(project.id, agentId), null, 'a waiting run keeps its checkout')
+    assert.notEqual(await world.folder(project, agentId), null, 'a waiting run keeps its checkout')
     const waiting = await waitFor(
       async () => (await rpc(onWaiting)()).items.find(item => item.words === 'Needs answer' && item.run === agentId),
       'Waiting on human to list the waiting run',
@@ -51,7 +51,7 @@ test('answer a waiting run’s question from Waiting on human; the answer resume
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, answer: 'Right' })
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const { events: replay } = await rpc(onAgent)(project.id, agentId)
+    const replay = await world.log(project, agentId)
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('The user chose: Right')), 'the resumed turn carried the answer')
 
     // Answered means gone from "Waiting on human", and the question no longer open to a second answer.
@@ -77,14 +77,14 @@ test('say something to a working run: the message is its next turn; said to an e
     await release(project, agentId)
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const { events: first } = await rpc(onAgent)(project.id, agentId)
+    const first = await world.log(project, agentId)
     assert.ok(first.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('Also add a logout button')), 'the message became a turn')
 
     // Said once the run has ended: the sessions resume the same run with the text.
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'One more thing' }), { ok: true })
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'resume', id: agentId, text: 'One more thing' })
     await waitFor(async () => {
-      const { events } = await rpc(onAgent)(project.id, agentId)
+      const events = await world.log(project, agentId)
       return events.some(e => e.kind === 'driver' && e.event.type === 'text' && e.event.text.includes('One more thing')) ? true : undefined
     }, 'the resumed turn to reach the run\'s diary')
     // With the session's "Auto" changed, the new level goes with the words to the resume.
@@ -117,7 +117,7 @@ test('stop a run; its checkout is reclaimed, then the run is deleted (#737/#1032
 
     // One rule (E5): the checkout goes once its work is on the remote, whatever the run did.
     await world.waitRetired(project, agentId)
-    assert.equal(await rpc(onRunCheckout)(project.id, agentId), null, 'no checkout of its own is left')
+    assert.equal(await world.folder(project, agentId), null, 'no checkout of its own is left')
     assert.ok((await rpc(onModuleAgents)(project.id)).some(r => r.id === agentId && r.status === 'stopped'), 'the run\'s row survives')
 
     // Delete is the destructive sibling: the row itself disappears from the dashboard, and the page takes its pin with it.

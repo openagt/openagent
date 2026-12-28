@@ -3,7 +3,7 @@ import type { TLSSocket } from 'node:tls'
 import { hostnameFromHostHeader, isLoopbackHost } from '../loopback-host.js'
 import { certificateNames } from '@openagt/hooks/secure-address'
 import { setDashboardContext, type DashboardContext } from '../dashboard-rpc/context.js'
-import { RPC_HANDLERS, RPC_EVENT_STREAM } from '../dashboard-rpc/index.js'
+import { RPC_HANDLERS } from '../dashboard-rpc/index.js'
 import { followRunsChanged } from '../dashboard-rpc/runs-changed.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { errorMessage } from '../error-message.js'
@@ -111,64 +111,6 @@ function sendJson(req: IncomingMessage, res: ServerResponse, status: number, bod
 }
 
 /**
- * Stream an agent's events as Server-Sent Events (#405). One JSON value per `data:` line; the
- * response ending IS the clean close the client distinguishes from a dropped connection. A comment
- * line now and then says it is still there while the run writes nothing: a page that hears nothing
- * for longer takes the stream for dropped without a word (a laptop that slept, a network that
- * changed), and opens it again.
- *
- * This was a Telefunc Channel. The Channel gave serialization, reconnect and typing over a
- * WebSocket-shaped abstraction; what the dashboard actually uses is "push me lines until I go
- * away", and it brought its own reconnect-with-backoff on top (#948/#1383) because the Channel's
- * did not distinguish a dead daemon from a finished stream.
- */
-async function serveEventStream(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  const projectId = url.searchParams.get('projectId') ?? ''
-  const agentId = url.searchParams.get('agentId') ?? undefined
-  res.writeHead(200, {
-    'content-type': 'text/event-stream',
-    'cache-control': 'no-store',
-    connection: 'keep-alive',
-    // A proxy in front of the dashboard must not hold the lines back.
-    'x-accel-buffering': 'no',
-  })
-  // The first line may be a while away: the headers go now.
-  res.flushHeaders()
-  const alive = setInterval(() => void res.write(': still\n\n'), STREAM_ALIVE_MS)
-  // Heard from the start: the page can go while the source is set up.
-  let gone = false
-  let stop: (() => void) | undefined
-  const finish = (): void => {
-    if (gone) return // an aborted request says both error and close
-    gone = true
-    clearInterval(alive)
-    stop?.()
-    res.end()
-  }
-  req.on('close', finish)
-  req.on('error', finish)
-  // A page that holds lines of the run says from where: it is sent the ones from there on.
-  const from = Number(url.searchParams.get('from') ?? Number.NaN)
-  stop = await RPC_EVENT_STREAM(
-    projectId,
-    agentId,
-    value => {
-      res.write(`data: ${JSON.stringify(value)}\n\n`)
-    },
-    Number.isInteger(from) && from >= 0 ? from : undefined,
-  )
-  if (!stop) {
-    // Nothing to stream (unknown project): end cleanly, which the client reads as "done", not
-    // "lost" — the same distinction the Channel's clean-vs-errored close carried.
-    clearInterval(alive)
-    res.end()
-    return
-  }
-  // A source that came up after the page left is stopped at once.
-  if (gone) stop()
-}
-
-/**
  * Tell the page each time the runs of a project change (runs-changed.ts), as Server-Sent Events,
  * until it goes away: it reads them again at once. A
  * comment line now and then keeps whatever passes the page's request on from taking it for idle.
@@ -192,7 +134,7 @@ function serveChangesStream(req: IncomingMessage, res: ServerResponse): void {
   res.on('close', finish)
 }
 
-/** How often a stream says it is still there when it has nothing else to say: a page that hears nothing for more than twice that opens it again (`dashboard/lib/rpc.ts`). */
+/** How often the changes stream says it is still there when it has nothing else to say. */
 const STREAM_ALIVE_MS = 25_000
 
 /** Whether `name` is a call the mount answers: one of the dashboard's RPCs, or a module's function (`<module>/<name>`). */
@@ -265,7 +207,7 @@ async function serveBatch(req: IncomingMessage, res: ServerResponse): Promise<vo
 /**
  * Mount the dashboard's RPC surface (#405) on the daemon's `node:http` server: `POST /_rpc/<name>`
  * for the calls, `POST /_rpc/<module>/<name>` for a module's functions (`@openagt/hooks/rpc`), sent
- * `[projectId, input]`, `GET /_rpc/events` for the live stream, `GET /_rpc/changes` for when to
+ * `[projectId, input]`, `GET /_rpc/changes` for when to
  * read the runs again. It runs in the daemon process, and acts through the wired
  * {@link DashboardContext}.
  *
@@ -299,10 +241,6 @@ export function makeRpcMount(context: DashboardContext): (req: IncomingMessage, 
 
     const name = url.pathname.slice(RPC_PREFIX.length + 1)
     try {
-      if (req.method === 'GET' && name === 'events') {
-        await serveEventStream(req, res, url)
-        return true
-      }
       if (req.method === 'GET' && name === 'changes') {
         serveChangesStream(req, res)
         return true

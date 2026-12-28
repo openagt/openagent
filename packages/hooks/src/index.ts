@@ -59,11 +59,10 @@ export {
   type RunContext,
   type RunAsking,
   type RunQuestion,
-  type RunRef,
   type RunSummary,
   type RunsWanted,
 } from './run.js'
-export type { RunEvent, RunFeedEvent, RunReplayed, RunPartial, ChoiceOption, ChoiceRequest, ChoiceBy } from './run-event.js'
+export type { RunEvent, ChoiceOption, ChoiceRequest, ChoiceBy } from './run-event.js'
 export { limitGoOn, limitWindowWords, restartedPrompt, restartOf, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNotice, switchedOf, type AccountSwitch } from './run-event.js'
 export { AGENT_ID_ENV, runName } from './run-name.js'
 export { dataScopeAt } from './data-scope.js'

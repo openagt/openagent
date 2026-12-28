@@ -1,27 +1,22 @@
 import { withProjectsUnder } from '../dashboard/projects-under.js'
 import { SESSIONS_ID } from '../project-address.js'
-import { stat } from 'node:fs/promises'
 import { moduleAgents, type ModuleAgent, type ModuleAgentsWanted } from '../dashboard/module-agents.js'
-import { sessionInfo, type SessionInfo } from '../agent-view.js'
-import { doingOf, readRun, readRunEvents, readRuns, type AgentDoing, type AgentMeta, isRunId } from '../store/index.js'
-import { readDocs, type WorkspaceDoc } from '../dashboard/docs.js'
+import { readRun, readRuns, type AgentMeta, isRunId } from '../store/index.js'
 import { buildOverview, type Overview } from '../dashboard/overview.js'
 import { buildWaiting, type Waiting } from '../dashboard/waiting.js'
 import { keptRead } from '../dashboard/kept-reads.js'
 import type { ProjectionRead, ProjectSummary } from '../dashboard/projects.js'
 import { buildActivity, type Activity } from '../dashboard/activity.js'
 import { buildDashboard, type DashboardData } from '../dashboard/dashboard.js'
-import { crawlRepoFiles } from '../project.js'
-import { checkoutOf, contextProject, contextProjects, contextSessions, resolveProjectPath, resolveAgentPath } from './context.js'
-import { callerNow, type RunEvent, type ProjectRef, type RunRef } from '@openagt/hooks'
+import { contextProject, contextProjects, contextSessions, resolveProjectPath } from './context.js'
+import { callerNow, type ProjectRef } from '@openagt/hooks'
 import { markOtherHost, withPrStates } from '../dashboard/run-rows.js'
-import { NO_WINDOW, callDetail, windowBefore, windowOf, type CallDetail, type LogWindow } from '../log-window.js'
 
-// The read model behind the dashboard (#405): the agent history, an agent's replay, and the
-// surfaced PLAN/TODO docs — each keyed by project id and backed by
-// the readers that own those files, so the dashboard stays a projection of the same files. They live beside the daemon rather than in the
-// browser's own tree so it can serve them in-process; the dashboard calls them by name over
-// `POST /_rpc/<name>`. The live agent stream is its own endpoint (`GET /_rpc/events`).
+// The read model behind the dashboard (#405): the lists of sessions, and what the Overview shows
+// across the projects, each backed by the readers that own the files, so the dashboard stays a
+// projection of the same files. They live beside the daemon rather than in the browser's own tree so
+// it can serve them in-process; the dashboard calls them by name over `POST /_rpc/<name>`. What a
+// session's own page reads of it (its log, its live stream) is `@openagt/sessions`'.
 
 /** Run a cross-project rollup over every registered project, tolerating a failed registry read. */
 async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>): Promise<T> {
@@ -31,7 +26,7 @@ async function withProjects<T>(build: (projects: ProjectSummary[]) => Promise<T>
 
 /** One session of a project, whole, as its page shows it; null for one that is not there. */
 export async function onRun(projectId: string, agentId: string): Promise<AgentMeta | null> {
-  const at = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
+  const at = isRunId(agentId) ? await contextProject(projectId) : undefined
   const run = at && (await readRun(contextSessions(), at.project, agentId))
   if (!run) return null
   const [row] = withPrStates([markOtherHost(run)])
@@ -66,13 +61,6 @@ async function runRows(project: ProjectRef | undefined): Promise<AgentMeta[]> {
   return withPrStates((await readRuns(contextSessions(), project)).map(agent => markOtherHost(agent)))
 }
 
-/** A run of the project `projectId`, as sessions are asked about it; none for a project that is not on the list. */
-async function runRefOf(projectId: string, agentId: string): Promise<RunRef | undefined> {
-  const at = await contextProject(projectId)
-  return at ? { id: agentId, ...(at.project ? { project: at.project } : {}) } : undefined
-}
-
-
 /**
  * A project's runs as a module sees them ({@link ModuleAgent}), only the ones it asks for: a card
  * shows a few of the hundreds a project keeps, and each run in the few fields a module reads, so
@@ -80,99 +68,6 @@ async function runRefOf(projectId: string, agentId: string): Promise<RunRef | un
  */
 export async function onModuleAgents(projectId: string, wanted: ModuleAgentsWanted = {}): Promise<ModuleAgent[]> {
   return moduleAgents(await projectRuns(projectId), wanted)
-}
-
-/**
- * The run's own checkout while it has one: an absolute path, or `null` for a
- * run with none left (a clean run's is removed when it ends). Its menu opens that folder.
- */
-export async function onRunCheckout(projectId: string, agentId: string): Promise<string | null> {
-  const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
-  const checkout = run ? await checkoutOf(run) : undefined
-  // A folder being removed by the run's clean-up is none to open.
-  return checkout !== undefined && (await stat(checkout).then(() => true, () => false)) ? checkout : null
-}
-
-/** What a session's menu says of it beyond its row in a list. */
-export interface SessionMenuFacts {
-  /** Its agent session: its id, and its link when it has one. */
-  session: SessionInfo | null
-  /** The command that picks that session back up in a terminal, as its coding agent says it. */
-  resumeCommand?: string
-  /** It has a checkout of its own, which its menu opens. */
-  ownFolder: boolean
-}
-
-/** How long a session's menu waits for its events: it opens on what they say by then. A run just started has none for a moment, and a session's id and link are among the first. */
-const MENU_WAIT_MS = 1_000
-
-/** A session's {@link SessionMenuFacts}, for its menu on its row in the sidebar: a list is sent none of them, and its page has them already. Null for a run or a project that is not there. */
-export async function onSessionMenu(projectId: string, agentId: string): Promise<SessionMenuFacts | null> {
-  const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
-  if (!run) return null
-  const [card, events, checkout] = await Promise.all([readRun(contextSessions(), run.project, agentId), runEventsOf(projectId, agentId, MENU_WAIT_MS), onRunCheckout(projectId, agentId)])
-  if (!card) return null
-  return { session: sessionInfo(events), ...(card.resumeCommand !== undefined ? { resumeCommand: card.resumeCommand } : {}), ownFolder: checkout !== null }
-}
-
-/**
- * The end of one run's events, as a page opens on it (`log-window.ts`): its last turn or so,
- * each call without what it printed. An empty window
- * when the run or project is gone.
- */
-export async function onAgent(projectId: string, agentId: string): Promise<LogWindow> {
-  return windowOf(await runEventsOf(projectId, agentId))
-}
-
-/**
- * The batch of a run's events before the place `before` in its log, for a page whose reader
- * scrolled up to the first line it holds: whole turns, up to `upTo` when the lines the page's
- * stream holds start later than `before`.
- */
-export async function onAgentBefore(projectId: string, agentId: string, before: number, upTo?: number): Promise<LogWindow> {
-  if (!Number.isInteger(before) || before < 0 || (upTo !== undefined && !Number.isInteger(upTo))) return NO_WINDOW
-  return windowBefore(await runEventsOf(projectId, agentId), before, upTo)
-}
-
-/** What one call of a run printed: a page is not sent it until the call's row is opened. */
-export async function onCallDetail(projectId: string, agentId: string, callId: string): Promise<CallDetail> {
-  return callDetail(await runEventsOf(projectId, agentId), String(callId))
-}
-
-/** The text a run's log names `name` (`GivenItem.kept`), as it was for the run: a page asks for it as it is opened. Null when it is not kept here. */
-export async function onKept(projectId: string, agentId: string, name: string): Promise<string | null> {
-  const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
-  if (!run) return null
-  return (await contextSessions().kept(String(name))) ?? null
-}
-
-/** Every event of a run, as they are now; none for a run that is not there. */
-async function runEventsOf(projectId: string, agentId: string, within?: number): Promise<RunEvent[]> {
-  const run = isRunId(agentId) ? await runRefOf(projectId, agentId) : undefined
-  if (!run) return []
-  return (await readRunEvents(contextSessions(), run, within).catch(() => undefined)) ?? []
-}
-
-/** What each of the named runs of a project is doing now, by id, as its events say; a run that is not working has no entry. */
-export async function onAgentsDoing(projectId: string, agentIds: string[]): Promise<Record<string, AgentDoing>> {
-  const at = await contextProject(projectId)
-  if (!at) return {}
-  const working = (await readRuns(contextSessions(), at.project, { ids: agentIds }).catch((): AgentMeta[] => [])).filter(agent => agent.status === 'running')
-  const doing = await Promise.all(
-    working.map(async agent => {
-      const run: RunRef = { id: agent.id, ...(at.project ? { project: at.project } : {}) }
-      const events = await readRunEvents(contextSessions(), run).catch(() => undefined)
-      const doing = events && doingOf(events)
-      return [agent.id, doing && (agent.driver !== undefined ? { ...doing, driver: agent.driver } : doing)] as const
-    }),
-  )
-  return Object.fromEntries(doing.filter((entry): entry is readonly [string, AgentDoing] => entry[1] !== undefined))
-}
-
-/** The surfaced PLAN/TODO docs at the workspace root, in sidebar order (or `[]`). */
-export async function onDocs(projectId: string): Promise<WorkspaceDoc[]> {
-  const cwd = await resolveProjectPath(projectId)
-  return cwd ? readDocs(cwd).catch(() => []) : []
 }
 
 /** The cross-project Overview (#437): what is running now, and recent projects. */
@@ -226,17 +121,3 @@ export async function onDashboard(): Promise<DashboardData> {
  */
 let lastDashboard: { of: string; view: DashboardData } | undefined
 let buildingDashboard: Promise<DashboardData> | undefined
-
-/**
- * The project's files for the `#` context picker (#504) and the Context's file count (#661): every
- * file git sees (tracked + untracked, honoring .gitignore), repo-relative and sorted, via
- * `git ls-files`; `[]` for a project with no folder here.
- * Pass a live `agentId` to list that agent's worktree instead of the project root (#738). The
- * Files pane reads its own list, through its module.
- */
-export async function onProjectFiles(projectId: string, agentId?: string): Promise<string[]> {
-  // The checkout `agentId` names: its own while the run is live, else the project's root (#738).
-  const cwd = await resolveAgentPath(projectId, agentId)
-  return cwd ? crawlRepoFiles(cwd).catch(() => []) : []
-}
-

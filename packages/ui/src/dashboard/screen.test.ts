@@ -6,9 +6,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { handleScreenRequest, kept, screenCallAddress, SCREEN_PREFIX, type ScreenOf } from './screen.js'
-import type { AnyDiaryLine } from '@openagt/agent-driver'
-import { eventsOf } from '@openagt/sessions'
-import { liveScreen } from '../screens.js'
 
 // A screen as a command of the agent's serves it (a browser's process), faked: `/stream` writes
 // what it is told and stays open, `/input` records what it is sent. And OpenAgent's own routes, a
@@ -147,15 +144,6 @@ test('only a screen on this computer\'s own loopback is called, at its own two p
     if (elsewhere.startsWith('http://user:pass@')) assert.equal(call, 'http://127.0.0.1:5123/stream?t=abc')
     else assert.equal(call, undefined, elsewhere)
   }
-})
-
-test('where a run\'s screen answers is read off its events, as the sessions read them off its diary', () => {
-  const screen = (lines: AnyDiaryLine[]) => liveScreen(eventsOf(lines))
-  const shown = { kind: 'screen', url: 'http://127.0.0.1:5123/?t=a', label: 'browser · http://localhost:3000/' }
-  assert.equal(screen([]), undefined, 'no diary, no screen')
-  assert.equal(screen([shown]), 'http://127.0.0.1:5123/?t=a')
-  assert.equal(screen([shown, { kind: 'ended', status: 'waiting' }]), 'http://127.0.0.1:5123/?t=a', 'a run waiting on an answer keeps its screen')
-  assert.equal(screen([shown, { kind: 'ended', status: 'done' }]), undefined)
 })
 
 test('where a run\'s screen answers is asked once in a while, not at every click, and once for all who ask together', async () => {

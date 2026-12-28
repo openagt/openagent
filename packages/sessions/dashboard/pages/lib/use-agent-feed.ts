@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
-import { onAgent, reachingBack, useLoaded, type LogWindow } from '@openagt/ui/module'
+import { useLoaded } from '@openagt/ui/module'
+import { reachingBack, type LogWindow } from '../../../src/log/log-window.js'
 import { agentLogKey, readAgentLogAhead } from '@openagt/sessions/parts'
 import { agentOutcome, isAgentActive } from './live-state.js'
+import { projectSessions } from '../../parts/server.js'
 
 // The log an agent's page shows (#1026), whether the agent is running or finished: while it is live
 // the log arrives over the channel, and once it ends the archived copy is read and swapped in
 // behind the events already on screen.
 //
-// Both are the end of the run's log, not the whole of it (`src/log-window.ts`), each by its place
+// Both are the end of the run's log, not the whole of it (`src/log/log-window.ts`), each by its place
 // in the log: they are compared by where they end, and the one shown reaches as far back as
 // either does, so the lines read on a scroll up (they are put before the channel's) stay shown
 // whichever of the two the page shows.
@@ -45,7 +47,7 @@ export function useAgentFeed(
   const [archiveBehind, setArchiveBehind] = useState(0)
   const events = channel.events
   const record = useLoaded<LogWindow | null>(
-    live === false ? () => onAgent(projectId, agentId) : null,
+    live === false ? () => projectSessions.log(projectId, { agentId }) : null,
     null,
     [projectId, agentId, live, archiveBehind],
     // Going back to an ended run shows its log at once, as last read, while it is read again.
@@ -67,7 +69,7 @@ export function useAgentFeed(
 
   // The events already on screen keep their place while the archived copy is read, so an agent
   // ending swaps the source without blanking the output. An EMPTY archive never replaces them
-  // either (#1383): `onAgent` answers `[]` both for "gone" and for "not archived yet", and a Stop
+  // either (#1383): `log` answers no line both for "gone" and for "not archived yet", and a Stop
   // races the archive write — swapping the live feed for that `[]` blanked the view to "This
   // session has no events." until a manual refresh.
   //

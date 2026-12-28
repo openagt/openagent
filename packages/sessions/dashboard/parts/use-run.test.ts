@@ -3,9 +3,9 @@ import { act, renderHook } from '@testing-library/react'
 import type { AgentMeta } from '@openagt/ui/module'
 
 const onRun = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string): Promise<unknown> => null))
-const onAgent = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string): Promise<unknown> => []))
-vi.mock('../../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onRun, onAgent }))
-vi.mock('./server.js', () => ({ sessionsServer: { naming: async () => true } }))
+const log = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }): Promise<unknown> => []))
+vi.mock('../../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onRun }))
+vi.mock('./server.js', () => ({ projectSessions: { log }, sessionsServer: { naming: async () => true } }))
 const { readSessionAhead, useRun } = await import('./use-run.js')
 const { forgetRemembered } = await import('@openagt/ui/module')
 
@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers()
   forgetRemembered()
   onRun.mockReset().mockResolvedValue(null)
-  onAgent.mockClear()
+  log.mockClear()
 })
 
 test('the session of the page, by its id in its project; another one\'s is never shown for it; no session on the page reads none', async () => {
@@ -45,7 +45,7 @@ test('read before its page opens, it is there in the page\'s first frame; an end
   readSessionAhead('p1', 'r1', true)
   readSessionAhead('p1', 'r5', false)
   await settle()
-  expect(onAgent.mock.calls.map(call => call[1])).toEqual(['r1'])
+  expect(log.mock.calls.map(call => call[1].agentId)).toEqual(['r1'])
   const { result } = renderHook(() => useRun('p1', 'r1'))
   expect(result.current.run?.title).toBe('Cart page')
 })

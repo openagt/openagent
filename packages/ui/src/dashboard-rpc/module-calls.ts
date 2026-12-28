@@ -4,11 +4,9 @@ import { callModuleFunction, computerHost, liveRoomOf, serverHost, type Computer
 import { distributionHooks, projectRefAt, runRefAt } from '../distribution-hooks.js'
 import { SESSIONS_ID } from '../project-address.js'
 
-import type { ProjectRef, RunFacts, RunQuestion } from '@openagt/hooks'
+import type { ProjectRef, RunFacts } from '@openagt/hooks'
 import { byField, type InboxLine } from '@openagt/agent-driver'
 import type { LiveRoom, RpcHost } from '@openagt/hooks/rpc'
-import { readRunEvents } from '../store/index.js'
-import { pendingChoices, runQuestion } from '../open-choices.js'
 import { ownRunsWatch } from '../dashboard/runs-watch.js'
 import { callerPerson } from '../team/caller.js'
 
@@ -54,7 +52,7 @@ async function projectModule(projectId: string, pkg: string): Promise<{ ok: true
     ...COMPUTER,
     project,
     runs: async wanted => contextSessions().list(await project(), wanted),
-    questions: agentId => runQuestions(projectId, root, agentId),
+    questions: async agentId => contextSessions().questions(await runRefAt(projectId, root, agentId)).catch(() => []),
     say: (agentId, line) => sayFor(projectId, root, agentId, line),
     record: (agentId, facts) => recordFor(projectId, root, agentId, facts),
     note: async (agentId, act) => {
@@ -91,13 +89,6 @@ async function sayFor(projectId: string, root: string, agentId: string, line: In
  */
 async function recordFor(projectId: string, root: string, agentId: string, facts: RunFacts): Promise<void> {
   await contextSessions().record(await runRefAt(projectId, root, agentId), facts)
-}
-
-/** The questions run `agentId` of the project at `root` still waits on, read off its events by the rule every surface reads them by. */
-async function runQuestions(projectId: string, root: string, agentId: string): Promise<RunQuestion[]> {
-  const run = await runRefAt(projectId, root, agentId)
-  const events = await readRunEvents(contextSessions(), run).catch(() => undefined)
-  return pendingChoices(events ?? []).map(runQuestion)
 }
 
 /**

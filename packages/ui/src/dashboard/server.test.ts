@@ -242,8 +242,8 @@ test('isExpectedHost: only a loopback Host passes (DNS rebinding)', () => {
   assert.equal(isExpectedHost(req({})), false) // HTTP/1.1 requires Host; every browser sends it
 })
 
-// The modules' routes (`app.route`, #2394): what a program of another origin calls a module on,
-// a browser extension's calls, say.
+// The modules' routes (`app.route`, #2394): what a page loads by address, or what a program of
+// another origin calls a module on, a browser extension's calls, say.
 test("a module's route answers its path and every path below it, after the dashboard's own, while the module is on (#2394)", async () => {
   const bundle = await fakeBundle()
   const answering = (name: string): AppRoute['handle'] => (req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end(`${name} ${req.url}`)
@@ -262,6 +262,38 @@ test("a module's route answers its path and every path below it, after the dashb
     // Asked on each call: a module switched off answers no more, with no restart.
     routes = []
     assert.match((await fetchText(`${dash.url}/_bridge/ping`)).body, /<div id="root">/)
+  } finally {
+    await dash.close()
+    await rm(bundle, { recursive: true, force: true })
+  }
+})
+
+test("a module's route answers this dashboard's own pages only, unless it checks its callers itself", async () => {
+  const bundle = await fakeBundle()
+  const answered: AppRoute['handle'] = (_req, res) => void res.writeHead(200, { 'content-type': 'text/plain' }).end('answered')
+  const routes: AppRoute[] = [
+    { path: '/_images', handle: answered },
+    { path: '/_bridge', handle: answered, callers: 'own' },
+  ]
+  const dash = await dashboard({ clientBundleDir: bundle, routes: async () => routes })
+  const ask = (path: string, headers: Record<string, string> = {}): Promise<number> =>
+    new Promise((resolvePromise, rejectPromise) => {
+      get(dash.url + path, { headers }, res => {
+        res.resume()
+        resolvePromise(res.statusCode ?? 0)
+      }).on('error', rejectPromise)
+    })
+  try {
+    // Its own page, the address bar, and a caller that is no browser.
+    assert.equal(await ask('/_images/a.png'), 200)
+    assert.equal(await ask('/_images/a.png', { 'sec-fetch-site': 'same-origin', 'sec-fetch-mode': 'no-cors' }), 200)
+    assert.equal(await ask('/_images/a.png', { 'sec-fetch-site': 'none', 'sec-fetch-mode': 'navigate' }), 200)
+    // Another site's page, a page of another port of this computer, and a name pointed at it.
+    const elsewhere: Record<string, string>[] = [{ 'sec-fetch-site': 'cross-site' }, { 'sec-fetch-site': 'same-site' }, { origin: 'http://evil.com' }, { host: 'evil.com' }]
+    for (const headers of elsewhere) {
+      assert.equal(await ask('/_images/a.png', headers), 403, JSON.stringify(headers))
+      assert.equal(await ask('/_bridge/ping', headers), 200, JSON.stringify(headers))
+    }
   } finally {
     await dash.close()
     await rm(bundle, { recursive: true, force: true })

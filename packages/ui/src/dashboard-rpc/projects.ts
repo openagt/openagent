@@ -6,8 +6,7 @@ import { lastActivityOf, type ProjectSummary } from '../dashboard/projects.js'
 import type { StartedInResult } from '../dashboard/types.js'
 
 // The Projects sidebar behind the new dashboard (#405): the list of projects the projects module
-// keeps (`PROJECTS`) — id, path, name, last activity. The live event stream is its
-// own endpoint rather than a call (`GET /_rpc/events`).
+// keeps (`PROJECTS`) — id, path, name, last activity.
 //
 // Each project also carries when it was last active, read from its runs here and nowhere else a
 // project is looked up; what the person has to fix there (#1500), what the modules on in it

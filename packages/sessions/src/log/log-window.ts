@@ -6,7 +6,7 @@ import { byField, type By, type DriverEvent } from '@openagt/agent-driver/browse
 // lines and 1.2 MB for a session of two hours, most of it what its commands printed, behind rows
 // nobody had opened. So the page is sent the log's end (its last turn or so), the lines before
 // that a batch at a time as the person scrolls up to them, and what a call printed when its row
-// is opened. Pure, and shared by the daemon, which cuts the windows, and the page, which joins them.
+// is opened. Pure, and shared by the server part, which cuts the windows, and the page, which joins them.
 
 /**
  * A run of a log's lines, by their places in the whole log, with what the page reads of the lines

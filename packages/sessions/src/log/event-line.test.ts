@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { pickedIds } from './events.js'
-import { formatRunEvent } from './terminal.js'
+import { formatRunEvent } from './event-line.js'
+import { pickedIds } from './open-choices.js'
 
 test('pickedIds normalizes a single id or a subset to a list (#332)', () => {
   assert.deepEqual(pickedIds('proceed'), ['proceed'])

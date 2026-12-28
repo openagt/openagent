@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, type RunEvent } from '@openagt/hooks'
-import { formatRunEvent } from '../../../../ui/src/client.js'
+import { formatRunEvent } from '../../../src/log/event-line.js'
 import { formatResetMoment } from '../../../../ui/dashboard/lib/format-date.js'
 import { isOpenAgentsPrompt, rowWords } from './row-words.js'
 

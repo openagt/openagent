@@ -10,6 +10,7 @@ import { runsAlive } from './run-lock.js'
 import { sweepSessions } from './sessions-sweep.js'
 import { imagesRoute } from '../images-route.js'
 import { filesRoute } from '../files-route.js'
+import { eventsRoute } from '../events-route.js'
 import { agentAttention } from '../attention.js'
 import { endInstalls } from '../setup.js'
 import { handedDownSettings } from './profile.js'
@@ -58,7 +59,7 @@ export function sessionsWith({ agents = [claudeCodeAgent(), codexAgent()], spawn
         refuseRemoval: async project => ((await runsAlive(project.dir)).length > 0 ? 'An agent is working in this project. Stop it, then remove the project.' : undefined),
         projectRemoved: (project, app, { files }) => (files ? removeOwnFiles(project, app) : undefined),
       },
-      'app.route': [imagesRoute, filesRoute],
+      'app.route': [imagesRoute, filesRoute, eventsRoute],
     },
   })
 }

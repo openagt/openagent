@@ -13,15 +13,14 @@ import { createProjectRuntime, type ProjectRuntime } from '../daemon-runtime.js'
 import { projectId } from '../project-id.js'
 import { registryPreferencesStore } from '../registry.js'
 import type { AgentMeta, AgentStatus } from '../store/index.js'
-import { findRun } from '@openagt/sessions'
-import type { Done, SessionStart, SessionStarted } from '@openagt/sessions/server'
+import { findRun, sessionsHere } from '@openagt/sessions'
+import type { Done, LogWindow, SessionStart, SessionStarted } from '@openagt/sessions/server'
 import { worktreePath } from '@openagt/git-branches'
 import { FIXTURE_PLUGINS, makeFixtureRepo } from './fixture.js'
 import { scriptedSessions, STARTS_FILE_ENV, type HostCall } from './fake-runs.js'
-import { streamAgentEvents } from '../dashboard-rpc/events.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 import { sendSwitchPlugin } from '../dashboard-rpc/plugins.js'
-import { onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
+import { onRun } from '../dashboard-rpc/reads.js'
 
 export { git } from './fixture.js'
 
@@ -39,7 +38,7 @@ export interface StoryProject {
   cwd: string
 }
 
-/** A live tail of one agent's event log — the same source `onEvents` streams to the browser. */
+/** A live tail of one agent's event log: the same source the session's page follows. */
 export interface AgentTail {
   /** Every event seen so far, in arrival order. Poll with {@link waitFor}. */
   events: RunEvent[]
@@ -93,6 +92,10 @@ export interface StoryWorld {
   waitRecorded(project: StoryProject, agentId: string, timeoutMs?: number): Promise<void>
   /** Follow an agent's event log live (replays what is already on disk first). */
   tailAgent(project: StoryProject, agentId: string): Promise<AgentTail>
+  /** A run's events, as its page opens on them. */
+  log(project: StoryProject, agentId: string): Promise<RunEvent[]>
+  /** The folder a run's work is in while it is there, or null. */
+  folder(project: StoryProject, agentId: string): Promise<string | null>
   close(): Promise<void>
 }
 
@@ -208,7 +211,7 @@ export async function makeWorld(): Promise<StoryWorld> {
       // Through the product's own read of the run's checkout: what a story
       // asserts or acts on next reads the same, so "retired" means gone from there.
       await waitFor(
-        async () => ((await onRunCheckout(project.id, agentId)) === null ? true : undefined),
+        async () => ((await world.folder(project, agentId)) === null ? true : undefined),
         `run ${agentId}'s worktree to be retired`,
         timeoutMs,
       )
@@ -224,15 +227,28 @@ export async function makeWorld(): Promise<StoryWorld> {
 
     async tailAgent(project, agentId) {
       const events: RunEvent[] = []
-      // The stream the dashboard's `GET /_rpc/events` relays: across the
+      // The stream a session's page follows: across the
       // run's records and the reclaim of its checkout, so the feed keeps the final lines even when
       // their fs.watch signal was lost.
-      const stopping = streamAgentEvents(project.id, agentId, event => {
-        if (event.kind !== 'stream-sync' && event.kind !== 'partial') events.push(event)
-      })
-      const tail = { events, stop: () => void stopping.then(stop => stop?.()) }
+      const stop = new AbortController()
+      void (async () => {
+        for await (const event of sessionsHere().events({ id: agentId, project: { id: project.id, dir: project.cwd } }, stop.signal)) if (event.kind !== 'stream-sync' && event.kind !== 'partial') events.push(event)
+      })()
+      const tail = { events, stop: () => stop.abort() }
       tails.push(tail)
       return tail
+    },
+
+    async log(project, agentId) {
+      const read = await world.sessions<LogWindow>(project.id, 'log', { agentId })
+      if ('error' in read) throw new Error(`the log was not read: ${read.error}`)
+      return read.events
+    },
+
+    async folder(project, agentId) {
+      const read = await world.sessions<string | null>(project.id, 'folder', { agentId })
+      if (read !== null && typeof read === 'object') throw new Error(`the folder was not read: ${read.error}`)
+      return read
     },
 
     async close() {

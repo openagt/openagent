@@ -16,7 +16,7 @@
 // its line too: the message's own row shows the answer, and the chat does not say it twice.
 
 import type { RunEvent } from '@openagt/hooks'
-import { isPrompt } from '@openagt/ui/module'
+import { isPrompt } from '../../../src/log/log-window.js'
 
 /** What the chat knows of a row, for folding its turn. */
 export interface FoldRow {

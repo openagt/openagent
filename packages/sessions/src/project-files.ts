@@ -1,4 +1,4 @@
-import { nodeGitRunner } from './git.js'
+import { nodeGitRunner } from '@openagt/git-branches'
 import type { GitRunner } from '@openagt/hooks'
 
 /**
@@ -7,9 +7,9 @@ import type { GitRunner } from '@openagt/hooks'
  * same approach Vike uses). Returns repo-relative paths, deduped and sorted.
  * Forgiving: a non-repo / missing git / any failure yields `[]`, never throws.
  */
-export async function crawlRepoFiles(cwd: string, agent: GitRunner = nodeGitRunner()): Promise<string[]> {
+export async function projectFiles(cwd: string, git: GitRunner = nodeGitRunner()): Promise<string[]> {
   try {
-    const out = await agent(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd)
+    const out = await git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'], cwd)
     const files = new Set<string>()
     for (const entry of out.split('\0')) {
       const trimmed = entry.trim()

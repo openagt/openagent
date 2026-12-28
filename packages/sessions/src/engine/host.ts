@@ -5,7 +5,7 @@ import { appendInbox, attachments, promptLines, takeInbox, logDiaryFile, isCommi
 import { givenRepos } from './given.js'
 import { appendDiary, deleteRun, findRun, patchRun, type RecordDeps } from '../record-store.js'
 import { INSTALLED_SKILLS_ENV, PLUGINS_WITHOUT_ENV, PROFILE_ENV, PROJECT_SKILLS_ENV, isSkillName } from './names.js'
-import { callerEnv, callerNow, originUrl, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, OPENAGENT_DIR, type RunFacts, type RunOptions, type RunRef, type RunFeedEvent, type RunSummary, type RunsWanted, sessionsHome, worksInFolder } from '@openagt/hooks'
+import { callerEnv, callerNow, originUrl, MODULE_NAME, PUBLISH_LEVELS, isBranchName, NAME_RUNS, PROFILES, agentOver, isProfileId, profileOptions, sessionsHomeOf, type Profile, type ProjectRef, type Settings, OPENAGENT_DIR, type RunFacts, type RunOptions, type RunEvent, type RunQuestion, type RunSummary, type RunsWanted, sessionsHome, worksInFolder } from '@openagt/hooks'
 import { dropInFolder, dropScratch, sessionFolder, discardWorktree, worktreePath } from '@openagt/git-branches'
 import { copyPullRequests, listedRuns, liveCard, ownFolder, runEvents, runsChangedHere, type RunReadsDeps } from '../reads/run-reads.js'
 import { handedDownSettings, installedSkillsWords, runProfile } from './profile.js'
@@ -19,6 +19,9 @@ import { oneAtATime } from './one-at-a-time.js'
 import { STARTING_AT_MOST_MS } from '../starting.js'
 import { STOPPED_ACT } from '../stopped.js'
 import { nameHandOver, type StartName } from './title.js'
+import { eventsSoFar, type RunFeedEvent } from '../log/stream.js'
+import { pendingChoices, runQuestion } from '../log/open-choices.js'
+import { liveScreen } from '../log/screens.js'
 import { ReadyNaming } from './ready-naming.js'
 import { nameStarted, withStartedNames } from './started-names.js'
 import { codingAgents } from '../agents.js'
@@ -33,6 +36,12 @@ import { stopLeft, type StopLeftDeps } from './left-running.js'
  * names. Nothing waits in memory: a run's state is its files, the live card in its checkout and
  * its record, so a host made again finds every run where it was.
  */
+
+/** Which session is meant: its id, and the project it is in; none for a session with no project. */
+export interface RunRef {
+  id: string
+  project?: Pick<ProjectRef, 'id' | 'dir'>
+}
 
 /** What this computer's host works with; the real one when absent. A demo scripts the runs' processes (`spawnRun`, `spawnResume`). */
 export interface LocalHostDeps {
@@ -184,6 +193,11 @@ export function localHost(deps: LocalHostDeps = {}) {
     (...args: A): Promise<R> =>
       change(...args).finally(() => runsChangedHere(reads))
 
+  /** A run's events from its start, then each one as it comes: see `events` below. */
+  const events = (run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent> => runEvents(placeOf(run.project), run.id, signal)
+  /** A run's log as it stands, waited for at most `within` ms: a run just started has none for a moment. */
+  const log = (run: RunRef, within?: number): Promise<RunEvent[]> => eventsSoFar(signal => events(run, signal), within)
+
   return {
     /**
      * What would stop a run started here with these options, asked before the Start: problems do, warnings do not.
@@ -304,7 +318,7 @@ export function localHost(deps: LocalHostDeps = {}) {
     }),
 
     /** The runs in a project, or with no project, newest first: a working run as it stands now. One just started goes by the name asked for it as it started, until its record has one. */
-    async list(project?: ProjectRef, wanted: RunsWanted = {}): Promise<RunSummary[]> {
+    async list(project?: RunRef['project'], wanted: RunsWanted = {}): Promise<RunSummary[]> {
       return withStartedNames(await listedRuns(placeOf(project), project?.id, wanted, reads))
     },
 
@@ -313,8 +327,24 @@ export function localHost(deps: LocalHostDeps = {}) {
      * comes with the message the agent is writing, until `signal` aborts; nothing for a run that is
      * not here. A run that ended is followed still: a resume brings it more.
      */
-    events(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent> {
-      return runEvents(placeOf(run.project), run.id, signal)
+    events,
+
+    /** A run's events as they are now, waited for at most `within` ms; none for a run that is not here. */
+    log,
+
+    /** The questions a run still waits on, in the order asked; none for a run that waits on none, or that is not here. */
+    async questions(run: RunRef): Promise<RunQuestion[]> {
+      return pendingChoices(await log(run)).map(runQuestion)
+    },
+
+    /**
+     * Where a run's live screen answers, on this computer's loopback; none for a run with none: it
+     * opened no screen, closed it, or ended. A screen lives while its run has a checkout: a run with
+     * none left has no log read for it.
+     */
+    async screen(run: RunRef): Promise<string | undefined> {
+      const [found] = await listedRuns(placeOf(run.project), run.project?.id, { ids: [run.id] }, reads)
+      return found?.checkout === undefined ? undefined : liveScreen(await log(run))
     },
 
     /** The text a run's log names `name` (`GivenItem.kept`), as it was for the run; none when it is not kept here. */
@@ -411,7 +441,7 @@ function keyOf(run: RunRef): string {
 }
 
 /** Where a run of `project` is started and found: the project's folder, or the sessions home for a session with no project. */
-function placeOf(project: ProjectRef | undefined): string {
+function placeOf(project: Pick<ProjectRef, 'dir'> | undefined): string {
   return project?.dir ?? sessionsHome()
 }
 

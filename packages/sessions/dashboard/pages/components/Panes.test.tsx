@@ -8,8 +8,8 @@ import type { UiPaneProps } from '@openagt/ui/module'
 
 // The panes read the project's documents themselves (#1146), so the top bar can tell a project
 // with some from one with none. Stub the read: the default project has one.
-const onDocs = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({ onDocs }))
+const docs = vi.hoisted(() => vi.fn())
+vi.mock('../../parts/server.js', () => ({ projectSessions: { docs } }))
 
 // The Docs pane itself is tested elsewhere; here it names the documents it was handed.
 vi.mock('./DocsPanel.js', () => ({ DocsPanel: ({ docs }: { docs: { name: string }[] }) => <div>docs: {docs.map(d => d.name).join(', ')}</div> }))
@@ -76,7 +76,7 @@ beforeEach(() => {
   forgetReveals()
   forgetRemembered()
   shown.mockClear()
-  onDocs.mockReset().mockResolvedValue([{ name: 'PLAN.md', content: '# plan' }])
+  docs.mockReset().mockResolvedValue([{ name: 'PLAN.md', content: '# plan' }])
 })
 afterEach(cleanup)
 
@@ -113,7 +113,7 @@ describe('the panel icon', () => {
   test('a page with no panel has no icon, reads no documents, and is drawn as it is', () => {
     render(<Page enabled={false} />)
     expect(screen.queryByRole('button', { name: 'Open the side panel' })).toBeNull()
-    expect(onDocs).not.toHaveBeenCalled()
+    expect(docs).not.toHaveBeenCalled()
     expect(screen.getByText('the chat')).toBeTruthy()
   })
 
@@ -140,10 +140,10 @@ describe('the panel with no tab open', () => {
   })
 
   test('a project with no document has no Docs, and a project without a module has none of its panes', async () => {
-    onDocs.mockResolvedValue([])
+    docs.mockResolvedValue([])
     render(<Page />, [FILES])
     fireEvent.click(opener())
-    await waitFor(() => expect(onDocs).toHaveBeenCalled())
+    await waitFor(() => expect(docs).toHaveBeenCalled())
     expect(within(screen.getByRole('list', { name: 'What the panel can show' })).getAllByRole('button').map(button => button.textContent)).toEqual([`Files${shortcutKeys('filesTab').join('')}`])
   })
 

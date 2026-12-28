@@ -1,2 +1,2 @@
-export { metaOf, readRuns, readRun, readRunEvents, doingOf, type AgentMeta, type AgentStatus, type AgentDoing } from './runs.js'
+export { metaOf, readRuns, readRun, type AgentMeta, type AgentStatus } from './runs.js'
 export { agentIdFromStartedAt, startedAtFromAgentId, isRunId } from '../agent-id.js'
