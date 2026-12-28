@@ -1,11 +1,13 @@
 import { appendFile, mkdir, readFile, rename, rm } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { byField, byOf, contextPickOf, continuationPrompt, joinParts } from '@openagt/hooks'
+import { byField, byOf } from './by.js'
+import { continuationPrompt } from './answers.js'
+import { joinParts } from './told-part.js'
+import type { DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from './agent.js'
 import { promptSent } from './session-support.js'
 import { isAgentImage } from './images.js'
 import { isFileName } from './files.js'
 import type { SteeredMessage } from './cli-session.js'
-import type { ContextPick, DriverPromptOptions, DriverSession, DriverTurn, InboxLine, PromptLine, Question } from '@openagt/hooks'
 
 /**
  * The inbox: what reaches a running agent from outside, a file at a path the caller gives, one
@@ -146,74 +148,4 @@ export async function finishTurn(
     if (last.stopped) return last
     waiting = [...waiting, ...(held ?? []), ...(await takeInbox(opts.inbox))]
   }
-}
-
-/**
- * The repos a message gives the session, by their folders: the ones its options name (the session
- * box's Repos), which the run copies into the session's folder; the ones it has already add nothing.
- */
-export function givenRepos(line: PromptLine): string[] {
-  if (line.kind !== 'message') return []
-  const repos = line.options?.['git-branches']?.repos
-  return Array.isArray(repos) ? repos.flatMap(repo => (typeof repo?.from === 'string' && repo.from.trim() !== '' ? [repo.from] : [])) : []
-}
-
-/**
- * The Context a message gives the session from it on (the session box's Context): how much
- * conversation it holds before its agent compacts it; none for a message that names none.
- */
-export function givenContext(line: PromptLine): ContextPick | undefined {
-  return line.kind === 'message' ? contextPickOf(line.options?.['agent-driver']?.context) : undefined
-}
-
-/** The model and the effort a session goes on with: each absent for its coding agent's own default. */
-export interface AgentPick {
-  model?: string
-  effort?: string
-}
-
-/**
- * The model and the effort a message gives the session from it on (the session box's Model and
- * Effort): what its options name of them, none for a message that names neither. A model named
- * without an effort runs at its own default level; an effort named alone goes with the model in force.
- */
-export function givenAgent(line: PromptLine): AgentPick | undefined {
-  if (line.kind !== 'message') return undefined
-  const slice = line.options?.['agent-driver']
-  const model = named(slice?.model, MODEL_ID)
-  const effort = named(slice?.effort, EFFORT)
-  if (model === undefined && effort === undefined) return undefined
-  return { ...(model !== undefined ? { model } : {}), ...(effort !== undefined ? { effort } : {}) }
-}
-
-/**
- * The account a message moves the session to (the session box's Account), by its name on the
- * coding agent's list: none for a message that names none. The name only picks among the accounts
- * the session may use (`AccountRotation`): it goes on no command line.
- */
-export function givenAccount(line: PromptLine): string | undefined {
-  if (line.kind !== 'message') return undefined
-  const account = line.options?.['agent-driver']?.account
-  return typeof account === 'string' && account.trim() !== '' && account.length <= 200 ? account.trim() : undefined
-}
-
-/**
- * A model's id as the coding agents name them (`opus`, `claude-opus-5-5[1m]`, `gpt-6-sol`): what a
- * message names that is no such id is no pick. Whoever can write to a session's inbox can name one,
- * and it goes on the agent's command line.
- */
-const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]{0,99}$/
-
-/** An effort's name, as the coding agents name them (`high`, `xhigh`, `extra-high`). */
-const EFFORT = /^[a-z][a-z-]{0,29}$/
-
-/** A word that names something of the shape `shape`. */
-function named(value: unknown, shape: RegExp): string | undefined {
-  return typeof value === 'string' && shape.test(value.trim()) ? value.trim() : undefined
-}
-
-/** What a session goes on with once it takes a pick: the model picked at the pick's effort, or the model in force at the effort picked. */
-export function pickedFrom(inForce: AgentPick, pick: AgentPick): AgentPick {
-  const model = pick.model ?? inForce.model
-  return { ...(model !== undefined ? { model } : {}), ...(pick.effort !== undefined ? { effort: pick.effort } : {}) }
 }

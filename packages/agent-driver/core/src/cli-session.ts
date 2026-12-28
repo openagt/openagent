@@ -3,7 +3,9 @@ import { killTree, registerChild, unregisterChild } from './child-registry.js'
 import { randomUUID } from 'node:crypto'
 import { promptSent, startEvent, type PromptExtras } from './session-support.js'
 import { appendInbox, attachmentsOf, takeInbox } from './inbox.js'
-import { FOR_RESTART, byField, type By, type DriverEvent, type DriverTurn, type InboxLine, type PartLength, type PromptLine } from '@openagt/hooks'
+import { FOR_RESTART, type DriverEvent, type DriverTurn, type InboxLine, type PromptLine } from './agent.js'
+import { byField, type By } from './by.js'
+import type { PartLength } from './told-part.js'
 
 // The agent-agnostic core for running one wrapped coding-agent CLI: spawn it in its own
 // process group, stream its output through a parser, and gate the turn on its exit. Each

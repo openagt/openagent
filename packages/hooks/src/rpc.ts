@@ -5,7 +5,7 @@
 // {@link ComputerRpcClient}), so renaming a function on one side is a type error on the other.
 // Whether a function only reads is its own word: after one that changes something, the project's
 // data is taken in from origin again, and what was read of it is read anew.
-import type { InboxLine } from './agent.js'
+import type { InboxLine } from '@openagt/agent-driver'
 import type { ProjectsLifecycle } from './app.js'
 import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'

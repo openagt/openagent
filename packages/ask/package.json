@@ -39,6 +39,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/agent-driver": "workspace:*",
     "@openagt/hooks": "workspace:*",
     "@openagt/sessions": "workspace:*",
     "@openagt/skills": "workspace:*"

@@ -2,7 +2,7 @@ import { accountsFor, isLimited, markFree, readAccounts } from './accounts.js'
 import { readingHasRoom } from './recheck.js'
 import { callerFromEnv } from '@openagt/hooks'
 import type { LoginWiring } from './wiring.js'
-import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/hooks'
+import type { AgentAccount, AgentLogins, UsageWindow } from '@openagt/agent-driver'
 
 // How full each account is, now where it can be known: the agent reads it where it can
 // (`RunAgent.accounts`: Claude Code the person's own login, Codex every login), and an account it

@@ -1,4 +1,5 @@
-import { limitGoOn, restartOf, type DriverEvent, type RunEvent } from '@openagt/hooks'
+import { limitGoOn, restartOf, type RunEvent } from '@openagt/hooks'
+import type { DriverEvent } from '@openagt/agent-driver/browser'
 import { formatResetMoment } from './format-date.js'
 
 /**

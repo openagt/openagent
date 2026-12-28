@@ -1,5 +1,3 @@
-import type { TeamCaller } from './team.js'
-
 // Who did something to a session: on a machine shared by a team, each thing done to a
 // session from outside its agent (a message, a Stop, an answer, a press) is kept in its log with
 // who did it, and so is what OpenAgent did of itself. A run's record said only who started it.
@@ -43,11 +41,6 @@ export function updatedCommitsOf(value: unknown): UpdatedCommits {
 
 /** Who did something to a session: a person signed in, or OpenAgent itself. */
 export type By = Person | OpenAgentDid
-
-/** A team caller as a session's log names them. */
-export function personOf(caller: TeamCaller): Person {
-  return { login: caller.login, ...(caller.name !== undefined ? { name: caller.name } : {}), ...(caller.avatar !== undefined ? { avatar: caller.avatar } : {}) }
-}
 
 /** Whether `by` is OpenAgent itself, not a person. */
 export function isOpenAgent(by: By): by is OpenAgentDid {

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AgentSaved } from '@openagt/hooks'
+import type { AgentSaved } from '@openagt/agent-driver'
 
 /**
  * What Claude Code's settings name: the model (`model`), and the effort, a model's own

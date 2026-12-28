@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { DriverReadiness, RunAgent, RunAgentReadyOptions } from '@openagt/hooks'
+import type { DriverReadiness, RunAgent, RunAgentReadyOptions } from '@openagt/agent-driver'
 import { accountsPath, addAccount } from './accounts/accounts.js'
 import { agentState, agentStates, endInstalls, forgetSetup, installAgent, setupWiring } from './setup.js'
 

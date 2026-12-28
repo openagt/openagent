@@ -51,6 +51,7 @@
     "clean": "rm -rf dist dist-test"
   },
   "dependencies": {
+    "@openagt/agent-driver": "workspace:*",
     "@openagt/local-data": "workspace:*"
   },
   "devDependencies": {

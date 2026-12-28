@@ -1,4 +1,4 @@
-import type { DriverTurn, ReadyPrompt } from '@openagt/hooks'
+import type { DriverTurn, ReadyPrompt } from './agent.js'
 
 /**
  * A {@link ReadyPrompt} around a turn that is started at once: `start` spawns the process and is

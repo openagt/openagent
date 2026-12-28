@@ -8,8 +8,7 @@ import { join } from 'node:path'
 import { ClaudeCodeDriver, claudeCodeReady } from './claude-code.js'
 import { claudeSaved } from './claude-settings.js'
 import { StreamJsonParser } from './claude-code-stream.js'
-import { ConversationGoneError, keepImage, runCliSession, type SpawnLike, type SpawnedProcess } from '@openagt/agent-driver'
-import type { DriverEvent } from '@openagt/hooks'
+import { ConversationGoneError, keepImage, runCliSession, type SpawnLike, type SpawnedProcess, type DriverEvent } from '@openagt/agent-driver'
 
 test('StreamJsonParser surfaces assistant text + tool names, keeps the result', () => {
   const p = new StreamJsonParser()

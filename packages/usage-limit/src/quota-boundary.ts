@@ -1,4 +1,4 @@
-import type { DriverQuotaWindow } from '@openagt/hooks'
+import type { DriverQuotaWindow } from '@openagt/agent-driver'
 /**
  * The spend boundary: how much of the account's week unattended work may have spent by now.
  *

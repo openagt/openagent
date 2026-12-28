@@ -1,5 +1,6 @@
 import { hostname } from 'node:os'
-import { callerFromEnv, type AgentLogins, type LoginWho } from '@openagt/hooks'
+import { callerFromEnv } from '@openagt/hooks'
+import type { AgentLogins, LoginWho } from '@openagt/agent-driver'
 import { OWN_NAME, preferredFirst, readAccounts, shownAccounts, type ShownAccount } from './accounts.js'
 import { addingNow, type AddingNow } from './adding.js'
 import type { LoginWiring } from './wiring.js'

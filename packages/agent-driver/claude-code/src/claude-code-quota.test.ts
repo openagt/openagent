@@ -6,8 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { Readable, Writable } from 'node:stream'
 import { keepClaudeReading, keptClaudeReading, parseQuotaReadout, readClaudeQuota } from './claude-code-quota.js'
-import type { SpawnLike, SpawnedProcess } from '@openagt/agent-driver'
-import { isTransientQuotaReason } from '@openagt/hooks'
+import { type SpawnLike, type SpawnedProcess, isTransientQuotaReason } from '@openagt/agent-driver'
 
 /**
  * A real 2.1.210 readout, verbatim, including the trailing behaviour breakdown

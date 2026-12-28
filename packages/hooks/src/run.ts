@@ -1,9 +1,7 @@
 import type { TeamCaller } from './team.js'
-import type { By } from './by.js'
-import type { DriverModel, DriverReadiness, InboxLine, Question, RunAgent } from './agent.js'
+import type { By, DriverModel, DriverReadiness, InboxLine, Question, RunAgent, ToldPart } from '@openagt/agent-driver'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
-import type { ToldPart } from './told-part.js'
 import type { Settings } from './settings.js'
 
 /**

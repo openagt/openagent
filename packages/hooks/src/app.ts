@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { UpdatedCommits } from './by.js'
+import type { UpdatedCommits } from '@openagt/agent-driver'
 import type { PackageHooks } from './loader.js'
 import type { ProjectRef } from './project.js'
 import type { PullRequestRead, RunOptions, RunQuestion, RunSummary } from './run.js'

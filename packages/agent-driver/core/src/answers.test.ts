@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { answeredQuestion, answersPrompt, continuationPrompt, skipPrompt } from './run-event.js'
+import { answeredQuestion, answersPrompt, continuationPrompt, skipPrompt } from './answers.js'
 
 // The sentences an answer and a skip go back to the agent as, read back by whoever shows the run's prompts.
 
