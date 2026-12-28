@@ -1,4 +1,5 @@
-import { onAgent, readAhead } from '@openagt/ui/module'
+import { readAhead } from '@openagt/ui/module'
+import { projectSessions } from './server.js'
 
 // An ended agent's saved log, as the agent's page remembers it between visits.
 
@@ -12,5 +13,5 @@ export function agentLogKey(projectId: string, agentId: string): string {
  * with the chat drawn, where it was blank for the frames the read took.
  */
 export function readAgentLogAhead(projectId: string, agentId: string): void {
-  readAhead(agentLogKey(projectId, agentId), () => onAgent(projectId, agentId))
+  readAhead(agentLogKey(projectId, agentId), () => projectSessions.log(projectId, { agentId }))
 }

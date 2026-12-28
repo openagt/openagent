@@ -1,9 +1,7 @@
 import { projectsUnder } from './projects-under.js'
-import { callerNow, sameLogin, type Attention, type Hooks, type TeamCaller, type WaitingRun } from '@openagt/hooks'
-import { readRunEvents, type AgentMeta } from '../store/index.js'
+import { callerNow, sameLogin, type Attention, type Hooks, type RunQuestion, type TeamCaller, type WaitingRun } from '@openagt/hooks'
+import type { AgentMeta } from '../store/index.js'
 import { contextRuns, contextSessions } from '../dashboard-rpc/context.js'
-import { pendingChoices, runQuestion } from '../open-choices.js'
-import type { RunEvent } from '@openagt/hooks'
 import type { ProjectSummary, ProjectionRead } from './projects.js'
 import { pullRequestsRead } from './pr-states.js'
 import { waitingKey } from './keys.js'
@@ -37,8 +35,8 @@ export interface Waiting extends Attention {
 export interface WaitingDeps {
   /** A project's runs, or with none the sessions with no project's, as their hosts say them (default {@link contextRuns}): the runs the modules are asked about (#636). */
   agents?: (project: ProjectSummary | undefined) => Promise<AgentMeta[]>
-  /** One run's events (default {@link readRunEvents}): where a waiting run's questions are read. */
-  events?: (project: ProjectSummary | undefined, agentId: string) => Promise<RunEvent[] | undefined>
+  /** The questions a waiting run still waits on (default: as this computer's sessions say them). */
+  questions?: (project: ProjectSummary | undefined, agentId: string) => Promise<RunQuestion[]>
   /** The modules whose `app.attention` is asked (default the distribution's). */
   hooks?: () => Promise<Hooks>
   /** Who the list is read for (default {@link callerNow}): none on a machine of one person. */
@@ -100,7 +98,6 @@ function oneStepPerRun(items: Waiting[]): Waiting[] {
 
 /** One project's items, and whether every one of its sources answered. */
 async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks: Hooks): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
-  const events = deps.events ?? eventsOf
   // A project is read whole only when every one of its sources answered. Each `unread()` below is
   // a source that did not, and contributed nothing for a reason other than nothing being there.
   let sawEverything = true
@@ -111,7 +108,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
   const inProject = { projectId: project.id, projectName: project.name }
   // The project's runs, read once for every source that asks.
   const runsRead = (deps.agents ?? contextRuns)(project).catch(() => undefined)
-  const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, hooks, () => waitingRuns(project, runsRead, events))])
+  const [recorded, modules] = await Promise.all([runsRead, modulesWaiting(project, hooks, () => waitingRuns(project, runsRead, deps.questions))])
   if (!modules.whole) unread()
   const whose = whoseWords(recorded ?? [], (deps.caller ?? callerNow)())
   const items: Waiting[] = stillWorking(modules.items, recorded).map(item => ({ ...whose(item), ...inProject }))
@@ -127,7 +124,7 @@ async function projectWaiting(project: ProjectSummary, deps: WaitingDeps, hooks:
 async function sessionsWaiting(home: string, projects: readonly ProjectSummary[], deps: WaitingDeps, hooks: Hooks): Promise<{ id: string; items: Waiting[]; whole: boolean }> {
   const live = (deps.agents ?? contextRuns)(undefined).catch(() => undefined)
   const sessions = { id: SESSIONS_ID, name: 'the sessions with no project', path: home }
-  const modules = await modulesWaiting(undefined, hooks, () => waitingRuns(undefined, live, deps.events ?? eventsOf, sessions.name))
+  const modules = await modulesWaiting(undefined, hooks, () => waitingRuns(undefined, live, deps.questions, sessions.name))
   // A session that has a copy of a project waits in that project's list too.
   const runs = (await live) ?? []
   const underOf = (run: string | undefined): string[] => projectsUnder(runs.find(agent => agent.id === run), projects).map(project => project.id)
@@ -182,27 +179,24 @@ async function modulesWaiting(project: ProjectSummary | undefined, hooks: Hooks,
   }
 }
 
-/** One run's events, up to what it already has. */
-async function eventsOf(project: ProjectSummary | undefined, agentId: string): Promise<RunEvent[] | undefined> {
-  const run = { id: agentId, ...(project ? { project: { id: project.id, name: project.name, dir: project.path } } : {}) }
-  return readRunEvents(contextSessions(), run)
+/** The questions one run still waits on, as this computer's sessions say them. */
+function questionsOf(project: ProjectSummary | undefined, agentId: string): Promise<RunQuestion[]> {
+  return contextSessions().questions({ id: agentId, ...(project ? { project: { id: project.id, name: project.name, dir: project.path } } : {}) })
 }
 
 /**
- * The project's runs that ended waiting, newest first, each with the questions it still waits on,
- * read off its events by the rule the run page uses (#636). A run whose events cannot be read waits
- * on no question it can be asked. Throws when the runs could not be read at all.
+ * The project's runs that ended waiting, newest first, each with the questions it still waits on
+ * (#636). A run whose questions cannot be read waits on none it can be asked. Throws when the runs could not be read at all.
  */
-async function waitingRuns(project: ProjectSummary | undefined, read: Promise<AgentMeta[] | undefined>, events: NonNullable<WaitingDeps['events']>, name: string = project?.name ?? ''): Promise<WaitingRun[]> {
+async function waitingRuns(project: ProjectSummary | undefined, read: Promise<AgentMeta[] | undefined>, questions: NonNullable<WaitingDeps['questions']> = questionsOf, name: string = project?.name ?? ''): Promise<WaitingRun[]> {
   const runs = await read
   if (runs === undefined) throw new Error(`the runs of ${name} could not be read`)
   const waiting = runs.filter(meta => meta.status === 'waiting').sort((a, b) => b.startedAt.localeCompare(a.startedAt))
   return Promise.all(
     waiting.map(async (meta): Promise<WaitingRun> => {
-      const questions = pendingChoices((await events(project, meta.id).catch(() => undefined)) ?? [])
       const name = runName(meta)
       const endedAt = meta.endedAt ?? meta.updatedAt
-      return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: questions.map(runQuestion) }
+      return { id: meta.id, ...(name !== undefined ? { name } : {}), ...(endedAt ? { endedAt } : {}), questions: await questions(project, meta.id).catch(() => []) }
     }),
   )
 }

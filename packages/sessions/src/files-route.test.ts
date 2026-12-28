@@ -11,9 +11,9 @@ import { filesRoute } from './files-route.js'
 import { keptFilePath } from '@openagt/agent-driver'
 
 // What the message box's keep and the chat's chips reach (`composer.attachments`): the route keeps a file
-// sent to it as it is, and downloads a kept one by its name, to this computer's pages only.
+// sent to it as it is, and downloads a kept one by its name.
 
-test('a file sent to the route is kept and downloads as an attachment; another site, no name, a name that is none and a file not here are refused', async () => {
+test('a file sent to the route is kept and downloads as an attachment; no name, a name that is none and a file not here are refused', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'agent-driver-files-route-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -22,7 +22,7 @@ test('a file sent to the route is kept and downloads as an attachment; another s
   const at = (path: string) => `http://127.0.0.1:${(server.address() as AddressInfo).port}${path}`
   const send = (body: string, headers: Record<string, string>) => fetch(at(FILES_ROUTE), { method: 'POST', body, headers })
   try {
-    const sent = await send('<html><script>alert(1)</script></html>', { [FILE_NAME_HEADER]: encodeURIComponent('page é.html'), 'sec-fetch-site': 'same-origin' })
+    const sent = await send('<html><script>alert(1)</script></html>', { [FILE_NAME_HEADER]: encodeURIComponent('page é.html') })
     assert.equal(sent.status, 200)
     const kept = (await sent.json()) as { ok: true; name: string }
     assert.ok(kept.ok)
@@ -38,8 +38,6 @@ test('a file sent to the route is kept and downloads as an attachment; another s
     assert.match(served.headers.get('content-security-policy') ?? '', /sandbox/)
     assert.equal(await served.text(), '<html><script>alert(1)</script></html>')
 
-    assert.equal((await send('x', { [FILE_NAME_HEADER]: 'a.txt', 'sec-fetch-site': 'cross-site' })).status, 403)
-    assert.equal((await send('x', { [FILE_NAME_HEADER]: 'a.txt', 'sec-fetch-site': 'same-site' })).status, 403)
     assert.deepEqual(await (await send('x', {})).json(), { ok: false, error: 'The file came with no name' })
     assert.deepEqual(await (await send('', { [FILE_NAME_HEADER]: 'a.txt' })).json(), { ok: false, error: 'The file is empty' })
     assert.equal((await fetch(at(fileAddress(`${'f'.repeat(64)}/a.txt`)))).status, 404)

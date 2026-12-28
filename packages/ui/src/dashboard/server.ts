@@ -25,7 +25,7 @@ export interface DashboardOptions {
   /**
    * Serve the new dashboard bundle (#405) from this directory — the built SPA
    * (`index.html` + `assets/**`). The daemon also mounts the dashboard's RPC surface
-   * at `/_rpc` (the calls + the live-event stream). Omit only for a broken install with
+   * at `/_rpc`. Omit only for a broken install with
    * no built bundle, where the server reports the bundle is missing.
    */
   clientBundleDir?: string
@@ -37,9 +37,8 @@ export interface DashboardOptions {
   /**
    * The routes the modules on this computer answer (`app.route`, #2394): a path `/_<name>` and every
    * path below it, after the dashboard's own, which no module's shadows. Asked for on each call, so
-   * a plugin switched on or off answers, or stops, at once. A route checks its caller itself: it is
-   * how a program of another origin reaches a module (a browser extension's calls), so the
-   * same-origin check that keeps other origins out of `/_rpc` is no guard of it.
+   * a plugin switched on or off answers, or stops, at once. One that does not check its callers
+   * itself (`AppRoute.callers`) answers this dashboard's own pages only.
    */
   routes?: () => Promise<readonly AppRoute[]>
   /**
@@ -67,9 +66,8 @@ export interface Dashboard {
 
 /**
  * Start the localhost dashboard: a tiny `node:http` server that serves the built SPA (#405) and
- * mounts its RPC surface at `/_rpc` — the calls and the live-event stream. The dashboard reads a
- * run's own diary over that stream and steers the run through the files its tool reads, so there is
- * no in-process event stream here; the server is a static-bundle + RPC host. The RPCs run in the
+ * mounts its RPC surface at `/_rpc`. It knows nothing of a session's events: `@openagt/sessions`
+ * streams them, by a route of its own. The RPCs run in the
  * daemon's own process, so `sendStartedAgain` calls the daemon's own closure through
  * {@link DashboardOptions.context}.
  */
@@ -163,8 +161,9 @@ export async function startDashboard(opts: DashboardOptions): Promise<Dashboard>
         .then(async known => {
           const route = known.find(one => pathname === one.path || pathname.startsWith(`${one.path}/`))
           if (!route) return void serveClientBundle(req, res, clientBundleDir)
-          // A route that checks every caller itself (a token it gave out) is reached signed in or not.
+          // A route that checks every caller itself (a token it gave out) is reached from anywhere, signed in or not.
           if (route.callers === 'own') return void (await route.handle(req, res))
+          if (!guardOwnPages(req, res)) return
           signedIn(() => void Promise.resolve(route.handle(req, res)).catch(() => (res.headersSent ? res.destroy() : res.writeHead(500).end())))
         })
         .catch(() => {
@@ -228,9 +227,22 @@ function listen(server: Server, port: number): Promise<number> {
 }
 
 function closeServer(server: Server): Promise<void> {
-  // Force-close keep-alive + streaming sockets (e.g. an open /_rpc/events body) so close() resolves instead of waiting on them.
+  // Force-close keep-alive + streaming sockets (an open /_rpc/changes body) so close() resolves instead of waiting on them.
   server.closeAllConnections()
   return new Promise(resolvePromise => server.close(() => resolvePromise()))
+}
+
+/**
+ * What keeps a module's route to the dashboard's own pages: the RPC mount's two guards, and, for a
+ * plain GET, which a browser sends with no `Origin` (an image, a link), what the browser says of
+ * where the request comes from. The address bar may ask, as for an image opened on its own. Returns
+ * true to admit; on rejection it has answered 403.
+ */
+function guardOwnPages(req: IncomingMessage, res: ServerResponse): boolean {
+  const site = req.headers['sec-fetch-site']
+  if (site === undefined || site === 'same-origin' || site === 'none') return guardBrowserOrigin(req, res)
+  res.writeHead(403, { 'content-type': 'text/plain' }).end('forbidden')
+  return false
 }
 
 /**
@@ -248,8 +260,8 @@ function guardOwnPageFetch(req: IncomingMessage, res: ServerResponse): boolean {
 }
 
 /**
- * The CSRF + DNS-rebinding guard the RPC mount applies, lifted to a run's screen, which is served
- * outside it. A click on a screen acts in the agent's browser, so without this a page the user
+ * The CSRF + DNS-rebinding guard the RPC mount applies, lifted to what is served outside it: a
+ * run's screen, a module's route. A click on a screen acts in the agent's browser, so without this a page the user
  * merely visited reaches it. Returns true to admit the request; on rejection it has already
  * answered 403.
  */

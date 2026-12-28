@@ -1,7 +1,9 @@
-import '../../../scripts/only-by-test-node.mjs'
+import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { pendingChoices } from './open-choices.js'
+import { eventsOf } from '../reads/run-events.js'
+import type { AnyDiaryLine } from '@openagt/agent-driver'
 import type { RunEvent } from '@openagt/hooks'
 
 const ASK: RunEvent = { kind: 'choice', id: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }, { id: 'b', label: 'Right' }], recommended: 'a' }
@@ -29,4 +31,28 @@ test('a run that ends for good takes its question with it: nobody would read the
 test('a recorded resolution closes the question it names, in a run from before the inbox', () => {
   assert.deepEqual(pendingChoices([ASK, { kind: 'choice-resolved', id: 'question', picked: 'a', by: 'user' }]), [])
   assert.equal(pendingChoices([ASK, { kind: 'choice-resolved', id: 'another', picked: 'a', by: 'user' }]).length, 1)
+})
+
+test("a session's second question has an id of its own: each question is the one asked at its own line", () => {
+  // What waits on the person is known by it: a second question under the first one's id was announced to nobody.
+  const ids = (lines: AnyDiaryLine[]): string[] => pendingChoices(eventsOf(lines)).map(choice => choice.id)
+  const first = { kind: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }], at: '2026-11-15T10:00:00.000Z' }
+  const second = { kind: 'question', title: 'Which colour?', options: [{ id: 'b', label: 'Blue' }], at: '2026-11-15T10:05:00.000Z' }
+  const answered = [first, { kind: 'said', text: 'Going left.', at: '2026-11-15T10:01:00.000Z' }]
+  const asked = ids([first])
+  assert.equal(asked.length, 1)
+  assert.deepEqual(ids(answered), [])
+  const again = ids([...answered, second])
+  assert.equal(again.length, 1)
+  assert.notEqual(again[0], asked[0])
+})
+
+test('an agent idle on a command in the background, its last message asking the person for something, asked no question', () => {
+  // A session said "Needs answer" with no question: its summary named the sidebar's "Waiting on you", and a leftover command kept it running.
+  const said: RunEvent[] = [
+    { kind: 'driver', event: { type: 'start', prompt: 'Fix the flaky test' } },
+    { kind: 'driver', event: { type: 'text', text: "Done: the fix is in #2800. **Waiting on you**: once you approve, it merges. You'll need to log in to GitHub first." } },
+    { kind: 'driver', event: { type: 'background', tasks: [{ id: 'b1', since: '2026-12-14T18:09:00.000Z', command: 'until gh pr checks 2800; do sleep 30; done' }] } },
+  ]
+  assert.deepEqual(pendingChoices(said), [])
 })

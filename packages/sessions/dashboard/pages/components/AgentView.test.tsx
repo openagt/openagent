@@ -9,34 +9,24 @@ import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { WaitingContext } from '../../../../ui/dashboard/lib/use-waiting.js'
 import type { UiChatPartProps } from '@openagt/ui/module'
 
-const onAgent = vi.hoisted(() => vi.fn(async () => [] as unknown))
-const onBridgeQuestion = vi.hoisted(() => vi.fn(async () => null as unknown))
-const onBridgeEvents = vi.hoisted(() => vi.fn(async () => [] as unknown))
-const onBridgeAnswer = vi.hoisted(() => vi.fn(async () => null as unknown))
-const onRunCheckout = vi.hoisted(() => vi.fn(async () => null as string | null))
+const readLog = vi.hoisted(() => vi.fn(async () => [] as unknown))
+const folder = vi.hoisted(() => vi.fn(async () => null as string | null))
 const { sendMessage, withdrawMessage, sendNow } = vi.hoisted(() => ({
   sendMessage: vi.fn(async () => ({ ok: true }) as unknown),
   withdrawMessage: vi.fn(async () => ({ ok: true }) as unknown),
   sendNow: vi.fn(async () => ({ ok: true }) as unknown),
 }))
 // The models each agent lists, with what one of them holds: the daemon's read, stubbed here so the
-// context circle has a window to measure against; and what is said to a session.
-vi.mock('../../parts/server.js', () => ({ projectSessions: { message: sendMessage, withdraw: withdrawMessage, sendNow, stopTask: vi.fn(async () => ({ ok: true })) }, sessionsServer: {
+// context circle has a window to measure against; what is said to a session; and its log and its
+// folder. The read answers the end of the session's log by its place in it (`src/log/log-window.ts`):
+// a log the stub gives as its lines is one that starts at its first.
+vi.mock('../../parts/server.js', () => ({ projectSessions: { log: async (...args: unknown[]) => {
+  const lines = await (readLog as (...args: unknown[]) => Promise<unknown>)(...args)
+  return Array.isArray(lines) ? { from: 0, turns: 0, earlier: [], sent: [], events: lines } : lines
+}, folder, message: sendMessage, withdraw: withdrawMessage, sendNow, stopTask: vi.fn(async () => ({ ok: true })) }, sessionsServer: {
   agents: () => Promise.resolve([{ id: 'claude-code', label: 'Claude Code', logo: '<svg/>', models: { models: [{ id: 'opus', name: 'Opus 5.5', resolvedId: 'claude-opus-5-5', contextWindow: 200_000 }] } }, { id: 'codex', label: 'Codex', models: { models: [] } }]),
   naming: () => Promise.resolve(true),
 } }))
-// The read answers the end of the run's log by its place in it (`src/log-window.ts`): a log the
-// stub gives as its lines is one that starts at its first.
-vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({
-  onAgent: async (...args: unknown[]) => {
-    const log = await (onAgent as (...args: unknown[]) => Promise<unknown>)(...args)
-    return Array.isArray(log) ? { from: 0, turns: 0, earlier: [], sent: [], events: log } : log
-  },
-  onBridgeQuestion,
-  onBridgeEvents,
-  onBridgeAnswer,
-  onRunCheckout,
-}))
 // The page's parts read the preferences module, whose RPC reads must not fetch a daemon that is
 // not there.
 vi.mock('../../../../ui/dashboard/lib/preferences.js', () => ({
@@ -111,7 +101,7 @@ const row = () => within(screen.getByRole('region', { name: 'Changes' })).getByT
 
 beforeEach(() => {
   vi.clearAllMocks()
-  onRunCheckout.mockResolvedValue(null)
+  folder.mockResolvedValue(null)
   // A log read ahead in one test is no answer in the next.
   forgetRemembered()
 })
@@ -119,27 +109,27 @@ afterEach(cleanup)
 
 describe('AgentView event source (#1026/#1383)', () => {
   test('a finished run swaps to its archived log once it has events', async () => {
-    onAgent.mockResolvedValue(ARCHIVED)
+    readLog.mockResolvedValue(ARCHIVED)
     render(view())
-    await waitFor(() => expect(onAgent).toHaveBeenCalledWith('p1', 'run-1'))
+    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
     expect(screen.queryByText(/the channel delivered this line/)).toBeNull()
   })
 
   test('an empty archive never replaces the events already on screen (#1383)', async () => {
-    // `onAgent` answers `[]` for "not archived yet" as well as "gone", and a Stop races the archive
+    // `readLog` answers `[]` for "not archived yet" as well as "gone", and a Stop races the archive
     // write: swapping a populated live feed for that `[]` blanked the view to "This session has
     // no events." until a manual refresh.
-    onAgent.mockResolvedValue([])
+    readLog.mockResolvedValue([])
     render(view())
     await waitFor(() => expect(screen.getByText(/the channel delivered this line/)).toBeTruthy())
     expect(screen.queryByText('This agent has no events.')).toBeNull()
   })
 
   test('a finished run with nothing anywhere still says it has no events', async () => {
-    onAgent.mockResolvedValue([])
+    readLog.mockResolvedValue([])
     render(view({ events: [] }))
-    await waitFor(() => expect(onAgent).toHaveBeenCalledWith('p1', 'run-1'))
+    await waitFor(() => expect(readLog).toHaveBeenCalledWith('p1', { agentId: 'run-1' }))
     await waitFor(() => expect(screen.getByText('This agent has no events.')).toBeTruthy())
   })
 
@@ -147,7 +137,7 @@ describe('AgentView event source (#1026/#1383)', () => {
     // On Resume the new leg streams over the channel while `live` waits on the 2s runs poll.
     // Serving the frozen archive for that window rendered nothing of the continuation — or, when
     // the poll lost the race outright, nothing until a manual refresh.
-    onAgent.mockResolvedValue(ARCHIVED)
+    readLog.mockResolvedValue(ARCHIVED)
     const resumed = [
       ...ARCHIVED,
       { kind: 'session', driver: 'claude-code', workspace: '/w' },
@@ -161,7 +151,7 @@ describe('AgentView event source (#1026/#1383)', () => {
     // The live channel is not guaranteed to be this agent's journal: an ended agent whose worktree is
     // gone resolves to the project ROOT journal server-side, which holds whatever root run wrote
     // it last. "The channel knows more" must not let that longer foreign feed replace the archive.
-    onAgent.mockResolvedValue(ARCHIVED)
+    readLog.mockResolvedValue(ARCHIVED)
     const foreign = [
       { kind: 'log', message: 'a different run wrote this line' },
       { kind: 'session', driver: 'claude-code', workspace: '/w' },
@@ -178,9 +168,9 @@ describe('AgentView event source (#1026/#1383)', () => {
     // and the re-read is how the PR line reaches the screen without a manual refresh.
     const ahead = [...ARCHIVED, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'end', ok: true }] as RunEvent[]
     const full = [...ahead, { kind: 'pull-request', number: 7, url: 'https://x/pr/7' }] as RunEvent[]
-    onAgent.mockResolvedValueOnce(ARCHIVED).mockResolvedValue(full)
+    readLog.mockResolvedValueOnce(ARCHIVED).mockResolvedValue(full)
     render(view({ events: ahead }))
-    await waitFor(() => expect(onAgent.mock.calls.length).toBeGreaterThanOrEqual(2))
+    await waitFor(() => expect(readLog.mock.calls.length).toBeGreaterThanOrEqual(2))
     await waitFor(() => expect(screen.getByText('#7')).toBeTruthy())
   })
 })
@@ -190,7 +180,7 @@ describe('AgentView: a continued run reads as going', () => {
     const ended = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'first turn' }, { kind: 'end', ok: true }] as RunEvent[]
     const going = [...ended, { kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'second turn' }] as RunEvent[]
     // The archive as it was, then caught up with the channel: the same lines, no more.
-    onAgent.mockResolvedValueOnce(ended).mockResolvedValue(going)
+    readLog.mockResolvedValueOnce(ended).mockResolvedValue(going)
     const { rerender } = render(view({ events: ended }))
     await waitFor(() => expect(screen.getByText(/first turn/)).toBeTruthy())
     expect(screen.getByTestId('composer-live').textContent).toBe('false')
@@ -198,20 +188,20 @@ describe('AgentView: a continued run reads as going', () => {
     rerender(view({ events: going }))
     await waitFor(() => expect(screen.getByTestId('composer-live').textContent).toBe('true'))
     // The archive is read again and now holds as much as the channel: still going, with the poll still saying ended.
-    await waitFor(() => expect(onAgent.mock.calls.length).toBeGreaterThanOrEqual(2))
+    await waitFor(() => expect(readLog.mock.calls.length).toBeGreaterThanOrEqual(2))
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(screen.getByTestId('composer-live').textContent).toBe('true')
 
     // The turn ends in the log: the run is over, whatever the poll says.
     const over = [...going, { kind: 'end', ok: true }] as RunEvent[]
-    onAgent.mockResolvedValue(over)
+    readLog.mockResolvedValue(over)
     rerender(view({ events: over }))
     await waitFor(() => expect(screen.getByTestId('composer-live').textContent).toBe('false'))
   })
 
   test('an ended run whose archive holds an open turn the feed never showed starting is not read as going', async () => {
     const open = [{ kind: 'session', driver: 'claude-code', workspace: '/w' }, { kind: 'log', message: 'cut short' }] as RunEvent[]
-    onAgent.mockResolvedValue(open)
+    readLog.mockResolvedValue(open)
     render(view({ events: open }))
     await waitFor(() => expect(screen.getByText(/cut short/)).toBeTruthy())
     expect(screen.getByTestId('composer-live').textContent).toBe('false')
@@ -253,14 +243,14 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
   })
 
   test("an ended run that kept its checkout has its menu open that folder", async () => {
-    onRunCheckout.mockResolvedValue('/w')
+    folder.mockResolvedValue('/w')
     render(view())
     await waitFor(() => expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('true'))
-    expect(onRunCheckout).toHaveBeenCalledWith('p1', 'run-1')
+    expect(folder).toHaveBeenCalledWith('p1', { agentId: 'run-1' })
     cleanup()
-    onRunCheckout.mockResolvedValue(null)
+    folder.mockResolvedValue(null)
     render(view({ agentId: 'run-2' }))
-    await waitFor(() => expect(onRunCheckout).toHaveBeenCalledWith('p1', 'run-2'))
+    await waitFor(() => expect(folder).toHaveBeenCalledWith('p1', { agentId: 'run-2' }))
     expect(screen.getByTestId('bar-kept-checkout').textContent).toBe('false')
   })
 })
@@ -270,35 +260,35 @@ describe("AgentView: the rows of the session's work in its Activity panel", () =
 
 describe('the bar shows its facts together (run switch)', () => {
   test("an ended run's bar is ready once its log is read, not before", async () => {
-    let log: (v: unknown) => void = () => {}
-    onAgent.mockReturnValue(new Promise(resolve => (log = resolve)))
+    let answerLog: (v: unknown) => void = () => {}
+    readLog.mockReturnValue(new Promise(resolve => (answerLog = resolve)))
     render(view())
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
-    log(ARCHIVED)
+    answerLog(ARCHIVED)
     await waitFor(() => expect(screen.getByTestId('bar-ready').textContent).toBe('true'))
   })
 
   test('a read that never answers holds the bar back one second, no longer', async () => {
-    onAgent.mockReturnValue(new Promise(() => {}))
+    readLog.mockReturnValue(new Promise(() => {}))
     render(view())
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
     await waitFor(() => expect(screen.getByTestId('bar-ready').textContent).toBe('true'), { timeout: 3000 })
   })
 
   test("an ended run's state is said from the first frame, as its row says it, and stays while the page's reads are out", async () => {
-    let log: (v: unknown) => void = () => {}
-    onAgent.mockReturnValue(new Promise(resolve => (log = resolve)))
+    let answerLog: (v: unknown) => void = () => {}
+    readLog.mockReturnValue(new Promise(resolve => (answerLog = resolve)))
     render(view({ card: { status: 'done', pr: { number: 14, url: 'https://github.com/o/r/pull/14' }, prState: 'merged' } }))
     expect(screen.getByTestId('bar-ready').textContent).toBe('false')
     expect(screen.getByTestId('bar-status').textContent).toBe('landed')
     // The log answers: still so, never another in between.
-    log(ARCHIVED)
+    answerLog(ARCHIVED)
     await waitFor(() => expect(screen.getByTestId('bar-ready').textContent).toBe('true'))
     expect(screen.getByTestId('bar-status').textContent).toBe('landed')
   })
 
   test("work still to push is said in the bar as in every list, not done; a new turn is working (#3161)", () => {
-    onAgent.mockReturnValue(new Promise(() => {}))
+    readLog.mockReturnValue(new Promise(() => {}))
     const item = { kind: 'waiting' as const, scope: 'run' as const, projectId: 'p1', projectName: 'app', module: 'git-branches', run: 'run-1', words: 'Needs push', title: 't', mark: 'branch' as const }
     const waiting = { items: [], state: 'fresh' as const, all: { items: [item], whole: ['p1'] } }
     const { rerender } = render(<WaitingContext.Provider value={waiting}>{view({ card: { status: 'done' } })}</WaitingContext.Provider>)
@@ -309,7 +299,7 @@ describe('the bar shows its facts together (run switch)', () => {
   })
 
   test("an ended run with no merged request says how it ended from the first frame", () => {
-    onAgent.mockReturnValue(new Promise(() => {}))
+    readLog.mockReturnValue(new Promise(() => {}))
     render(view({ card: { status: 'stopped' } }))
     expect(screen.getByTestId('bar-status').textContent).toBe('stopped')
   })
@@ -324,19 +314,19 @@ describe('the feed fills in one step (first visit)', () => {
   test("an ended run's feed shows nothing until its archive answers, then the archive", async () => {
     // The channel of an ended run whose checkout is gone is the project root's: shown first, it
     // was a step of someone else's events before this run's own.
-    let log: (v: unknown) => void = () => {}
-    onAgent.mockReturnValue(new Promise(resolve => (log = resolve)))
+    let answerLog: (v: unknown) => void = () => {}
+    readLog.mockReturnValue(new Promise(resolve => (answerLog = resolve)))
     render(view({ events: [{ kind: 'log', message: 'a different run wrote this line' }] as RunEvent[] }))
     expect(screen.queryByText(/a different run wrote this line/)).toBeNull()
     expect(screen.queryByText('Loading agent…')).toBeNull()
-    log(ARCHIVED)
+    answerLog(ARCHIVED)
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
   })
 
   test('the feed waits for the plugins that draw its texts, then shows whole', async () => {
-    onAgent.mockResolvedValue(ARCHIVED)
+    readLog.mockResolvedValue(ARCHIVED)
     const { rerender } = render(<ModulesContext.Provider value={mountedOf({ loaded: false })}>{view()}</ModulesContext.Provider>)
-    await waitFor(() => expect(onAgent).toHaveBeenCalled())
+    await waitFor(() => expect(readLog).toHaveBeenCalled())
     await act(async () => {})
     expect(screen.queryByText(/the archive delivered this line/)).toBeNull()
     rerender(<ModulesContext.Provider value={mountedOf({ loaded: true })}>{view()}</ModulesContext.Provider>)
@@ -344,7 +334,7 @@ describe('the feed fills in one step (first visit)', () => {
   })
 
   test('an agent not known to run yet says nothing and shows nothing of its saved log', async () => {
-    onAgent.mockResolvedValue(ARCHIVED)
+    readLog.mockResolvedValue(ARCHIVED)
     render(view({ live: null, events: [] }))
     expect(screen.queryByText('Waiting for the session to start…')).toBeNull()
     expect(screen.queryByText('Loading agent…')).toBeNull()
@@ -355,24 +345,24 @@ describe('the feed fills in one step (first visit)', () => {
 
   test("an agent not known to run yet has its saved log read beside the list of runs, and shown once that says it ended, read once", async () => {
     let answer!: (log: RunEvent[]) => void
-    onAgent.mockReturnValue(new Promise<RunEvent[]>(resolve => (answer = resolve)))
+    readLog.mockReturnValue(new Promise<RunEvent[]>(resolve => (answer = resolve)))
     const { rerender } = render(view({ live: null, events: [] }))
-    expect(onAgent).toHaveBeenCalledTimes(1)
+    expect(readLog).toHaveBeenCalledTimes(1)
     rerender(view({ live: false, events: [] }))
     await act(async () => answer(ARCHIVED))
     await waitFor(() => expect(screen.getByText(/the archive delivered this line/)).toBeTruthy())
-    expect(onAgent).toHaveBeenCalledTimes(1)
+    expect(readLog).toHaveBeenCalledTimes(1)
   })
 
   test('an archive that never answers holds the feed back one second, no longer', async () => {
-    onAgent.mockReturnValue(new Promise(() => {}))
+    readLog.mockReturnValue(new Promise(() => {}))
     render(view({ events: [] }))
     expect(screen.queryByText('Loading agent…')).toBeNull()
     await waitFor(() => expect(screen.getByText('Loading agent…')).toBeTruthy(), { timeout: 3000 })
   })
 
   test('an agent that stops while watched keeps its events on screen while the archive is read', () => {
-    onAgent.mockReturnValue(new Promise(() => {}))
+    readLog.mockReturnValue(new Promise(() => {}))
     const { rerender } = render(view({ live: true }))
     expect(screen.getByText(/the channel delivered this line/)).toBeTruthy()
     rerender(view({ live: false }))
@@ -401,7 +391,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
     const { useRevealedChange, forgetReveals } = await import('../lib/reveal.js')
     forgetReveals()
     const Asked = () => <span data-testid="asked">{useRevealedChange('p1/run-1')?.path ?? ''}</span>
-    onAgent.mockResolvedValue(events)
+    readLog.mockResolvedValue(events)
     render(withPanels(<>{view({ events, card: { status: 'done', workspace: WS } })}<Asked /></>, [panel({ changes: true as const })]))
     await openEdit()
     fireEvent.click(screen.getByRole('button', { name: 'Open diff' }))
@@ -409,7 +399,7 @@ describe("an opened edit's \"Open diff\" in the chat", () => {
   })
 
   test('with no such pane, or one of another project, there is none', async () => {
-    onAgent.mockResolvedValue(events)
+    readLog.mockResolvedValue(events)
     const { unmount } = render(withPanels(view({ events, card: { status: 'done', workspace: WS } }), [panel({})]))
     await openEdit()
     expect(screen.queryByRole('button', { name: 'Open diff' })).toBeNull()
@@ -443,7 +433,7 @@ describe("a strip above the chat, a module's word on the run (#2394)", () => {
 
 describe('AgentView: what the top bar opens to', () => {
   test('an ended agent: the agent, model and spend strip, and no list of commits or files', async () => {
-    onAgent.mockResolvedValue(ARCHIVED)
+    readLog.mockResolvedValue(ARCHIVED)
     render(view())
     await screen.findByText(/the archive delivered this line/)
     expect(screen.queryByText('No spend reported yet')).toBeNull()
@@ -466,7 +456,7 @@ describe('a question the agent stopped on', () => {
   const withAsk = (ui: ReactNode) => <ModulesContext.Provider value={questionCard().modules}>{ui}</ModulesContext.Provider>
 
   test('it is a card in the chat, the only place it is asked', async () => {
-    onAgent.mockResolvedValue(asked)
+    readLog.mockResolvedValue(asked)
     render(withAsk(view({ events: asked })))
     const card = await screen.findByRole('region', { name: 'Which database?' })
     expect(screen.getByLabelText('Agent output').contains(card)).toBe(true)
@@ -475,7 +465,7 @@ describe('a question the agent stopped on', () => {
   })
 
   test('an answer the card took shows in the chat at once, as the question and the answer, before the agent is going again, and the card goes', async () => {
-    onAgent.mockResolvedValue(asked)
+    readLog.mockResolvedValue(asked)
     render(withAsk(view({ events: asked })))
     fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
     await waitFor(() => expect(screen.getByRole('group', { name: 'Your answer' }).textContent).toBe('Which database?SQLite'))
@@ -485,7 +475,7 @@ describe('a question the agent stopped on', () => {
   })
 
   test('an answer the card took goes on with the run as a message does: the shell is told, so nothing waits on the run in its lists', async () => {
-    onAgent.mockResolvedValue(asked)
+    readLog.mockResolvedValue(asked)
     const onContinued = vi.fn()
     render(withAsk(view({ events: asked, onContinued })))
     fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
@@ -493,7 +483,7 @@ describe('a question the agent stopped on', () => {
   })
 
   test('answered, the bar says the run works at once, not that it waits: its record says so seconds later', async () => {
-    onAgent.mockResolvedValue(asked)
+    readLog.mockResolvedValue(asked)
     const { rerender } = render(withAsk(view({ events: asked })))
     await waitFor(() => expect(screen.getByTestId('bar-status').textContent).toBe('waiting'))
     fireEvent.click(await screen.findByRole('button', { name: /SQLite/ }))
@@ -507,7 +497,7 @@ describe('a question the agent stopped on', () => {
 
   test('once the agent has gone on, the card is gone', async () => {
     const on = [...asked, { kind: 'driver', event: { type: 'start', prompt: 'MySQL' } }] as RunEvent[]
-    onAgent.mockResolvedValue(on)
+    readLog.mockResolvedValue(on)
     render(withAsk(view({ events: on, live: true })))
     await waitFor(() => expect(screen.getAllByLabelText('Your message')).toHaveLength(2))
     expect(screen.queryByRole('region', { name: 'Which database?' })).toBeNull()
@@ -784,7 +774,7 @@ describe('a message sent while the agent works', () => {
 
   test('a run that ended on a question tells the box so: a message is the answer', async () => {
     const asking = [start('go'), { kind: 'end', ok: true, waiting: true }] as RunEvent[]
-    onAgent.mockResolvedValue(asking)
+    readLog.mockResolvedValue(asking)
     render(view({ live: false, events: asking }))
     await waitFor(() => expect(screen.getByTestId('composer-asked').textContent).toBe('true'))
   })
@@ -1040,7 +1030,7 @@ describe('a run just started', () => {
   test('a run stopped before its first turn keeps its prompt, has no moving row, and says it stopped', async () => {
     const stopped = [{ kind: 'end', ok: false, stopped: true }] as RunEvent[]
     // Its archive is its one line: the stop.
-    onAgent.mockResolvedValue(stopped)
+    readLog.mockResolvedValue(stopped)
     const { rerender } = render(view({ live: true, events: [], startedWith: 'Say hi' }))
     expect(screen.getByRole('status').textContent).toContain('Starting session')
     rerender(view({ live: false, events: stopped, startedWith: 'Say hi', card: { status: 'stopped', intent: 'Say hi', branch: 'agent-x' } }))
@@ -1138,7 +1128,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
   const ended = [start('Add a page'), { kind: 'end', ok: true, at: '2026-01-01T10:00:00.000Z' }] as RunEvent[]
 
   test('makes the box a working run\'s at once: a ⌘Enter straight after queues, before its feed or the list of runs says it works', async () => {
-    onAgent.mockResolvedValue(ended)
+    readLog.mockResolvedValue(ended)
     render(view({ events: ended }))
     await waitFor(() => expect(screen.getByTestId('composer-live').textContent).toBe('false'))
     fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
@@ -1146,7 +1136,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
   })
 
   test('is still shown after a reload, until the run writes it as its prompt', async () => {
-    onAgent.mockResolvedValue(ended)
+    readLog.mockResolvedValue(ended)
     const first = render(view({ events: ended }))
     fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
     expect(await screen.findByText('add a logout button')).toBeTruthy()
@@ -1164,7 +1154,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
   })
 
   test('stays out of the box when the run began on it, its record ending before its feed shows the prompt line', async () => {
-    onAgent.mockResolvedValue(ended)
+    readLog.mockResolvedValue(ended)
     givenBack.length = 0
     const { rerender } = render(view({ events: ended }))
     fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
@@ -1178,7 +1168,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
   })
 
   test('stays out of the box when a turn began after it, the feed showing its words otherwise', async () => {
-    onAgent.mockResolvedValue(ended)
+    readLog.mockResolvedValue(ended)
     givenBack.length = 0
     const first = render(view({ events: ended }))
     fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
@@ -1196,7 +1186,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
   })
 
   test('goes back to the box when the run ends after it without beginning on it, five seconds on', async () => {
-    onAgent.mockResolvedValue(ended)
+    readLog.mockResolvedValue(ended)
     givenBack.length = 0
     const first = render(view({ events: ended }))
     fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
@@ -1226,7 +1216,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
     test('goes back to the box when the run ends again without beginning on it, five seconds on', async () => {
       const legBefore = { status: 'done', endedAt: daemonAt(-60_000) } as never
       const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: daemonAt(-60_000) }] as RunEvent[]
-      onAgent.mockResolvedValue(endedThen)
+      readLog.mockResolvedValue(endedThen)
       givenBack.length = 0
       const first = render(view({ events: endedThen, card: legBefore }))
       fireEvent.click(screen.getByRole('button', { name: 'continue-it' }))
@@ -1245,7 +1235,7 @@ describe('AgentView: a message sent to continue an ended run', () => {
     test('stays on screen while the record still says the leg before ended, the run not yet continued', async () => {
       const legBefore = { status: 'done', endedAt: daemonAt(-60_000) } as never
       const endedThen = [start('Add a page'), { kind: 'end', ok: true, at: daemonAt(-60_000) }] as RunEvent[]
-      onAgent.mockResolvedValue(endedThen)
+      readLog.mockResolvedValue(endedThen)
       givenBack.length = 0
       vi.useFakeTimers()
       try {

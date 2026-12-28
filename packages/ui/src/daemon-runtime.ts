@@ -1,9 +1,7 @@
 import { basename, resolve } from 'node:path'
 import { stat } from 'node:fs/promises'
-import { type Hooks, sessionsHome } from '@openagt/hooks'
-import { readRunEvents } from './store/index.js'
+import type { Hooks } from '@openagt/hooks'
 import type { StartedInResult } from './dashboard/types.js'
-import { liveScreen } from './screens.js'
 import { errorMessage } from './error-message.js'
 import { listProjects } from './distribution-hooks.js'
 import { projectAddresses, SESSIONS_ID } from './project-address.js'
@@ -21,7 +19,7 @@ export interface ProjectRuntimeOptions {
   /** Env for the registry lookups (#393). */
   env: NodeJS.ProcessEnv
   /** This computer's sessions. */
-  sessions: Pick<Sessions, 'list' | 'events'>
+  sessions: Pick<Sessions, 'screen'>
   /** What makes the folder `openagent` was typed in a project: the distribution's modules (`app.lifecycle`). */
   folderGiven?: Hooks['folderGiven']
 }
@@ -35,8 +33,7 @@ export interface ProjectRuntime {
    * (`sendStartedAgain`) by a second `openagent` that finds the dashboard running already.
    */
   onStartedIn: (folder: string) => Promise<StartedInResult | undefined>
-  /** Where the live screen of a run on this computer answers, as its diary names it; nothing when
-   *  the run has none: it opened no screen, closed it, or ended. */
+  /** Where the live screen of a run on this computer answers; nothing when the run has none. */
   screenOf: (projectId: string, agentId: string) => Promise<string | undefined>
 }
 
@@ -58,15 +55,10 @@ export function createProjectRuntime({ env, sessions, folderGiven = async () => 
     return { ok: true, id: project.id, path: project.dir, added, address: projectAddresses(present.flat(), []).addressOf(project.id) }
   }
 
-  // A screen is on this computer's loopback, and lives while its run has a checkout: a finished
-  // run's events name none that answers, so they are not read.
   const screenOf = async (project: string, agentId: string): Promise<string | undefined> => {
-    const projectCwd = project === SESSIONS_ID ? sessionsHome(env) : (await listProjects(env)).find(record => record.id === project)?.path
-    if (!projectCwd) return undefined
-    const run = { id: agentId, ...(project === SESSIONS_ID ? {} : { project: { id: project, name: basename(projectCwd), dir: projectCwd } }) }
-    if ((await sessions.list(run.project, { ids: [agentId] }).catch(() => []))[0]?.checkout === undefined) return undefined
-    const events = await readRunEvents(sessions, run).catch(() => undefined)
-    return events ? liveScreen(events) : undefined
+    if (project === SESSIONS_ID) return sessions.screen({ id: agentId })
+    const dir = (await listProjects(env)).find(record => record.id === project)?.path
+    return dir === undefined ? undefined : sessions.screen({ id: agentId, project: { id: project, name: basename(dir), dir } })
   }
 
   return { onStartedIn, screenOf }

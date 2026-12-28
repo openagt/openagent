@@ -1,4 +1,6 @@
-import { onSessionMenu, readAhead, usePolled, type SessionMenuFacts } from '@openagt/ui/module'
+import { readAhead, usePolled } from '@openagt/ui/module'
+import type { SessionMenuFacts } from '../../src/log/reads.js'
+import { projectSessions } from './server.js'
 
 // What a session's menu says beyond its row in the sidebar (its session link, its resume command,
 // whether it has a folder of its own), read for the menu on that row: the session's page has it all.
@@ -10,12 +12,12 @@ export type SessionMenuRead = { state: 'reading' } | { state: 'read'; facts: Ses
 
 /** Read at each opening of the menu (`opened` counts them), and again once the session starts or ends; what was read last stands meanwhile. */
 export function useSessionMenuFacts(projectId: string, agentId: string, live: boolean, opened: number): SessionMenuRead {
-  const { value, state, failing, reload } = usePolled<SessionMenuFacts | null>(() => onSessionMenu(projectId, agentId), null, null, [projectId, agentId, live, opened], { remember: keyOf(projectId, agentId) })
+  const { value, state, failing, reload } = usePolled<SessionMenuFacts | null>(() => projectSessions.menuFacts(projectId, { agentId }), null, null, [projectId, agentId, live, opened], { remember: keyOf(projectId, agentId) })
   if (state !== 'unknown') return { state: 'read', facts: value }
   return failing ? { state: 'failed', retry: () => void reload() } : { state: 'reading' }
 }
 
 /** Read as the pointer or the keyboard reaches the row's ⋯, before the press: the menu then opens with every item in its place. */
 export function readSessionMenuAhead(projectId: string, agentId: string): void {
-  readAhead(keyOf(projectId, agentId), () => onSessionMenu(projectId, agentId))
+  readAhead(keyOf(projectId, agentId), () => projectSessions.menuFacts(projectId, { agentId }))
 }

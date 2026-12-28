@@ -13,12 +13,10 @@
  * ends where its consumers end, so a name nothing renders cannot quietly live on in it.
  */
 
-export type { AgentError, SessionInfo } from './agent-view.js'
 export type { Preferences } from './registry.js'
-export type { AgentDoing, AgentMeta, AgentStatus } from './store/runs.js'
+export type { AgentMeta, AgentStatus } from './store/runs.js'
 export type { Activity } from './dashboard/activity.js'
 export type { DashboardData } from './dashboard/dashboard.js'
-export type { WorkspaceDoc } from './dashboard/docs.js'
 export type { Waiting } from './dashboard/waiting.js'
 export type { ActiveAgent, Overview } from './dashboard/overview.js'
 export type { ProjectSummary, ProjectionRead } from './dashboard/projects.js'

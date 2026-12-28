@@ -1,4 +1,4 @@
-import '../../../scripts/only-by-test-node.mjs'
+import '../../../../scripts/only-by-test-node.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { RunEvent } from '@openagt/hooks'

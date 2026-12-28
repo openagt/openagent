@@ -1,11 +1,18 @@
 import type { By, InboxLine } from '@openagt/agent-driver'
-import type { ProjectRef, RunFacts, RunFeedEvent, RunRef, RunSummary, RunsWanted } from '@openagt/hooks'
+import type { ProjectRef, RunFacts, RunQuestion, RunSummary, RunsWanted } from '@openagt/hooks'
+
+/** Which session is meant: its id, and the project it is in; none for a session with no project. */
+export interface RunRef {
+  id: string
+  project?: ProjectRef
+}
 
 /**
- * This computer's sessions, as the dashboard reads them, and as a module's press acts on one
+ * This computer's sessions, as the dashboard lists them, and as a module's press acts on one
  * (`RpcHost`): a parameter of its command (`CliOptions.sessions`), which the distribution gives from
- * `@openagt/sessions` (`sessionsHere`). The dashboard runs no agent and reads no session's files
- * itself; what the pages of sessions do to one is that package's own (its server part).
+ * `@openagt/sessions` (`sessionsHere`). The dashboard runs no agent and reads no session's files nor
+ * its log; what the pages of sessions read of one, and do to it, is that package's own (its server
+ * part).
  */
 export interface Sessions {
   /**
@@ -27,12 +34,8 @@ export interface Sessions {
   record(run: RunRef, facts: RunFacts): Promise<void>
   /** The sessions of a project, or those with no project, newest first: a working one as it stands now. */
   list(project?: ProjectRef, wanted?: RunsWanted): Promise<RunSummary[]>
-  /**
-   * A session's events from its start, the end-of-replay marker once they are in, then each one as it
-   * comes with the message the agent is writing, until `signal` aborts; nothing for one that is not
-   * here. A session that ended is followed still: a resume brings it more.
-   */
-  events(run: RunRef, signal: AbortSignal): AsyncIterable<RunFeedEvent>
-  /** The text a session's log names `name` (`GivenItem.kept`), as it was for the session; none when it is not kept here. */
-  kept(name: string): Promise<string | undefined>
+  /** The questions a session still waits on, in the order asked. */
+  questions(run: RunRef): Promise<RunQuestion[]>
+  /** Where a session's live screen answers, on this computer's loopback; none for a session with none. */
+  screen(run: RunRef): Promise<string | undefined>
 }

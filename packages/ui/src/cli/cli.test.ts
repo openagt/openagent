@@ -10,13 +10,13 @@ import { fileURLToPath } from 'node:url'
 import { DISTRIBUTION_ENV } from '@openagt/hooks'
 import { parseArgs, printStartupFooter, runCli, type CliIO } from './cli.js'
 import { openagentPackage, openagentVersion } from '../version.js'
-import { fakeSessions } from '../test-sessions.js'
+import { noSessions } from '../test-sessions.js'
 
 /** The demo's distribution, whose runs are scripted (`e2e/distribution.ts`): what these tests serve the dashboard with. Its package is this one. */
 const DISTRIBUTION = fileURLToPath(new URL('../e2e/distribution.js', import.meta.url))
 process.env[DISTRIBUTION_ENV] = DISTRIBUTION
 
-const sessions = async () => fakeSessions()
+const sessions = async () => noSessions
 
 /** `openagent`, as a distribution runs it: with the demo's. */
 const cli = (argv: string[], io: CliIO): Promise<number> => runCli(argv, { distribution: DISTRIBUTION, sessions, io })

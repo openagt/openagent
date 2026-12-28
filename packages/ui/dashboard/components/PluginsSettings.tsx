@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Linked } from './Logins.js'
 import type { ProjectSummary } from '../../src/index.js'
 import { PLUGINS_SETTINGS } from '@openagt/hooks/ui'
 import { onPlugins, onProjectPlugins, sendSwitchPlugin, type PluginRow, type Plugins, type ProjectPluginRow } from '../rpc/plugins.js'
@@ -102,7 +103,7 @@ function PluginGroup<Row extends PluginRow & { everywhere?: boolean }>({ title, 
           const note = children?.(row)
           return <ToggleRow key={row.name} label={row.label} description={row.about} {...(note !== undefined ? { note } : {})} checked={row.on} {...(row.everywhere !== undefined ? { everywhere: row.everywhere } : {})} disabled={busy} onChange={on => pick(row, on)} />
         })}
-        {error && <p className="text-xs text-danger">{error}</p>}
+        {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
       </div>
     </section>
   )

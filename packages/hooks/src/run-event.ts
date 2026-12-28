@@ -176,29 +176,6 @@ export type RunEvent = { at?: string } & (
 )
 
 /**
- * The end-of-replay marker (#1383): a run's stream sends it once, after the events the
- * run already had, so a page that reconnects can tell "the replay is still coming" from "the run
- * is this short" and swap its feed at once instead of blanking it. What comes after it is live.
- */
-export interface RunReplayed {
-  kind: 'stream-sync'
-}
-
-/**
- * The message the agent is writing, as far as it has got; empty once there is none. With
- * `thought`, what the agent is thinking, as far as it has got. Never in the run's diary: a page
- * shows it until the whole message's, or the whole thought's, event arrives.
- */
-export interface RunPartial {
-  kind: 'partial'
-  text: string
-  thought?: true
-}
-
-/** What a run's stream carries: its events, the end-of-replay marker, and the message being written. */
-export type RunFeedEvent = RunEvent | RunReplayed | RunPartial
-
-/**
  * What a run paused for an OpenAgent restart (#2452) is resumed with, before anything the person
  * said to it that its agent had not read: OpenAgent's words to the agent, never the person's. A reader of the run's prompts (the chat) knows it by these
  * words and shows it as OpenAgent's note ({@link restartOf}).

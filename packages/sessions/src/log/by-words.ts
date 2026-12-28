@@ -1,7 +1,6 @@
 import type { By } from '@openagt/agent-driver'
 
-// Who did something to a session, as its page and the terminal say it: node-free, so the
-// dashboard's bundle and the server share one copy.
+// Who did something to a session, as its page says it. Node-free.
 
 /** Whether `by` is OpenAgent itself, not a person. */
 export function byOpenAgent(by: By): by is Extract<By, { openagent: string }> {

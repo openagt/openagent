@@ -2,21 +2,20 @@ import type { RunEvent } from '@openagt/hooks'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, renderHook, screen, waitFor } from '@testing-library/react'
-import type { LogWindow } from '../../../../ui/src/client.js'
+import type { LogWindow } from '../../../src/log/log-window.js'
 import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
 import { SAMPLE_CALLS } from '../../../../ui/dashboard/test-utils.js'
 
-// A long session's page (`src/log-window.ts`): it holds the end of the run's log, reads the lines
+// A long session's page (`src/log/log-window.ts`): it holds the end of the run's log, reads the lines
 // before as the reader scrolls up to them, keeps each row the same row as they land, and reads what
 // a command printed when its row is opened.
 
-const onEvents = vi.hoisted(() => vi.fn())
-const onAgent = vi.hoisted(() => vi.fn())
-const onAgentBefore = vi.hoisted(() => vi.fn())
-const onCallDetail = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/events.js', () => ({ onEvents }))
-vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({ onAgent, onAgentBefore, onCallDetail }))
-vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }], naming: async () => true } }))
+const openEvents = vi.hoisted(() => vi.fn())
+const log = vi.hoisted(() => vi.fn())
+const logBefore = vi.hoisted(() => vi.fn())
+const callDetail = vi.hoisted(() => vi.fn())
+vi.mock('../lib/open-events.js', () => ({ openEvents }))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { log, logBefore, callDetail }, sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }], naming: async () => true } }))
 
 const { useLiveEvents } = await import('../lib/use-live-events.js')
 const { useAgentFeed } = await import('../lib/use-agent-feed.js')
@@ -26,7 +25,7 @@ const { CallDetails } = await import('../lib/call-details.js')
 
 afterEach(() => {
   cleanup()
-  for (const mock of [onEvents, onAgent, onAgentBefore, onCallDetail]) mock.mockReset()
+  for (const mock of [openEvents, log, logBefore, callDetail]) mock.mockReset()
 })
 
 const prompt = (text: string): RunEvent => ({ kind: 'driver', event: { type: 'start', prompt: text } })
@@ -51,9 +50,9 @@ function sight(state: 'hidden' | 'visible') {
 describe('the feed of a long run', () => {
   test('holds the end of the log, by its place in it, and follows from there', async () => {
     const ch = fakeChannel()
-    onEvents.mockResolvedValue(ch.channel)
+    openEvents.mockResolvedValue(ch.channel)
     const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalledWith('p1', 'run-a'))
+    await waitFor(() => expect(openEvents).toHaveBeenCalledWith('p1', 'run-a', undefined))
     ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [{ kind: 'usage', costUsd: 2 }] }, prompt('nine'), said('answer nine'), { kind: 'stream-sync' })
     expect(result.current.window).toMatchObject({ from: 800, turns: 8, earlier: [{ kind: 'usage', costUsd: 2 }] })
     expect(result.current.events).toEqual([prompt('nine'), said('answer nine')])
@@ -64,10 +63,10 @@ describe('the feed of a long run', () => {
 
   test('lines that do not meet the ones held are not put before them: a hole in the log is never shown as none', async () => {
     const ch = fakeChannel()
-    onEvents.mockResolvedValue(ch.channel)
-    onAgentBefore.mockResolvedValue(window(600, 6, [prompt('seven')]))
+    openEvents.mockResolvedValue(ch.channel)
+    logBefore.mockResolvedValue(window(600, 6, [prompt('seven')]))
     const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    await waitFor(() => expect(openEvents).toHaveBeenCalled())
     ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
     await act(async () => result.current.loadOlder(800))
     expect(result.current.window.from).toBe(800)
@@ -76,20 +75,20 @@ describe('the feed of a long run', () => {
 
   test('reads the batch before the first line shown, and puts it before the lines held', async () => {
     const ch = fakeChannel()
-    onEvents.mockResolvedValue(ch.channel)
+    openEvents.mockResolvedValue(ch.channel)
     let land!: (batch: LogWindow) => void
-    onAgentBefore.mockReturnValue(new Promise<LogWindow>(resolve => (land = resolve)))
+    logBefore.mockReturnValue(new Promise<LogWindow>(resolve => (land = resolve)))
     const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    await waitFor(() => expect(openEvents).toHaveBeenCalled())
     ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
     const held = result.current.events[0]
 
     act(() => result.current.loadOlder(800))
-    expect(onAgentBefore).toHaveBeenCalledWith('p1', 'run-a', 800, undefined)
+    expect(logBefore).toHaveBeenCalledWith('p1', { agentId: 'run-a', before: 800 })
     expect(result.current.loadingOlder).toBe(true)
     // Asked once: the reader is still at the top while it is on its way.
     act(() => result.current.loadOlder(800))
-    expect(onAgentBefore).toHaveBeenCalledTimes(1)
+    expect(logBefore).toHaveBeenCalledTimes(1)
 
     await act(async () => land(window(797, 6, [prompt('seven'), said('answer seven'), prompt('eight')])))
     expect(result.current.loadingOlder).toBe(false)
@@ -104,11 +103,11 @@ describe('the feed of a long run', () => {
 
   test('a read back further than the batch on its way is asked once that batch lands: a jump to a message not read yet is not lost (#2990)', async () => {
     const ch = fakeChannel()
-    onEvents.mockResolvedValue(ch.channel)
+    openEvents.mockResolvedValue(ch.channel)
     let land!: (batch: LogWindow) => void
-    onAgentBefore.mockReturnValueOnce(new Promise<LogWindow>(resolve => (land = resolve))).mockResolvedValue(window(0, 0, [prompt('one'), ...Array.from({ length: 796 }, (_, at) => said(`step ${at}`))]))
+    logBefore.mockReturnValueOnce(new Promise<LogWindow>(resolve => (land = resolve))).mockResolvedValue(window(0, 0, [prompt('one'), ...Array.from({ length: 796 }, (_, at) => said(`step ${at}`))]))
     const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    await waitFor(() => expect(openEvents).toHaveBeenCalled())
     ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
 
     // The chat's top asks for the batch before; the jump to the first message, for the lines back to it.
@@ -116,11 +115,11 @@ describe('the feed of a long run', () => {
     act(() => result.current.loadOlder(1))
     // Asked again by the chat's top as it stays in sight: no further back than the batch on its way.
     act(() => result.current.loadOlder(800))
-    expect(onAgentBefore).toHaveBeenCalledTimes(1)
+    expect(logBefore).toHaveBeenCalledTimes(1)
 
     await act(async () => land(window(797, 8, [said('a word of turn eight'), said('another'), said('and another')])))
-    expect(onAgentBefore).toHaveBeenCalledTimes(2)
-    expect(onAgentBefore).toHaveBeenLastCalledWith('p1', 'run-a', 1, 797)
+    expect(logBefore).toHaveBeenCalledTimes(2)
+    expect(logBefore).toHaveBeenLastCalledWith('p1', { agentId: 'run-a', before: 1, upTo: 797 })
     await waitFor(() => expect(result.current.window.from).toBe(0))
     expect(result.current.events[0]).toEqual(prompt('one'))
     expect(result.current.events.at(-1)).toEqual(prompt('nine'))
@@ -128,27 +127,27 @@ describe('the feed of a long run', () => {
 
   test('a read asked for while a batch is on its way, and reached by that batch, is not asked again', async () => {
     const ch = fakeChannel()
-    onEvents.mockResolvedValue(ch.channel)
+    openEvents.mockResolvedValue(ch.channel)
     let land!: (batch: LogWindow) => void
-    onAgentBefore.mockReturnValueOnce(new Promise<LogWindow>(resolve => (land = resolve)))
+    logBefore.mockReturnValueOnce(new Promise<LogWindow>(resolve => (land = resolve)))
     const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalled())
+    await waitFor(() => expect(openEvents).toHaveBeenCalled())
     ch.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
 
     act(() => result.current.loadOlder(800))
     act(() => result.current.loadOlder(799))
     await act(async () => land(window(797, 6, [prompt('seven'), said('answer seven'), prompt('eight')])))
     expect(result.current.window.from).toBe(797)
-    expect(onAgentBefore).toHaveBeenCalledTimes(1)
+    expect(logBefore).toHaveBeenCalledTimes(1)
   })
 
   test('a stream opened again replays from the first line held, so the lines read on a scroll up stay', async () => {
     const first = fakeChannel()
     const second = fakeChannel()
-    onEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
-    onAgentBefore.mockResolvedValue(window(798, 6, [prompt('seven'), prompt('eight')]))
+    openEvents.mockResolvedValueOnce(first.channel).mockResolvedValue(second.channel)
+    logBefore.mockResolvedValue(window(798, 6, [prompt('seven'), prompt('eight')]))
     const { result } = renderHook(() => useLiveEvents('p1', 'run-a'))
-    await waitFor(() => expect(onEvents).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(openEvents).toHaveBeenCalledTimes(1))
     first.push({ kind: 'stream-window', from: 800, turns: 8, earlier: [] }, prompt('nine'), { kind: 'stream-sync' })
     await act(async () => result.current.loadOlder(800))
     expect(result.current.window.from).toBe(798)
@@ -156,7 +155,7 @@ describe('the feed of a long run', () => {
     try {
       sight('hidden')
       sight('visible')
-      await waitFor(() => expect(onEvents).toHaveBeenLastCalledWith('p1', 'run-a', 798))
+      await waitFor(() => expect(openEvents).toHaveBeenLastCalledWith('p1', 'run-a', 798))
       second.push({ kind: 'stream-window', from: 798, turns: 6, earlier: [] }, prompt('seven'), prompt('eight'), prompt('nine'), said('answer nine'), { kind: 'stream-sync' })
       expect(result.current.window.from).toBe(798)
       expect(result.current.events).toEqual([prompt('seven'), prompt('eight'), prompt('nine'), said('answer nine')])
@@ -168,7 +167,7 @@ describe('the feed of a long run', () => {
   test("an ended run's record and its stream are compared by where they end, and the one shown reaches as far back as either", async () => {
     // The record: the last turn. The stream: the same turn, and the turn before it, read on a scroll up.
     const last = [prompt('nine'), said('answer nine'), { kind: 'end', ok: true } as RunEvent]
-    onAgent.mockResolvedValue(window(800, 8, last))
+    log.mockResolvedValue(window(800, 8, last))
     const channel = window(798, 6, [prompt('seven'), prompt('eight'), ...last])
     const { result, rerender } = renderHook(({ feed }: { feed: LogWindow }) => useAgentFeed('p1', 'run-a', false, feed, true), { initialProps: { feed: channel } })
     await waitFor(() => expect(result.current.archived).not.toBeNull())

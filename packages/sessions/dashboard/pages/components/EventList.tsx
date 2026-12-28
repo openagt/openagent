@@ -1,7 +1,11 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import { STOPPED_ACT } from '../../../src/stopped.js'
 import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
-import { blocksShownElsewhere, cn, foldScreenRows, formatAge, formatRunEvent, isPerson, isPrompt, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks, type LogWindow } from '@openagt/ui/module'
+import { Linked, blocksShownElsewhere, cn, formatAge, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks } from '@openagt/ui/module'
+import { isPerson } from '../../../src/log/by-words.js'
+import { formatRunEvent } from '../../../src/log/event-line.js'
+import { isPrompt, type LogWindow } from '../../../src/log/log-window.js'
+import { foldScreenRows } from '../../../src/log/screens.js'
 import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'
@@ -198,7 +202,7 @@ function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, 
   }
   if (words) return <RowLine words={words} tone={rowTone(e)} />
   if (e.kind === 'screen') return <ScreenRow label={e.label} onOpen={chat.openScreen(e)} />
-  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}>{(formatRunEvent(e) ?? '').trim()}</span>
+  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}><Linked text={(formatRunEvent(e) ?? '').trim()} /></span>
 }
 
 /** A row of the chat that is no event's own: it stands on the chat's column as every row does (`rowBox`). */
@@ -239,7 +243,7 @@ export function EventList({
   loadingOlder = false,
 }: {
   events: RunEvent[]
-  /** `events` are the end of a longer log (`src/log-window.ts`): where they start in it, how many
+  /** `events` are the end of a longer log (`src/log/log-window.ts`): where they start in it, how many
    *  prompts are before them, and what is read of the lines before them (the prompt and the edits
    *  of the turn they start in). The rows keep their ids as the lines before them are read. */
   before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined

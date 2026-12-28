@@ -14,6 +14,7 @@ import {
   type UpdateList,
   type UpdateStep,
 } from '../rpc/update.js'
+import { Linked } from './Logins.js'
 import { usePolled } from '../lib/use-async.js'
 import { reloadPage, useOutdatedPage } from '../lib/build-watch.js'
 import { formatAge, formatClock, formatDateTime, formatDuration, formatElapsed, formatRelative } from '../lib/format-date.js'
@@ -254,7 +255,7 @@ function FollowBranch({ branch, updating, onFollowed }: { branch: string; updati
       )}
       {error !== null && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          <Linked text={error} />
         </p>
       )}
     </div>
@@ -381,8 +382,8 @@ function StatusCard({ update, auto, list, searching, ownersOnly, pressed, onChec
       </div>
       {state.step === 'failed' && state.to !== undefined && (
         <div className="mt-3 space-y-1 pl-8">
-          <p className="text-xs text-muted-foreground">{state.error}</p>
-          {state.log !== undefined && <pre className="max-h-60 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap">{state.log}</pre>}
+          <p className="text-xs text-muted-foreground"><Linked text={state.error} /></p>
+          {state.log !== undefined && <pre className="max-h-60 overflow-auto rounded-md bg-muted p-2 font-mono text-xs whitespace-pre-wrap"><Linked text={state.log} /></pre>}
           {state.logFile !== undefined && <p className="text-xs text-faint-foreground">{`The whole log: ${state.logFile}`}</p>}
         </div>
       )}

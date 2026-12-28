@@ -13,7 +13,7 @@ import { sessionsHome, NAME_RUNS, PROFILES, type ProjectRef, type RunSummary } f
 import { localHost, handWhileWorking, type LocalHostDeps } from './host.js'
 import { inboxPath, liveDir } from './live-card.js'
 import { waitingPath } from './run-lock.js'
-import { markerCard, writeMarker } from './records.js'
+import { markerCard, recordRun, writeMarker } from './records.js'
 import { ACCOUNT_ENV, GIT_ACCOUNT_ENV, runArgs, type SpawnedResume, type SpawnedRun } from './runner.js'
 import { NAME_FILE_ENV } from './title.js'
 import { git, removeRepo, testRepo } from './test-repo.js'
@@ -532,6 +532,36 @@ test("a run's events are its diary's, read as events, from its checkout while it
     for await (const event of here.events!({ id: '2020-01-01T00-00-00-000Z', project }, stop.signal)) none.push(event)
     assert.deepEqual(none, [])
     stop.abort()
+  } finally {
+    await removeRepo(repo)
+  }
+})
+
+test("a run's open questions, and where its live screen answers, are read off its log; a run with no checkout left has no screen", async () => {
+  const repo = await testRepo()
+  try {
+    const project = projectAt(repo)
+    const { host: here } = host()
+    const id = '2026-09-16T14-01-00-000Z'
+    const checkout = worktreePath(repo, id)
+    const screen = { kind: 'screen', url: 'http://127.0.0.1:5123/?t=a', label: 'browser · http://localhost:3000/' }
+    const question = { kind: 'question', title: 'Which way?', options: [{ id: 'a', label: 'Left' }] }
+    const log = (...lines: object[]) => writeFile(join(liveDir(checkout), `${id}.jsonl`), lines.map(line => JSON.stringify(line) + '\n').join(''))
+    await git(['worktree', 'add', '-q', '-b', 'agent-x', checkout, 'main'], repo)
+    await liveCard(repo, id, 'running', { host: HERE })
+    await log()
+    assert.deepEqual([await here.screen({ id, project }), await here.questions({ id, project })], [undefined, []], 'an empty log')
+    // It ended waiting on an answer: it keeps its screen, which its question may be about.
+    await log(screen, question, { kind: 'ended', status: 'waiting' })
+    assert.equal(await here.screen({ id, project }), screen.url)
+    assert.deepEqual((await here.questions({ id, project })).map(({ title, options }) => [title, options]), [['Which way?', [{ id: 'a', label: 'Left' }]]])
+    await log(screen, { kind: 'ended', status: 'done' })
+    assert.deepEqual([await here.screen({ id, project }), await here.questions({ id, project })], [undefined, []])
+
+    const over = '2026-09-16T14-05-00-000Z'
+    await recordRun(repo, { ...markerCard({ id: over, startedAt: NOW.toISOString(), prompt: 'tidy', driver: 'claude-code', mark: { host: HERE } }), status: 'waiting' }, [screen, question])
+    assert.equal(await here.screen({ id: over, project }), undefined, 'no checkout, no screen')
+    assert.equal((await here.questions({ id: over, project })).length, 1)
   } finally {
     await removeRepo(repo)
   }

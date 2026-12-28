@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Loader2, MoreHorizontal, Plus } from 'lucide-react'
 import {
+  Linked,
   HEADING_PRESS_CLASS,
   Button,
   CopyButton,
@@ -154,7 +155,7 @@ function Accounts({ accounts: p, onChanged }: { accounts: AccountsRead; onChange
       )}
       {error !== undefined && (
         <p role="alert" className="mt-2 text-xs text-danger">
-          {error}
+          <Linked text={error} />
         </p>
       )}
     </FocusHome>

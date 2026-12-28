@@ -6,7 +6,7 @@ import type { PreferencesStore } from '../registry.js'
 import type { Updater } from '../update/updater.js'
 import type { ProjectStateReader } from '../project-state.js'
 import type { StartedInResult } from '../dashboard/types.js'
-import type { ProjectRef, RunRef } from '@openagt/hooks'
+import type { ProjectRef } from '@openagt/hooks'
 
 /** Wired by the daemon so `sendStartedAgain` can find or add the project a second `openagent` was started in. */
 export type StartedInHandler = (folder: string) => StartedInResult | undefined | Promise<StartedInResult | undefined>
@@ -92,13 +92,8 @@ export async function resolveAgentPath(projectId: string, agentId?: string): Pro
   if (!cwd || !agentId) return cwd
   const at = await contextProject(projectId)
   if (!at) return cwd
-  return (await checkoutOf({ id: agentId, ...(at.project ? { project: at.project } : {}) })) ?? cwd
-}
-
-/** The folder a run works in while it is there (`RunSummary.checkout`). */
-export async function checkoutOf(run: RunRef): Promise<string | undefined> {
-  const [found] = await contextSessions().list(run.project, { ids: [run.id] }).catch(() => [])
-  return found?.checkout
+  const [run] = await contextSessions().list(at.project, { ids: [agentId] }).catch(() => [])
+  return run?.checkout ?? cwd
 }
 
 /** A listed project's runs, or with none the sessions with no project. */

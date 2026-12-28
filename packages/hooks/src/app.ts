@@ -119,10 +119,9 @@ export interface AppLifecycle {
 }
 
 /**
- * An address the app answers on its computer for a caller that is no page of its own: a browser
- * extension, a module's own process. Every path at `path` and below it is the route's. Nothing
- * checks who calls before it: the page's own check (the same origin) cannot hold for a caller
- * from elsewhere, so the route checks its caller itself, as a token it gave out.
+ * An address the app answers on its computer, beside the calls of a module's server part: what its
+ * own pages load by address or follow (an image, a stream), or what a caller that is no page of its
+ * own asks (`callers`). Every path at `path` and below it is the route's.
  */
 export interface AppRoute {
   /** Where it answers: `/_` and a name (`/_bridge`), and every path below that. */
@@ -130,9 +129,11 @@ export interface AppRoute {
   /** Answer a request at the path or below it. */
   handle(req: IncomingMessage, res: ServerResponse): void | Promise<void>
   /**
-   * `'own'`: the route checks every caller itself (a token it gave out), so in Team mode a caller
-   * that is not signed in reaches it too (a browser extension's). Absent, it answers in Team mode
-   * only those signed in, as the dashboard's own calls do: a page's images, say.
+   * Absent, the route is for the app's own pages, as the dashboard's own calls are: what a page of
+   * another site asks for is refused before the route is asked, and so is, in Team mode, a caller
+   * that is not signed in. `'own'`: for a caller that is no page of the app's, a browser extension
+   * or a module's own process. Every caller reaches it, and it checks each itself, by a token it
+   * gave out.
    */
   callers?: 'own'
 }

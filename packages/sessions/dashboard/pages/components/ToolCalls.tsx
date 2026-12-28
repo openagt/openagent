@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/agent-driver/browser'
 import { Brain, ChevronRight, Eye, Globe, GraduationCap, Hammer, Search, SquarePen, Terminal, Wrench, type LucideIcon } from 'lucide-react'
-import { cn, ColouredLines, CopyButton, formatClock, formatElapsed, ImageViewer, languageOf, Markdown, ModuleSlot, PathCut, Pieces, useHighlightedIn, useNow, usePreferences, useViewsAt, type Piece } from '@openagt/ui/module'
+import { Linked, cn, ColouredLines, CopyButton, formatClock, formatElapsed, ImageViewer, languageOf, Markdown, ModuleSlot, PathCut, Pieces, useHighlightedIn, useNow, usePreferences, useViewsAt, type Piece } from '@openagt/ui/module'
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
 import { LinesPill } from './LinesPill.js'
@@ -377,7 +377,7 @@ function GivenDetail({ call, whole, output, children }: { call: ToolCall; whole:
       )}
       {output !== undefined && output.text !== '' && (
         <pre aria-label="Output" className={cn(CODE, 'text-muted-foreground')}>
-          {output.text}
+          <Linked text={output.text} />
         </pre>
       )}
       {children}

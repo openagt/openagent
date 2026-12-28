@@ -5,7 +5,6 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { imagesDir, type KeptImage } from '@openagt/agent-driver'
 import { makeWorld, waitFor } from './harness.js'
-import { onAgent } from '../dashboard-rpc/reads.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // An image dropped or pasted into the box (README.md): the page sends its bytes once, the module
@@ -44,7 +43,7 @@ test('a screenshot goes with the start and with a message to the ended run, and 
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'start', id: agentId, prompt: 'What word is in this screenshot?', model: 'opus', publish: 'commit', images: [kept.name] })
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const starts = async () => (await rpc(onAgent)(project.id, agentId)).events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.images]] : []))
+    const starts = async () => (await world.log(project, agentId)).flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.images]] : []))
     assert.deepEqual(await starts(), [['What word is in this screenshot?', [kept.name]]], 'the record names the image with its prompt')
 
     // Said to the ended run, the message resumes it with its own image.
@@ -101,7 +100,7 @@ test("the images a run's agent made, read and named are kept as they were, and t
     const agentId = await world.startAgent(project, 'images')
     await world.waitAgent(project, agentId, 'done')
     await world.waitRecorded(project, agentId)
-    const events = (await rpc(onAgent)(project.id, agentId)).events
+    const events = (await world.log(project, agentId))
     const kept = (id: string) => events.flatMap(e => (e.kind === 'driver' && e.event.type === 'output' && e.event.id === id ? (e.event.images ?? []) : []))
     const named = (images: readonly KeptImage[]) => images.map(image => [image.path, image.name.replace(/^[0-9a-f]{64}/, '<hash>')])
     // The two image files one command made, by the names it wrote them under.

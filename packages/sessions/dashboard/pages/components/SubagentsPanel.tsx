@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { ChevronRight, X } from 'lucide-react'
-import { Button, capitalized, cn, Facts, FocusHome, formatElapsed, navRowClass, panesPage, PaneTitle, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
+import { Linked, Button, capitalized, cn, Facts, FocusHome, formatElapsed, navRowClass, panesPage, PaneTitle, Tooltip, TooltipContent, TooltipTrigger, useIsMobile } from '@openagt/ui/module'
 import { anyModelName, RunMark, runTone, runWord, useAgents } from '@openagt/sessions/parts'
 import type { RunEvent } from '@openagt/hooks'
 import { revealSubagent, useRevealedSubagent } from '../lib/reveal.js'
@@ -315,7 +315,7 @@ function PaneHead({ row }: { row: SubagentRow }) {
       {row.prompt && (
         // A painted block of the chat's column: its words on the column, its box pulled out to the pane's 16 inset.
         <section aria-label="Its prompt" className="max-h-64 overflow-auto rounded-lg bg-muted px-4 py-3 break-words whitespace-pre-wrap text-foreground md:-mx-4">
-          {row.prompt}
+          <Linked text={row.prompt} />
         </section>
       )}
       {(row.model !== undefined || ended) && (

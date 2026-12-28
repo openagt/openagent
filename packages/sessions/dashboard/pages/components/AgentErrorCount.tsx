@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import type { RunEvent } from '@openagt/hooks'
-import { agentErrors, Tooltip, TooltipContent, TooltipTrigger, type AgentError } from '@openagt/ui/module'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { agentErrors, type AgentError } from '../../../src/log/facts.js'
 import { agentOutcome, currentAgentEvents } from '../lib/live-state.js'
 
 // How many errors the agent reported, said in the session's header (#1500): the run page's action

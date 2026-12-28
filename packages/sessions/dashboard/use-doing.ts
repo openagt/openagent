@@ -1,4 +1,6 @@
-import { onAgentsDoing, usePolled, type ActiveAgent, type AgentDoing } from '@openagt/ui/module'
+import { usePolled, type ActiveAgent } from '@openagt/ui/module'
+import type { AgentDoing } from '../src/log/doing.js'
+import { projectSessions } from './parts/server.js'
 
 /** How often what runs at work are doing is read: their last step, as a chat's live line moves. */
 const DOING_EVERY_MS = 2_000
@@ -18,7 +20,7 @@ export function useRunsDoing(runs: readonly ActiveAgent[]): Record<string, Agent
     key === ''
       ? null
       : async () => {
-          const answers = await Promise.all([...byProject].map(async ([project, ids]) => [project, await onAgentsDoing(project, ids)] as const))
+          const answers = await Promise.all([...byProject].map(async ([project, ids]) => [project, await projectSessions.doing(project, { agentIds: ids })] as const))
           return Object.fromEntries(answers.flatMap(([project, doing]) => Object.entries(doing).map(([id, step]) => [`${project}/${id}`, step])))
         },
     NOTHING_DOING,

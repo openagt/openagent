@@ -16,9 +16,9 @@ import {
   useProjectLabel,
   useSessionsAt,
   type ActiveAgent,
-  type AgentDoing,
   type ReadState,
 } from '@openagt/ui/module'
+import type { AgentDoing } from '../src/log/doing.js'
 import { awaitingName, RunMark, useAgents, useNamesRuns, type AgentOffered } from '@openagt/sessions/parts'
 import { goingOnWords } from './pages/lib/tool-calls.js'
 import { useRunsDoing } from './use-doing.js'

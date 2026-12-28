@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import type { ChoiceRequest } from '@openagt/hooks'
-import { cn, pickedIds } from '@openagt/ui/module'
+import { cn } from '@openagt/ui/module'
+import { pickedIds } from '../../../src/log/open-choices.js'
 
 // An answered gate, collapsed to one line (#1455 bonus 2 / item 6): what was decided stays
 // visible and expandable instead of vanishing under the cursor, but takes no more of the page

@@ -18,7 +18,7 @@ import { keepImage } from './server.js'
 /** The smallest PNG there is: one pixel. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
 
-test('an image sent as base64 is kept and served at its address for good; another site\'s page, a name that is none and an image not here are refused', async () => {
+test('an image sent as base64 is kept and served at its address for good; a name that is none and an image not here are refused', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'agent-driver-route-'))
   const before = process.env['XDG_CONFIG_HOME']
   process.env['XDG_CONFIG_HOME'] = dir
@@ -36,7 +36,6 @@ test('an image sent as base64 is kept and served at its address for good; anothe
     assert.equal(served.headers.get('content-type'), 'image/png')
     assert.match(served.headers.get('cache-control') ?? '', /immutable/)
     assert.deepEqual(Buffer.from(await served.arrayBuffer()), Buffer.from(PNG, 'base64'))
-    assert.equal((await fetch(at(imageAddress(kept.name)), { headers: { 'sec-fetch-site': 'cross-site' } })).status, 403)
     assert.equal((await fetch(at(imageAddress(`${'f'.repeat(64)}.png`)))).status, 404)
     assert.equal((await fetch(at('/_images/..%2F..%2Fetc%2Fpasswd'))).status, 404)
     assert.equal((await fetch(at(imageAddress(kept.name)), { method: 'POST' })).status, 405)

@@ -1,11 +1,8 @@
 import '../../../../scripts/only-by-test-node.mjs'
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import type { RunEvent, RunSummary } from '@openagt/hooks'
-import { fakeSessions } from '../test-sessions.js'
-import type { AnyDiaryLine } from '@openagt/agent-driver'
-import { eventsOf } from '@openagt/sessions'
-import { doingOf, metaOf, readRun, readRunEvents, readRuns } from './runs.js'
+import type { RunSummary } from '@openagt/hooks'
+import { metaOf, readRun, readRuns } from './runs.js'
 import { agentIdFromStartedAt, startedAtFromAgentId } from '../agent-id.js'
 
 const summary = (id: string, over: Partial<RunSummary> = {}): RunSummary => ({ id, status: 'done', startedAt: '2026-07-04T00:00:00.000Z', prompt: 'fix it', ...over })
@@ -76,35 +73,6 @@ test("a project's runs are read as the sessions list them, one of them by its id
   assert.equal((await readRun(sessions, undefined, '2026-07-04T00-00-01-000Z'))?.intent, 'first')
   assert.equal(await readRun(sessions, undefined, 'gone'), undefined)
   assert.deepEqual(await readRuns({ list: async () => Promise.reject(new Error('the disk is gone')) }, undefined), [])
-})
-
-test("a run's events as they are now: what is streamed of it up to the end-of-replay marker, without the message being written", async () => {
-  const sessions = fakeSessions()
-  const id = 'run-1'
-  sessions.add(id)
-  sessions.emit(id, { kind: 'log', message: 'one' })
-  sessions.emit(id, { kind: 'partial', text: 'wri' })
-  sessions.emit(id, { kind: 'stream-sync' })
-  sessions.emit(id, { kind: 'log', message: 'after' })
-  assert.deepEqual(await readRunEvents(sessions, { id }), [{ kind: 'log', message: 'one' }])
-})
-
-test("a read of a run's events waits no longer than it is told to, and has what came by then", async () => {
-  const sessions = fakeSessions()
-  const id = 'run-1'
-  sessions.add(id)
-  // No end-of-replay marker follows.
-  sessions.emit(id, { kind: 'log', message: 'one' })
-  assert.deepEqual(await readRunEvents(sessions, { id }, 20), [{ kind: 'log', message: 'one' }])
-})
-
-test('what a working run is doing, by its events: the last tool it used with what, or the last thing it said, on one line; the call it is at, the last tool, and how many calls it made', () => {
-  const doing = (lines: AnyDiaryLine[]) => doingOf(eventsOf(lines) as RunEvent[])
-  assert.deepEqual(doing([{ kind: 'start', prompt: 'do it' }, { kind: 'action', label: 'Read', detail: 'a.ts' }, { kind: 'action', label: 'Edit', detail: 'src/\n  login.ts' }, { kind: 'cost', usd: 1 }]), { doing: 'Edit src/ login.ts', step: { label: 'Edit', detail: 'src/\n  login.ts' }, tool: 'Edit', calls: 2 })
-  // The call with the agent's own words for it, which the chat says it by.
-  assert.deepEqual(doing([{ kind: 'action', label: 'Bash', detail: 'cd /work/app && pnpm test --filter web', summary: 'Run the web tests' }])?.step, { label: 'Bash', detail: 'cd /work/app && pnpm test --filter web', summary: 'Run the web tests' })
-  assert.deepEqual(doing([{ kind: 'action', label: 'Bash' }, { kind: 'said', text: 'x'.repeat(200) }]), { doing: 'x'.repeat(139) + '…', tool: 'Bash', calls: 1 }, 'the last thing said, cut to a line')
-  assert.equal(doing([{ kind: 'start', prompt: 'do it' }]), undefined, 'nothing done yet')
 })
 
 test('startedAtFromAgentId inverts agentIdFromStartedAt, and refuses foreign ids (#1251)', () => {

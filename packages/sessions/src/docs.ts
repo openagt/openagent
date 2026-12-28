@@ -30,12 +30,6 @@ export interface WorkspaceDoc {
 const MAX_DOC_BYTES = 200_000
 
 /**
- * The workspace-root filenames to surface, in sidebar order: per category the flat
- * file (if present) then its session-scoped files (sorted). Every name is a bare
- * readdir entry matched against a fixed pattern, so none can traverse. Returns
- * empty when the workspace is missing or unreadable.
- */
-/**
  * Read the surfaced plan/todo docs, in sidebar order: per category the flat file (if the
  * category has one and it is present) then its session-scoped files (sorted), every one a
  * workspace-root file. Missing or blank files are skipped; a file over the size cap is

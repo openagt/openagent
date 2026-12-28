@@ -3,16 +3,16 @@ import { strict as assert } from 'node:assert'
 import { hostname } from 'node:os'
 import { mock, test } from 'node:test'
 import type { By, InboxLine } from '@openagt/agent-driver'
-import type { RunRef, RunSummary } from '@openagt/hooks'
+import type { RunSummary } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
 import { rpcHost, runSummary } from '@openagt/hooks/testing'
 import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type SessionMessage } from './acts.js'
-import type { Act } from './engine/host.js'
+import type { Act, RunRef } from './engine/host.js'
 
 // What a person does to a session on its page: what this computer's sessions are told, and what the page is answered.
 
 const HERE = '2026-11-19T11-00-00-000Z'
-const REF: RunRef = { id: HERE, project: { id: 'project', name: 'project', dir: '/work/project' } }
+const REF = { id: HERE, project: { id: 'project', name: 'project', dir: '/work/project' } }
 const NO_PROJECT: Partial<RpcHost> = { project: async () => undefined }
 const CALLER = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom', owner: false, owners: ['suleimansh'] }
 const BY = { login: 'brillout', name: 'Rom', avatar: 'https://avatars.example.com/rom' }

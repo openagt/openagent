@@ -2,9 +2,8 @@ import { execFile } from 'node:child_process'
 import type { GitRunner } from '@openagt/hooks'
 
 /**
- * The shell's own git: the few reads it makes of a folder (whether it is a repository, its files,
- * its remotes, the person's name) and its tests' setup. Bounded in time, and in output for a
- * crawl of a large checkout, which prints a line per file. A module's git is its own.
+ * The shell's own git: the few reads it makes itself (the person's name and email) and its tests'
+ * setup. Bounded in time and in output. A module's git is its own.
  */
 export function nodeGitRunner(): GitRunner {
   // One for every caller: what git answered it is kept for all (`keptGit`).

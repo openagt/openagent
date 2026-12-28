@@ -10,16 +10,12 @@ import { FILE_NAME_HEADER, FILES_ROUTE } from './file-address.js'
  * The files a message goes with (`composer.attachments`): `POST /_files` keeps the file its body is, its
  * own name in the {@link FILE_NAME_HEADER} header, streamed to the store rather than sent whole in a
  * call, and answers the name it is kept under; `GET /_files/<name>` downloads one, for a chip in the
- * chat. Only the dashboard's own page sends a file: one of another site cannot send the header
- * without the browser asking first, which nothing here answers, and one the browser says another
- * site's page sent is refused. A file downloaded is never shown in the dashboard's origin: it comes
+ * chat. A file downloaded is never shown in the dashboard's origin: it comes
  * as an attachment, of no kind the browser would run.
  */
 export const filesRoute: AppRoute = {
   path: FILES_ROUTE,
   async handle(req, res) {
-    const site = req.headers['sec-fetch-site']
-    if (site !== undefined && site !== 'same-origin' && site !== 'none') return void res.writeHead(403, { 'content-type': 'text/plain' }).end('cross-site request forbidden')
     const path = new URL(req.url ?? '/', 'http://localhost').pathname
     if (path === FILES_ROUTE && req.method === 'POST') return keep(req, res)
     if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405, { 'content-type': 'text/plain', allow: 'GET, POST' }).end('files are kept and read here')

@@ -1,5 +1,5 @@
-import { isPrompt, type AgentMeta } from '@openagt/ui/module'
-export { pendingChoices } from '@openagt/ui/module'
+import type { AgentMeta } from '@openagt/ui/module'
+import { isPrompt } from '../../../src/log/log-window.js'
 import type { RunEvent } from '@openagt/hooks'
 
 // Live-run state derived from the event stream — kept pure so it can be driven and

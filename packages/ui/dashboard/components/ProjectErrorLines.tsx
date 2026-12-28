@@ -1,4 +1,5 @@
 import { TriangleAlert } from 'lucide-react'
+import { Linked } from './Logins.js'
 import type { ProjectError } from '../../src/index.js'
 import { formatAge } from '../lib/format-date.js'
 
@@ -28,7 +29,7 @@ export function ProjectErrorLines({ errors: all }: { errors: ProjectError[] | un
               <span className="font-medium text-foreground">{error.title}</span>
               {since}
               {/* One sentence after the other: the headline may end one itself. */}
-              {error.message !== undefined && `${/[.!?:]$/.test(error.title + since) ? '' : '.'} ${error.message}`}
+              {error.message !== undefined && <Linked text={`${/[.!?:]$/.test(error.title + since) ? '' : '.'} ${error.message}`} />}
             </span>
           </p>
         )

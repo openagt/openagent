@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { makeWorld } from './harness.js'
 import { onProjects } from '../dashboard-rpc/projects.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
-import { onModuleAgents, onDocs } from '../dashboard-rpc/reads.js'
+import { onModuleAgents } from '../dashboard-rpc/reads.js'
 import { onPreferences, patchPreferences } from '../dashboard-rpc/preferences.js'
 
 // The projects & settings stories (README.md): registering a repo, what the sidebar then shows,
@@ -29,7 +29,7 @@ test('add a project: it is installed, registered, and readable like the sidebar 
     assert.equal(mine?.notes?.some(note => note.words === 'Not activated') ?? false, false)
 
     // The project's reads answer: an empty docs rail, an empty agent history.
-    assert.deepEqual(await rpc(onDocs)(project.id), [])
+    assert.deepEqual(await world.sessions(project.id, 'docs'), [])
     assert.deepEqual(await rpc(onModuleAgents)(project.id), [])
 
     // Adding the same repo again is a no-op that says where it is, not a duplicate.

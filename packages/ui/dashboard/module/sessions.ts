@@ -1,6 +1,6 @@
 // What the dashboard lends the pages of sessions (`@openagt/sessions`, the place `ui.sessions`), beside
-// what `index.ts` offers every module: parts the shell draws too, and the server's reads of a session,
-// which are still this package's. Nothing else should use them: what is here goes to
+// what `index.ts` offers every module: parts the shell draws too, and a session's row, which is still
+// this package's. Nothing else should use them: what is here goes to
 // `@openagt/sessions` as the shell stops using it (#3194).
 export type * from './session-pages.js'
 export { attentionKey, ProjectItemsLine, RunSetupSteps } from '../components/Attention.js'
@@ -30,7 +30,7 @@ export { formatClock, formatDateTimeShort, formatElapsed } from '../lib/format-d
 export { languageOf } from '../lib/highlight.js'
 export { askActivity, closePanes, paneSizes, paneSizesOwner, panesPage, setActivePane, setActivityShown, setPanelExpanded, setPanelShown, setPaneOpen, setPaneSizes, useActivePane, useActivityAsked, useActivityShown, useOpenPanes, usePanelExpanded, usePanelShown } from '../lib/panes.js'
 export { pinRun, useActiveProjectId } from '../lib/preferences.js'
-export { untilReached } from '../lib/rpc.js'
+export { heard, untilReached } from '../lib/rpc.js'
 export { useRunsPace } from '../lib/runs-changed.js'
 export { shortcut, shortcutKeys, useModHeld } from '../lib/shortcut.js'
 export type { OnStarted, StartedRun, StartPicks } from '../lib/started-from.js'
@@ -41,9 +41,7 @@ export { blocksShownElsewhere, renderFor, useMountedModules, withoutBlocks, type
 export { useNow } from '../lib/use-now.js'
 export { keysUntaken } from '../lib/use-route.js'
 export { useActiveAgents } from '../lib/use-working.js'
-export { onEvents, type EventChannel } from '../rpc/events.js'
 export { onProjects, sendOpenInApp } from '../rpc/projects.js'
-export { onAgent, onAgentBefore, onAgentsDoing, onCallDetail, onDocs, onKept, onProjectFiles, onRun, onRunCheckout, onSessionMenu, type SessionMenuFacts } from '../rpc/reads.js'
-export { actWords, agentErrors, byOpenAgent, foldScreenRows, formatRunEvent, isPerson, isPrompt, NO_WINDOW, pendingChoices, pickedIds, reachingBack, sessionInfo, whoWords, type AgentError, type CallDetail, type LogWindow, type SessionInfo } from '../../src/client.js'
-export type { ActiveAgent, AgentDoing, ProjectError, WorkspaceDoc } from '../../src/index.js'
+export { onRun } from '../rpc/reads.js'
+export type { ActiveAgent, ProjectError } from '../../src/index.js'
 export { SESSIONS_ID } from '../../src/project-address.js'

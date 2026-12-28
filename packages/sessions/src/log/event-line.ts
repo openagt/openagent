@@ -1,14 +1,12 @@
-import { pickedIds } from './events.js'
+import { pickedIds } from './open-choices.js'
 import { actWords } from './by-words.js'
 import type { ChoiceOption, RunEvent } from '@openagt/hooks'
 import type { DriverEvent, DriverRateLimit } from '@openagt/agent-driver'
 
-// The terminal surface for the agent's event stream: render one {@link RunEvent} as one
-// human-readable line. This is the CLI's counterpart to the dashboard's read-model
-// projections (run-view.ts) — a pure formatter over the same union, kept out of events.ts so
-// the event contract stays a plain data module (and browser-safe for the client bundle).
+// A session's event as one line of text, for the rows of its log that have no drawing of their own.
+// Node-free: the page shows it.
 
-/** Render a {@link RunEvent} as one human-readable line (terminal surface). */
+/** Render a {@link RunEvent} as one line a person reads. */
 export function formatRunEvent(event: RunEvent): string {
   switch (event.kind) {
     case 'session':

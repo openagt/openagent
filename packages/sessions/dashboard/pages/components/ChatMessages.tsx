@@ -2,13 +2,15 @@ import type { ChoiceRequest } from '@openagt/hooks'
 import type { By, GivenItem, KeptImage, QuestionAnswered } from '@openagt/agent-driver/browser'
 import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CalendarClock, Check, CircleX, Copy, PencilLine, TriangleAlert } from 'lucide-react'
-import { byOpenAgent, capitalized, cn, Code, DaemonDown, Dialog, formatClock, ImageTiles, InlineMarkdown, inPlace, Markdown, onKept, pathsIn, useFileNames, whoWords } from '@openagt/ui/module'
+import { Linked, capitalized, cn, Code, DaemonDown, Dialog, formatClock, ImageTiles, InlineMarkdown, inPlace, Markdown, pathsIn, useFileNames } from '@openagt/ui/module'
+import { byOpenAgent, whoWords } from '../../../src/log/by-words.js'
 import { useFileStore, useImageStore } from '../lib/box-attachments.js'
 import { isKeptFile, keptFileName } from '../lib/attachments.js'
 import type { Changed, ContextChange, LoadedEvent, SentPrompt } from '../lib/sent-context.js'
 import type { UiPromptCard, UiPromptCards } from '@openagt/hooks/ui'
 import { AskedQuestion } from './AskedQuestion.js'
 import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
+import { projectSessions } from '../../parts/server.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
 // (a press on the session, a Stop, an answer to a question), each a bubble on the right, and the
@@ -259,7 +261,7 @@ export function WaitingPrompt({ text, waiting, attachments }: { text: string; wa
           )}
         </div>
       </div>
-      {waiting.refused && <p role="alert" className="text-xs text-danger">{waiting.refused}</p>}
+      {waiting.refused && <p role="alert" className="text-xs text-danger"><Linked text={waiting.refused} /></p>}
     </div>
   )
 }
@@ -525,7 +527,7 @@ function Given({ item: { name, note, text, kept, items }, how }: { item: GivenIt
   return (
     <Listed line={line} folds={kept !== undefined}>
       {/* A file's words stand as in the file, by its name's extension; any other thing's are prose. */}
-      {text !== undefined && (/\.\w+$/.test(name) ? <SentWords text={text.trim()} /> : <div className="wrap-anywhere whitespace-pre-wrap">{text}</div>)}
+      {text !== undefined && (/\.\w+$/.test(name) ? <SentWords text={text.trim()} /> : <div className="wrap-anywhere whitespace-pre-wrap"><Linked text={text} /></div>)}
       {kept !== undefined && <KeptText name={name} kept={kept} />}
       {items !== undefined && (
         <ul className="flex flex-col gap-1 not-first:mt-2">
@@ -545,7 +547,7 @@ function KeptText({ name, kept }: { name: string; kept: string }) {
   useEffect(() => {
     if (projectId === undefined || agentId === undefined) return
     let gone = false
-    onKept(projectId, agentId, kept).then(
+    projectSessions.kept(projectId, { agentId, name: kept }).then(
       text => void (gone || setRead({ text })),
       () => void (gone || setRead('failed')),
     )
@@ -593,7 +595,7 @@ function SentPart({ label, name, note, children }: { label: string; name?: strin
 
 /** The words of a part, as they were sent. */
 function SentWords({ text }: { text: string }) {
-  return <pre className="font-mono break-words whitespace-pre-wrap">{text}</pre>
+  return <pre className="font-mono break-words whitespace-pre-wrap"><Linked text={text} /></pre>
 }
 
 /** The text the agent was sent, whole. */
@@ -701,7 +703,7 @@ function PromptCard({ card, projectId }: { card: UiPromptCard; projectId: string
           <EntryTitles entries={card.entries} projectId={projectId} />
         </div>
       )}
-      {card.note !== undefined && <div className="mt-0.5 text-xs whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">{card.note}</div>}
+      {card.note !== undefined && <div className="mt-0.5 text-xs whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]"><Linked text={card.note} /></div>}
     </div>
   )
 }

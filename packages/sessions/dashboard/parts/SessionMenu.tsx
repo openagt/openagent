@@ -18,8 +18,8 @@ import {
   useModuleHost,
   useOpenAgentDown,
   useSkeleton,
-  type SessionInfo,
 } from '@openagt/ui/module'
+import type { SessionInfo } from '../../src/log/facts.js'
 import { usePin } from './pinned-runs.js'
 import { describeSessionLink } from './session-link.js'
 import { projectSessions } from './server.js'

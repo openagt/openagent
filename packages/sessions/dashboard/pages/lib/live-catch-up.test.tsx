@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { STREAM_SILENT_MS } from '../../../../ui/dashboard/lib/rpc.js'
+import { SILENT_AT_MOST_MS } from '../../../src/events-address.js'
 import { forgetRemembered } from '../../../../ui/dashboard/lib/use-async.js'
 import { useLiveEvents } from './use-live-events.js'
 
@@ -55,9 +55,9 @@ test('a stream that went silent is taken for dropped and opened again: the repla
   expect(feed()).toBe('working live')
 
   // The daemon's "still there" keeps it open however long the run says nothing.
-  await wait(STREAM_SILENT_MS - 1_000)
+  await wait(SILENT_AT_MOST_MS - 1_000)
   first.more(': still\n\n')
-  await wait(STREAM_SILENT_MS - 1_000)
+  await wait(SILENT_AT_MOST_MS - 1_000)
   expect(fetched).toHaveBeenCalledTimes(1)
   expect(feed()).toBe('working live')
 
@@ -79,7 +79,7 @@ test('a stream asked for and never answered is asked for again', async () => {
     .mockResolvedValueOnce(answered.response)
   vi.stubGlobal('fetch', fetched)
   render(<Feed />)
-  await wait(STREAM_SILENT_MS - 1)
+  await wait(SILENT_AT_MOST_MS - 1)
   expect(fetched).toHaveBeenCalledTimes(1)
   await wait(1)
   expect(feed()).toBe(' lost')

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import {
+  Linked,
   CopyButton,
   Facts,
   Panel,
@@ -95,11 +96,11 @@ function AddedRepos({ repos }: { repos: string[] }) {
 
 /** What the project is: the person's words, else what its folder says (and where), else that nothing does. */
 function Description({ project, read, known, mayChange, writeHref, onWrite }: { project: ProjectSummary; read: ReadDescription | undefined; known: boolean; mayChange: boolean; /** Where its write press goes: Settings › Project, a link there. */ writeHref: string; onWrite: () => void }) {
-  if (project.description) return <p className="line-clamp-3 whitespace-pre-line text-muted-foreground" title={project.description}>{project.description}</p>
+  if (project.description) return <p className="line-clamp-3 whitespace-pre-line text-muted-foreground" title={project.description}><Linked text={project.description} /></p>
   if (read) {
     return (
       <p className="line-clamp-3 text-muted-foreground" title={`${read.text}\n\nRead from ${read.from}`}>
-        {read.text} <span className="text-xs whitespace-nowrap text-faint-foreground">from {read.from}</span>
+        <Linked text={read.text} /> <span className="text-xs whitespace-nowrap text-faint-foreground">from {read.from}</span>
       </p>
     )
   }

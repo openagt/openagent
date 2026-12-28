@@ -36,3 +36,8 @@ export function pendingChoices(events: readonly RunEvent[]): ChoiceRequest[] {
 export function runQuestion({ options, next, ...choice }: ChoiceRequest): RunQuestion {
   return { ...choice, options: [...options], ...(next !== undefined ? { next: next.map(asked => ({ ...asked, options: [...asked.options] })) } : {}) }
 }
+
+/** What a question was answered with, one id or the subset of a multi-select's, as a list of ids. */
+export function pickedIds(picked: string | readonly string[]): string[] {
+  return Array.isArray(picked) ? [...picked] : picked ? [picked as string] : []
+}
