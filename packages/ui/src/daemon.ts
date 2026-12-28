@@ -90,8 +90,7 @@ export type DaemonEnd = 'stopped' | 'restart'
 
 /**
  * The daemon body, run in the foreground by bare `openagent`. Serves the built dashboard bundle
- * (#405/#426): the SPA reads each run's files over an event stream, so the daemon just serves
- * the files and runs the project's hooks. Resolves on SIGINT/SIGTERM after tearing the dashboard
+ * (#405/#426) and answers what it asks, and runs the project's hooks. Resolves on SIGINT/SIGTERM after tearing the dashboard
  * down, or once an update built what it starts again into.
  */
 export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
@@ -109,8 +108,7 @@ export async function runDaemon(opts: RunDaemonOptions): Promise<DaemonEnd> {
   const { sessions } = opts
   // The folder `openagent` was typed in is made a project by the modules (`app.lifecycle`): the projects module's.
   const runtime = createProjectRuntime({ env, sessions, folderGiven: folder => hooks.folderGiven(folder) })
-  // The daemon serves the built dashboard bundle (#405/#426): the SPA reads each run's files over
-  // `GET /_rpc/events`, so there is no in-process event stream to feed here. The runtime's RPCs reach the browser through the
+  // The daemon serves the built dashboard bundle (#405/#426). The runtime's RPCs reach the browser through the
   // dashboard context the mount is wired with. A missing bundle (a broken install) surfaces as a
   // 503 from the server.
   const clientBundleDir = await resolveDashboardBundle()

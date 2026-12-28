@@ -40,6 +40,8 @@ export interface Demo {
   toAdd: string
   /** Call one of the dashboard's RPCs, as its page does. */
   call<T = unknown>(name: string, ...args: unknown[]): Promise<T>
+  /** Call function `name` of the server part of the package `pkg`, in `project` or, with null, in none: what it answers, or why the call was refused. */
+  callPart<T>(pkg: string, name: string, project: string | null, input: object): Promise<T | { ok: false; error: string }>
   /** Poll the project's runs until one is in one of `states`. */
   waitAgent(agentId: string, states: AgentStatus[], timeoutMs?: number): Promise<AgentMeta>
   /** Settles when the dashboard's process ends, by `stop()` or on its own: its exit code, or the signal that ended it. */
@@ -176,7 +178,6 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     return (text ? (JSON.parse(text) as { ret?: T }).ret : undefined) as T
   }
 
-  /** Call function `name` of the server part of the package `pkg`, in `project` or, with null, in none: what it answers, or why the call was refused. */
   async function callPart<T>(pkg: string, name: string, project: string | null, input: object): Promise<T | { ok: false; error: string }> {
     const called = await call<{ ok: true; output: T } | { ok: false; error: string }>(`${encodeURIComponent(pkg)}/${name}`, project, input)
     return called.ok ? called.output : called
@@ -260,6 +261,7 @@ export async function startDemo(options: DemoOptions = {}): Promise<Demo> {
     project,
     toAdd,
     call,
+    callPart,
     waitAgent,
     get exited() {
       return exited

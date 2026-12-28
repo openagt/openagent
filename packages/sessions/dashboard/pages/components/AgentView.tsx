@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChatNote, ChatPane, ChatParts, ImageFiles, isPrompt, IssueLinks, needState, NO_WINDOW, onRunCheckout, OpenChanges, runPrs, useLoaded, useMountedModules, useOptionsAt, useProjects, useWaiting, type AgentMeta, type LogWindow, type StartPicks } from '@openagt/ui/module'
+import { ChatNote, ChatPane, ChatParts, ImageFiles, IssueLinks, needState, OpenChanges, runPrs, useLoaded, useMountedModules, useOptionsAt, useProjects, useWaiting, type AgentMeta, type StartPicks } from '@openagt/ui/module'
+import { isPrompt, NO_WINDOW, type LogWindow } from '../../../src/log/log-window.js'
+import { pendingChoices } from '../../../src/log/open-choices.js'
 import { agentOf, cappedWindow, modelContextWindow, runState, useAgents } from '@openagt/sessions/parts'
 import { inFilesPane } from '../lib/file-edits.js'
 import { worksInFolder, type ContextPick, type RunEvent, type RunOptions } from '@openagt/hooks'
 import type { AgentCalls } from '@openagt/agent-driver/browser'
-import { agentOutcome, cardOutcome, isAgentActive, pendingChoices, shownStatus } from '../lib/live-state.js'
+import { agentOutcome, cardOutcome, isAgentActive, shownStatus } from '../lib/live-state.js'
 import { useAgentFeed } from '../lib/use-agent-feed.js'
 import { AgentActionBar } from './AgentActionBar.js'
 import type { ContextSet } from '../lib/use-context-set.js'
@@ -26,6 +28,7 @@ import { useOpenChanges } from './Panes.js'
 import { callSubagents } from '../lib/subagents.js'
 import { sentMessages } from '../lib/sent-messages.js'
 import { CallDetailsOf } from '../lib/call-details.js'
+import { projectSessions } from '../../parts/server.js'
 
 // One session's view, whether it is running or finished (#1026).
 //
@@ -71,7 +74,7 @@ export function AgentView({
   agentId: string
   /** The live channel's events for this agent — all there is while it runs. */
   events: RunEvent[]
-  /** Those events are the end of the run's log (`src/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
+  /** Those events are the end of the run's log (`src/log/log-window.ts`): where they start in it, and what is read of the lines before them. With none, they are the whole log. */
   before?: Pick<LogWindow, 'from' | 'turns' | 'earlier' | 'sent'> | undefined
   /** Read the batch of lines before the place `before` in the run's log: called as the reader nears the first row of the chat. */
   onOlder?: ((before: number) => void) | undefined
@@ -175,7 +178,7 @@ export function AgentView({
   // clean one had it removed when it finished. Its menu opens that folder. Read again as the run
   // starts or ends, and once its clean-up is done; not before the page knows which it is, as only an
   // ended run's is shown (a read then was asked again the moment the runs came in).
-  const ownCheckout = useLoaded<string | null>(live === null ? null : () => onRunCheckout(projectId, agentId), null, [projectId, agentId, live, card?.saving === true])
+  const ownCheckout = useLoaded<string | null>(live === null ? null : () => projectSessions.folder(projectId, { agentId }), null, [projectId, agentId, live, card?.saving === true])
   const hasWorktree = live === false && ownCheckout !== null
   // How the agent ended (#948), read once for the Resume offer below:
   // its events say it, and until they are read (or when they hold no ending) its card does, so

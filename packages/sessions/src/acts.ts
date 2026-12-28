@@ -1,9 +1,10 @@
 import { hostname } from 'node:os'
-import { byField, isRunId, type InboxLine } from '@openagt/agent-driver'
-import { personOf, worksInFolder, type RunOptions, type RunRef } from '@openagt/hooks'
+import { byField, type InboxLine } from '@openagt/agent-driver'
+import { personOf, worksInFolder, type RunOptions } from '@openagt/hooks'
 import type { RpcHost } from '@openagt/hooks/rpc'
-import { startedElsewhere, type LocalSessions } from './engine/host.js'
+import { startedElsewhere, type LocalSessions, type RunRef } from './engine/host.js'
 import { isPublishPick, pickedAct, takesBranch, type PublishPick } from './publish-levels.js'
+import { refOf } from './ref-of.js'
 import { isRunOptions } from './start.js'
 
 // What a person does to a session on its page: Stop it, say something to it, take that back or hurry
@@ -20,10 +21,10 @@ const UNKNOWN: Done = { ok: false, error: 'unknown session' }
 
 /** Do `act` to the session `agentId` of the call's project: done, or why not. */
 async function done(host: ActHost, agentId: string, act: (session: RunRef) => Promise<void>): Promise<Done> {
-  if (typeof agentId !== 'string' || !isRunId(agentId)) return UNKNOWN
-  const project = await host.project()
+  const ref = await refOf(host, agentId)
+  if (!ref) return UNKNOWN
   try {
-    await act({ id: agentId, ...(project ? { project } : {}) })
+    await act(ref)
     return { ok: true }
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) }

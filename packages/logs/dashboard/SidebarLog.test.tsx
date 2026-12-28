@@ -5,9 +5,8 @@ import type { ReadState, SessionsAt, WaitingItem } from '@openagt/ui/module'
 import type { ListedSession, SessionRow } from './sessions.js'
 
 // The sidebar's list of sessions, given the sessions it read and where the person is. What the shell asks the daemon is faked at its own calls.
-const onAgent = vi.hoisted(() => vi.fn((_projectId: string, _agentId: string) => Promise.resolve([])))
-const onSessionMenu = vi.hoisted(() => vi.fn(async (_projectId: string, _agentId: string) => ({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
-vi.mock('../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onAgent, onSessionMenu }))
+const log = vi.hoisted(() => vi.fn((_projectId: string, _of: { agentId: string }) => Promise.resolve([])))
+const menuFacts = vi.hoisted(() => vi.fn(async (_projectId: string, _of: { agentId: string }) => ({ session: { workspace: '/w', sessionId: 'abc', sessionLink: 'https://claude.ai/code/abc' }, resumeCommand: 'claude --resume abc', ownFolder: true })))
 const onPerson = vi.hoisted(() => vi.fn(async () => ({ name: 'Ada Lovelace' }) as { name: string; email?: string; avatar?: string }))
 vi.mock('../../ui/dashboard/rpc/person.js', async original => ({ ...(await original<object>()), onPerson }))
 // The person's preferences: the order of the list, what a row shows, the pins.
@@ -19,7 +18,7 @@ vi.mock('../../ui/dashboard/lib/preferences.js', async original => ({ ...(await 
 const LOGO = '<svg viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>'
 const namesRuns = vi.hoisted(() => ({ current: true }))
 const removeSession = vi.hoisted(() => vi.fn(async () => ({ ok: true as const })))
-vi.mock('../../sessions/dashboard/parts/server.js', () => ({ projectSessions: { remove: removeSession }, sessionsServer: {
+vi.mock('../../sessions/dashboard/parts/server.js', () => ({ projectSessions: { remove: removeSession, log, menuFacts }, sessionsServer: {
   agents: async () => [
     { id: 'claude-code', label: 'Claude Code', logo: LOGO, models: { models: [{ id: 'opus', name: 'Opus 5.5' }] } },
     { id: 'codex', label: 'Codex', logo: LOGO, models: { models: [] } },
@@ -589,36 +588,36 @@ describe('the rows by project (#1513)', () => {
 
 describe('a log read ahead', () => {
   afterEach(() => {
-    onAgent.mockClear()
+    log.mockClear()
     forgetRemembered()
   })
 
   test('the pointer reaching an ended agent\'s row reads its log before any click, once', () => {
     render(<List projectId="p1" scope="p1" agents={[agent({ status: 'done' })]} selectedAgentId={null} />)
     const row = screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!
-    expect(onAgent).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalled()
     fireEvent.pointerEnter(row)
     fireEvent.pointerEnter(row)
-    expect(onAgent.mock.calls).toEqual([['p1', 'run-1']])
+    expect(log.mock.calls).toEqual([['p1', { agentId: 'run-1' }]])
   })
 
   test('the keyboard reaching the row reads it too', () => {
     render(<List projectId="p1" scope="p1" agents={[agent({ status: 'failed' })]} selectedAgentId={null} />)
     fireEvent.focus(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
-    expect(onAgent.mock.calls).toEqual([['p1', 'run-1']])
+    expect(log.mock.calls).toEqual([['p1', { agentId: 'run-1' }]])
   })
 
   test('a working agent\'s row reads nothing: its page shows the live feed, not a saved log', () => {
     render(<List projectId="p1" scope="p1" agents={[agent()]} selectedAgentId={null} />)
     fireEvent.pointerEnter(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
-    expect(onAgent).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalled()
   })
 
   test('with every project shown, a row reads the log in its own project', () => {
     const recent = { projectId: 'p2', projectName: 'other', agent: agent({ status: 'done' }) }
     render(<List recentAgents={[recent]} selectedAgentId={null} />)
     fireEvent.pointerEnter(screen.getByText("replace 'Hello, world!' with 'Welcome!'").closest('a')!)
-    expect(onAgent.mock.calls).toEqual([['p2', 'run-1']])
+    expect(log.mock.calls).toEqual([['p2', { agentId: 'run-1' }]])
   })
 })
 
@@ -745,7 +744,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
     render(rail({ onOpen }))
     fireEvent.click(dots('Cart'))
     await screen.findByText('Copy resume command')
-    expect(onSessionMenu).toHaveBeenCalledWith('p1', 'a')
+    expect(menuFacts).toHaveBeenCalledWith('p1', { agentId: 'a' })
     expect(items()).toEqual(['Pin', 'Copy link', "Open session's folder", 'Open in editor', 'Open session (abc)', 'Copy resume commandabc', 'Delete session…'])
     expect(dots('Cart').getAttribute('aria-expanded')).toBe('true')
     expect(dots('Login').getAttribute('aria-expanded')).toBe('false')
@@ -811,8 +810,8 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
   })
 
   test('the menu holds its shape until what it says of the session is read, then has every item at once', async () => {
-    let answer: (facts: Awaited<ReturnType<typeof onSessionMenu>>) => void = () => {}
-    onSessionMenu.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
+    let answer: (facts: Awaited<ReturnType<typeof menuFacts>>) => void = () => {}
+    menuFacts.mockReturnValueOnce(new Promise(resolve => (answer = resolve)))
     render(rail())
     fireEvent.contextMenu(screen.getByRole('link', { name: /^Cart/ }))
     const menu = await screen.findByRole('menu')
@@ -824,7 +823,7 @@ describe("a session's menu on its row, and its pin (#2997)", () => {
   })
 
   test('when that cannot be read, the menu says so, promises neither folder, and a press reads it again', async () => {
-    onSessionMenu.mockRejectedValueOnce(new Error('no answer'))
+    menuFacts.mockRejectedValueOnce(new Error('no answer'))
     render(rail())
     fireEvent.contextMenu(screen.getByRole('link', { name: /^Cart/ }))
     const again = await screen.findByText('Could not read the rest. Try again')

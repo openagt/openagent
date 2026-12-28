@@ -2,6 +2,11 @@ import { act, read, type RpcComputerHost, type RpcHost } from '@openagt/hooks/rp
 import { callerEnv, sessionsHome, NAME_RUNS, ROOM_AGAIN_PROMPT, type ProfileOptions, type RunOptions } from '@openagt/hooks'
 import { deleteSession, messageSession, sendMessageNow, stopSession, stopSessionTask, withdrawMessage, type Done, type SessionMessage } from './acts.js'
 import { sessionsHere } from './engine/here.js'
+import { readDocs, type WorkspaceDoc } from './docs.js'
+import type { AgentDoing } from './log/doing.js'
+import type { CallDetail, LogWindow } from './log/log-window.js'
+import { doingNow, logBatch, logEnd, menuFactsOf, printedBy, textKept, workFolder, type SessionMenuFacts } from './log/reads.js'
+import { projectFiles } from './project-files.js'
 import { profileStart, projectRemote, startCheck as startCheckHere, startPlace, startSession, type ProjectRemote, type SessionStart, type SessionStarted, type StartPlace } from './start.js'
 import type { PublishPick } from './publish-levels.js'
 import { defaultFirst } from './profile-agent.js'
@@ -23,15 +28,16 @@ import { agentStates, installAgent, type AgentState } from './setup.js'
 import { updatesHere, type AgentUpdate, type AgentUpdateResult } from './updates.js'
 
 // sessions' server part (`@openagt/hooks/rpc`). In a project, or in the sessions with none: what its
-// pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), and whether one was
-// stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
+// pages do to a session (start, message, stop, delete: `start.ts`, `acts.ts`), what they read of one
+// (its log, its folder, what it is doing: `log/reads.ts`; its log as it is written is a stream of its
+// own, `events-route.ts`), and whether one was stopped by its usage limit. In no project, since what it reads is this computer's: the coding agents
 // with their models, the accounts each agent's runs take (what the command's reads answer: the accounts
 // card changes them through the command, as an agent does), how full the account is against its
 // boundary, what each agent needs to run here, and its newer versions; the images a message box keeps
 // for its message; what sessions left running here, and a disk almost full (#2608).
 
 export type { Done, ProjectRemote, SessionMessage, SessionStart, SessionStarted, StartPlace }
-export type { AgentDefaults, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, LimitStop, LeftRead, LeftRun, LowDisk }
+export type { AgentDefaults, AgentDoing, AgentModels, AgentState, AgentUpdate, AgentUpdateResult, CallDetail, LimitStop, LeftRead, LeftRun, LogWindow, LowDisk, SessionMenuFacts, WorkspaceDoc }
 
 /** A coding agent, as every page that shows or offers one names it: what it says of itself, and its models, or why it lists none. */
 export interface AgentOffered {
@@ -171,6 +177,35 @@ export const stopTask = act((host: RpcHost, input: { agentId: string; task: stri
 
 /** Delete a session that is not working, its record and its checkout with it: `remove`. */
 export const remove = act((host: RpcHost, input: { agentId: string }): Promise<Done> => deleteSession(sessionsHere(), host, input.agentId))
+
+/** The end of a session's log, as its page opens on it: `log`. */
+export const log = read((host: RpcHost, input: { agentId: string }): Promise<LogWindow> => logEnd(sessionsHere(), host, input.agentId))
+
+/** The batch of a session's log before the place `before` in it, as its page is scrolled up: `logBefore`. */
+export const logBefore = read((host: RpcHost, input: { agentId: string; before: number; upTo?: number }): Promise<LogWindow> => logBatch(sessionsHere(), host, input))
+
+/** What one call of a session printed, read as its row is opened: `callDetail`. */
+export const callDetail = read((host: RpcHost, input: { agentId: string; callId: string }): Promise<CallDetail> => printedBy(sessionsHere(), host, input))
+
+/** A text a session's log only names (a skill's SKILL.md), as it was for the session: `kept`. */
+export const kept = read((host: RpcHost, input: { agentId: string; name: string }): Promise<string | null> => textKept(sessionsHere(), host, input))
+
+/** What each of these sessions is doing now, by id: `doing`. */
+export const doing = read((host: RpcHost, input: { agentIds: string[] }): Promise<Record<string, AgentDoing>> => doingNow(sessionsHere(), host, input.agentIds))
+
+/** What a session's menu says of it beyond its row in a list: `menuFacts`. */
+export const menuFacts = read((host: RpcHost, input: { agentId: string }): Promise<SessionMenuFacts | null> => menuFactsOf(sessionsHere(), host, input.agentId))
+
+/** The folder a session's work is in while it is there, or null: `folder`. */
+export const folder = read(async (host: RpcHost, input: { agentId: string }): Promise<string | null> => (await workFolder(sessionsHere(), host, input.agentId)) ?? null)
+
+/** The plan and backlog documents at the root of the project: `docs`. */
+export const docs = read((host: RpcHost, _input: object): Promise<WorkspaceDoc[]> => readDocs(host.root))
+
+/** The files a message box's `#` offers: those git sees where the session `agentId` works, or in the project with none: `files`. */
+export const files = read(async (host: RpcHost, input: { agentId?: string }): Promise<string[]> =>
+  projectFiles((input.agentId !== undefined ? await workFolder(sessionsHere(), host, input.agentId) : undefined) ?? host.root),
+)
 
 /** Whether the run `agentId` of the project was stopped by its coding agent's usage limit, when the limit resets, and the account with room now: `limitStop`. */
 export const limitStop = read(async (host: RpcHost, input: { agentId: string }): Promise<LimitStop | null> => {

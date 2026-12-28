@@ -5,8 +5,8 @@ import { fakeHost, renderWithHost, SessionsContext } from '@openagt/ui/module/te
 import { SAMPLE_CALLS } from '../../ui/dashboard/test-utils.js'
 
 const onOverview = vi.hoisted(() => vi.fn(async (): Promise<unknown> => ({ active: [], recent: [] })))
-vi.mock('../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onOverview, onAgentsDoing: async () => ({}) }))
-vi.mock('./parts/server.js', () => ({ sessionsServer: { naming: async () => true, agents: async () => [] } }))
+vi.mock('../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onOverview }))
+vi.mock('./parts/server.js', () => ({ projectSessions: { doing: async () => ({}) }, sessionsServer: { naming: async () => true, agents: async () => [] } }))
 const { AtWork, AtWorkPanel } = await import('./AtWork.js')
 
 // The Overview's At work card (#1139), which replaced Working now — since trimmed to the sessions

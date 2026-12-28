@@ -4,7 +4,6 @@ import { readdir } from 'node:fs/promises'
 import { Readable } from 'node:stream'
 import { filesDir, keepFile } from '@openagt/agent-driver'
 import { makeWorld, waitFor } from './harness.js'
-import { onAgent } from '../dashboard-rpc/reads.js'
 
 // A file of any kind dropped into the box (README.md): the page sends its bytes to sessions'
 // route (`composer.attachments`), which keeps it on this computer under its hash and its own name, and a
@@ -26,7 +25,7 @@ test('a PDF goes with the start and a Zip with a message to the ended run, and t
     assert.deepEqual((await world.hostCalls()).at(-1), { call: 'start', id: agentId, prompt: 'Read the spec', model: 'opus', publish: 'commit', files: [spec.name] })
     await world.waitAgent(project, agentId, 'done')
     await world.waitRetired(project, agentId)
-    const starts = async () => (await rpc(onAgent)(project.id, agentId)).events.flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.files]] : []))
+    const starts = async () => (await world.log(project, agentId)).flatMap(e => (e.kind === 'driver' && e.event.type === 'start' ? [[e.event.prompt, e.event.files]] : []))
     assert.deepEqual(await starts(), [['Read the spec', [spec.name]]], 'the record names the file with its prompt, apart from it')
 
     assert.deepEqual(await world.sessions(project.id, 'message', { agentId, text: 'And these logs?', files: [logs.name] }), { ok: true })

@@ -5,7 +5,7 @@ import { mkdtemp, writeFile, rm, mkdir, readdir, realpath } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createHooks, type AppContext, OPENAGENT_DIR } from '@openagt/hooks'
-import { fakeSessions } from './test-sessions.js'
+import { noSessions } from './test-sessions.js'
 import type { Sessions } from './sessions.js'
 import { runDaemon, type DaemonState, type RunDaemonOptions } from './daemon.js'
 import { handDownTestDistribution } from './test-distribution.js'
@@ -27,7 +27,7 @@ async function startDaemon(opts: Omit<RunDaemonOptions, 'sessions'> & { sessions
     report = resolvePromise
     fail = rejectPromise
   })
-  const done = runDaemon({ sessions: fakeSessions(), hooks: createHooks([]), ...opts, onListening: state => report(state) })
+  const done = runDaemon({ sessions: noSessions, hooks: createHooks([]), ...opts, onListening: state => report(state) })
   // runDaemon only settles on shutdown, so it is never awaited here. Settling *before* it binds
   // means it failed to come up: forward that, or `listening` would hang the test forever.
   void done.then(

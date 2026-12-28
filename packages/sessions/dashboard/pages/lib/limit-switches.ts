@@ -1,5 +1,5 @@
 import { limitGoOn, limitWindowWords, switchedOf, type RunEvent } from '@openagt/hooks'
-import { isPrompt } from '@openagt/ui/module'
+import { isPrompt } from '../../../src/log/log-window.js'
 import type { RowWords } from './row-words.js'
 
 // A turn its account's usage limit stopped, where OpenAgent went on at once on another account of

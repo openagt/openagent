@@ -10,8 +10,7 @@ import type { DashboardContext } from '../dashboard-rpc/context.js'
 import { RPC_HANDLERS } from '../dashboard-rpc/index.js'
 import { testDashboardContext } from '../dashboard-rpc/test-context.js'
 
-// F3: the dashboard's transport is `POST /_rpc/<name>` and `GET /_rpc/events`, where it used to be
-// Telefunc. The CSRF and rebound-Host guards are covered in server.test.ts, which exercises them
+// F3: the dashboard's calls are `POST /_rpc/<name>`, where they used to be Telefunc. The CSRF and rebound-Host guards are covered in server.test.ts, which exercises them
 // through the whole dashboard; these pin the dispatch itself.
 
 /** A server carrying just the mount, so a test can call it over real HTTP; `seen` is shown each request as it comes. */
@@ -206,21 +205,6 @@ test('a request outside the RPC prefix is declined, so the static handler gets i
   try {
     const res = await fetch(`${server.url}/assets/app.js`)
     assert.equal(res.status, 404) // the test server's own fallback, i.e. the mount said "not mine"
-  } finally {
-    await server.close()
-  }
-})
-
-test('the event stream ends cleanly when there is nothing to stream', async () => {
-  // An unknown project: the response ends rather than erroring, which is what the client reads as
-  // "done" instead of "lost" — the distinction that lets a dead daemon look different from a
-  // quiet agent (#948).
-  const server = await mounted()
-  try {
-    const res = await fetch(`${server.url}/_rpc/events?projectId=no-such-project`)
-    assert.equal(res.status, 200)
-    assert.match(res.headers.get('content-type') ?? '', /text\/event-stream/)
-    assert.equal(await res.text(), '')
   } finally {
     await server.close()
   }

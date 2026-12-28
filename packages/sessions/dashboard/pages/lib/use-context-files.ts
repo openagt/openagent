@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { onProjectFiles, SESSIONS_ID, usePolled } from '@openagt/ui/module'
+import { SESSIONS_ID, usePolled } from '@openagt/ui/module'
 import { useContextSet, type ContextSet } from './use-context-set.js'
+import { projectSessions } from '../../parts/server.js'
 
 /** Stable, so `files` keeps one identity while there are none. */
 const NO_FILES: string[] = []
@@ -24,7 +25,7 @@ export function useContextFiles(projectId: string, agentId: string | null, asked
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, agentId, asked])
   const { value: files } = usePolled<string[]>(
-    projectId !== SESSIONS_ID ? () => onProjectFiles(projectId, agentId ?? undefined) : null,
+    projectId !== SESSIONS_ID ? () => projectSessions.files(projectId, agentId !== null ? { agentId } : {}) : null,
     NO_FILES,
     10_000,
     [projectId, agentId],

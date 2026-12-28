@@ -4,7 +4,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { StartPlace } from '@openagt/sessions/server'
 import { makeWorld, waitFor, release, git } from './harness.js'
-import { onAgent, onModuleAgents, onActivity, onRun, onRunCheckout } from '../dashboard-rpc/reads.js'
+import { onModuleAgents, onActivity, onRun } from '../dashboard-rpc/reads.js'
 import { callModule } from '../dashboard-rpc/module-calls.js'
 
 // The run lifecycle stories (README.md): what a user sees between clicking Start and reading the
@@ -54,7 +54,7 @@ test("start a run, watch it live, and read the recorded row when it ends", async
     // The run's tool kept the checkout, its work not merged yet (#2416), and published nothing: a
     // message sent to the run later goes on there, and the branch is on this machine only.
     await world.waitRecorded(project, agentId)
-    const kept = await rpc(onRunCheckout)(project.id, agentId)
+    const kept = await world.folder(project, agentId)
     assert.ok(kept, 'the checkout stays with the work the run committed')
     assert.ok((await git(project.cwd, 'branch', '--list', `agent-${agentId}`)).includes(`agent-${agentId}`), 'the run\'s branch is still here')
     assert.equal((await git(project.cwd, 'ls-remote', '--heads', 'origin')).includes(`agent-${agentId}`), false, 'and not on origin')
@@ -69,7 +69,7 @@ test("start a run, watch it live, and read the recorded row when it ends", async
 
     // The recorded run replays the story the live tail told, and the cross-project surfaces list it.
     const replay = await waitFor(async () => {
-      const { events } = await rpc(onAgent)(project.id, agentId)
+      const events = await world.log(project, agentId)
       return events.some(e => e.kind === 'end') ? events : undefined
     }, 'the recorded replay to carry the whole diary')
     assert.ok(replay.some(e => e.kind === 'driver' && e.event.type === 'text'))
@@ -109,7 +109,7 @@ test('two runs at once, each in its own checkout (#736)', async () => {
     // worktrees dir — the user's checkout is neither.
     const agents = await rpc(onModuleAgents)(project.id)
     assert.equal(agents.filter(r => [runA, runB].includes(r.id) && r.status === 'running').length, 2)
-    const [wtA, wtB] = [await rpc(onRunCheckout)(project.id, runA), await rpc(onRunCheckout)(project.id, runB)]
+    const [wtA, wtB] = [await world.folder(project, runA), await world.folder(project, runB)]
     assert.ok(wtA && wtB, 'each run reports a checkout of its own')
     assert.notEqual(wtA, wtB)
     assert.notEqual(wtA, project.cwd)
@@ -137,7 +137,7 @@ test("the Changes and Files panes find a run's work: in its checkout while it wo
     }
     const agentId = await world.startAgent(project, 'hold: commit the work')
     await world.waitAgent(project, agentId, 'running')
-    const checkout = await rpc(onRunCheckout)(project.id, agentId)
+    const checkout = await world.folder(project, agentId)
     assert.ok(checkout, 'the run works in a checkout of its own')
 
     // Working: a file it wrote and has not committed is read where it is, in its checkout.

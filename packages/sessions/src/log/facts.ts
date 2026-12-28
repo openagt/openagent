@@ -1,9 +1,7 @@
 import type { RunEvent } from '@openagt/hooks'
 
-// Derived agent state for the dashboard's overview cards (#431): the errors a run hit and the
-// live session link — each a pure projection of the same RunEvent stream the log renders,
-// so the live dashboard and a past-agent replay show the identical summary. Kept here (not in the
-// dashboard) so it is unit-tested against the real event shapes.
+// What a session's log says of it beside its rows (#431): the errors it hit, and its agent session.
+// Read off the events alone, so a session that works and one that ended say the same.
 
 /** One error of a run: one the agent reported through an `error` block (#1500), or one its tool wrote in the diary. */
 export interface AgentError {

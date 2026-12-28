@@ -1,7 +1,8 @@
 import type { By } from '@openagt/agent-driver/browser'
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleStop } from 'lucide-react'
-import { actWords, formatClock, formatElapsed, Tooltip, TooltipContent, TooltipTrigger, useNow } from '@openagt/ui/module'
+import { formatClock, formatElapsed, Tooltip, TooltipContent, TooltipTrigger, useNow } from '@openagt/ui/module'
+import { actWords } from '../../../src/log/by-words.js'
 import type { RowWords } from '../lib/row-words.js'
 import { OpenChevron } from './ToolCalls.js'
 

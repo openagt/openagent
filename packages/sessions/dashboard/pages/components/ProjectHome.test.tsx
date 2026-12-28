@@ -4,8 +4,8 @@ import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 
 // The project has a document, and the page must still show none: the documents are the side
 // panel's "Docs" tab. The read is stubbed to prove the page does not even ask for them.
-const onDocs = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/reads.js', () => ({ onDocs }))
+const docs = vi.hoisted(() => vi.fn())
+vi.mock('../../parts/server.js', () => ({ projectSessions: { docs } }))
 
 // The sections are tested on their own; here they are stand-ins.
 vi.mock('./NewSessionBar.js', () => ({ NewSessionBar: () => <h1>New agent session</h1> }))
@@ -42,7 +42,7 @@ const middle = () => screen.getByTestId('home-middle')
 const classes = (el: Element) => el.className.split(' ')
 
 beforeEach(() => {
-  onDocs.mockReset().mockResolvedValue([{ name: 'PLAN.md', content: '# the plan' }])
+  docs.mockReset().mockResolvedValue([{ name: 'PLAN.md', content: '# the plan' }])
   says.errors = true
   says.items = true
   screenSize.phone = false
@@ -70,7 +70,7 @@ describe('ProjectHome', () => {
     expect(screen.queryByRole('region', { name: 'Docs' })).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Docs' })).toBeNull()
     expect(screen.queryByText('PLAN.md')).toBeNull()
-    expect(onDocs).not.toHaveBeenCalled()
+    expect(docs).not.toHaveBeenCalled()
   })
 
   test('the question names the project by its name, by its id until the name is read; with no project it asks what to work on', () => {

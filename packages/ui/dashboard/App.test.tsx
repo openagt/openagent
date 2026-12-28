@@ -29,7 +29,6 @@ vi.mock('./lib/rpc.js', () => ({
     const answer = answers.get(name)
     return answer ? answer(...args) : null
   },
-  openEvents: () => new Promise(() => {}),
   heard: () => {},
   heardSoFar: () => 0,
   knowModuleReads: () => {},
@@ -217,8 +216,6 @@ function answerShell(brought: unknown[]): void {
   answers.set('onWaiting', () => ({ items: [], whole: [] }))
   haveRuns()
   answers.set('onOverview', () => ({ active: [] }))
-  // A project's Overview reads its files, for its box's `#`.
-  answers.set('onProjectFiles', () => [])
   // The Overview draws its cards once the person's layout is read.
   answers.set('onPreferences', () => ({}))
 }
@@ -267,7 +264,6 @@ describe('a session deleted from its page', () => {
     const id = '2026-12-03T23-10-00-000Z'
     answerShell([])
     answers.set('onAgentChanges', () => [])
-    answers.set('onDocs', () => [])
     haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', intent: 'add a footer' }] })
     // As git-branches says it for a few seconds after the run is gone: what it left, still waiting.
     answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'git-branches', scope: 'run', run: id, words: 'Needs push', title: 'add a footer' }], whole: [PROJECT.id] }))
@@ -286,7 +282,6 @@ describe('a pinned session deleted from its page', () => {
     let pinned = true
     answerShell([])
     answers.set('onAgentChanges', () => [])
-    answers.set('onDocs', () => [])
     haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-12-03T23:10:00.000Z', updatedAt: '2026-12-03T23:12:00.000Z', title: 'Add a footer' }] })
     answers.set('onPreferences', () => (pinned ? { pinnedRuns: [id] } : {}))
     sessionPage = ({ projectId, agentId, onDeleted }) => <button onClick={() => ((pinned = false), onDeleted(projectId, agentId!))}>delete it</button>
@@ -326,7 +321,6 @@ describe('a session a message or an answer goes on with, sent from its page', ()
       const asks = { items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: id, id: `${id}:q1`, words: 'Needs answer', title: 'Pick a name', mark: 'question' }], whole: [PROJECT.id] }
       answerShell([])
       answers.set('onAgentChanges', () => [])
-      answers.set('onDocs', () => [])
       haveRuns({ [PROJECT.id]: [{ id, status: 'waiting', startedAt: '2026-12-13T10:00:00.000Z', updatedAt: '2026-12-13T10:02:00.000Z', intent: 'pick a name' }] })
       answers.set('onWaiting', () => asks)
       // The session's page, as it tells the shell once the question's card took the answer.
@@ -706,9 +700,7 @@ describe('a first visit, the projects not read yet', () => {
     forgetRemembered()
     answerShell([])
     // A session's page reads its files and its changes.
-    answers.set('onProjectFiles', () => [])
     answers.set('onAgentChanges', () => [])
-    answers.set('onDocs', () => [])
     let answer = () => {}
     answers.set('onProjects', () => new Promise(resolve => (answer = () => resolve([PROJECT]))))
     return () => act(answer)
@@ -784,8 +776,6 @@ describe('module cards on the Overview (#1818)', () => {
     answers.set('onDashboard', () => null)
     // Landing on a started run renders its page, whose changes card reads a list.
     answers.set('onAgentChanges', () => [])
-    answers.set('onDocs', () => [])
-    answers.set('onProjectFiles', () => [])
   }
 
   test("a package's card is drawn on the Overview, given the projects that have the package, inside its host", async () => {
@@ -1047,8 +1037,6 @@ describe('the project select (#1513)', () => {
       },
     ])
     answers.set('onProjects', () => [PROJECT, OTHER])
-    answers.set('onDocs', () => [])
-    answers.set('onProjectFiles', () => [])
     answers.set('onAgentChanges', () => [])
     answers.set('onWaiting', () => ({
       items: [
@@ -1623,8 +1611,6 @@ describe('a session continued from its box', () => {
       return <p>Session {agentId}</p>
     }
     answerShell([])
-    answers.set('onDocs', () => [])
-    answers.set('onProjectFiles', () => [])
     answers.set('onAgentChanges', () => [])
     haveRuns({
       [PROJECT.id]: [
@@ -1661,8 +1647,6 @@ describe('the shell on a phone', () => {
     try {
       answerShell([])
       // What the launcher's own page reads.
-      answers.set('onDocs', () => [])
-      answers.set('onProjectFiles', () => [])
       render(<App />)
       const open = await screen.findByRole('button', { name: 'More' })
       // The top bar's word and the bar of pages' press, not the sidebar's row: the sidebar is closed.
@@ -1740,8 +1724,6 @@ describe('the shell on a phone', () => {
       answerShell([{ package: '@acme/waiting', url: moduleModule('__phoneWaiting', { place: 'overview.card', id: 'waiting', label: 'Waiting', needsYou: true, View: WaitingCard }), projects: [PROJECT.id] }])
       answers.set('onDashboard', () => null)
       answers.set('onAgentChanges', () => [])
-      answers.set('onDocs', () => [])
-      answers.set('onProjectFiles', () => [])
       haveRuns({ [PROJECT.id]: [{ id, status: 'done', startedAt: '2026-11-14T23:05:03.506Z', updatedAt: '2026-11-14T23:06:00.000Z', intent: 'pick a name' }] })
       answers.set('onWaiting', () => ({ items: [{ kind: 'waiting', projectId: PROJECT.id, projectName: 'app', module: 'ask', scope: 'run', run: id, words: 'Needs answer', title: 'Pick a name' }], whole: [PROJECT.id] }))
 

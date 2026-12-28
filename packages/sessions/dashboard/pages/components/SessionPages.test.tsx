@@ -8,7 +8,6 @@ import { NO_RUN_STARTED } from '../../../../ui/dashboard/lib/started-from.js'
 const answers = vi.hoisted(() => new Map<string, (...args: unknown[]) => unknown>())
 vi.mock('../../../../ui/dashboard/lib/rpc.js', () => ({
   rpc: (name: string) => async (...args: unknown[]) => answers.get(name)?.(...args) ?? null,
-  openEvents: () => new Promise(() => {}),
   heard: () => {},
   heardSoFar: () => 0,
   knowModuleReads: () => {},
@@ -52,7 +51,7 @@ const started = (id: string) => ({ ...NO_RUN_STARTED, tick: 1, id, projectId: PR
 
 beforeEach(() => {
   answers.clear()
-  for (const list of ['onDocs', 'onProjectFiles', 'onProjects']) answers.set(list, () => [])
+  for (const list of ['docs', 'files']) answers.set(`${SESSIONS}/${list}`, () => ({ ok: true, output: [] }))
   answers.set('onProjects', () => [PROJECT])
   answers.set(`${SESSIONS}/agents`, () => ({ ok: true, output: [] }))
   answers.set(`${SESSIONS}/naming`, () => ({ ok: true, output: true }))

@@ -1,10 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { ArrowLeft, Bot, FileText, Maximize2, Minimize2, PanelRight, Plus, X } from 'lucide-react'
 import type { Layout } from 'react-resizable-panels'
-import { Button, closePanes, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, isMobileScreen, KeyCaps, ModuleSlot, onDocs, PaneHeaderContext, paneSizes, paneSizesOwner, panesPage, pressed, SESSIONS_ID, setActivePane, setPanelExpanded, setPanelShown, setPaneOpen, setPaneSizes, shortcutKeys, Tooltip, TooltipContent, TooltipTrigger, useActivePane, useIsMobile, useMountedModules, useNarrow, useOpenPanes, usePanelExpanded, usePanelShown, usePolled, type MountedView, type ShortcutId, type UiContext, type UiPaneProps, type WorkspaceDoc } from '@openagt/ui/module'
+import { Button, closePanes, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, isMobileScreen, KeyCaps, ModuleSlot, PaneHeaderContext, paneSizes, paneSizesOwner, panesPage, pressed, SESSIONS_ID, setActivePane, setPanelExpanded, setPanelShown, setPaneOpen, setPaneSizes, shortcutKeys, Tooltip, TooltipContent, TooltipTrigger, useActivePane, useIsMobile, useMountedModules, useNarrow, useOpenPanes, usePanelExpanded, usePanelShown, usePolled, type MountedView, type ShortcutId, type UiContext, type UiPaneProps } from '@openagt/ui/module'
+import type { WorkspaceDoc } from '../../../src/docs.js'
 import { DocsPanel } from './DocsPanel.js'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './ui/resizable.js'
 import { useRevealedChange, useRevealedFile, useRevealedScreen, useRevealedSubagent, type RevealedChange, type RevealedFile } from '../lib/reveal.js'
+import { projectSessions } from '../../parts/server.js'
 
 // The side panel beside the chat, as Claude Code on the web has it: tabs at its top, one per thing
 // it shows (what the installed modules add: Changes, Files, the Browser; the project's surfaced
@@ -155,7 +157,7 @@ export function PanesProvider({
   // offers it (#1146). Remembered per project: a project seen before says whether it has
   // documents from the first frame.
   const { value: docs, state: docsState } = usePolled<WorkspaceDoc[]>(
-    shown ? () => onDocs(shown) : null,
+    shown ? () => projectSessions.docs(shown, {}) : null,
     [],
     4000,
     [shown],

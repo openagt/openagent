@@ -2,12 +2,12 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { SESSIONS_ID } from '../../../../ui/src/project-address.js'
 
-const onProjectFiles = vi.hoisted(() => vi.fn(async (projectId: string, agentId?: string) => [`${projectId}/${agentId ?? 'checkout'}.md`]))
-vi.mock('../../../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onProjectFiles }))
+const files = vi.hoisted(() => vi.fn(async (projectId: string, { agentId }: { agentId?: string }) => [`${projectId}/${agentId ?? 'checkout'}.md`]))
+vi.mock('../../parts/server.js', () => ({ projectSessions: { files } }))
 
 const { useContextFiles } = await import('./use-context-files.js')
 
-beforeEach(() => onProjectFiles.mockClear())
+beforeEach(() => void files.mockClear())
 
 const shown = (first: { projectId: string; agentId: string | null; asked?: number }) =>
   renderHook(({ projectId, agentId, asked }: { projectId: string; agentId: string | null; asked?: number }) => useContextFiles(projectId, agentId, asked), { initialProps: first })
@@ -17,10 +17,10 @@ test('the files are the project’s, a session’s its worktree’s, and with no
   await waitFor(() => expect(result.current.files).toEqual(['app/checkout.md']))
   rerender({ projectId: 'app', agentId: 'r1' })
   await waitFor(() => expect(result.current.files).toEqual(['app/r1.md']))
-  onProjectFiles.mockClear()
+  files.mockClear()
   rerender({ projectId: SESSIONS_ID, agentId: null })
   await waitFor(() => expect(result.current.files).toEqual([]))
-  expect(onProjectFiles).not.toHaveBeenCalled()
+  expect(files).not.toHaveBeenCalled()
 })
 
 test('the picked Context goes when another project or session is shown, and when a new session is asked for on the page already there', () => {

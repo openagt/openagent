@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
-import { NO_WINDOW, onAgentBefore, onEvents, reachingBack, rememberedUnder, rememberUnder, type EventChannel, type LogWindow } from '@openagt/ui/module'
+import { rememberedUnder, rememberUnder } from '@openagt/ui/module'
+import { NO_WINDOW, reachingBack, type LogWindow } from '../../../src/log/log-window.js'
+import { projectSessions } from '../../parts/server.js'
+import { openEvents, type EventChannel } from './open-events.js'
 
 // The live agent feed (#405), shared. The dashboard is a projection of the selected run's diary,
 // the file the run's own tool writes as the agent works, streamed over Server-Sent Events that
@@ -18,7 +21,7 @@ import { NO_WINDOW, onAgentBefore, onEvents, reachingBack, rememberedUnder, reme
 // Back in sight, the feed opens again as a reconnect does: the replay swaps in whole, so the feed
 // on screen never blanks.
 //
-// The feed is the end of the run's log, not the whole of it (`src/log-window.ts`): the stream
+// The feed is the end of the run's log, not the whole of it (`src/log/log-window.ts`): the stream
 // replays the run's last turn or so and follows from there, and the lines before are read a batch
 // at a time, when the person scrolls up to them (`loadOlder`). A stream opened again replays from
 // the first line the page holds, so what was read stays read.
@@ -130,12 +133,12 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
       // tab back in sight after the agent had gone on working, that was the middle of the replay,
       // and every line written meanwhile was then drawn one by one as it arrived, as if the agent
       // were writing it now (its steps running, its turns ending, its messages coming). The server
-      // sends the replay's lines and the marker together (`streamAgentWindow`), so there is nothing
+      // sends the replay's lines and the marker together (`pageStream`), so there is nothing
       // to show before the marker that the marker does not bring a moment later.
       const mine = ++opening
       // From the first line held, so the replay brings at least what is on screen.
       const from = page.current.key === key && page.current.window.events.length > 0 ? page.current.window.from : undefined
-      void (from === undefined ? onEvents(projectId, agentId) : onEvents(projectId, agentId, from)).then(ch => {
+      void openEvents(projectId, agentId, from).then(ch => {
         if (cancelled || mine !== opening) {
           void ch.close()
           return
@@ -268,7 +271,7 @@ export function useLiveEvents(projectId: string | null, agentId?: string | null)
         // Still before the lines held: a batch read meanwhile did not reach it.
         if (next?.key === key && page.current.key === key && next.before < page.current.window.from) loadOlder(next.before)
       }
-      void onAgentBefore(projectId, agentId, before, mine.events.length > 0 && mine.from > before ? mine.from : undefined).then(
+      void projectSessions.logBefore(projectId, { agentId, before, ...(mine.events.length > 0 && mine.from > before ? { upTo: mine.from } : {}) }).then(
         batch => {
           if (page.current.key !== key) return done()
           const was = page.current.window

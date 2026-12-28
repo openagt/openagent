@@ -431,12 +431,6 @@ export interface RunQuestion extends Question {
   id: string
 }
 
-/** Which run is meant: its id, and the project it is in; none for a session with no project. */
-export interface RunRef {
-  id: string
-  project?: ProjectRef
-}
-
 /** A run, as a list and a page show it: what it was asked, how it stands, and what its record keeps. */
 export interface RunSummary {
   id: string

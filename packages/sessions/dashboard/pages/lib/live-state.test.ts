@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import type { RunEvent } from '@openagt/hooks'
-import { pendingChoices, isAgentActive, currentAgentEvents, agentOutcome, cardOutcome, shownStatus } from './live-state.js'
+import { isAgentActive, currentAgentEvents, agentOutcome, cardOutcome, shownStatus } from './live-state.js'
+import { pendingChoices } from '../../../src/log/open-choices.js'
 
 const choice = (id: string, title: string): RunEvent => ({
   kind: 'choice',

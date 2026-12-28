@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { RunEvent } from '@openagt/hooks'
-import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, sessionInfo } from '@openagt/ui/module'
+import { buttonVariants, cn, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@openagt/ui/module'
+import { sessionInfo } from '../../../src/log/facts.js'
 import { RevealedTitle, useSessionMenu } from '@openagt/sessions/parts'
 import { ChevronDown, Info } from 'lucide-react'
 

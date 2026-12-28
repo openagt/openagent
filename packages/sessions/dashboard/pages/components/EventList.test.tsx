@@ -9,7 +9,7 @@ import { restartedPrompt, ROOM_AGAIN_PROMPT, switchedAccountPrompt, switchedNoti
 import { formatClock, formatResetMoment } from '../../../../ui/dashboard/lib/format-date.js'
 import { ModulesContext, mountedOf } from '../../../../ui/dashboard/lib/use-modules.js'
 import { MARKDOWN_RENDER, SAMPLE_CALLS, imageStore, questionCard } from '../../../../ui/dashboard/test-utils.js'
-import { windowOf } from '../../../../ui/src/log-window.js'
+import { windowOf } from '../../../src/log/log-window.js'
 import { CallRun, Checkout, OpenFile, RunCalls } from './ToolCalls.js'
 
 /** What a session paused by an update was told, in the logs of when updates paused them (until #3244). */
@@ -24,9 +24,8 @@ const shownText = (el: Element): string | null => {
 const live = (): string | null => shownText(screen.getByRole('status'))
 
 // The session line names the model as the daemon lists it; no daemon here, so the list never answers.
-const onKept = vi.hoisted(() => vi.fn())
-vi.mock('../../../../ui/dashboard/rpc/reads.js', async original => ({ ...(await original<object>()), onKept }))
-vi.mock('../../parts/server.js', () => ({ sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], naming: async () => true } }))
+const kept = vi.hoisted(() => vi.fn())
+vi.mock('../../parts/server.js', () => ({ projectSessions: { kept }, sessionsServer: { agents: async () => [{ id: 'claude-code', label: 'Claude Code', models: { models: [] } }, { id: 'codex', label: 'Codex', models: { models: [] } }], naming: async () => true } }))
 
 const { EventList } = await import('./EventList.js')
 const { askedReplies, backgroundFinished, backgroundSince, backgroundWait, quietEnds, quotaChanges, quotaNow, replyBeforeEnd } = await import('../lib/session-log.js')
@@ -828,9 +827,9 @@ describe('EventList, the session being set up', () => {
   test("a skill opens to its SKILL.md too, folded under its description, in the popup as well: read as it is opened, and one this computer does not have, or that could not be read, says so (#3053)", async () => {
     const items = (kept: string) => [{ name: 'SKILL.md', note: 'agent reads it only when it uses the skill', kept }]
     const withFiles = loadedOf({ skills: [{ name: 'branches', text: 'Where your work goes.', items: items('a.md') }, { name: 'init' }, { name: 'plan', items: items('b.md') }, { name: 'queue', items: items('c.md') }] })
-    onKept.mockImplementation(async (_project: string, _agent: string, kept: string) => {
-      if (kept === 'c.md') throw new Error('offline')
-      return kept === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
+    kept.mockImplementation(async (_project: string, { name }: { name: string }) => {
+      if (name === 'c.md') throw new Error('offline')
+      return name === 'a.md' ? '---\nname: branches\n---\n\n# Branches\n' : null
     })
     render(
       <CallRun.Provider value={{ projectId: 'p1', agentId: 'run-1', working: false }}>
@@ -846,10 +845,10 @@ describe('EventList, the session being set up', () => {
     const file = within(panel).getByRole('button', { name: named })
     expect(file.getAttribute('aria-expanded')).toBe('false')
     expect(file.closest('ul')!.previousElementSibling!.textContent).toBe('Where your work goes.')
-    expect(onKept).not.toHaveBeenCalled()
+    expect(kept).not.toHaveBeenCalled()
     fireEvent.click(file)
     await waitFor(() => expect(panel.querySelector('pre')?.textContent).toBe('---\nname: branches\n---\n\n# Branches'))
-    expect(onKept.mock.calls).toEqual([['p1', 'run-1', 'a.md']])
+    expect(kept.mock.calls).toEqual([['p1', { agentId: 'run-1', name: 'a.md' }]])
     press('branches')
     for (const [skill, words] of [['plan', 'Not on this computer.'], ['queue', 'Could not load it.']] as const) {
       press(skill)

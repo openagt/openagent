@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { mkdtemp, rm, mkdir, writeFile, readFile, realpath, stat } from 'node:fs/promises'
 import { hostname, tmpdir } from 'node:os'
 import { callModule } from './module-calls.js'
-import { onModuleAgents, onRun, onSessionMenu, onWaiting } from './reads.js'
+import { onModuleAgents, onRun, onWaiting } from './reads.js'
 import { listTestProject } from '../test-projects.js'
 import { worktreePath, addWorktree, agentBranchName } from '@openagt/git-branches'
 import { dataDir } from '@openagt/local-data'
@@ -289,24 +289,6 @@ test('the run a page opens is read whole, by its id: its prompt and its options;
     assert.deepEqual(run?.options, options)
     assert.equal(await onRun(ctx.projectId, '2026-07-18T10-00-00-001Z'), null)
     assert.equal(await onRun(ctx.projectId, '../card'), null)
-  } finally {
-    ctx.restore()
-    await rm(ctx.dir, { recursive: true, force: true })
-  }
-})
-
-test("a session's menu is told what its row in a list is not: its agent session, and whether it kept a folder of its own; nothing for a run that is not there", async () => {
-  const session = { kind: 'session', driver: 'claude-code', workspace: '/w', fake: false }
-  const update = { kind: 'session-update', sessionId: 's-1', sessionLink: 'https://claude.ai/code/s-1' }
-  const ctx = await projectWithWorktreeAgent({ pid: 0, host: 'elsewhere' }, { status: 'done', diary: [session, update, { kind: 'ended', status: 'done' }] })
-  try {
-    const facts = await onSessionMenu(ctx.projectId, ctx.agentId)
-    assert.equal(facts?.session?.sessionId, 's-1')
-    assert.equal(facts?.session?.sessionLink, 'https://claude.ai/code/s-1')
-    assert.equal(facts?.ownFolder, true)
-    assert.equal(await onSessionMenu(ctx.projectId, '2020-01-01T00-00-00-000Z'), null)
-    assert.equal(await onSessionMenu(ctx.projectId, '../../etc'), null)
-    assert.equal(await onSessionMenu('no-such-project', ctx.agentId), null)
   } finally {
     ctx.restore()
     await rm(ctx.dir, { recursive: true, force: true })

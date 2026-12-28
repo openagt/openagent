@@ -1,6 +1,6 @@
 import type { RunEvent } from '@openagt/hooks'
 import { splitParts, type DriverEvent, type GivenItem, type ToldPart } from '@openagt/agent-driver/browser'
-import { isPrompt, type LogWindow } from '@openagt/ui/module'
+import { isPrompt, type LogWindow } from '../../../src/log/log-window.js'
 import { isOpenAgentsPrompt } from './row-words.js'
 import { fromScheduler } from './who-acted.js'
 
