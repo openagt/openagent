@@ -1005,9 +1005,15 @@ export interface UiQuestionProps {
   /**
    * Where the pick goes instead of the module's own answer: the picked option, or the checked
    * ones. With it the card offers the options alone: a session elsewhere takes no words of the
-   * person's, nor a skip.
+   * person's.
    */
   send?: ((pick: string | string[]) => Promise<unknown>) | undefined
+  /**
+   * The question is answered: its card stays in the chat as it was, to read only. What the agent was
+   * told of each question, in their order, none for one left unanswered; or `message`, where the
+   * person sent a message instead of an answer.
+   */
+  answered?: readonly (string | undefined)[] | 'message' | undefined
 }
 
 /**

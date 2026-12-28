@@ -87,13 +87,15 @@ export type ChoiceRow = { choice: ChoiceRequest; pick?: string | readonly string
  * place, so an earlier firing is history and keeps its text. An open gate (no resolution, no
  * `end` after it) is the question's card, asked in the flow. A resolved one collapses to the ✓ card, and the
  * `choice-resolved` line that told its story is hidden — the card says it better. One answered by
- * the prompt that resumed the agent is no row: that prompt is drawn as the question and its answer. A gate closed by `end` without an answer (#1359: its audience is gone) stays text —
+ * the prompt that resumed the agent is no row: that prompt is drawn as the question and its answer, and `asked`
+ * has the question it answers, by the prompt. A gate closed by `end` without an answer (#1359: its audience is gone) stays text —
  * a control nobody reads must not look answerable. Earlier firings' "✓ chose" lines stay put:
  * they are the only record of a superseded decision.
  */
 export function foldChoiceRows(events: RunEvent[]): {
   rows: Map<RunEvent, ChoiceRow>
   hidden: Set<RunEvent>
+  asked: Map<RunEvent, ChoiceRequest>
 } {
   const rows = new Map<RunEvent, ChoiceRow>()
   const hidden = new Set<RunEvent>()
@@ -106,7 +108,18 @@ export function foldChoiceRows(events: RunEvent[]): {
   // A question answered in its card: every firing of it, not only the last. A run's questions are
   // one gate here, so an earlier question is an earlier firing.
   const answered = new Set(events.flatMap(e => (isPrompt(e) ? [answeredQuestion(e.event.prompt)?.question] : [])))
-  for (const e of events) if (e.kind === 'choice' && answered.has(e.title)) hidden.add(e)
+  const asked = new Map<RunEvent, ChoiceRequest>()
+  const askedLast = new Map<string, ChoiceRequest>()
+  for (const e of events) {
+    if (e.kind === 'choice') {
+      const { kind: _kind, ...choice } = e as { kind: 'choice' } & ChoiceRequest
+      askedLast.set(e.title, choice)
+      if (answered.has(e.title)) hidden.add(e)
+    } else if (isPrompt(e)) {
+      const choice = askedLast.get(answeredQuestion(e.event.prompt)?.question ?? '')
+      if (choice) asked.set(e, choice)
+    }
+  }
   const open = new Set(pendingChoices(events).map(c => c.id))
   for (const [id, firing] of lastFiring) {
     if (hidden.has(firing.e)) continue
@@ -124,7 +137,7 @@ export function foldChoiceRows(events: RunEvent[]): {
       rows.set(firing.e, { choice, passed: true })
     }
   }
-  return { rows, hidden }
+  return { rows, hidden, asked }
 }
 
 /**

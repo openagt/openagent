@@ -13,39 +13,16 @@ import { pathsIn, useFileNames } from '../lib/use-file-names.js'
 import { inPlace } from '../lib/in-place.js'
 import { capitalized, cn } from '../lib/utils.js'
 import { onKept } from '../rpc/reads.js'
+import { AskedQuestion } from './AskedQuestion.js'
 import { Code } from './Code.js'
 import { ImageTiles } from './ImageTiles.js'
-import { Markdown } from './Markdown.js'
+import { InlineMarkdown, Markdown } from './Markdown.js'
 import { CallRun, Caret, Dots, OpenChevron } from './ToolCalls.js'
 import { Dialog } from './ui/dialog.js'
 
 // The chat's messages: the person's (sent, or waiting for the agent to read it), what else they did
 // (a press on the session, a Stop, an answer to a question), each a bubble on the right, and the
 // agent's replies.
-
-/**
- * A question the person did not answer in its card but wrote a message instead of: one grey line,
- * as Claude Code on the web folds it, `Asked "Background"  Replied in chat`, opening to the question.
- * Named by its header, else by the question itself.
- */
-export function PassedChoice({ choice, footer }: { choice: ChoiceRequest; footer?: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="min-w-0 flex-1 font-sans text-sm text-muted-foreground">
-      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="flex max-w-full min-w-0 items-center gap-1.5 py-0.5 text-left hover:text-foreground">
-        <span className="truncate">Asked “{choice.header ?? choice.title}”</span>
-        <span className="shrink-0">Replied in chat</span>
-        <Caret open={open} />
-      </button>
-      {open && (
-        <div className="mt-1.5 flex flex-col gap-1.5">
-          <div>{choice.title}</div>
-          {footer}
-        </div>
-      )}
-    </div>
-  )
-}
 
 /**
  * The message being written: its words as they arrive, each block of it coming in out of nothing, as T3 Code writes one.
@@ -175,30 +152,64 @@ function MessageAttachments({ attachments }: { attachments: string[] | undefined
   return <ImageTiles tiles={tiles} className="mb-2 max-w-[80%] justify-end" />
 }
 
+/** The question an answer is to, as the log has it, and the run that asked it. */
+export interface AnsweredIn {
+  choice: ChoiceRequest
+  projectId: string
+  agentId: string
+}
+
 // A question and the answer the person gave it, in place of the sentence the agent was resumed
-// with: a bubble on the right, as all a person did is (the rule at the top of `EventList.tsx`), the
-// question and the answer under it in grey. A skipped one says so where the answer would be.
-// The questions answered with it (`next`) follow it in the same box, each with its answer.
-// The sentence says no more than the box does (#2912): there is a line under the box only where `sent` has more to open.
+// with: the question's own card (`asked`), where it stood, to read only, its picks marked (#3223).
+// Where the log no longer has the question (a chat that starts after it), or no module draws one: a
+// bubble on the right, the question and the answer under it in grey, one left unanswered saying so.
+// The questions answered with it (`next`) are in the same card, or box, each with its answer.
+// The sentence says no more than that does (#2912): there is a line under it only where `sent` has more to open.
 // `from`: who answered, when that is someone else than the person the session is for, as over a message.
-export function Answer({ question, answer, next = [], sent, from }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; sent?: SentPrompt | undefined; from?: By | undefined }) {
+export function Answer({ question, answer, next = [], asked, sent, from }: QuestionAnswered & { next?: QuestionAnswered[] | undefined; asked?: AnsweredIn | undefined; sent?: SentPrompt | undefined; from?: By | undefined }) {
   const label = from !== undefined ? `Answer from ${whoWords(from)}` : 'Your answer'
   const box = (
     <div role="group" aria-label={label} className={cn(BUBBLE, 'flex flex-col gap-0.5 px-4 py-3 text-sm [overflow-wrap:anywhere]')}>
       {[{ question, ...(answer !== undefined ? { answer } : {}) }, ...next].map((each, at) => (
         <Fragment key={at}>
-          <div className={cn('font-medium text-foreground', at > 0 && 'mt-2')}>{each.question}</div>
-          {each.answer !== undefined ? <div className="text-muted-foreground">{each.answer}</div> : <div className="italic text-muted-foreground">Skipped</div>}
+          <div className={cn('font-medium whitespace-pre-line text-foreground', at > 0 && 'mt-2')}>
+            <InlineMarkdown text={each.question} />
+          </div>
+          {each.answer !== undefined ? (
+            <div className="text-muted-foreground">
+              <Markdown text={each.answer} look="inline" typed />
+            </div>
+          ) : <div className="italic text-muted-foreground">Not answered</div>}
         </Fragment>
       ))}
     </div>
   )
-  return (
+  const line = (className: string) => sent !== undefined && (opensSent(sent) || sent.change !== undefined) && <MessageLine sent={sent} label={`${label}, in OpenAgent's words`} className={className} />
+  const bubble = (
     <div className="group/prompt flex min-w-0 flex-1 flex-col items-end font-sans">
       {from !== undefined && <SentBy by={from} className="mb-1 pr-1" />}
       {box}
-      {sent !== undefined && (opensSent(sent) || sent.change !== undefined) && <MessageLine sent={sent} label={`${label}, in OpenAgent's words`} className="items-end" />}
+      {line('items-end')}
     </div>
+  )
+  if (asked === undefined) return bubble
+  return (
+    <AskedQuestion
+      projectId={asked.projectId}
+      agentId={asked.agentId}
+      question={asked.choice}
+      answered={[answer, ...next.map(each => each.answer)]}
+      otherwise={bubble}
+      around={card => (
+        <div className="group/prompt flex min-w-0 flex-1 flex-col items-start font-sans">
+          {from !== undefined && <SentBy by={from} className="mb-1 pl-1" />}
+          <div role="group" aria-label={label} className="w-full">
+            {card}
+          </div>
+          {line('items-start')}
+        </div>
+      )}
+    />
   )
 }
 

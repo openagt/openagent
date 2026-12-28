@@ -32,7 +32,7 @@ describe('AutoMenu', () => {
     expect(within(line).getByRole('radiogroup', { name: 'When it finishes' })).toBeTruthy()
     expect(radios().map(radio => radio.textContent)).toEqual(['Off', 'Commit', 'Publish branch', 'Open PR', 'Merge on green'])
     expect(radios().map(radio => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false'])
-    expect(radios()[0]!.getAttribute('title')).toBe('Adds nothing to your message. The agent decides, and usually commits.')
+    expect(radios()[0]!.getAttribute('aria-description')).toBe('Adds nothing to your message. The agent decides, and usually commits.')
   })
 
   test("the button's hover says the level in the row's words, and \"Auto off\" for Off, which alone would not say what is off", () => {

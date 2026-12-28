@@ -14,7 +14,8 @@
 // The prompt scripts the agent, by the words in it:
 //   "hold"    the run waits for `<own folder>/.openagent/go` before its first turn, so a story
 //             can act on a run that is certainly still working;
-//   "ask"     the first turn ends on a question, so the run ends `waiting`;
+//   "ask"     the first turn ends on a question, so the run ends `waiting`; with "questions", on
+//             several asked at once;
 //   "commit"  the run commits a file, so its branch holds work to push;
 //   "edit"    the run's coding agent reads the checkout's README.md and adds a line to it, each a
 //             call that names the file by its whole path, as Claude Code's do;
@@ -48,7 +49,7 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { crc32, deflateSync } from 'node:zlib'
 import { BACKGROUND_WAITS, Told, acquireRunLock, releaseRunLock, workedIn, listenForPause, parkForRestart, pausable, pausedFor, addedLine, findRun, readDiary, writeRun, NAME_FILE_ENV, givenName, isPublish, type Publish } from '@openagt/sessions'
-import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard, type DriverEvent, type LogEndStatus, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
+import { FakeDriver, loadedEvents, isPidAlive, appendInbox, attachments, readInbox, logDiaryFile, parseRunCard, startEvent, type AnyDiaryLine, type PromptExtras, type RunCard, type DriverEvent, type LogEndStatus, type Question, type SessionLog, continuationPrompt, FOR_RESTART } from '@openagt/agent-driver'
 import { AGENT_ID_ENV, OPENAGENT_DIR, sessionsHome } from '@openagt/hooks'
 import { parseQuestion, QUESTION_TAG } from '@openagt/ask/question'
 import { nodeGitRunner } from '../git.js'
@@ -59,6 +60,38 @@ import { CART_DESIGN, designJsonOf } from './demo-designs.js'
 const FAKE_SESSION = 'fake-session'
 
 const QUESTION = { title: 'Which way?', options: [{ label: 'Left', detail: 'the short way' }, { label: 'Right' }], recommended: 'Left' }
+/** The questions asked with it where the prompt says "questions", as an agent's own question tool asks several at once: together taller than a page. */
+const ASKED_WITH: Question['next'] = [
+  {
+    title: 'How should people sign in?',
+    options: [
+      { id: 'opt:0', label: 'Email link', detail: 'No password to keep. How it works: https://example.com/email-link' },
+      { id: 'opt:1', label: 'Password', detail: 'Works without email, and needs a page to reset it.' },
+    ],
+    recommended: 'opt:0',
+  },
+  {
+    title: 'Which pages need a login?',
+    multi: true,
+    options: [
+      { id: 'opt:0', label: 'Checkout', detail: 'Guests can no longer buy.' },
+      { id: 'opt:1', label: 'Orders', detail: 'Each person sees only their own.' },
+      { id: 'opt:2', label: 'Account', detail: 'Their address and their cards.' },
+    ],
+  },
+  {
+    title: 'Which look should `login.html` have? The mocks are at https://example.com/mocks.',
+    options: [
+      { id: 'opt:0', label: 'Plain', detail: 'A form on a white page.' },
+      { id: 'opt:1', label: 'Split', detail: 'The form on the left, a picture of the shop on the right.' },
+    ],
+  },
+]
+/** The question a message ends on, with the ones asked with it. */
+const questionIn = (said: string) => (text: string): Question | undefined => {
+  const question = parseQuestion(text)
+  return question && said.includes('questions') ? { ...question, next: ASKED_WITH } : question
+}
 
 const [mode, runId] = process.argv.slice(2)
 const repo = process.cwd()
@@ -404,7 +437,7 @@ async function session(id: string, checkout: string, prompt: string, card: Omit<
     if (answers) lastText = await answerComment(words(prompt), log, checkout, id, extras)
     const designs = prompt.includes('design') && !continued && !answers
     if (designs) lastText = await drawDesign(prompt, log, checkout, id, extras, stop.signal)
-    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: parseQuestion, ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
+    if (!fansOut && !waitsOnCommand && !leaves && !edits && !pictures && !scratches && !designs && !answers) lastText = (await driverSession.prompt(prompt, { inbox: join(dir, 'inbox.jsonl'), questionIn: questionIn(words(prompt)), ...extras, ...(continued ? { resume: true } : {}), ...(images.length > 0 ? { images } : {}), ...(files.length > 0 ? { files } : {}) })).text
   } catch {
     status = 'failed'
   }

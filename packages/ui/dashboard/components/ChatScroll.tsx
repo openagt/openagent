@@ -73,15 +73,32 @@ export const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'Page
  * the fold, and its arrow hidden, as the scroller still took itself to be following. Here every
  * growth of the chat while it follows brings its end back into view (gliding, while the agent works).
  * Scrolled away, the scroller saw the same press, and its "Jump to latest" shows.
+ * A question taller than the view (several asked at once, #3223) is shown from its top, not its end,
+ * and the chat stands still while it is answered: a pick changes its card, which is no word of the
+ * agent's. Once it is answered, the chat follows again.
  */
-export function KeepFollowing({ viewport, stick, settling = false, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
+export function KeepFollowing({ viewport, stick, settling = false, question, keyed }: { viewport: RefObject<HTMLDivElement | null>; stick: boolean; /** The chat opened at its end and its texts are not drawn yet: it stays at its end until they are. */ settling?: boolean; /** The row of the question the chat waits on, once its card is drawn. */ question?: string | undefined; /** Set to what a scrolling key pressed in the chat tells it (the scroll box's own `onKeyDown`). */ keyed: MutableRefObject<(() => void) | null> }) {
   // A chat that opens following its end follows it, and so does one whose agent goes again; one
   // opened elsewhere (an ended run's last reply) waits for the person to reach the end. The page's
   // state of the run going quiet for a moment, mid-answer, stops nothing: only the person does.
   const following = useRef(stick || settling)
+  const { scrollToMessage } = useMessageScroller()
+  // It stands still for the question it shows from its top.
+  const held = useRef(false)
   useEffect(() => {
-    if (stick) following.current = true
+    if (stick && !held.current) following.current = true
   }, [stick])
+  useLayoutEffect(() => {
+    if (question === undefined) {
+      if (held.current) following.current = true
+      held.current = false
+      return
+    }
+    if (!following.current || !tallerThanView(viewport.current, question)) return
+    held.current = true
+    following.current = false
+    scrollToMessage(question, { align: 'start' })
+  }, [question, viewport, scrollToMessage])
   // An ended run's chat opens at its end, and on a slow page before the plugins that draw its
   // messages are in: the rows come up with no words, then grow by them, and the chat, which follows
   // nothing, was left short of its end by what they grew. Until they are drawn it stays at its end,
@@ -243,15 +260,19 @@ export function FollowSent({ sent }: { sent: number }) {
   return null
 }
 
+/** Whether a message and what follows it are taller than the view, so that the chat's end leaves its top out of sight. */
+function tallerThanView(view: HTMLElement | null, messageId: string): boolean {
+  const row = [...(view?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])].find(el => el.dataset['messageId'] === messageId)
+  if (!view || !row) return false
+  const top = row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
+  return view.scrollHeight - top > view.clientHeight
+}
+
 // Opens the chat at the top of a reply when the reply and what follows it are taller than the view.
 export function OpenAtReply({ messageId, viewport }: { messageId: string; viewport: RefObject<HTMLDivElement | null> }) {
   const { scrollToMessage } = useMessageScroller()
   useLayoutEffect(() => {
-    const view = viewport.current
-    const row = [...(view?.querySelectorAll<HTMLElement>('[data-message-id]') ?? [])].find(el => el.dataset['messageId'] === messageId)
-    if (!view || !row) return
-    const top = row.getBoundingClientRect().top - view.getBoundingClientRect().top + view.scrollTop
-    if (view.scrollHeight - top > view.clientHeight) scrollToMessage(messageId, { align: 'start' })
+    if (tallerThanView(viewport.current, messageId)) scrollToMessage(messageId, { align: 'start' })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   return null
 }

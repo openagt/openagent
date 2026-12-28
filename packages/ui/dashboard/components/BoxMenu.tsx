@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react'
-import { QuotaRing, quotaLeft } from './ui/gauge.js'
+import { QuotaDot, quotaLeft } from './ui/gauge.js'
 import { Popover } from '@base-ui/react/popover'
 import { Drawer } from '@base-ui/react/drawer'
 import { ChevronDown, Settings, Sparkles } from 'lucide-react'
@@ -69,7 +69,7 @@ function Entry({ entry }: { entry: UiSaidEntry }) {
   const Icon = entry.icon
   return (
     <span data-said-entry className="mr-1 flex min-w-0 items-center gap-1.5">
-      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <QuotaRing left={quotaLeft(entry.share)} box={14} r={5} strokeWidth={2} className="size-3.5 shrink-0" /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
+      {entry.logo !== undefined ? <PackageLogo svg={entry.logo} className="size-3.5" /> : entry.share !== undefined ? <QuotaDot left={quotaLeft(entry.share)} /> : Icon && <Icon className="size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0 truncate">{entry.words}</span>
     </span>
   )
