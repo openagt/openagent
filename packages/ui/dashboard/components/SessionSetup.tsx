@@ -28,7 +28,7 @@ const Look = createContext<RowsLook>('menu')
 export interface RowSaves {
   /** Takes the save of a pick as it goes: once it is stored, the row the pick was made in says so. */
   confirm: <T extends SaveOutcome>(save: Promise<T>) => Promise<T>
-  /** The row whose pick was just saved, by its label. */
+  /** The row whose pick was just saved, by its label, after its group's ({@link SetupGroup}). */
   saved: string | undefined
   /** A row was pressed, or a choice in its list. */
   onUse: (row: string) => void
@@ -75,6 +75,23 @@ export function SetupRows({ saves, children, className }: { saves?: RowSaves; ch
   )
 }
 
+const Group = createContext<string | undefined>(undefined)
+
+/** Rows of a form that go together, set in under what they are about: a coding agent's in a profile's editor. */
+export function SetupGroup({ icon, label, children }: { icon?: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <Group.Provider value={label}>
+      <section aria-label={label} className="border-t border-hairline first:border-t-0">
+        <h4 className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
+          {icon && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
+          {label}
+        </h4>
+        {children}
+      </section>
+    </Group.Provider>
+  )
+}
+
 /**
  * A row of the box's menu or of {@link SetupRows}: what it sets at the left, `children` at the right;
  * on a phone, under it. Its words read "Label: value" to a screen reader. `note`: one grey line
@@ -83,6 +100,8 @@ export function SetupRows({ saves, children, className }: { saves?: RowSaves; ch
  */
 export function SetupRow({ icon, label, children, note, className, loading }: { icon?: ReactNode; label: string; children: ReactNode; note?: ReactNode; className?: string; loading?: boolean }) {
   const saves = useContext(Saves)
+  const group = useContext(Group)
+  const row = group === undefined ? label : `${group}: ${label}`
   if (useContext(Look) === 'menu')
     return (
       <div data-setup-line={label} aria-busy={loading} className={cn('grid grid-cols-[7.5rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5 max-md:grid-cols-1 max-md:gap-1.5 max-md:py-2', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
@@ -96,12 +115,12 @@ export function SetupRow({ icon, label, children, note, className, loading }: { 
     )
   return (
     // A press in the row's own list reaches it too: React hands it to the row the list was opened from.
-    <div data-setup-line={label} aria-busy={loading} onClickCapture={() => saves?.onUse(label)} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', className)}>
+    <div data-setup-line={label} aria-busy={loading} onClickCapture={() => saves?.onUse(row)} className={cn('flex flex-wrap items-center gap-x-3 border-t border-hairline px-3 py-2 first:border-t-0 max-md:flex-col max-md:items-start max-md:gap-1.5 max-md:py-3', note !== undefined ? 'gap-y-1' : 'gap-y-3', group !== undefined && 'pl-9', className)}>
       <span className="flex min-w-0 flex-1 items-center gap-2 text-sm">
         {icon && <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground [&>svg]:size-4">{icon}</span>}
         {label}
         {/* Beside the pick; on a phone, where the pick stands under it, beside the name. */}
-        {saves?.saved === label && <SavedMark className="ml-auto" />}
+        {saves?.saved === row && <SavedMark className="ml-auto" />}
       </span>
       <span className="flex min-w-0 max-w-full shrink-0 items-center">{children}</span>
       {note !== undefined && <span className="w-full text-end text-xs text-muted-foreground max-md:text-start">{note}</span>}

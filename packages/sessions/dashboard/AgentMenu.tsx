@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bot, ChevronDown, Gauge, Shrink, Sparkles, UserRound, Users } from 'lucide-react'
-import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, type AgentDriverOptions, type ContextPick, type RunOptions } from '@openagt/hooks'
+import { DEFAULT_CONTEXT_CAP, agentOver, capWords, capsUnder, holdsFullWindow, profileAgentOver, type AgentDriverOptions, type AgentPicks, type ContextPick, type ProfileAgentOptions, type RunOptions } from '@openagt/hooks'
 import type { DriverEffort } from '@openagt/agent-driver/browser'
 import {
   MenuTick,
@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
   PackageLogo,
   Segmented,
+  SetupGroup,
   SetupLine,
   SetupLoading,
   SetupRow,
@@ -37,6 +38,7 @@ import { AccountRing, AgentAccountsRow, standingWords } from './AgentAccounts.js
 import { accountUse, firstAccount, runAccounts, startingOn, useAccounts, useAllAccounts, type AccountRow } from './accounts.js'
 import { agentOptions, listedId, modelEfforts, modelName, modelWindow, newestAndMore, sharedStart, type AgentOption, type ModelOption } from './models.js'
 import { useAgentsOffered, useDefaults } from './reads.js'
+import type { AgentDefaults, AgentOffered } from '../src/server.js'
 
 // The coding agent, its model and how hard it thinks (#650/#656/#658), as the "Agent" part of the
 // one menu under the message box (`composer.control` at `agent`, his pick A, 2026-11-27): a row each,
@@ -50,8 +52,9 @@ import { useAgentsOffered, useDefaults } from './reads.js'
 //
 // In the launcher a pick is that session's alone, over its profile's (#3072). In a session it says
 // what the run's record keeps, and offers its model and effort among its coding agent's own (#3004),
-// its Context too: a pick goes with the next message. In a profile's editor the same rows are the
-// profile's, over Default's, then the accounts its sessions may take.
+// its Context too: a pick goes with the next message. In a profile's editor, over Default's: the
+// coding agent a session starts on, then what each agent starts on, whichever that is (#3232), with
+// the accounts of it that its sessions may take.
 
 /** What is said where no model, or no level, is picked, and none is known. */
 const NOT_PICKED = 'Not picked'
@@ -61,13 +64,21 @@ function sliceOf(options: RunOptions): AgentDriverOptions {
   return options['agent-driver'] ?? {}
 }
 
-/** agent-driver's slice as a change makes it: a part set to `undefined` is taken out. */
-type SliceChange = { [K in keyof AgentDriverOptions]?: AgentDriverOptions[K] | undefined }
+/** agent-driver's slice of a profile's options. */
+function profileSliceOf(options: RunOptions): ProfileAgentOptions {
+  return options['agent-driver'] ?? {}
+}
 
-/** The options with agent-driver's slice changed, an empty one left out. */
-function withSlice(options: RunOptions, slice: SliceChange): RunOptions {
+/** Picks as a change makes them: a part set to `undefined` is taken out. */
+type Change<T> = { [K in keyof T]?: T[K] | undefined }
+
+/** What a change leaves: the parts that are set. */
+const changed = <T,>(change: Change<T>): T => Object.fromEntries(Object.entries(change).filter(([, value]) => value !== undefined)) as T
+
+/** The options with agent-driver's slice changed, a run's or a profile's, an empty one left out. */
+function withSlice(options: RunOptions, slice: Change<AgentDriverOptions & ProfileAgentOptions>): RunOptions {
   const { 'agent-driver': _was, ...rest } = options
-  const kept = Object.fromEntries(Object.entries(slice).filter(([, value]) => value !== undefined)) as AgentDriverOptions
+  const kept = changed<AgentDriverOptions>(slice)
   return Object.keys(kept).length > 0 ? { ...rest, 'agent-driver': kept } : rest
 }
 
@@ -149,6 +160,7 @@ function ModelItems({ models, model, onModel }: { models: readonly ModelOption[]
 /** The control under the message box: the launcher's pick, the session's said, the profile's. */
 export function AgentControl(props: UiComposerControlProps) {
   if (props.in === 'session') return <SessionAgent {...props} />
+  if (props.in === 'profile') return <ProfileAgents {...props} />
   return <PickAgent {...props} />
 }
 
@@ -329,28 +341,34 @@ function ContextRow({ pick, window, modelName, busy, note, onPick }: { pick: Con
   )
 }
 
-/**
- * The rows (his pick A, 2026-11-27): the coding agent, its models and the picked model's
- * levels, each a row of segments, one press each; then how much conversation the session holds.
- */
-function AgentRows({ agents, current, model, effort, context, window, modelName, busy, onAgent, onModel, onContext }: { agents: AgentOption[]; current: AgentOption | undefined; model: string | undefined; effort: EffortChoice; context: ContextPick | undefined; /** How much the model in force holds, where its agent said. */ window: number | undefined; modelName: string | undefined; busy: boolean; onAgent: (driver: string) => void; onModel: (model: string) => void; onContext: (context: ContextPick) => void }) {
+/** The coding agents, one press each (his pick A, 2026-11-27); one not installed here is greyed out, its hover saying so. */
+function AgentRow({ label, agents, current, busy, onAgent }: { label: string; agents: AgentOption[]; current: AgentOption | undefined; busy: boolean; onAgent: (driver: string) => void }) {
+  return (
+    <SetupRow icon={<Bot aria-hidden />} label={label}>
+      <Segmented
+        size="sm"
+        label={label}
+        value={current?.value ?? null}
+        disabled={busy}
+        options={agents.map(agent => ({
+          value: agent.value,
+          label: agent.label,
+          ...(agent.logo !== undefined ? { icon: <PackageLogo svg={agent.logo} className="size-3.5" /> } : {}),
+          ...(agent.missing ? { description: agent.modelsNote, disabled: true } : {}),
+        }))}
+        onChange={onAgent}
+      />
+    </SetupRow>
+  )
+}
+
+/** A coding agent's models and the picked model's levels, each a row of segments, one press each. */
+function ModelRows({ agent, model, effort, busy, onModel }: { agent: AgentOption | undefined; model: string | undefined; effort: EffortChoice; busy: boolean; onModel: (model: string) => void }) {
   const level = effort.level
   return (
     <>
-      <SetupRow icon={<Bot aria-hidden />} label="Coding agent">
-        <Segmented size="sm" label="Coding agent" value={current?.value ?? null} disabled={busy} options={agents.map(agent => ({
-            value: agent.value,
-            label: agent.label,
-            ...(agent.logo !== undefined ? { icon: <PackageLogo svg={agent.logo} className="size-3.5" /> } : {}),
-            ...(agent.missing ? { description: agent.modelsNote, disabled: true } : {}),
-          }))} onChange={onAgent} />
-      </SetupRow>
-      <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(current?.fewerNote !== undefined ? { note: current.fewerNote } : {})}>
-        {current && current.models.length > 0 ? (
-          <ModelRow models={current.models} unoffered={current.unoffered} model={model} busy={busy} onModel={onModel} />
-        ) : (
-          <span className="text-sm text-muted-foreground">{current?.modelsNote}</span>
-        )}
+      <SetupRow icon={<Sparkles aria-hidden />} label="Model" {...(agent?.fewerNote !== undefined ? { note: agent.fewerNote } : {})}>
+        {agent && agent.models.length > 0 ? <ModelRow models={agent.models} unoffered={agent.unoffered} model={model} busy={busy} onModel={onModel} /> : <span className="text-sm text-muted-foreground">{agent?.modelsNote}</span>}
       </SetupRow>
       {effort.levels.length > 0 && (
         <SetupRow icon={<Gauge aria-hidden />} label="Effort">
@@ -364,7 +382,6 @@ function AgentRows({ agents, current, model, effort, context, window, modelName,
           />
         </SetupRow>
       )}
-      <ContextRow pick={context ?? DEFAULT_CONTEXT_CAP} window={window} modelName={modelName} busy={busy} onPick={onContext} />
     </>
   )
 }
@@ -411,7 +428,7 @@ function ModelRow({ models, unoffered, model, busy, onModel }: { models: AgentOp
 }
 
 /** The rows, by their labels, each with its icon. */
-const ROW_ICONS = { 'Coding agent': Bot, Model: Sparkles, Effort: Gauge, Context: Shrink, Account: UserRound }
+const ROW_ICONS = { 'Coding agent': Bot, 'Default coding agent': Bot, Model: Sparkles, Effort: Gauge, Context: Shrink, Account: UserRound }
 
 /** The rows named by `labels` while what they pick from is read, in the order they are drawn in once it is. */
 function LoadingRows({ labels }: { labels: readonly (keyof typeof ROW_ICONS)[] }) {
@@ -435,18 +452,23 @@ function useLater(ms: number, waiting: boolean): boolean {
   return past
 }
 
-/** In the launcher and in a profile's editor: the rows, and in a profile the accounts its sessions may take. */
-function PickAgent({ in: box, projectId, options, defaults: under, onChange, busy, say }: UiComposerControlProps) {
+/** The effort a pick of `model` goes at: the one picked, where the model offers it, else none, so the model's own. */
+function effortOn(agent: AgentOffered | undefined, model: string, effort: string | undefined): string | undefined {
+  return effort !== undefined && modelEfforts(agent, model).some(({ id }) => id === effort) ? effort : undefined
+}
+
+/** In the launcher: the rows, each a pick for the session about to start. */
+function PickAgent({ projectId, options, defaults: under, onChange, busy, say }: UiComposerControlProps) {
   const host = useModuleHost()
-  const launcher = box === 'launcher'
   const own = sliceOf(options)
-  // What is picked here over what holds where nothing is: a session's profile, a profile's Default.
-  const held = sliceOf(under ?? {})
-  const slice = agentOver(own, held)
-  const { agents: offered, loading: agentsLoading } = useAgentsOffered(host, slice)
+  // What is picked here over what the session's profile has.
+  const held = profileSliceOf(under ?? {})
+  const { agents: offered, loading: agentsLoading } = useAgentsOffered(host, agentOver(own, held))
   const agents = agentOptions(offered)
   const { byAgent, loading: defaultsLoading } = useDefaults(host, projectId)
-  const agent = offered?.find(one => one.id === slice.driver) ?? offered?.[0]
+  const driver = own.driver ?? held.driver
+  const agent = offered?.find(one => one.id === driver) ?? offered?.[0]
+  const slice = agentOver(own, held, agent?.id)
   const current = agents.find(one => one.value === agent?.id)
   const on = agent ? inForce(slice, byAgent?.[agent.id] ?? { efforts: {} }) : slice
   const levels = modelEfforts(agent, on.model)
@@ -470,11 +492,11 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
   const words = said !== undefined && account !== undefined ? `${said} · Account: ${accountWords(account.name, account.left)}` : said
   const logo = current?.logo
   const short = useMemo(() => shortOf(name, level, logo, account?.name, account?.share), [name, level, logo, account?.name, account?.share])
-  useEffect(() => say(words !== undefined ? { words, ...(launcher && short.length > 0 ? { short } : {}) } : undefined), [words, short, say, launcher])
+  useEffect(() => say(words !== undefined ? { words, ...(short.length > 0 ? { short } : {}) } : undefined), [words, short, say])
   if (!loading && !ready) return null
   // A pick names its agent, whose model, effort and account they are: with it, the model and the effort picked under it.
-  const change = (next: SliceChange): void => onChange(withSlice(options, { ...own, driver: agent?.id, model: slice.model, effort: slice.effort, ...next }))
-  // Another agent is on what holds for it: the pick under it, where that is the agent's, else what it runs by itself.
+  const change = (next: Change<AgentDriverOptions>): void => onChange(withSlice(options, { ...own, driver: agent?.id, model: slice.model, effort: slice.effort, ...next }))
+  // Another agent is on what the profile has it start on, else what it runs by itself.
   const switchAgent = (driver: string): void => {
     const { driver: _driver, model: _model, effort: _effort, account: _account, ...rest } = own
     onChange(withSlice(options, driver === held.driver ? rest : { ...rest, driver }))
@@ -482,20 +504,12 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
   return (
     <>
       {ready ? (
-        <AgentRows
-          agents={agents}
-          current={current}
-          model={on.model}
-          // Keep the model in force when explicitly picking its effort.
-          effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }}
-          context={slice.context}
-          window={modelWindow(agent, on.model)}
-          modelName={name}
-          onContext={context => change({ context })}
-          busy={busy}
-          onAgent={switchAgent}
-          onModel={model => change({ model, effort: slice.effort !== undefined && modelEfforts(agent, model).some(({ id }) => id === slice.effort) ? slice.effort : undefined })}
-        />
+        <>
+          <AgentRow label="Coding agent" agents={agents} current={current} busy={busy} onAgent={switchAgent} />
+          {/* Keep the model in force when explicitly picking its effort. */}
+          <ModelRows agent={current} model={on.model} effort={{ levels, level: on.effort, onChange: effort => change({ model: on.model, effort }) }} busy={busy} onModel={model => change({ model, effort: effortOn(agent, model, slice.effort) })} />
+          <ContextRow pick={slice.context ?? DEFAULT_CONTEXT_CAP} window={modelWindow(agent, on.model)} modelName={name} busy={busy} onPick={context => change({ context })} />
+        </>
       ) : (
         <LoadingRows labels={['Coding agent', 'Model', 'Effort', 'Context']} />
       )}
@@ -508,20 +522,87 @@ function PickAgent({ in: box, projectId, options, defaults: under, onChange, bus
             view={view}
             busy={busy}
             onPick={account => change({ account })}
-            {...(launcher ? { add: { href: host.settingsHref(ACCOUNTS_SETTINGS), onGo: () => host.openSettings(ACCOUNTS_SETTINGS) } } : {})}
+            add={{ href: host.settingsHref(ACCOUNTS_SETTINGS), onGo: () => host.openSettings(ACCOUNTS_SETTINGS) }}
             onRecheck={recheck}
           />
         )
       )}
-      {/* In a profile's editor, then which of each agent's accounts its sessions may take. */}
-      {!launcher &&
-        ready &&
-        agents.map(one =>
-          one.list === 'claude' || one.list === 'codex' ? (
-            <ProfileAccounts key={one.value} label={one.label} list={one.list} picked={slice[one.list] ?? []} busy={busy} onChange={accounts => onChange(withSlice(options, { ...own, [one.list!]: accounts.length > 0 || held[one.list as 'claude' | 'codex'] !== undefined ? accounts : undefined }))} />
-          ) : null,
-        )}
     </>
+  )
+}
+
+/**
+ * In a profile's editor (Rom's pick A, #3232): the coding agent its sessions start on, then each
+ * installed agent's rows, whichever that is, so what a session switched to another agent starts on
+ * is in view and set without a change of the first. A pick here is over Default's.
+ */
+function ProfileAgents({ options, defaults: under, onChange, busy }: UiComposerControlProps) {
+  const host = useModuleHost()
+  const own = profileSliceOf(options)
+  const held = profileSliceOf(under ?? {})
+  const slice = profileAgentOver(own, held)
+  const { agents: offered, loading: agentsLoading } = useAgentsOffered(host)
+  const { byAgent, loading: defaultsLoading } = useDefaults(host, undefined)
+  if (under === undefined || agentsLoading || defaultsLoading) return <LoadingRows labels={['Default coding agent', 'Context']} />
+  const agents = agentOptions(offered)
+  if (agents.length === 0) return null
+  const agent = offered?.find(one => one.id === slice.driver) ?? offered?.[0]
+  const model = agent && inForce(slice.agents?.[agent.id] ?? {}, byAgent?.[agent.id] ?? { efforts: {} }).model
+  const change = (next: Change<ProfileAgentOptions>): void => onChange(withSlice(options, { ...own, ...next }))
+  return (
+    <>
+      <AgentRow label="Default coding agent" agents={agents} current={agents.find(one => one.value === agent?.id)} busy={busy} onAgent={driver => change({ driver: driver === held.driver ? undefined : driver })} />
+      {agents
+        .filter(one => !one.missing)
+        .map(one => {
+          const list = one.list === 'claude' || one.list === 'codex' ? one.list : undefined
+          return (
+            <AgentGroup
+              key={one.value}
+              id={one.value}
+              label={one.label}
+              logo={one.logo}
+              picks={slice.agents?.[one.value] ?? {}}
+              defaults={byAgent?.[one.value] ?? { efforts: {} }}
+              busy={busy}
+              onPick={next => change({ agents: { ...own.agents, [one.value]: changed<AgentPicks>({ ...own.agents?.[one.value], ...next }) } })}
+              {...(list !== undefined ? { list, only: slice[list] ?? [], onOnly: (accounts: string[]) => change({ [list]: accounts.length > 0 || held[list] !== undefined ? accounts : undefined }) } : {})}
+            />
+          )
+        })}
+      <ContextRow pick={slice.context ?? DEFAULT_CONTEXT_CAP} window={modelWindow(agent, model)} modelName={model !== undefined ? modelName(agent, model) : undefined} busy={busy} onPick={context => change({ context })} />
+    </>
+  )
+}
+
+/** One coding agent's rows in a profile's editor: the model, the effort and the account its sessions start on, and the accounts of its `list` they may take (`only`). */
+function AgentGroup({ id, label, logo, picks, defaults, busy, onPick, list, only = [], onOnly = () => {} }: { id: string; label: string; logo: string | undefined; picks: AgentPicks; defaults: AgentDefaults; busy: boolean; onPick: (picks: Change<AgentPicks>) => void; list?: string; only?: readonly string[]; onOnly?: (accounts: string[]) => void }) {
+  const host = useModuleHost()
+  // The models are those of the account it starts on.
+  const { agents: offered } = useAgentsOffered(host, { driver: id, ...(picks.account !== undefined ? { account: picks.account } : {}) })
+  const agent = offered?.find(one => one.id === id)
+  const current = agentOptions(agent !== undefined ? [agent] : [])[0]
+  const on = inForce(picks, defaults)
+  const { views, known, recheck } = useAllAccounts(host, true, true)
+  const all = list !== undefined ? views?.[list] : undefined
+  const view = all && all.accounts.length > 0 ? startingOn(all, picks.account, only) : undefined
+  return (
+    <SetupGroup label={label} {...(logo !== undefined ? { icon: <PackageLogo svg={logo} className="size-4" /> } : {})}>
+      {current === undefined ? (
+        <LoadingRows labels={['Model', 'Effort']} />
+      ) : (
+        <ModelRows
+          agent={current}
+          model={on.model}
+          // Keep the model in force when explicitly picking its effort.
+          effort={{ levels: modelEfforts(agent, on.model), level: on.effort, onChange: effort => onPick({ model: on.model, effort }) }}
+          busy={busy}
+          onModel={model => onPick({ model, effort: effortOn(agent, model, picks.effort) })}
+        />
+      )}
+      {list !== undefined && !known ? <SetupLoading icon={<UserRound aria-hidden />} label="Account" /> : view && <AgentAccountsRow view={view} busy={busy} onPick={account => onPick({ account })} onRecheck={recheck} />}
+      {list !== undefined && <ProfileAccounts label={label} list={list} picked={only} busy={busy} onChange={onOnly} />}
+    </SetupGroup>
   )
 }
 

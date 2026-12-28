@@ -15,30 +15,31 @@ async function withProfiles(profiles: Record<string, ProfileOptions>) {
   return settings
 }
 
-test("a run started by no launcher is on the Default profile's model, effort and account where that profile is on its coding agent, and on the agent's own elsewhere", async () => {
+test("a run started by no launcher is on what the Default profile has its coding agent start on, whichever agent is that profile's", async () => {
   assert.deepEqual(await defaultsFor(memorySettings(), 'claude-code'), {}, 'nothing picked')
-  const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'Work', context: 500_000 } } })
+  const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', context: 500_000, agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'astra', account: 'Home' } } } } })
   assert.deepEqual(await defaultsFor(settings, 'claude-code'), { model: 'opus', effort: 'high', account: 'Work' })
-  assert.deepEqual(await defaultsFor(settings, 'codex'), {})
-  assert.deepEqual(await defaultFirst(settings, [CLAUDE, CODEX]), { claude: 'Work' })
-  assert.deepEqual(await defaultFirst(settings, [CODEX]), {})
+  assert.deepEqual(await defaultsFor(settings, 'codex'), { model: 'astra', account: 'Home' })
+  assert.deepEqual(await defaultFirst(settings, [CLAUDE, CODEX]), { claude: 'Work', codex: 'Home' })
+  assert.deepEqual(await defaultFirst(settings, [CODEX]), { codex: 'Home' })
 })
 
 test("a session's coding agent is its profile's, over Default's", async () => {
-  const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', model: 'opus', context: 'full' } }, review: { 'agent-driver': { driver: 'codex' } } })
-  assert.deepEqual(await profileAgent(settings), { driver: 'claude-code', model: 'opus', context: 'full' })
-  assert.deepEqual(await profileAgent(settings, 'review'), { driver: 'codex', context: 'full' })
+  const agents = { 'claude-code': { model: 'opus' } }
+  const settings = await withProfiles({ default: { 'agent-driver': { driver: 'claude-code', context: 'full', agents } }, review: { 'agent-driver': { driver: 'codex' } } })
+  assert.deepEqual(await profileAgent(settings), { driver: 'claude-code', context: 'full', agents })
+  assert.deepEqual(await profileAgent(settings, 'review'), { driver: 'codex', context: 'full', agents })
 })
 
 test('an account renamed is renamed in the profiles that name it, on its own coding agent alone', async () => {
   const settings = await withProfiles({
-    default: { 'agent-driver': { driver: 'claude-code', account: 'Work', claude: ['Work', 'Home'] } },
-    codex: { 'agent-driver': { driver: 'codex', account: 'Work', codex: ['Work'] } },
+    default: { 'agent-driver': { claude: ['Work', 'Home'], agents: { 'claude-code': { model: 'opus', account: 'Work' }, codex: { account: 'Work' } } } },
+    codex: { 'agent-driver': { codex: ['Work'], agents: { codex: { account: 'Work' } } } },
     plain: {},
   })
   await renameInProfiles(settings, CLAUDE, 'Work', 'Office')
   const [first, codex, plain] = await settings.get(PROFILES)
-  assert.deepEqual(first?.options, { 'agent-driver': { driver: 'claude-code', account: 'Office', claude: ['Office', 'Home'] } })
-  assert.deepEqual(codex?.options, { 'agent-driver': { driver: 'codex', account: 'Work', codex: ['Work'] } })
+  assert.deepEqual(first?.options, { 'agent-driver': { claude: ['Office', 'Home'], agents: { 'claude-code': { model: 'opus', account: 'Office' }, codex: { account: 'Work' } } } })
+  assert.deepEqual(codex?.options, { 'agent-driver': { codex: ['Work'], agents: { codex: { account: 'Work' } } } })
   assert.deepEqual(plain?.options, {})
 })

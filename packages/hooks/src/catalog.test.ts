@@ -28,7 +28,7 @@ test('the profiles: saved with the person, Default first and built in until chan
   const store = memoryStore()
   const settings = settingsIn(store)
   assert.deepEqual(profilesIn(await settings.get(PROFILES)), [{ id: DEFAULT_PROFILE, name: 'Default', options: {} }])
-  const reviewer = { id: 'reviewer', name: 'Reviewer', options: { github: { account: 'ada-agent', prBase: 'develop' }, 'agent-driver': { claude: ['Work'], model: 'claude-opus-5-5', effort: 'high' }, skills: { project: 'none' as const, installed: { style: true, notes: false } }, plugins: { without: ['logs', 'tickets'] } } }
+  const reviewer = { id: 'reviewer', name: 'Reviewer', options: { github: { account: 'ada-agent', prBase: 'develop' }, 'agent-driver': { claude: ['Work'], agents: { 'claude-code': { model: 'claude-opus-5-5', effort: 'high' }, codex: { model: 'gpt-5' } } }, skills: { project: 'none' as const, installed: { style: true, notes: false } }, plugins: { without: ['logs', 'tickets'] } } }
   const writer = { id: 'writer', name: 'Writer', options: {} }
   await settings.set(PROFILES, [writer, reviewer, { id: DEFAULT_PROFILE, name: 'Default', options: { 'agent-driver': { codex: ['Home'] } } }])
   const all = profilesIn(await settings.get(PROFILES))
@@ -43,25 +43,25 @@ test('the profiles: saved with the person, Default first and built in until chan
   assert.deepEqual(await settings.get(PROFILES), [{ id: 'ok', name: 'Ok', options: {} }, { id: 'quiet', name: 'Quiet', options: { plugins: { without: ['logs'] }, skills: { installed: { notes: false } } } }])
   // How far its sessions take their work, the account they start on and their repos; none at all is kept where it is a pick over Default's.
   const saved = (options: unknown) => store.save(PERSON, { [SETTINGS_FILE]: JSON.stringify({ 'profiles.saved': [{ id: 'ok', name: 'Ok', options }] }) })
-  const picks = { publish: 'nothing', 'agent-driver': { driver: 'codex', account: 'Work', claude: [] }, 'git-branches': { repos: [] }, plugins: { without: [] } }
+  const picks = { publish: 'nothing', 'agent-driver': { driver: 'codex', agents: { codex: { account: 'Work' } }, claude: [] }, 'git-branches': { repos: [] }, plugins: { without: [] } }
   await saved(picks)
   assert.deepEqual((await settings.get(PROFILES))[0]?.options, picks)
-  await saved({ publish: 'soon', 'agent-driver': { account: 7, codex: [3] }, 'git-branches': { repos: [{ name: 'api', from: '/work/api', base: 7 }, { name: 'web' }] } })
+  await saved({ publish: 'soon', 'agent-driver': { model: 'opus', agents: { codex: { account: 7 }, 'claude-code': 'opus' }, codex: [3] }, 'git-branches': { repos: [{ name: 'api', from: '/work/api', base: 7 }, { name: 'web' }] } })
   assert.deepEqual((await settings.get(PROFILES))[0]?.options, { 'git-branches': { repos: [{ name: 'api', from: '/work/api' }] } })
   assert.equal(profileIdOf(' Social Media! '), 'social-media')
   assert.deepEqual([isProfileName('Reviewer'), isProfileName('!!!'), isProfileName('x'.repeat(41))], [true, false, false])
 })
 
-test("what a session starts with: its profile's options over Default's, field by field; a coding agent goes with its own model, effort and account", () => {
+test("what a session starts with: its profile's options over Default's, field by field; each coding agent has its own model, effort and account", () => {
   const saved = [
-    { id: DEFAULT_PROFILE, name: 'Default', options: { publish: 'pr' as const, github: { account: 'ada' }, 'agent-driver': { driver: 'claude-code', model: 'opus', effort: 'high', account: 'Work', context: 'full' as const }, skills: { project: 'none' as const, installed: { style: true } } } },
+    { id: DEFAULT_PROFILE, name: 'Default', options: { publish: 'pr' as const, github: { account: 'ada' }, 'agent-driver': { driver: 'claude-code', context: 'full' as const, agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'gpt-5' } } }, skills: { project: 'none' as const, installed: { style: true } } } },
     { id: 'codex', name: 'Codex', options: { 'agent-driver': { driver: 'codex' }, skills: { project: 'all' as const } } },
-    { id: 'quick', name: 'Quick', options: { publish: 'nothing' as const, 'agent-driver': { driver: 'claude-code', model: 'haiku' } } },
+    { id: 'quick', name: 'Quick', options: { publish: 'nothing' as const, 'agent-driver': { agents: { 'claude-code': { model: 'haiku' } } } } },
   ]
   assert.deepEqual(profileOptions(saved, undefined), saved[0]!.options)
   assert.deepEqual(profileOptions(saved, 'gone'), saved[0]!.options, 'a profile not there is Default')
-  assert.deepEqual(profileOptions(saved, 'codex'), { publish: 'pr', github: { account: 'ada' }, 'agent-driver': { driver: 'codex', context: 'full' }, skills: { project: 'all', installed: { style: true } } })
-  assert.deepEqual(profileOptions(saved, 'quick')['agent-driver'], { driver: 'claude-code', model: 'haiku', account: 'Work', context: 'full' }, 'the same agent keeps its account, and not the effort of another model')
+  assert.deepEqual(profileOptions(saved, 'codex'), { publish: 'pr', github: { account: 'ada' }, 'agent-driver': { driver: 'codex', context: 'full', agents: { 'claude-code': { model: 'opus', effort: 'high', account: 'Work' }, codex: { model: 'gpt-5' } } }, skills: { project: 'all', installed: { style: true } } })
+  assert.deepEqual(profileOptions(saved, 'quick')['agent-driver'], { driver: 'claude-code', context: 'full', agents: { 'claude-code': { model: 'haiku', account: 'Work' }, codex: { model: 'gpt-5' } } }, 'the agent keeps its account, and not the effort of another model')
   assert.equal(profileOptions(saved, 'quick').publish, 'nothing')
   assert.deepEqual(profileOptions([], undefined), {})
 })
