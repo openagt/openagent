@@ -2,7 +2,8 @@
 // through npm's trusted publishing, with no token. After each CI run on a push to main, and on a manual
 // run, `.github/workflows/release.yml` runs `node scripts/release.mjs pick`, which picks the newest
 // commit of main that CI passed, then, with that commit checked out, `node scripts/release.mjs`, which
-// publishes it. `scripts/release-init.mjs` (`pnpm release:init`) connects the packages to it once.
+// publishes it. `scripts/release-init.mjs` (`pnpm release:init`) connects a new package to it once, and
+// has it run `node scripts/release.mjs connect` for that package (see `connect`).
 //
 // The version: the dashboard's latest on npm with its patch bumped, or the dashboard's own version in
 // the repository when that is higher, which is how a person moves to a new minor. Every package gets
@@ -152,14 +153,15 @@ export async function provenanceWorkflow(meta) {
 }
 
 /**
- * Whether the package's latest version was published by the release workflow of the repository
- * `repo` (`owner/name`) through npm's trusted publishing: its connection to npm is in use.
+ * Whether the release workflow of the repository `repo` (`owner/name`) published the package through
+ * npm's trusted publishing, its latest version or the one of `connect`: its connection to npm is in use.
  */
 export async function publishedByRelease(info, repo) {
-  const meta = info?.versions?.[info['dist-tags']?.latest]
-  if (!meta?._npmUser?.trustedPublisher) return false
-  const workflow = await provenanceWorkflow(meta)
-  return isReleaseWorkflow(workflow, repo)
+  for (const tag of ['latest', CONNECT_TAG]) {
+    const meta = info?.versions?.[info['dist-tags']?.[tag]]
+    if (meta?._npmUser?.trustedPublisher && isReleaseWorkflow(await provenanceWorkflow(meta), repo)) return true
+  }
+  return false
 }
 
 /** Whether a provenance's workflow is the release workflow of the repository `repo`. */
@@ -169,6 +171,47 @@ export function isReleaseWorkflow(workflow, repo) {
     workflow.repository?.toLowerCase() === `https://github.com/${repo}`.toLowerCase() &&
     workflow.path === `.github/workflows/${RELEASE_WORKFLOW}`
   )
+}
+
+/**
+ * What `connect` publishes: a prerelease, below every other version, which no range such as `*` or `0.x`
+ * takes, under a tag of its own, so that npm's `latest` stays what it was. Nobody installs it by accident.
+ */
+const CONNECT_VERSION = '0.0.0-connect'
+const CONNECT_TAG = 'connect'
+
+/** Calls `publish` with a folder that holds an empty version of the package `name`: a package.json alone. */
+export function withPlaceholder(name, version, repo, publish) {
+  const dir = mkdtempSync(join(tmpdir(), 'openagent-placeholder-'))
+  try {
+    const manifest = {
+      name,
+      version,
+      description: `Placeholder, so that npm can trust OpenAgent's release workflow to publish ${name}. Install ${MAIN_PACKAGE}.`,
+      license: 'MIT',
+      repository: { type: 'git', url: `git+https://github.com/${repo}.git` },
+    }
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
+    return publish(dir)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Publishes an empty version of each of the packages `names` this workflow never published: npm drops a
+ * new connection that publishes nothing within 2 days, and the package's first release can take longer,
+ * as it waits for CI to pass on main (#3211).
+ */
+export async function connect(names, repo, { log = console.log, publish = dir => execFileSync('npm', ['publish', dir, '--access', 'public', '--tag', CONNECT_TAG], { stdio: 'inherit' }) } = {}) {
+  for (const name of names) {
+    if (await publishedByRelease(await packument(name), repo)) {
+      log(`${name} is published by this workflow already.`)
+      continue
+    }
+    log(`Publishing ${name}@${CONNECT_VERSION}, empty, under the tag ${CONNECT_TAG}`)
+    withPlaceholder(name, CONNECT_VERSION, repo, publish)
+  }
 }
 
 /** The repository the packages say they come from, as `owner/name`. */
@@ -184,12 +227,12 @@ export function repositoryOf(packages) {
 /**
  * The commit a run releases: the newest of `mainCommits` (main's history, newest first) that is in
  * `passed`, the commits CI passed on. `null` when there is none newer than `released`, the last
- * release's commit (`null` when unknown): then there is nothing to release, unless `always`, which
- * releases that commit again. Never one older than it: npm would go back.
+ * release's commit (`null` when unknown): then there is nothing to release. Never one older than it: npm
+ * would go back.
  */
-export function commitToRelease({ mainCommits, passed, released, always }) {
+export function commitToRelease({ mainCommits, passed, released }) {
   for (const commit of mainCommits) {
-    if (commit === released) return always ? commit : null
+    if (commit === released) return null
     if (passed.has(commit)) return commit
   }
   return null
@@ -200,7 +243,7 @@ const PICK_COMMITS = 200
 const PICK_CI_RUNS = 100
 
 /** The commit of main, checked out at `root`, that this run releases (see `commitToRelease`), `null` when there is none. */
-async function pick(root, { always, repo, justPassed }) {
+async function pick(root, { repo, justPassed }) {
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
   const ciRuns = (...args) =>
     JSON.parse(execFileSync('gh', ['run', 'list', '--repo', repo, '--workflow', 'ci.yml', '--branch', 'main', '--event', 'push', ...args], { encoding: 'utf8' }))
@@ -213,9 +256,8 @@ async function pick(root, { always, repo, justPassed }) {
   // GitHub's list of runs may not show yet the CI run whose end started this one.
   if (justPassed) passed.add(justPassed)
 
-  const commit = commitToRelease({ mainCommits, passed, released, always })
+  const commit = commitToRelease({ mainCommits, passed, released })
   if (commit === null) {
-    if (always) throw new Error(`CI passed on none of main's last ${PICK_COMMITS} commits: only a commit CI passed is released.`)
     say(`Nothing to release: no commit of main newer than ${latest === undefined ? 'the last release' : `v${latest}`} passed CI.`)
     return null
   }
@@ -288,10 +330,10 @@ export async function waitUntil(items, check, { timeoutMs = LISTING_TIMEOUT_MS, 
 }
 
 /**
- * The release: publishes every public package at the next version, unless `always` is false and
- * nothing a release reaches changed since the last one. Its version, `null` when it published nothing.
+ * The release: publishes every public package at the next version, unless nothing a release
+ * reaches changed since the last one. Its version, `null` when it published nothing.
  */
-export async function release(root, { always, log = console.log }) {
+export async function release(root, { log = console.log } = {}) {
   const packages = publicPackages(root)
   const infos = new Map(await Promise.all(packages.map(async pkg => [pkg.name, await packument(pkg.name)])))
 
@@ -305,7 +347,7 @@ export async function release(root, { always, log = console.log }) {
 
   const latest = infos.get(MAIN_PACKAGE)['dist-tags']?.latest
   const released = releasedCommit(root, infos.get(MAIN_PACKAGE))
-  if (!always && released !== null && !changedSince(root, released)) {
+  if (released !== null && !changedSince(root, released)) {
     log(`Nothing a release reaches changed since v${latest}: nothing to publish.`)
     return null
   }
@@ -350,15 +392,16 @@ export const errorFile = env => (env.RUNNER_TEMP ? join(env.RUNNER_TEMP, 'releas
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { env } = process
   const root = realpathSync(join(fileURLToPath(import.meta.url), '..', '..'))
-  const always = env.RELEASE_ALWAYS === '1'
   const output = (name, value) => {
     if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${name}=${value ?? ''}\n`)
   }
   try {
     if (process.argv[2] === 'pick') {
-      output('sha', await pick(root, { always, repo: env.GITHUB_REPOSITORY, justPassed: env.JUST_PASSED }))
+      output('sha', await pick(root, { repo: env.GITHUB_REPOSITORY, justPassed: env.JUST_PASSED }))
+    } else if (process.argv[2] === 'connect') {
+      await connect(env.CONNECT.split(' ').filter(Boolean), env.GITHUB_REPOSITORY)
     } else {
-      const version = await release(root, { always })
+      const version = await release(root)
       say(version === null ? 'Published nothing: nothing a package ships changed since the last release.' : `Published v${version}.`)
       output('version', version)
     }
