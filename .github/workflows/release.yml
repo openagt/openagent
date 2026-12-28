@@ -2,9 +2,8 @@ name: Release
 # Publishes OpenAgent to npm (#2672): every public package of the workspace, at one version, the patch
 # after npm's latest (scripts/release.mjs). Each run releases the newest commit of main that CI passed,
 # when it is newer than the last release: after each CI run on a push to main, a red one too, and on a
-# manual run, which releases even when nothing is newer (`pnpm release:init` runs it to use npm's new
-# connections). Not the commit whose CI started the run: pushes can come faster than CI, and main's
-# head can be red (#2876).
+# manual run. Not the commit whose CI started the run: pushes can come faster than CI, and main's head can
+# be red (#2876).
 #
 # No token: npm trusts this workflow, by its file name, to publish each package (npm's trusted
 # publishing); `pnpm release:init` sets that up. Renaming this file breaks it for every package.
@@ -14,6 +13,10 @@ on:
     types: [ completed ]
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      connect:
+        description: New packages to publish an empty first version of, separated by spaces (`pnpm release:init` fills this in)
+        type: string
 
 permissions:
   # The release's tag
@@ -26,13 +29,34 @@ permissions:
   issues: write
 
 jobs:
+  # The first use of the connections `pnpm release:init` just made, which npm drops after 2 days without
+  # one. It waits neither for CI to pass on main nor for the release that runs (#3211).
+  connect:
+    if: inputs.connect != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # npm >= 11.5.1 publishes with the OIDC token
+      - run: npm install -g npm@11
+      - run: node scripts/release.mjs connect
+        env:
+          CONNECT: ${{ inputs.connect }}
+
   release:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push'
+    # `connect` is skipped, not failed, on every run but the one of `pnpm release:init`.
+    needs: connect
+    if: ${{ !cancelled() && needs.connect.result != 'failure' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push') }}
     runs-on: ubuntu-latest
     # One release at a time: two would compute the same version. The others wait, and each looks at main
     # once it starts: one that finds nothing newer to release ends in seconds. `queue: max`: by default
-    # GitHub keeps only the newest run waiting and cancels the others, the manual run `pnpm release:init`
-    # waits for too (#3146). On the job, so that a run whose job is skipped waits for none.
+    # GitHub keeps only the newest run waiting and cancels the others, a manual run too (#3146). On the
+    # job, so that a run whose job is skipped, and `connect`, wait for none.
     concurrency:
       group: release
       cancel-in-progress: false
@@ -52,7 +76,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           JUST_PASSED: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_sha || '' }}
-          RELEASE_ALWAYS: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
       - if: steps.pick.outputs.sha != ''
         run: git checkout --detach "${{ steps.pick.outputs.sha }}"
       - if: steps.pick.outputs.sha != ''
@@ -74,8 +97,6 @@ jobs:
         name: Publish to npm (usually 10 to 20 minutes, mostly waiting for npm)
         id: release
         run: node scripts/release.mjs
-        env:
-          RELEASE_ALWAYS: ${{ github.event_name == 'workflow_dispatch' && '1' || '0' }}
       - if: steps.release.outputs.version != ''
         name: Tag the release
         # For people only: no run reads the tag. GitHub refuses it when the commit released has other

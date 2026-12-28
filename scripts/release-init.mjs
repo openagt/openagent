@@ -5,13 +5,13 @@
 // 1. npm's registry, read with no login, says which packages are missing and which the release
 //    workflow already published (their connection is in use).
 // 2. A missing package gets a first version, a placeholder: npm trusts a workflow only for a package
-//    that exists. The release run of step 4 replaces it at once.
+//    that exists.
 // 3. `npm trust github` connects each package not connected yet to the release workflow.
-// 4. Once npm lists the placeholders, the release workflow runs: npm drops a new connection that
-//    publishes nothing within 2 days. This ends once npm shows the packages of step 3 as published by
-//    it: the rest of the release takes minutes more, and goes on without it (#3029). A package that the
-//    newest commit CI passed does not have yet, such as one merged minutes ago, is not waited for: that
-//    release cannot publish it, and the one after CI's next pass on main does, by itself (#3211).
+// 4. Once npm lists the placeholders, the release workflow runs, and first publishes an empty version of
+//    each package of step 3: npm drops a new connection that publishes nothing within 2 days. It waits
+//    neither for CI nor for another release, so this is run once per package, before or after it is
+//    merged (#3211). This ends once npm shows those versions: the connections work. The packages' real
+//    versions come with the release of the newest commit of main that CI passed, by itself.
 //
 // npm asks for 2FA at the first call that needs it and offers to skip it for the next 5 minutes:
 // accept, and the rest of the run asks for nothing more. For that, every call is the same npm, run
@@ -27,7 +27,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LISTING_TIMEOUT_MS, MAIN_PACKAGE, REGISTRY, RELEASE_WORKFLOW, isReleasedFrom, isReleaseWorkflow, packument, pick, publicPackages, publishedByRelease, repositoryOf, waitUntil } from './release.mjs'
+import { LISTING_TIMEOUT_MS, REGISTRY, RELEASE_WORKFLOW, packument, publicPackages, publishedByRelease, repositoryOf, waitUntil, withPlaceholder } from './release.mjs'
 
 /** `npm trust` came with npm 11.15.0. */
 const NPM_TRUST = [11, 15, 0]
@@ -54,15 +54,6 @@ export function parseTrustList(stdout) {
     } else if (depth === 0 && char.trim() !== '') return null
   }
   return depth === 0 ? found : null
-}
-
-/** Whether a trusted publisher `npm trust list` gave is the release workflow of the repository `repo`. */
-export function isReleaseTrust(trust, repo) {
-  return (
-    (trust.type ?? 'github') === 'github' &&
-    isReleaseWorkflow({ repository: `https://github.com/${trust.repository}`, path: `.github/workflows/${trust.file}` }, repo) &&
-    !trust.environment
-  )
 }
 
 /** Whether npm `version` has `npm trust`. */
@@ -96,37 +87,22 @@ async function findNpm(dir) {
   return [process.execPath, join(dir, 'package', 'bin', 'npm-cli.js')]
 }
 
-/** How often the release run is asked whether it is over, while npm is asked for its packages. */
-const RUN_CHECK_MS = 60_000
+/** How often the job that publishes the first versions is asked whether it is over, while npm is asked for them. */
+const JOB_CHECK_MS = 60_000
 
 /**
- * Waits until `published` is true for each of `packages`: as long as the release run goes on, then as
- * long as npm may take to list what it published. The ones it stayed false for, none when all came true.
- * `runEnded` says whether the run is over, and throws when it failed.
+ * Waits until `published` is true for each of `packages`: as long as the job that publishes them goes
+ * on, then as long as npm may take to list what it published. The ones it stayed false for, none when
+ * all came true. `jobEnded` says whether the job is over, and throws when it failed.
  */
-export async function waitForRelease(packages, { published, runEnded, ...options }) {
+export async function waitForConnections(packages, { published, jobEnded, ...options }) {
   let left = packages
   let ended = false
   while (left.length > 0 && !ended) {
-    ended = await runEnded()
-    left = await waitUntil(left, published, { ...options, timeoutMs: ended ? LISTING_TIMEOUT_MS : RUN_CHECK_MS })
+    ended = await jobEnded()
+    left = await waitUntil(left, published, { ...options, timeoutMs: ended ? LISTING_TIMEOUT_MS : JOB_CHECK_MS })
   }
   return left
-}
-
-/**
- * What to tell of `packages`, connected but not in `commit`, the newest commit of main that CI passed:
- * what publishes them, and how CI went on main's newest commit, `head` (`headCi`, see `pick`).
- */
-export function laterNotice(packages, { commit, head, headCi }) {
-  const names = packages.map(pkg => pkg.name).join(', ')
-  return (
-    `Connected, and published later: ${names}.\n` +
-    `A release publishes the newest commit of main that CI passed, now ${commit.slice(0, 9)}, which does not have ${packages.length === 1 ? 'it' : 'them'} yet.\n` +
-    `Once CI passes on a commit of main that does, a release starts by itself: there is nothing to run.\n` +
-    `CI on main's newest commit, ${head.slice(0, 9)}: ${headCi.state}${headCi.url ? `, ${headCi.url}` : ''}\n` +
-    `npm drops a connection that publishes nothing within 2 days: if CI has not passed by then, run this again.`
-  )
 }
 
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
@@ -164,21 +140,8 @@ async function main(scratch) {
 
   // 2. A first version for each missing package
   for (const pkg of missing) {
-    const dir = mkdtempSync(join(tmpdir(), 'openagent-release-init-'))
-    try {
-      const manifest = {
-        name: pkg.name,
-        version: '0.0.0',
-        description: `Placeholder: the first version of ${pkg.name}, so that npm can trust OpenAgent's release workflow to publish it. Install ${MAIN_PACKAGE}.`,
-        license: 'MIT',
-        repository: { type: 'git', url: `git+https://github.com/${repo}.git` },
-      }
-      writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-      console.log(`\nPublishing a placeholder of ${pkg.name}`)
-      if (!npm('publish', '--access', 'public', dir)) throw new Error(`The placeholder of ${pkg.name} could not be published`)
-    } finally {
-      rmSync(dir, { recursive: true, force: true })
-    }
+    console.log(`\nPublishing a placeholder of ${pkg.name}`)
+    if (!withPlaceholder(pkg.name, '0.0.0', repo, dir => npm('publish', '--access', 'public', dir))) throw new Error(`The placeholder of ${pkg.name} could not be published`)
   }
 
   // 3. The connections
@@ -188,7 +151,8 @@ async function main(scratch) {
     console.log(`\nConnecting ${pkg.name}`)
     const trust = () => npm('trust', 'github', pkg.name, '--file', RELEASE_WORKFLOW, '--repository', repo, '--allow-publish', '--yes')
     if (trust()) continue
-    // npm keeps one connection per package: one is there already, the right one not used yet, or another.
+    // npm keeps one connection per package, and one is there already. It is another workflow's, or this
+    // one's, never used: npm may have dropped it, and then takes a new one only once it is removed.
     await pause(TRUST_PAUSE_MS)
     let listed = npmOutput('trust', 'list', pkg.name, '--json')
     if (listed.status !== 0 && /EOTP|one-time pass/.test(listed.stdout + listed.stderr)) {
@@ -202,33 +166,25 @@ async function main(scratch) {
       failed.push(pkg.name)
       continue
     }
-    if (trusts.some(found => isReleaseTrust(found, repo))) continue
-    for (const other of trusts) {
+    for (const old of trusts) {
       await pause(TRUST_PAUSE_MS)
-      npm('trust', 'revoke', pkg.name, '--id', other.id)
+      npm('trust', 'revoke', pkg.name, '--id', old.id)
     }
     await pause(TRUST_PAUSE_MS)
     if (!trust()) failed.push(pkg.name)
   }
   if (failed.length > 0) throw new Error(`Not connected: ${failed.join(', ')}. Run this again; npm's answer above says why.`)
 
-  // 4. The release that uses the connections, once npm's registry lists the placeholders: it lists a new
-  //    package a minute or more after it is published, and the release stops at one it does not list.
+  // 4. The first versions, once npm's registry lists the placeholders: it lists a new package a minute or
+  //    more after it is published, and a release stops at one it does not list.
   const unlisted = await waitUntil(missing, async pkg => (await packument(pkg.name)) !== null, { log: console.log })
   if (unlisted.length > 0) {
     throw new Error(`Not listed by npm after ${LISTING_TIMEOUT_MS / 60_000} minutes: ${unlisted.map(pkg => pkg.name).join(', ')}. Run this again.`)
   }
-  // The maintainer's checkout may be behind main, or on another branch.
-  execFileSync('git', ['fetch', '--quiet', `https://github.com/${repo}.git`, 'main'], { cwd: root, stdio: 'inherit' })
-  const picked = await pick(root, { main: 'FETCH_HEAD', always: true, repo })
-  const released = toConnect.filter(pkg => isReleasedFrom(root, picked.commit, pkg))
-  const later = toConnect.filter(pkg => !released.includes(pkg))
-  if (later.length > 0) console.log(`\n${laterNotice(later, picked)}`)
-  if (released.length === 0) return
-
-  console.log(`\nRunning ${RELEASE_WORKFLOW}: each new connection must publish within 2 days, or npm drops it.`)
+  const names = toConnect.map(pkg => pkg.name)
+  console.log(`\nRunning ${RELEASE_WORKFLOW}, which publishes an empty first version: npm drops a connection that publishes nothing within 2 days.`)
   const since = new Date(Date.now() - 60_000).toISOString()
-  execFileSync('gh', ['workflow', 'run', RELEASE_WORKFLOW, '--repo', repo, '--ref', 'main'], { stdio: 'inherit' })
+  execFileSync('gh', ['workflow', 'run', RELEASE_WORKFLOW, '--repo', repo, '--ref', 'main', '-f', `connect=${names.join(' ')}`], { stdio: 'inherit' })
   let run
   for (let attempt = 0; attempt < 20 && !run; attempt++) {
     await pause(3_000)
@@ -239,8 +195,8 @@ async function main(scratch) {
   }
   if (!run) throw new Error(`The run of ${RELEASE_WORKFLOW} did not show up: see https://github.com/${repo}/actions`)
   const url = `https://github.com/${repo}/actions/runs/${run.databaseId}`
-  console.log(`\nWaiting for the release to publish ${released.map(pkg => pkg.name).join(', ')}: ${url}`)
-  const notPublished = await waitForRelease(released, {
+  console.log(`\nWaiting for the first version of ${names.join(', ')}: ${url}`)
+  const notPublished = await waitForConnections(toConnect, {
     published: async pkg => {
       try {
         return await publishedByRelease(await packument(pkg.name), repo)
@@ -249,20 +205,19 @@ async function main(scratch) {
         return false
       }
     },
-    runEnded: () => {
-      const { status, conclusion } = JSON.parse(
-        execFileSync('gh', ['run', 'view', String(run.databaseId), '--repo', repo, '--json', 'status,conclusion'], { encoding: 'utf8' }),
-      )
-      if (status !== 'completed') return false
-      if (conclusion !== 'success') throw new Error(`The release failed: ${url}\nFix it and run this again within 2 days, before npm drops the new connections.`)
+    jobEnded: () => {
+      const { jobs } = JSON.parse(execFileSync('gh', ['run', 'view', String(run.databaseId), '--repo', repo, '--json', 'jobs'], { encoding: 'utf8' }))
+      const job = jobs.find(job => job.name === 'connect')
+      if (job?.status !== 'completed') return false
+      if (job.conclusion !== 'success') throw new Error(`The first version could not be published, its log says why: ${url}\nFix it and run this again.`)
       return true
     },
     log: console.log,
   })
   if (notPublished.length > 0) {
-    throw new Error(`Not published by ${RELEASE_WORKFLOW} ${LISTING_TIMEOUT_MS / 60_000} minutes after the release ended: ${notPublished.map(pkg => pkg.name).join(', ')}. Run this again within 2 days.`)
+    throw new Error(`Not listed by npm ${LISTING_TIMEOUT_MS / 60_000} minutes after ${RELEASE_WORKFLOW} published it: ${notPublished.map(pkg => pkg.name).join(', ')}. Run this again.`)
   }
-  console.log(`\nPublished by ${RELEASE_WORKFLOW}: ${released.map(pkg => pkg.name).join(', ')}. If the release still runs, it goes on by itself: ${url}`)
+  console.log(`\nConnected: ${names.join(', ')}. Nothing more to run: the next release publishes the real version, once CI passes on a commit of main that has it.`)
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

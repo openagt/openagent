@@ -4,8 +4,8 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { changedSince, commitToRelease, isReleasedFrom, isReleaseWorkflow, listed, nextVersion, publicPackages, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
-import { hasTrust, isReleaseTrust, laterNotice, npmEnv, parseTrustList, waitForRelease } from './release-init.mjs'
+import { changedSince, commitToRelease, connect, isReleaseWorkflow, listed, nextVersion, publicPackages, publishedByRelease, publishOrder, publishRounds, releasedCommit, repositoryOf, setVersions, waitUntil } from './release.mjs'
+import { hasTrust, npmEnv, parseTrustList, waitForConnections } from './release-init.mjs'
 import { failureReport, findIssue, issueBody, releasedComment } from './release-report.mjs'
 
 const write = (path, text) => {
@@ -125,7 +125,7 @@ test('the last release\'s commit is the one npm\'s latest version says, unknown 
 })
 
 test('a run releases the newest commit of main that CI passed, when it is newer than the last release', () => {
-  const pick = (passed, { released = 'c2', always = false } = {}) => commitToRelease({ mainCommits: ['c5', 'c4', 'c3', 'c2', 'c1'], passed: new Set(passed), released, always })
+  const pick = (passed, { released = 'c2' } = {}) => commitToRelease({ mainCommits: ['c5', 'c4', 'c3', 'c2', 'c1'], passed: new Set(passed), released })
   assert.equal(pick(['c5', 'c4', 'c2', 'c1']), 'c5')
   // The head's CI still runs, or failed: the newest one below it that passed
   assert.equal(pick(['c4', 'c3', 'c2', 'c1']), 'c4')
@@ -133,41 +133,11 @@ test('a run releases the newest commit of main that CI passed, when it is newer 
   // Nothing passed since the last release
   assert.equal(pick(['c2', 'c1']), null)
   assert.equal(pick([]), null)
-  // A manual run releases all the same
-  assert.equal(pick(['c4', 'c2'], { always: true }), 'c4')
-  assert.equal(pick(['c2', 'c1'], { always: true }), 'c2')
   // Never a commit older than the last release, even when the last release's CI no longer reads as passed
   assert.equal(pick(['c1']), null)
-  assert.equal(pick(['c1'], { always: true }), 'c2')
   // The last release's commit is unknown
   assert.equal(pick(['c4', 'c1'], { released: null }), 'c4')
-  assert.equal(pick([], { released: null, always: true }), null)
-})
-
-test('a release publishes only the packages its commit has, public: one added since comes with a later one', () => {
-  const root = workspace({ hooks: { name: '@openagt/hooks', version: '0.1.0' }, old: { name: '@openagt/old', version: '0.1.0' }, inner: { name: '@openagt/inner', version: '0.1.0', private: true } })
-  try {
-    const before = git(root, 'rev-parse', 'HEAD').trim()
-    write(join(root, 'packages', 'sessions', 'package.json'), JSON.stringify({ name: '@openagt/sessions', version: '0.1.0' }))
-    write(join(root, 'packages', 'old', 'package.json'), JSON.stringify({ name: '@openagt/renamed', version: '0.1.0' }))
-    write(join(root, 'packages', 'inner', 'package.json'), JSON.stringify({ name: '@openagt/inner', version: '0.1.0' }))
-    git(root, 'add', '-A')
-    git(root, 'commit', '-q', '-m', 'packages')
-    const names = commit => publicPackages(root).filter(pkg => isReleasedFrom(root, commit, pkg)).map(pkg => pkg.name).sort()
-    assert.deepEqual(names(before), ['@openagt/hooks'])
-    assert.deepEqual(names('HEAD'), ['@openagt/hooks', '@openagt/inner', '@openagt/renamed', '@openagt/sessions'])
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-})
-
-test('release:init says what publishes a package the release cannot have yet, and how CI goes on main', () => {
-  const picked = { commit: 'cac580b50918', head: '358595eb8e9b' }
-  const notice = laterNotice([{ name: '@openagt/sessions' }], { ...picked, headCi: { state: 'failure', url: 'https://x/runs/1' } })
-  assert.match(notice, /published later: @openagt\/sessions\.\n.*now cac580b50, which does not have it yet/)
-  assert.match(notice, /newest commit, 358595eb8: failure, https:\/\/x\/runs\/1\n/)
-  // CI has not started on it yet
-  assert.match(laterNotice([{ name: 'a' }, { name: 'b' }], { ...picked, headCi: { state: 'not run', url: undefined } }), /later: a, b\.\n.*not have them yet[^]*358595eb8: not run\n/)
+  assert.equal(pick([], { released: null }), null)
 })
 
 test('a failed release is said once on one issue, which follows the latest run and a change of the reason', () => {
@@ -208,10 +178,33 @@ test('only this repository\'s release workflow counts as the one npm trusts', ()
   assert.equal(isReleaseWorkflow({ ...ours, path: '.github/workflows/ci.yml' }, 'openagt/openagent'), false)
   assert.equal(isReleaseWorkflow({ ...ours, repository: 'https://github.com/someone/openagent' }, 'openagt/openagent'), false)
   assert.equal(isReleaseWorkflow(null, 'openagt/openagent'), false)
+})
 
-  assert.equal(isReleaseTrust({ type: 'github', repository: 'openagt/openagent', file: 'release.yml' }, 'openagt/openagent'), true)
-  assert.equal(isReleaseTrust({ type: 'github', repository: 'openagt/openagent', file: 'release.yml', environment: 'npm' }, 'openagt/openagent'), false)
-  assert.equal(isReleaseTrust({ type: 'github', repository: 'openagt/openagent', file: 'publish.yml' }, 'openagt/openagent'), false)
+test('a new package\'s connection is used at once: an empty version is published under a tag of its own, once', async t => {
+  const repo = 'openagt/openagent'
+  const provenance = path => ({
+    attestations: [{ predicateType: 'https://slsa.dev/provenance/v1', bundle: { dsseEnvelope: { payload: Buffer.from(JSON.stringify({ predicate: { buildDefinition: { externalParameters: { workflow: { repository: `https://github.com/${repo}`, path } } } } })).toString('base64') } } }],
+  })
+  const byWorkflow = name => ({ _npmUser: { trustedPublisher: { id: 'github' } }, dist: { attestations: { url: `https://x/${name}` } } })
+  const answers = {
+    // Connected, and published by the workflow only under the tag
+    'https://registry.npmjs.org/@openagt%2fused': { 'dist-tags': { latest: '0.0.0', connect: '0.0.0-connect' }, versions: { '0.0.0': {}, '0.0.0-connect': byWorkflow('release') } },
+    'https://registry.npmjs.org/@openagt%2freleased': { 'dist-tags': { latest: '0.69.1' }, versions: { '0.69.1': byWorkflow('release') } },
+    'https://registry.npmjs.org/@openagt%2fnew': { 'dist-tags': { latest: '0.0.0' }, versions: { '0.0.0': {} } },
+    'https://registry.npmjs.org/@openagt%2fother': { 'dist-tags': { latest: '1.0.0' }, versions: { '1.0.0': byWorkflow('ci') } },
+    'https://x/release': provenance('.github/workflows/release.yml'),
+    'https://x/ci': provenance('.github/workflows/ci.yml'),
+  }
+  t.mock.method(globalThis, 'fetch', async url => Response.json(answers[url]))
+  const published = []
+  const publish = dir => void published.push(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')))
+
+  await connect(['@openagt/used', '@openagt/released', '@openagt/new', '@openagt/other'], repo, { log: () => {}, publish })
+  assert.deepEqual(published.map(({ name, version }) => `${name}@${version}`), ['@openagt/new@0.0.0-connect', '@openagt/other@0.0.0-connect'])
+  // npm checks that the provenance's repository is the one the package names
+  assert.equal(published[0].repository.url, `git+https://github.com/${repo}.git`)
+  assert.equal(await publishedByRelease(answers['https://registry.npmjs.org/@openagt%2fused'], repo), true)
+  assert.equal(await publishedByRelease(null, repo), false)
 })
 
 test('npm trust list\'s output is read, one object per trusted publisher', () => {
@@ -257,16 +250,16 @@ test('what npm lists a few minutes after publishing it is waited for, then what 
   assert.equal(clock, 0)
 })
 
-test('release:init waits only until the packages it connected are published, however long the release run is', async () => {
+test('release:init waits until npm shows the first version of the packages it connected, and stops when their job fails', async () => {
   const minutes = count => count * 60_000
-  /** A run that ends at `endsAt`, and packages published at `publishedAt`: what is left, and when the wait ended. */
+  /** A job that ends at `endsAt`, and packages published at `publishedAt`: what is left, and when the wait ended. */
   const wait = async ({ publishedAt, endsAt, fails = false }) => {
     let clock = 0
-    const left = await waitForRelease(Object.keys(publishedAt), {
+    const left = await waitForConnections(Object.keys(publishedAt), {
       published: async name => clock >= publishedAt[name],
-      runEnded: () => {
+      jobEnded: () => {
         if (clock < endsAt) return false
-        if (fails) throw new Error('The release failed')
+        if (fails) throw new Error('The job failed')
         return true
       },
       sleep: async ms => void (clock += ms),
@@ -275,19 +268,19 @@ test('release:init waits only until the packages it connected are published, how
     return { left, clock }
   }
 
-  // The run goes on for 12 minutes more
+  // The job goes on
   assert.deepEqual(await wait({ publishedAt: { a: minutes(2), b: minutes(3) }, endsAt: minutes(15) }), { left: [], clock: minutes(3) })
-  // It waits longer than npm may take to list a version while the run goes on, such as behind another release
+  // It waits longer than npm may take to list a version while the job goes on, such as for a runner
   assert.deepEqual(await wait({ publishedAt: { a: minutes(25) }, endsAt: minutes(30) }), { left: [], clock: minutes(25) })
-  // npm shows the package after the run ended
+  // npm shows the package after the job ended
   assert.deepEqual(await wait({ publishedAt: { a: minutes(18) }, endsAt: minutes(15) }), { left: [], clock: minutes(18) })
 
   const never = await wait({ publishedAt: { a: minutes(2), b: Infinity }, endsAt: minutes(15) })
   assert.deepEqual(never.left, ['b'])
   assert.ok(never.clock > minutes(24) && never.clock <= minutes(26))
 
-  await assert.rejects(wait({ publishedAt: { a: Infinity }, endsAt: minutes(5), fails: true }), /The release failed/)
-  // Published before the run failed: the connection is in use
+  await assert.rejects(wait({ publishedAt: { a: Infinity }, endsAt: minutes(5), fails: true }), /The job failed/)
+  // Published before the job failed: the connection is in use
   assert.deepEqual((await wait({ publishedAt: { a: minutes(2) }, endsAt: minutes(5), fails: true })).left, [])
 })
 
