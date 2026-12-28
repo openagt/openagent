@@ -1,4 +1,5 @@
-import { byWords, isOpenAgent, personOf, sameBy, type By, type TeamCaller } from '@openagt/hooks'
+import { personOf, type TeamCaller } from '@openagt/hooks'
+import { byWords, isOpenAgent, sameBy, type By } from '@openagt/agent-driver'
 
 /**
  * What the agent is told of who acts on its session, on a machine shared by a team: a message from

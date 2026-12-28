@@ -3,7 +3,7 @@ import { mock, test } from 'node:test'
 import { spawn } from 'node:child_process'
 import { PassThrough, Readable, Writable } from 'node:stream'
 import { AgentExitError, endedForNextLine, runCliSession, type AgentCliParser, type CliIo, type SpawnLike, type SpawnedProcess } from './cli-session.js'
-import type { DriverEvent, DriverTurn } from '@openagt/hooks'
+import type { DriverEvent, DriverTurn } from './agent.js'
 
 test('runCliSession streams the parser events and resolves the final turn', async () => {
   const events: DriverEvent[] = []

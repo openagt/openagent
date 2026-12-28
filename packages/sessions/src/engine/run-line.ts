@@ -1,8 +1,8 @@
 import { isAbsolute } from 'node:path'
 import { UsageError, parseCommandArgs, type ParsedArgs } from '@openagt/hooks/command'
-import { byOf, contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '@openagt/hooks'
+import { contextPickOf, LEAST_CONTEXT_CAP, type ContextPick } from '@openagt/hooks'
 import type { SessionProject } from '@openagt/git-branches'
-import { isAgentImage, isFileName } from '@openagt/agent-driver'
+import { isAgentImage, isFileName, byOf } from '@openagt/agent-driver'
 import { isPublish, NO_PUBLISH, PUBLISH_LEVELS, type Publish } from './records.js'
 
 /**

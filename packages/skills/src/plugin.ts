@@ -1,6 +1,6 @@
 // `@openagt/skills/plugin`: the skills a module gives the sessions it is on for (#3194). It imports
 // nothing of skills' own, so a plugin's module stays quick to load.
-import type { ModuleDefinition, PackageHooks, ProjectRef, RunAgent, RunOptions } from '@openagt/hooks'
+import type { ModuleDefinition, PackageHooks, ProjectRef, RunOptions } from '@openagt/hooks'
 
 /** A skill a module gives a session: linked where the session works, for every coding agent. */
 export interface RunSkill {
@@ -17,7 +17,7 @@ export interface SkillArgs {
   /** The project the session is in; none for a session with no project. */
   project?: ProjectRef
   /** The coding agent the session is on (`claude-code`): one with its own ask tool needs no skill that teaches asking. */
-  agent?: Pick<RunAgent, 'id' | 'ownQuestionTool'>
+  agent?: { readonly id: string; readonly ownQuestionTool?: boolean }
   options?: RunOptions
 }
 

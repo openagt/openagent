@@ -1,4 +1,5 @@
-import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent, TeamCaller } from '@openagt/hooks'
+import type { TeamCaller } from '@openagt/hooks'
+import type { AccountRotation, AgentAccount, AgentLogins, DriverModel, LoginWho, RunAgent } from '@openagt/agent-driver'
 import { accountRotation } from './accounts/rotation.js'
 import { OWN_SETUP } from './engine/config.js'
 

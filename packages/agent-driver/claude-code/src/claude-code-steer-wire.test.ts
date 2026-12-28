@@ -7,8 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { ClaudeCodeDriver } from './claude-code.js'
-import { appendInbox } from '@openagt/agent-driver'
-import { FOR_RESTART, type DriverEvent } from '@openagt/hooks'
+import { appendInbox, FOR_RESTART, type DriverEvent } from '@openagt/agent-driver'
 
 /** Each turn's model: a quick one, as the wire is what is tried. */
 const ON_SONNET = { model: 'claude-sonnet-5-5' }

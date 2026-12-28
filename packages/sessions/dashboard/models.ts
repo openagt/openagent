@@ -1,4 +1,4 @@
-import type { DriverEffort } from '@openagt/hooks'
+import type { DriverEffort } from '@openagt/agent-driver/browser'
 import type { AgentOffered } from '../src/server.js'
 
 // The coding agents and their models as the agent menu offers them: what each agent answered when

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import type { RunAgent } from '@openagt/hooks'
+import type { RunAgent } from '@openagt/agent-driver'
 import { codingAgents } from './agents.js'
 import { agentModels } from './models.js'
 

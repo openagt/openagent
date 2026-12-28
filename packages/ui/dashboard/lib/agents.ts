@@ -1,4 +1,4 @@
-import type { AgentCalls, DriverEffort } from '@openagt/hooks'
+import type { AgentCalls, DriverEffort } from '@openagt/agent-driver/browser'
 import { useLoaded } from './use-async.js'
 import { onCodingAgents, onNamesRuns, type AgentSaid } from '../rpc/agents.js'
 

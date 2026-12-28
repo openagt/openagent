@@ -1,9 +1,7 @@
 import type { TeamCaller } from './team.js'
-import type { By } from './by.js'
-import type { DriverModel, DriverReadiness, InboxLine, Question, RunAgent } from './agent.js'
+import type { By, DriverModel, DriverReadiness, InboxLine, Question, ToldPart } from '@openagt/agent-driver'
 import type { RunFeedEvent } from './run-event.js'
 import type { ProjectRef } from './project.js'
-import type { ToldPart } from './told-part.js'
 import type { Settings } from './settings.js'
 
 /**
@@ -441,9 +439,6 @@ export interface RunRef {
   project?: ProjectRef
 }
 
-/** What stands in the way of a run on a host: problems stop it, warnings do not, and a fix a press can run. */
-export type RunReadiness = DriverReadiness
-
 /** A run, as a host lists it and a page shows it: what it was asked, how it stands, and what its record keeps. */
 export interface RunSummary {
   id: string
@@ -540,8 +535,8 @@ export interface RunHost {
   id: string
   /** Its name in the "Run on" picker. */
   label: string
-  /** What would stop a run started here with these options, asked before the Start. */
-  check?(request: Pick<RunRequest, 'project' | 'options'>): Promise<RunReadiness>
+  /** What would stop a run started here with these options, asked before the Start: problems do, warnings do not. */
+  check?(request: Pick<RunRequest, 'project' | 'options'>): Promise<DriverReadiness>
   /**
    * The models a run here can be on, for the coding agent with the id `agent`: as the agent lists them on
    * the account its runs take first, kept, and asked again once in a while behind the answer.

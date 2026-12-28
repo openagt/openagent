@@ -16,7 +16,8 @@ import type {
 import type { Preferences } from '../registry.js'
 import { isPublishPick, pickedAct, takesBranch, type PublishPick } from '../publish-levels.js'
 import { callerPerson } from '../team/caller.js'
-import { byField, worksInFolder } from '@openagt/hooks'
+import { worksInFolder } from '@openagt/hooks'
+import { byField } from '@openagt/agent-driver'
 
 // The write side behind the dashboard (#405, #1774). The daemon runs no agent, so every write here
 // reaches a run through its host (`run.host`, #2394), this computer's unless another host has the

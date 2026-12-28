@@ -1,9 +1,10 @@
 import { hostname } from 'node:os'
-import { type AnyDiaryLine, type RunCard, isPidAlive, type AgentPick } from '@openagt/agent-driver'
+import { type AnyDiaryLine, type RunCard, isPidAlive, type Driver, type InboxLine, type PromptLine, type SessionLog, type By } from '@openagt/agent-driver'
+import type { AgentPick } from './given.js'
 import type { RecordDeps } from '../record-store.js'
 import { nodeGitRunner } from '@openagt/git-branches'
 import type { GithubRunDeps } from '@openagt/github'
-import type { GitRunner, DistributionEntry, RunContext, Driver, InboxLine, PromptLine, SessionLog, By } from '@openagt/hooks'
+import type { GitRunner, DistributionEntry, RunContext } from '@openagt/hooks'
 import type { RunnerMark } from './records.js'
 import type { AskedName } from './title.js'
 

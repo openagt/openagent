@@ -1,5 +1,6 @@
 import { effortLabel, rpcClient, type ModuleCommandResult, type UiHost, type UiProject } from '@openagt/ui/module'
-import { switchedOnByOf, type DriverEffort, type SwitchedOnBy } from '@openagt/hooks'
+import { switchedOnByOf, type SwitchedOnBy } from '@openagt/hooks'
+import type { DriverEffort } from '@openagt/agent-driver/browser'
 import type { PublishPick, TickDecision } from '../src/state.js'
 import { AGENTS, AGENT_LABELS, AGENT_SKILLS_DIR, DEFAULT_AGENT, DEFAULT_PUBLISH, isAgent, isAgents, isTime, type AgentName } from '../src/names.js'
 import { MAX_COUNT, dueFrom, paceInForce, parseInterval, parseTimeOfDay, takesTimeOfDay, type PacePick, type PaceUnit } from '../src/pace.js'

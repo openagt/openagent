@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { CallDetails } from '../lib/call-details.js'
-import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/hooks'
+import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/agent-driver/browser'
 import { Brain, ChevronRight, Eye, Globe, GraduationCap, Hammer, Search, SquarePen, Terminal, Wrench, type LucideIcon } from 'lucide-react'
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { usePreferences } from '../lib/preferences.js'

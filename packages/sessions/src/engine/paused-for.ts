@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { updatedCommitsOf, type OpenAgentDid } from '@openagt/hooks'
+import { updatedCommitsOf, type OpenAgentDid } from '@openagt/agent-driver'
 import { RUNNER_DIR, RUNS_DIR } from './names.js'
 
 /**

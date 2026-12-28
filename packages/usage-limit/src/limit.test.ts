@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { createHooks, type AgentAccount, type DriverQuota, type DriverRateWindow, type Hooks } from '@openagt/hooks'
+import { createHooks, type Hooks } from '@openagt/hooks'
+import type { AgentAccount, DriverQuota, DriverRateWindow } from '@openagt/agent-driver'
 import { memoryStore } from '@openagt/hooks/testing'
 import type { AutomationRoom, ScheduledAgentsPlugin } from '@openagt/scheduled-agents/plugin'
 import { QUOTA_KEPT_MS, keepQuota } from './limit.js'

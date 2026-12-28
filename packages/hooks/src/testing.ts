@@ -2,8 +2,7 @@
 // memory, a host whose runs a test drives, a run's context for a step, the app a module's life is
 // told, and the host a server part's function is handed.
 import { changesOf, checkPath, isUnder, scopeKey, type Scope, type Store } from '@openagt/local-data'
-import type { InboxLine } from './agent.js'
-import { byField, type By } from './by.js'
+import { type InboxLine, byField, type By } from '@openagt/agent-driver'
 import type { AppContext } from './app.js'
 import { createHooks, type PackageHooks } from './loader.js'
 import type { RpcComputerHost, RpcHost } from './rpc.js'

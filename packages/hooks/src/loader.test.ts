@@ -8,7 +8,7 @@ import type { AppContext, AppLifecycle } from './app.js'
 import { createHooks, DISTRIBUTION_ENV, loadDistribution, loadHandedDown, type DistributionEntry, type HandlerError } from './loader.js'
 import { defineModule, type ModuleDefinition } from './module.js'
 import type { ProjectRef } from './project.js'
-import type { RunAgent } from './agent.js'
+import type { RunAgent } from '@openagt/agent-driver'
 import type { RunOptions } from './run.js'
 import { fakeHost, memoryStore } from './testing.js'
 

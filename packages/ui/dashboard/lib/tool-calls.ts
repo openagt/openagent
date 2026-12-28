@@ -3,7 +3,7 @@
 // changed 3 files"). A call's words are its coding agent's own (`RunAgent.calls`): each
 // agent says how its calls read, and the chat reads those of the run's agent.
 
-import { saidCall, type AgentCalls, type CallKind, type KeptImage, type SaidCall } from '@openagt/hooks'
+import { saidCall, type AgentCalls, type CallKind, type KeptImage, type SaidCall } from '@openagt/agent-driver/browser'
 import { sumEdits, type ChangedFile, type FileEdit } from './file-edits.js'
 
 /** What a tool call gave back: what it printed, cut by the driver, whether it failed, and the files it changed. */

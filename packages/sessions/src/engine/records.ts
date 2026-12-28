@@ -1,10 +1,11 @@
 import { isSkillName } from './names.js'
 import type { DataWrite } from '@openagt/local-data'
-import { byOf, contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
+import { contextPickOf, installedPicksOf, isProfileId, MODULE_NAME, PROJECTS, teamCallerOf, type AgentDriverOptions, type ContextPick, type RunOptions, type Settings, type TeamCaller } from '@openagt/hooks'
 import type { InstalledSkillsPick, ProjectSkillsPick } from './profile.js'
 import { publishedBranch, type SessionProject, type SessionRepo } from '@openagt/git-branches'
 import { deleteRun, writeRun, type RecordDeps } from '../record-store.js'
-import type { AnyDiaryLine, RunCard, AgentPick } from '@openagt/agent-driver'
+import { type AnyDiaryLine, type RunCard, byOf } from '@openagt/agent-driver'
+import type { AgentPick } from './given.js'
 
 /**
  * A run in flight is a run record (#1774): the `logs` skill's card in the project's data,
