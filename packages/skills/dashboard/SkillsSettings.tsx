@@ -1,5 +1,5 @@
-import { Fragment, useRef, useState, type FormEvent } from 'react'
-import { CheckCircle2, GraduationCap } from 'lucide-react'
+import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Check, CheckCircle2, CircleAlert, GraduationCap } from 'lucide-react'
 import {
   AlertDialog,
   BACKDROP_CLASS,
@@ -81,7 +81,7 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
         {...(updatable.length > 1 ? { action: <Button size="sm" variant="outline" loading={updatingAll.busy} onClick={updateAll}>{updatingAll.busy ? 'Updating…' : 'Update all'}</Button> } : {})}
       >
         {updatedAll && <UpdatedAllSaid {...updatedAll} />}
-        {updatingAll.error && <p role="alert" className="mb-2 text-right text-xs text-danger">{updatingAll.error}</p>}
+        {updatingAll.error && <div className="mb-2 text-right text-xs"><NotUpdated>{updatingAll.error}</NotUpdated></div>}
         <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
           {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
         </Slot>
@@ -102,11 +102,27 @@ function UpdatedAllSaid({ changed, same, failed }: UpdatedAll) {
   return (
     // Under the button that was pressed (#3123), at the section's right.
     <div className="mb-2 space-y-1 text-right text-xs">
-      {said && <p role="status" className="text-muted-foreground">{said}</p>}
+      {said && (
+        // The check of "✓ Saved" (#3215).
+        <p role="status" className="text-muted-foreground">
+          <Check className="mr-1 inline size-3.5 align-text-bottom text-success" aria-hidden />
+          {said}
+        </p>
+      )}
       {failed.map(({ name, error }) => (
-        <p key={name} role="alert" className="text-danger">{`${name}: ${error}`}</p>
+        <NotUpdated key={name}>{`${name}: ${error}`}</NotUpdated>
       ))}
     </div>
+  )
+}
+
+/** Why "Update all" could not update something. */
+function NotUpdated({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="text-danger">
+      <CircleAlert className="mr-1 inline size-3.5 align-text-bottom" aria-hidden />
+      {children}
+    </p>
   )
 }
 
