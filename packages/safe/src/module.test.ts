@@ -15,7 +15,7 @@ test('safe is a beta plugin kept per computer, named Safe', () => {
 })
 
 test("it holds no automation: it says, in Settings › Safe, to switch them off while the VM is on", () => {
-  assert.equal(module.hooks['automation.limit'], undefined)
+  assert.deepEqual(module.adds?.map(added => added.hook), ['session step'])
 })
 
 test('`openagent vm` is its word of the openagent command', () => {

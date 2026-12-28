@@ -1318,6 +1318,9 @@ importers:
       '@openagt/git-branches':
         specifier: workspace:*
         version: link:../git-branches
+      '@openagt/github':
+        specifier: workspace:*
+        version: link:../github
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
@@ -1896,6 +1899,9 @@ importers:
       '@openagt/hooks':
         specifier: workspace:*
         version: link:../hooks
+      '@openagt/scheduled-agents':
+        specifier: workspace:*
+        version: link:../scheduled-agents
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.0.0

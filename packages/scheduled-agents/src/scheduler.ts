@@ -12,7 +12,7 @@ import { inFlight, lastRuns, lastStart, type LastRun } from './records.js'
 import { readSchedule, type Schedule, type ScheduledCommand, type Unlisted } from './schedule.js'
 import { isSwitchedOn, listed, namesGivenUp, readState, stateDir, updateState, withoutListed, withoutName, withoutPid, type ListedCommand, type State, type TickRecord } from './state.js'
 import { atStartOf, startRef } from './start-point.js'
-import { automationLimit, picksSettings } from './picks.js'
+import { picksSettings, roomFor } from './picks.js'
 import { sharedInGit } from './automation.js'
 import { glance, startNow, tick, type StartedNow, type TickDeps } from './tick.js'
 import { runCheck } from './check.js'
@@ -131,7 +131,7 @@ function projectDeps(repo: string, state: State, schedule: Schedule, checkMs: nu
     // All of the person's accounts on the agent; a teammate's and the shared ones for a run that is theirs.
     accounts: async (agent, caller) => agentAccounts(agent, caller, (await defaultsOf(agent, caller)).account),
     // Where the plugins that limit unattended work let a run go, the usage limit's among them.
-    limit: args => automationLimit({ ...args, dir: repo }),
+    limit: args => roomFor({ ...args, dir: repo }),
     mint: () => runIdFrom(now().toISOString()),
     writeMarker: card => writeMarker(repo, card),
     withdrawMarker: id => withdrawMarker(repo, id),

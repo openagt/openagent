@@ -163,7 +163,7 @@ export function githubModule(deps: GithubDeps = {}): ModuleDefinition {
     name: 'github',
     hooks: {
       // A pull request merged on GitHub, not by a press here (GitHub's auto-merge, which Merge PR arms, a person there): the plugins
-      // are told the moment a read here sees it (`pullRequest.merged`), as Merge PR tells them, and close what it closes.
+      // are told the moment a read here sees it (`pullRequestMerged`), as Merge PR tells them, and close what it closes.
       // One merged while the app was off is told as it starts, from the time it kept as it stopped; one merged before that
       // is not, or every pull request the first listing finds merged would be told again.
       'app.lifecycle': {

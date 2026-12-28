@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { listCopiedRuns, listRuns } from '@openagt/sessions'
 import type { RunCard } from '@openagt/agent-driver'
-import type { AssignedAgents } from '@openagt/hooks'
+import type { AssignedAgents } from '@openagt/github/plugin'
 import { COMMENT_MARK, accountLogins, accountsRoot, adderOf, nodeGhRunner, peopleLogins, type GhRunner } from '@openagt/github'
 import { calledHere, runsHere } from './accounts-here.js'
 import { AGENT_MARK, MAINTAINERS, callIn, callable, changedSince, issueEyesArgs, issueOpener, lookedPath, seenArgs, toSomeoneElse, type Owing } from './replies.js'
@@ -242,7 +242,7 @@ const issueFor = (card: RunCard): string | undefined => {
 const over = (card: RunCard): boolean => card.status === 'done' || card.status === 'stopped' || card.status === 'failed'
 
 /**
- * The agents github-auto-reply assigns to issues (`issue.assignedAgents`): each run of `cards` still at work that was started
+ * The agents github-auto-reply assigns to issues (`issueAssignedAgents`): each run of `cards` still at work that was started
  * for an issue, a new issue or a call there, by its id. A session answering a new issue is the issue's from its start, before
  * any other plugin names it, so a plugin that keeps work by issue leaves it to that session (#2610).
  */

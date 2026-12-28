@@ -1,16 +1,32 @@
-import { defineModule } from '@openagt/hooks'
-import { schedulersLifecycle } from './lifecycle.js'
+// `@openagt/scheduled-agents/plugin`: the hook a plugin limits automations with (#3194). It imports
+// nothing of scheduled-agents' own, so a plugin's module stays quick to load.
+import { defineHook, type AgentAccount, type Settings } from '@openagt/hooks'
+
+/** What an automation asks before it starts a run on its own: the run's coding agent and model, and the accounts it may take. */
+export interface AutomationLimitArgs {
+  /** The project's folder. */
+  dir: string
+  /** The coding agent the run is on: `claude-code`, `codex`. */
+  agent: string
+  /** The model it is on, when known. */
+  model?: string
+  /** The accounts it may take, in the order runs try them: none of them at a limit now. */
+  accounts: readonly AgentAccount[]
+  /** Epoch ms. */
+  now: number
+  /** OpenAgent's settings, where the plugin keeps its own. */
+  settings: Settings
+}
+
+/** Where the run may go: on `account` (by its name), on the account runs take when none is said, or nowhere, and why. */
+export type AutomationRoom = { account?: string } | { reason: string }
+
+/** A plugin's limit on automations: asked before each run an automation starts by itself, never for one a person asked for. */
+export type AutomationLimit = (args: AutomationLimitArgs) => Promise<AutomationRoom>
 
 /**
- * scheduled-agents, a plugin kept per project (#2394): the commands started on a schedule. Where its
- * Enabled row is on, the project's scheduler runs for as long as OpenAgent does, the project shows
- * its Automations page, and its runs get its skill and the command the skill teaches.
+ * A limit on automations, an entry of the plugin's module's `adds`. Without any, an automation starts
+ * as a person's run does, on the first account that is not at its limit; with one, it starts where the
+ * plugin finds room, or not.
  */
-export default defineModule({
-  name: 'scheduled-agents',
-  plugin: { scope: 'project', label: 'Automations', about: 'Starts agents on a schedule. Adds the Automations page.' },
-  hooks: {
-    'run.skills': () => [{ name: 'scheduler', dir: new URL('../', import.meta.url), command: 'scheduler' }],
-    'app.lifecycle': schedulersLifecycle(),
-  },
-})
+export const automationLimit = defineHook<AutomationLimit>('automation limit')

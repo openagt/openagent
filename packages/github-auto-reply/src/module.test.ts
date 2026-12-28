@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { FIX_CHECK_ASK, FIX_COMMENT_ASK, FIX_CONFLICT_ASK } from '@openagt/github'
+import { issueAssignedAgents } from '@openagt/github/plugin'
 import replies, { BRINGS_COMMENTS, unheardDeps, unheardLifecycle, unheardResume, unheardRun } from './module.js'
 import { readRunLine, resumeArgs, runArgs, withPlugin } from '@openagt/sessions'
 import { sessionStep } from '@openagt/sessions/plugin'
@@ -242,8 +243,8 @@ test("it answers who is assigned to an issue with its runs started for one at wo
   const dir = await mkdtemp(join(tmpdir(), 'reply-assigned-'))
   try {
     const project: ProjectRef = { id: 'p', name: 'p', dir }
-    assert.deepEqual(await replies.hooks['issue.assignedAgents']!({ project }), [])
-    assert.deepEqual(await replies.hooks['issue.assignedAgents']!({ project: { ...project, dir: join(dir, 'gone') } }), [])
+    assert.deepEqual(await issueAssignedAgents.of(replies)[0]!({ project }), [])
+    assert.deepEqual(await issueAssignedAgents.of(replies)[0]!({ project: { ...project, dir: join(dir, 'gone') } }), [])
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

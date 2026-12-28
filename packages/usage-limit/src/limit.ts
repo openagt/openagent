@@ -1,6 +1,7 @@
 import { readClaudeQuota } from '@openagt/agent-driver-claude-code'
 import { accountFolder, personalCodexHome, readCodexUsage } from '@openagt/agent-driver-codex'
-import type { AgentAccount, AutomationLimit, DriverQuota, DriverRateWindow } from '@openagt/hooks'
+import type { AgentAccount, DriverQuota, DriverRateWindow } from '@openagt/hooks'
+import type { AutomationLimit } from '@openagt/scheduled-agents/plugin'
 import { accountWithRoom, readClaudeAccount, readCodexAccount } from './accounts.js'
 import { LINE } from './line.js'
 
@@ -33,7 +34,7 @@ export function keepQuota(read: (dir: string) => Promise<DriverQuota>, now: () =
 }
 
 /**
- * The limit (`automation.limit`): a run an automation starts by itself goes on the first account
+ * The limit (`automationLimit`): a run an automation starts by itself goes on the first account
  * under the line ({@link LINE}), each measured against its own week, or nowhere, saying of each account why not.
  * An agent with no way to read its accounts (none but Claude Code and Codex) is not held.
  */

@@ -26,6 +26,10 @@
       "default": "./dist/index.js"
     },
     "./module": {
+      "types": "./dist/module.d.ts",
+      "default": "./dist/module.js"
+    },
+    "./plugin": {
       "types": "./dist/plugin.d.ts",
       "default": "./dist/plugin.js"
     },

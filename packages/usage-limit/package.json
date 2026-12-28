@@ -36,7 +36,8 @@
   "dependencies": {
     "@openagt/agent-driver-claude-code": "workspace:*",
     "@openagt/agent-driver-codex": "workspace:*",
-    "@openagt/hooks": "workspace:*"
+    "@openagt/hooks": "workspace:*",
+    "@openagt/scheduled-agents": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

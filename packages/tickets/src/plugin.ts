@@ -1,4 +1,5 @@
 import { nodeGitRunner } from '@openagt/git-branches'
+import { issueAssignedAgents, pullRequestMerged } from '@openagt/github/plugin'
 import { defineModule } from '@openagt/hooks'
 import { ticketsAttention } from './attention.js'
 import { projectIssueClaims } from './claimants.js'
@@ -23,12 +24,14 @@ export default defineModule({
   plugin: { scope: 'project', label: 'Tickets', about: 'Tickets with their plans, and the queue of what agents work on next. Adds the Tickets and Queue pages.' },
   hooks: {
     'app.attention': ticketsAttention(),
-    'issue.assignedAgents': ({ project }) => projectIssueClaims(project.dir, nodeGitRunner()),
-    'pullRequest.merged': ({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy),
     'run.skills': () => [
       { name: 'tickets', dir: new URL('../', import.meta.url), command: 'tickets' },
       { name: 'queue', dir: new URL('../skills/queue/', import.meta.url), command: 'queue' },
       ...COMMANDS.map(name => ({ name, dir: new URL(`../commands/${name}/`, import.meta.url) })),
     ],
   },
+  adds: [
+    issueAssignedAgents(({ project }) => projectIssueClaims(project.dir, nodeGitRunner())),
+    pullRequestMerged(({ project, pullRequest, openedBy }) => closeMergedTickets(project.dir, pullRequest, nodeGitRunner(), openedBy)),
+  ],
 })
