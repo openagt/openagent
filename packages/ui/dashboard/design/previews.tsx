@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { UiWorkState } from '@openagt/hooks/ui'
+import type { UiWorkState } from '../module/places.js'
 import { Button } from '../components/ui/button.js'
 import { Segmented } from '../components/ui/segmented.js'
 import { Card, CardContent, CardHeader, CardTitle, PageLink } from '../components/ui/card.js'

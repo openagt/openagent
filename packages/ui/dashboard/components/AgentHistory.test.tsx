@@ -29,7 +29,7 @@ const { AgentHistory } = await import('./AgentHistory.js')
 const { useSessionsAt } = await import('../lib/sessions.js')
 const { useModuleHost } = await import('../module/index.js')
 const { ModulesContext, mountedOf } = await import('../lib/use-modules.js')
-type MountedAction<P extends import('@openagt/hooks/ui').ActionPlace> = import('../lib/use-modules.js').MountedAction<P>
+type MountedAction<P extends import('../module/places.js').ActionPlace> = import('../lib/use-modules.js').MountedAction<P>
 const { forgetRemembered } = await import('../lib/use-async.js')
 
 afterEach(() => {

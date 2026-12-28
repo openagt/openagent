@@ -1,11 +1,15 @@
-// The UI hooks (#2394): what a module's UI part fills, each at one of the shell's places. A
-// module's UI part is an entry of its package of its own (`./dashboard`), which the shell loads
-// in the browser; its Node part's hooks are `./module`'s, so a run's process never loads React.
+// The UI hooks (#2394): what a module's UI part fills, each at one of the dashboard's places, as
+// `@openagt/ui/module` (`./index.ts`) offers them. A module's UI part is an entry of its package of
+// its own (`./dashboard`), which the dashboard loads in the browser; its Node part's hooks are
+// `./module`'s, so a session's process never loads React.
 // Four hooks, each taking a place: a component at a place (`ui.view`), something to do at one
 // (`ui.action`), something to pick in a shared menu (`ui.option`), and how a kind of content looks
-// (`ui.render`). Each place's props are typed here, so a new place needs no new hook.
+// (`ui.render`). Each place's props are typed here, so a new place needs no new hook. A fifth has no
+// place: the pages of sessions (`ui.sessions`), which one module has.
 import type { ComponentType, RefObject } from 'react'
-import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from './run.js'
+import type { PullRequest, PullRequestCheck, PullRequestDiff, PullRequestState, RunOptions, WorksIn } from '@openagt/hooks'
+import type { ModuleHost } from './index.js'
+import type { UiSessions } from './session-pages.js'
 
 /** An icon, drawn at the size its `className` gives. */
 export type UiIcon = ComponentType<{ className?: string; 'aria-hidden'?: boolean }>
@@ -22,27 +26,6 @@ export interface UiProject {
    */
   remote?: string
 }
-
-/** What the shell does for an entry's functions, as a view gets it from the shell's `useModuleHost`: the module's own package's commands, run in a project, and what an action opens or starts. */
-export interface UiHost {
-  /** The module's package. */
-  readonly package: string
-  /** Run one of the package's commands in the project, its answer read as JSON; `command` names which, when the package has several. */
-  runCommand(projectId: string, args: string[], command?: string): Promise<UiCommandResult>
-  /** Run one of the package's commands in the project to change something, its answer read as JSON; what was read of the package's data is read again after it. */
-  act(projectId: string, args: string[], command?: string): Promise<UiCommandResult>
-  /** Call one function of the package's server part in the project (`@openagt/hooks/rpc`), its answer read as JSON. */
-  call(projectId: string, name: string, input: object): Promise<UiCommandResult>
-  /** Open an entry of Settings, by its id; with `item`, at that page inside it (a project's entry: the project's id). */
-  openSettings(entry: string, item?: string): void
-  /** Start a run in the project with this prompt, with the person's own picks, and land on it: the run's id, or in words why there is none. */
-  startRun(projectId: string, prompt: string): Promise<{ ok: true; agentId: string } | { ok: false; error: string }>
-  /** Call one function of the package's server part in no project, for a package of the computer's (`for: 'computer'`), its answer read as JSON. */
-  callComputer(name: string, input: object): Promise<UiCommandResult>
-}
-
-/** What a command or a call answered: its output read as JSON, or in words why there is none. */
-export type UiCommandResult = { ok: true; output: unknown } | { ok: false; error: string }
 
 /** How wide a card stands on the Overview: a share of its width. */
 export type UiCardWidth = '1/4' | '1/3' | '1/2' | '2/3' | '3/4' | '1'
@@ -350,7 +333,7 @@ export type UiSettingsPart = UiSettingsNamed &
          * is up to date only once every part does. Asked in the background as the page loads, every
          * ten minutes, and as an update comes or goes: keep the answer where finding it out is slow.
          */
-        upToDate(host: UiHost): Promise<boolean>
+        upToDate(host: ModuleHost): Promise<boolean>
       }
   )
 
@@ -474,7 +457,7 @@ export interface ViewPlaces {
        * other pages that show such a path ask (a queue entry naming `tickets/2026-01-01_x.md`):
        * the ones it can name, by path.
        */
-      names?(host: UiHost, projectId: string, paths: string[]): Promise<Record<string, UiFileName>>
+      names?(host: ModuleHost, projectId: string, paths: string[]): Promise<Record<string, UiFileName>>
       /** No row in the sidebar: a page about OpenAgent, opened by a link of the module's own (Discover's card), its address `/<id>` whichever project is picked. */
       unlisted?: true
       /** Its row's place among the modules' pages, lower first; 50 when unsaid, ties in the order the modules are loaded. */
@@ -682,11 +665,11 @@ export interface UiActionAt<P extends ActionPlace> {
   /** Its place among the place's actions, lower first; 50 when unsaid, ties by package name. */
   order?: number
   /** Do it, through the module's own commands or server; a batch stops at its first failure and says why. None for one that only opens a link or a dialog. */
-  run?(host: UiHost, on: ActionPlaces[P]): Promise<UiActionResult>
+  run?(host: ModuleHost, on: ActionPlaces[P]): Promise<UiActionResult>
   /** What of the place it is done on already: an action whose targets all are rests on its done label. */
-  done?(host: UiHost, on: Omit<ActionPlaces[P], 'links'>): Promise<(link: UiLink) => boolean>
+  done?(host: ModuleHost, on: Omit<ActionPlaces[P], 'links'>): Promise<(link: UiLink) => boolean>
   /** Whether it is offered now, and how: offered as it is declared when unsaid. */
-  offer?(host: UiHost, on: ActionPlaces[P]): UiOffer | undefined | Promise<UiOffer | undefined>
+  offer?(host: ModuleHost, on: ActionPlaces[P]): UiOffer | undefined | Promise<UiOffer | undefined>
   /** What it opens when pressed, in place of running: a dialog of the module's own, told when it is done. */
   Dialog?: ComponentType<{ on: ActionPlaces[P]; onDone(result?: UiActionResult): void }>
 }
@@ -734,7 +717,7 @@ export interface OptionPlaces {
      * The repos it offers now; `loading` while some are still being read, `unreached` in words when
      * an account could not be read, `hint` in words when the person can have more listed (an account to add).
      */
-    repos(host: UiHost): Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }>
+    repos(host: ModuleHost): Promise<{ repos: UiWhereRepo[]; loading?: boolean; unreached?: string; hint?: string }>
   }
   /**
    * The panel that makes a repository a project as it opens, with no question first: cloned to this
@@ -761,7 +744,7 @@ export interface OptionPlaces {
     /** The most of them one message goes with. */
     perMessage: number
     /** Keep `file`, its bytes and its media type as `data` has them: the name a message names it by, or why it was not kept, in words. */
-    keep(host: UiHost, file: { name: string; data: Blob }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
+    keep(host: ModuleHost, file: { name: string; data: Blob }): Promise<{ ok: true; name: string } | { ok: false; error: string }>
     /** Where the page loads the one kept under `name`. */
     src(name: string): string
   }
@@ -771,9 +754,9 @@ export interface OptionPlaces {
    */
   'composer.menu': {
     /** The entries it offers now in the project `projectId`, or in a session with no project where the module is on there, in the order the menus list them. */
-    list(host: UiHost, projectId: string): Promise<UiMenuEntry[]>
+    list(host: ModuleHost, projectId: string): Promise<UiMenuEntry[]>
     /** Delete one of them, by its id: each of the module's entries then has the press. */
-    remove?(host: UiHost, projectId: string, id: string): Promise<UiActionResult>
+    remove?(host: ModuleHost, projectId: string, id: string): Promise<UiActionResult>
     /** The panel that saves what the box holds as an entry: the first module's that has one, which the menus' "Save prompt…" opens. */
     Save?: ComponentType<UiPromptSaveProps>
   }
@@ -806,7 +789,7 @@ export interface OptionPlaces {
      * of the jump, which shows those of the project picked, in this order where what is typed finds
      * them equally well.
      */
-    list(host: UiHost, projectIds: readonly string[]): Promise<UiJumpResult[]>
+    list(host: ModuleHost, projectIds: readonly string[]): Promise<UiJumpResult[]>
   }
   /**
    * The cards a prompt shows as in the chat, the message the agent was sent: one card for each thing the prompt brought,
@@ -827,9 +810,9 @@ export interface OptionPlaces {
     /** What the line marks, as the card says it before where it is: "Automations stop at" ("39% left on this account"). */
     label: string
     /** Where it is, in points from the pace, negative before it: read again every ten seconds. */
-    read(host: UiHost): Promise<number>
+    read(host: ModuleHost): Promise<number>
     /** Move it: asked once the handle rests. */
-    move(host: UiHost, points: number): Promise<UiActionResult>
+    move(host: ModuleHost, points: number): Promise<UiActionResult>
     /** How many points either side of the pace the handle goes. */
     reach: number
   }
@@ -1071,6 +1054,8 @@ export interface UiHooks {
   'ui.action'?: readonly UiAction[]
   'ui.option'?: readonly UiOption[]
   'ui.render'?: readonly UiRender[]
+  /** The pages of sessions: `@openagt/sessions` has them. */
+  'ui.sessions'?: UiSessions
 }
 
 /** A module's UI part: what its package's `./dashboard` entry default-exports. */
@@ -1080,7 +1065,7 @@ export interface UiModuleDefinition {
   hooks: UiHooks
 }
 
-/** Type a module's UI part: `export default defineUiModule({ ... })`. */
+/** Types a module's UI part: `export default defineUiModule({ name, hooks: { … } })`. */
 export function defineUiModule(definition: UiModuleDefinition): UiModuleDefinition {
   return definition
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { anyOwner } from '@openagt/hooks'
-import { UPDATES_SETTINGS } from '@openagt/hooks/ui'
+import { UPDATES_SETTINGS } from '../module/places.js'
 import { CheckCircle2, ChevronRight, CircleAlert, CircleArrowUp, LoaderCircle } from 'lucide-react'
 import {
   checkOpenAgentUpdate,

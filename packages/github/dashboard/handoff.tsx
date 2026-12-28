@@ -1,5 +1,5 @@
 import { ExternalLink, GitMerge, GitPullRequest, GitPullRequestArrow, GitPullRequestClosed, GitPullRequestDraft, Wrench } from 'lucide-react'
-import type { UiActionAt, UiActionResult, UiHost, UiOffer } from '@openagt/ui/module'
+import type { ModuleHost, UiActionAt, UiActionResult, UiOffer } from '@openagt/ui/module'
 import { server, type Carries, type PrHandoff } from './calls.js'
 
 // The pull request presses of an ended run's work, in the bar above its message box
@@ -94,7 +94,7 @@ function carriesNote(carries: Carries): Pick<UiOffer, 'note' | 'title'> {
 const shared = new Map<string, Promise<PrHandoff>>()
 
 /** What the bar offers for the run's request, or a copy's: one read shared by the presses that ask while it is on its way. */
-function readPresses(host: UiHost, on: WorkOn): Promise<PrHandoff> {
+function readPresses(host: ModuleHost, on: WorkOn): Promise<PrHandoff> {
   const key = keyOf(on)
   const known = shared.get(key)
   if (known) return known

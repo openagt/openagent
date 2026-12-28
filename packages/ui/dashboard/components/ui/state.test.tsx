@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { cleanup, render } from '@testing-library/react'
-import type { UiWorkState } from '@openagt/hooks/ui'
+import type { UiWorkState } from '../../module/places.js'
 import { StateCell } from './state.js'
 
 afterEach(cleanup)

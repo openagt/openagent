@@ -1,4 +1,4 @@
-import { isUnreachable, rpcClient, type UiHost } from '@openagt/ui/module'
+import { isUnreachable, rpcClient, type ModuleHost } from '@openagt/ui/module'
 import type { Ticket } from '../../src/tickets.js'
 
 /** Each project's list on its way, by project. */
@@ -9,7 +9,7 @@ const reading = new Map<string, Promise<{ tickets: Ticket[] } | { error: string 
  * hot tickets card and the queue card naming its links, as the page opens), the answer is that
  * read's: the project is read once. A list is never reused once answered.
  */
-export function listTickets(host: UiHost, projectId: string): Promise<{ tickets: Ticket[] } | { error: string }> {
+export function listTickets(host: ModuleHost, projectId: string): Promise<{ tickets: Ticket[] } | { error: string }> {
   const out = reading.get(projectId)
   if (out) return out
   const read = rpcClient<typeof import('../../src/server.js')>(host)
@@ -30,7 +30,7 @@ export function listTickets(host: UiHost, projectId: string): Promise<{ tickets:
 }
 
 /** The closed tickets among `files`, which no list holds, each read by its name; one that is gone, or cannot be read, is left out. */
-export async function closedTickets(host: UiHost, projectId: string, files: readonly string[]): Promise<Ticket[]> {
+export async function closedTickets(host: ModuleHost, projectId: string, files: readonly string[]): Promise<Ticket[]> {
   const read = await Promise.all(files.map(file => rpcClient<typeof import('../../src/server.js')>(host).show(projectId, { file }).catch(() => null)))
   return read.flatMap(shown => (shown?.ticket.closed ? [shown.ticket] : []))
 }

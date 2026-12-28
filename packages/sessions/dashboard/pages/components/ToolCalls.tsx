@@ -2,12 +2,11 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { CallDetails } from '../lib/call-details.js'
 import type { AgentCalls, BackgroundTask, CallKind, KeptImage } from '@openagt/agent-driver/browser'
 import { Brain, ChevronRight, Eye, Globe, GraduationCap, Hammer, Search, SquarePen, Terminal, Wrench, type LucideIcon } from 'lucide-react'
-import { Linked, cn, ColouredLines, CopyButton, formatClock, formatElapsed, ImageViewer, languageOf, Markdown, ModuleSlot, PathCut, Pieces, useHighlightedIn, useNow, usePreferences, useViewsAt, type Piece } from '@openagt/ui/module'
+import { Linked, cn, ColouredLines, CopyButton, formatClock, formatElapsed, ImageViewer, languageOf, Markdown, ModuleSlot, PathCut, Pieces, useHighlightedIn, useNow, usePreferences, useViewsAt, type Piece, type UiRunProps } from '@openagt/ui/module'
 import { callOf, callsSummary, summaryWords, writtenWords, type Call, type CallOutput, type ToolCall, type ToolStep } from '../lib/tool-calls.js'
 import { inCheckout, inFilesPane, type ChangedFile } from '../lib/file-edits.js'
 import { LinesPill } from './LinesPill.js'
 import { useImageStore } from '../lib/box-attachments.js'
-import type { UiRunProps } from '@openagt/hooks/ui'
 
 /**
  * What a file named in a step does on a click: opens the pane that shows the run's files, on it.

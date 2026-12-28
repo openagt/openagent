@@ -1,7 +1,7 @@
 // The prompts of Tickets' automations as cards (`chat.promptCards`), from what their shell lines printed. update-tickets' says an issue that changed, a line each, or a pull request that merged and the
 // tickets it closes; plan-tickets' and triage's print the tickets their session queues work for, a JSON list of their
 // paths: the chat says what the list is, then each. An output read as no such thing is shown as text.
-import type { UiPrompt, UiPromptCard, UiPromptCards } from '@openagt/hooks/ui'
+import type { UiPrompt, UiPromptCard, UiPromptCards } from '@openagt/ui/module'
 import { ListTodo } from 'lucide-react'
 import { GitHubMark } from './GitHubMark.js'
 

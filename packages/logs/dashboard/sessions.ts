@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { NO_PROJECT, personName, personSaid, rpcClient, runsAgain, useModuleHost, usePeople, usePerson, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHostPerson, type ReadState, type UiHost, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
+import { NO_PROJECT, personName, personSaid, rpcClient, runsAgain, useModuleHost, usePeople, usePerson, usePolled, useProjectLabel, useProjects, useSessionsAt, useWaiting, type ModuleHost, type ModuleHostPerson, type ReadState, type UiJumpResult, type WaitingItem } from '@openagt/ui/module'
 import { agentLabel, runCell, runState, useNamesRuns, awaitingName, usePinnedRuns } from '@openagt/sessions/parts'
 import type { ListedSession, SessionsAsked, SessionsRead } from '../src/sessions.js'
 
@@ -77,7 +77,7 @@ export function useSessionList(list: string, count: number): { sessions: readonl
  * Every session of the projects `projectIds`, as the search finds and says them (`jump.places`):
  * found by its name, its branch, its pull request and any word of its prompt.
  */
-export async function sessionsToFind(host: UiHost, projectIds: readonly string[]): Promise<UiJumpResult[]> {
+export async function sessionsToFind(host: ModuleHost, projectIds: readonly string[]): Promise<UiJumpResult[]> {
   // Asked in any place that has this module on: the server reads them all in one call.
   const [place] = projectIds
   if (place === undefined) return []

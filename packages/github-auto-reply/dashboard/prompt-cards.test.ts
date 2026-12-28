@@ -1,5 +1,5 @@
 import type { RunEvent } from '@openagt/sessions'
-import type { UiPromptCard } from '@openagt/hooks/ui'
+import type { UiPromptCard } from '@openagt/ui/module'
 import { expect, test } from 'vitest'
 import { GitHubMark } from './GitHubMark.js'
 import { replyCards } from './prompt-cards.js'

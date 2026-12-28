@@ -1,6 +1,6 @@
 import type { RunEvent } from '../../../src/log/run-event.js'
 import { type GivenItem, answersPrompt, continuationPrompt, joinParts } from '@openagt/agent-driver/browser'
-import type { UiCallProps } from '@openagt/hooks/ui'
+import type { UiCallProps } from '@openagt/ui/module'
 import type { ReactElement, ReactNode } from 'react'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { act, cleanup, fireEvent, render as rendered, screen, waitFor, within } from '@testing-library/react'
