@@ -1,6 +1,7 @@
 import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Check, CheckCircle2, CircleAlert, GraduationCap } from 'lucide-react'
 import {
+  Linked,
   AlertDialog,
   BACKDROP_CLASS,
   Button,
@@ -81,7 +82,7 @@ export function SkillsSettings({ projects }: UiSettingsProps) {
         {...(updatable.length > 1 ? { action: <Button size="sm" variant="outline" loading={updatingAll.busy} onClick={updateAll}>{updatingAll.busy ? 'Updating…' : 'Update all'}</Button> } : {})}
       >
         {updatedAll && <UpdatedAllSaid {...updatedAll} />}
-        {updatingAll.error && <div className="mb-2 text-right text-xs"><NotUpdated>{updatingAll.error}</NotUpdated></div>}
+        {updatingAll.error && <div className="mb-2 text-right text-xs"><NotUpdated><Linked text={updatingAll.error} /></NotUpdated></div>}
         <Slot of={installed} shape={<SettingsRowShapes rows={2} />}>
           {skills => (skills === undefined ? null : <InstalledList skills={skills} projects={projects} again={installed.reload} />)}
         </Slot>
@@ -360,7 +361,7 @@ function InstallForm({ again }: { again: () => Promise<void> }) {
             <AlertDialog.Description className="mt-2 text-sm text-muted-foreground">
               Yes: every run gets it, unless its project, its agent profile or its session turns it off. No: no run gets it until a project, an agent profile or a session turns it on. The switch on its row changes this later.
             </AlertDialog.Description>
-            {installing.error && <p role="alert" className="mt-2 text-xs text-danger">{installing.error}</p>}
+            {installing.error && <p role="alert" className="mt-2 text-xs text-danger"><Linked text={installing.error} /></p>}
             <div className={cn('mt-6 flex flex-wrap justify-end gap-2', DIALOG_PRESSES_CLASS)}>
               <AlertDialog.Close render={<Button variant="ghost" disabled={installing.busy}>Cancel</Button>} />
               <Button variant="outline" disabled={installing.busy} onClick={() => install(false)}>

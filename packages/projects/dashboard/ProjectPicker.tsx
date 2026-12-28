@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEven
 import { createPortal } from 'react-dom'
 import { ArrowLeft, Check, Cloud, FolderGit2, FolderOpen, FolderSearch, Github, Layers, Link2, Plus, Search, Sparkles } from 'lucide-react'
 import {
+  Linked,
   RailTip,
   BACKDROP_CLASS,
   Button,
@@ -590,7 +591,7 @@ export function AddProjectDialog({
                     Its name. OpenAgent makes an empty repository in <span className="font-mono text-xs">~/projects/{name.trim() || 'name'}</span>.
                   </label>
                   <Input id="new-project-name" ref={inputRef} value={name} onChange={event => setName(event.target.value)} placeholder="my-app" spellCheck={false} autoCapitalize="none" autoCorrect="off" disabled={making.busy} />
-                  {making.error && <p className="text-sm text-danger">{making.error}</p>}
+                  {making.error && <p className="text-sm text-danger"><Linked text={making.error} /></p>}
                   <div className="flex justify-end gap-2">
                     <Button type="button" variant="ghost" onClick={back}>
                       Back

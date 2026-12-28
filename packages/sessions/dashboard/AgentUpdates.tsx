@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react'
 import { CheckCircle2, Loader2 } from 'lucide-react'
-import { Button, CommandLine, FocusHome, Section, forgetRemembered, useAction, useModuleHost, usePolled, type ModuleHost } from '@openagt/ui/module'
+import { Linked, Button, CommandLine, FocusHome, Section, forgetRemembered, useAction, useModuleHost, usePolled, type ModuleHost } from '@openagt/ui/module'
 import type { AgentUpdate } from '../src/server.js'
 import { server } from './reads.js'
 
@@ -100,7 +100,7 @@ function AgentRow({ agent, updatedLine, reload, onUpdated }: { agent: AgentUpdat
         <div role="alert" className="mt-1 space-y-0.5 text-xs">
           <p className="text-danger">{`${agent.label} could not be updated. Run this in a terminal to see why, or try again:`}</p>
           <CommandLine command={agent.command} />
-          <p className="font-mono text-muted-foreground">{error}</p>
+          <p className="font-mono text-muted-foreground"><Linked text={error} /></p>
         </div>
       )}
     </li>

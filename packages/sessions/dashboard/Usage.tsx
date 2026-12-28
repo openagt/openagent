@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Linked,
   ACCOUNTS_SETTINGS,
   Button,
   ButtonLink,
@@ -147,7 +148,7 @@ function AccountHead({ row, week, now }: { row: PoolRow; week: Week | undefined;
         <p className="pl-6 text-xs text-muted-foreground" {...(title !== undefined ? { title } : {})}>
           {words}
         </p>
-        {account.refused !== undefined && <p className="pl-6 text-xs break-words text-warning">{account.refused}</p>}
+        {account.refused !== undefined && <p className="pl-6 text-xs break-words text-warning"><Linked text={account.refused} /></p>}
       </div>
       {left !== undefined && (
         <span className="shrink-0 text-2xl font-semibold tabular-nums">

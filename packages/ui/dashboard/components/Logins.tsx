@@ -57,11 +57,14 @@ export function FixAction({ label, busy, busyWords, command, failed, onPress, si
   )
 }
 
-/** A program's words, each address in them a link: a sign-in page it names is opened from here. */
+/**
+ * Words shown as written (a program's output, why something failed), each address in them a link. For a
+ * text in markdown, `Markdown` and `InlineMarkdown` draw its links. Never inside a press or a link.
+ */
 export function Linked({ text }: { text: string }) {
   return splitAtAddresses(text).map((part, at) =>
     at % 2 === 1 ? (
-      <a key={at} href={part} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+      <a key={at} href={part} target="_blank" rel="noreferrer" className="underline underline-offset-2 wrap-anywhere">
         {part}
       </a>
     ) : (

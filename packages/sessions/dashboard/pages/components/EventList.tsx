@@ -1,7 +1,7 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import { STOPPED_ACT } from '../../../src/stopped.js'
 import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
-import { blocksShownElsewhere, cn, foldScreenRows, formatAge, formatRunEvent, isPerson, isPrompt, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks, type LogWindow } from '@openagt/ui/module'
+import { Linked, blocksShownElsewhere, cn, foldScreenRows, formatAge, formatRunEvent, isPerson, isPrompt, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks, type LogWindow } from '@openagt/ui/module'
 import type { Call, ToolStep } from '../lib/tool-calls.js'
 import { fromScheduler, sentBy, whoActed } from '../lib/who-acted.js'
 import { schedulerCommand, schedulerNews, schedulerPrinted, type PromptCards } from '../lib/scheduler-message.js'
@@ -198,7 +198,7 @@ function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, 
   }
   if (words) return <RowLine words={words} tone={rowTone(e)} />
   if (e.kind === 'screen') return <ScreenRow label={e.label} onOpen={chat.openScreen(e)} />
-  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}>{(formatRunEvent(e) ?? '').trim()}</span>
+  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}><Linked text={(formatRunEvent(e) ?? '').trim()} /></span>
 }
 
 /** A row of the chat that is no event's own: it stands on the chat's column as every row does (`rowBox`). */

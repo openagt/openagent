@@ -115,7 +115,7 @@ describe('AccountsCard', () => {
   })
 
   test('an account Claude Code refused says so, and why, where a limit would say when it resets', async () => {
-    const refused = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due"
+    const refused = "Claude Code can't use your Claude subscription, usually because your plan has ended or a payment is past due. Renew it at https://claude.ai/settings/billing"
     renderCard(listed([{ name: 'Dani_4', own: false, limitedUntil: Date.now() + 5 * HOUR, refused }, { name: 'Dani', own: false }]), {
       claude: [
         { name: 'Dani_4', windows: [{ window: 'five_hour', percentUsed: 3 }] },
@@ -127,6 +127,7 @@ describe('AccountsCard', () => {
     await openRow('Dani_4')
     const fact = [...screen.getByRole('button', { name: 'Details of Dani_4' }).closest('li')!.querySelectorAll('dl > div')].map(one => [one.querySelector('dt')!.textContent, one.querySelector('dd')!.textContent] as const)
     expect(fact.find(([name]) => name === 'Refused')?.[1]?.startsWith(`${refused}Kept out until `)).toBe(true)
+    expect(screen.getByRole('link', { name: 'https://claude.ai/settings/billing' }).getAttribute('href')).toBe('https://claude.ai/settings/billing')
     expect(fact.some(([name]) => name === 'Limit')).toBe(false)
   })
 
