@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { FolderPlus, X } from 'lucide-react'
-import { Button, PathStrip, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { Linked, Button, PathStrip, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import { readRepoFolders, removeFolderToSearch } from './calls.js'
 import { SearchFolderDialog } from './FolderBrowser.js'
 
@@ -72,7 +72,7 @@ function Folders({ folders, onChanged }: { folders: string[]; onChanged: () => v
           )}
         </div>
       </Section>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
       {adding && <SearchFolderDialog opener={opener} onAdded={onChanged} onClose={() => setAdding(false)} />}
     </SettingsSection>
   )

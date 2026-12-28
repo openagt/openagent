@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from 'react'
 import { CornerDownLeft, PencilLine, X } from 'lucide-react'
-import { DaemonDown, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
+import { Linked, DaemonDown, Tooltip, TooltipContent, TooltipTrigger } from '@openagt/ui/module'
 
 // The messages queued for after the agent's turn (⌘Enter), as Claude Code on the web keeps them: not
 // in the chat, which they are no part of yet, but in a thin bar right above the message box, under
@@ -48,7 +48,7 @@ export function QueuedBar({ messages, busy = false, refused }: { messages: reado
       </ul>
       {refused !== undefined && (
         <p role="alert" className="pb-1 text-xs text-danger">
-          {refused}
+          <Linked text={refused} />
         </p>
       )}
     </section>

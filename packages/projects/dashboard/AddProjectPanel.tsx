@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
+import { Linked, BACKDROP_CLASS, Button, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, Input, PathStrip, projectsChanged, useAction, useModuleHost, useProjects } from '@openagt/ui/module'
 import { addFromAddress, addProject } from './calls.js'
 
 /** The dialog's title, as every dialog's. */
@@ -155,7 +155,7 @@ export function AddProjectPanel({
               className="font-mono"
             />
             <p className="mt-2 text-sm text-muted-foreground">It is cloned into the projects folder of this computer, with the logins this computer has.</p>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            {error && <p className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel
@@ -171,7 +171,7 @@ export function AddProjectPanel({
             <p className="flex">
               <PathStrip path={folder} />
             </p>
-            {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+            {error && <p className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
             <div className={cn(PRESSES, 'justify-end')}>
               <Button type="button" variant="ghost" onClick={onClose}>
                 Cancel

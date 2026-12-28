@@ -1,6 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { FileDiff, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import type { PullRequestCheck, PullRequestState } from '@openagt/hooks'
+import { Linked } from './Logins.js'
 import { cn } from '../lib/utils.js'
 import { prTone } from './EnvironmentRow.js'
 import { Tooltip, TooltipTrigger, TooltipContent } from './ui/tooltip.js'
@@ -171,7 +172,7 @@ export function WorkRow({
       </div>
       {error && (
         <span role="alert" className="block pb-1 pl-7 text-xs whitespace-pre-line text-danger">
-          {error}
+          <Linked text={error} />
         </span>
       )}
     </div>

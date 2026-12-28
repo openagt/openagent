@@ -1,7 +1,7 @@
 import type { By } from '@openagt/agent-driver/browser'
 import type { ReactNode } from 'react'
 import { ChevronRight, CircleStop } from 'lucide-react'
-import { formatClock, formatElapsed, Tooltip, TooltipContent, TooltipTrigger, useNow } from '@openagt/ui/module'
+import { Linked, formatClock, formatElapsed, Tooltip, TooltipContent, TooltipTrigger, useNow } from '@openagt/ui/module'
 import { actWords } from '../../../src/log/by-words.js'
 import type { RowWords } from '../lib/row-words.js'
 import { OpenChevron } from './ToolCalls.js'
@@ -68,7 +68,7 @@ export function RowLine({ words, tone, hover }: { words: RowWords; tone: string;
     <div className="min-w-0 flex-1 font-sans text-sm">
       <div className="flex min-w-0 items-baseline gap-1.5">
         <Hovered hover={hover} className={saidClass}>
-          {said}
+          <Linked text={said} />
         </Hovered>
         {thing !== undefined &&
           (href !== undefined ? (
@@ -79,7 +79,7 @@ export function RowLine({ words, tone, hover }: { words: RowWords; tone: string;
             <span className={`min-w-0 truncate ${lit}`}>{thing}</span>
           ))}
       </div>
-      {detail !== undefined && <div className={`mt-0.5 whitespace-pre-wrap break-words opacity-80 ${tone || 'text-muted-foreground'}`}>{detail}</div>}
+      {detail !== undefined && <div className={`mt-0.5 whitespace-pre-wrap break-words opacity-80 ${tone || 'text-muted-foreground'}`}><Linked text={detail} /></div>}
     </div>
   )
 }

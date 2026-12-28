@@ -1,6 +1,7 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react'
 import { Check, Info } from 'lucide-react'
 import type { Attention } from '@openagt/hooks'
+import { Linked } from './Logins.js'
 import type { UiActionResult } from '../module/index.js'
 import { useMountedModules } from '../lib/use-modules.js'
 import { useAttention } from '../lib/use-attention.js'
@@ -184,7 +185,7 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
               <Info className={NOTICE_MARK} aria-hidden />
               <span className="min-w-0 flex-1">
                 <InlineMarkdown text={item.words} />
-                {detail !== undefined && <> {detail}</>}
+                {detail !== undefined && <> <InlineMarkdown text={detail} /></>}
               </span>
               {fix && item.fix && (
                 // A small grey press at the line's end; its hover is a shade of the words' colour, the theme's own hover being this grey.
@@ -195,7 +196,7 @@ export function ProjectItemsLine({ projectId }: { projectId: string }) {
             </div>
             {failed !== null && (
               <p role="alert" className="mt-1 pl-6 text-xs whitespace-pre-wrap text-danger">
-                {failed}
+                <Linked text={failed} />
               </p>
             )}
           </section>

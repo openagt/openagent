@@ -1,4 +1,4 @@
-import { Button, cn, DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useIsMobile, type ControlBox } from '@openagt/ui/module'
+import { Linked, Button, cn, DaemonDown, keepDraft, keepDraftAttachments, keptDraft, keptDraftAttachments, overlayOpen, pressed, SESSIONS_ID, shortcut, Tooltip, TooltipContent, TooltipTrigger, untilReached, useAction, useIsMobile, type ControlBox } from '@openagt/ui/module'
 import { AutoMenu, autoSaid, IN_FOLDER, useAutoLevels, useStop } from '@openagt/sessions/parts'
 import { useContext, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
@@ -338,7 +338,7 @@ export function AgentComposer({
         idleControl={idleControl}
         notes={
           <>
-            {surfacedError && <p role="alert" className="rounded-md bg-background px-2 py-0.5 text-xs text-danger">{surfacedError}</p>}
+            {surfacedError && <p role="alert" className="rounded-md bg-background px-2 py-0.5 text-xs text-danger"><Linked text={surfacedError} /></p>}
             {notSent && <p role="status" className="rounded-md bg-background px-2 py-0.5 text-xs text-muted-foreground">{NOT_SENT[notSent]}</p>}
           </>
         }

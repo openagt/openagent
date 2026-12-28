@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { AppWindow, Bug, Camera, Check, ChevronDown, CircleDot, ExternalLink, Image as ImageIcon, Monitor, Play, Send, SquareDashed, Video, X, type LucideIcon } from 'lucide-react'
-import { ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
+import { Linked, ACCOUNTS_SETTINGS, Button, ButtonLink, cn, Dialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, ImageViewer, Input, inPlace, OptionLabel, Textarea, useModuleHost } from '@openagt/ui/module'
 import { reporterLine, TEXT_MAX, TITLE_MAX } from '../src/body.js'
 import { GH_UPDATE_URL, REPOSITORY } from '../src/repository.js'
 import type { Account } from '../src/server.js'
@@ -215,7 +215,7 @@ export function ReportBugPanel({
             )}
             {failure !== undefined && (
               <p role="alert" className="text-xs text-danger [overflow-wrap:anywhere]">
-                It was not posted. {failure.error}
+                It was not posted. <Linked text={failure.error} />
                 {failure.cannot === 'gh-too-old' && (
                   <>
                     {' '}

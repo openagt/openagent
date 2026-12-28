@@ -1,7 +1,7 @@
 import type { ChoiceRequest, RunEvent } from '@openagt/hooks'
 import { STOPPED_ACT } from '../../../src/stopped.js'
 import { type By, type QuestionAnswered, answeredQuestion } from '@openagt/agent-driver/browser'
-import { blocksShownElsewhere, cn, formatAge, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks } from '@openagt/ui/module'
+import { Linked, blocksShownElsewhere, cn, formatAge, useMountedModules, useOptionsAt, usePreferences, useViewsAt, withoutBlocks } from '@openagt/ui/module'
 import { isPerson } from '../../../src/log/by-words.js'
 import { formatRunEvent } from '../../../src/log/event-line.js'
 import { isPrompt, type LogWindow } from '../../../src/log/log-window.js'
@@ -202,7 +202,7 @@ function RowBody({ e, message, own, answer, asked, answeredHere, footer, cards, 
   }
   if (words) return <RowLine words={words} tone={rowTone(e)} />
   if (e.kind === 'screen') return <ScreenRow label={e.label} onOpen={chat.openScreen(e)} />
-  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}>{(formatRunEvent(e) ?? '').trim()}</span>
+  return <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${rowTone(e) || 'text-foreground'}`}><Linked text={(formatRunEvent(e) ?? '').trim()} /></span>
 }
 
 /** A row of the chat that is no event's own: it stands on the chat's column as every row does (`rowBox`). */

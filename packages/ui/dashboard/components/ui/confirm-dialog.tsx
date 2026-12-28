@@ -1,6 +1,7 @@
 'use client'
 import { useContext, useState, type ReactNode } from 'react'
 import { AlertDialog } from '@base-ui/react/alert-dialog'
+import { Linked } from '../Logins.js'
 import { useAction } from '../../lib/use-action.js'
 import { DaemonDown } from '../../lib/use-daemon-health.js'
 import { Button } from './button.js'
@@ -89,7 +90,7 @@ export function ConfirmDialog({
             {body}
           </AlertDialog.Description>
           {extra && <div className="mt-3">{extra}</div>}
-          {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+          {error && <p className="mt-2 text-xs text-danger"><Linked text={error} /></p>}
           <div className={cn('mt-6 flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
             <AlertDialog.Close
               render={

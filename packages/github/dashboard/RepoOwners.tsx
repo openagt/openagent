@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
-import { Button, Input, NO_PROJECT, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
+import { Linked, Button, Input, NO_PROJECT, Section, SettingsItem, SettingsItems, SettingsRowShapes, SettingsSection, Slot, useAction, useLoaded, useModuleHost } from '@openagt/ui/module'
 import { server } from './calls.js'
 
 // Settings › GitHub: the users and organizations on GitHub whose repositories the project picker
@@ -86,7 +86,7 @@ function Owners({ owners, onChanged }: { owners: string[]; onChanged: () => void
           </form>
         </div>
       </Section>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && <p className="text-xs text-danger"><Linked text={error} /></p>}
     </SettingsSection>
   )
 }

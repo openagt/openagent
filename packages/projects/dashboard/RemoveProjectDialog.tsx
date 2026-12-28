@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { CleanupReport } from '@openagt/hooks'
-import { AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
+import { Linked, AlertDialog, BACKDROP_CLASS, Button, Checkbox, cn, DIALOG_POPUP_CLASS, DIALOG_PRESSES_CLASS, projectsChanged, useAction, useModuleHost, useProjectLabel, useProjects, type UiActionResult } from '@openagt/ui/module'
 import { removeProject } from './calls.js'
 
 const name = 'font-medium text-foreground'
@@ -90,7 +90,7 @@ export function RemoveProjectDialog({ on: { projectId }, onDone }: { on: { proje
               </p>
             </div>
           )}
-          {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          {error && <p className="mt-3 text-sm text-danger"><Linked text={error} /></p>}
           <div className={cn('mt-6 flex justify-end gap-2', DIALOG_PRESSES_CLASS)}>
             <AlertDialog.Close
               ref={cancel}
